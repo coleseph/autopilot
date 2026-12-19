@@ -176,6 +176,13 @@
       "when": 1797670255716,
       "tag": "0028_t604_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797670594762,
+      "tag": "0029_t512_support_sessions",
+      "breakpoints": true
     }
   ]
 }

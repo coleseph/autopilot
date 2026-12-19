@@ -159,6 +159,20 @@ export const fakePrivacy: PrivacyService = {
   requestDeletion: () => Promise.resolve(NO_DELETION),
   cancelDeletion: () => Promise.resolve(NO_DELETION),
   deletionStatus: () => Promise.resolve(NO_DELETION),
+  requestExport: () =>
+    Promise.resolve({
+      exportId: '0190f000-0000-7000-8000-0000000000e1',
+      status: 'queued' as const,
+      requestedAt: '2026-12-19T00:00:00.000Z',
+      expiresAt: null,
+    }),
+  exportStatus: () => Promise.resolve({ export: null }),
+  ownsExport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  downloadExport: () =>
+    Promise.resolve({
+      url: 'https://files.example.test/export.zip',
+      expiresAt: '2026-12-19T00:10:00.000Z',
+    }),
 };
 
 /** Static outreach service for route-level tests; the real one is exercised in outreach.int.test.ts. */
