@@ -45,18 +45,34 @@ export async function lockUserCaps(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`cap:${userId}`}, 0))`);
 }
 
+/** Rows per window of the queue read (T-715): the ranker works on the best 100 by fit. */
+export const QUEUE_WINDOW = 100;
+
+/** Keyset cursor: the last row of the previous window (fit descending, then job id). */
+export interface QueueCursor {
+  readonly fit: number;
+  readonly jobId: string;
+}
+
 /**
  * A profile's queue candidates: scored matches on open jobs with no application yet for that job
- * (any profile), with the company's cooldown state. At most `max` rows, best fit first.
+ * (any profile), with the company's cooldown state. One window of at most `max` rows, best fit
+ * first, after `after` when given. The window is cut before the knockout aggregate runs, so the
+ * lateral join touches `max` jobs, not every scored match.
  */
 export async function loadQueueCandidates(
   tx: Tx,
   userId: string,
   profileId: string,
   now: Date,
-  max = 500,
+  max = QUEUE_WINDOW,
+  after?: QueueCursor,
 ): Promise<QueueCandidateRow[]> {
   const since = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const afterClause =
+    after === undefined
+      ? sql``
+      : sql`AND (m.score < ${after.fit} OR (m.score = ${after.fit} AND m.job_id > ${after.jobId}::uuid))`;
   const res = await tx.execute<{
     match_id: string;
     job_id: string;
@@ -79,22 +95,30 @@ export async function loadQueueCandidates(
       LEFT JOIN companies c ON c.id = j.company_id
       WHERE a.user_id = ${userId} AND ${reserving}
         AND coalesce(a.submitted_at, a.created_at) >= ${since}
+    ),
+    top AS (
+      SELECT m.id AS match_id, m.job_id, m.score, m.lane, m.lane_reasons
+      FROM matches m
+      JOIN jobs j ON j.id = m.job_id
+      WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND m.status = 'scored'
+        AND m.score IS NOT NULL AND j.closed_at IS NULL ${afterClause}
+        AND NOT EXISTS (SELECT 1 FROM applications a2
+                        WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
+      ORDER BY m.score DESC, m.job_id
+      LIMIT ${max}
     )
-    SELECT m.id AS match_id, m.job_id, j.title, j.company_id, c.name AS company, m.score,
-           coalesce(j.posted_at, j.first_seen_at)::text AS posted, m.lane, m.lane_reasons,
-           j.ghost_score, j.ghost_reasons,
-           (SELECT json_agg(json_build_object('kind', k.kind, 'detail', k.detail) ORDER BY k.kind, k.id)
-              FROM job_knockouts k WHERE k.job_id = j.id) AS knockouts,
+    SELECT t.match_id, t.job_id, j.title, j.company_id, c.name AS company, t.score,
+           coalesce(j.posted_at, j.first_seen_at)::text AS posted, t.lane, t.lane_reasons,
+           j.ghost_score, j.ghost_reasons, kn.knockouts,
            (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling
-    FROM matches m
-    JOIN jobs j ON j.id = m.job_id
+    FROM top t
+    JOIN jobs j ON j.id = t.job_id
     LEFT JOIN companies c ON c.id = j.company_id
-    WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND m.status = 'scored'
-      AND m.score IS NOT NULL AND j.closed_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM applications a2
-                      WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
-    ORDER BY m.score DESC, m.job_id
-    LIMIT ${max}`);
+    LEFT JOIN LATERAL (
+      SELECT json_agg(json_build_object('kind', k.kind, 'detail', k.detail) ORDER BY k.kind, k.id) AS knockouts
+      FROM job_knockouts k WHERE k.job_id = j.id
+    ) kn ON true
+    ORDER BY t.score DESC, t.job_id`);
   return res.rows.map((r) => ({
     matchId: r.match_id,
     jobId: r.job_id,

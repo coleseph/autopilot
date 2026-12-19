@@ -63,7 +63,12 @@ function startServer(port: number, env: Record<string, string>): ChildProcess {
 beforeAll(async () => {
   const build = spawnSync('pnpm', ['exec', 'next', 'build', '--webpack'], {
     cwd: CWD,
-    env: { ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      NEXT_TELEMETRY_DISABLED: '1',
+      AUTOPILOT_E2E_BUILD: '1',
+    },
     stdio: 'inherit',
   });
   if (build.status !== 0) throw new Error('next build failed');
