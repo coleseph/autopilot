@@ -12,4 +12,5 @@ export * from './resume/index.js';
 export * from './answers/index.js';
 export * from './tailor/index.js';
 export * from './render/index.js';
+export * from './match/index.js';
 export * from './site/index.js';
