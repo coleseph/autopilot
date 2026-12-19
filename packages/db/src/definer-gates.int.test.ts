@@ -1,0 +1,96 @@
+/**
+ * Definer gate rule (T-504 review). A gate is a custom GUC that opens a migrator-only policy while
+ * one SECURITY DEFINER function runs. Any caller can set a custom GUC, and the gate policies apply
+ * inside every definer function, so every definer function must pin every gate to '' with a
+ * function-level SET (its own set_config(..., true) still opens its gate inside the call).
+ *
+ * Add a gate here in the migration that introduces it; the catalog check then fails until every
+ * definer function pins it.
+ */
+import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+
+export const DEFINER_GATES = ['app.auth_lookup', 'app.gmail_lookup'] as const;
+
+describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => {
+  let db: TestDatabase;
+  let pool: pg.Pool;
+  const alice = randomUUID();
+  const bob = randomUUID();
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+    pool = db.pool;
+    for (const [i, id] of [alice, bob].entries())
+      await pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_gate_${String(i)}`,
+        `${String(i)}@gate.test`,
+      ]);
+    await pool.query(
+      `INSERT INTO gmail_connections (user_id, email, status, mode, history_cursor)
+       VALUES ($1, 'alice@gmail.test', 'active', 'dry_run', '1')`,
+      [alice],
+    );
+  });
+
+  afterAll(async () => {
+    await db.drop();
+  });
+
+  it('every definer function in public pins every gate', async () => {
+    const res = await pool.query<{ fn: string; config: string[] | null }>(
+      `SELECT p.oid::regprocedure::text AS fn, p.proconfig AS config
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.prosecdef
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+    );
+    expect(res.rows.length).toBeGreaterThanOrEqual(5);
+    const missing = res.rows.flatMap((r) =>
+      DEFINER_GATES.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('functions that open a gate are VOLATILE', async () => {
+    const res = await pool.query<{ fn: string; vol: string }>(
+      `SELECT p.oid::regprocedure::text AS fn, p.provolatile AS vol
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.prosecdef AND p.prosrc LIKE '%set_config(%'`,
+    );
+    expect(res.rows.filter((r) => r.vol !== 'v').map((r) => r.fn)).toEqual([]);
+  });
+
+  it('a gate set by the app role opens nothing in another definer function', async () => {
+    await asRole(pool, 'autopilot_app', bob, async (c) => {
+      await c.query("SELECT set_config('app.gmail_lookup', 'on', true)");
+      await c.query("SELECT set_config('app.auth_lookup', 'on', true)");
+      // The app role sees only its own rows; the gate policies are for the migrator only.
+      const rows = await c.query('SELECT user_id FROM gmail_connections');
+      expect(rows.rowCount).toBe(0);
+      const users = await c.query('SELECT id FROM users WHERE id <> $1', [bob]);
+      expect(users.rowCount).toBe(0);
+      // Each definer function still answers only its own narrow question.
+      const owner = await c.query<{ id: string | null }>(
+        "SELECT app_gmail_mailbox_owner('alice@gmail.test') AS id",
+      );
+      expect(owner.rows[0]?.id).toBe(alice);
+      const count = await c.query<{ n: number }>('SELECT app_gmail_connection_count() AS n');
+      expect(count.rows[0]?.n).toBe(1);
+      // The pins are restored on exit: the caller's own setting is unchanged.
+      const after = await c.query<{ g: string }>(
+        "SELECT current_setting('app.gmail_lookup', true) AS g",
+      );
+      expect(after.rows[0]?.g).toBe('on');
+    });
+    await asRole(pool, 'autopilot_worker', null, async (c) => {
+      await c.query("SELECT set_config('app.gmail_lookup', 'on', true)");
+      const id = await c.query<{ id: string | null }>("SELECT app_auth_user_id('w_gate_0') AS id");
+      expect(id.rows[0]?.id).toBe(alice);
+      const rows = await c.query('SELECT user_id FROM gmail_connections');
+      expect(rows.rowCount).toBe(0);
+    });
+  });
+});

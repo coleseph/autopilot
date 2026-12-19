@@ -14,9 +14,16 @@ COMMENT ON COLUMN "gmail_connections"."last_push_at" IS 'class=S1 flags=';--> st
 -- a mailbox address (Pub/Sub push carries only the address, TM-INB-06; and one mailbox per
 -- account, AB-06). Both are SECURITY DEFINER functions that open a narrow owner-only policy
 -- for the duration of the call, like app_auth_user_id in 0010.
+--
+-- Gate rule (repo-wide, DEFINER_GATES in packages/db/src/definer-gates.int.test.ts): any caller can
+-- set a custom GUC such as app.gmail_lookup, and the gate policies apply inside every
+-- migrator-owned SECURITY DEFINER function. So every definer function pins every gate to '' with
+-- a function-level SET; its own set_config(..., true) still opens its gate inside the call, and the
+-- pins are restored on exit. Functions that call set_config are VOLATILE.
 CREATE OR REPLACE FUNCTION app_gmail_connection_count() RETURNS integer
-  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
+  SET app.gmail_lookup = '' SET app.auth_lookup = ''
 AS $$
 DECLARE
   v_count integer;
@@ -28,8 +35,9 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app_gmail_mailbox_owner(p_email text) RETURNS uuid
-  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
+  SET app.gmail_lookup = '' SET app.auth_lookup = ''
 AS $$
 DECLARE
   v_user uuid;
@@ -50,8 +58,9 @@ CREATE POLICY "gmail_connections_lookup" ON "gmail_connections" FOR SELECT TO au
 -- Polling fallback and watch renewal (T-504): which connected users are due a sync. Returns user ids
 -- only; the worker then syncs each one under its own user-subject scope (gmail_sync).
 CREATE OR REPLACE FUNCTION app_gmail_due_syncs(p_stale_seconds integer, p_limit integer) RETURNS SETOF uuid
-  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
+  SET app.gmail_lookup = '' SET app.auth_lookup = ''
 AS $$
 BEGIN
   PERFORM set_config('app.gmail_lookup', 'on', true);
@@ -69,3 +78,8 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app_gmail_due_syncs(integer, integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_gmail_due_syncs(integer, integer) TO autopilot_worker;
+--> statement-breakpoint
+-- Retrofit the gate pins onto the definer functions from earlier migrations (0007, 0010).
+ALTER FUNCTION app_auth_user_id(text) VOLATILE SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION app_intent_exemplar_candidates(timestamptz, integer, integer, integer)
+  SET app.gmail_lookup = '' SET app.auth_lookup = '';

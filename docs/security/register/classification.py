@@ -105,16 +105,34 @@ table("profile_answer_overrides", "Profiles", "user", "T-202", KEEP, U(
 # ---------------------------------------------------------------- Experience
 table("experience_items", "Experience", "user", "T-203", KEEP, U(
     ("employer", "S1", "F"), ("title", "S1", "F"), ("start_date", "S1"), ("end_date", "S1"),
-    ("location", "S2"), ("employment_type", "S1"), ("source_file_id", "S2", "P")))
+    ("location", "S2"), ("employment_type", "S1"), ("source_file_id", "S2", "P"),
+    ("kind", "S1", "", "role | education | volunteer"), ("origin", "S1", "", "resume | user"),
+    ("source_import_id", "S1"), ("header_start", "S1", "", "span of the role header in the import text"),
+    ("header_end", "S1"), ("match_key", "S1", "F", "normalized employer|title, for re-import matching"),
+    ("start_precision", "S1", "", "year | month"), ("end_precision", "S1"), ("is_current", "S1")))
 table("experience_facts", "Experience", "user", "T-203", KEEP, U(
     ("experience_item_id", "S1"), ("text", "S1", "F"), ("metric_value", "S1"), ("metric_unit", "S1"),
-    ("tools", "S1", "F"), ("source_span", "S1", "", "offsets into the parsed resume text"),
+    ("tools", "S1", "F"), ("source_span", "S1", "", "unused since T-203 (span_start/span_end); contract later"),
     ("never_use", "S1"), ("is_public", "S1", "", "T-605 publishes only facts with is_public"),
-    ("user_verified_at", "S1"), ("embedding", "S1", "F", "vector; embeddings can leak content, so S1 not S0")))
+    ("user_verified_at", "S1"), ("embedding", "S1", "F", "vector; embeddings can leak content, so S1 not S0"),
+    ("origin", "S1", "", "resume | user; resume facts must carry a span (CHECK)"),
+    ("source_import_id", "S1"), ("span_start", "S1", "", "offsets into the import's normalized text"),
+    ("span_end", "S1"), ("text_hash", "S1", "", "sha256 of the normalized fact text, for dedupe"),
+    ("user_edited_at", "S1", "", "merges never overwrite an edited fact")))
 table("projects", "Experience", "user", "T-203", KEEP, U(
-    ("name", "S1", "F"), ("description", "S1", "F"), ("url", "S1", "F"), ("fact_ids", "S1"), ("is_public", "S1")))
+    ("name", "S1", "F"), ("description", "S1", "F"), ("url", "S1", "F"), ("fact_ids", "S1"), ("is_public", "S1"),
+    ("source_import_id", "S1")))
 table("skills", "Experience", "user", "T-203", KEEP, U(
-    ("name", "S1", "F"), ("level", "S1"), ("years", "S1"), ("source", "S1")))
+    ("name", "S1", "F"), ("level", "S1"), ("years", "S1"), ("source", "S1"), ("source_import_id", "S1")))
+table("resume_imports", "Experience", "user", "T-203", KEEP, U(
+    ("file_id", "S2", "P", "files row with purpose resume; set null if the file is deleted"),
+    ("status", "S1", "", "queued | extracting | parsing | merging | review | done | failed"),
+    ("error_code", "S1", "", "closed enum (docs/design/T-203.md section 3.3); never free text"),
+    ("extractor_version", "S1"), ("text_sha256", "S1", "", "of the normalized text; equal hash short-circuits re-parsing"),
+    ("enc_extracted_text", "S2", "EFU", "normalized resume text; fact spans index into the decrypted string"),
+    ("text_length", "S1"), ("name_check", "S1", "", "match | mismatch | not_found (AB-07)"),
+    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1")),
+    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).")
 table("voice_profile", "Experience", "user", "T-209", KEEP, U(
     ("sample_file_ids", "S1", "P"), ("style_features", "S1", "F", "jsonb"), ("banned_phrases", "S1", "F")))
 

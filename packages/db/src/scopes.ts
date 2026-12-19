@@ -10,6 +10,11 @@
  *   scope (migration 0003) grant any rows.
  */
 export const SYSTEM_SCOPES = {
+  /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0011). */
+  retention_purge: {
+    subject: 'none',
+    description: 'Delete rows that passed their register retention period',
+  },
   /** Account deletion worker (T-210): deletes the users row, cascading. */
   account_deletion: {
     subject: 'user',

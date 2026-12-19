@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./alert-rules": "./src/alert-rules.ts",
+    "./redact": "./src/redact.ts",
     "./testing": "./src/test-support.ts"
   },
   "scripts": {
