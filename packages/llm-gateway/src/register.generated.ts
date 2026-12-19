@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '154dfb336d93230e86f5d216a6bd697a9124b805985449f7c6ac277be735333a';
+export const REGISTER_HASH = '439aadbeb48a1bc0596a8386b368dfc280b75e39d74a82262dce1b110bd8e1e4';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -639,12 +639,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'practice_sessions.updated_at': { cls: 'S1', flags: '' },
   'practice_sessions.user_id': { cls: 'S1', flags: '' },
   'prep_packs.application_id': { cls: 'S1', flags: '' },
+  'prep_packs.brief': { cls: 'S1', flags: 'F' },
+  'prep_packs.brief_status': { cls: 'S1', flags: '' },
   'prep_packs.company_brief': { cls: 'S1', flags: 'F' },
   'prep_packs.created_at': { cls: 'S1', flags: '' },
   'prep_packs.fact_ids': { cls: 'S1', flags: '' },
   'prep_packs.id': { cls: 'S1', flags: '' },
+  'prep_packs.interview_item_id': { cls: 'S1', flags: '' },
+  'prep_packs.pack_version': { cls: 'S0', flags: '' },
+  'prep_packs.prompt_versions': { cls: 'S0', flags: '' },
   'prep_packs.questions': { cls: 'S1', flags: 'F' },
   'prep_packs.sources': { cls: 'S0', flags: 'U' },
+  'prep_packs.stage': { cls: 'S1', flags: '' },
+  'prep_packs.status': { cls: 'S1', flags: '' },
   'prep_packs.updated_at': { cls: 'S1', flags: '' },
   'prep_packs.user_id': { cls: 'S1', flags: '' },
   'profile_answer_overrides.confirmed_at': { cls: 'S1', flags: '' },
@@ -822,12 +829,17 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'staff_users.role': { cls: 'S0', flags: '' },
   'staff_users.updated_at': { cls: 'S0', flags: '' },
   'story_bank.action': { cls: 'S1', flags: 'F' },
+  'story_bank.competencies': { cls: 'S1', flags: '' },
   'story_bank.created_at': { cls: 'S1', flags: '' },
+  'story_bank.edited_at': { cls: 'S1', flags: '' },
   'story_bank.fact_ids': { cls: 'S1', flags: '' },
+  'story_bank.hidden_at': { cls: 'S1', flags: '' },
   'story_bank.id': { cls: 'S1', flags: '' },
+  'story_bank.item_id': { cls: 'S1', flags: '' },
   'story_bank.question_ids': { cls: 'S1', flags: '' },
   'story_bank.result': { cls: 'S1', flags: 'F' },
   'story_bank.situation': { cls: 'S1', flags: 'F' },
+  'story_bank.story_key': { cls: 'S0', flags: '' },
   'story_bank.task': { cls: 'S1', flags: 'F' },
   'story_bank.title': { cls: 'S1', flags: 'F' },
   'story_bank.updated_at': { cls: 'S1', flags: '' },

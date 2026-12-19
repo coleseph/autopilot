@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-85 tables, 930 columns: 5 S3, 66 S2, 558 S1, 301 S0.
+85 tables, 942 columns: 5 S3, 66 S2, 567 S1, 304 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1178,10 +1178,17 @@ Owner **user** · RLS **yes** · item T-601 · retention: until the user deletes
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
 | `application_id` | S1 |  |  |
-| `questions` | S1 | F |  |
-| `company_brief` | S1 | F |  |
-| `sources` | S0 | U |  |
+| `questions` | S1 | F | selected questions, story map, gaps and asks |
+| `company_brief` | S1 | F | unused since T-601 part 3; dropped by a later contract step |
+| `sources` | S0 | U | brief sources: posting and company ids, URLs, titles |
 | `fact_ids` | S1 |  |  |
+| `interview_item_id` | S1 |  |  |
+| `stage` | S1 |  |  |
+| `status` | S1 |  |  |
+| `brief_status` | S1 |  |  |
+| `brief` | S1 | F | company brief claims, each with source ids (T-601 AC 2) |
+| `prompt_versions` | S0 |  |  |
+| `pack_version` | S0 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1200,8 +1207,13 @@ Free text may contain special-category details the user chose to write; excluded
 | `task` | S1 | F |  |
 | `action` | S1 | F |  |
 | `result` | S1 | F |  |
-| `fact_ids` | S1 |  |  |
+| `fact_ids` | S1 |  | never empty (story_bank_cites_facts_ck, T-601 AC 1) |
 | `question_ids` | S1 |  |  |
+| `item_id` | S1 |  |  |
+| `story_key` | S0 |  | sha256 of item id and sorted fact ids |
+| `competencies` | S1 |  |  |
+| `edited_at` | S1 |  |  |
+| `hidden_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

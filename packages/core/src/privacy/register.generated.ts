@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '425bbee7d515110f56639fa057737b75ef1413d67d7fa0879a50a83e8cd3e2c7';
+export const REGISTER_HASH = 'a9dc20a6ba7401e5ac7b54a1ffaaf2615634563225e61b59740d0569849fb7b6';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3601,6 +3601,41 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stage',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'brief_status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'brief',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'prompt_versions',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pack_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -3659,6 +3694,31 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'question_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'story_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'competencies',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'hidden_at',
         cls: 'S1',
         flags: '',
       },
