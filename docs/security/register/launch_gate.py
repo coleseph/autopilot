@@ -174,7 +174,40 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      # V16.3.2-4: denials are log-only by design. The `authz-denial-spike` alarm reads the `authz.denied`
+      "V1.3.4": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+    ],
+    "V5.1.1": [
+        {"kind": "doc", "path": "docs/runbooks/file-uploads.md", "heading": "Policy per purpose (ASVS V5.1.1; source: `apps/api/src/files/policy.ts`)"},
+    ],
+    "V5.2.1": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "declared type must match extension and be allowed for the purpose"},
+    ],
+    "V5.2.2": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "mismatched extension/content is rejected and the object is removed (AC 2)"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+    ],
+    "V5.2.3": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "DOCX: valid is accepted; zip bomb, too many entries, macros and path traversal are rejected"},
+    ],
+    "V5.3.1": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "clean PDF is released from quarantine and downloadable as an attachment"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "downloadUrl refuses server-encrypted objects (served through getServerObject)"},
+    ],
+    "V5.3.2": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "object keys never contain the user-supplied file name"},
+    ],
+    "V5.4.1": [
+        {"kind": "test", "path": "apps/api/test/files-disposition.test.ts", "name": "T-510: test for ASVS V5.4.1 a user-submitted name is reduced to a safe base name before it is stored"},
+    ],
+    "V5.4.2": [
+        {"kind": "test", "path": "apps/api/test/files-disposition.test.ts", "name": "T-510: test for ASVS V5.4.2 the name in Content-Disposition is RFC 6266 and 8187 encoded"},
+    ],
+    "V5.4.3": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "EICAR test file is quarantined and never served (AC 1)"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "a scanner failure fails closed: the file stays pending in quarantine"},
+    ],
+    # V16.3.2-4: denials are log-only by design. The `authz-denial-spike` alarm reads the `authz.denied`
     # log line, so a scan cannot flood audit_events; the catalog action of that name is not emitted.
     "V16.3.2": [
         {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.2 an ownership failure is logged as ownership_denied while the 404 stays identical"},
@@ -350,7 +383,7 @@ CARRYOVERS = [
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
-    {"id": "CO-9", "sourcePr": 161, "status": "open", "fixPr": None,
+    {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
     {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
@@ -361,4 +394,7 @@ CARRYOVERS = [
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
     {"id": "CO-12", "sourcePr": 152, "status": "open", "fixPr": None,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
+    {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
+     "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
+                "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
 ]

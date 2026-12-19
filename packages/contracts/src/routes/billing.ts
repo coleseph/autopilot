@@ -51,3 +51,45 @@ export const billingStripeWebhook = defineContract({
   rateLimit: 'none',
   bodyLimitBytes: 256 * 1024,
 });
+
+/**
+ * What the user buys (T-508 section 7). A product, never a plan: the server maps it to a Stripe
+ * price lookup key, and the plan follows only from the subscription Stripe then reports.
+ */
+export const BILLING_PRODUCTS = ['pro_monthly'] as const;
+export const BillingProductSchema = z.enum(BILLING_PRODUCTS);
+export type BillingProduct = z.infer<typeof BillingProductSchema>;
+
+/** A Stripe-hosted page (Checkout or the Customer Portal); the web app navigates to it. */
+export const BillingRedirect = z.object({
+  url: z.url({ protocol: /^https$/, hostname: /^(checkout|billing)\.stripe\.com$/ }),
+});
+
+/**
+ * Start a subscription with Stripe Checkout. Needs a verified email. 409 `conflict` when the
+ * account already has a paid plan; 503 `unavailable` when Stripe cannot be reached. Calls Stripe,
+ * so the handler runs outside any database transaction.
+ */
+export const billingCheckout = defineContract({
+  id: 'billing.checkout',
+  method: 'POST',
+  path: '/v1/billing/checkout',
+  body: z.object({ product: BillingProductSchema }).strict(),
+  response: BillingRedirect,
+  auth: { kind: 'authenticated', audiences: ['web'] },
+  externalIo: true,
+});
+
+/**
+ * Open the Stripe Customer Portal (change card, cancel). Step-up, because it changes payment
+ * details. 409 `conflict` when the account has never subscribed.
+ */
+export const billingPortal = defineContract({
+  id: 'billing.portal',
+  method: 'POST',
+  path: '/v1/billing/portal',
+  response: BillingRedirect,
+  auth: { kind: 'authenticated', audiences: ['web'] },
+  stepUp: true,
+  externalIo: true,
+});

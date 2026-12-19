@@ -196,6 +196,25 @@ export async function loadBillingCustomerId(tx: Tx, userId: string): Promise<str
   return res.rows[0]?.stripe_customer_id ?? null;
 }
 
+/**
+ * Link the Stripe customer created at checkout to its user, once. A concurrent or earlier link
+ * wins (ON CONFLICT DO NOTHING), and the stored id is returned, so every caller uses one customer.
+ * Caller holds `billing_sync` for the user.
+ */
+export async function linkBillingCustomer(
+  tx: Tx,
+  userId: string,
+  stripeCustomerId: string,
+): Promise<string> {
+  await tx.execute(sql`
+    INSERT INTO billing_customers (user_id, stripe_customer_id)
+    VALUES (${userId}, ${stripeCustomerId})
+    ON CONFLICT (user_id) DO NOTHING`);
+  const stored = await loadBillingCustomerId(tx, userId);
+  if (stored === null) throw new Error('billing customer link not visible after insert');
+  return stored;
+}
+
 /** A PG unique violation on `constraint`, through Drizzle's wrapping (`.cause`). */
 function isUniqueViolation(err: unknown, constraint: string): boolean {
   for (let e: unknown = err, depth = 0; e !== null && e !== undefined && depth < 4; depth += 1) {

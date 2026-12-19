@@ -50,6 +50,7 @@ export const AUDIT_ACTIONS = [
   'outreach.optout',
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
+  'billing.portal_opened',
   'support.billing.allow_card',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -106,6 +107,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'outreach.optout': 'T-604',
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
+  'billing.portal_opened': 'T-508',
   'support.billing.allow_card': 'T-508',
 };
 

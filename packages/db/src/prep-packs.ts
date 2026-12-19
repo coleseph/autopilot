@@ -151,6 +151,24 @@ export async function loadOtherPostings(
   }));
 }
 
+/** `ARRAY[...]::uuid[]` (or an empty uuid[]) as bound parameters. */
+const uuidArray = (ids: readonly string[]) =>
+  ids.length === 0
+    ? sql`'{}'::uuid[]`
+    : sql`${sql.raw('ARRAY[')}${sql.join(
+        ids.map((x) => sql`${x}`),
+        sql`, `,
+      )}${sql.raw(']::uuid[]')}`;
+
+/** `ARRAY[...]::text[]` (or an empty text[]) as bound parameters. */
+const textArray = (xs: readonly string[]) =>
+  xs.length === 0
+    ? sql`'{}'::text[]`
+    : sql`${sql.raw('ARRAY[')}${sql.join(
+        xs.map((x) => sql`${x}`),
+        sql`, `,
+      )}${sql.raw(']::text[]')}`;
+
 /** Content key of a story: the same item and fact set give the same key (design §5.4). */
 export function storyKeyOf(itemId: string, factIds: readonly string[]): string {
   return createHash('sha256')
@@ -171,7 +189,8 @@ export interface StoryWrite {
 
 /**
  * Inserts stories, or refreshes an existing story with the same content key. A story the user
- * edited is never overwritten. Returns the story ids in input order.
+ * edited is never overwritten. Throws when the item is not the user's, or a cited fact is not a
+ * citable fact of that item. Returns the story ids in input order.
  */
 export async function upsertStories(
   tx: Tx,
@@ -182,29 +201,33 @@ export async function upsertStories(
   for (const s of stories) {
     if (s.factIds.length === 0) throw new Error('a story must cite at least one fact');
     const key = storyKeyOf(s.itemId, s.factIds);
+    const facts = uuidArray(s.factIds);
+    // FK checks ignore RLS: the item and every cited fact must be this user's own, the facts must
+    // belong to the item and still be citable. Otherwise nothing is written and this throws.
     const r = await tx.execute<{ id: string }>(sql`
       INSERT INTO story_bank (user_id, item_id, story_key, title, competencies, situation, task,
                               action, result, fact_ids)
-      VALUES (${userId}, ${s.itemId}, ${key}, ${s.title},
-              ${sql.raw('ARRAY[')}${sql.join(
-                s.competencies.map((c) => sql`${c}`),
-                sql`, `,
-              )}${sql.raw(']::text[]')},
-              ${s.situation}, ${s.task}, ${s.action}, ${s.result},
-              ${sql.raw('ARRAY[')}${sql.join(
-                s.factIds.map((f) => sql`${f}`),
-                sql`, `,
-              )}${sql.raw(']::uuid[]')})
+      SELECT ${userId}, ${s.itemId}, ${key}, ${s.title}, ${textArray(s.competencies)},
+             ${s.situation}, ${s.task}, ${s.action}, ${s.result}, ${facts}
+       WHERE EXISTS (SELECT 1 FROM experience_items i
+                      WHERE i.id = ${s.itemId} AND i.user_id = ${userId})
+         AND NOT EXISTS (
+               SELECT unnest(${facts})
+               EXCEPT
+               SELECT f.id FROM experience_facts f
+                WHERE f.user_id = ${userId} AND f.experience_item_id = ${s.itemId}
+                  AND f.user_verified_at IS NOT NULL AND f.never_use = false)
       ON CONFLICT (user_id, story_key) WHERE story_key IS NOT NULL DO UPDATE
          SET title = CASE WHEN story_bank.edited_at IS NULL THEN excluded.title ELSE story_bank.title END,
-             competencies = excluded.competencies,
+             competencies = CASE WHEN story_bank.edited_at IS NULL THEN excluded.competencies ELSE story_bank.competencies END,
              situation = CASE WHEN story_bank.edited_at IS NULL THEN excluded.situation ELSE story_bank.situation END,
              task = CASE WHEN story_bank.edited_at IS NULL THEN excluded.task ELSE story_bank.task END,
              action = CASE WHEN story_bank.edited_at IS NULL THEN excluded.action ELSE story_bank.action END,
              result = CASE WHEN story_bank.edited_at IS NULL THEN excluded.result ELSE story_bank.result END
       RETURNING id`);
     const id = r.rows[0]?.id;
-    if (id === undefined) throw new Error('story upsert returned no id');
+    if (id === undefined)
+      throw new Error("story refused: the item or a cited fact is not the user's citable fact");
     ids.push(id);
   }
   return ids;
@@ -287,22 +310,31 @@ export interface PrepPackWrite {
   readonly packVersion: number;
 }
 
-/** One pack per application: insert, or replace the previous build. Returns the pack id. */
+/**
+ * One pack per application: insert, or replace the previous build. Returns the pack id. Throws when
+ * the application, the interview item or a fact id is not the user's own.
+ */
 export async function savePrepPack(tx: Tx, userId: string, p: PrepPackWrite): Promise<string> {
-  const factIds =
-    p.factIds.length === 0
-      ? sql`'{}'::uuid[]`
-      : sql`${sql.raw('ARRAY[')}${sql.join(
-          p.factIds.map((f) => sql`${f}`),
-          sql`, `,
-        )}${sql.raw(']::uuid[]')}`;
+  const factIds = uuidArray(p.factIds);
+  // FK checks ignore RLS: the application, the interview item (on that application) and every
+  // fact must be this user's own. Otherwise nothing is written and this throws.
   const r = await tx.execute<{ id: string }>(sql`
     INSERT INTO prep_packs (user_id, application_id, interview_item_id, stage, status, questions,
                             sources, fact_ids, brief_status, brief, prompt_versions, pack_version)
-    VALUES (${userId}, ${p.applicationId}, ${p.interviewItemId}, ${p.stage}, ${p.status},
-            ${JSON.stringify(p.questions)}::jsonb, ${JSON.stringify(p.sources)}::jsonb, ${factIds},
-            ${p.briefStatus}, ${JSON.stringify(p.brief)}::jsonb,
-            ${JSON.stringify(p.promptVersions)}::jsonb, ${p.packVersion})
+    SELECT ${userId}, ${p.applicationId}, ${p.interviewItemId}::uuid, ${p.stage}, ${p.status},
+           ${JSON.stringify(p.questions)}::jsonb, ${JSON.stringify(p.sources)}::jsonb, ${factIds},
+           ${p.briefStatus}, ${JSON.stringify(p.brief)}::jsonb,
+           ${JSON.stringify(p.promptVersions)}::jsonb, ${p.packVersion}
+     WHERE EXISTS (SELECT 1 FROM applications a
+                    WHERE a.id = ${p.applicationId} AND a.user_id = ${userId})
+       AND (${p.interviewItemId}::uuid IS NULL OR EXISTS (
+              SELECT 1 FROM interview_items i
+               WHERE i.id = ${p.interviewItemId}::uuid AND i.user_id = ${userId}
+                 AND i.application_id = ${p.applicationId}))
+       AND NOT EXISTS (
+             SELECT unnest(${factIds})
+             EXCEPT
+             SELECT f.id FROM experience_facts f WHERE f.user_id = ${userId})
     ON CONFLICT (user_id, application_id) WHERE application_id IS NOT NULL DO UPDATE
        SET interview_item_id = coalesce(excluded.interview_item_id, prep_packs.interview_item_id),
            stage = excluded.stage, status = excluded.status, questions = excluded.questions,
@@ -311,7 +343,8 @@ export async function savePrepPack(tx: Tx, userId: string, p: PrepPackWrite): Pr
            prompt_versions = excluded.prompt_versions, pack_version = excluded.pack_version
     RETURNING id`);
   const id = r.rows[0]?.id;
-  if (id === undefined) throw new Error('prep pack upsert returned no id');
+  if (id === undefined)
+    throw new Error("prep pack refused: the application, item or a fact is not the user's");
   return id;
 }
 
@@ -322,13 +355,7 @@ export async function setStoryQuestions(
   questionIdsByStory: ReadonlyMap<string, readonly string[]>,
 ): Promise<void> {
   for (const [storyId, qids] of questionIdsByStory) {
-    const arr =
-      qids.length === 0
-        ? sql`'{}'::uuid[]`
-        : sql`${sql.raw('ARRAY[')}${sql.join(
-            qids.map((q) => sql`${q}`),
-            sql`, `,
-          )}${sql.raw(']::uuid[]')}`;
+    const arr = uuidArray(qids);
     await tx.execute(
       sql`UPDATE story_bank SET question_ids = ${arr} WHERE id = ${storyId} AND user_id = ${userId}`,
     );

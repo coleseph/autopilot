@@ -1,12 +1,13 @@
 /**
- * Background service worker wiring (T-408 part 1). The only listener is `runtime.onMessage`,
- * guarded by `acceptMessage`; there is no `onMessageExternal` anywhere (S1). Fill, save-job and
- * outcome handling arrive in parts 2 and 3; until then those messages get `not_available`.
+ * Background service worker wiring (T-408). The only listener is `runtime.onMessage`, guarded by
+ * `acceptMessage`; there is no `onMessageExternal` anywhere (S1). Fill, outcome and save-job
+ * handling live in `fill.ts`.
  */
 import type { BuildTarget } from '../hosts.js';
 import { acceptMessage } from './accept.js';
 import { createAuthedApi, exchangeCode, refreshTokens, type AuthedApi } from './api.js';
 import type { ChromeApi } from './chrome.js';
+import { createFillController, type FillController } from './fill.js';
 import { startPairing } from './pairing.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
@@ -20,13 +21,14 @@ export interface BackgroundConfig {
 export interface Background {
   readonly tokens: TokenStore;
   readonly api: AuthedApi;
+  readonly fill: FillController;
   handle(raw: unknown, sender: Parameters<typeof acceptMessage>[1]): Promise<unknown>;
 }
 
 export function startBackground(
   chrome: ChromeApi,
   config: BackgroundConfig,
-  io: { readonly fetch: typeof fetch; readonly crypto: CryptoLike },
+  io: { readonly fetch: typeof fetch; readonly crypto: CryptoLike; readonly now?: () => number },
 ): Background {
   const apiDeps = {
     apiOrigin: config.apiOrigin,
@@ -38,6 +40,13 @@ export function startBackground(
     refresh: (rt) => refreshTokens(apiDeps, rt),
   });
   const api = createAuthedApi(apiDeps, tokens);
+  const fill = createFillController({
+    api,
+    session: chrome.storage.session,
+    local: chrome.storage.local,
+    sendToTab: (tabId, msg) => chrome.tabs.sendMessage(tabId, msg),
+    now: io.now ?? (() => Date.now()),
+  });
   const ctx = {
     extensionId: chrome.runtime.id,
     target: config.target,
@@ -47,10 +56,13 @@ export function startBackground(
   const handle = async (raw: unknown, sender: Parameters<typeof acceptMessage>[1]) => {
     const a = acceptMessage(ctx, sender, raw);
     if (!a.ok) return { error: 'rejected' };
-    if (a.from === 'content') return { error: 'not_available' };
+    if (a.from === 'content') return fill.onContent(a);
     switch (a.msg.type) {
       case 'panel.state':
-        return { paired: await tokens.isPaired() };
+        return { paired: await tokens.isPaired(), prefs: await fill.prefs() };
+      case 'panel.setPrefs':
+        await fill.setPrefs({ autoFillOnOpen: a.msg.autoFillOnOpen });
+        return { prefs: await fill.prefs() };
       case 'pair.start':
         return startPairing({
           extensionId: chrome.runtime.id,
@@ -65,8 +77,9 @@ export function startBackground(
         await tokens.clear();
         return { paired: false };
       case 'panel.fill':
+        return fill.fill(a.msg.tabId);
       case 'panel.saveJob':
-        return { error: 'not_available' };
+        return fill.saveJob(a.msg.tabId);
     }
   };
 
@@ -78,5 +91,5 @@ export function startBackground(
     });
     return true;
   });
-  return { tokens, api, handle };
+  return { tokens, api, fill, handle };
 }

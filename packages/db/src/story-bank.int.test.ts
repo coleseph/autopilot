@@ -5,12 +5,19 @@ import { createDatabase, type Database } from './client.js';
 import {
   hideStoriesWithUncitableFacts,
   listStories,
+  savePrepPack,
   storyKeyOf,
   upsertStories,
+  type PrepPackWrite,
   type StoryWrite,
 } from './prep-packs.js';
 import { withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  seedApplication,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
   let tdb: TestDatabase;
@@ -20,6 +27,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
   let itemId = '';
   let fact1 = '';
   let fact2 = '';
+  let unverified = '';
+  let appA = '';
+  let appA2 = '';
+  let appB = '';
+  let itemA = '';
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -47,6 +59,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
       ).rows[0]?.id ?? '';
     fact1 = await f('Cut p99 latency by 40%');
     fact2 = await f('Led the migration to Postgres 16');
+    unverified =
+      (
+        await tdb.pool.query<{ id: string }>(
+          "INSERT INTO experience_facts (user_id, experience_item_id, text) VALUES ($1, $2, 'Not yet verified') RETURNING id",
+          [a, itemId],
+        )
+      ).rows[0]?.id ?? '';
+    appA = await seedApplication(tdb.pool, { userId: a, state: 'queued' });
+    appA2 = await seedApplication(tdb.pool, { userId: a, state: 'queued' });
+    appB = await seedApplication(tdb.pool, { userId: b, state: 'queued' });
+    const event = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO email_events (user_id, gmail_message_id, category) VALUES ($1, 'm1', 'interview_scheduling') RETURNING id",
+        [a],
+      )
+    ).rows[0]?.id;
+    itemA =
+      (
+        await tdb.pool.query<{ id: string }>(
+          "INSERT INTO interview_items (user_id, email_event_id, application_id, sender_verified, status) VALUES ($1, $2, $3, false, 'to_schedule') RETURNING id",
+          [a, event, appA],
+        )
+      ).rows[0]?.id ?? '';
   });
   afterAll(async () => {
     await tdb.drop();
@@ -113,5 +148,69 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
     expect(n).toBe(1);
     const rows = await withUserTx(db, a, (tx) => listStories(tx, a));
     expect(rows.map((r) => r.id)).not.toContain(id);
+  });
+
+  it("refuses a story naming another user's item or facts (FK checks ignore RLS)", async () => {
+    const before = await tdb.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM story_bank');
+    await expect(
+      withUserTx(db, b, (tx) => upsertStories(tx, b, [story({ title: 'Stolen' })])),
+    ).rejects.toThrow(/story refused/);
+    await expect(
+      withUserTx(db, a, (tx) => upsertStories(tx, a, [story({ factIds: [unverified] })])),
+    ).rejects.toThrow(/story refused/);
+    const after = await tdb.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM story_bank');
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+  });
+
+  const pack = (over: Partial<PrepPackWrite> = {}): PrepPackWrite => ({
+    applicationId: appA,
+    interviewItemId: itemA,
+    stage: 'unknown',
+    status: 'ready',
+    questions: { questions: [] },
+    sources: [],
+    factIds: [fact1],
+    briefStatus: null,
+    brief: null,
+    promptVersions: {},
+    packVersion: 1,
+    ...over,
+  });
+
+  it('saves one pack per application', async () => {
+    const first = await withUserTx(db, a, (tx) => savePrepPack(tx, a, pack()));
+    const again = await withUserTx(db, a, (tx) =>
+      savePrepPack(tx, a, pack({ status: 'partial', interviewItemId: null })),
+    );
+    expect(again).toBe(first);
+    const r = await tdb.pool.query<{ status: string; interview_item_id: string }>(
+      'SELECT status, interview_item_id FROM prep_packs WHERE id = $1',
+      [first],
+    );
+    expect(r.rows).toEqual([{ status: 'partial', interview_item_id: itemA }]);
+  });
+
+  it("refuses a pack naming another user's application, item or facts", async () => {
+    const refused = /prep pack refused/;
+    await expect(
+      withUserTx(db, b, (tx) => savePrepPack(tx, b, pack({ interviewItemId: null, factIds: [] }))),
+    ).rejects.toThrow(refused);
+    await expect(
+      withUserTx(db, b, (tx) => savePrepPack(tx, b, pack({ applicationId: appB, factIds: [] }))),
+    ).rejects.toThrow(refused);
+    await expect(
+      withUserTx(db, b, (tx) =>
+        savePrepPack(tx, b, pack({ applicationId: appB, interviewItemId: null })),
+      ),
+    ).rejects.toThrow(refused);
+    // The user's own item, but on another application.
+    await expect(
+      withUserTx(db, a, (tx) => savePrepPack(tx, a, pack({ applicationId: appA2 }))),
+    ).rejects.toThrow(refused);
+    const r = await tdb.pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM prep_packs WHERE user_id = $1',
+      [b],
+    );
+    expect(r.rows[0]?.n).toBe(0);
   });
 });

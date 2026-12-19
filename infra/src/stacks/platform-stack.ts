@@ -6,6 +6,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
+import { Breakglass } from '../constructs/breakglass.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
@@ -120,6 +121,13 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
+    new Breakglass(this, 'Breakglass', {
+      config,
+      logKey: this.keys.telemetry,
+      trailLogGroup: audit.trailLogGroup,
+      topic: observability.topic,
+      dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
+    });
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
