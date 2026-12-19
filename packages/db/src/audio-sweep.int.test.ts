@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { finishAudioSweep, listDueAudio } from './audio-sweep.js';
 import { createDataAccess, type DataAccess } from './index.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-602 audio sweep storage', () => {
   let tdb: TestDatabase;
@@ -86,15 +86,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 audio sweep storage', () => {
     ).toBe(2);
   });
 
-  it('the scope cannot read text sessions', async () => {
+  it('the worker reaches nothing but the two functions: no direct rows, scope required', async () => {
     await tdb.pool.query(
       `INSERT INTO practice_sessions (user_id, question_key, question_text, mode, status, transcript)
        VALUES ($1, 'common:t', 'Q?', 'text', 'done', 'secret words')`,
       [user],
     );
-    const seen = await data.withSystemTx(sweep, (tx) =>
-      tx.execute(sql`SELECT count(*)::int AS n FROM practice_sessions WHERE mode = 'text'`),
+    const direct = await data.withSystemTx(sweep, (tx) =>
+      tx.execute(
+        sql`SELECT (SELECT count(*) FROM practice_sessions)::int AS s, (SELECT count(*) FROM files)::int AS f`,
+      ),
     );
-    expect(seen.rows[0]).toMatchObject({ n: 0 });
+    expect(direct.rows[0]).toMatchObject({ s: 0, f: 0 });
+    // Another scope, or no scope, may not call the functions.
+    await expect(
+      data.withSystemTx({ scope: 'retention_purge', reason: 't', traceId: 't' }, (tx) =>
+        listDueAudio(tx, 10),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      data.withSystemTx({ scope: 'retention_purge', reason: 't', traceId: 't' }, (tx) =>
+        finishAudioSweep(tx, randomUUID()),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('the app role cannot execute the functions', async () => {
+    await asRole(tdb.pool, 'autopilot_app', user, async (c) => {
+      await expect(c.query('SELECT * FROM app_audio_sweep_due(10)')).rejects.toThrow(
+        /permission denied/,
+      );
+    });
   });
 });
