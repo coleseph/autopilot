@@ -7,6 +7,24 @@ export {
   type RouteSpendCounter,
 } from './budget.js';
 export { createMemoryCache, type ResponseCache } from './cache.js';
+export {
+  EMBEDDING_DIMENSIONS,
+  EMBEDDING_MODEL,
+  EMBED_BATCH_SIZE,
+  EMBED_KINDS,
+  EMBED_MAX_CHARS,
+  cosine,
+  createEmbedder,
+  createReplayEmbeddingTransport,
+  createVoyageTransport,
+  selectEmbeddingTransport,
+  type EmbedContext,
+  type EmbedInputType,
+  type EmbedKind,
+  type EmbedResult,
+  type Embedder,
+  type EmbeddingTransport,
+} from './embed.js';
 export { createDbLedger } from './db-ledger.js';
 export { LlmGatewayError, isLlmError, type LlmErrorCode } from './errors.js';
 export type { FieldSource } from './fields.js';
@@ -68,5 +86,12 @@ export {
   gradeRubric,
   judgementMatchesRubric,
 } from './routes/grade-rubric.js';
+export {
+  TAILOR_LIMITS,
+  TAILOR_MAX_TOKENS,
+  TailorResumeOutput,
+  tailorResume,
+} from './routes/tailor-resume.js';
+export { worstCaseMicros, estimateTokens, costMicros } from './models.js';
 export type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 export { UNTRUSTED_NOTICE, createDelimiter } from './untrusted.js';

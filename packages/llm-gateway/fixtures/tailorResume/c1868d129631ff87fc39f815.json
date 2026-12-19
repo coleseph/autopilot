@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "c1868d129631ff87fc39f815",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@6e88eed228d3",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Rebuilt the checkout in React and TypeScript, raising mobile conversion 8%\",\"factIds\":[\"0190f000-0000-7000-8000-000000007531\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000007530\",\"bullets\":[{\"text\":\"Rebuilt the checkout in React and TypeScript, raising mobile conversion 8%\",\"factIds\":[\"0190f000-0000-7000-8000-000000007531\"]},{\"text\":\"Set up Playwright tests for the 5 highest-traffic flows\",\"factIds\":[\"0190f000-0000-7000-8000-000000007532\"]},{\"text\":\"Started the Storybook component library now used across the web app\",\"factIds\":[\"0190f000-0000-7000-8000-000000007533\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-000000007594\",\"bullets\":[{\"text\":\"Rewrote the booking pages in plain CSS, cutting page weight by 300 KB\",\"factIds\":[\"0190f000-0000-7000-8000-000000007595\"]},{\"text\":\"Fixed accessibility issues found in an external audit before launch\",\"factIds\":[\"0190f000-0000-7000-8000-000000007596\"]}]}],\"skills\":[\"TypeScript\",\"Playwright\",\"React\",\"CSS\",\"Storybook\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1075,
+      "outputTokens": 1749,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
