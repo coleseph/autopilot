@@ -30,6 +30,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
+import { runClosedJobSweep } from '../discovery/closed-jobs.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -53,6 +54,8 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 
 /** The sweeper's interval (T-602 design section 3): audio is gone within 24 h of upload. */
 export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
+/** T-706: how often applications on closed jobs are moved to needs_you. */
+export const CLOSED_JOB_SWEEP_EVERY_MS = 15 * 60_000;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
@@ -80,6 +83,8 @@ export interface WorkerWiring {
   };
   /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
   readonly retentionPurge?: boolean;
+  /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. */
+  readonly closedJobSweep?: boolean;
   /**
    * Voice practice retention (T-602, CO-14): the audio sweeper every 15 minutes and the daily AI
    * opt-out check. Both write the system checks the voice_practice flag reads, so a privacy service
@@ -155,6 +160,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...(w.retentionPurge === true
       ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      : {}),
+    ...(w.closedJobSweep === true
+      ? {
+          'privacy.closed_job_sweep': {
+            everyMs: CLOSED_JOB_SWEEP_EVERY_MS,
+            run: async () => {
+              await runClosedJobSweep({ data: w.data });
+            },
+          },
+        }
       : {}),
     ...(audio
       ? {

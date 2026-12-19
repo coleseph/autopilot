@@ -51,6 +51,7 @@ const full: WorkerWiring = {
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
+  closedJobSweep: true,
   practiceAudio: {
     store: {
       deleteEverywhere: () => Promise.resolve(),
@@ -70,6 +71,7 @@ const WIRED_JOBS = [
   'privacy.ai_optout_check',
   'privacy.audio_sweep',
   'privacy.breakglass_review',
+  'privacy.closed_job_sweep',
   'privacy.deletion_scheduler',
   'privacy.retention_purge',
 ];

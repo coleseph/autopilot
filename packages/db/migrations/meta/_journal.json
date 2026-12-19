@@ -316,6 +316,13 @@
       "when": 1797722085484,
       "tag": "0048_t706_job_closure",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797723131441,
+      "tag": "0049_t706_closed_job_applications",
+      "breakpoints": true
     }
   ]
 }
