@@ -187,7 +187,7 @@ export class Compute extends Construct {
     const workers = this.mkTaskRole(
       'Workers',
       assumedBy,
-      'Workers: browser runs, traces, documents read',
+      'Workers: traces, documents, export, user key unwrap',
     );
     workers.addToPolicy(dbConnect);
     workers.addToPolicy(
@@ -200,6 +200,31 @@ export class Compute extends Construct {
       new iam.PolicyStatement({
         actions: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject'],
         resources: [buckets.documents.arnForObjects('*')],
+      }),
+    );
+    // Data export (T-210): the worker deletes the sealed archive at expiry and each decrypted
+    // download copy after its link dies. Delete is scoped to those two prefixes only.
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ExportObjectsDelete',
+        actions: ['s3:DeleteObject'],
+        resources: [
+          buckets.documents.arnForObjects('exports/*'),
+          buckets.documents.arnForObjects('exports-tmp/*'),
+        ],
+      }),
+    );
+    // ADR-0024: the export worker unwraps the user's DEK to decrypt E columns and files. Decrypt
+    // only (never Encrypt or GenerateDataKey), and only for a wrapped user DEK.
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EnvelopeKeysUnwrapOnly',
+        actions: ['kms:Decrypt'],
+        resources: [keys.data.keyArn],
+        conditions: {
+          Null: { 'kms:EncryptionContext:user_id': 'false' },
+          StringEquals: { 'kms:EncryptionContext:purpose': 'user_dek' },
+        },
       }),
     );
     // Deletion ledger (T-210 3.5): write-once entries; no read, no delete (Object Lock as well).
