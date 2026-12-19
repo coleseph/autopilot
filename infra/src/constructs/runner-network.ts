@@ -1,5 +1,8 @@
-import { Fn, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as cr from 'aws-cdk-lib/custom-resources';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as nfw from 'aws-cdk-lib/aws-networkfirewall';
@@ -7,6 +10,9 @@ import * as r53r from 'aws-cdk-lib/aws-route53resolver';
 import { Construct } from 'constructs';
 import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
 import type { EnvConfig } from '../config.js';
+
+/** Drops per 5 minutes above which the alarm fires (a healthy runner makes none). */
+export const FIREWALL_DROP_BASELINE_PER_5M = 5;
 
 /** Stateful rules that must come first: nothing but TCP to 443 leaves the runner VPC. */
 export const EGRESS_GUARD_RULES = [
@@ -69,6 +75,8 @@ export class RunnerNetwork extends Construct {
   /** The runner task security group: 443 out only (firewall-forced) and to the endpoint SG. */
   public readonly runnerSg: ec2.SecurityGroup;
   public readonly allowedDomains: readonly string[];
+  /** Fires when the firewall drops more than the baseline in 5 minutes; platform adds the action. */
+  public dropAlarm!: cw.Alarm;
 
   constructor(scope: Construct, id: string, props: RunnerNetworkProps) {
     super(scope, id);
@@ -229,21 +237,52 @@ export class RunnerNetwork extends Construct {
         ],
       },
     });
+    const filter = new logs.MetricFilter(this, 'FirewallDrops', {
+      logGroup: alerts,
+      metricNamespace: 'Autopilot/RunnerNetwork',
+      metricName: 'FirewallDrops',
+      filterPattern: logs.FilterPattern.stringValue('$.event.alert.action', '=', 'blocked'),
+      metricValue: '1',
+    });
+    this.dropAlarm = new cw.Alarm(this, 'FirewallDropsAlarm', {
+      metric: filter.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
+      threshold: FIREWALL_DROP_BASELINE_PER_5M,
+      evaluationPeriods: 1,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+      alarmDescription:
+        'Auto runner Network Firewall dropped more connections than the baseline in 5 minutes: a runner tried to reach a host outside the allowlist. Check the alert log and the attempt traces; never widen the allowlist to silence it.',
+    });
     return firewall;
   }
 
   /**
-   * Per AZ: runner -> firewall endpoint; NAT-side return traffic -> firewall endpoint. The firewall
-   * subnets already default-route to the NAT. `attrEndpointIds` is a list of `<az>:<vpce-id>` in
-   * subnet-mapping order; if AWS ever returned another order the routes would point at the wrong
-   * AZ's endpoint and runner traffic would be dropped, which fails closed (no other route exists).
+   * Per AZ: runner -> firewall endpoint of THAT AZ; NAT-side return traffic -> the same endpoint.
+   * The firewall subnets already default-route to the NAT. `attrEndpointIds` carries no documented
+   * AZ order, so the endpoint of each AZ is read from `DescribeFirewall` `SyncStates[az]`.
    */
   private routeThroughFirewall(): void {
     const runnerSubnets = this.vpc.selectSubnets({ subnetGroupName: 'runner' }).subnets;
     const publicSubnets = this.vpc.selectSubnets({ subnetGroupName: 'public' }).subnets;
     runnerSubnets.forEach((runner, i) => {
       const pub = publicSubnets[i] as ec2.ISubnet;
-      const vpce = Fn.select(1, Fn.split(':', Fn.select(i, this.firewall.attrEndpointIds)));
+      const az = runner.availabilityZone;
+      const lookup = new cr.AwsCustomResource(this, `EndpointOf${i}`, {
+        onUpdate: {
+          service: 'NetworkFirewall',
+          action: 'describeFirewall',
+          parameters: { FirewallArn: this.firewall.ref },
+          physicalResourceId: cr.PhysicalResourceId.of(`${this.firewall.ref}/${az}`),
+        },
+        policy: cr.AwsCustomResourcePolicy.fromStatements([
+          new iam.PolicyStatement({
+            actions: ['network-firewall:DescribeFirewall'],
+            resources: [this.firewall.ref],
+          }),
+        ]),
+        installLatestAwsSdk: false,
+      });
+      const vpce = lookup.getResponseField(`FirewallStatus.SyncStates.${az}.Attachment.EndpointId`);
       new ec2.CfnRoute(this, `RunnerDefault${i}`, {
         routeTableId: runner.routeTable.routeTableId,
         destinationCidrBlock: '0.0.0.0/0',

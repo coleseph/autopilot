@@ -8,9 +8,9 @@
 import { AUTO_EGRESS_DOMAINS, AUTO_VENDOR_DOMAINS } from '@autopilot/contracts/auto-egress';
 import { describe, expect, it } from 'vitest';
 import { dnsAllowList, firewallTargets } from '../src/constructs/runner-network.js';
-import { build, resources, TEST_CONTEXT, type CfnResource } from './helpers.js';
+import { build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
 
-const built = build({ ...TEST_CONTEXT, devAutoRunnerApiUrl: 'https://api.internal.example' });
+const built = build(RUNNER_CONTEXT);
 const all = resources(built.stacks.dev.platform);
 const byType = (t: string, idPrefix = 'RunnerNetwork'): CfnResource[] =>
   all.filter(([id, r]) => r.Type === t && id.startsWith(idPrefix)).map(([, r]) => r);
@@ -33,6 +33,8 @@ describe('runner network', () => {
     for (const r of runnerDefaults) {
       expect(r.DestinationCidrBlock).toBe('0.0.0.0/0');
       expect(r.VpcEndpointId).toBeDefined();
+      // Looked up per AZ from DescribeFirewall, never by list position.
+      expect(JSON.stringify(r.VpcEndpointId)).toContain('EndpointOf');
       expect(r.GatewayId).toBeUndefined();
       expect(r.NatGatewayId).toBeUndefined();
     }
