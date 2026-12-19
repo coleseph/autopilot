@@ -16,7 +16,7 @@ export type IntentDecision =
  */
 export interface AutoAttemptService {
   bundle(authorization: string | undefined, traceId: string): Promise<AutoBundle>;
-  submitIntent(authorization: string | undefined, traceId: string): Promise<IntentDecision>;
+  submitIntent(authorization: string | undefined): Promise<IntentDecision>;
   result(authorization: string | undefined, body: AutoAttemptResultBody): Promise<void>;
 }
 

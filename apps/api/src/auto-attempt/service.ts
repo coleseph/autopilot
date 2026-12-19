@@ -33,6 +33,7 @@ import {
   applyTransition,
   beginSubmitIntent,
   claimBundle,
+  loadAutoApplication,
   loadLaneContext,
   loadSubmitFacts,
   parseAttemptToken,
@@ -41,7 +42,6 @@ import {
   type ParsedAttemptToken,
   type Tx,
 } from '@autopilot/db';
-import { sql } from 'drizzle-orm';
 import { planWithContext } from '../fill/plan';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
@@ -77,19 +77,8 @@ async function loadApplication(
   applicationId: string,
   opts: AutoAttemptOptions,
 ): Promise<Loaded> {
-  const res = await tx.execute<{
-    state: string;
-    lane: string | null;
-    url: string | null;
-    schema: unknown;
-  }>(sql`
-    SELECT a.state, a.lane, j.canonical_url AS url, fs.schema
-      FROM applications a
-      JOIN jobs j ON j.id = a.job_id
-      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
-     WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
-  const row = res.rows[0];
-  if (row === undefined || row.url === null) throw new AppError('not_found', 'Not found');
+  const row = await loadAutoApplication(tx, userId, applicationId);
+  if (row === null || row.url === null) throw new AppError('not_found', 'Not found');
   let url: URL;
   try {
     url = new URL(row.url);
@@ -194,10 +183,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     };
   }
 
-  async function submitIntent(
-    authorization: string | undefined,
-    _traceId: string,
-  ): Promise<IntentDecision> {
+  async function submitIntent(authorization: string | undefined): Promise<IntentDecision> {
     const token = tokenOf(authorization);
     // KMS is I/O: fetch the key before the transaction (the plan decrypt needs it).
     const key = await opts.keys.get(token.userId);

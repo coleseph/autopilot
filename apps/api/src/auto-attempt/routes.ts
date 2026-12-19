@@ -16,7 +16,7 @@ export function registerAutoAttemptRoutes(app: FastifyInstance): void {
     handler: (c) => svc.bundle(c.authorization, c.traceId),
   });
   defineRoute(app, autoAttemptSubmitIntent, {
-    handler: (c) => svc.submitIntent(c.authorization, c.traceId),
+    handler: (c) => svc.submitIntent(c.authorization),
   });
   defineRoute(app, autoAttemptResult, {
     handler: async (c) => {

@@ -3,6 +3,7 @@ import {
   AUTO_DAILY_CAP,
   autoCapRemaining,
   matchStageLaneInput,
+  submitStageLaneInput,
   type ProfileLaneContext,
 } from './inputs.js';
 import { classifyLane } from './lane.js';
@@ -50,5 +51,49 @@ describe('lane inputs (T-310 part 2)', () => {
     );
     expect(d.lane).toBe('manual');
     expect(d.reasons.map((r) => r.code)).not.toContain('policy_input_invalid');
+  });
+});
+
+describe('submitStageLaneInput (T-409)', () => {
+  const base = {
+    settings: { autonomy: 'auto', dailyCap: 5, weeklyCap: 25, fitThreshold: 50 },
+    autoConfirmedOnProfile: true,
+    autoSubmittedToday: 0,
+    autoAvailable: true,
+  } as const;
+  const job = { ats: 'greenhouse', adapterReady: true, daysSinceChallenge: null } as const;
+  const facts = {
+    form: { unknownRequiredFields: 0, untrustedRequiredFields: 0, minRequiredConfidence: null },
+    riskyIntents: [],
+    knockoutUnknowns: 0,
+    fitScore: 90,
+  };
+
+  it('is Auto when every fact is clean', () => {
+    expect(classifyLane(submitStageLaneInput(base, job, facts)).lane).toBe('auto');
+  });
+
+  it.each([
+    ['the cap is spent', { ...base, autoSubmittedToday: 5 }, job, facts],
+    ['Auto is unavailable', { ...base, autoAvailable: false }, job, facts],
+    ['a challenge was recent', base, { ...job, daysSinceChallenge: 3 }, facts],
+    [
+      'a mapping is untrusted',
+      base,
+      job,
+      { ...facts, form: { ...facts.form, untrustedRequiredFields: 1 } },
+    ],
+    [
+      'a risky answer is open',
+      base,
+      job,
+      { ...facts, riskyIntents: [{ intent: 'salary', confirmed: false }] },
+    ],
+    ['the fit fell below the threshold', base, job, { ...facts, fitScore: 10 }],
+    ['the fit is gone', base, job, { ...facts, fitScore: null }],
+  ] as const)('is not Auto when %s', (_n, p, j, f) => {
+    expect(classifyLane(submitStageLaneInput(p as never, j as never, f as never)).lane).not.toBe(
+      'auto',
+    );
   });
 });
