@@ -40,7 +40,7 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
    aws secretsmanager put-secret-value --secret-id autopilot/dev/anthropic-api-key --secret-string '<value>'
    ```
 
-   Same for `voyage-api-key`, `workos-api-key`, `google-oauth-client`. Rotate vendor keys at the vendor at least every 90 days and on any suspected leak, then put the new value. The database master secret rotates automatically every 30 days.
+   Same for `voyage-api-key`, `workos-api-key`, `google-oauth-client`, `stripe-secret-key` (a restricted key, docs/design/T-508.md section 10), `stripe-webhook-secret` and `stripe-billing-hmac-key` (32 random bytes, base64). Rotate vendor keys at the vendor at least every 90 days and on any suspected leak, then put the new value. The database master secret rotates automatically every 30 days.
 
 5. **Bootstrap the resume extractor image** (T-203). The platform stack points the `ResumeSandbox` Lambda at ECR repository `autopilot/resume-extract`, tag `bootstrap`, and does not create the repository, so create it and push one image before the first deploy:
 
