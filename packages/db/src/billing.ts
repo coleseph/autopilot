@@ -131,3 +131,18 @@ export async function loadGrantingSubscription(
     cancelAtPeriodEnd: r.cancel_at_period_end,
   };
 }
+
+/**
+ * Whether another user holds an active subscription on this card (S1, AB-06), through the
+ * app_card_active_elsewhere() definer function: yes or no, no rows. Caller holds `billing_sync`.
+ */
+export async function cardActiveElsewhere(
+  tx: Tx,
+  fingerprintHmac: Uint8Array,
+  userId: string,
+): Promise<boolean> {
+  const res = await tx.execute<{ found: boolean }>(
+    sql`SELECT app_card_active_elsewhere(${Buffer.from(fingerprintHmac)}, ${userId}) AS found`,
+  );
+  return res.rows[0]?.found === true;
+}
