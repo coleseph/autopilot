@@ -1,0 +1,84 @@
+// Hardware-key ceremony in the browser (design T-512 section 5). No dependencies: base64url <-> bytes by hand.
+(() => {
+  const b64uToBytes = (s) => {
+    const p = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
+    return Uint8Array.from(atob(p), (c) => c.charCodeAt(0));
+  };
+  const bytesToB64u = (buf) =>
+    btoa(String.fromCharCode(...new Uint8Array(buf)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  const csrf =
+    document.querySelector('meta[name=csrf]')?.content ?? document.body.dataset.csrf ?? '';
+  const say = (msg, bad) => {
+    const el = document.getElementById('status');
+    if (el) {
+      el.textContent = msg;
+      el.className = bad ? 'err' : 'note';
+    }
+  };
+  const post = async (path, body) => {
+    const res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify(body ?? {}),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.json();
+  };
+  const cred = (c) => ({
+    id: c.id,
+    rawId: bytesToB64u(c.rawId),
+    type: c.type,
+    clientExtensionResults: c.getClientExtensionResults(),
+    response: c.response.attestationObject
+      ? {
+          clientDataJSON: bytesToB64u(c.response.clientDataJSON),
+          attestationObject: bytesToB64u(c.response.attestationObject),
+          transports: c.response.getTransports ? c.response.getTransports() : [],
+        }
+      : {
+          clientDataJSON: bytesToB64u(c.response.clientDataJSON),
+          authenticatorData: bytesToB64u(c.response.authenticatorData),
+          signature: bytesToB64u(c.response.signature),
+          userHandle: c.response.userHandle ? bytesToB64u(c.response.userHandle) : undefined,
+        },
+  });
+  const go = (to) => {
+    window.location.assign(to);
+  };
+  document.getElementById('register')?.addEventListener('click', async () => {
+    try {
+      const code = document.getElementById('code').value.trim();
+      say('Touch your security key when it lights up.');
+      const { options } = await post('/mfa/register/options', { code });
+      options.challenge = b64uToBytes(options.challenge);
+      options.user.id = b64uToBytes(options.user.id);
+      (options.excludeCredentials ?? []).forEach((c) => {
+        c.id = b64uToBytes(c.id);
+      });
+      const made = await navigator.credentials.create({ publicKey: options });
+      await post('/mfa/register/verify', { response: cred(made) });
+      go('/');
+    } catch (e) {
+      say('That did not work. Check the code and use a company security key.', true);
+    }
+  });
+  document.getElementById('assert')?.addEventListener('click', async () => {
+    try {
+      say('Touch your security key when it lights up.');
+      const { options } = await post('/mfa/assert/options');
+      options.challenge = b64uToBytes(options.challenge);
+      (options.allowCredentials ?? []).forEach((c) => {
+        c.id = b64uToBytes(c.id);
+      });
+      const got = await navigator.credentials.get({ publicKey: options });
+      await post('/mfa/assert/verify', { response: cred(got) });
+      go('/');
+    } catch (e) {
+      say('Sign-in with the security key failed.', true);
+    }
+  });
+})();

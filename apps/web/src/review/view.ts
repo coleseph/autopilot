@@ -33,8 +33,19 @@ export interface ReviewAnswer {
   readonly factIds: readonly string[];
 }
 
+export interface ReviewCoverLetter {
+  readonly text: string;
+  readonly factIds: readonly string[];
+  /**
+   * The letter's `requiresApproval` (T-403 AC 1): true until the user has approved a first cover
+   * letter for this profile. It is advisory there; this screen is where it is enforced.
+   */
+  readonly firstApprovalPending: boolean;
+}
+
 export interface ReviewData {
   readonly applicationId: string;
+  readonly coverLetter?: ReviewCoverLetter | null;
   readonly posting: ReviewPosting;
   readonly resume: TailoredResume;
   /** What the validator needs, including the facts shown in the source popovers. */
@@ -113,6 +124,11 @@ export interface ReviewView {
   readonly answers: readonly AnswerView[];
   readonly blockingCount: number;
   readonly needsYouCount: number;
+  readonly coverLetter: {
+    readonly text: string;
+    readonly sources: readonly { readonly id: string; readonly text: string }[];
+    readonly firstApprovalPending: boolean;
+  } | null;
   readonly canApprove: boolean;
   /** Why approval is off, in plain words; null when it is on. */
   readonly approveBlocker: string | null;
@@ -204,6 +220,8 @@ export function buildReviewView(data: ReviewData): ReviewView {
   const needsYouCount = answers.filter((a) => a.needsYou).length;
   let approveBlocker: string | null = null;
   if (blockingCount > 0) approveBlocker = 'Fix the lines marked below before you approve.';
+  else if (data.coverLetter?.firstApprovalPending === true)
+    approveBlocker = 'Approve your first cover letter for this profile before you approve.';
   else if (needsYouCount > 0) approveBlocker = 'Answer the questions marked "Needs you" first.';
   return {
     applicationId: data.applicationId,
@@ -220,6 +238,16 @@ export function buildReviewView(data: ReviewData): ReviewView {
     answers,
     blockingCount,
     needsYouCount,
+    coverLetter: data.coverLetter
+      ? {
+          text: data.coverLetter.text,
+          sources: data.coverLetter.factIds.flatMap((id) => {
+            const text = facts.get(id);
+            return text === undefined ? [] : [{ id, text }];
+          }),
+          firstApprovalPending: data.coverLetter.firstApprovalPending,
+        }
+      : null,
     canApprove: approveBlocker === null,
     approveBlocker,
   };

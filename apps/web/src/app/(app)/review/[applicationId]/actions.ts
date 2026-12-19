@@ -43,6 +43,7 @@ export async function approveAction(form: FormData): Promise<void> {
   const source = getReviewSource();
   const data = await source.load(id);
   if (!data) return back(id, 'error=not_found');
+  // Server-side gate: the disabled button is not the control (T-403 AC 1, first cover letter).
   if (!buildReviewView(data).canApprove) return back(id, 'error=not_ready');
   await source.approve(id);
   return back(id, 'notice=approved');
@@ -53,4 +54,15 @@ export async function skipAction(form: FormData): Promise<void> {
   const id = idOf(form);
   await getReviewSource().skip(id);
   return back(id, 'notice=skipped');
+}
+
+/** Records approval of the first cover letter for the profile; Approve stays off until then. */
+export async function approveCoverAction(form: FormData): Promise<void> {
+  await requireSession();
+  const id = idOf(form);
+  const source = getReviewSource();
+  const data = await source.load(id);
+  if (!data?.coverLetter) return back(id, 'error=not_found');
+  await source.approveCoverTemplate(id);
+  return back(id, 'notice=cover_approved');
 }

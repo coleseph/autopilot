@@ -9,7 +9,7 @@ import {
   type PostingContext,
   type SourceRole,
 } from '@autopilot/core';
-import type { ApplicationAnswerRow } from '@autopilot/db';
+import type { ApplicationAnswerRow, RaiseFieldItem } from '@autopilot/db';
 import {
   createGateway,
   createMemoryLedger,
@@ -242,8 +242,13 @@ describe('prepareAnswers', () => {
         normalizedQuestion: 'favourite colour',
       },
     ];
+    const raised: RaiseFieldItem[] = [];
     const summary = await prepareAnswers(
-      { gateway: s.gateway, save: (r) => Promise.resolve(void rows.push(r)) },
+      {
+        gateway: s.gateway,
+        save: (r) => Promise.resolve(void rows.push(r)),
+        raise: (i) => Promise.resolve(void raised.push(i)),
+      },
       { userId: 'u1', applicationId: 'a1', fields, ctx: CTX },
     );
     expect(summary).toEqual({
@@ -272,5 +277,15 @@ describe('prepareAnswers', () => {
     expect(s.requests).toHaveLength(1);
     expect(s.requests.some((r) => r.user.includes('Gender'))).toBe(false);
     expect(by('s-unknown')).toMatchObject({ status: 'needs_you' });
+    // T-410: each needs-you field becomes a queue item with its question and options.
+    expect(raised.map((i) => [i.fieldSignature, i.reason, i.options])).toEqual([
+      ['s-gender', expect.any(String), ['Male', 'Female']],
+      ['s-unknown', 'unknown_question', []],
+    ]);
+    expect(raised[1]).toMatchObject({
+      questionText: 'Favourite colour?',
+      normalizedQuestion: 'favourite colour',
+      intentKey: null,
+    });
   });
 });

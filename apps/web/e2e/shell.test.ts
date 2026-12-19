@@ -11,7 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
-import { FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID } from '../src/review/fixture.js';
+import {
+  FIXTURE_APPLICATION_ID,
+  FIXTURE_FIRST_COVER_ID,
+  FIXTURE_NEEDS_YOU_ID,
+} from '../src/review/fixture.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -363,10 +367,160 @@ describe('review and approve screen (T-412)', () => {
     await page.close();
   });
 
+  it('keeps Approve off until the first cover letter is approved', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await approve.isDisabled()).toBe(true);
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.getByRole('button', { name: 'Approve this cover letter' }).click();
+    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    expect(await approve.isDisabled()).toBe(false);
+    await page.close();
+  });
+
   it('shows the not-found page for an id that is not a uuid', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/review/not-an-id`);
     await page.getByText('Page not found', { exact: false }).first().waitFor();
     await page.close();
+  });
+});
+
+describe('needs-you queue on Today (T-410)', () => {
+  const USER = '0190f000-0000-7000-8000-00000000000a';
+  const ITEM = '0190f000-0000-7000-8000-00000000000b';
+  const APP = '0190f000-0000-7000-8000-00000000000c';
+  const FACT = '0190f000-0000-7000-8000-00000000000d';
+  const SELF_ID_ITEM = '0190f000-0000-7000-8000-00000000000e';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let open = true;
+  const resolved: { body: unknown; csrf: string | undefined }[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      if (url === '/v1/auth/me') {
+        res.end(
+          JSON.stringify({ userId: USER, audience: 'web', stepUpFresh: false, linkPending: false }),
+        );
+      } else if (url === '/v1/needs-you' && req.method === 'GET') {
+        const item = {
+          id: ITEM,
+          applicationId: APP,
+          kind: 'field',
+          reason: 'compose_failed',
+          questionText: 'What is your notice period?',
+          options: [],
+          intentKey: 'notice_period',
+          suggestion: {
+            text: 'Two weeks.',
+            facts: [{ id: FACT, text: 'Gave two weeks notice at Example Payments' }],
+          },
+          job: { title: 'Backend Engineer', company: 'Example Payments' },
+          canSave: true,
+          sensitive: false,
+          createdAt: '2026-12-19T00:00:00.000Z',
+        };
+        const selfId = {
+          ...item,
+          id: SELF_ID_ITEM,
+          reason: 'option_unmapped',
+          questionText: 'Gender',
+          intentKey: 'eeo_gender',
+          suggestion: null,
+          canSave: false,
+          sensitive: true,
+        };
+        res.end(JSON.stringify({ items: open ? [item, selfId] : [] }));
+      } else if (url === `/v1/needs-you/${ITEM}/resolve` && req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          const csrf = req.headers['x-csrf-token'];
+          resolved.push({
+            body: JSON.parse(raw) as unknown,
+            csrf: typeof csrf === 'string' ? csrf : undefined,
+          });
+          open = false;
+          res.end(
+            JSON.stringify({
+              itemId: ITEM,
+              applicationId: APP,
+              resolution: 'answered_saved',
+              outcome: 'resumed',
+            }),
+          );
+        });
+      } else {
+        res.statusCode = 404;
+        res.end('{}');
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  it('shows the item with its reason, the job and the facts behind the suggestion, with no axe violations', async () => {
+    const context = await browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+    const page = await context.newPage();
+    await page.goto(webBase);
+    await page
+      .getByRole('heading', { name: 'Backend Engineer at Example Payments' })
+      .first()
+      .waitFor();
+    expect(await page.getByText('Our draft did not pass the check').count()).toBe(1);
+    await page.getByText('Suggested answer, from your experience').click();
+    expect(await page.getByText('Gave two weeks notice at Example Payments').isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByLabel('Your answer').inputValue()).toBe('Two weeks.');
+    // A self-ID question has no text box: it points to the encrypted self-ID screen.
+    expect(await page.getByRole('link', { name: 'self-ID screen' }).getAttribute('href')).toBe(
+      '/answers',
+    );
+    expect(await page.getByRole('textbox').count()).toBe(1);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await context.close();
+  });
+
+  it('answering sends the answer and the save choice, then the queue is clear', async () => {
+    const context = await browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+    const page = await context.newPage();
+    await page.goto(webBase);
+    await page.getByLabel('Your answer').fill('One month');
+    await page.getByLabel(/Save to my answers/).check();
+    await page.getByRole('button', { name: 'Use this answer' }).click();
+    await page.getByRole('status').waitFor();
+    expect(await page.getByRole('status').innerText()).toBe(
+      'Thanks. The application is moving again.',
+    );
+    expect(resolved).toEqual([
+      { body: { action: 'answer', text: 'One month', save: true }, csrf: 'tok' },
+    ]);
+    expect(await page.getByText('Nothing needs you right now').count()).toBe(1);
+    await context.close();
   });
 });

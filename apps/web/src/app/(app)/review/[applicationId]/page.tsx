@@ -8,7 +8,7 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import { approveAction, editBulletAction, skipAction } from './actions.js';
+import { approveAction, approveCoverAction, editBulletAction, skipAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -25,6 +25,7 @@ const one = (v: string | string[] | undefined): string | undefined =>
 
 const NOTICE: Readonly<Record<string, string>> = {
   saved: 'Saved. Your edit passed the source check.',
+  cover_approved: 'Cover letter approved. Later letters for this profile will not ask again.',
   approved: 'Approved. It will open in the extension for you to submit.',
   skipped: 'Skipped. You can find it again under Applications.',
 };
@@ -156,6 +157,32 @@ function ReviewBody({
           {view.skills.length > 0 ? <p>Skills: {view.skills.join(', ')}</p> : null}
         </section>
       </div>
+      {view.coverLetter ? (
+        <section aria-labelledby="cover-h">
+          <h2 id="cover-h">Cover letter</h2>
+          <p>{view.coverLetter.text}</p>
+          <details>
+            <summary>Source facts ({view.coverLetter.sources.length})</summary>
+            <ul>
+              {view.coverLetter.sources.map((s) => (
+                <li key={s.id}>{s.text}</li>
+              ))}
+            </ul>
+          </details>
+          {view.coverLetter.firstApprovalPending ? (
+            <form action={approveCoverAction}>
+              <p>
+                This is the first cover letter for this profile. Read it and approve it before
+                anything is sent.
+              </p>
+              <input type="hidden" name="applicationId" value={view.applicationId} />
+              <Button type="submit" variant="secondary">
+                Approve this cover letter
+              </Button>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
       <section aria-labelledby="answers-h">
         <h2 id="answers-h">Application answers</h2>
         <table>

@@ -4,6 +4,7 @@ import type { ReviewData } from './view.js';
 
 export const FIXTURE_APPLICATION_ID = '11111111-1111-4111-8111-111111111111';
 export const FIXTURE_NEEDS_YOU_ID = '22222222-2222-4222-8222-222222222222';
+export const FIXTURE_FIRST_COVER_ID = '33333333-3333-4333-8333-333333333333';
 
 function base(id: string, needsYou: boolean): ReviewData {
   return {
@@ -104,6 +105,17 @@ export function createFixtureReviewSource(): ReviewSource & {
   const store = new Map<string, ReviewData>([
     [FIXTURE_APPLICATION_ID, base(FIXTURE_APPLICATION_ID, false)],
     [FIXTURE_NEEDS_YOU_ID, base(FIXTURE_NEEDS_YOU_ID, true)],
+    [
+      FIXTURE_FIRST_COVER_ID,
+      {
+        ...base(FIXTURE_FIRST_COVER_ID, false),
+        coverLetter: {
+          text: 'I moved the orders database to PostgreSQL with no downtime at Acme.',
+          factIds: ['fact-1'],
+          firstApprovalPending: true,
+        },
+      },
+    ],
   ]);
   const decisions: string[] = [];
   return {
@@ -111,6 +123,17 @@ export function createFixtureReviewSource(): ReviewSource & {
     load: (id) => Promise.resolve(store.get(id) ?? null),
     saveEdit: (id, data) => {
       store.set(id, data);
+      return Promise.resolve();
+    },
+    approveCoverTemplate: (id) => {
+      const data = store.get(id);
+      if (data?.coverLetter) {
+        store.set(id, {
+          ...data,
+          coverLetter: { ...data.coverLetter, firstApprovalPending: false },
+        });
+      }
+      decisions.push(`cover:${id}`);
       return Promise.resolve();
     },
     approve: (id) => {

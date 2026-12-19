@@ -9,7 +9,13 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['**/*.test.{ts,tsx}'],
-          exclude: [...exclude, '**/*.int.test.ts', 'fixtures/**/test/e2e/**', 'apps/web/e2e/**'],
+          exclude: [
+            ...exclude,
+            '**/*.int.test.ts',
+            '**/*.e2e.test.ts',
+            'fixtures/**/test/e2e/**',
+            'apps/web/e2e/**',
+          ],
         },
       },
       {
@@ -17,7 +23,11 @@ export default defineConfig({
         // runs them in the separate `fixtures-e2e` job.
         test: {
           name: 'e2e',
-          include: ['fixtures/**/test/e2e/**/*.test.ts', 'apps/web/e2e/**/*.test.ts'],
+          include: [
+            'fixtures/**/test/e2e/**/*.test.ts',
+            'apps/web/e2e/**/*.test.ts',
+            'packages/*/src/**/*.e2e.test.ts',
+          ],
           exclude,
           testTimeout: 60_000,
           hookTimeout: 180_000,

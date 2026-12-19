@@ -15,7 +15,8 @@ Call `installEgressGuard({ extraAllowedHosts })` at worker start-up before any I
 - `defineWorkflow(name, zodSchema, body)`: input is a strict Zod object of ids and enums (T-005 S1); the caller's trace carrier rides along. The workflow id is the idempotency key.
 - `step(name, fn, { retry })`: checkpointed step, 5 attempts with 2 s doubling backoff (capped at 5 min) by default. A step re-runs if the process dies before it returns, so its effects must be idempotent: use `effectKey(label)` for outbox or external keys.
 - `transitionStep(data, name, input)`: applies a state transition under system scope `workflow_step`; recognises a transition it already committed (crash between commit and checkpoint) and reports `not_applicable` when the user moved the application meanwhile.
-- `waitForUser(...)`: needs_you human wait via `DBOS.recv`; resume with `DBOS.send(workflowId, 'resolved' | 'withdraw', NEEDS_YOU_TOPIC)`.
+- `waitForUser(...)`: needs_you human wait via `DBOS.recv`; raises the application's needs-you queue item (T-410) naming the workflow. The user resolves it on Today; the API enqueues `workflow.needs_you_resolved` and `forwardNeedsYouResolution(data)` sends `'resolved' | 'withdraw'` on `NEEDS_YOU_TOPIC`.
+- `prepareAnswers(...)` raises a field item (`deps.raise`, `raiseFieldNeedsYou`) for each field it could not answer.
 - `registerGhostTimer(data)`: durable sleep, then `ghost_timeout` if nothing moved the application.
 - `drainOutboxOnce(data, handlers)`: leases outbox rows (scope `outbox_drain`) and hands each to its topic handler; `startsWorkflow(topic, wf, toInput)` starts a workflow whose id is the outbox key, so redelivery never runs twice.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIXTURE_APPLICATION_ID,
+  FIXTURE_FIRST_COVER_ID,
   FIXTURE_NEEDS_YOU_ID,
   createFixtureReviewSource,
 } from './fixture.js';
@@ -56,6 +57,21 @@ describe('buildReviewView', () => {
     const view = buildReviewView(broken);
     expect(view.canApprove).toBe(false);
     expect(view.sections[0]?.bullets[0]?.issues[0]?.text).toContain('no source fact');
+  });
+});
+
+describe('first cover letter (T-403 AC 1)', () => {
+  it('blocks approval until the first letter is approved, then allows it', async () => {
+    const source = createFixtureReviewSource();
+    const data = await source.load(FIXTURE_FIRST_COVER_ID);
+    if (!data) throw new Error('fixture');
+    const pending = buildReviewView(data);
+    expect(pending.canApprove).toBe(false);
+    expect(pending.approveBlocker).toContain('cover letter');
+    expect(pending.coverLetter?.sources.map((s) => s.id)).toEqual(['fact-1']);
+    await source.approveCoverTemplate(FIXTURE_FIRST_COVER_ID);
+    const after = await source.load(FIXTURE_FIRST_COVER_ID);
+    expect(after && buildReviewView(after).canApprove).toBe(true);
   });
 });
 

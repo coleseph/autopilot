@@ -10,6 +10,8 @@ export interface ReviewSource {
   load(applicationId: string): Promise<ReviewData | null>;
   /** Persist an already-validated edit. */
   saveEdit(applicationId: string, data: ReviewData): Promise<void>;
+  /** Records the user's approval of the first cover letter for the profile (approveCoverTemplateFor). */
+  approveCoverTemplate(applicationId: string): Promise<void>;
   approve(applicationId: string): Promise<void>;
   skip(applicationId: string): Promise<void>;
 }
@@ -31,5 +33,11 @@ export function getReviewSource(): ReviewSource {
   const source = (globalThis as Holder)[KEY];
   if (source) return source;
   const unavailable = (): Promise<never> => Promise.reject(new ReviewUnavailableError());
-  return { load: unavailable, saveEdit: unavailable, approve: unavailable, skip: unavailable };
+  return {
+    load: unavailable,
+    saveEdit: unavailable,
+    approveCoverTemplate: unavailable,
+    approve: unavailable,
+    skip: unavailable,
+  };
 }
