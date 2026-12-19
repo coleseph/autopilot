@@ -373,3 +373,34 @@ describe('T-112 observability', () => {
     });
   });
 });
+
+describe('T-112 follow-up: alarms can publish to the encrypted topic', () => {
+  it.each(
+    stacks.filter((s) => s.stackName.endsWith('platform')).map((s) => [s.stackName, s] as const),
+  )('%s scopes the SNS and KMS grants to this account and its alarms', (_n, stack) => {
+    const t = Template.fromStack(stack);
+    const condition = {
+      StringEquals: { 'aws:SourceAccount': Match.anyValue() },
+      ArnLike: { 'aws:SourceArn': Match.stringLikeRegexp(':alarm:autopilot-(dev|prod)-\\*$') },
+    };
+    t.hasResourceProperties('AWS::SNS::TopicPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Sid: 'AllowCloudWatchAlarmsPublish', Condition: condition }),
+        ]),
+      },
+    });
+    t.hasResourceProperties('AWS::KMS::Key', {
+      KeyPolicy: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'AllowCloudWatchAlarmsToPublish',
+            Principal: { Service: 'cloudwatch.amazonaws.com' },
+            Action: ['kms:Decrypt', 'kms:GenerateDataKey'],
+            Condition: condition,
+          }),
+        ]),
+      },
+    });
+  });
+});
