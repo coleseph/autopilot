@@ -12,11 +12,11 @@ All product and platform decisions were answered on 2026-12-19 (doc 03); only D-
 |---|---|---|---|---|---|
 | 1 | T-001, T-002, T-005, T-007 | 2 | 0 | 2 | D-21 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108 | 3 | 2 | 1 | — |
-| 3 | T-102, T-103, T-104, T-105, T-110, T-111, T-201, T-202 | 2 | 3 | 3 | — |
-| 4 | T-106, T-107, T-109, T-112, T-204, T-210, T-501, T-512 | 2 | 2 | 4 | — |
-| 5 | T-113, T-203, T-205, T-209, T-301, T-509, T-607 | 3 | 2 | 2 | — |
-| 6 | T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-605, T-606 | 1 | 0 | 8 | — |
-| 7 | T-208, T-306, T-503, T-504 | 1 | 2 | 1 | — |
+| 3 | T-102, T-105, T-110, T-111, T-201 | 1 | 1 | 3 | — |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202 | 3 | 2 | 1 | — |
+| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607 | 3 | 3 | 5 | — |
+| 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606 | 1 | 1 | 7 | — |
+| 7 | T-208, T-306, T-503, T-504, T-605 | 1 | 2 | 2 | — |
 | 8 | T-307, T-308, T-401, T-513 | 2 | 0 | 2 | — |
 | 9 | T-309, T-402, T-403, T-404 | 1 | 1 | 2 | — |
 | 10 | T-310, T-405, T-410, T-411, T-412, T-604 | 2 | 1 | 3 | — |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03); only D-
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | D-21 |
 
-Peak parallelism is round 6 with 9 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 5 with 11 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -55,43 +55,43 @@ Peak parallelism is round 6 with 9 items. Sizing the runner pool at 6–8 concur
 | ID | Title | Model | Size | Depends on | Collision group | Decisions |
 |---|---|---|---|---|---|---|
 | T-102 | Request-scoped tenant isolation harness and drift test | Opus 5.5 | M | T-101 | `packages/db/tx` | — |
-| T-103 | Authentication, sessions and step-up MFA | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-101, T-108 | `apps/api/auth` | — |
-| T-104 | Field-level encryption and key management | Opus 5.5 | M | T-101, T-006 | `packages/crypto` | — |
 | T-105 | Audit log, tracing and redacting logger | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101 | `packages/observability` | — |
 | T-110 | Web app shell and design system | Sonnet 5.5 | M | T-108 | `apps/web/layout` | — |
 | T-111 | Typed config and feature flags | Sonnet 5.5 | S | T-101 | `packages/config` | — |
 | T-201 | Pre-seeded title catalog | Sonnet 5.5 | M | T-101 | `packages/db/seed/titles` | — |
-| T-202 | Profiles (personas) with inheritance | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101, T-108 | `apps/api/profiles` | — |
 
 ### Round 4
 
 | ID | Title | Model | Size | Depends on | Collision group | Decisions |
 |---|---|---|---|---|---|---|
+| T-103 | Authentication, sessions and step-up MFA | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-101, T-102, T-108 | `apps/api/auth` | — |
+| T-104 | Field-level encryption and key management | Opus 5.5 | M | T-101, T-102, T-006 | `packages/crypto` | — |
 | T-106 | LLM gateway | Opus 5.5 | L | T-101, T-105 | `packages/llm-gateway` | — |
 | T-107 | Application state machine and durable workflows | Opus 5.5 | L | T-101, T-105 | `packages/core/state-machine` | — |
-| T-109 | File storage service with malware scanning | Sonnet 5.5 (Opus review) | M | T-104, T-108 | `apps/api/files` | — |
 | T-112 | Observability wiring, dashboards and alerts | Sonnet 5.5 | S | T-105, T-006 | `infra/observability` | — |
-| T-204 | Targets and preferences | Sonnet 5.5 | M | T-202 | `apps/api/preferences` | — |
-| T-210 | Data export and account deletion | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-104, T-105 | `apps/api/privacy` | — |
-| T-501 | Plus-address and Gmail filter generator (fallback for users who decline Gmail access) | Sonnet 5.5 | M | T-202 | `packages/inbox/filters` | — |
-| T-512 | Support console with consented, audited access | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-105 | `apps/admin` | — |
+| T-202 | Profiles (personas) with inheritance | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101, T-102, T-108 | `apps/api/profiles` | — |
 
 ### Round 5
 
 | ID | Title | Model | Size | Depends on | Collision group | Decisions |
 |---|---|---|---|---|---|---|
+| T-109 | File storage service with malware scanning | Sonnet 5.5 (Opus review) | M | T-104, T-108 | `apps/api/files` | — |
 | T-113 | LLM evaluation harness | Opus 5.5 design → Sonnet 5.5 impl | M | T-106 | `evals` | — |
-| T-203 | Resume ingestion into experience facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-106, T-109 | `apps/workers/resume` | — |
+| T-204 | Targets and preferences | Sonnet 5.5 | M | T-202 | `apps/api/preferences` | — |
 | T-205 | Question Intent Library | Opus 5.5 | L | T-101, T-106 | `packages/intents` | — |
 | T-209 | Voice profile and banned phrases | Sonnet 5.5 | S | T-106 | `apps/api/voice` | — |
+| T-210 | Data export and account deletion | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-104, T-105 | `apps/api/privacy` | — |
 | T-301 | Source connector framework and URL resolver | Opus 5.5 | M | T-107, T-101 | `packages/sources/core` | — |
+| T-501 | Plus-address and Gmail filter generator (fallback for users who decline Gmail access) | Sonnet 5.5 | M | T-202 | `packages/inbox/filters` | — |
 | T-509 | Notifications | Sonnet 5.5 | M | T-107 | `apps/workers/notify` | — |
+| T-512 | Support console with consented, audited access | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-105 | `apps/admin` | — |
 | T-607 | Agent runner and guardrails | Opus 5.5 | M | T-107, T-106 | `packages/agents` | — |
 
 ### Round 6
 
 | ID | Title | Model | Size | Depends on | Collision group | Decisions |
 |---|---|---|---|---|---|---|
+| T-203 | Resume ingestion into experience facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-106, T-109 | `apps/workers/resume` | — |
 | T-206 | Universal answer bank (standard questions) | Sonnet 5.5 (Opus review) | M | T-205, T-104 | `apps/web/answers` | — |
 | T-207 | Title-family question packs | Sonnet 5.5 | M | T-205, T-201 | `packages/intents/packs` | — |
 | T-302 | Greenhouse, Lever and Ashby board connectors | Sonnet 5.5 | M | T-301 | `packages/sources/ats` | — |
@@ -99,7 +99,6 @@ Peak parallelism is round 6 with 9 items. Sizing the runner pool at 6–8 concur
 | T-304 | Company registry, seeding and board health | Sonnet 5.5 | M | T-301 | `packages/sources/registry` | — |
 | T-305 | Aggregator connectors (licence-gated) | Sonnet 5.5 | M | T-301 | `packages/sources/aggregators` | — |
 | T-502 | Email classifier and evaluation set | Opus 5.5 | L | T-106, T-113 | `packages/inbox/classifier` | — |
-| T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
 | T-606 | Content agent (LinkedIn and blog drafts) | Sonnet 5.5 | M | T-607 | `packages/agents/content` | — |
 
 ### Round 7
@@ -110,6 +109,7 @@ Peak parallelism is round 6 with 9 items. Sizing the runner pool at 6–8 concur
 | T-306 | Job normalization and enrichment | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-302, T-106, T-201 | `apps/workers/enrich` | — |
 | T-503 | User-owned Apps Script triage (deferred; only if OAuth approval stalls) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-502, T-501 | `apps/apps-script` | — |
 | T-504 | Gmail OAuth (gmail.modify) integration from day one | Opus 5.5 | L | T-502, T-104, T-103 | `apps/workers/gmail` | — |
+| T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
 
 ### Round 8
 
