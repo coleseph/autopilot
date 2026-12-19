@@ -221,6 +221,17 @@ export async function applicationForMatch(
     : { id: r.id, lane: r.lane === null ? null : LaneSchema.parse(r.lane) };
 }
 
+/** True when the user already has an application for this job from any profile (one per posting). */
+export async function hasApplicationForJob(
+  tx: Tx,
+  userId: string,
+  jobId: string,
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    SELECT 1 FROM applications WHERE user_id = ${userId} AND job_id = ${jobId} LIMIT 1`);
+  return res.rows.length > 0;
+}
+
 /**
  * Creates the application in `matched` and moves it to `queued` through the state machine, which
  * enqueues the draft workflow. Caller holds `lockUserCaps` and has checked caps and the cooldown.

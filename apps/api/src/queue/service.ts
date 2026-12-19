@@ -15,6 +15,7 @@ import {
 } from '@autopilot/core';
 import {
   applicationForMatch,
+  hasApplicationForJob,
   loadProfileSettings,
   loadQueueCandidates,
   loadQueueMatch,
@@ -97,6 +98,7 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
       await lockUserCaps(t, userId);
       const match = await loadQueueMatch(t, userId, matchId);
       if (match === null) throw new AppError('not_found', 'Not found');
+      if (match.profileArchived) throw new AppError('conflict', 'This profile is archived');
       const loaded = await loadProfileSettings(t, userId, match.profileId);
       if (loaded === null) throw new AppError('not_found', 'Not found');
       const { settings } = loaded;
@@ -117,7 +119,11 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         throw new AppError('conflict', 'This job is below your fit threshold');
       // The lane on a match is provisional (T-310 match stage, never Auto); the draft stage
       // classifies again with the form, and SubmitGate again at submit time.
-      const lane = match.lane ?? 'manual';
+      // Never trust a stored Auto here: only the draft stage and SubmitGate may grant it.
+      const lane = match.lane === 'auto' ? 'one_tap' : (match.lane ?? 'manual');
+      // One application per posting across profiles; checked under the cap lock.
+      if (await hasApplicationForJob(t, userId, match.jobId))
+        throw new AppError('conflict', 'You already have an application for this job');
 
       await assertCompanyCooldown(
         t,

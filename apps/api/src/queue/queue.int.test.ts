@@ -21,6 +21,7 @@ import { createQueueService } from './service';
 
 const A = randomUUID();
 const B = randomUUID();
+const C = randomUUID();
 
 interface ListOut {
   items: { matchId: string; jobId: string; lane: string; strength: { score: number } }[];
@@ -87,6 +88,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
+      [C, 'c'],
     ] as const)
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -202,6 +204,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     for (const id of onBoard)
       codes.push((await call(B, 'POST', `/v1/queue/${id}/accept`)).statusCode);
     expect(codes).toEqual([200, 200, 429]);
+  });
+
+  it('refuses an archived profile, a second profile on the same job, and never reserves Auto', async () => {
+    const p1 = await profile(C, 'One', 10);
+    const p2 = await profile(C, 'Two', 10);
+    const first = await match(C, p1);
+    const jobId = await one('SELECT job_id AS id FROM matches WHERE id = $1', [first]);
+    const twin = await one(
+      `INSERT INTO matches (user_id, profile_id, job_id, score, status, lane, lane_reasons, policy_version)
+       VALUES ($1, $2, $3, 90, 'scored', 'one_tap', ARRAY['form_not_checked'], 'lane-v1') RETURNING id`,
+      [C, p2, jobId],
+    );
+    const [a, b] = await Promise.all([
+      call(C, 'POST', `/v1/queue/${first}/accept`),
+      call(C, 'POST', `/v1/queue/${twin}/accept`),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    const perJob = (
+      await q<{ n: number }>(
+        'SELECT count(*)::int AS n FROM applications WHERE user_id = $1 AND job_id = $2',
+        [C, jobId],
+      )
+    ).rows[0]?.n;
+    expect(perJob).toBe(1);
+
+    const p3 = await profile(C, 'Old', 10);
+    const onArchived = await match(C, p3);
+    await q('UPDATE profiles SET archived_at = now(), is_default = false WHERE id = $1', [p3]);
+    const archived = await call(C, 'POST', `/v1/queue/${onArchived}/accept`);
+    expect(archived.statusCode, archived.body).toBe(409);
+
+    const stored = await match(C, p2);
+    await q("UPDATE matches SET lane = 'auto' WHERE id = $1", [stored]);
+    const res = await call(C, 'POST', `/v1/queue/${stored}/accept`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<{ lane: string }>().lane).toBe('one_tap');
   });
 
   it('accept is idempotent; a skip leaves the queue and survives rescoring', async () => {
