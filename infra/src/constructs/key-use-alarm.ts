@@ -29,7 +29,7 @@ export interface KeyUseAlarmProps {
   readonly description: string;
   /** Count only calls from this role's sessions; omit to count every principal. */
   readonly role?: iam.IRole;
-  /** Count only calls KMS refused with AccessDenied. */
+  /** Count only AccessDenied calls, on any key (CloudTrail may omit the resource on denials). */
   readonly deniedOnly?: boolean;
 }
 
@@ -45,8 +45,11 @@ export class KeyUseAlarm extends Construct {
     const terms = [
       logs.FilterPattern.stringValue('$.eventSource', '=', 'kms.amazonaws.com'),
       logs.FilterPattern.stringValue('$.eventName', '=', 'Decrypt'),
-      logs.FilterPattern.stringValue('$.resources[0].ARN', '=', props.dataKey.keyArn),
     ];
+    // CloudTrail can omit resources[] when IAM denies the call, so the denied-probe alarm counts
+    // every AccessDenied Decrypt in the account rather than only those naming the data key.
+    if (props.deniedOnly !== true)
+      terms.push(logs.FilterPattern.stringValue('$.resources[0].ARN', '=', props.dataKey.keyArn));
     if (props.role !== undefined)
       terms.push(
         logs.FilterPattern.stringValue(

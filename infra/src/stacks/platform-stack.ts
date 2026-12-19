@@ -162,7 +162,7 @@ export class PlatformStack extends Stack {
       deniedOnly: true,
       threshold: DENIED_DECRYPT_PER_HOUR,
       description:
-        'Denied Decrypt calls on the data key from any principal: possible probing. ' +
+        'Denied KMS Decrypt calls from any principal: possible probing of the data key. ' +
         'Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
   }

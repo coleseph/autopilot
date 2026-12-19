@@ -410,14 +410,15 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it('T-510 7a: denied Decrypt calls on the data key from any role page as probes', () => {
+  it('T-510 7a: denied Decrypt calls from any role page as probes', () => {
     const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
       JSON.stringify(f).includes('DataKeyDecryptDenied'),
     );
     expect(filters).toHaveLength(1);
     const pattern = JSON.stringify(filters[0]);
     expect(pattern).toContain('AccessDenied');
-    expect(pattern).toContain('KeysData');
+    // No resource term: CloudTrail can omit resources[] on IAM denials (watchdog on #161).
+    expect(pattern).not.toContain('resources[0]');
     expect(pattern).not.toContain('sessionIssuer');
     prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
       MetricName: 'DataKeyDecryptDenied',

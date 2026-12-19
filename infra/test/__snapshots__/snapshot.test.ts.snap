@@ -1924,7 +1924,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Denied Decrypt calls on the data key from any principal: possible probing. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Denied KMS Decrypt calls from any principal: possible probing of the data key. Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-DataKeyDecryptDenied",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -1949,21 +1949,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "DataKeyDecryptDeniedFilterCBE24687": {
       "Properties": {
-        "FilterPattern": {
-          "Fn::Join": [
-            "",
-            [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
-              {
-                "Fn::GetAtt": [
-                  "KeysDataA2F7C5E6",
-                  "Arn",
-                ],
-              },
-              "") && ($.errorCode = "AccessDenied") }",
-            ],
-          ],
-        },
+        "FilterPattern": "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.errorCode = "AccessDenied") }",
         "LogGroupName": {
           "Ref": "AuditTrailLogs712385C4",
         },
@@ -9647,7 +9633,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Denied Decrypt calls on the data key from any principal: possible probing. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Denied KMS Decrypt calls from any principal: possible probing of the data key. Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-DataKeyDecryptDenied",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -9672,21 +9658,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "DataKeyDecryptDeniedFilterCBE24687": {
       "Properties": {
-        "FilterPattern": {
-          "Fn::Join": [
-            "",
-            [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
-              {
-                "Fn::GetAtt": [
-                  "KeysDataA2F7C5E6",
-                  "Arn",
-                ],
-              },
-              "") && ($.errorCode = "AccessDenied") }",
-            ],
-          ],
-        },
+        "FilterPattern": "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.errorCode = "AccessDenied") }",
         "LogGroupName": {
           "Ref": "AuditTrailLogs712385C4",
         },
