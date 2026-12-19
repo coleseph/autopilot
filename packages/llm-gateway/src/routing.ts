@@ -47,6 +47,13 @@ export const ROUTING_TABLE = {
     maxTokens: 6_000,
     batchable: true,
   },
+  /** Offline eval judge (T-113, ADR-0008 amendment). Never called by apps. */
+  gradeRubric: {
+    model: 'claude-opus-5-5',
+    effort: 'medium',
+    maxTokens: 2_000,
+    batchable: true,
+  },
 } as const satisfies Record<string, RoutingEntry>;
 
 export type RouteName = keyof typeof ROUTING_TABLE;
