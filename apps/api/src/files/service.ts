@@ -146,7 +146,12 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
       if (row.scanStatus !== 'clean') throw new AppError('conflict', 'File is not available');
       const ttl = Math.min(
         DOWNLOAD_TTL_SECONDS,
-        Math.max(MIN_DOWNLOAD_TTL_SECONDS, Math.floor(opts.ttlSeconds ?? DOWNLOAD_TTL_SECONDS)),
+        Math.max(
+          MIN_DOWNLOAD_TTL_SECONDS,
+          Number.isFinite(opts.ttlSeconds)
+            ? Math.floor(opts.ttlSeconds ?? DOWNLOAD_TTL_SECONDS)
+            : DOWNLOAD_TTL_SECONDS,
+        ),
       );
       const url = await store.presignGet('clean', row.objectKey, {
         filename: safeFilename(row.originalFilename ?? 'file'),
