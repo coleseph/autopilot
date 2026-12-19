@@ -42,6 +42,9 @@ export const AUDIT_ACTIONS = [
   'resume.import',
   'resume.name_mismatch',
   'resume.source_view',
+  'contact.add',
+  'contact.mark_suppressed',
+  'outreach.optout',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -89,6 +92,9 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'resume.import': 'T-203',
   'resume.name_mismatch': 'T-203',
   'resume.source_view': 'T-203',
+  'contact.add': 'T-604',
+  'contact.mark_suppressed': 'T-604',
+  'outreach.optout': 'T-604',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -107,6 +113,7 @@ export const AUDIT_TARGET_TYPES = [
   'route',
   'system_scope',
   'resume_import',
+  'contact',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
