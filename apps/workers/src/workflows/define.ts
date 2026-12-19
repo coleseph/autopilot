@@ -12,6 +12,25 @@ import { z } from 'zod';
 
 export const WORKFLOW_NAME = /^[a-z][a-z0-9_.]{2,60}$/;
 
+/**
+ * The worker role this process registers workflows for (ADR-0026). Set once at boot by
+ * `startWorker`; after that, defining a workflow the role may not run throws before DBOS sees it,
+ * so a general worker can never register (or recover) an account deletion or export.
+ */
+let registrationGuard: ((name: string) => boolean) | null = null;
+
+export class WorkflowNotAllowedError extends Error {
+  constructor(name: string) {
+    super(`workflow ${name} is not allowed for this worker role`);
+    this.name = 'WorkflowNotAllowedError';
+  }
+}
+
+/** Restricts every later `defineWorkflow` to names `allowed` accepts. Null lifts it (tests only). */
+export function restrictWorkflowRegistration(allowed: ((name: string) => boolean) | null): void {
+  registrationGuard = allowed;
+}
+
 export interface WorkflowDefinition<I> {
   readonly name: string;
   /** Start (or join, if the id already exists) a workflow run. Returns the workflow id. */
@@ -28,6 +47,8 @@ export function defineWorkflow<S extends z.ZodObject>(
   body: (input: z.infer<S>) => Promise<unknown>,
 ): WorkflowDefinition<z.infer<S>> {
   if (!WORKFLOW_NAME.test(name)) throw new Error(`invalid workflow name ${name}`);
+  if (registrationGuard !== null && !registrationGuard(name))
+    throw new WorkflowNotAllowedError(name);
   const envelopeSchema = z
     .object({ input: schema.strict(), trace: TraceCarrierPayloadSchema.optional() })
     .strict();
