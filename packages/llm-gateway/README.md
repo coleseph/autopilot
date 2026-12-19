@@ -53,6 +53,20 @@ input, so editing a prompt makes its fixtures stale until they are re-recorded. 
 `"synthetic": true` were written by hand (no API key in the build sandbox); T-113's nightly eval
 replaces them with recorded ones.
 
+## Manual live smoke test
+
+Never in CI. On a developer machine with an API key from the secret manager:
+
+```sh
+LLM_MODE=live LLM_ALLOW_LIVE=1 ANTHROPIC_API_KEY=... \
+  pnpm exec vitest run packages/llm-gateway/src/__tests__/replay.test.ts
+```
+
+Then check one `extractRequirements` call end to end: the output parses, `usage` is non-zero,
+and the ledger row's cost matches the pricing table. To refresh fixtures, use
+`LLM_MODE=record` instead and commit the changed files under `fixtures/` with
+`"synthetic": false`.
+
 ## Safety properties
 
 - **never_llm guard:** `src/register.generated.ts` comes from the T-005 register

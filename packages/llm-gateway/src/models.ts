@@ -2,6 +2,9 @@
  * Models the runtime may call (ADR-0008, D-08): Claude Sonnet 5.5 and Claude Opus 5.5 only.
  * Prices are first-party API list prices per million tokens, in US dollars; the ledger stores
  * cost in micro-dollars, so a price of $2 / MTok is 2 micro-dollars per token.
+ * Source: Anthropic model pricing (platform.claude.com/docs/en/about-claude/pricing), checked
+ * 2026-12-19: Sonnet 5.5 $2 in / $10 out / $0.10 cache read; Opus 5.5 $4 / $20 / $0.20.
+ * Cache writes (5-minute TTL) bill at 1.25x input. Re-check when a model or price changes.
  */
 export const ALLOWED_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 export type ModelId = (typeof ALLOWED_MODELS)[number];
