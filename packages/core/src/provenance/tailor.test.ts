@@ -89,9 +89,14 @@ describe('postingTermsFrom', () => {
     expect(postingTermsFrom(many)).toHaveLength(30);
   });
 
-  it('is linear on long runs of punctuation', () => {
+  it.each(['#', '+', '#+', '.a'])('is fast on a token of a long %j run (CodeQL redos)', (unit) => {
     const start = performance.now();
-    postingTermsFrom([{ kind: 'skill', text: `x ${'.'.repeat(60_000)}a` }]);
+    for (const n of [30, 60_000]) {
+      const token = `a${unit.repeat(n)}-`;
+      postingTermsFrom([
+        { kind: 'skill', text: `Experience operating x ${token} and more words here` },
+      ]);
+    }
     expect(performance.now() - start).toBeLessThan(500);
   });
 });

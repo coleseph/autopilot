@@ -33,7 +33,7 @@ const LEAD_INS = [
 ];
 
 /** Name-shaped tokens: capitalised, acronyms, or with tech punctuation (C++, C#, Node.js, CI/CD). */
-const NAME_TOKEN = /^(?:\p{Lu}[\p{L}\p{N}]*|[\p{L}\p{N}]+(?:[+#]+|[./][\p{L}\p{N}]+)+)$/u;
+const NAME_TOKEN = /^(?:\p{Lu}[\p{L}\p{N}]*|[\p{L}\p{N}]+(?:[+#]|[./][\p{L}\p{N}]+)+)$/u;
 
 function clean(s: string): string {
   return s.normalize('NFKC').replace(/\s+/gu, ' ').trim();
