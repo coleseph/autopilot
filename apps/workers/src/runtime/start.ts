@@ -7,6 +7,8 @@
  * 3. DBOS gets the role's executor id, so each service recovers only its own workflows.
  * 4. The handler map is cut to the role's topics (`handlersForRole` throws on a stray one), and
  *    that map is the only list of topics `drainOutboxOnce` claims.
+ * 5. The scheduled jobs are cut to the role the same way (`jobsForRole`, launch gate CO-13): every
+ *    job today is a privacy job, so the general service runs none.
  */
 import type { OutboxTopic } from '@autopilot/contracts';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
@@ -15,12 +17,16 @@ import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engi
 import {
   executorIdFor,
   handlersForRole,
+  jobAllowed,
+  jobsForRole,
   topicAllowed,
   workerRoleFromEnv,
   workflowAllowed,
+  type ScheduledJobName,
   type WorkerRole,
 } from '../workflows/roles.js';
-import { workerOutboxHandlers, type WorkerWiring } from './compose.js';
+import { runScheduledJobs, type ScheduledJobs } from '../workflows/scheduled.js';
+import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
 
 export interface StartWorkerOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -37,7 +43,14 @@ export interface StartWorkerOptions {
 export interface RunningWorker {
   readonly role: WorkerRole;
   readonly topics: readonly OutboxTopic[];
+  /** Scheduled jobs this process runs; empty in the general service. */
+  readonly jobs: readonly ScheduledJobName[];
   drainOnce(limit?: number): Promise<DrainResult>;
+  /** Runs the role's scheduled jobs until `signal` aborts. */
+  runJobs(
+    signal: AbortSignal,
+    onError: (name: ScheduledJobName, err: unknown) => void,
+  ): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -47,6 +60,14 @@ export function roleHandlers(role: WorkerRole, all: OutboxHandlers): OutboxHandl
     Object.entries(all).filter(([topic]) => topicAllowed(role, topic as OutboxTopic)),
   ) as OutboxHandlers;
   return handlersForRole(role, mine);
+}
+
+/** The role's slice of the scheduled jobs, checked like `roleHandlers` (CO-13). */
+export function roleJobs(role: WorkerRole, all: ScheduledJobs): ScheduledJobs {
+  const mine = Object.fromEntries(
+    Object.entries(all).filter(([name]) => jobAllowed(role, name)),
+  ) as ScheduledJobs;
+  return jobsForRole(role, mine);
 }
 
 export async function startWorker(opts: StartWorkerOptions): Promise<RunningWorker> {
@@ -63,11 +84,14 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
   engine.configure({ systemDatabaseUrl, executorId: executorIdFor(role) });
   const wiring = await opts.build(role);
   const handlers = roleHandlers(role, workerOutboxHandlers(wiring));
+  const jobs = roleJobs(role, workerScheduledJobs(wiring));
   await engine.launch();
   return {
     role,
     topics: Object.keys(handlers) as OutboxTopic[],
+    jobs: Object.keys(jobs) as ScheduledJobName[],
     drainOnce: (limit) => drainOutboxOnce(wiring.data, handlers, limit),
+    runJobs: (signal, onError) => runScheduledJobs(jobs, signal, onError),
     stop: () => engine.shutdown(),
   };
 }
