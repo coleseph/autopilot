@@ -28,6 +28,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
+import type { AutoAttemptService } from '../src/auto-attempt/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
@@ -400,6 +401,13 @@ export const fakeBilling: BillingService = {
   portal: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/test_fixture' }),
 };
 
+/** The attempt API answers 401 to anything without a valid one-time token; the real service is in auto-attempt tests. */
+export const fakeAutoAttempt: AutoAttemptService = {
+  bundle: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+  submitIntent: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+  result: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -493,6 +501,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     needsYou: fakeNeedsYou,
     interviews: fakeInterviews,
     extension: fakeExtension,
+    autoAttempt: fakeAutoAttempt,
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,

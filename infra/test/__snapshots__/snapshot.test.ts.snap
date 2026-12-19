@@ -1230,6 +1230,98 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::DynamoDB::Table",
       "UpdateReplacePolicy": "Delete",
     },
+    "BreakglassReviewHeartbeatAlarm8C92204C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The break-glass review job has not run for three hours. Sessions are going unreviewed: check the privacy workers service, its scheduled jobs and BREAKGLASS_REVIEW_FUNCTION / BREAKGLASS_DB_LOG_GROUP.",
+        "AlarmName": "autopilot-dev-BreakglassReviewHeartbeat",
+        "ComparisonOperator": "LessThanThreshold",
+        "EvaluationPeriods": 3,
+        "MetricName": "BreakglassReviewRun",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassReviewPageAlarm1AEE4509": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The break-glass review needs a person: a finished session was not reviewed within 24 hours, or its findings need incident response. List due sessions with the review function and see docs/runbooks/incident-response.md.",
+        "AlarmName": "autopilot-dev-BreakglassReviewPage",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "BreakglassReviewPage",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassReviewPageFilterC3302A48": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "breakglass.review.page" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassReviewPage",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "BreakglassReviewRunFilter13545C4B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "breakglass.review.run" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassReviewRun",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "BreakglassReviewer82A7AB36": {
       "DependsOn": [
         "BreakglassReviewerRoleDefaultPolicyDA682BC8",
@@ -10925,6 +11017,98 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::DynamoDB::Table",
       "UpdateReplacePolicy": "Retain",
+    },
+    "BreakglassReviewHeartbeatAlarm8C92204C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The break-glass review job has not run for three hours. Sessions are going unreviewed: check the privacy workers service, its scheduled jobs and BREAKGLASS_REVIEW_FUNCTION / BREAKGLASS_DB_LOG_GROUP.",
+        "AlarmName": "autopilot-prod-BreakglassReviewHeartbeat",
+        "ComparisonOperator": "LessThanThreshold",
+        "EvaluationPeriods": 3,
+        "MetricName": "BreakglassReviewRun",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassReviewPageAlarm1AEE4509": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The break-glass review needs a person: a finished session was not reviewed within 24 hours, or its findings need incident response. List due sessions with the review function and see docs/runbooks/incident-response.md.",
+        "AlarmName": "autopilot-prod-BreakglassReviewPage",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "BreakglassReviewPage",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassReviewPageFilterC3302A48": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "breakglass.review.page" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassReviewPage",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "BreakglassReviewRunFilter13545C4B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "breakglass.review.run" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassReviewRun",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "BreakglassReviewer82A7AB36": {
       "DependsOn": [

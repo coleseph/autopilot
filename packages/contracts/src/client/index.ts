@@ -72,6 +72,14 @@ export function createClient(opts: ClientOptions) {
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
+    auto_attempt: {
+      bundle: (...a: ArgsTuple<R['auto_attempt.bundle']>) =>
+        callRoute(routes['auto_attempt.bundle'], a[0], opts),
+      result: (...a: ArgsTuple<R['auto_attempt.result']>) =>
+        callRoute(routes['auto_attempt.result'], a[0], opts),
+      submit_intent: (...a: ArgsTuple<R['auto_attempt.submit_intent']>) =>
+        callRoute(routes['auto_attempt.submit_intent'], a[0], opts),
+    },
     billing: {
       checkout: (...a: ArgsTuple<R['billing.checkout']>) =>
         callRoute(routes['billing.checkout'], a[0], opts),

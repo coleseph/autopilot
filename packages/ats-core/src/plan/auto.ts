@@ -86,3 +86,32 @@ export function autoPreflight(
     .map((op) => ({ signature: op.signature, reason: 'auto_unconfirmed_mapping' }));
   return { ok: true, plan: { ...plan, ops: kept, skipped: [...plan.skipped, ...dropped] } };
 }
+/**
+ * The form facts the lane policy reads at the click, from the same plan the runner holds
+ * (T-409 section 7): required fields with no answer, and required fields whose mapping is
+ * neither exact nor trusted.
+ */
+export function laneFormFacts(
+  schema: FormSchema,
+  ctx: FillContext,
+  plan: FillPlan,
+): {
+  readonly unknownRequiredFields: number;
+  readonly untrustedRequiredFields: number;
+  readonly minRequiredConfidence: null;
+} {
+  const required = new Set(schema.fields.filter((f) => f.required).map((f) => f.signature));
+  const unknown = plan.needsYou.filter((n) => n.required).length;
+  const untrusted = plan.ops.filter(
+    (op) =>
+      required.has(op.signature) &&
+      !TRUSTED.has(ctx.answers.get(op.signature)?.trust ?? 'suggested'),
+  ).length;
+  // Confidence is a property of the cached mapping, which the plan no longer carries; trust
+  // already encodes the 0.95 rule (mappingTrust), so no separate figure is claimed here.
+  return {
+    unknownRequiredFields: unknown,
+    untrustedRequiredFields: untrusted,
+    minRequiredConfidence: null,
+  };
+}

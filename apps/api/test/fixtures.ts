@@ -127,6 +127,13 @@ export const fixtures: Record<string, RouteFixture> = {
     body: { message: { data: 'e30', messageId: '1' }, subscription: 's' },
     passStatus: 401,
   },
+  // The attempt token is checked by the service, so a matrix caller gets 401.
+  'auto_attempt.bundle': { passStatus: 401 },
+  'auto_attempt.submit_intent': { passStatus: 401 },
+  'auto_attempt.result': {
+    body: { outcome: 'aborted', challenge: null, endHost: null, filled: 0, needsYou: 0, issues: 0 },
+    passStatus: 401,
+  },
   'auth.extension_token': {
     body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43) },
     passStatus: 400,

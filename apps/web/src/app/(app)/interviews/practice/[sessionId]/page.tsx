@@ -12,7 +12,8 @@ import {
   highlight,
 } from '../../../../../lib/practice-view.js';
 import { getPracticeSource } from '../../../../../practice/source.js';
-import { answerPractice, deletePractice, startPractice } from '../actions.js';
+import { VoiceRecorder } from '../../../../../components/voice-recorder.js';
+import { answerPractice, deletePractice, startPractice, typeInstead } from '../actions.js';
 
 export const metadata: Metadata = { title: 'Practice answer' };
 export const dynamic = 'force-dynamic';
@@ -89,7 +90,18 @@ export default async function PracticeSessionPage({ params, searchParams }: Prop
           {Object.hasOwn(ERROR, error) ? ERROR[error as keyof typeof ERROR] : ERROR.unavailable}
         </p>
       ) : null}
-      {s.status === 'awaiting_answer' ? (
+      {s.status === 'awaiting_answer' && s.mode === 'voice' ? (
+        <>
+          <VoiceRecorder sessionId={s.id} />
+          <form action={typeInstead}>
+            <input type="hidden" name="sessionId" value={s.id} />
+            <Button type="submit" variant="secondary">
+              Type instead
+            </Button>
+          </form>
+        </>
+      ) : null}
+      {s.status === 'awaiting_answer' && s.mode === 'text' ? (
         <form action={answerPractice}>
           <input type="hidden" name="sessionId" value={s.id} />
           <label htmlFor="answer">Your answer</label>

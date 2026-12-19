@@ -70,7 +70,8 @@ export const ERROR: Readonly<Record<FailureReason | 'short', string>> = {
   signed_out: 'Your session ended. Sign in again.',
   step_up_required: 'Confirm it is you first.',
   enroll_factor: 'Add a second sign-in method first.',
-  limit_reached: 'You have reached today’s practice limit, or this question was already answered.',
+  limit_reached:
+    'You have reached today’s practice limit or this month’s voice practice, or this question was already answered. Typing is still available.',
   invalid: 'Check your answer and try again.',
   not_found: 'That practice session was not found.',
   unavailable: 'Practice is unavailable right now. Try again later.',
@@ -79,4 +80,6 @@ export const ERROR: Readonly<Record<FailureReason | 'short', string>> = {
 
 export const NOTICE: Readonly<Record<string, string>> = {
   deleted: 'Practice session deleted.',
+  voice_on: 'Voice practice is on. You can switch it off at any time.',
+  voice_off: 'Voice practice is off. Typing still works.',
 };

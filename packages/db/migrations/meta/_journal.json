@@ -281,6 +281,13 @@
       "when": 1797702283523,
       "tag": "0043_t602_audio_sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797705425360,
+      "tag": "0044_t409_auto_attempts",
+      "breakpoints": true
     }
   ]
 }
