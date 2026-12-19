@@ -1,0 +1,119 @@
+family: marketing
+title: Marketing
+research_notes:
+  Marketing interviews cover campaigns, channels, metrics and positioning (public marketing
+  interview guides).
+questions:
+  - id: marketing-iq-01
+    text: Walk me through a campaign you ran and its results.
+    kind: behavioral
+    competencies:
+      - ownership
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-02
+    text: How do you decide which channels to invest in?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-03
+    text: How would you position our product against a competitor?
+    kind: role
+    competencies:
+      - customer_focus
+      - communication
+    stages:
+      - onsite
+  - id: marketing-iq-04
+    text: Tell me about a campaign that underperformed. What did you change?
+    kind: behavioral
+    competencies:
+      - failure
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-05
+    text: Which metrics do you report to leadership, and why?
+    kind: role
+    competencies:
+      - communication
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-06
+    text: How do you work with sales on lead quality?
+    kind: behavioral
+    competencies:
+      - collaboration
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-07
+    text: How do you test messaging?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-08
+    text: How do you plan a product launch?
+    kind: role
+    competencies:
+      - prioritization
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-09
+    text: Tell me about a time you had to work with a very small budget.
+    kind: behavioral
+    competencies:
+      - prioritization
+      - ambiguity
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-iq-10
+    text: How do you learn about your audience?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: marketing-ask-01
+    text: What are the marketing team's main goals this year?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-ask-02
+    text: Which channels work best today?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-ask-03
+    text: How do marketing and sales work together?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: marketing-ask-04
+    text: What budget and tools would I have?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: marketing-ask-05
+    text: Who is the target customer?
+    stages:
+      - recruiter_screen
+      - hiring_manager

@@ -1,0 +1,256 @@
+family: _common
+title: Every role
+research_notes:
+  Behavioural and motivation questions that recur across roles in public interview guides
+  (STAR method guidance from university career centres and large employers' published interview prep).
+  Asks follow the common advice to ask about success measures, team, and next steps.
+questions:
+  - id: common-iq-01
+    text: Walk me through your background and what brings you to this role.
+    kind: motivation
+    competencies:
+      - communication
+      - motivation
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-iq-02
+    text: Why are you interested in this company?
+    kind: motivation
+    competencies:
+      - motivation
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-iq-03
+    text: Why are you looking to leave your current role?
+    kind: motivation
+    competencies:
+      - motivation
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-iq-04
+    text: What kind of work energises you most?
+    kind: motivation
+    competencies:
+      - motivation
+      - learning
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-iq-05
+    text: Tell me about a project you are most proud of.
+    kind: behavioral
+    competencies:
+      - ownership
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-06
+    text: Tell me about a time you took ownership of a problem that was not assigned to you.
+    kind: behavioral
+    competencies:
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-07
+    text: Tell me about a time you disagreed with a teammate. How did you resolve it?
+    kind: behavioral
+    competencies:
+      - conflict
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-08
+    text: Describe a time you had to work with someone whose style was very different from yours.
+    kind: behavioral
+    competencies:
+      - collaboration
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-09
+    text: Tell me about a time you failed. What did you learn?
+    kind: behavioral
+    competencies:
+      - failure
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-10
+    text: Tell me about a mistake you made and how you handled it.
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-11
+    text: Describe a time you had to make a decision without all the information you wanted.
+    kind: behavioral
+    competencies:
+      - ambiguity
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-12
+    text: Tell me about a time the goals of a project changed midway.
+    kind: behavioral
+    competencies:
+      - ambiguity
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-13
+    text: Tell me about a time you had to juggle several competing priorities.
+    kind: behavioral
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-14
+    text: Describe a time you pushed back on a deadline or scope. What happened?
+    kind: behavioral
+    competencies:
+      - prioritization
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-15
+    text: Tell me about a time you persuaded others to adopt your idea.
+    kind: behavioral
+    competencies:
+      - influence
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-16
+    text: Tell me about a time you had to explain something complex to a non-expert.
+    kind: behavioral
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-17
+    text: Describe a time you went out of your way to help a customer or user.
+    kind: behavioral
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-18
+    text: Tell me about a time you received difficult feedback. What did you do with it?
+    kind: behavioral
+    competencies:
+      - learning
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-19
+    text: Tell me about a time you had to learn something new quickly.
+    kind: behavioral
+    competencies:
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-20
+    text: Tell me about a time you helped a colleague grow.
+    kind: behavioral
+    competencies:
+      - leadership
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-21
+    text: Describe a time you led a group without formal authority.
+    kind: behavioral
+    competencies:
+      - leadership
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-22
+    text: Tell me about a time you improved a process that was not working.
+    kind: behavioral
+    competencies:
+      - ownership
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-iq-23
+    text: What would your previous manager say is your biggest strength and your biggest area to grow?
+    kind: motivation
+    competencies:
+      - learning
+      - communication
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-iq-24
+    text: Where do you want to be in your career in a few years?
+    kind: motivation
+    competencies:
+      - motivation
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: common-ask-01
+    text: What does success look like in this role in the first 90 days?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-ask-02
+    text: What are the biggest challenges the team is facing right now?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-ask-03
+    text: How does the team decide what to work on next?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-ask-04
+    text: What do you enjoy most about working here?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-ask-05
+    text: How is feedback given on this team?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: common-ask-06
+    text: What are the next steps in the process, and what is the timeline?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-ask-07
+    text: Who would I work with most closely day to day?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: common-ask-08
+    text: Is there anything about my background you would like me to clarify?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+      - onsite

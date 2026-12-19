@@ -1,0 +1,118 @@
+family: product
+title: Product Management
+research_notes:
+  Product interviews cover product sense, prioritisation, metrics and stakeholder management
+  (public product manager interview guides).
+questions:
+  - id: product-iq-01
+    text: How would you improve a product you use every day?
+    kind: role
+    competencies:
+      - customer_focus
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-02
+    text: How do you decide what goes on the roadmap?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-03
+    text: Tell me about a product decision you made with limited data.
+    kind: behavioral
+    competencies:
+      - ambiguity
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-04
+    text: Which metrics would you use to measure the success of a new feature?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-05
+    text: Tell me about a time you said no to a stakeholder.
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-06
+    text: Tell me about a launch that did not go as planned.
+    kind: behavioral
+    competencies:
+      - failure
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-07
+    text: How do you work with engineering on scope and trade-offs?
+    kind: role
+    competencies:
+      - collaboration
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-08
+    text: How do you learn what customers need?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-09
+    text: Walk me through a product you shipped from idea to launch.
+    kind: behavioral
+    competencies:
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-iq-10
+    text: How would you price a new feature?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - onsite
+asks:
+  - id: product-ask-01
+    text: How are product decisions made, and who makes the final call?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-ask-02
+    text: What does the product team's success look like this year?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-ask-03
+    text: How do product and engineering work together?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: product-ask-04
+    text: How much direct customer contact would I have?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: product-ask-05
+    text: What is the biggest open product question right now?
+    stages:
+      - hiring_manager
+      - onsite

@@ -1,0 +1,118 @@
+family: support
+title: Customer Success and Support
+research_notes:
+  Customer success and support interviews cover difficult conversations, retention, prioritisation
+  and escalation (public customer success interview guides).
+questions:
+  - id: support-iq-01
+    text: Tell me about a time you turned around an unhappy customer.
+    kind: behavioral
+    competencies:
+      - customer_focus
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-02
+    text: How do you prioritise a queue of urgent requests?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-03
+    text: How do you spot a customer at risk of leaving?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-04
+    text: Tell me about a time you escalated an issue to engineering.
+    kind: behavioral
+    competencies:
+      - collaboration
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-05
+    text: How would you handle a customer asking for something we do not offer?
+    kind: role
+    competencies:
+      - customer_focus
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-06
+    text: Tell me about a mistake you made with a customer.
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-07
+    text: How do you measure customer health?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-08
+    text: How do you run a business review with a customer?
+    kind: role
+    competencies:
+      - communication
+      - customer_focus
+    stages:
+      - onsite
+  - id: support-iq-09
+    text: How do you write a clear help article?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-iq-10
+    text: How do you stay calm with a frustrated customer?
+    kind: behavioral
+    competencies:
+      - customer_focus
+      - communication
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: support-ask-01
+    text: How many accounts or tickets would I handle?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: support-ask-02
+    text: How is customer health tracked?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-ask-03
+    text: How does feedback reach the product team?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-ask-04
+    text: What are the top reasons customers leave?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: support-ask-05
+    text: What tools does the team use?
+    stages:
+      - recruiter_screen
+      - hiring_manager
