@@ -57,7 +57,7 @@ THREATS = [
 ("TM-EXT-01", "EXT", "TB3", "T,E", "Hostile ATS page (or script injected into it) sends forged messages to the extension to read profile data or trigger fills.",
  "Background accepts messages only from its own content scripts (sender.id + tab url host allowlist); Zod-validated messages; page context never talks to the extension directly.", ["T-408"], "Medium"),
 ("TM-EXT-02", "EXT", "TB3", "I", "Fill plan leaks answers into hidden or attacker-added fields on a page (form-field injection).",
- "Fill only fields present in the reviewed FillPlan by signature; skip hidden/invisible inputs; S3 answers filled only into fields whose intent matches with confidence >= 0.95 and user-confirmed.", ["T-405", "T-408"], "Medium"),
+ "Fill only fields present in the reviewed FillPlan by signature; skip hidden/invisible inputs; S3 answers filled only into fields whose intent matches with confidence >= 0.95 and user-confirmed; every S3 answer decrypted into a fill plan writes an answers.s3_fill_read audit event (intent key only) and the plan is sent no-store.", ["T-405", "T-408"], "Medium"),
 ("TM-EXT-03", "EXT", "TB2", "S", "Stolen extension token used to call the API from elsewhere.",
  "15-minute audience-bound tokens, refresh rotation with reuse detection, extension tokens rejected by web-only routes, device list with revoke.", ["T-103"], "Low"),
 ("TM-EXT-04", "EXT", "TB9", "T,E", "Malicious extension update or compromised store account ships code to every user.",
@@ -65,7 +65,7 @@ THREATS = [
 ("TM-EXT-05", "EXT", "TB3", "I", "DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values.",
  "Schema extraction keeps labels/options/types only; values stripped and a test asserts no value attributes leave the client.", ["T-405", "T-408"], "Low"),
 ("TM-EXT-06", "EXT", "TB3", "R", "Extension clicks submit, or user disputes that they submitted.",
- "Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user'.", ["T-408", "T-411"], "Low"),
+ "Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user.", ["T-408", "T-411"], "Low"),
 # --- API
 ("TM-API-01", "API", "TB2", "E,I", "Broken object-level authorization (IDOR) across users.",
  "Route-declared ownership checks, default deny, RLS as a second wall, generated authorization matrix test.", ["T-108", "T-102"], "Low"),
