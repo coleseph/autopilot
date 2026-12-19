@@ -1,0 +1,181 @@
+/**
+ * One Auto attempt, start to report (T-409 sections 5 to 7). Pure over its ports, so the same
+ * code runs against the fixture site in tests and against Chromium in the container.
+ *
+ * Order of events, and what each exit tells the server:
+ *   bundle -> host pin -> open page -> challenge scan (no action on the page if one is there)
+ *   -> fill -> adapter.submit (the SubmitGate asks the server for the click gate) -> report.
+ * The runner never retries, never touches a challenge, and reports only counts and enums: no
+ * field value, no page text, no URL path.
+ */
+import {
+  createSubmitGate,
+  FillPlanSchema,
+  toFillPlan,
+  type AtsAdapter,
+  type AtsKind,
+  type BrowserDriver,
+  type Deployment,
+  type FillPlan,
+  type GuardLogger,
+  type UploadFile,
+} from '@autopilot/ats-core';
+import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import type { AttemptApi } from './api.js';
+
+export interface OpenedPage {
+  readonly driver: BrowserDriver;
+  /** The page's current URL host, for the end-of-run redirect check. */
+  host(): string | null;
+  close(): Promise<void>;
+}
+
+export interface RunnerDeps {
+  readonly api: AttemptApi;
+  readonly adapters: Readonly<Record<AtsKind, AtsAdapter>>;
+  /** Opens a fresh context (route guard installed) and navigates to `url`. */
+  open(url: string, targetHost: string): Promise<OpenedPage>;
+  readonly deployment?: Deployment;
+  readonly logger?: GuardLogger;
+}
+
+type Result = AutoAttemptResultBody;
+const EMPTY: Omit<Result, 'outcome' | 'challenge'> = {
+  endHost: null,
+  filled: 0,
+  needsYou: 0,
+  issues: 0,
+};
+
+const done = (outcome: Result['outcome'], more: Partial<Result> = {}): Result => ({
+  ...EMPTY,
+  challenge: null,
+  outcome,
+  ...more,
+});
+
+function fileLoader(plan: FillPlan, bundle: AutoBundle) {
+  const bySignature = new Map(bundle.files.map((f) => [f.ref, f]));
+  const byFileId = new Map<string, AutoBundle['files'][number]>();
+  for (const op of plan.ops)
+    if (op.kind === 'attach') {
+      const file = bySignature.get(op.signature);
+      if (file) byFileId.set(op.file.fileId, file);
+    }
+  return (handle: { readonly fileId: string }): Promise<UploadFile> => {
+    const file = byFileId.get(handle.fileId);
+    if (file === undefined) return Promise.reject(new Error('file not in the bundle'));
+    return Promise.resolve({
+      name: file.name,
+      mimeType: file.mimeType,
+      bytes: new Uint8Array(Buffer.from(file.contentBase64, 'base64')),
+    });
+  };
+}
+
+const hostOf = (url: string): string | null => {
+  try {
+    return new URL(url).host.toLowerCase();
+  } catch {
+    return null;
+  }
+};
+
+/** Runs the attempt and reports exactly once. Never throws: a failure is reported as `failed`. */
+export async function runAttempt(deps: RunnerDeps): Promise<Result> {
+  const held: { page: OpenedPage | null } = { page: null };
+  let report: Result;
+  try {
+    const bundle = await deps.api.bundle();
+    report = await attempt(deps, bundle, (p) => {
+      held.page = p;
+    });
+  } catch {
+    report = done('failed', { endHost: held.page?.host() ?? null });
+  } finally {
+    await held.page?.close().catch(() => undefined);
+  }
+  await deps.api.result(report).catch(() => undefined);
+  return report;
+}
+
+async function attempt(
+  deps: RunnerDeps,
+  bundle: AutoBundle,
+  hold: (page: OpenedPage) => void,
+): Promise<Result> {
+  const adapter = deps.adapters[bundle.ats];
+  const parsed = FillPlanSchema.safeParse(bundle.plan);
+  // The server pinned the host; a bundle that disagrees with itself is not trusted.
+  if (!parsed.success || hostOf(bundle.applyUrl) !== bundle.targetHost.toLowerCase())
+    return done('aborted');
+  if (adapter.detect(new URL(bundle.applyUrl)) === null && deps.deployment?.isProd === true)
+    return done('aborted');
+  const plan = toFillPlan(parsed.data);
+  const page = await deps.open(bundle.applyUrl, bundle.targetHost);
+  hold(page);
+  const driver = page.driver;
+  const end = () => page.host();
+  // A challenge already on the page: no action at all (AC 1).
+  const first = await adapter.verify(driver);
+  const early = first.find((i) => i.kind === 'challenge');
+  if (early) return done('challenge', { challenge: challengeKind(early.detail), endHost: end() });
+
+  const filled = await adapter.fill(driver, plan, {
+    traceId: bundle.traceId,
+    loadFile: fileLoader(plan, bundle),
+  });
+  if (filled.status === 'needs_you')
+    return done('challenge', {
+      challenge: challengeKind(filled.challenges[0]?.kind),
+      filled: filled.filled.length,
+      endHost: end(),
+    });
+  const counts = {
+    filled: filled.filled.length,
+    needsYou: plan.needsYou.length,
+    issues: filled.issues.length,
+  };
+  if (!plan.complete || filled.status !== 'filled')
+    return done('aborted', { ...counts, endHost: end() });
+
+  const gate = createSubmitGate({
+    // The server re-reads the switch inside the click gate and refuses; nothing here can skip it.
+    autoKilled: () => Promise.resolve(false),
+    laneRecheck: async () => {
+      const decision = await deps.api.submitIntent();
+      return decision.allowed
+        ? { lane: 'auto', policyVersion: decision.policyVersion }
+        : { lane: 'one_tap', policyVersion: decision.reason };
+    },
+    ...(deps.deployment ? { deployment: deps.deployment } : {}),
+    ...(deps.logger ? { logger: deps.logger } : {}),
+  });
+  const submitted = await adapter.submit(driver, gate, {
+    applicationId: bundle.applicationId,
+    traceId: bundle.traceId,
+  });
+  const base = { ...counts, endHost: end() };
+  switch (submitted.status) {
+    case 'submitted':
+      return done('submitted', base);
+    case 'refused':
+      return done('refused', base);
+    case 'needs_you':
+      return done('challenge', {
+        ...base,
+        challenge: challengeKind(submitted.challenges[0]?.kind),
+      });
+    case 'not_ready':
+      return done('aborted', { ...base, issues: submitted.issues.length });
+    case 'rejected':
+      return done('failed', { ...base, issues: submitted.issues.length });
+  }
+}
+
+const CHALLENGES = ['captcha', 'email_code', 'login_wall'] as const;
+function challengeKind(kind: string | undefined): Result['challenge'] {
+  return (CHALLENGES as readonly (string | undefined)[]).includes(kind)
+    ? (kind as Result['challenge'])
+    : 'other';
+}
