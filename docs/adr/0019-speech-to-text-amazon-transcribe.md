@@ -43,3 +43,18 @@ Data terms are enforced, not assumed: the AWS Organizations AI services opt-out 
 ## Unblocks
 
 T-602.
+
+## Refinement (T-602, 2026-12-19)
+
+The provider stays Amazon Transcribe. The design for T-602 (docs/design/T-602.md §2) changes how the transcript we score is produced:
+
+- **Batch, not streaming.** The scored transcript comes from a Transcribe batch job on audio uploaded through T-109.
+- **Why.**
+  - The server receives the transcript, rather than taking it back from the browser.
+  - Batch costs about $0.006/min against $0.010/min for streaming.
+  - We run no WebSocket of our own.
+- **Streaming** stays an optional, later, display-only use (live captions), through a per-answer presigned URL.
+- **Retention.** Audio is deleted from both upload buckets right after transcription, with a sweeper under 24 h. The Transcribe job and its output are deleted. Job names are random and carry no user id.
+- **Unchanged.** The bake-off, the AI services opt-out gate and the adapter contract test still apply. The bake-off measures batch turnaround in place of time to first partial for scoring.
+
+Signed off in the Opus review of the T-602 design PR.
