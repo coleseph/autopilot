@@ -9,6 +9,9 @@ rules:
       exclude:
         - packages/core/src/state-machine/**
         - packages/db/src/state-machine-repo.ts
+        # applyTransition (T-107) is the sanctioned writer; the DB trigger rejects any other write.
+        - packages/db/src/applications.ts
+        - packages/db/src/__tests__/**
         # Tests seed fixtures directly; the DB trigger (T-107) is the enforcement there.
         - '**/*.test.ts'
         - packages/db/src/testing/**
