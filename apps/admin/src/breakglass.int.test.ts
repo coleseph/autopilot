@@ -242,12 +242,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
       expect((await call('bob', 'GET', '/breakglass')).body).toContain('INC-1042');
     });
 
-    it('rejects a bad incident id, a short reason and a duration over two hours', async () => {
+    it('rejects a bad incident id, a short reason and a duration over one hour', async () => {
       const before = records.size;
       for (const over of [
         { incidentId: 'x' },
         { reason: 'short' },
-        { durationMinutes: '121' },
+        { durationMinutes: '61' },
         { durationMinutes: '5' },
         { environment: 'dev' },
       ]) {

@@ -208,7 +208,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(6); // the break-glass key is the sixth
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
