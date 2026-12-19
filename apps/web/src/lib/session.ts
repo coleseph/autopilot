@@ -1,0 +1,51 @@
+/**
+ * Session access for the auth-guarded layout (T-110). The source is the API: the session cookies
+ * (set by `/v1/auth/*`, T-103) are forwarded to `GET /v1/auth/me`. With no API origin configured,
+ * or any error, there is no session, so the guard fails closed. Browser tests can register a
+ * test source instead (see instrumentation.ts).
+ */
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { fetchSession, type Session } from './api-session.js';
+
+export type { Session };
+export type SessionSource = () => Promise<Session | null>;
+
+const KEY = Symbol.for('autopilot.web.sessionSource');
+type Holder = { [KEY]?: SessionSource };
+
+/** Stored on globalThis because instrumentation and route bundles do not share module state. */
+export function registerSessionSource(source: SessionSource): void {
+  (globalThis as Holder)[KEY] = source;
+}
+
+export async function getSession(): Promise<Session | null> {
+  const source = (globalThis as Holder)[KEY];
+  if (source) return source();
+  const jar = await cookies();
+  const cookieHeader = jar
+    .getAll()
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join('; ');
+  return fetchSession({ apiOrigin: process.env.API_INTERNAL_ORIGIN, cookieHeader });
+}
+
+/** Redirects to /login when there is no session. Use in every authenticated layout and action. */
+export async function requireSession(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect('/login');
+  // Until the user confirms or declines the account link, every screen but sign-in stays locked.
+  if (session.linkPending) redirect('/login?reason=link_pending');
+  return session;
+}
+
+/**
+ * Test sessions for browser tests only. Needs both the opt-in flag and an explicit non-prod
+ * environment name; an unset or unknown AUTOPILOT_ENV never enables it.
+ */
+export function e2eSessionAllowed(env: Readonly<Record<string, string | undefined>>): boolean {
+  return (
+    env.AUTOPILOT_E2E_SESSION === '1' &&
+    (env.AUTOPILOT_ENV === 'test' || env.AUTOPILOT_ENV === 'local')
+  );
+}

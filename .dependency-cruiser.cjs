@@ -48,6 +48,17 @@ module.exports = {
       },
     },
     {
+      name: 'admin-imports-only-support-db',
+      comment:
+        'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
+      severity: 'error',
+      from: { path: '(^|/)apps/admin/' },
+      to: {
+        path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
+        pathNot: `${PKG}db/src/support\\.ts$`,
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},
@@ -67,8 +78,8 @@ module.exports = {
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['import', 'require', 'node', 'default'],
-      extensions: ['.ts', '.js', '.mjs', '.cjs', '.json'],
+      extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
     },
-    exclude: { path: '(^|/)(dist|node_modules)/' },
+    exclude: { path: '(^|/)(dist|node_modules|\\.next)/|(^|/)next-env\\.d\\.ts$' },
   },
 };

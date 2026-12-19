@@ -13,6 +13,7 @@
   "dependencies": {
     "@autopilot/config": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "zod": "^4.6.7"
   }

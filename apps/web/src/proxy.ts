@@ -1,0 +1,27 @@
+/**
+ * Request proxy (Next 16 "proxy", formerly middleware): sets the nonce CSP and the security
+ * headers on every page response. The nonce rides on the request so Next stamps it on its own
+ * scripts and styles.
+ */
+import { NextResponse, type NextRequest } from 'next/server';
+import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
+
+export function proxy(request: NextRequest): NextResponse {
+  const nonce = newNonce();
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV !== 'production',
+    apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
+  });
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', csp);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('content-security-policy', csp);
+  for (const [k, v] of Object.entries(securityHeaders())) response.headers.set(k, v);
+  return response;
+}
+
+export const config = {
+  matcher: [{ source: '/((?!_next/static|_next/image|favicon.ico).*)' }],
+};
