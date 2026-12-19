@@ -47,8 +47,8 @@ export const questionObservations = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     applicationId: uuid('application_id'), // S1
     ats: text('ats').notNull(), // S0
-    rawText: text('raw_text'), // S1 U
-    normalizedText: text('normalized_text'), // S1 U
+    rawText: text('raw_text'), // S1 UF
+    normalizedText: text('normalized_text'), // S1 UF
     intentId: uuid('intent_id').references(() => questionIntents.id), // S0
     confidence: doublePrecision('confidence'), // S1
     method: text('method'), // S1

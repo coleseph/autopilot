@@ -47,20 +47,18 @@ export const deletionRequests = pgTable(
   (t) => [index('deletion_requests_status_idx').on(t.status, t.scheduledFor)],
 );
 
-/** audit_events (user, T-105). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
+/** audit_events (user, T-105). user_id is NULL only for system-actor events without a subject user (T-102). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
 export const auditEvents = pgTable(
   'audit_events',
   {
     id: pk(),
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // S1
     actor: text('actor').notNull(), // S1
     action: text('action').notNull(), // S1
     targetType: text('target_type'), // S1
     targetId: text('target_id'), // S1
-    reason: text('reason'), // S1
-    traceId: uuid('trace_id'), // S1
+    reason: text('reason'), // S1 F
+    traceId: text('trace_id'), // S1
     ipHash: hmac('ip_hash'), // S2 H
     ...timestamps(),
   },
@@ -82,7 +80,7 @@ export const llmCalls = pgTable(
     promptVersion: text('prompt_version'), // S1
     cacheHit: boolean('cache_hit').default(false).notNull(), // S1
     outcome: text('outcome'), // S1
-    traceId: uuid('trace_id'), // S1
+    traceId: text('trace_id'), // S1
     ...timestamps(),
   },
   (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
@@ -249,7 +247,7 @@ export const supportAccessGrants = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     staffUserId: uuid('staff_user_id').references(() => staffUsers.id), // S1
     scope: text('scope'), // S1
-    reason: text('reason'), // S1
+    reason: text('reason'), // S1 F
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1
     ...timestamps(),

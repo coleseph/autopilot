@@ -49,8 +49,8 @@ export const prepPacks = pgTable(
     applicationId: uuid('application_id').references(() => applications.id, {
       onDelete: 'cascade',
     }), // S1
-    questions: jsonb('questions'), // S1
-    companyBrief: text('company_brief'), // S1
+    questions: jsonb('questions'), // S1 F
+    companyBrief: text('company_brief'), // S1 F
     sources: jsonb('sources'), // S0 U
     factIds: uuid('fact_ids').array(), // S1
     ...timestamps(),
@@ -66,11 +66,11 @@ export const storyBank = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    title: text('title').notNull(), // S1
-    situation: text('situation'), // S1
-    task: text('task'), // S1
-    action: text('action').notNull(), // S1
-    result: text('result'), // S1
+    title: text('title').notNull(), // S1 F
+    situation: text('situation'), // S1 F
+    task: text('task'), // S1 F
+    action: text('action').notNull(), // S1 F
+    result: text('result'), // S1 F
     factIds: uuid('fact_ids').array(), // S1
     questionIds: uuid('question_ids').array(), // S1
     ...timestamps(),
@@ -90,9 +90,9 @@ export const practiceSessions = pgTable(
     questionId: uuid('question_id'), // S1
     audioFileId: uuid('audio_file_id').references(() => files.id), // S2 P
     audioDeletedAt: timestamp('audio_deleted_at', TZ), // S1
-    transcript: text('transcript'), // S2
+    transcript: text('transcript'), // S2 F
     rubricScores: jsonb('rubric_scores'), // S1
-    feedback: text('feedback'), // S1
+    feedback: text('feedback'), // S1 F
     ...timestamps(),
   },
   (t) => [index('practice_sessions_user_idx').on(t.userId)],
@@ -157,8 +157,8 @@ export const outboundDrafts = pgTable(
     channel: text('channel').notNull(), // S1
     recipientName: text('recipient_name'), // S2 N
     recipientEmail: text('recipient_email'), // S2 N
-    subject: text('subject'), // S1
-    body: text('body'), // S1
+    subject: text('subject'), // S1 F
+    body: text('body'), // S1 F
     factIds: uuid('fact_ids').array(), // S1
     ...timestamps(),
   },
@@ -175,7 +175,7 @@ export const contacts = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     companyId: uuid('company_id').references(() => companies.id), // S0
     name: text('name').notNull(), // S2 N
-    roleTitle: text('role_title'), // S1
+    roleTitle: text('role_title'), // S1 F
     email: text('email').notNull(), // S2 N
     sourceUrl: text('source_url'), // S0
     source: text('source'), // S1
@@ -207,7 +207,7 @@ export const portfolioSites = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    hostname: text('hostname'), // S1
+    hostname: text('hostname'), // S1 F
     theme: text('theme'), // S1
     publishedAt: timestamp('published_at', TZ), // S1
     publicFactIds: uuid('public_fact_ids').array(), // S1

@@ -191,8 +191,8 @@ export const savedLinks = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    url: text('url'), // S1 U
-    title: text('title'), // S1 U
+    url: text('url'), // S1 UF
+    title: text('title'), // S1 UF
     resolvedJobId: uuid('resolved_job_id').references(() => jobs.id), // S0
     resolutionStatus: text('resolution_status'), // S1
     ...timestamps(),

@@ -12,10 +12,20 @@
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
-import { createDatabase } from './client.js';
+import { createDatabase, createPool } from './client.js';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 
 export async function runMigrations(pool: pg.Pool): Promise<void> {
   await migrate(createDatabase(pool), { migrationsFolder: MIGRATIONS_FOLDER });
+}
+
+/** Migrate the database at `connectionString` (deploy step / local dev). */
+export async function migrateDatabase(connectionString: string): Promise<void> {
+  const pool = createPool({ connectionString, max: 1, applicationName: 'autopilot-migrator' });
+  try {
+    await runMigrations(pool);
+  } finally {
+    await pool.end();
+  }
 }

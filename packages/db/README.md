@@ -21,3 +21,11 @@ Drizzle schema, migrations, RLS and database roles (T-101).
 
 - `pnpm test`: schema ↔ register contract (no database).
 - `pnpm test:integration` with `DATABASE_URL` pointing at Postgres 16 + pgvector: migrations from empty and idempotent, RLS forced on every user table, cross-user isolation on every user table, append-only enforcement, roles and analytics column grants, classification comments.
+
+## Tenant isolation (T-102)
+
+- Apps and workers get a `DataAccess` from `createDataAccess({ connectionString })`. It exposes transactions only: `withUserTx(userId, fn)` (role `autopilot_app`, `app.user_id` set transaction-locally) and `withSystemTx({ scope, userId?, reason, traceId }, fn)` (role `autopilot_worker`).
+- System scopes are the closed list in `src/scopes.ts`. A `subject: 'user'` scope must name its user and sees only that user's rows. A subjectless scope sees only rows granted by its own policy (`outbox_drain`, `llm_ledger_shared`, `deletion_scheduler`, in migration 0003). Every use writes an `audit_events` row (`action = 'system_scope.use'`; `user_id` NULL when there is no subject user).
+- No third-party I/O inside either callback: the ESLint rule `autopilot/no-io-in-db-tx` catches it lexically, and I/O helpers call `assertNotInDbTx()` at runtime. Transactions don't nest.
+- Lint also forbids importing `pg`, `postgres` or `drizzle-orm/node-postgres` outside this package, and any literal `app.user_id` / `app.system_scope` outside `src/tx.ts`.
+- `findRlsDrift(client)` returns any table with `user_id` that lacks forced RLS or an isolation policy, and any app/worker policy not tied to the user or a scope. `src/tx.int.test.ts` runs it on the migrated schema and against deliberately broken tables.
