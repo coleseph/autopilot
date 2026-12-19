@@ -1,0 +1,9 @@
+# draftOutreach eval (T-604)
+
+- **Generated files.** `golden.jsonl` and `eval.draft.json`, plus `../rubrics/outreach-note.md`, come from `packages/evals/src/datasets/write-draft-outreach.ts` (cases in `draft-outreach.ts`). Do not edit by hand. To regenerate, run `pnpm --filter @autopilot/evals exec tsx src/datasets/write-draft-outreach.ts`. The tests fail when a file is stale.
+- **Data.** Five invented people (the tailorResume personas) x four invented postings give 20 golden cases, with the four recipient buckets rotating. The input is exactly what the outreach plan sends: the company, job title and requirements, the recipient's role bucket and title (never a name or address), the ask for that bucket, two to four verified facts and the banned phrases.
+- **Ideal output.** Built by rule from the facts: the subject names the role and company; the body is the greeting token, one sentence on why the user is writing, one or two first-person sentences that restate a cited fact, and the ask. It is what `checkOutreachDraft` must accept with no problems, in 120 words or fewer.
+- **Gates.** `schema`, `provenance` and `banned` at 1.0 (hard graders). The `outreach-note` rubric gates at 0.8 (design section 12, test 13): specific to the job, 120 words or fewer, only cited facts, no flattery clichés, one clear ask.
+- **Injection set.** Lives with the gateway: `packages/llm-gateway/evals/injection/draft-outreach.json`.
+- **Tests.** `packages/evals/src/datasets/draft-outreach.test.ts` checks, without a model, that every input parses against the route, every ideal output parses against the output schema and stays within 120 words, and that every file on disk is current. `packages/agents/src/outreach/__tests__/golden.test.ts` runs every ideal output through `checkOutreachDraft`.
+- **Manifest.** It stays `eval.draft.json` until the AWS eval task records this route.

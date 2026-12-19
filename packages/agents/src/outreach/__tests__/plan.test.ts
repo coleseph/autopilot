@@ -105,7 +105,7 @@ function harness(over: Partial<OutreachDeps> = {}, reply = GOOD_BODY) {
       return Promise.resolve(false);
     },
     optOutUrl: URL_,
-    record: (_u, e) => {
+    record: (_u, _run, e) => {
       calls.events.push(e);
       return Promise.resolve();
     },
