@@ -1,5 +1,6 @@
 import type { AnswerItem } from '@autopilot/contracts';
 import type { UserKey } from '@autopilot/crypto';
+import type { PageRequest } from '../routing/paging';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -20,7 +21,8 @@ export interface KeyProvider {
 
 /** The seam routes use; tests inject a fake. S3 answers never come back from list or status. */
 export interface AnswersService {
-  list(tx: UserTx, userId: string): Promise<AnswerItem[]>;
+  /** Up to `page.limit + 1` rows from `page.offset`; the route trims and makes the cursor. */
+  list(tx: UserTx, userId: string, page: PageRequest): Promise<AnswerItem[]>;
   put(tx: UserTx, userId: string, intentKey: string, value: string): Promise<AnswerItem>;
   selfIdStatus(
     tx: UserTx,

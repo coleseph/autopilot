@@ -25,6 +25,7 @@ export async function listAgentActions(
   tx: Tx,
   userId: string,
   limit = 50,
+  offset = 0,
 ): Promise<AgentActionRow[]> {
   return tx
     .select({
@@ -44,7 +45,8 @@ export async function listAgentActions(
     .leftJoin(outboundDrafts, eq(outboundDrafts.id, agentActions.draftId))
     .where(eq(agentActions.userId, userId))
     .orderBy(desc(agentActions.createdAt), desc(agentActions.id))
-    .limit(Math.min(Math.max(limit, 1), 100));
+    .limit(Math.min(Math.max(limit, 1), 101))
+    .offset(offset);
 }
 
 export async function agentActionOwned(tx: Tx, userId: string, actionId: string): Promise<boolean> {

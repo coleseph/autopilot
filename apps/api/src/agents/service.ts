@@ -46,8 +46,8 @@ const AGENT_TYPES = new Set(['follow_up', 'outreach', 'content', 'portfolio']);
 export function createAgentsApiService(deps: AgentServiceDeps): AgentsApiService {
   return {
     owns: (tx, userId, actionId) => agentActionOwned(db(tx), userId, actionId),
-    async list(tx, userId) {
-      const rows = await listAgentActions(db(tx), userId);
+    async list(tx, userId, page) {
+      const rows = await listAgentActions(db(tx), userId, page.limit + 1, page.offset);
       return rows.flatMap((r): AgentActionView[] =>
         AGENT_TYPES.has(r.agentType)
           ? [

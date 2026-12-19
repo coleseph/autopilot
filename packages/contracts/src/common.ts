@@ -14,6 +14,13 @@ export function Page<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), nextCursor: Cursor.nullable() });
 }
 
+/** `?limit=&cursor=` for list routes: at most 100 rows a page, the cursor comes from the last page (T-727). */
+export const PageQuery = strict({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: Cursor.optional(),
+});
+export type PageQueryInput = z.infer<typeof PageQuery>;
+
 /** Query array parameter: a single value is accepted as a one-element array; repeats are allowed. */
 export function queryArray<T extends z.ZodType>(item: T) {
   return z.preprocess((v) => (v === undefined || Array.isArray(v) ? v : [v]), z.array(item));

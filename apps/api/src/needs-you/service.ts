@@ -58,8 +58,8 @@ export function createNeedsYouService(opts: { answers: AnswersService }): NeedsY
   return {
     owns: (tx, _userId, itemId) => needsYouItemExists(db(tx), itemId),
 
-    async list(tx): Promise<NeedsYouItem[]> {
-      const items = await listOpenNeedsYou(db(tx));
+    async list(tx, _userId, page): Promise<NeedsYouItem[]> {
+      const items = await listOpenNeedsYou(db(tx), page.limit + 1, page.offset);
       return items.map((i) => ({
         ...i,
         options: [...i.options],

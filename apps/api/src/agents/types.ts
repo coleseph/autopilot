@@ -1,4 +1,5 @@
 import type { AgentActionView } from '@autopilot/contracts';
+import type { PageRequest } from '../routing/paging';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -17,7 +18,8 @@ export type Handoff = { channel: 'mailto'; url: string } | { channel: 'copy'; te
  */
 export interface AgentsApiService {
   owns(tx: UserTx, userId: string, actionId: string): Promise<boolean>;
-  list(tx: UserTx, userId: string): Promise<AgentActionView[]>;
+  /** Up to `page.limit + 1` rows from `page.offset`; the route trims and makes the cursor. */
+  list(tx: UserTx, userId: string, page: PageRequest): Promise<AgentActionView[]>;
   approve(userId: string, session: AgentSession, actionId: string): Promise<void>;
   reject(userId: string, actionId: string): Promise<void>;
   execute(userId: string, actionId: string): Promise<Handoff>;
