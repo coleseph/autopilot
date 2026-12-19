@@ -21,6 +21,9 @@ export interface QueueCandidateRow extends QueueCandidate {
   readonly title: string;
   readonly company: string | null;
   readonly laneReasons: readonly string[];
+  /** T-307: 0 to 1, null before the dedupe pass has scored the job. */
+  readonly ghostScore: number | null;
+  readonly ghostReasons: readonly string[];
 }
 
 const counted = sql.join(
@@ -62,6 +65,8 @@ export async function loadQueueCandidates(
     posted: string | null;
     lane: string | null;
     lane_reasons: string[] | null;
+    ghost_score: number | null;
+    ghost_reasons: string[] | null;
     cooling: boolean;
   }>(sql`
     WITH recent AS (
@@ -74,6 +79,7 @@ export async function loadQueueCandidates(
     )
     SELECT m.id AS match_id, m.job_id, j.title, j.company_id, c.name AS company, m.score,
            coalesce(j.posted_at, j.first_seen_at)::text AS posted, m.lane, m.lane_reasons,
+           j.ghost_score, j.ghost_reasons,
            (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling
     FROM matches m
     JOIN jobs j ON j.id = m.job_id
@@ -97,6 +103,8 @@ export async function loadQueueCandidates(
         : Math.max(0, Math.floor((now.getTime() - new Date(r.posted).getTime()) / DAY_MS)),
     lane: r.lane === null ? null : LaneSchema.parse(r.lane),
     laneReasons: r.lane_reasons ?? [],
+    ghostScore: r.ghost_score,
+    ghostReasons: r.ghost_reasons ?? [],
     companyCoolingDown: r.cooling,
   }));
 }

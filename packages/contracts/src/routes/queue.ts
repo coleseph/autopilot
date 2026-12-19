@@ -28,6 +28,11 @@ export const QueueItem = z.object({
   lane: LaneSchema,
   /** T-310 reason codes, in rule order; empty only for Auto. */
   laneReasons: z.array(Code),
+  /** Days since the posting appeared; null when unknown. */
+  ageDays: z.int().min(0).nullable(),
+  /** T-307 ghost-risk score, 0 to 1; null before the job has been scored. */
+  ghostScore: z.number().min(0).max(1).nullable(),
+  ghostReasons: z.array(Code),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 

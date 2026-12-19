@@ -3008,6 +3008,22 @@
                           "laneReasons": {
                             "type": "array",
                             "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
+                          },
+                          "ageDays": {
+                            "anyOf": [
+                              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                              { "type": "null" }
+                            ]
+                          },
+                          "ghostScore": {
+                            "anyOf": [
+                              { "type": "number", "minimum": 0, "maximum": 1 },
+                              { "type": "null" }
+                            ]
+                          },
+                          "ghostReasons": {
+                            "type": "array",
+                            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
                           }
                         },
                         "required": [
@@ -3018,7 +3034,10 @@
                           "fit",
                           "strength",
                           "lane",
-                          "laneReasons"
+                          "laneReasons",
+                          "ageDays",
+                          "ghostScore",
+                          "ghostReasons"
                         ],
                         "additionalProperties": false
                       }
