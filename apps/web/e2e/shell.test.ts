@@ -10,7 +10,10 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { APPLICATION_STATES } from '@autopilot/contracts';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
+import { FIXTURE_PIPELINE } from '../src/pipeline/fixture.js';
+import { PIPELINE_COLUMNS, STATE_LABEL } from '../src/pipeline/view.js';
 import {
   FIXTURE_APPLICATION_ID,
   FIXTURE_FIRST_COVER_ID,
@@ -522,5 +525,53 @@ describe('needs-you queue on Today (T-410)', () => {
     ]);
     expect(await page.getByText('Nothing needs you right now').count()).toBe(1);
     await context.close();
+  });
+});
+
+describe('applications pipeline (T-505)', () => {
+  const axe = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('board shows every state of the state machine and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications`);
+    await page.locator('h1').waitFor();
+    const text = await page.locator('main').innerText();
+    for (const label of Object.values(STATE_LABEL)) expect(text, label).toContain(label);
+    expect(await page.locator('main section h2').count()).toBe(PIPELINE_COLUMNS.length);
+    expect(await axe(page)).toEqual([]);
+    await page.close();
+  });
+
+  it('table view sorts and filters, and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications?view=table&sort=strength&profile=Backend`);
+    await page.locator('table').waitFor();
+    const rows = await page.locator('tbody tr').count();
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThan(APPLICATION_STATES.length);
+    expect(await page.locator('tbody tr td:nth-child(3)').allInnerTexts()).toEqual(
+      Array(rows).fill('Backend'),
+    );
+    expect(await axe(page)).toEqual([]);
+    await page.close();
+  });
+
+  it('an application page shows timeline, linked emails and strength; a bad id shows not found', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications/${FIXTURE_PIPELINE[0]?.id ?? ''}`);
+    await page.locator('h1').waitFor();
+    for (const h of ['Strength', 'Timeline', 'Linked emails'])
+      expect(await page.getByRole('heading', { name: h }).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    // The shell streams (loading.tsx), so the status is already sent: the not-found page shows.
+    await page.goto(`${base}/applications/not-a-uuid`);
+    await page.locator('h1, h2').first().waitFor();
+    expect(await page.locator('main').innerText()).toContain('Page not found');
+    await page.close();
   });
 });
