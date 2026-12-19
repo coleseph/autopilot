@@ -5,7 +5,17 @@
  * profile caps, per-board daily limit), then the insert and the `queue` transition. Concurrent
  * accepts therefore cannot exceed a cap (AC 1, AB-01).
  */
-import { AppError } from '@autopilot/contracts';
+import { AppError, type QueueItem } from '@autopilot/contracts';
+
+type KnockoutKind = QueueItem['knockouts'][number]['kind'];
+const KNOCKOUT_KINDS: readonly string[] = [
+  'citizenship',
+  'clearance',
+  'licence',
+  'on_site',
+  'no_sponsorship',
+  'other',
+];
 import {
   capAllowance,
   capDecision,
@@ -84,6 +94,11 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
         ageDays: i.daysSincePosting,
         ghostScore: row?.ghostScore ?? null,
         ghostReasons: [...(row?.ghostReasons ?? [])],
+        knockouts: (row?.knockouts ?? []).flatMap((k) =>
+          KNOCKOUT_KINDS.includes(k.kind)
+            ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
+            : [],
+        ),
       };
     }),
     remaining: await remaining(
