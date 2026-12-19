@@ -19,6 +19,8 @@ export interface OutreachService {
     body: AddContactBody,
   ): Promise<'added' | 'duplicate' | 'cap' | 'suppressed'>;
   markSuppressed(tx: UserTx, userId: string, contactId: string): Promise<void>;
+  /** The user starts an outreach run from their web session (T-604 part 9b). */
+  startRun(tx: UserTx, userId: string): Promise<'queued' | 'busy' | 'daily_limit'>;
   /** Public recipient opt-out: identical outcome for known and unknown addresses. */
   optOut(email: string): Promise<void>;
 }

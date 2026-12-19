@@ -78,7 +78,13 @@ import {
   agentsActionReject,
   agentsActionsList,
 } from './agents';
-import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
+import {
+  contactsAdd,
+  contactsList,
+  contactsMarkSuppressed,
+  optOut,
+  outreachRunsStart,
+} from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -148,6 +154,7 @@ export const routes = {
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
+  'outreach.startRun': outreachRunsStart,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,

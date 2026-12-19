@@ -25,6 +25,7 @@ import type { Gateway, LlmResult } from '@autopilot/llm-gateway';
 import type { Clock, Resolver, Transport } from '@autopilot/sources';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOutreachRunDeps } from './outreach.js';
+import { runAgentRequest } from './workflow.js';
 
 const KEYS = [{ version: 1, key: Buffer.from('c'.repeat(32)) }];
 const UA = 'AutopilotBot/0.1 (+https://autopilot.example/bot)';
@@ -187,5 +188,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach run with real depend
   it('another user with no intent gets no prospects, no crawl and no draft', async () => {
     const { out, fetches, modelCalls } = await run(other);
     expect([out.actionIds.length, fetches, modelCalls]).toEqual([0, 0, 0]);
+  });
+
+  it('the agent.run workflow body runs the outreach plan for a fresh request', async () => {
+    const out = await runAgentRequest(
+      {
+        data,
+        killSwitch,
+        now: () => now,
+        outreach: {
+          gateway: gateway(),
+          contactKeys: KEYS,
+          userAgent: UA,
+          optOutUrl: OPT_OUT,
+          transport: site(),
+          resolve,
+          clock: clock(),
+        },
+      },
+      { userId: user, agentType: 'outreach', requestedAtMs: now.getTime() },
+    );
+    expect(out).toMatchObject({ status: 'completed', actions: 0 });
+    const runs = await tdb.pool.query(
+      "SELECT status FROM agent_runs WHERE user_id = $1 AND agent_type = 'outreach'",
+      [user],
+    );
+    expect(runs.rows.every((r: { status: string }) => r.status === 'completed')).toBe(true);
   });
 });

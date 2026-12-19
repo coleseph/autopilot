@@ -188,6 +188,7 @@ export const fakeOutreach: OutreachService = {
   list: () => Promise.resolve([]),
   add: () => Promise.resolve('added'),
   markSuppressed: () => Promise.resolve(),
+  startRun: () => Promise.resolve('queued'),
   optOut: () => Promise.resolve(),
 };
 
