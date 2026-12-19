@@ -1,0 +1,6 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`weekly narrative (AC 2: numbers come from the stats) > matches the golden text 1`] = `
+"Of 40 applications with a known outcome, 11 led to an interview-track reply (29%, likely between 18% and 40%). 4 are still pending.
+Consider a minimum fit of 60: 50% of applications fit 60+ reached an interview-track reply (10 of 20) against 9% fit below 60 (1 of 20); we are 99% sure the difference is real."
+`;

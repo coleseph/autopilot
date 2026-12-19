@@ -91,6 +91,14 @@ export interface SupportTx {
   listGrants(): Promise<SupportGrantRef[]>;
   /** Audits and revokes the user's extension tokens; returns how many rows were revoked. WorkOS sessions are revoked by the caller. */
   revokeSessions(userId: string, reason: RevokeReason): Promise<number>;
+  /**
+   * Same audited revoke, and also returns the identity provider's user id so the caller can end the provider
+   * sessions. providerUserId is null for an unknown user (the audit row is still written).
+   */
+  revokeSessionsWithTarget(
+    userId: string,
+    reason: RevokeReason,
+  ): Promise<{ revoked: number; providerUserId: string | null }>;
 }
 
 function wrap(tx: SupportDbTx): SupportTx {
@@ -123,6 +131,13 @@ function wrap(tx: SupportDbTx): SupportTx {
         sql`select support_revoke_sessions(${userId}::uuid, ${reason}) as n`,
       );
       return res.rows[0]?.n ?? 0;
+    },
+    async revokeSessionsWithTarget(userId, reason) {
+      const res = await tx.execute<{ revoked: number; provider_user_id: string | null }>(
+        sql`select * from support_revoke_sessions_target(${userId}::uuid, ${reason})`,
+      );
+      const row = res.rows[0];
+      return { revoked: row?.revoked ?? 0, providerUserId: row?.provider_user_id ?? null };
     },
   };
 }

@@ -63,7 +63,14 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
-import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
+import {
+  privacyDeletionCancel,
+  privacyDeletionRequest,
+  privacyDeletionStatus,
+  privacyExportDownload,
+  privacyExportRequest,
+  privacyExportStatus,
+} from './privacy';
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
@@ -104,6 +111,9 @@ export const routes = {
   'privacy.requestDeletion': privacyDeletionRequest,
   'privacy.cancelDeletion': privacyDeletionCancel,
   'privacy.deletionStatus': privacyDeletionStatus,
+  'privacy.requestExport': privacyExportRequest,
+  'privacy.exportStatus': privacyExportStatus,
+  'privacy.downloadExport': privacyExportDownload,
   'answers.list': answersList,
   'answers.put': answersPut,
   'selfId.status': selfIdStatus,

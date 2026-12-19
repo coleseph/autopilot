@@ -89,6 +89,7 @@ export type AuthEventName =
   | 'auth.extension.paired'
   | 'auth.extension_refresh'
   | 'auth.extension.refresh_reuse'
+  | 'auth.extension.code_reuse'
   | 'auth.extension.revoked';
 
 export interface AuthEvent {

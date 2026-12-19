@@ -35,10 +35,12 @@ export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
 export * from './application-answers.js';
+export * from './contacts.js';
 export * from './cover-approval.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';
+export * from './insights.js';
 export * from './snapshots.js';
 export * from './scopes.js';
 export * from './vector.js';
@@ -130,3 +132,4 @@ export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
+export * from './lanes.js';

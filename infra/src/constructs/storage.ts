@@ -180,6 +180,13 @@ export class Storage extends Construct {
     // the 30-day deletion promise; crypto-shredding (T-104) covers backups.
     this.documents = kmsBucket('Documents', 'documents', [
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
+      // Unsealed export copies behind a 10-minute download link (T-210 part 6): gone within a day.
+      {
+        id: 'expire-export-downloads',
+        prefix: 'exports-tmp/',
+        expiration: Duration.days(1),
+        noncurrentVersionExpiration: Duration.days(1),
+      },
     ]);
     this.traces = kmsBucket('Traces', 'traces', [
       {
