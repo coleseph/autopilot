@@ -1,3 +1,4 @@
+export * from './privacy/index.js';
 export * from './profiles/index.js';
 export * from './state-machine/index.js';
 export * from './voice/index.js';

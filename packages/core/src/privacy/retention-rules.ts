@@ -1,0 +1,411 @@
+import type { TableRetention } from './retention.js';
+
+/**
+ * One rule per register table (docs/design/T-210.md section 4). `register` holds the register's
+ * retention text verbatim; retention-rules.test.ts fails when either side changes alone.
+ */
+export const RETENTION_RULES: readonly TableRetention[] = [
+  {
+    table: 'users',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'user_settings',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'extension_pairings',
+    register: '90 days after revoke or expiry',
+    rule: {
+      kind: 'after',
+      columns: ['revoked_at', 'expires_at'],
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
+    table: 'consents',
+    register: 'life of account + 3 years (legal proof), then deleted',
+    rule: { kind: 'deletion_proof' },
+  },
+  {
+    table: 'profiles',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'profile_titles',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'profile_preferences',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'profile_resume_variants',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'profile_answer_overrides',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'experience_items',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'experience_facts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'projects',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'skills',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'voice_profile',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'question_intents',
+    register: 'versioned; never deleted',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'intent_lexicon',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'answers',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'question_observations',
+    register: '18 months, then aggregated',
+    rule: {
+      kind: 'aggregate_then_delete',
+      column: 'created_at',
+      duration: { amount: 18, unit: 'months' },
+    },
+  },
+  {
+    table: 'title_catalog',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'title_families',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'title_family_question_packs',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'seniority_levels',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'companies',
+    register: 'kept; retired flag',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'company_boards',
+    register: 'kept; retired flag',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'job_sources',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'jobs',
+    register: 'closed jobs kept 2 years for analytics',
+    rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
+  },
+  {
+    table: 'job_raw',
+    register: '90 days',
+    rule: { kind: 'age', column: 'fetched_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'job_requirements',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
+    table: 'job_knockouts',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
+    table: 'job_embeddings',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
+    table: 'saved_links',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'matches',
+    register: 'until job closes + 1 year',
+    rule: {
+      kind: 'after_parent',
+      parent: 'jobs',
+      via: 'job_id',
+      column: 'closed_at',
+      duration: { amount: 1, unit: 'years' },
+    },
+  },
+  {
+    table: 'applications',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'application_events',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'artifacts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'application_snapshots',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'form_schemas',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'field_mappings',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'needs_you_items',
+    register: 'resolved items kept 1 year',
+    rule: { kind: 'after', columns: ['resolved_at'], duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'attempt_traces',
+    register: '30 days (D-16), S3 lifecycle rule',
+    rule: {
+      kind: 'age',
+      column: 'created_at',
+      duration: { amount: 30, unit: 'days' },
+      objects: true,
+    },
+  },
+  {
+    table: 'gmail_connections',
+    register: 'purged on disconnect',
+    rule: { kind: 'on_event', event: 'disconnect' },
+  },
+  {
+    table: 'email_rules',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'email_events',
+    register: '18 months',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 18, unit: 'months' } },
+  },
+  {
+    table: 'undo_log',
+    register: '30 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
+    table: 'outcome_facts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'recommendations',
+    register: '1 year',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'interview_items',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'prep_packs',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'story_bank',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'practice_sessions',
+    register: 'audio 24 h; rest until deleted',
+    rule: {
+      kind: 'on_event',
+      event:
+        'audio expires after 24 hours (object lifecycle); the row stays until the user deletes it',
+    },
+  },
+  {
+    table: 'agent_runs',
+    register: '1 year',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'agent_actions',
+    register: '1 year',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'outbound_drafts',
+    register: '1 year',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'contacts',
+    register: '1 year after last use; deleted with the user',
+    rule: { kind: 'age', column: 'updated_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'contact_suppressions',
+    register: 'kept indefinitely (opt-out proof)',
+    rule: { kind: 'keep', reason: 'opt-out proof' },
+  },
+  {
+    table: 'portfolio_sites',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'files',
+    register: 'with the owning record',
+    rule: { kind: 'with_parent', parent: 'the owning record' },
+  },
+  {
+    table: 'export_jobs',
+    register: 'archive 7 days, row 1 year',
+    rule: {
+      kind: 'age',
+      column: 'created_at',
+      duration: { amount: 1, unit: 'years' },
+      objects: true,
+    },
+  },
+  {
+    table: 'deletion_requests',
+    register: '3 years (proof of deletion)',
+    rule: {
+      kind: 'after',
+      columns: ['completed_at'],
+      duration: { amount: 3, unit: 'years' },
+      status: { column: 'status', in: ['completed'] },
+    },
+  },
+  {
+    table: 'audit_events',
+    register: '3 years; user-subject rows deleted with the user except deletion proof',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
+  },
+  {
+    table: 'llm_calls',
+    register: '18 months',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 18, unit: 'months' } },
+  },
+  {
+    table: 'usage_ledger',
+    register: '7 years (billing records)',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 7, unit: 'years' } },
+  },
+  {
+    table: 'subscriptions',
+    register: '7 years (billing records)',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 7, unit: 'years' } },
+  },
+  {
+    table: 'stripe_webhook_events',
+    register: '90 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'feature_flags',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'feature_flag_overrides',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'outbox',
+    register: '7 days after delivery',
+    rule: {
+      kind: 'after',
+      columns: ['updated_at'],
+      duration: { amount: 7, unit: 'days' },
+      status: { column: 'status', in: ['delivered'] },
+    },
+  },
+  {
+    table: 'dbos_workflow_state',
+    register: '30 days after completion',
+    rule: {
+      kind: 'after',
+      columns: ['updated_at'],
+      duration: { amount: 30, unit: 'days' },
+      status: { column: 'status', in: ['SUCCESS', 'ERROR', 'CANCELLED'] },
+    },
+  },
+  {
+    table: 'notifications',
+    register: '90 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'push_subscriptions',
+    register: 'until revoked or expired',
+    rule: { kind: 'on_event', event: 'revoked or expired' },
+  },
+  {
+    table: 'staff_users',
+    register: 'employment + 1 year',
+    rule: { kind: 'keep', reason: 'employment + 1 year, removed by hand', manual: true },
+  },
+  {
+    table: 'support_access_grants',
+    register: '3 years',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
+  },
+];
