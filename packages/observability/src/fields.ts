@@ -1,0 +1,44 @@
+import type { COLUMNS } from './classification.generated.js';
+
+/** Keys a caller may log directly. Values must be ids, enums, numbers or booleans (see redact.ts). */
+export const SAFE_KEYS = [
+  'userId',
+  'applicationId',
+  'jobId',
+  'profileId',
+  'workflowId',
+  'route',
+  'method',
+  'status',
+  'statusCode',
+  'durationMs',
+  'count',
+  'attempt',
+  'errorCode',
+  'event',
+  'fromState',
+  'toState',
+  'lane',
+  'model',
+  'promptVersion',
+  'outcome',
+  'queue',
+  'component',
+] as const;
+export type SafeKey = (typeof SAFE_KEYS)[number];
+
+export type ColumnKey = keyof typeof COLUMNS;
+
+/** A register column value. Typed against the generated register, so a typo fails typecheck. */
+export interface ColValue {
+  readonly column: ColumnKey;
+  readonly value: unknown;
+}
+
+export function col(column: ColumnKey, value: unknown): ColValue {
+  return { column, value };
+}
+
+export type LogFields = Partial<Record<SafeKey, string | number | boolean>> & {
+  cols?: readonly ColValue[];
+};
