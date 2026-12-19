@@ -19,7 +19,7 @@ Connectors never open sockets. They get a `DiscoveryClient` built by `createDisc
 
 ## Connectors
 
-A `SourceConnector` has `list(board, client)`, optional `fetchDetail(posting, client)`, and a pure `normalize(posting, board)`. Its `source` carries the `TermsFlags` (`@autopilot/contracts`) and a licence/ToS note (ADR-0010); `ConnectorRegistry` refuses a connector without valid flags or a note. `toJobRecord` validates the output with `NormalizedJobSchema` and stamps the source's terms flags on every job record. The database refuses job rows without them (migration 0007).
+A `SourceConnector` has `list(board, client)`, optional `fetchDetail(posting, client)`, and a pure `normalize(posting, board)`. Its `source` carries the `TermsFlags` (`@autopilot/contracts`) and a licence/ToS note (ADR-0010); `ConnectorRegistry` refuses a connector without valid flags or a note. `toJobRecord` validates the output with `NormalizedJobSchema` and stamps the source's terms flags on every job record. The database refuses job rows without them (migration 0008).
 
 ## Scheduler
 

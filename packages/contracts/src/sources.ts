@@ -3,7 +3,7 @@
  *
  * Terms flags travel with every job: a job row copies the flags of the source it
  * came from, so later stages (matching, lanes, retention) can honour the source's
- * terms without a join. The database pins the required keys (migration 0007).
+ * terms without a join. The database pins the required keys (migration 0008).
  */
 import { z } from 'zod';
 

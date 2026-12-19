@@ -51,5 +51,5 @@ Idempotent (upsert on `title_catalog_title_source_key`). Titles are folded with 
 
 ## Discovery (T-301)
 
-- Migration 0007: `job_sources.terms_flags` and `jobs.terms_flags` are NOT NULL and must be objects with the `TermsFlagsSchema` keys. Tests that insert jobs use `TEST_TERMS_FLAGS` from `@autopilot/db/testing`.
+- Migration 0008: `job_sources.terms_flags` and `jobs.terms_flags` are NOT NULL and must be objects with the `TermsFlagsSchema` keys. Tests that insert jobs use `TEST_TERMS_FLAGS` from `@autopilot/db/testing`.
 - `src/discovery.ts`, all under `withSystemTx` scope `discovery` (global tables only): `ensureJobSources` upserts sources with validated flags; `claimDueBoards` leases due boards with `SKIP LOCKED` (hourly, doubling per failure up to a week); `recordBoardCheck` stores health, failure count and ETag; `upsertDiscoveredJobs` writes jobs on `(source_id, external_id)` with the source's flags. T-306 adds dedupe, hashing and versions.
