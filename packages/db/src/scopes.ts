@@ -28,7 +28,7 @@ export const SYSTEM_SCOPES = {
   notification_send: { subject: 'user', description: 'Send a notification to a user' },
   /** Workflow steps acting for one user (T-107). */
   workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
-  /** Finds due deletion requests across users (T-210). Policy: deletion_requests_scoped. */
+  /** Finds due deletion requests across users (T-210). Policy: deletion_requests_scheduler. */
   deletion_scheduler: {
     subject: 'none',
     description: 'List and schedule account deletion requests',

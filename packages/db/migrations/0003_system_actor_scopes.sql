@@ -25,9 +25,14 @@ CREATE POLICY "outbox_drain" ON "outbox" FOR ALL TO autopilot_worker
 CREATE POLICY "llm_calls_shared_insert" ON "llm_calls" FOR INSERT TO autopilot_worker
   WITH CHECK ("user_id" IS NULL AND app_current_system_scope() = 'llm_ledger_shared');
 --> statement-breakpoint
--- deletion_requests: replace the unscoped worker policy with the two deletion scopes.
+-- deletion_requests: replace the unscoped worker policy. The scheduler lists requests across users;
+-- the per-user deletion scope sees only its own user's request.
 DROP POLICY "deletion_requests_worker" ON "deletion_requests";
 --> statement-breakpoint
-CREATE POLICY "deletion_requests_scoped" ON "deletion_requests" FOR ALL TO autopilot_worker
-  USING (app_current_system_scope() IN ('deletion_scheduler', 'account_deletion'))
-  WITH CHECK (app_current_system_scope() IN ('deletion_scheduler', 'account_deletion'));
+CREATE POLICY "deletion_requests_scheduler" ON "deletion_requests" FOR ALL TO autopilot_worker
+  USING (app_current_system_scope() = 'deletion_scheduler')
+  WITH CHECK (app_current_system_scope() = 'deletion_scheduler');
+--> statement-breakpoint
+CREATE POLICY "deletion_requests_account_deletion" ON "deletion_requests" FOR ALL TO autopilot_worker
+  USING (app_current_system_scope() = 'account_deletion' AND "user_id" = app_current_user_id())
+  WITH CHECK (app_current_system_scope() = 'account_deletion' AND "user_id" = app_current_user_id());

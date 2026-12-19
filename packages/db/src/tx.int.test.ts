@@ -205,6 +205,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
       }
     });
 
+    it('deletion requests: the scheduler sees every user, account_deletion only its own user', async () => {
+      for (const u of [a, b]) {
+        await tdb.pool.query(
+          "INSERT INTO deletion_requests (user_id, status) VALUES ($1, 'pending')",
+          [u],
+        );
+      }
+      const count = (tx: Parameters<Parameters<typeof withUserTx>[2]>[0]) =>
+        tx.execute(sql`SELECT user_id FROM deletion_requests ORDER BY user_id`);
+      const all = await withSystemTx(db, { scope: 'deletion_scheduler', ...base }, count);
+      expect(all.rows.map((r) => r['user_id'])).toEqual([a, b].sort());
+      const own = await withSystemTx(db, { scope: 'account_deletion', userId: a, ...base }, count);
+      expect(own.rows.map((r) => r['user_id'])).toEqual([a]);
+      const other = await withSystemTx(db, { scope: 'gmail_sync', userId: a, ...base }, count);
+      expect(other.rows).toEqual([]);
+      const write = withSystemTx(db, { scope: 'account_deletion', userId: a, ...base }, (tx) =>
+        tx.execute(sql`UPDATE deletion_requests SET status = 'done' WHERE user_id = ${b}`),
+      );
+      expect((await write).rowCount).toBe(0);
+    });
+
     it('users cannot see system events (user_id NULL) in their audit trail', async () => {
       const n = await withUserTx(db, a, (tx) =>
         tx.execute(sql`SELECT count(*)::int AS n FROM audit_events WHERE user_id IS NULL`),
