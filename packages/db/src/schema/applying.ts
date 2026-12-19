@@ -268,3 +268,41 @@ export const attemptTraces = pgTable(
     check('attempt_traces_runtime_ck', sql`${t.runtime} in ('extension', 'runner')`),
   ],
 );
+
+/** auto_attempts (user, T-409). One Auto runner attempt: a one-time token (only its hash is stored), the target host and the attempt's state. Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const autoAttempts = pgTable(
+  'auto_attempts',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => applications.id, { onDelete: 'cascade' }), // S1
+    tokenHash: text('token_hash').notNull(), // S2
+    targetHost: text('target_host').notNull(), // S0
+    state: text('state').default('issued').notNull(), // S1
+    submitIntentAt: timestamp('submit_intent_at', TZ), // S1
+    taskArn: text('task_arn'), // S0
+    result: jsonb('result'), // S1
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    settledAt: timestamp('settled_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('auto_attempts_application_idx').on(t.applicationId),
+    uniqueIndex('auto_attempts_active_key')
+      .on(t.applicationId)
+      .where(sql`${t.state} in ('issued', 'bundle_served', 'submit_intent')`),
+    check(
+      'auto_attempts_state_ck',
+      sql`${t.state} in ('issued', 'bundle_served', 'submit_intent', 'settled', 'expired')`,
+    ),
+    check('auto_attempts_token_hash_ck', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'auto_attempts_intent_ck',
+      sql`${t.state} <> 'submit_intent' OR ${t.submitIntentAt} is not null`,
+    ),
+  ],
+);
