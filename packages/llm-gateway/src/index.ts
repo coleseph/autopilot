@@ -60,6 +60,7 @@ export {
   COMPOSABLE_INTENTS,
   answerFreeText,
 } from './routes/answer-free-text.js';
+export { COVER_LIMITS, CoverLetterOutput, coverLetter } from './routes/cover-letter.js';
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
