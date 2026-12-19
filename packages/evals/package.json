@@ -1,0 +1,22 @@
+{
+  "name": "@autopilot/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "evals": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "evals": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@autopilot/core": "workspace:*",
+    "@autopilot/llm-gateway": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
