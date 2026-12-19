@@ -1,6 +1,29 @@
 # @autopilot/ats-core
 
-Adapter interface, FormSchema, field mapping, fill plan.
+The ATS form engine (T-405, doc 04 section 6): adapter interface, FormSchema, field signatures, the pure FillPlan, the two BrowserDrivers, challenge detectors and the real-employer guard.
+
+```
+detect(url) -> fetchSchema (API-first) | parseForm(snapshot) (DOM fallback)
+  -> plan(schema, FillContext)      pure; unknowns -> needs-you
+  -> fill(driver, plan)             extension (DOM driver) or Auto runner (Playwright driver)
+  -> verify(driver) -> submit(driver, SubmitGate)
+```
+
+| Module                 | What it does                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `form/schema.ts`       | Zod `FormSchema` / `FormField`. No values, ever (TM-EXT-05).                                                                                                                                                      |
+| `form/signature.ts`    | `fieldSignature`: ATS + normalized label (or the vendor's fixed name) + control family + options digest. API and DOM sources agree on it.                                                                         |
+| `dom/snapshot.ts`      | `captureDomSnapshot`, run in the page by both drivers. Self-contained (no imports or outer references) because Playwright serializes it. Reads no typed values, only `empty`.                                     |
+| `dom/challenges.ts`    | reCAPTCHA, hCaptcha, Turnstile, other captchas, email/one-time code prompts, login walls. Any hit stops the run.                                                                                                  |
+| `plan/build.ts`        | `buildFillPlan`, pure. Exact option matching, no truncation, required consent never unchecked. S3 rule: an S3 value goes in only from a stored ref whose intent is exactly the field's exact mapping (TM-TLR-03). |
+| `run/execute.ts`       | `executeFillPlan`: only plan ops, matched by signature; hidden, zero-size, off-page or clipped controls and ambiguous signatures are never filled (TM-EXT-02); steps through multi-page forms.                    |
+| `run/submit.ts`        | `verifyPage`, `submitForm`. Every submit goes through the SubmitGate, which re-checks env, target, challenge and lane at submit time.                                                                             |
+| `run/trace.ts`         | Fill traces hold signatures and outcomes, never values. Screenshots mask S3 sections, file inputs, long text and S2/S3 ops (TM-RUN-04).                                                                           |
+| `driver/playwright.ts` | Auto runner driver (structural types, no Playwright dependency). Install `installRouteGuard` on the context first.                                                                                                |
+| `driver/dom.ts`        | Extension content-script driver: native setters plus input/change events. Cannot screenshot.                                                                                                                      |
+| `guard/`               | Real-employer guard (T-008), below.                                                                                                                                                                               |
+
+Not here yet (T-405 part 2): the `field_mappings` signature cache in packages/db and its trust rule (>= 0.95 only after review or k confirmations, AB-16), the worker step that turns `fetchSchema` + T-404 `prepareAnswers` into a FillContext, encrypting stored traces with the user DEK (T-109), and the extension content script wiring.
 
 ## Real-employer guard (`src/guard`, T-008)
 
