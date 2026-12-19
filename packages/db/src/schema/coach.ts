@@ -1,0 +1,218 @@
+/** Domain: coach (doc 04 section 3). Classes from docs/security/register/classification.py. */
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { TZ, hmac, pk, timestamps } from './columns.js';
+import { applications } from './applying.js';
+import { companies } from './discovery.js';
+import { users } from './identity.js';
+import { emailEvents } from './inbox.js';
+import { files } from './storage.js';
+
+/** interview_items (user, T-506). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const interviewItems = pgTable(
+  'interview_items',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id').references(() => applications.id, {
+      onDelete: 'cascade',
+    }), // S1
+    emailEventId: uuid('email_event_id').references(() => emailEvents.id), // S1
+    schedulingUrl: text('scheduling_url'), // S2 U
+    deadlineAt: timestamp('deadline_at', TZ), // S1
+    status: text('status').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [index('interview_items_user_idx').on(t.userId)],
+);
+
+/** prep_packs (user, T-601). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const prepPacks = pgTable(
+  'prep_packs',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id').references(() => applications.id, {
+      onDelete: 'cascade',
+    }), // S1
+    questions: jsonb('questions'), // S1
+    companyBrief: text('company_brief'), // S1
+    sources: jsonb('sources'), // S0 U
+    factIds: uuid('fact_ids').array(), // S1
+    ...timestamps(),
+  },
+  (t) => [index('prep_packs_user_idx').on(t.userId)],
+);
+
+/** story_bank (user, T-601). Retention: until the user deletes it or the account (crypto-shred, D-16). Free text may contain special-category details the user chose to write; excluded from analytics. */
+export const storyBank = pgTable(
+  'story_bank',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    title: text('title').notNull(), // S1
+    situation: text('situation'), // S1
+    task: text('task'), // S1
+    action: text('action').notNull(), // S1
+    result: text('result'), // S1
+    factIds: uuid('fact_ids').array(), // S1
+    questionIds: uuid('question_ids').array(), // S1
+    ...timestamps(),
+  },
+  (t) => [index('story_bank_user_idx').on(t.userId)],
+);
+
+/** practice_sessions (user, T-602). Retention: audio 24 h; rest until deleted. */
+export const practiceSessions = pgTable(
+  'practice_sessions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    prepPackId: uuid('prep_pack_id').references(() => prepPacks.id, { onDelete: 'cascade' }), // S1
+    questionId: uuid('question_id'), // S1
+    audioFileId: uuid('audio_file_id').references(() => files.id), // S2 P
+    audioDeletedAt: timestamp('audio_deleted_at', TZ), // S1
+    transcript: text('transcript'), // S2
+    rubricScores: jsonb('rubric_scores'), // S1
+    feedback: text('feedback'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('practice_sessions_user_idx').on(t.userId)],
+);
+
+/** agent_runs (user, T-607). Retention: 1 year. */
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    agentType: text('agent_type').notNull(), // S1
+    status: text('status').notNull(), // S1
+    budget: jsonb('budget'), // S1
+    startedAt: timestamp('started_at', TZ).notNull(), // S1
+    endedAt: timestamp('ended_at', TZ), // S1
+    killedBy: text('killed_by'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('agent_runs_user_idx').on(t.userId)],
+);
+
+/** agent_actions (user, T-607). Retention: 1 year. */
+export const agentActions = pgTable(
+  'agent_actions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    runId: uuid('run_id').references(() => agentRuns.id, { onDelete: 'cascade' }), // S1
+    kind: text('kind').notNull(), // S1
+    target: text('target'), // S2
+    draftId: uuid('draft_id'), // S1
+    status: text('status').notNull(), // S1
+    approvedAt: timestamp('approved_at', TZ), // S1
+    approvedSessionId: text('approved_session_id'), // S1
+    executedAt: timestamp('executed_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('agent_actions_user_idx').on(t.userId),
+    index('agent_actions_run_idx').on(t.runId),
+    check(
+      'agent_actions_status_ck',
+      sql`${t.status} in ('pending_approval', 'approved', 'rejected', 'executed', 'expired')`,
+    ),
+  ],
+);
+
+/** outbound_drafts (user, T-607). Retention: 1 year. */
+export const outboundDrafts = pgTable(
+  'outbound_drafts',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    actionId: uuid('action_id').references(() => agentActions.id, { onDelete: 'cascade' }), // S1
+    channel: text('channel').notNull(), // S1
+    recipientName: text('recipient_name'), // S2 N
+    recipientEmail: text('recipient_email'), // S2 N
+    subject: text('subject'), // S1
+    body: text('body'), // S1
+    factIds: uuid('fact_ids').array(), // S1
+    ...timestamps(),
+  },
+  (t) => [index('outbound_drafts_user_idx').on(t.userId)],
+);
+
+/** contacts (user, T-604). Retention: 1 year after last use; deleted with the user. Data about people who are not users: minimised, never shared across users, no bulk export (AB-14). */
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    companyId: uuid('company_id').references(() => companies.id), // S0
+    name: text('name').notNull(), // S2 N
+    roleTitle: text('role_title'), // S1
+    email: text('email').notNull(), // S2 N
+    sourceUrl: text('source_url'), // S0
+    source: text('source'), // S1
+    suppressed: boolean('suppressed').default(false).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('contacts_user_idx').on(t.userId),
+    check('contacts_source_ck', sql`${t.source} in ('user', 'company_page', 'github_org')`),
+  ],
+);
+
+/** contact_suppressions (system, T-604). Retention: kept indefinitely (opt-out proof). */
+export const contactSuppressions = pgTable(
+  'contact_suppressions',
+  {
+    id: pk(),
+    emailHash: hmac('email_hash'), // S2 H
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('contact_suppressions_email_hash_key').on(t.emailHash)],
+);
+
+/** portfolio_sites (user, T-605). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const portfolioSites = pgTable(
+  'portfolio_sites',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    hostname: text('hostname'), // S1
+    theme: text('theme'), // S1
+    publishedAt: timestamp('published_at', TZ), // S1
+    publicFactIds: uuid('public_fact_ids').array(), // S1
+    exportTarget: text('export_target'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('portfolio_sites_user_idx').on(t.userId)],
+);

@@ -11,9 +11,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --project unit --passWithNoTests",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm boundaries",
+    "test:integration": "vitest run --project integration --passWithNoTests",
     "setup:cloud": "bash scripts/setup-cloud.sh",
     "dev:db": "bash scripts/dev-db.sh start",
     "dev:db:stop": "bash scripts/dev-db.sh stop"
