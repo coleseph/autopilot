@@ -103,7 +103,8 @@ export async function raiseApplicationNeedsYou(
     readonly userId: string;
     readonly applicationId: string;
     readonly reason: string;
-    readonly workflowId: string;
+    /** Null when no workflow waits: resolving the item then applies `resolve_needs_you` itself. */
+    readonly workflowId: string | null;
   },
 ): Promise<string> {
   if (!REASON.test(item.reason)) throw new Error('reason must be a code');

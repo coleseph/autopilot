@@ -23,9 +23,7 @@ import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
   ApplicationNotFoundError,
-  createSnapshot,
   findApplicationForPosting,
-  listArtifacts,
   loadFileRows,
   loadReadyAnswers,
   saveLink,
@@ -36,6 +34,7 @@ import { writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import { planInTx } from '../fill/plan';
+import { snapshotSubmittedApplication } from '../fill/snapshot';
 import type {
   ExtensionService,
   ExtensionServiceOptions,
@@ -63,27 +62,7 @@ async function recordObservedSubmit(
   formSchemaId: string | null,
   key: UserKey,
 ): Promise<{ state: ApplicationState; changed: boolean }> {
-  const answers = await loadReadyAnswers(tx, applicationId);
-  const arts = await listArtifacts(tx, applicationId);
-  const latest = (kind: 'resume' | 'cover_letter') =>
-    arts.filter((a) => a.kind === kind).at(-1)?.id ?? null;
-  await createSnapshot(tx, {
-    userId,
-    applicationId,
-    resumeArtifactId: latest('resume'),
-    coverArtifactId: latest('cover_letter'),
-    formSchemaId,
-    answers: answers.map((a) => ({
-      fieldSignature: a.fieldSignature,
-      intentKey: a.intentKey,
-      value: a.value,
-      answerRef: a.answerRef,
-      factIds: a.factIds,
-      sensitive: false,
-    })),
-    submittedAt: new Date(),
-    key,
-  });
+  await snapshotSubmittedApplication(tx, userId, applicationId, formSchemaId, key);
   try {
     const res = await applyTransition(tx, {
       applicationId,

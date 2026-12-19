@@ -16,8 +16,12 @@ export type IntentDecision =
  */
 export interface AutoAttemptService {
   bundle(authorization: string | undefined, traceId: string): Promise<AutoBundle>;
-  submitIntent(authorization: string | undefined): Promise<IntentDecision>;
-  result(authorization: string | undefined, body: AutoAttemptResultBody): Promise<void>;
+  submitIntent(authorization: string | undefined, traceId: string): Promise<IntentDecision>;
+  result(
+    authorization: string | undefined,
+    body: AutoAttemptResultBody,
+    traceId: string,
+  ): Promise<void>;
 }
 
 /** A file the plan attaches, read from the clean bucket by the file service (owner only). */

@@ -92,4 +92,45 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 requestAgentRun', () => {
     const stale = new Date(day2.getTime() + AGENT_RUN_STALE_MS + 1);
     expect(await withUserTx(db, a, (tx) => requestAgentRun(tx, a, req(stale)))).toBe('queued');
   });
+
+  it('a second run with the same request key returns the first run (9d)', async () => {
+    const at = new Date('2026-12-21T09:00:00Z');
+    const key = agentRunKey(a, 'outreach', at);
+    const insert = (user: string) =>
+      withUserTx(db, user, (tx) =>
+        insertAgentRun(tx, {
+          userId: user,
+          agentType: 'outreach',
+          budget: {},
+          startedAt: at,
+          requestKey: agentRunKey(user, 'outreach', at),
+        }),
+      );
+    const first = await insert(a);
+    expect(first.existing).toBe(false);
+    expect(await insert(a)).toEqual({ id: first.id, existing: true });
+    const runs = await tdb.pool.query('SELECT id FROM agent_runs WHERE request_key = $1', [key]);
+    expect(runs.rows).toHaveLength(1);
+    // Another user's key is their own; a run without a key never conflicts.
+    expect((await insert(b)).existing).toBe(false);
+    const plain = () =>
+      withUserTx(db, a, (tx) =>
+        insertAgentRun(tx, { userId: a, agentType: 'outreach', budget: {}, startedAt: at }),
+      );
+    expect((await plain()).id).not.toBe((await plain()).id);
+  });
+
+  it('rejects a request key that is not an agent run key', async () => {
+    await expect(
+      withUserTx(db, a, (tx) =>
+        insertAgentRun(tx, {
+          userId: a,
+          agentType: 'outreach',
+          budget: {},
+          startedAt: new Date(),
+          requestKey: 'free text',
+        }),
+      ),
+    ).rejects.toThrow();
+  });
 });

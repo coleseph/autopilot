@@ -14,6 +14,29 @@ export const AUTO_RESULT_OUTCOMES = [
   'aborted',
   'failed',
 ] as const;
+/** Why the server refused to hand out or run an attempt (stored on the attempt, never a value). */
+export const AUTO_REFUSAL_REASONS = [
+  // The Auto preflight (ats-core AUTO_BLOCKS), all of them at once.
+  'needs_you_items',
+  'untrusted_required',
+  's3_not_exact',
+  'composed_needs_review',
+  'file_missing',
+  'unsupported_field',
+  'schema_unverified',
+  // The rest of the bundle checks.
+  'auto_off',
+  'kill_switch',
+  'not_ready',
+  'host_changed',
+  'form_unavailable',
+  'file_unavailable',
+  'unavailable',
+  // The runner reported a submit it never passed the click gate for (set by the server only).
+  'submit_without_intent',
+] as const;
+export type AutoRefusalReason = (typeof AUTO_REFUSAL_REASONS)[number];
+
 export const AUTO_CHALLENGE_KINDS = ['captcha', 'email_code', 'login_wall', 'other'] as const;
 
 export const AutoBundleFile = z.object({
@@ -77,6 +100,8 @@ export const AutoAttemptResultBody = strict({
   filled: z.int().min(0).max(1000),
   needsYou: z.int().min(0).max(1000),
   issues: z.int().min(0).max(1000),
+  /** Set by the server when it refused the attempt; the runner sends none. */
+  reasons: z.array(z.enum(AUTO_REFUSAL_REASONS)).max(20).optional(),
 });
 export type AutoAttemptResultBody = z.infer<typeof AutoAttemptResultBody>;
 

@@ -466,8 +466,8 @@ CARRYOVERS = [
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
                 "Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session "
-                "and pairing revoke floors exist (ops:revoke, CO-8 part 3); left: minimum "
-                "extension version, and T-409 reading auto.kill at SubmitGate."},
+                "and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill "
+                "(PRs 229, 246); left: minimum extension version (PR 223)."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},

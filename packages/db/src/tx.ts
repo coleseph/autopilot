@@ -13,7 +13,7 @@
  *   user, for global tables (feature_flags): RLS hides every user row.
  * - `withOpsTx(db, request, fn)`: one transaction as `autopilot_ops` with scope
  *   `ops_switch`, for the operator CLIs; the connection's login must be a member of
- *   autopilot_ops (only `autopilot_ops_login` is, migration 0046).
+ *   autopilot_ops (only `autopilot_ops_login` is, migration 0047).
  *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no

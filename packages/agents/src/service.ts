@@ -44,10 +44,17 @@ export interface AgentServiceDeps {
 export function createDbRunStore(deps: AgentServiceDeps): RunStore {
   const now = deps.now ?? (() => new Date());
   return {
-    createRun: (userId, agentType, budget) =>
-      deps.db.withUserTx(userId, (tx) =>
-        insertAgentRun(tx, { userId, agentType, budget: { ...budget }, startedAt: now() }),
-      ),
+    createRun: (userId, agentType, budget, requestKey) =>
+      deps.db.withUserTx(userId, async (tx) => {
+        const run = await insertAgentRun(tx, {
+          userId,
+          agentType,
+          budget: { ...budget },
+          startedAt: now(),
+          requestKey,
+        });
+        return { runId: run.id, existing: run.existing };
+      }),
     createPendingAction: (userId, runId, draft: DraftSpec) =>
       deps.db.withUserTx(userId, (tx) =>
         insertPendingAction(tx, {

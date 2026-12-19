@@ -54,7 +54,16 @@ export interface OutreachDeps {
     companyId: string,
   ) => Promise<readonly StoredContact[]>;
   /** The company's own pages, through the outreach crawler (part 3). */
-  readonly crawl: (domain: string) => Promise<{ readonly candidates: readonly ContactCandidate[] }>;
+  readonly crawl: (domain: string) => Promise<OutreachCrawlResult>;
+  /**
+   * Records that this user's agent crawled the company (part 9d), so it is not crawled again
+   * within the cooldown. Called only for a crawl that made at least one request.
+   */
+  readonly recordCrawl: (
+    userId: string,
+    companyId: string,
+    counts: { readonly pagesRead: number; readonly found: number },
+  ) => Promise<void>;
   /** Stores ranked candidates up to the weekly cap (`persistCandidates`); returns what was stored. */
   readonly storeDiscovered: (
     userId: string,
@@ -71,6 +80,12 @@ export interface OutreachDeps {
   readonly optOutUrl: string;
   /** Counts only, for the `agent.outreach.contacts_found` audit event (`createOutreachRecorder`). */
   readonly record?: (userId: string, runId: string, event: OutreachRunEvent) => Promise<void>;
+}
+
+export interface OutreachCrawlResult {
+  readonly candidates: readonly ContactCandidate[];
+  /** Requests the crawl made, robots.txt included; 0 when the run's budget was already spent. */
+  readonly pagesRead: number;
 }
 
 export interface OutreachRunEvent {
@@ -110,13 +125,29 @@ export function outreachPlan(request: OutreachRequest, deps: OutreachDeps): Agen
   const source: AgentStep = {
     name: 'source',
     async run(ctx) {
+      // One crawl per company per run, shared by every job there; none within the cooldown.
+      const crawled = new Map<string, readonly ContactCandidate[]>();
+      const candidatesFor = async (p: Prospect): Promise<readonly ContactCandidate[]> => {
+        const seen = crawled.get(p.companyId);
+        if (seen !== undefined) return seen;
+        if (p.companyDomain === null || p.crawledRecently === true) return [];
+        const res = await deps.crawl(p.companyDomain);
+        crawled.set(p.companyId, res.candidates);
+        if (res.pagesRead > 0) {
+          await deps.recordCrawl(ctx.userId, p.companyId, {
+            pagesRead: res.pagesRead,
+            found: res.candidates.length,
+          });
+        }
+        return res.candidates;
+      };
       for (const p of prospects) {
         // The user's own contacts are draftable for any of their jobs and are not capped by rank.
         for (const contact of await deps.loadUserContacts(ctx.userId, p.companyId)) {
           targets.push({ prospect: p, contact });
         }
-        if (p.companyDomain === null) continue;
-        const { candidates } = await deps.crawl(p.companyDomain);
+        const candidates = await candidatesFor(p);
+        if (candidates.length === 0) continue;
         const ranked = rankCandidates(p.title, candidates);
         tally.found += ranked.length;
         const { stored, capped } = await deps.storeDiscovered(ctx.userId, p, ranked);

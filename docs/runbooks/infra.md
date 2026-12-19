@@ -89,7 +89,7 @@ Dev data stores are destroyed with the stack, except Postgres (final snapshot; d
 
 ## Incident switch role (T-510 CO-8)
 
-`autopilot_ops` is a NOLOGIN group role created by migration 0046, and `autopilot_ops_login` is its only member (30-second statement timeout, 60-second idle-in-transaction timeout). It reads `feature_flags` and may EXECUTE `app_set_global_flag`, the only writer of that table: it accepts the kill switches, the two revocation floors and `extension.min_version`, requires scope `ops_switch`, and writes the `ops.switch` / `agent.kill_switch` audit row itself. The API and worker roles only read `feature_flags`.
+`autopilot_ops` is a NOLOGIN group role created by migration 0047, and `autopilot_ops_login` is its only member (30-second statement timeout, 60-second idle-in-transaction timeout). It reads `feature_flags` and may EXECUTE `app_set_global_flag`, the only writer of that table: it accepts the kill switches, the two revocation floors and `extension.min_version`, requires scope `ops_switch`, and writes the `ops.switch` / `agent.kill_switch` audit row itself. The API and worker roles only read `feature_flags`.
 
 - Infra grants `rds_iam` to `autopilot_ops_login` (no password); only the on-call operator's IAM role may `rds-db:connect` as it. No API or worker login may be a member of `autopilot_ops`. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_ops';` lists only that login.
 - `pnpm ops:switch` and `pnpm ops:revoke` take `DATABASE_URL` for that login (see docs/runbooks/incident-response.md).

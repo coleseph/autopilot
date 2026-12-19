@@ -65,6 +65,9 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
   undo_observed_submit: { from: ['submitted'], to: 'undo' },
   raise_needs_you: { from: PRE_SUBMIT_STATES, to: 'needs_you' },
+  // T-409: Auto stops before the click (preflight, challenge, refusal, retries spent). The
+  // database half also sets the lane to one_tap, so the application is never Auto again.
+  demote_lane: { from: ['auto_ready'], to: 'awaiting_review' },
   // T-409: a challenge after the Auto click. Resolves back to awaiting_review (One-tap), never auto.
   submit_interrupted: { from: ['submitting'], to: 'needs_you' },
   resolve_needs_you: { from: ['needs_you'], to: 'resume' },
