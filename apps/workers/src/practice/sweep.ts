@@ -10,7 +10,7 @@ import { currentTraceId, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import type { AudioStore } from './audio-store.js';
 
-/** 23 h 30 min: matches the files policy (migration 0041). */
+/** 23 h 30 min: matches the files policy (migration 0042). */
 export const AUDIO_MAX_AGE_MS = 23.5 * 3_600_000;
 export const AUDIO_SWEEP_BATCH = 100;
 export const AUDIO_SWEEP_MAX_BATCHES = 50;
