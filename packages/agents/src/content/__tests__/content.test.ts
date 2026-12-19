@@ -114,7 +114,7 @@ function gatewayReturning(output: unknown, seen: unknown[] = []): Gateway {
         promptVersion: 'draft-post@test',
       } as LlmResult<never>);
     },
-  } as Gateway;
+  };
 }
 
 function memoryStore() {
