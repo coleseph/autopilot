@@ -1,0 +1,6 @@
+docs/plan
+pnpm-lock.yaml
+.turbo
+dist
+tools/boundaries/fixtures
+docs/auto-apply-project-brief.md

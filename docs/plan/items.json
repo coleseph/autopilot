@@ -348,6 +348,7 @@
   "pri": "CRITICAL",
   "deps": [
    "T-101",
+   "T-102",
    "T-108"
   ],
   "dec": [],
@@ -377,7 +378,7 @@
    "Account linking only on provider-verified email with explicit confirmation [TM-AUT-02]",
    "All auth events (success, failure, step-up, revoke) produce audit events (ASVS V16.3.1)"
   ],
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-104",
@@ -389,6 +390,7 @@
   "pri": "CRITICAL",
   "deps": [
    "T-101",
+   "T-102",
    "T-006"
   ],
   "dec": [],
@@ -415,7 +417,7 @@
    "Ciphertext format carries algorithm and key version for agility; AAD = table, column and row id [TM-KEY-01]",
    "Gmail tokens and push secrets use a dedicated KMS key separate from user DEKs [TM-INB-01]"
   ],
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-105",
@@ -596,7 +598,7 @@
    "SVG and HTML uploads rejected; downloads served as attachments from the separate files hostname [TM-FIL-03]",
    "Objects for S3 purposes (traces, exports, snapshots) encrypted with the user DEK before upload [TM-RUN-04]"
   ],
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-110",
@@ -769,6 +771,7 @@
   "pri": "HIGH",
   "deps": [
    "T-101",
+   "T-102",
    "T-108"
   ],
   "dec": [],
@@ -792,7 +795,7 @@
    "Hard ceilings are per user summed across profiles; duplicating a profile cannot raise the total [AB-01]",
    "Legal name and contact come from the account, not the profile [AB-07]"
   ],
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-203",
@@ -829,7 +832,7 @@
    "Parser runs with no network, no AWS credentials, read-only FS, CPU/memory/time limits; XML external entities disabled [TM-FIL-01]",
    "Resume name that differs from the account legal name is flagged for the user [AB-07]"
   ],
-  "round": 5
+  "round": 6
  },
  {
   "id": "T-204",
@@ -859,7 +862,7 @@
    "packages/contracts/src/preferences.ts"
   ],
   "why": "Well-specified CRUD.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-205",
@@ -1051,7 +1054,7 @@
    "Export archive delivered by a 10-minute signed URL after step-up; export contains only the user's own records (no job corpus, no other users' data) [AB-03, AB-15]",
    "Retention jobs implement every retention rule in data-classification.md (test per table)"
   ],
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-301",
@@ -1827,7 +1830,7 @@
    "apps/web/app/inbox/*"
   ],
   "why": "Pure, well-specified.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-502",
@@ -2216,7 +2219,7 @@
    "Prod database access only through break-glass with two-person approval, time-boxed and audited [AB-13]",
    "Staff accounts require hardware-key MFA; support can terminate a user's sessions (ASVS V7.4.5)"
   ],
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-601",
@@ -2414,7 +2417,7 @@
   "sec": [
    "Fixed themes from structured fields only (no raw HTML/JS); outbound links checked against a malicious-URL list; takedown runbook [AB-11, TM-SIT-01]"
   ],
-  "round": 6
+  "round": 7
  },
  {
   "id": "T-606",
