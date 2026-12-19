@@ -72,6 +72,10 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
 
   let app: Awaited<ReturnType<typeof buildAdminApp>>;
   let adminId = '';
+  const consumer = '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7a01';
+  const grantId = '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7a02';
+  const providerRevoked: string[] = [];
+  let providerFails = false;
   let agentId = '';
 
   const cookies = new Map<string, string>();
@@ -158,6 +162,14 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
         [who, hash(code), another],
       );
     }
+    await ctx.pool.query(
+      'INSERT INTO users (id, workos_user_id, email, legal_name, phone) VALUES ($1,$2,$3,$4,$5)',
+      [consumer, 'user_consumer_1', 'c@x.test', 'Legal C', '555-0100'],
+    );
+    await ctx.pool.query(
+      "INSERT INTO support_access_grants (id, user_id, scopes, expires_at) VALUES ($1, $2, ARRAY['account'], now() + interval '1 hour')",
+      [grantId, consumer],
+    );
     for (const [code, id] of [
       ['admin', idp()],
       ['agent', idp({ authSubject: 'sub-agent', email: 'agent@corp.test' })],
@@ -177,6 +189,13 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
         allowedAaguids: [AAGUID],
         lib: lib as never,
       }),
+      providerSessions: {
+        revokeAll: (id) => {
+          if (providerFails) return Promise.reject(new Error('down'));
+          providerRevoked.push(id);
+          return Promise.resolve(2);
+        },
+      },
       sessionSecret: randomBytes(32).toString('base64'),
       now: () => clock,
     });
@@ -392,6 +411,63 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     expect((await call('GET', '/')).statusCode).toBe(303);
     expect((await call('GET', '/auth/login')).statusCode).toBe(303);
     expect((await signInThroughSso('agent')).statusCode).toBe(403);
+  });
+
+  it('shows consented grants and their scoped views, audited, and ends a user’s sessions with no grant', async () => {
+    await signInThroughSso('admin');
+    const csrf0 = await csrfFromMfa();
+    nextCounter = 500;
+    await call('POST', '/mfa/assert/options', { csrf: csrf0 });
+    expect(
+      (
+        await call('POST', '/mfa/assert/verify', {
+          body: { response: { id: await keyId() } },
+          csrf: csrf0,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const inbox = await call('GET', '/grants');
+    expect(inbox.statusCode).toBe(200);
+    expect(inbox.body).toContain(`/grants/${grantId}`);
+    const view = await call('GET', `/grants/${grantId}`);
+    expect(view.statusCode).toBe(200);
+    expect(view.body).toContain('user_status');
+    expect(view.body).not.toContain('c@x.test'); // no contact data in the account scope
+    const viewed = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'support.data.view'",
+      [consumer],
+    );
+    expect(viewed.rowCount).toBe(1);
+    // A grant that does not exist (or is not available) is a plain 404.
+    expect((await call('GET', '/grants/6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7aff')).statusCode).toBe(
+      404,
+    );
+    // Revoking sessions: csrf is required, then the database and the provider are both told.
+    const csrf =
+      (await call('GET', '/sessions')).body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const form = { userId: consumer, reason: 'suspected_compromise' };
+    expect((await call('POST', '/sessions/revoke', { form })).statusCode).toBe(400);
+    providerFails = true;
+    const failed = await call('POST', '/sessions/revoke', { form: { ...form, _csrf: csrf } });
+    expect(failed.statusCode).toBe(502);
+    expect(providerRevoked).toEqual([]);
+    providerFails = false;
+    const ok = await call('POST', '/sessions/revoke', { form: { ...form, _csrf: csrf } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toContain('2 sign-in session');
+    expect(providerRevoked).toEqual(['user_consumer_1']);
+    const revoked = await ctx.pool.query(
+      "SELECT actor FROM audit_events WHERE user_id = $1 AND action = 'support.sessions.revoke'",
+      [consumer],
+    );
+    expect(revoked.rowCount).toBe(2);
+    expect(
+      (
+        await call('POST', '/sessions/revoke', {
+          form: { _csrf: csrf, userId: '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7aee', reason: 'abuse' },
+        })
+      ).statusCode,
+    ).toBe(404);
   });
 
   it('expires an idle session and sends security headers on every response', async () => {

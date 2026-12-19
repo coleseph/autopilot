@@ -376,6 +376,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
     });
   });
 
+  it('revoke with target returns the provider user id, audits once, and refuses disabled or unknown staff', async () => {
+    const db = createDatabase(tdb.pool);
+    const count = async () =>
+      (
+        await tdb.pool.query<{ n: number }>(
+          "select count(*)::int as n from audit_events where user_id = $1 and action = 'support.sessions.revoke'",
+          [userA],
+        )
+      ).rows[0]?.n;
+    const before = await count();
+    const res = await withSupportTx(db, { staffId: staff, traceId: 't-tgt' }, (tx) =>
+      tx.revokeSessionsWithTarget(userA, 'user_request'),
+    );
+    const expected = await tdb.pool.query<{ workos_user_id: string }>(
+      'select workos_user_id from users where id = $1',
+      [userA],
+    );
+    expect(res.providerUserId).toBe(expected.rows[0]?.workos_user_id);
+    expect(await count()).toBe((before ?? 0) + 1);
+    await expect(
+      withSupportTx(db, { staffId: randomUUID(), traceId: 't' }, (tx) =>
+        tx.revokeSessionsWithTarget(userA, 'user_request'),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
   it('the user can read their own support audit rows and no one else’s', async () => {
     const mine = await asRole(tdb.pool, 'autopilot_app', userA, (c) =>
       c.query("select actor from audit_events where actor like 'support:%'"),
