@@ -27,7 +27,59 @@ RPO_MINUTES = 15
 #   {"kind": "provider", "provider": "<PROVIDERS name>"}
 #   {"kind": "manual",   "verifier": "...", "on": "YYYY-MM-DD", "method": "...", "result": "pass"}
 #   {"kind": "exception","id": "<EXCEPTIONS id>"}
-EVIDENCE = {}
+EVIDENCE = {
+    "V11.1.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "1. Key hierarchy"},
+    ],
+    "V11.1.2": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "5. Cryptographic inventory"},
+    ],
+    "V11.2.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "passes key id, AES_256 and the encryption context on every call"},
+    ],
+    "V11.2.2": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "round-trips the header and rejects foreign bytes"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.2.3": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.3.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+    ],
+    "V11.3.2": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+    ],
+    "V11.3.3": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "refuses fields of another user and other users"},
+    ],
+    "V11.4.1": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "is deterministic, key-bound and label-bound"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.4.3": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.4.4": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.5.1": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "uses a fresh IV every time"},
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V11.6.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "5. Cryptographic inventory"},
+    ],
+    "V14.2.4": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "crypto-shred makes the key and every ciphertext unreadable"},
+    ],
+}
 
 # --------------------------------------------------------------------------------------------
 # Exceptions (design 3.4). Signed only by cole, risk low or medium, at most 180 days.
