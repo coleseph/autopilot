@@ -18,7 +18,7 @@ export interface OutreachService {
     userId: string,
     body: AddContactBody,
   ): Promise<'added' | 'duplicate' | 'cap' | 'suppressed'>;
-  markSuppressed(tx: UserTx, contactId: string): Promise<void>;
+  markSuppressed(tx: UserTx, userId: string, contactId: string): Promise<void>;
   /** Public recipient opt-out: identical outcome for known and unknown addresses. */
   optOut(email: string): Promise<void>;
 }

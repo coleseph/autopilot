@@ -6,6 +6,7 @@
 import { AppError } from '@autopilot/contracts';
 import {
   addUserContact,
+  auditEvents,
   contactEmailHash,
   listContacts,
   normalizeEmail,
@@ -23,7 +24,11 @@ import type { KvStore } from '../auth/types';
 import type { Logger, UserTx } from '../deps';
 import type { OutreachService } from './types';
 
-/** Global opt-out requests per UTC day before further ones are refused (alarmed). */
+/**
+ * Global opt-out requests per UTC day that raise an alarm. Past it requests are still recorded:
+ * a working opt-out is a legal requirement and a refusal would make the link a denial target.
+ * The per-IP limit (5 an hour) is the brake.
+ */
 export const OPTOUT_DAILY_CAP = 1000;
 
 export interface OutreachServiceOptions {
@@ -50,7 +55,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
     async add(tx, userId, body) {
       const t = db(tx);
       if (await suppressed(t, body.email)) return 'suppressed';
-      return addUserContact(t, userId, {
+      const result = await addUserContact(t, userId, {
         companyId: null,
         jobId: body.jobId ?? null,
         name: body.name,
@@ -61,33 +66,60 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
         source: 'user',
         sourceUrl: null,
       });
+      if (result === 'added')
+        await t.insert(auditEvents).values({
+          userId,
+          actor: `user:${userId}`,
+          action: 'contact.add',
+          targetType: 'contact',
+          reason: 'user_request',
+        });
+      return result;
     },
 
-    async markSuppressed(tx, contactId) {
+    async markSuppressed(tx, userId, contactId) {
       const r = await markContactSuppressed(db(tx), keys, contactId);
       if (r === 'not_found') throw new AppError('not_found', 'Not found');
       if (r === 'no_address')
         throw new AppError('invalid_request', 'This contact has no address to suppress');
+      await db(tx)
+        .insert(auditEvents)
+        .values({
+          userId,
+          actor: `user:${userId}`,
+          action: 'contact.mark_suppressed',
+          targetType: 'contact',
+          targetId: contactId,
+          reason: 'user_request',
+        });
     },
 
     async optOut(email) {
       const day = now().toISOString().slice(0, 10);
       const n = await kv.incr(`optout:day:${day}`, 86_400);
-      if (n > OPTOUT_DAILY_CAP) {
-        // No address in the log line.
-        logger.error(
-          { alarm: 'optout_daily_cap', count: n },
-          'recipient opt-out daily cap reached',
-        );
-        throw new AppError('rate_limited', 'Too many requests; try again tomorrow');
-      }
+      // Alarm at the cap and every 1,000 after it; never refuse, never log the address.
+      if (n > OPTOUT_DAILY_CAP && (n - OPTOUT_DAILY_CAP) % 1000 === 1)
+        logger.error({ alarm: 'optout_daily_cap', count: n }, 'recipient opt-out daily cap passed');
+      const traceId = `optout:${randomUUID()}`;
       await data.withSystemTx(
         {
           scope: 'contact_optout',
           reason: 'recipient opt-out from outreach',
-          traceId: `optout:${randomUUID()}`,
+          traceId,
         },
-        (tx) => recordOptOut(tx, keys, email, 'recipient_link'),
+        async (tx) => {
+          await recordOptOut(tx, keys, email, 'recipient_link');
+          // No address, no hash: the trace id only.
+          await tx.insert(auditEvents).values({
+            userId: null,
+            actor: 'system:outreach',
+            action: 'outreach.optout',
+            targetType: 'system_scope',
+            targetId: 'contact_optout',
+            reason: 'consent_withdrawn',
+            traceId,
+          });
+        },
       );
     },
   };

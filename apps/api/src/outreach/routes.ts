@@ -28,7 +28,7 @@ export function registerOutreachRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, contactsMarkSuppressed, {
     handler: async (c) => {
-      await svc().markSuppressed(tx(c), c.body.contactId);
+      await svc().markSuppressed(tx(c), uid(c), c.body.contactId);
       return { ok: true as const };
     },
   });

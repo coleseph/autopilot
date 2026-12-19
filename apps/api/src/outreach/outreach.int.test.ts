@@ -69,16 +69,17 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
     expect(JSON.stringify(audit.rows)).not.toContain('pat.lee');
   });
 
-  it('refuses beyond the global daily cap and raises the alarm without an address', async () => {
+  it('past the global daily cap it still suppresses, and the alarm fires without an address', async () => {
     const kv = new MemoryKv(() => Date.now());
     const svc = make(kv);
     const day = new Date().toISOString().slice(0, 10);
     for (let i = 0; i < OPTOUT_DAILY_CAP; i += 1) await kv.incr(`optout:day:${day}`, 86_400);
-    const err = await svc.optOut('someone@example.net').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AppError);
-    expect((err as AppError).code).toBe('rate_limited');
+    await expect(svc.optOut('someone@example.net')).resolves.toBeUndefined();
     expect(errors.at(-1)).toMatchObject({ alarm: 'optout_daily_cap' });
     expect(JSON.stringify(errors)).not.toContain('someone@');
+    expect(
+      await data.withUserTx(b, (tx) => svc.add(tx, b, { name: 'S', email: 'someone@example.net' })),
+    ).toBe('suppressed');
   });
 
   it('mark-suppressed works only on the caller’s own contact', async () => {
@@ -88,15 +89,26 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
     expect(sam).toBeDefined();
     const id = sam?.id ?? '';
     const foreign = await data
-      .withUserTx(b, (tx) => svc.markSuppressed(tx, id))
+      .withUserTx(b, (tx) => svc.markSuppressed(tx, b, id))
       .catch((e: unknown) => e);
     expect((foreign as AppError).code).toBe('not_found');
-    await data.withUserTx(a, (tx) => svc.markSuppressed(tx, id));
+    await data.withUserTx(a, (tx) => svc.markSuppressed(tx, a, id));
     const after = await data.withUserTx(a, (tx) => svc.list(tx));
     expect(after.find((c) => c.id === id)?.suppressed).toBe(true);
     // Now suppressed for everyone.
     expect(
       await data.withUserTx(b, (tx) => svc.add(tx, b, { name: 'Sam', email: 'sam@example.com' })),
     ).toBe('suppressed');
+  });
+
+  it('writes audit events for add, mark and opt-out without any address', async () => {
+    const rows = await q(
+      `SELECT action, user_id, target_id, trace_id FROM audit_events WHERE action IN ('contact.add','contact.mark_suppressed','outreach.optout')`,
+    );
+    const actions = rows.rows.map((r: { action: string }) => r.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['contact.add', 'contact.mark_suppressed', 'outreach.optout']),
+    );
+    expect(JSON.stringify(rows.rows)).not.toMatch(/@|pat\.lee|sam/);
   });
 });
