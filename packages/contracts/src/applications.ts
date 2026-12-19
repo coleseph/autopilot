@@ -54,6 +54,8 @@ export const APPLICATION_EVENTS = [
   /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
   'undo_observed_submit',
   'raise_needs_you',
+  /** The Auto runner clicked submit and then met a challenge (T-409 section 12): hand to the user. */
+  'submit_interrupted',
   'resolve_needs_you',
   'withdraw',
   'acknowledge',
@@ -105,6 +107,8 @@ export const TRANSITION_REASONS = [
   'job_closed',
   /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
   'extension_observed',
+  /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
+  'outcome_unknown',
 ] as const;
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);

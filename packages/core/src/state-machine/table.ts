@@ -65,6 +65,8 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
   undo_observed_submit: { from: ['submitted'], to: 'undo' },
   raise_needs_you: { from: PRE_SUBMIT_STATES, to: 'needs_you' },
+  // T-409: a challenge after the Auto click. Resolves back to awaiting_review (One-tap), never auto.
+  submit_interrupted: { from: ['submitting'], to: 'needs_you' },
   resolve_needs_you: { from: ['needs_you'], to: 'resume' },
   // The user may withdraw anything still open, except mid-submit.
   withdraw: {
