@@ -9,5 +9,15 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@autopilot/core": "workspace:*",
+    "@autopilot/fixtures-ats": "workspace:*",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
   }
 }

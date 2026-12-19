@@ -5,6 +5,7 @@ import type { SetCookie } from './auth/cookies';
 import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
+import type { OnboardingService } from './onboarding/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
@@ -12,6 +13,7 @@ import type { PreferencesService } from './preferences/types';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
+import type { NeedsYouService } from './needs-you/types';
 
 export interface Principal {
   userId: string;
@@ -71,6 +73,7 @@ export interface AppDeps {
   logger: Logger;
   profiles: ProfilesService;
   privacy: PrivacyService;
+  onboarding: OnboardingService;
   support: SupportService;
   voice: VoiceService;
   preferences: PreferencesService;
@@ -78,4 +81,6 @@ export interface AppDeps {
   gmail: GmailConnectService;
   answers: AnswersService;
   experience: ExperienceService;
+  /** Needs-you queue (T-410). */
+  needsYou: NeedsYouService;
 }

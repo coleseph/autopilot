@@ -40,6 +40,7 @@ import {
   gmailStatus,
   gmailUndo,
 } from './inbox';
+import { needsYouList, needsYouResolve } from './needs-you';
 import { openapiDoc } from './openapi';
 import {
   supportActivity,
@@ -62,6 +63,7 @@ import {
 } from './profiles';
 import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
+import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -91,6 +93,8 @@ export const routes = {
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
   'meta.openapi': openapiDoc,
+  'needsYou.list': needsYouList,
+  'needsYou.resolve': needsYouResolve,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
@@ -101,6 +105,8 @@ export const routes = {
   'selfId.status': selfIdStatus,
   'selfId.get': selfIdGet,
   'selfId.put': selfIdPut,
+  'onboarding.get': onboardingGet,
+  'onboarding.recordStep': onboardingRecordStep,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,

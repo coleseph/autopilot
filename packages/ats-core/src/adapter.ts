@@ -1,0 +1,63 @@
+/**
+ * The ATS adapter interface (doc 04 section 6). An adapter supplies the vendor-specific parts
+ * (URL detection, API schema, DOM parsing, navigation and confirmation markers); planning,
+ * executing, verifying and submitting are shared, so every adapter gets the same safety rules.
+ */
+import type { DomSnapshot } from './dom/snapshot.js';
+import type { BrowserDriver } from './driver/types.js';
+import type { AtsKind, AtsMatch, FormSchema } from './form/schema.js';
+import type { SubmitGate } from './guard/submit-gate.js';
+import { buildFillPlan } from './plan/build.js';
+import type { FillContext, FillPlan } from './plan/types.js';
+import { executeFillPlan, type ExecuteDeps, type FillResult } from './run/execute.js';
+import {
+  submitForm,
+  verifyPage,
+  type Issue,
+  type SubmitRequestInput,
+  type SubmitResult,
+  type SubmitSpec,
+} from './run/submit.js';
+
+export interface JsonResponse {
+  readonly status: number;
+  readonly json: unknown;
+}
+
+/** GET a JSON document. Workers pass a fetcher behind the egress allowlist; tests the fixture. */
+export type JsonFetcher = (url: string) => Promise<JsonResponse>;
+
+export interface AtsAdapter {
+  readonly ats: AtsKind;
+  detect(url: URL): AtsMatch | null;
+  /** API-first schema; null when the vendor has none or the job is gone. */
+  fetchSchema(job: AtsMatch, http: JsonFetcher): Promise<FormSchema | null>;
+  /** DOM fallback, pure over a snapshot. */
+  parseForm(dom: DomSnapshot): FormSchema;
+  /** Deterministic; unknowns become needs-you. */
+  plan(schema: FormSchema, ctx: FillContext): FillPlan;
+  fill(driver: BrowserDriver, plan: FillPlan, deps: ExecuteDeps): Promise<FillResult>;
+  verify(driver: BrowserDriver): Promise<Issue[]>;
+  submit(driver: BrowserDriver, gate: SubmitGate, req: SubmitRequestInput): Promise<SubmitResult>;
+}
+
+export interface AdapterSpec extends SubmitSpec {
+  readonly ats: AtsKind;
+  detect(url: URL): AtsMatch | null;
+  fetchSchema(job: AtsMatch, http: JsonFetcher): Promise<FormSchema | null>;
+}
+
+export function createAdapter(spec: AdapterSpec): AtsAdapter {
+  return Object.freeze({
+    ats: spec.ats,
+    detect: (url: URL) => spec.detect(url),
+    fetchSchema: (job: AtsMatch, http: JsonFetcher) => spec.fetchSchema(job, http),
+    parseForm: (dom: DomSnapshot) => spec.parseForm(dom),
+    plan: (schema: FormSchema, ctx: FillContext) => buildFillPlan(schema, ctx),
+    fill: (driver: BrowserDriver, plan: FillPlan, deps: ExecuteDeps) =>
+      executeFillPlan(driver, plan, spec, deps),
+    verify: (driver: BrowserDriver) => verifyPage(driver, spec),
+    submit: (driver: BrowserDriver, gate: SubmitGate, req: SubmitRequestInput) =>
+      submitForm(driver, gate, spec, req),
+  });
+}

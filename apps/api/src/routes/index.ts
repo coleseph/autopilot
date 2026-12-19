@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { registerAuthRoutes } from './auth';
 import { registerFileRoutes } from '../files/routes';
 import { registerHealthRoutes } from './health';
+import { registerOnboardingRoutes } from '../onboarding/routes';
 import { registerPrivacyRoutes } from '../privacy/routes';
 import { registerProfileRoutes } from '../profiles/routes';
 import { registerSupportRoutes } from '../support/routes';
@@ -11,6 +12,7 @@ import { registerInboxRoutes } from '../inbox/routes';
 import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
 import { registerExperienceRoutes } from '../experience/routes';
+import { registerNeedsYouRoutes } from '../needs-you/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
 export function registerRoutes(app: FastifyInstance): void {
@@ -22,8 +24,10 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAuthRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
+  registerOnboardingRoutes(app);
   registerPreferenceRoutes(app);
   registerInboxRoutes(app);
   registerAnswerRoutes(app);
   registerExperienceRoutes(app);
+  registerNeedsYouRoutes(app);
 }

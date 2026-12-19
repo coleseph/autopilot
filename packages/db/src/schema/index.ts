@@ -12,3 +12,4 @@ export * from './inbox.js';
 export * from './insights.js';
 export * from './coach.js';
 export * from './platform.js';
+export * from './onboarding.js';

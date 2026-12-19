@@ -17,10 +17,12 @@ import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { OnboardingService } from '../src/onboarding/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
 import type { ExperienceService } from '../src/experience/types';
+import type { NeedsYouService } from '../src/needs-you/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -175,6 +177,13 @@ export const fakeAnswers: AnswersService = {
   selfIdComplete: () => Promise.resolve(false),
 };
 
+const EMPTY_ONBOARDING = { steps: [], currentStep: null, complete: false };
+/** Static onboarding service for route-level tests; the real one is exercised in onboarding.int.test.ts. */
+export const fakeOnboarding: OnboardingService = {
+  get: () => Promise.resolve(EMPTY_ONBOARDING),
+  record: () => Promise.resolve(EMPTY_ONBOARDING),
+};
+
 const FAKE_IMPORT = {
   id: R1,
   fileId: R1,
@@ -212,6 +221,14 @@ const FAKE_ITEM = {
   facts: [],
 };
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
+/** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
+export const fakeNeedsYou: NeedsYouService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  resolve: (_tx, _u, itemId) =>
+    Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
+};
+
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
@@ -256,12 +273,14 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     db: okDb,
     profiles: fakeProfiles,
     privacy: fakePrivacy,
+    onboarding: fakeOnboarding,
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
+    needsYou: fakeNeedsYou,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

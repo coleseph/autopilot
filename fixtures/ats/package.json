@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Local fake Greenhouse, Lever and Ashby sites for Autopilot tests. Never talks to the internet.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "engines": {
     "node": ">=22"
   },

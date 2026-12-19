@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7e31a00e8e37e22b0aab3eb619193b7e3073a304fe9421ca8c5f89ec8d256c9c';
+export const REGISTER_HASH = 'e315ff26e3fe7b65d74e65b889efeadae2dde2ef7f1f0d333e901fed5256a3b5';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -503,16 +503,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'needs_you_items.application_id': { cls: 'S1', flags: '' },
   'needs_you_items.context': { cls: 'S1', flags: 'UF' },
   'needs_you_items.created_at': { cls: 'S1', flags: '' },
+  'needs_you_items.field_signature': { cls: 'S0', flags: '' },
   'needs_you_items.id': { cls: 'S1', flags: '' },
+  'needs_you_items.intent_key': { cls: 'S0', flags: '' },
   'needs_you_items.kind': { cls: 'S1', flags: '' },
   'needs_you_items.question_text': { cls: 'S1', flags: 'UF' },
   'needs_you_items.reason': { cls: 'S1', flags: 'F' },
   'needs_you_items.resolution': { cls: 'S2', flags: 'F' },
+  'needs_you_items.resolution_kind': { cls: 'S1', flags: '' },
   'needs_you_items.resolved_at': { cls: 'S1', flags: '' },
   'needs_you_items.suggested_answer': { cls: 'S2', flags: 'F' },
   'needs_you_items.suggested_fact_ids': { cls: 'S1', flags: '' },
   'needs_you_items.updated_at': { cls: 'S1', flags: '' },
   'needs_you_items.user_id': { cls: 'S1', flags: '' },
+  'needs_you_items.workflow_id': { cls: 'S1', flags: '' },
   'notifications.channel': { cls: 'S1', flags: '' },
   'notifications.created_at': { cls: 'S1', flags: '' },
   'notifications.dedupe_key': { cls: 'S1', flags: '' },
@@ -522,6 +526,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'notifications.sent_at': { cls: 'S1', flags: '' },
   'notifications.updated_at': { cls: 'S1', flags: '' },
   'notifications.user_id': { cls: 'S1', flags: '' },
+  'onboarding_steps.completed_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.created_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.id': { cls: 'S1', flags: '' },
+  'onboarding_steps.outcome': { cls: 'S1', flags: '' },
+  'onboarding_steps.step': { cls: 'S1', flags: '' },
+  'onboarding_steps.updated_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.user_id': { cls: 'S1', flags: '' },
   'outbound_drafts.action_id': { cls: 'S1', flags: '' },
   'outbound_drafts.body': { cls: 'S1', flags: 'F' },
   'outbound_drafts.channel': { cls: 'S1', flags: '' },
