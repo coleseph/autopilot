@@ -100,6 +100,11 @@ export function createClient(opts: ClientOptions) {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>
         callRoute(routes['meta.openapi'], a[0], opts),
     },
+    needsYou: {
+      list: (...a: ArgsTuple<R['needsYou.list']>) => callRoute(routes['needsYou.list'], a[0], opts),
+      resolve: (...a: ArgsTuple<R['needsYou.resolve']>) =>
+        callRoute(routes['needsYou.resolve'], a[0], opts),
+    },
     onboarding: {
       get: (...a: ArgsTuple<R['onboarding.get']>) =>
         callRoute(routes['onboarding.get'], a[0], opts),

@@ -166,7 +166,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
       expect(await loadReadyAnswers(tx, app)).toEqual([
         {
           fieldSignature: 'why',
+          intentKey: 'why_this_role',
           decision: 'compose_text',
+          source: null,
           answerRef: null,
           value: 'I cut latency.',
           factIds: [f],

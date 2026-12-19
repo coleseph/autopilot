@@ -8,7 +8,12 @@
  */
 import type { ApplicationEvent, ApplicationState, TransitionReason } from '@autopilot/contracts';
 import { InvalidTransitionError } from '@autopilot/core';
-import { applyTransition, readApplicationHead, type DataAccess } from '@autopilot/db';
+import {
+  applyTransition,
+  raiseApplicationNeedsYou,
+  readApplicationHead,
+  type DataAccess,
+} from '@autopilot/db';
 import { currentTraceId, injectCarrier } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 
@@ -111,9 +116,10 @@ export const NEEDS_YOU_TOPIC = 'needs_you.resolution';
 export type NeedsYouResolution = 'resolved' | 'withdraw';
 
 /**
- * Human wait: move the application to needs_you, then wait (durably, across
- * restarts) for the user's resolution message sent with `DBOS.send(workflowId,
- * resolution, NEEDS_YOU_TOPIC)`. Returns 'timeout' if none arrives in time;
+ * Human wait: move the application to needs_you, raise its needs-you queue item
+ * (T-410) naming this workflow, then wait (durably, across restarts) for the
+ * user's resolution message sent with `DBOS.send(workflowId, resolution,
+ * NEEDS_YOU_TOPIC)` (the worker forwards `workflow.needs_you_resolved`). Returns 'timeout' if none arrives in time;
  * the application then stays in needs_you for the user.
  */
 export async function waitForUser(
@@ -128,6 +134,24 @@ export async function waitForUser(
     event: 'raise_needs_you',
   });
   if (raised.kind === 'not_applicable') return 'timeout';
+  // The queue item the user resolves (T-410); it names this workflow so the resolution reaches it.
+  await step('raise_needs_you_item', () =>
+    data.withSystemTx(
+      {
+        scope: 'workflow_step',
+        userId: input.userId,
+        reason: `workflow ${DBOS.workflowID ?? ''} raise_needs_you_item`.trim(),
+        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+      },
+      (tx) =>
+        raiseApplicationNeedsYou(tx, {
+          userId: input.userId,
+          applicationId: input.applicationId,
+          reason: input.reason,
+          workflowId: DBOS.workflowID ?? 'no-workflow',
+        }),
+    ),
+  );
   const message = await DBOS.recv<NeedsYouResolution>(NEEDS_YOU_TOPIC, input.timeoutSeconds);
   if (message === null) return 'timeout';
   const event = message === 'withdraw' ? 'withdraw' : 'resolve_needs_you';
