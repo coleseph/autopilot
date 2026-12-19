@@ -9,7 +9,7 @@
  * are not copied into the workflow engine's checkpoints.
  */
 import { speechMetrics } from '@autopilot/core';
-import { PRACTICE_TEXT_MIN_WORDS } from '@autopilot/contracts';
+import { PRACTICE_TEXT_MIN_WORDS, PRACTICE_VOICE_MAX_MS } from '@autopilot/contracts';
 import {
   failPracticeSession,
   getVoiceJob,
@@ -19,7 +19,7 @@ import {
   unlinkOwnAudio,
   type DataAccess,
 } from '@autopilot/db';
-import { jobUuid, newJobId, type SpeechToText } from '@autopilot/speech';
+import { jobUuid, newJobId, type SpeechToText, type SttWord } from '@autopilot/speech';
 import type { AudioStore } from './audio-store.js';
 
 export interface VoiceDeps {
@@ -50,6 +50,16 @@ export function pollDelaysMs(): number[] {
     total += d;
   }
   return out;
+}
+
+/**
+ * The answer's real length: the longer of the client's claim and the end of the last word the
+ * provider heard. The claim alone is client input, so a client that understates it would be
+ * metered (and capped) on less than the provider transcribed.
+ */
+export function spokenMs(claimedMs: number | null, words: readonly SttWord[]): number {
+  const lastEnd = words.reduce((m, w) => Math.max(m, w.endMs), 0);
+  return Math.max(claimedMs ?? 0, lastEnd);
 }
 
 type Req = { readonly userId: string; readonly sessionId: string };
@@ -90,26 +100,38 @@ async function pollAndSave(deps: VoiceDeps, req: Req): Promise<PollState> {
     return 'failed' as const;
   };
   if ('failed' in result) return fail('stt_failed');
+  const at = deps.now?.() ?? new Date();
+  const ms = spokenMs(job.durationMs, result.words);
+  // Metered on the real length, in the same transaction as the outcome it belongs to.
+  const meter = (tx: Parameters<typeof recordUsage>[0]) =>
+    ms > 0
+      ? recordUsage(tx, {
+          userId: req.userId,
+          meter: 'voice_seconds',
+          quantity: Math.max(1, Math.ceil(ms / 1000)),
+          sourceId: req.sessionId,
+          at,
+        })
+      : Promise.resolve();
+  if (ms > PRACTICE_VOICE_MAX_MS) {
+    // Over the cap: the provider still transcribed it, so it is metered, but nothing is kept.
+    await deps.data.withUserTx(req.userId, async (tx) => {
+      await failPracticeSession(tx, req.sessionId, 'too_long');
+      await meter(tx);
+    });
+    return 'failed';
+  }
   const metrics = speechMetrics(result.words);
   if (metrics.words === 0) return fail('no_speech');
   if (metrics.words < PRACTICE_TEXT_MIN_WORDS) return fail('too_short');
   const transcript = result.text.trim();
-  const at = deps.now?.() ?? new Date();
   await deps.data.withUserTx(req.userId, async (tx) => {
     await saveTranscript(tx, req.sessionId, {
       transcript,
       metrics,
       sttProvider: deps.stt.provider,
     });
-    if (job.durationMs !== null) {
-      await recordUsage(tx, {
-        userId: req.userId,
-        meter: 'voice_seconds',
-        quantity: Math.max(1, Math.ceil(job.durationMs / 1000)),
-        sourceId: req.sessionId,
-        at,
-      });
-    }
+    await meter(tx);
   });
   return 'saved';
 }
