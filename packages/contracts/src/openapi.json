@@ -3081,6 +3081,20 @@
     "/v1/contacts": {
       "get": {
         "operationId": "contacts.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3145,9 +3159,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }
@@ -3993,6 +4013,20 @@
     "/v1/agents/actions": {
       "get": {
         "operationId": "agents.listActions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4070,9 +4104,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }
@@ -4375,6 +4415,20 @@
     "/v1/needs-you": {
       "get": {
         "operationId": "needsYou.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4470,9 +4524,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }
@@ -4573,6 +4633,20 @@
     "/v1/interviews": {
       "get": {
         "operationId": "interviews.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4668,9 +4742,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }
@@ -6650,6 +6730,20 @@
     "/v1/answers": {
       "get": {
         "operationId": "answers.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6694,9 +6788,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }
@@ -9998,6 +10098,20 @@
       },
       "get": {
         "operationId": "support.grants_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -10063,9 +10177,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 512 },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["items"],
+                  "required": ["items", "nextCursor"],
                   "additionalProperties": false
                 }
               }

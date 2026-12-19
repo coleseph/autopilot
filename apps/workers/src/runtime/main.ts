@@ -4,7 +4,7 @@
  * file owns the boot order (see `startWorker`), the role's scheduled jobs (CO-13) and a clean stop
  * on SIGTERM.
  */
-import { createLogger } from '@autopilot/observability';
+import { createLogger, installCrashHandlers } from '@autopilot/observability';
 import type { ScheduledJobName } from '../workflows/roles.js';
 import { runDrainLoop, startWorker, type StartWorkerOptions } from './start.js';
 
@@ -29,9 +29,33 @@ export async function main(
 ): Promise<void> {
   const worker = await startWorker({ env, build });
   const stop = new AbortController();
-  process.once('SIGTERM', () => {
-    stop.abort();
+  const log = createLogger({
+    service: 'workers',
+    env: env['ENV'] ?? 'dev',
+    version: env['APP_VERSION'] ?? '0.0.0',
   });
+  // T-710: an unhandled rejection or uncaught exception stops the loops, lets the engine finish
+  // what it holds (bounded), and exits non-zero so the task is replaced.
+  installCrashHandlers({
+    report: ({ kind, errorClass, error }) => {
+      log.error('fatal process error', {
+        component: 'process',
+        outcome: 'failed',
+        event: kind,
+        errorCode: errorClass,
+        err: error,
+      });
+    },
+    drain: async () => {
+      stop.abort();
+      await worker.stop();
+    },
+  });
+  const onSignal = () => {
+    stop.abort();
+  };
+  process.once('SIGTERM', onSignal);
+  process.once('SIGINT', onSignal);
   await Promise.all([runDrainLoop(worker, stop.signal), worker.runJobs(stop.signal, onJobError)]);
   await worker.stop();
 }
