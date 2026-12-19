@@ -45,6 +45,7 @@ import {
 } from './inbox';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
+import { billingGet } from './billing';
 import { openapiDoc } from './openapi';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -119,6 +120,7 @@ export const routes = {
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
+  'billing.get': billingGet,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

@@ -44,6 +44,8 @@ export class Edge extends Construct {
       securityGroup: this.securityGroup,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       dropInvalidHeaderFields: true,
+      // ASVS V4.2.1: reject ambiguous HTTP message boundaries (request smuggling), not just log them.
+      desyncMitigationMode: elbv2.DesyncMitigationMode.STRICTEST,
       deletionProtection: config.retainData,
       idleTimeout: Duration.seconds(60),
     });

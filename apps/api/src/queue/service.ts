@@ -19,6 +19,8 @@ const KNOCKOUT_KINDS: readonly string[] = [
 import {
   capAllowance,
   capDecision,
+  type Entitlements,
+  type Limits,
   effectiveThreshold,
   LIMITS_VERSION,
   rankQueue,
@@ -26,6 +28,7 @@ import {
 import {
   applicationForMatch,
   hasApplicationForJob,
+  loadEntitlements,
   loadProfileSettings,
   loadQueueCandidates,
   loadQueueMatch,
@@ -51,12 +54,20 @@ const CAP_MESSAGE = {
 
 type Clock = () => Date;
 
+/** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
+const planLimits = (e: Entitlements): Limits => ({
+  hardDaily: e.dailyCap,
+  hardWeekly: e.weeklyCap,
+});
+
 async function remaining(tx: Tx, userId: string, profileId: string, caps: Window, now: Clock) {
+  const limits = planLimits(await loadEntitlements(tx, userId));
   const usage = await loadReservationUsage(tx, userId, profileId, null, now());
   const left = capAllowance(
     { dailyCap: caps.day, weeklyCap: caps.week },
     usage.profile,
     usage.user,
+    limits,
   );
   return { day: left.day, week: left.week };
 }
@@ -150,7 +161,8 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         now(),
       );
       const usage = await loadReservationUsage(t, userId, match.profileId, match.boardId, now());
-      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage);
+      const limits = planLimits(await loadEntitlements(t, userId));
+      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage, limits);
       if (!decision.ok)
         throw new AppError('rate_limited', CAP_MESSAGE[decision.reason], [
           { path: 'cap', code: `${decision.reason}@limits-v${String(LIMITS_VERSION)}` },

@@ -10,6 +10,7 @@ import {
 } from '@autopilot/core';
 import {
   answers,
+  loadEntitlements,
   profileAnswerOverrides,
   questionIntents,
   userSettings,
@@ -59,17 +60,20 @@ export async function resolvedView(
   profile: typeof profiles.$inferSelect,
   now: Date,
 ): Promise<ResolvedView> {
-  const [intentRows, overrideRows, answerRows, [user], [settings], usage] = await Promise.all([
-    tx.select().from(questionIntents),
-    tx
-      .select()
-      .from(profileAnswerOverrides)
-      .where(eq(profileAnswerOverrides.profileId, profile.id)),
-    tx.select().from(answers).where(eq(answers.userId, userId)),
-    tx.select().from(users).where(eq(users.id, userId)),
-    tx.select().from(userSettings).where(eq(userSettings.userId, userId)),
-    loadCapUsage(tx, userId, profile.id, now),
-  ]);
+  const [intentRows, overrideRows, answerRows, [user], [settings], usage, plan] = await Promise.all(
+    [
+      tx.select().from(questionIntents),
+      tx
+        .select()
+        .from(profileAnswerOverrides)
+        .where(eq(profileAnswerOverrides.profileId, profile.id)),
+      tx.select().from(answers).where(eq(answers.userId, userId)),
+      tx.select().from(users).where(eq(users.id, userId)),
+      tx.select().from(userSettings).where(eq(userSettings.userId, userId)),
+      loadCapUsage(tx, userId, profile.id, now),
+      loadEntitlements(tx, userId),
+    ],
+  );
   const effective = resolveAllSettings(
     {
       autonomy: profile.autonomy as 'manual' | 'one_tap' | 'auto' | null,
@@ -129,6 +133,8 @@ export async function resolvedView(
       { dailyCap: effective.dailyCap, weeklyCap: effective.weeklyCap },
       usage.profile,
       usage.user,
+      // Plan limits (T-508) can only lower the hard ceilings.
+      { hardDaily: plan.dailyCap, hardWeekly: plan.weeklyCap },
     ),
     intents,
     ignoredOverrides: ignored,
