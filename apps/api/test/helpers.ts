@@ -20,6 +20,7 @@ import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { OutreachService } from '../src/outreach/types';
 import type { PracticeService } from '../src/practice/types';
+import type { AgentsApiService } from '../src/agents/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -209,6 +210,15 @@ export const fakePractice: PracticeService = {
   get: () => Promise.resolve(PRACTICE_VIEW),
   delete: () => Promise.resolve(),
   queue: () => Promise.resolve([]),
+};
+
+/** Static agents service for route-level tests; the real one is exercised in actions.int.test.ts. */
+export const fakeAgents: AgentsApiService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  approve: () => Promise.resolve(),
+  reject: () => Promise.resolve(),
+  execute: () => Promise.resolve({ channel: 'copy', text: 'Thanks for your time.' }),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
@@ -453,6 +463,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     billing: fakeBilling,
     outreach: fakeOutreach,
     practice: fakePractice,
+    agents: fakeAgents,
     logger: {
       error: (o) => void errors.push(o),
       warn: (o) => void warnings.push(o),
