@@ -3,8 +3,13 @@
   "compilerOptions": {
     "composite": true,
     "outDir": "dist",
-    "rootDir": "src",
-    "lib": ["ES2023", "DOM"]
+    "rootDir": ".",
+    "jsx": "preserve",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "allowJs": false,
+    "noEmit": true,
+    "plugins": [{ "name": "next" }]
   },
-  "include": ["src"]
+  "include": ["next-env.d.ts", "next.config.ts", "src", "e2e", ".next/types/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
 }

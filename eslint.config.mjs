@@ -41,6 +41,8 @@ export default defineConfig(
       '**/*.cjs',
       'packages/observability/src/classification.generated.ts',
       '**/cdk.out/**',
+      '**/.next/**',
+      'apps/web/next-env.d.ts',
     ],
   },
   js.configs.recommended,

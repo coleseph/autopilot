@@ -7,10 +7,24 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@autopilot/core": "workspace:*"
+    "@autopilot/core": "workspace:*",
+    "@autopilot/observability": "workspace:*",
+    "@autopilot/ui": "workspace:*",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright": "1.63.0"
   }
 }
