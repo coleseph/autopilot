@@ -94,7 +94,7 @@ export const SYSTEM_SCOPES = {
   /**
    * Audio sweeper and voice health checks (T-602 sections 3 and 4): finds practice audio files older than 23 h 30 min across
    * users and clears the session link, then deletes the file row, through the
-   * app_audio_sweep_due() and app_audio_sweep_done() SECURITY DEFINER functions (migration 0042);
+   * app_audio_sweep_due() and app_audio_sweep_done() SECURITY DEFINER functions (migration 0043);
    * no cross-user policy for the worker.
    */
   audio_sweep: {
