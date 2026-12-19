@@ -1,0 +1,50 @@
+# API process: build, run and configure (T-701)
+
+The API runs as one Node process: `node apps/api/dist/main.js`. Build it with
+`pnpm build:apps` (`BUILD_TARGET=prod` for the production image; the target is
+one of the three signals the submit guard needs before anything counts as prod).
+In a checkout you can also run `pnpm exec tsx apps/api/src/main.ts`.
+
+The process reads only environment variables, validated once by
+`apps/api/src/config.ts` (`loadBootConfig`). A missing or malformed variable stops
+the boot with exit code 78 and one line per variable naming it and the problem,
+never its value.
+
+## Variables
+
+Always required: `DATABASE_URL`, `API_ORIGIN` (the public API origin; the `iss` of
+extension tokens), and five distinct 32+ character secrets `AUTH_GRANT_KEY`,
+`AUTH_CSRF_KEY`, `AUTH_CONTEXT_KEY`, `AUTH_REFRESH_PEPPER`, `AUTH_COUNTER_KEY`.
+
+With defaults: `ENV` (dev), `HOST` (127.0.0.1), `PORT` (8080), `TRUST_PROXY_HOPS`
+(0; 1 behind the ALB), `WEB_ORIGIN`, `EXTENSION_ORIGIN`, `LOG_LEVEL` (info),
+`SERVICE_VERSION`, `DB_POOL_MAX` (10), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`.
+
+Required in staging and prod (dev and test fall back to in-process stand-ins):
+
+| Variable                                                        | Dev/test fallback when unset                   |
+| --------------------------------------------------------------- | ---------------------------------------------- |
+| `AUTOPILOT_ENV` (must equal `ENV`)                              | treated as `ENV`                               |
+| `AWS_REGION`, `KMS_DATA_KEY_ID`                                 | local KMS emulator (keys lost on restart)      |
+| `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`  | `AUTH_PROVIDER=fake`                           |
+| `AUTH_SIGNING_KEY_PEM` (PKCS#8 P-256)                           | ephemeral key; extension tokens die on restart |
+| `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `FILES_ENDPOINT` | in-memory object store                         |
+| `CLAMD_HOST`, `CLAMD_PORT`                                      | EICAR-only scanner                             |
+| `CONTACT_KEYS` (`1:<base64 32 bytes>,2:...`)                    | ephemeral contact key                          |
+
+Optional everywhere, all-or-nothing groups (a partly set group fails naming the rest):
+
+- Gmail: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`,
+  `GMAIL_PUSH_AUDIENCE`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_SUBSCRIPTION`, plus
+  `KMS_CREDENTIALS_KEY_ID` on AWS KMS. Unset: Gmail status reads "not connected" and
+  connecting answers 503.
+- Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_WEBHOOK_SECRETS`
+  (comma-separated, current first). Unset: checkout and portal answer 503.
+
+## Known limits (tracked)
+
+- Auth KV and rate limits are per process until T-709; staging and prod log a warning at boot.
+- Feature flags come from built-in defaults (gated features off) until the feature_flags reader
+  lands; agent kill switches cannot be flipped at runtime yet.
+- Extension tokens are signed with a PEM key from Secrets Manager, not a KMS asymmetric key.
+- New accounts get their data key at sign-up (`provision` right after the users row).

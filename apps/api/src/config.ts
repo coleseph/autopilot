@@ -1,5 +1,7 @@
+import { ConfigError } from '@autopilot/config';
 import { z } from 'zod';
 
+/** What the HTTP layer reads (buildApp). Every field has a default, so route tests parse `{ ENV }` alone. */
 export const ConfigSchema = z.object({
   ENV: z.enum(['dev', 'test', 'staging', 'prod']).default('dev'),
   HOST: z.string().default('127.0.0.1'),
@@ -14,7 +16,232 @@ export const ConfigSchema = z.object({
 });
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** Read the environment once at startup; throws on invalid config (fail fast). */
+/** Read the HTTP settings only; throws on invalid input. The process entry uses `loadBootConfig`. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   return ConfigSchema.parse(env);
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Boot configuration (T-701): every variable the API process reads, validated once at startup.
+ *
+ * Rules:
+ * - A secret is never printed. Errors name the variable and the kind of problem only.
+ * - Optional integrations (storage, clamd, Gmail, Stripe) are all-or-nothing groups: set every
+ *   variable of a group or none. A partly set group fails naming the missing variables, so a typo
+ *   cannot silently disable an integration.
+ * - Staging and prod must run on real infrastructure: KMS, S3, clamd, WorkOS, a persistent token
+ *   signing key and the contact key. Dev and test fall back to in-process stand-ins, each refused
+ *   outside dev/test by the code that builds it.
+ * ---------------------------------------------------------------------------------------------- */
+
+const secret = (min: number) => z.string().min(min);
+const optional = <T extends z.ZodType>(s: T) => s.optional();
+
+/** `1:<base64>,2:<base64>`: every retained contact key version (T-604 rotation). */
+const ContactKeys = z
+  .string()
+  .regex(/^\d{1,4}:[A-Za-z0-9+/]{43}=?(,\d{1,4}:[A-Za-z0-9+/]{43}=?)*$/)
+  .transform((raw) =>
+    raw.split(',').map((part) => {
+      const [v, k] = part.split(':') as [string, string];
+      return { version: Number(v), key: new Uint8Array(Buffer.from(k, 'base64')) };
+    }),
+  );
+
+/** Comma-separated webhook signing secrets, current first (two during a rotation). */
+const WebhookSecrets = z
+  .string()
+  .regex(/^whsec_[A-Za-z0-9]{16,}(,whsec_[A-Za-z0-9]{16,})?$/)
+  .transform((raw) => raw.split(','));
+
+export const BootSchema = ConfigSchema.extend({
+  /** Must equal AUTOPILOT_ENV (the deployment signal the submit guard reads); checked below. */
+  AUTOPILOT_ENV: z.enum(['dev', 'test', 'staging', 'prod']).optional(),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  SERVICE_VERSION: z.string().max(64).default('dev'),
+
+  DATABASE_URL: z.url(),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+  /** Public origin of this API; the `iss` of extension tokens. */
+  API_ORIGIN: z.url(),
+
+  AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
+  WORKOS_API_KEY: optional(secret(16)),
+  WORKOS_CLIENT_ID: optional(z.string().min(8)),
+  WORKOS_COOKIE_PASSWORD: optional(secret(32)),
+  AUTH_GRANT_KEY: secret(32),
+  AUTH_CSRF_KEY: secret(32),
+  AUTH_CONTEXT_KEY: secret(32),
+  AUTH_REFRESH_PEPPER: secret(32),
+  AUTH_COUNTER_KEY: secret(32),
+  /** PKCS#8 PEM of the ES256 key that signs extension tokens. Dev without it: ephemeral key. */
+  AUTH_SIGNING_KEY_PEM: optional(z.string().includes('PRIVATE KEY')),
+  AUTH_SIGNING_KID: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,64}$/)
+    .default('api-1'),
+
+  AWS_REGION: optional(z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/)),
+  /** `alias/autopilot/<env>/data`: wraps per-user DEKs. Unset (dev/test only): local KMS. */
+  KMS_DATA_KEY_ID: optional(z.string().min(1)),
+
+  // Storage group.
+  S3_QUARANTINE_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
+  S3_DOCUMENTS_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
+  /** The separate files hostname downloads are signed for (TM-FIL-03). */
+  FILES_ENDPOINT: optional(z.url()),
+
+  // Malware scanner group.
+  CLAMD_HOST: optional(z.string().min(1)),
+  CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
+
+  // Gmail group (T-504).
+  GOOGLE_OAUTH_CLIENT_ID: optional(z.string().min(8)),
+  GOOGLE_OAUTH_CLIENT_SECRET: optional(secret(16)),
+  GMAIL_REDIRECT_URI: optional(z.url()),
+  GMAIL_PUSH_AUDIENCE: optional(z.url()),
+  GMAIL_PUSH_SERVICE_ACCOUNT: optional(z.email()),
+  GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
+  /** Dedicated credentials key (TM-INB-01). Unset with local KMS: a local key. */
+  KMS_CREDENTIALS_KEY_ID: optional(z.string().min(1)),
+
+  // Stripe group (T-508).
+  STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
+  STRIPE_WEBHOOK_SECRETS: optional(WebhookSecrets),
+
+  /** Platform contact keys K_contact (T-604). Dev/test without it: an ephemeral key. */
+  CONTACT_KEYS: optional(ContactKeys),
+});
+export type BootConfig = Readonly<z.output<typeof BootSchema>>;
+
+type Key = keyof z.input<typeof BootSchema>;
+
+/** All-or-nothing integration groups. */
+export const GROUPS = {
+  workos: ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID', 'WORKOS_COOKIE_PASSWORD'],
+  storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET', 'FILES_ENDPOINT'],
+  clamd: ['CLAMD_HOST', 'CLAMD_PORT'],
+  gmail: [
+    'GOOGLE_OAUTH_CLIENT_ID',
+    'GOOGLE_OAUTH_CLIENT_SECRET',
+    'GMAIL_REDIRECT_URI',
+    'GMAIL_PUSH_AUDIENCE',
+    'GMAIL_PUSH_SERVICE_ACCOUNT',
+    'GMAIL_PUSH_SUBSCRIPTION',
+  ],
+  stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRETS'],
+} as const satisfies Record<string, readonly Key[]>;
+export type Group = keyof typeof GROUPS;
+
+/** Variables staging and prod cannot run without (beyond the always-required ones). */
+export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
+  'AWS_REGION',
+  'KMS_DATA_KEY_ID',
+  ...GROUPS.workos,
+  ...GROUPS.storage,
+  ...GROUPS.clamd,
+  'AUTH_SIGNING_KEY_PEM',
+  'CONTACT_KEYS',
+];
+
+export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';
+
+export function groupEnabled(cfg: BootConfig, group: Group): boolean {
+  return GROUPS[group].every((k) => cfg[k as keyof BootConfig] !== undefined);
+}
+
+function crossChecks(raw: Record<string, string | undefined>, cfg: BootConfig) {
+  const issues: { path: string; message: string }[] = [];
+  const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
+  for (const [name, keys] of Object.entries(GROUPS)) {
+    const set = keys.filter(has);
+    if (set.length > 0 && set.length < keys.length)
+      for (const k of keys.filter((x) => !has(x)))
+        issues.push({ path: k, message: `is required when any ${name} variable is set` });
+  }
+  if (cfg.AUTOPILOT_ENV !== undefined && cfg.AUTOPILOT_ENV !== cfg.ENV)
+    issues.push({ path: 'AUTOPILOT_ENV', message: 'must equal ENV' });
+  if (!isLocal(cfg.ENV)) {
+    if (cfg.AUTOPILOT_ENV === undefined)
+      issues.push({ path: 'AUTOPILOT_ENV', message: 'is required outside dev and test' });
+    for (const k of REQUIRED_OUTSIDE_DEV)
+      if (!has(k)) issues.push({ path: k, message: 'is required outside dev and test' });
+    if (cfg.AUTH_PROVIDER !== 'workos')
+      issues.push({ path: 'AUTH_PROVIDER', message: 'must be workos outside dev and test' });
+  } else if (cfg.AUTH_PROVIDER === 'workos') {
+    for (const k of GROUPS.workos)
+      if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
+  }
+  const usesAws =
+    has('KMS_DATA_KEY_ID') || GROUPS.storage.some(has) || has('KMS_CREDENTIALS_KEY_ID');
+  if (usesAws && !has('AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
+  if (groupEnabled(cfg, 'gmail') && has('KMS_DATA_KEY_ID') && !has('KMS_CREDENTIALS_KEY_ID'))
+    issues.push({ path: 'KMS_CREDENTIALS_KEY_ID', message: 'is required with Gmail on AWS KMS' });
+  if (cfg.STRIPE_SECRET_KEY !== undefined) {
+    const live = cfg.STRIPE_SECRET_KEY.includes('_live_');
+    if (live !== (cfg.ENV === 'prod'))
+      issues.push({
+        path: 'STRIPE_SECRET_KEY',
+        message: 'live keys only in prod, test keys elsewhere',
+      });
+  }
+  const secrets = [
+    'AUTH_GRANT_KEY',
+    'AUTH_CSRF_KEY',
+    'AUTH_CONTEXT_KEY',
+    'AUTH_REFRESH_PEPPER',
+    'AUTH_COUNTER_KEY',
+  ] as const;
+  const seen = new Map<string, string>();
+  for (const k of secrets) {
+    const other = seen.get(cfg[k]);
+    if (other !== undefined) issues.push({ path: k, message: `must differ from ${other}` });
+    seen.set(cfg[k], k);
+  }
+  return issues;
+}
+
+/** Message for a schema issue that never echoes the input (zod messages can quote it). */
+function describe(issue: z.core.$ZodIssue, raw: Record<string, string | undefined>): string {
+  const key = String(issue.path[0] ?? '');
+  if (raw[key] === undefined || raw[key] === '') return 'is required';
+  return 'is malformed';
+}
+
+/**
+ * Validates the whole environment. Throws ConfigError whose issues name variables only; the
+ * caller prints them and exits non-zero (AC 3). Empty strings count as unset.
+ */
+export function loadBootConfig(env: Record<string, string | undefined> = process.env): BootConfig {
+  const raw: Record<string, string | undefined> = {};
+  for (const key of Object.keys(BootSchema.shape)) {
+    const v = env[key];
+    raw[key] = v === '' ? undefined : v;
+  }
+  const parsed = BootSchema.safeParse(raw);
+  if (!parsed.success) {
+    const seen = new Set<string>();
+    const issues = parsed.error.issues
+      .map((i) => ({ path: i.path.map(String).join('.') || '(root)', message: describe(i, raw) }))
+      .filter((i) => !seen.has(i.path) && seen.add(i.path));
+    throw new ConfigError(issues);
+  }
+  const cfg = Object.freeze(parsed.data);
+  const issues = crossChecks(raw, cfg);
+  if (issues.length > 0) throw new ConfigError(issues);
+  return cfg;
+}
+
+/** The HTTP subset buildApp needs. */
+export function httpConfig(cfg: BootConfig): Config {
+  return ConfigSchema.parse({
+    ENV: cfg.ENV,
+    HOST: cfg.HOST,
+    PORT: String(cfg.PORT),
+    TRUST_PROXY_HOPS: String(cfg.TRUST_PROXY_HOPS),
+    WEB_ORIGIN: cfg.WEB_ORIGIN,
+    EXTENSION_ORIGIN: cfg.EXTENSION_ORIGIN,
+  });
 }

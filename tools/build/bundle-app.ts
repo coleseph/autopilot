@@ -1,0 +1,96 @@
+/**
+ * Bundles a server app into one ESM file, `apps/<app>/dist/main.js` (T-701 AC 1), so the image
+ * runs `node dist/main.js` with no TypeScript loader and no workspace resolution.
+ *
+ * - Workspace packages export TypeScript source; esbuild compiles and inlines them, and all
+ *   third-party code is inlined too (pnpm keeps transitive deps out of the app's node_modules).
+ * - Data files a package loads relative to its own source (`new URL('../x/', import.meta.url)`)
+ *   are listed in ASSETS: copied to dist/assets/x and the URL is rewritten to match.
+ * - `__AUTOPILOT_BUILD_TARGET__` is baked in from BUILD_TARGET (default dev). It is one of the
+ *   three signals the submit guard needs before anything counts as prod (T-008).
+ *
+ * Usage: tsx tools/build/bundle-app.ts <api> [--target dev|staging|prod]
+ */
+import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build, type Plugin } from 'esbuild';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+/** Per app: entry and the package data directories it loads at runtime. */
+export const APPS = {
+  api: {
+    entry: 'apps/api/src/main.ts',
+    assets: [
+      { pkg: 'packages/intents', dir: 'interview-packs' },
+      { pkg: 'packages/intents', dir: 'packs' },
+      { pkg: 'packages/llm-gateway', dir: 'prompts' },
+    ],
+  },
+} as const;
+export type AppName = keyof typeof APPS;
+
+const TARGETS = ['dev', 'staging', 'prod'] as const;
+
+function assetPlugin(assets: readonly { pkg: string; dir: string }[]): Plugin {
+  return {
+    name: 'autopilot-assets',
+    setup(b) {
+      b.onLoad({ filter: /\/packages\/[^/]+\/src\/[^/]+\.ts$/ }, (args) => {
+        const mine = assets.filter((a) => args.path.includes(`/${a.pkg}/src/`));
+        if (mine.length === 0) return undefined;
+        let source = readFileSync(args.path, 'utf8');
+        let changed = false;
+        for (const a of mine) {
+          const from = `new URL('../${a.dir}/', import.meta.url)`;
+          if (!source.includes(from)) continue;
+          source = source.replaceAll(from, `new URL('./assets/${a.dir}/', import.meta.url)`);
+          changed = true;
+        }
+        return changed ? { contents: source, loader: 'ts' } : undefined;
+      });
+    },
+  };
+}
+
+export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]): Promise<string> {
+  const spec = APPS[app];
+  const out = `${ROOT}apps/${app}/dist`;
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(`${out}/assets`, { recursive: true });
+  for (const a of spec.assets)
+    cpSync(`${ROOT}${a.pkg}/${a.dir}`, `${out}/assets/${a.dir}`, { recursive: true });
+  await build({
+    absWorkingDir: ROOT,
+    entryPoints: [spec.entry],
+    outfile: `${out}/main.js`,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    sourcemap: 'linked',
+    legalComments: 'linked',
+    // pg's optional native binding is never installed.
+    external: ['pg-native'],
+    define: { __AUTOPILOT_BUILD_TARGET__: JSON.stringify(target) },
+    // CommonJS dependencies inside an ESM bundle still call require().
+    banner: {
+      js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
+    },
+    plugins: [assetPlugin(spec.assets)],
+    logLevel: 'warning',
+  });
+  return `${out}/main.js`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const app = process.argv[2];
+  const flag = process.argv.indexOf('--target');
+  const target = flag > 0 ? process.argv[flag + 1] : (process.env['BUILD_TARGET'] ?? 'dev');
+  if (!(app !== undefined && app in APPS))
+    throw new Error(`unknown app; one of ${Object.keys(APPS).join(', ')}`);
+  if (!TARGETS.includes(target as (typeof TARGETS)[number]))
+    throw new Error(`unknown target; one of ${TARGETS.join(', ')}`);
+  const file = await bundleApp(app as AppName, target as (typeof TARGETS)[number]);
+  process.stdout.write(`${file}\n`);
+}

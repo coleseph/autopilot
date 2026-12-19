@@ -1,6 +1,6 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
 export * from './auth-repo.js';
-export { createDataAccess, type DataAccess } from './access.js';
+export { createDataAccess, type DataAccess, type DataAccessHandle } from './access.js';
 export {
   approvalCounts,
   endAgentRun,

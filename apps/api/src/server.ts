@@ -1,17 +1,42 @@
+import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app';
-import { loadConfig } from './config';
 import type { AppDeps } from './deps';
 
-const DRAIN_MS = 25_000;
+export const DRAIN_MS = 25_000;
 
-/** Process entry. Real principal resolver and database arrive with T-103 and T-102. */
-export async function start(deps: Omit<AppDeps, 'config'>): Promise<void> {
-  const config = loadConfig();
-  const app = await buildApp({ ...deps, config });
-  const shutdown = () => {
-    app.autopilot.draining = true; // readyz returns 503 so the load balancer stops sending traffic
-    setTimeout(() => void app.close().then(() => process.exit(0)), DRAIN_MS).unref();
+export interface Started {
+  readonly app: FastifyInstance;
+  /** Drain (readyz 503), close the server, then release resources. Idempotent. */
+  stop(drainMs?: number): Promise<void>;
+}
+
+/**
+ * Builds the app from composed dependencies and listens on HOST:PORT. On SIGTERM readyz turns 503
+ * so the load balancer stops sending traffic, and the server closes after DRAIN_MS.
+ */
+export async function start(
+  deps: AppDeps,
+  opts: { onClose?: () => Promise<void>; drainMs?: number } = {},
+): Promise<Started> {
+  const app = await buildApp(deps);
+  let stopping: Promise<void> | undefined;
+  const stop = (drainMs = opts.drainMs ?? DRAIN_MS) => {
+    stopping ??= (async () => {
+      app.autopilot.draining = true;
+      await new Promise((r) => setTimeout(r, drainMs));
+      await app.close();
+      await opts.onClose?.();
+    })();
+    return stopping;
   };
-  process.once('SIGTERM', shutdown);
-  await app.listen({ host: config.HOST, port: config.PORT });
+  const onSigterm = () => {
+    void stop().then(() => process.exit(0));
+  };
+  process.once('SIGTERM', onSigterm);
+  app.addHook('onClose', (_i, done) => {
+    process.off('SIGTERM', onSigterm);
+    done();
+  });
+  await app.listen({ host: deps.config.HOST, port: deps.config.PORT });
+  return { app, stop };
 }

@@ -26,6 +26,9 @@ importers:
       dependency-cruiser:
         specifier: ^18.9.1
         version: 18.9.1
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^10.17.0
         version: 10.17.0
@@ -95,6 +98,9 @@ importers:
       '@autopilot/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -110,9 +116,15 @@ importers:
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
+      '@autopilot/intents':
+        specifier: workspace:*
+        version: link:../../packages/intents
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@aws-sdk/client-kms':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@aws-sdk/client-s3':
         specifier: ^3.1194.0
         version: 3.1194.0
