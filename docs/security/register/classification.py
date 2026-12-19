@@ -341,11 +341,14 @@ table("outbound_drafts", "Coach/agents", "user", "T-607", "1 year", U(
     ("subject", "S1", "F"), ("body", "S1", "F"), ("fact_ids", "S1")))
 table("contacts", "Coach/agents", "user", "T-604", "1 year after last use; deleted with the user", U(
     ("company_id", "S0"), ("name", "S2", "N", "third-party personal data"), ("role_title", "S1", "F"),
-    ("email", "S2", "N"), ("source_url", "S0"), ("source", "S1", "", "user | company_page | github_org"),
-    ("suppressed", "S1", "", "opt-out honoured for every user")),
+    ("email", "S2", "N", "null when the person has no published address"), ("email_hash", "S2", "H"),
+    ("job_id", "S0"), ("role_bucket", "S1"), ("last_used_at", "S1"),
+    ("source_url", "S0"), ("source", "S1", "", "user | company_page (GitHub is not a source)"),
+    ("suppressed", "S1", "", "this user's own mark; the global list is read through app_contact_is_suppressed")),
     note="Data about people who are not users: minimised, never shared across users, no bulk export (AB-14).")
 table("contact_suppressions", "Coach/agents", "system", "T-604", "kept indefinitely (opt-out proof)", G(
-    ("email_hash", "S2", "H", "anyone who opted out is never drafted to again, by any user")))
+    ("email_hash", "S2", "H", "anyone who opted out is never drafted to again, by any user"),
+    ("source", "S0", "", "recipient_link | recipient_reply | user_marked | admin"), ("key_version", "S0")))
 table("portfolio_sites", "Coach/agents", "user", "T-605", KEEP, U(
     ("hostname", "S1", "F"), ("theme", "S1"), ("published_at", "S1"), ("public_fact_ids", "S1"),
     ("export_target", "S1")))
