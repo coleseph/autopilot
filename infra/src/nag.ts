@@ -121,6 +121,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'AttemptApi/Nlb',
+    ids: () => ['AwsSolutions::AwsSolutions-ELB2'],
+    reason:
+      'NLB access logs exist only for TLS listeners; this NLB passes TCP through to the internal ALB, which ' +
+      'logs every request (access logs on AttemptApi/Alb) after terminating TLS.',
+  },
+  {
     path: 'AutoRunner/Task',
     ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
     reason:

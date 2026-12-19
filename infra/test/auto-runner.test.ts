@@ -5,9 +5,9 @@
  * start, stop and hand off but not read the hand-off back.
  */
 import { describe, expect, it } from 'vitest';
-import { asArray, build, resources, TEST_CONTEXT, type CfnResource } from './helpers.js';
+import { asArray, build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
 
-const built = build({ ...TEST_CONTEXT, devAutoRunnerApiUrl: 'https://api.internal.example' });
+const built = build(RUNNER_CONTEXT);
 const all = resources(built.stacks.dev.platform);
 
 type Statement = {
@@ -167,7 +167,7 @@ describe('auto runner hand-off bucket policy', () => {
 describe('auto runner is opt-in', () => {
   it('refuses to build for prod until egress is isolated (part 3b)', () => {
     expect(() =>
-      build({ ...TEST_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
+      build({ ...RUNNER_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
     ).toThrow(/egress is isolated/u);
   });
 
