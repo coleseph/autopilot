@@ -485,6 +485,8 @@ CARRYOVERS = [
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
                 "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job, its IAM, the AWS ports and the page and heartbeat alarms. "
-                "Left: the privacy worker task definition and build that wire them, bastion/SSM and the SCP."},
+                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
+                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
+                "organization, and the privacy worker task definition and build that wire the review (the same "
+                "worker services/task definitions gap as CO-10)."},
 ]

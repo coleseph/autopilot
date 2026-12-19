@@ -130,6 +130,25 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'Bastion/InstanceRole',
+    ids: () => [res('*')], // SSM agent channel (ssm/ssmmessages/ec2messages): no resource types
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Breakglass/AccessRole',
+    ids: (c) => [res(`arn:aws:ssm:${c.region}:${c.account}:session/*`)],
+    reason:
+      'Terminate or resume a Session Manager session: the resource is any session, and the ' +
+      "ssm:resourceTag/aws:ssmmessages:session-id condition limits it to the caller's own (T-512 CO-15).",
+  },
+  {
+    path: 'Bastion/Instance',
+    ids: () => ['AwsSolutions::AwsSolutions-EC29'],
+    reason:
+      'Dev bastion is stateless and replaced by a deploy; prod sets termination protection (retainData).',
+    only: 'dev',
+  },
+  {
     path: 'GithubDeployRole',
     ids: (c) => [
       res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),

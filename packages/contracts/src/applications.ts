@@ -157,6 +157,19 @@ export const OUTBOX_PAYLOADS = {
   'workflow.prepare_answers': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-604 part 9b: run an agent the user started (TM-INB-04: only from the user's own request,
+   * checked at the API with the web session). `requestedAtMs` lets the worker refuse a stale run.
+   * The session id stays out: payloads carry ids and enums only.
+   */
+  'workflow.agent_run': z
+    .object({
+      userId: UUID,
+      agentType: z.enum(['outreach']),
+      requestedAtMs: z.int().min(0),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   'workflow.ghost_timer': z
     .object({
       applicationId: UUID,

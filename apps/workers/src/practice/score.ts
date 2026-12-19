@@ -1,5 +1,5 @@
 /**
- * Practice scoring (T-602 design sections 3, 5 and 6, text mode). Loads the session inside the
+ * Practice scoring (T-602 design sections 3, 5 and 6; typed answers, and spoken ones once transcribed). Loads the session inside the
  * user's transaction, then, outside any transaction, asks the model for one categorical judgement
  * unless this user already has one for the same answer (the score cache is the user's own
  * sessions, never shared). The rubric in packages/core turns verified quotes into scores; the
@@ -33,6 +33,16 @@ import {
 } from '@autopilot/llm-gateway';
 import { withSpan } from '@autopilot/observability';
 import { createHash } from 'node:crypto';
+import * as z from 'zod/v4';
+
+/** The numbers the transcribe step keeps (packages/core SpeechMetrics). */
+const SpeechMetricsSchema = z.object({
+  speakingMs: z.number().nonnegative(),
+  words: z.number().int().nonnegative(),
+  wpm: z.number().nonnegative(),
+  fillers: z.record(z.string(), z.number().int().nonnegative()),
+  fillerTotal: z.number().int().nonnegative(),
+});
 
 export interface PracticeDeps {
   readonly data: DataAccess;
@@ -119,12 +129,18 @@ async function run(
     ? cached.data
     : await judge(deps, req.userId, session.questionText, transcript);
 
-  const score = scorePractice({ mode: 'text', transcript, judgement });
+  const voiceMetrics =
+    session.mode === 'voice' ? SpeechMetricsSchema.safeParse(session.metrics) : null;
+  const score = scorePractice(
+    voiceMetrics?.success
+      ? { mode: 'voice', transcript, metrics: voiceMetrics.data, judgement }
+      : { mode: 'text', transcript, judgement },
+  );
   const tips = tipsFor(score);
   await deps.data.withUserTx(req.userId, async (tx) => {
     await completePracticeSession(tx, req.sessionId, {
       transcript,
-      metrics: { words: score.metrics?.words ?? transcript.split(/\s+/).length },
+      metrics: score.metrics ?? { words: transcript.split(/\s+/).length },
       judgement,
       rubricScores: score,
       feedback: JSON.stringify({ tips, worked: score.verified }),

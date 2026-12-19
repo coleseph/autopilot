@@ -111,9 +111,40 @@ Retention: a request nobody issued expires seven days after it was made. Issuing
 
 Still to do at deploy time:
 
-- A network path to the database for the session (a bastion reached with SSM Session Manager). The role has no SSM permission yet, so no access can be used until that exists.
-- An organization SCP that denies `rds-db:connect` to every principal except the app task roles and `autopilot-breakglass-*`:
-  `{"Effect":"Deny","Action":"rds-db:connect","Resource":"*","Condition":{"ArnNotLike":{"aws:PrincipalArn":["arn:aws:iam::*:role/autopilot-breakglass-*","arn:aws:iam::*:role/Autopilot-*-platform-Compute*TaskRole*"]}}}`. Check the task-role pattern against the deployed names before applying.
-- Finish the break-glass review wiring. Built: the review function; the hourly `privacy.breakglass_review` job in the privacy service (`WorkerWiring.breakglassReview`); the AWS ports and `createReviewWiring` (apps/workers/src/breakglass/aws.ts); the privacy task role's grants (invoke the review function; read the RDS pgaudit log group only); and two alarms. `BreakglassReviewPage` fires on a `breakglass.review.page` log line (a finished session that could not be reviewed within 24 hours, or findings that need incident response). `BreakglassReviewHeartbeat` fires when no `breakglass.review.run` line appears for three hours. Left: the privacy worker's `build` must call `createReviewWiring` with real `LambdaClient` and `CloudWatchLogsClient` instances, and its task definition must set `BREAKGLASS_REVIEW_FUNCTION` (the `Breakglass/Reviewer` function name) and `BREAKGLASS_DB_LOG_GROUP` (`/aws/rds/instance/<id>/postgresql`). Missing either stops the service at boot. Bastion/SSM and the SCP are with O1.
+- Apply the organization SCP once from the management account (see "Organization SCP" below).
+- Finish the break-glass review wiring. Built: the review function; the hourly `privacy.breakglass_review` job in the privacy service (`WorkerWiring.breakglassReview`); the AWS ports and `createReviewWiring` (apps/workers/src/breakglass/aws.ts); the privacy task role's grants (invoke the review function; read the RDS pgaudit log group only); and two alarms. `BreakglassReviewPage` fires on a `breakglass.review.page` log line (a finished session that could not be reviewed within 24 hours, or findings that need incident response). `BreakglassReviewHeartbeat` fires when no `breakglass.review.run` line appears for three hours. Left: the privacy worker's `build` must call `createReviewWiring` with real `LambdaClient` and `CloudWatchLogsClient` instances, and its task definition must set `BREAKGLASS_REVIEW_FUNCTION` (the `Breakglass/Reviewer` function name) and `BREAKGLASS_DB_LOG_GROUP` (`/aws/rds/instance/<id>/postgresql`). Missing either stops the service at boot.
 - Wire `createLambdaBroker` (apps/admin/src/breakglass-lambda.ts) into the admin server with a `lambda:Invoke` call and the function name.
 - Writes are deliberately not available yet; a write request path needs its own design pass.
+
+### Break-glass network path (T-512 CO-15)
+
+`infra/src/constructs/bastion.ts` adds a `t4g.nano` instance (Amazon Linux 2023, ARM) in an `app` subnet: no inbound rule, egress only HTTPS to the VPC (the SSM, SSM Messages and EC2 Messages interface endpoints) and Postgres to the database security group, IMDSv2 only, encrypted root volume. Its role holds only the SSM agent's channel, so the instance itself can reach nothing and sign in as no one. The stack output `BastionInstanceId` names it.
+
+The break-glass role may start only the `AWS-StartPortForwardingSessionToRemoteHost` document against that instance (no shell, no SSH document), and may terminate or resume only its own sessions. A session, after the broker has issued credentials:
+
+```sh
+# with the break-glass session credentials in the environment
+aws ssm start-session --target <BastionInstanceId> \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters host=<DatabaseEndpoint>,portNumber=5432,localPortNumber=15432
+# in another shell, same credentials
+PGPASSWORD="$(aws rds generate-db-auth-token --hostname <DatabaseEndpoint> --port 5432 --username autopilot_breakglass_login)" \
+  psql "host=127.0.0.1 port=15432 dbname=autopilot user=autopilot_breakglass_login sslmode=verify-full sslrootcert=global-bundle.pem"
+```
+
+`sslmode=verify-full` fails on `127.0.0.1` against the RDS certificate; map the endpoint name to 127.0.0.1 in `/etc/hosts` for the session, or use `sslmode=require`. Port-forward traffic is not in Session Manager logs; pgaudit on the login is the record (the review job reads it).
+
+### Organization SCP
+
+The SCP is `infra/org/database-access.scp.json`, generated from `infra/src/org-guardrails.ts` (a test keeps them equal; edit the TypeScript, then regenerate and run prettier on it, with `npx tsx -e "import('./src/org-guardrails.ts').then(m => process.stdout.write(m.databaseAccessScpJson()))" > org/database-access.scp.json` from `infra/`). It denies `rds-db:connect` to every principal except `autopilot-*-task` (the Compute task roles, whose names are now fixed as `autopilot-<env>-<service>-task`) and `autopilot-breakglass-*`, denies creating, re-trusting or re-permissioning a role with one of those names to everyone but the deploy pipeline (`cdk-hnb659fds-cfn-exec-role-*` and `autopilot-*-github-deploy`; a custom CDK bootstrap qualifier must be added there), and denies the RDS Data API and Query Editor v2 (`rds-data:*`, `sqlworkbench:*`, `dbqms:*`) to everyone. A policy test fails if any role in the stacks can mint a database token without matching an exemption.
+
+Apply it from the organization's management account, attached to the OU (or account) that holds the Autopilot accounts:
+
+```sh
+aws organizations create-policy --type SERVICE_CONTROL_POLICY --name autopilot-database-access \
+  --description "T-512: database login only for app task roles and break-glass" \
+  --content file://infra/org/database-access.scp.json
+aws organizations attach-policy --policy-id <id> --target-id <ou-or-account-id>
+```
+
+SCPs do not apply to the management account itself, so do not run Autopilot there. Until the SCP is attached, an administrator in the account could still grant itself `rds-db:connect`; the CloudTrail key-use and break-glass alarms do not cover that path.

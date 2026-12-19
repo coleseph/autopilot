@@ -5,7 +5,12 @@
  * `voice_unavailable` and typing always works (AC 3). Question text comes only from our packs and
  * templates, never from the request. Nothing here logs a transcript.
  */
-import { AppError, PRACTICE_TEXT_MIN_WORDS, type PracticeSessionView } from '@autopilot/contracts';
+import {
+  AppError,
+  PRACTICE_TEXT_MIN_WORDS,
+  type PracticeSessionView,
+  type VoiceStatus,
+} from '@autopilot/contracts';
 import { tipsFor, wordCount, type PracticeScore } from '@autopilot/core';
 import {
   acceptPracticeAnswer,
@@ -14,6 +19,10 @@ import {
   deletePracticeSession,
   enqueueOutbox,
   findPrepQuestion,
+  hasVoiceConsent,
+  loadEntitlements,
+  recordVoiceConsent,
+  voiceSecondsUsed,
   getPracticeSession,
   listDueSchedule,
   listPrepQuestions,
@@ -36,8 +45,11 @@ export interface CommonQuestion {
 export interface PracticeServiceOptions {
   /** The shared `_common` interview pack (reviewed YAML from packages/intents). */
   readonly common: readonly CommonQuestion[];
-  /** Voice needs the opt-out check, consent and the speech adapter (part 3). Default: off. */
-  readonly voiceEnabled?: () => Promise<boolean>;
+  /**
+   * The `voice_practice` flag for this user, already guarded by the opt-out and sweep checks
+   * (packages/config withFlagGuards). Default: off.
+   */
+  readonly voiceEnabled?: (userId: string) => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -92,15 +104,64 @@ export function createPracticeService(opts: PracticeServiceOptions): PracticeSer
     return row;
   }
 
+  async function voiceLeft(t: Tx, userId: string): Promise<VoiceStatus> {
+    const [ent, used, consented] = await Promise.all([
+      loadEntitlements(t, userId),
+      voiceSecondsUsed(t, now().toISOString().slice(0, 7)),
+      hasVoiceConsent(t),
+    ]);
+    return {
+      available: (await opts.voiceEnabled?.(userId)) ?? false,
+      consented,
+      secondsLeft: Math.max(0, ent.voiceMinutesMonth * 60 - used),
+      maxAnswerSeconds: 180,
+    };
+  }
+
+  /** Voice needs the guarded flag and the user's consent; otherwise it is simply not there. */
+  async function requireVoice(t: Tx, userId: string): Promise<void> {
+    if (!((await opts.voiceEnabled?.(userId)) ?? false))
+      throw new AppError('not_found', 'Voice practice is not available');
+    if (!(await hasVoiceConsent(t)))
+      throw new AppError('forbidden', 'Voice practice needs your consent to record audio');
+  }
+
+  async function finish(
+    t: Tx,
+    userId: string,
+    sessionId: string,
+    accepted: Awaited<ReturnType<typeof acceptPracticeAnswer>>,
+  ): Promise<PracticeSessionView> {
+    if (accepted === 'already_answered')
+      throw new AppError('conflict', 'This session already has an answer');
+    if (accepted !== 'accepted') throw new AppError('not_found', 'Not found');
+    await enqueueOutbox(t, {
+      userId,
+      topic: 'workflow.practice',
+      payload: { sessionId, userId, trace: injectCarrier() },
+      idempotencyKey: `practice:${sessionId}`,
+    });
+    return toView(await load(t, sessionId));
+  }
+
   return {
+    async voiceStatus(tx, userId) {
+      return voiceLeft(db(tx), userId);
+    },
+
+    async setVoiceConsent(tx, userId, granted) {
+      const t = db(tx);
+      await recordVoiceConsent(t, userId, granted);
+      return voiceLeft(t, userId);
+    },
+
     async owns(tx, _userId, sessionId) {
       return (await getPracticeSession(db(tx), sessionId)) !== null;
     },
 
     async create(tx, userId, body) {
       const t = db(tx);
-      if (body.mode === 'voice' && !(await (opts.voiceEnabled?.() ?? Promise.resolve(false))))
-        throw new AppError('not_found', 'Voice practice is not available');
+      if (body.mode === 'voice') await requireVoice(t, userId);
       const text = await questionText(t, body.questionKey);
       if (text === null) throw new AppError('not_found', 'That question was not found');
       const id = await createPracticeSession(t, userId, {
@@ -114,27 +175,36 @@ export function createPracticeService(opts: PracticeServiceOptions): PracticeSer
     async answer(tx, userId, sessionId, body: AnswerBody) {
       const t = db(tx);
       const row = await load(t, sessionId);
-      if (row.mode === 'voice' || body.text === undefined)
-        throw new AppError('not_found', 'Voice practice is not available');
+      const since = new Date(now().getTime() - 86_400_000);
+      if (row.mode === 'voice') {
+        if (body.fileId === undefined || body.durationMs === undefined)
+          throw new AppError('invalid_request', 'A spoken answer needs a recording');
+        await requireVoice(t, userId);
+        const left = (await voiceLeft(t, userId)).secondsLeft;
+        if (Math.ceil(body.durationMs / 1000) > left)
+          throw new AppError('rate_limited', 'You have used this month’s voice practice', [
+            { path: 'durationMs', code: 'voice_cap' },
+          ]);
+        if ((await answersSince(t, since)) >= ANSWERS_PER_DAY)
+          throw new AppError('rate_limited', 'You have reached today’s practice limit');
+        const accepted = await acceptPracticeAnswer(t, sessionId, {
+          kind: 'voice',
+          fileId: body.fileId,
+          durationMs: body.durationMs,
+        });
+        return finish(t, userId, sessionId, accepted);
+      }
+      if (body.text === undefined)
+        throw new AppError('invalid_request', 'A typed answer needs text');
       const text = body.text.trim();
       if (wordCount(text) < PRACTICE_TEXT_MIN_WORDS)
         throw new AppError('invalid_request', 'The answer is too short to score', [
           { path: 'text', code: 'too_short' },
         ]);
-      const since = new Date(now().getTime() - 86_400_000);
       if ((await answersSince(t, since)) >= ANSWERS_PER_DAY)
         throw new AppError('rate_limited', 'You have reached today’s practice limit');
       const accepted = await acceptPracticeAnswer(t, sessionId, { kind: 'text', text });
-      if (accepted === 'already_answered')
-        throw new AppError('conflict', 'This session already has an answer');
-      if (accepted !== 'accepted') throw new AppError('not_found', 'Not found');
-      await enqueueOutbox(t, {
-        userId,
-        topic: 'workflow.practice',
-        payload: { sessionId, userId, trace: injectCarrier() },
-        idempotencyKey: `practice:${sessionId}`,
-      });
-      return toView(await load(t, sessionId));
+      return finish(t, userId, sessionId, accepted);
     },
 
     async get(tx, sessionId) {

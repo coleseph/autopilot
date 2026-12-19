@@ -69,6 +69,8 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from './practice';
 import {
   agentsActionApprove,
@@ -76,7 +78,13 @@ import {
   agentsActionReject,
   agentsActionsList,
 } from './agents';
-import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
+import {
+  contactsAdd,
+  contactsList,
+  contactsMarkSuppressed,
+  optOut,
+  outreachRunsStart,
+} from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -146,6 +154,7 @@ export const routes = {
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
+  'outreach.startRun': outreachRunsStart,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,
@@ -155,6 +164,8 @@ export const routes = {
   'agents.approveAction': agentsActionApprove,
   'agents.rejectAction': agentsActionReject,
   'agents.executeAction': agentsActionExecute,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

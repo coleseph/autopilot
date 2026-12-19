@@ -8,6 +8,7 @@ import type { OutboxTopic } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
+import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
 import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
 import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
@@ -57,6 +58,7 @@ export interface WorkerWiring {
     readonly resumeImport?: Def<ResumeImportInput>;
     readonly matchProfile?: Def<MatchProfileInput>;
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
+    readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
     readonly practice?: Def<PracticeInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
@@ -97,6 +99,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.prepareAnswers
       ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }
       : {}),
+    ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),

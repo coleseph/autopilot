@@ -39,6 +39,7 @@ const full: WorkerWiring = {
     resumeImport: def('resume.import'),
     matchProfile: def('match.profile'),
     prepareAnswers: def('application.prepare_answers'),
+    agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),
     ghostTimer: def('application.ghost_timer'),
     billingSync: def('billing.sync'),
@@ -85,6 +86,14 @@ describe('worker composition (ADR-0026)', () => {
   it('prepare_answers is registered when its workflow is wired (T-408)', () => {
     expect(Object.keys(workerOutboxHandlers(full))).toContain('workflow.prepare_answers');
     expect(Object.keys(workerOutboxHandlers({ data }))).not.toContain('workflow.prepare_answers');
+  });
+
+  it('agent_run is registered when its workflow is wired, on the general role only (T-604)', () => {
+    expect(Object.keys(workerOutboxHandlers(full))).toContain('workflow.agent_run');
+    expect(Object.keys(workerOutboxHandlers({ data }))).not.toContain('workflow.agent_run');
+    const all = workerOutboxHandlers(full);
+    expect(Object.keys(roleHandlers('general', all))).toContain('workflow.agent_run');
+    expect(Object.keys(roleHandlers('privacy', all))).not.toContain('workflow.agent_run');
   });
 
   it('each role keeps only its own topics', () => {

@@ -5,6 +5,8 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
@@ -43,5 +45,11 @@ export function registerPracticeRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, practiceQueue, {
     handler: async (c) => ({ items: await svc().queue(tx(c)) }),
+  });
+  defineRoute(app, practiceVoiceStatus, {
+    handler: (c) => svc().voiceStatus(tx(c), uid(c)),
+  });
+  defineRoute(app, practiceVoiceConsent, {
+    handler: (c) => svc().setVoiceConsent(tx(c), uid(c), c.body.granted),
   });
 }

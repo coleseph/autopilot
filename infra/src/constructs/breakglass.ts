@@ -38,8 +38,8 @@ export interface BreakglassProps {
  * - `consoleRole`: what the admin console runs as; it may invoke the broker and nothing else here.
  * An alarm pages on every AssumeRole of the access role.
  *
- * Not here yet: the network path to the database (a bastion with SSM Session Manager) and the
- * account-level deny of every other `rds-db:connect` (an organization SCP; docs/runbooks/infra.md).
+ * The network path is the `Bastion` construct (an SSM port forward, bastion.ts); the account-level
+ * deny of every other `rds-db:connect` is the organization SCP in org-guardrails.ts.
  */
 export class Breakglass extends Construct {
   public readonly table: dynamodb.Table;

@@ -10,6 +10,7 @@ import {
   contactEmailHash,
   listContacts,
   normalizeEmail,
+  requestAgentRun,
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
@@ -19,6 +20,7 @@ import {
   recordOptOut,
   type ContactKey,
 } from '@autopilot/agents';
+import { currentTraceId, injectCarrier } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import type { KvStore } from '../auth/types';
 import type { Logger, UserTx } from '../deps';
@@ -93,6 +95,14 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
           reason: 'user_request',
         });
     },
+
+    startRun: (tx, userId) =>
+      requestAgentRun(db(tx), userId, {
+        agentType: 'outreach',
+        now: now(),
+        trace: injectCarrier(),
+        traceId: currentTraceId() ?? undefined,
+      }),
 
     async optOut(email) {
       const day = now().toISOString().slice(0, 10);

@@ -188,6 +188,7 @@ export const fakeOutreach: OutreachService = {
   list: () => Promise.resolve([]),
   add: () => Promise.resolve('added'),
   markSuppressed: () => Promise.resolve(),
+  startRun: () => Promise.resolve('queued'),
   optOut: () => Promise.resolve(),
 };
 
@@ -210,6 +211,20 @@ export const fakePractice: PracticeService = {
   get: () => Promise.resolve(PRACTICE_VIEW),
   delete: () => Promise.resolve(),
   queue: () => Promise.resolve([]),
+  voiceStatus: () =>
+    Promise.resolve({
+      available: false,
+      consented: false,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+  setVoiceConsent: () =>
+    Promise.resolve({
+      available: false,
+      consented: true,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
 };
 
 /** Static agents service for route-level tests; the real one is exercised in actions.int.test.ts. */
