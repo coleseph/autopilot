@@ -68,6 +68,12 @@ export interface SafeFetcherOptions {
   readonly userAgent: string;
   readonly resolve?: Resolver;
   readonly limits?: Partial<FetchLimits>;
+  /**
+   * Narrows the hosts this fetcher may reach, on top of the public-address rules. Checked on the
+   * requested URL and on every redirect hop, before any DNS lookup; a refusal is
+   * `FetchPolicyError('host_not_allowed')`. Used by agents that may only touch one company's site.
+   */
+  readonly allowHost?: (host: string) => boolean;
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -206,7 +212,15 @@ export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
     const signal = outer ? AbortSignal.any([outer, deadline]) : deadline;
     const ctx: HopContext = { options, limits, resolve, signal };
     const redirects: string[] = [];
-    let url = assertFetchableUrl(req.url);
+    const checked = (input: string | URL): URL => {
+      const u = assertFetchableUrl(input);
+      const host = u.hostname.toLowerCase().replace(/\.$/, '');
+      if (options.allowHost && !options.allowHost(host)) {
+        throw new FetchPolicyError('host_not_allowed', `host ${host} is not allowed here`);
+      }
+      return u;
+    };
+    let url = checked(req.url);
     try {
       for (;;) {
         const hop = await fetchHop(ctx, url, req, redirects.length === 0);
@@ -217,7 +231,7 @@ export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
               `more than ${String(limits.maxRedirects)} redirects`,
             );
           }
-          url = assertFetchableUrl(hop.to);
+          url = checked(hop.to);
           redirects.push(url.href);
           continue;
         }
