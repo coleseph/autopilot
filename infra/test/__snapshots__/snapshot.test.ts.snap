@@ -1232,11 +1232,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "BreakglassReviewHeartbeatAlarm8C92204C": {
       "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
         "AlarmDescription": "The break-glass review job has not run for three hours. Sessions are going unreviewed: check the privacy workers service, its scheduled jobs and BREAKGLASS_REVIEW_FUNCTION / BREAKGLASS_DB_LOG_GROUP.",
         "AlarmName": "autopilot-dev-BreakglassReviewHeartbeat",
         "ComparisonOperator": "LessThanThreshold",
@@ -1262,11 +1257,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "BreakglassReviewPageAlarm1AEE4509": {
       "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
         "AlarmDescription": "The break-glass review needs a person: a finished session was not reviewed within 24 hours, or its findings need incident response. List due sessions with the review function and see docs/runbooks/incident-response.md.",
         "AlarmName": "autopilot-dev-BreakglassReviewPage",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
