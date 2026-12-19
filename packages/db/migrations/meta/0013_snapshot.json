@@ -1,5 +1,5 @@
 {
-  "id": "5c5184e2-659c-4e9c-9ebf-258db713779f",
+  "id": "882c66ed-406f-4d35-9739-5fb7045917bc",
   "prevId": "681e4aa8-4a33-40b6-8b89-b32a78121d5c",
   "version": "7",
   "dialect": "postgresql",
@@ -7629,12 +7629,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "proof": {
-          "name": "proof",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7677,12 +7671,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "deletion_requests_status_ck": {
-          "name": "deletion_requests_status_ck",
-          "value": "\"deletion_requests\".\"status\" in ('scheduled', 'cancelled', 'running', 'completed', 'failed')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.export_jobs": {
@@ -8445,12 +8434,33 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "staff_users_auth_subject_key": {
+          "name": "staff_users_auth_subject_key",
+          "columns": [
+            {
+              "expression": "auth_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "staff_users_role_ck": {
+          "name": "staff_users_role_ck",
+          "value": "\"staff_users\".\"role\" in ('support', 'admin')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.stripe_webhook_events": {
@@ -8648,6 +8658,18 @@
         },
         "scope": {
           "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ticket_ref": {
+          "name": "ticket_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": false

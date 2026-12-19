@@ -243,7 +243,10 @@ export const staffUsers = pgTable(
     disabledAt: timestamp('disabled_at', TZ), // S0
     ...timestamps(),
   },
-  () => [],
+  (t) => [
+    uniqueIndex('staff_users_auth_subject_key').on(t.authSubject),
+    check('staff_users_role_ck', sql`${t.role} in ('support', 'admin')`),
+  ],
 );
 
 /** support_access_grants (user, T-512). Retention: 3 years. */
@@ -255,7 +258,11 @@ export const supportAccessGrants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     staffUserId: uuid('staff_user_id').references(() => staffUsers.id), // S1
+    /** Legacy single scope (T-101); superseded by `scopes`, dropped in a later contract migration. */
     scope: text('scope'), // S1
+    /** T-512: closed list of support scopes this grant allows (packages/contracts SUPPORT_SCOPES). */
+    scopes: text('scopes').array(), // S1
+    ticketRef: text('ticket_ref'), // S1
     reason: text('reason'), // S1 F
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1

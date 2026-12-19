@@ -365,5 +365,5 @@ table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expir
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
-    ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("reason", "S1", "F"),
-    ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("scopes", "S1"),
+    ("ticket_ref", "S1"), ("reason", "S1", "F"), ("expires_at", "S1"), ("revoked_at", "S1")))
