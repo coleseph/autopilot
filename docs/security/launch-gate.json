@@ -39,7 +39,6 @@
     "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.",
     "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.",
-    "G12: CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.",
     "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job and its IAM, the bastion port forward and the SCP document (infra/org). Left: the privacy worker's AWS clients, the heartbeat alarm, and attaching the SCP in the organization."
   ],
   "gates": {
@@ -62,7 +61,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 8,
+      "blocking": 7,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
