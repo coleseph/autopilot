@@ -41,7 +41,8 @@ const CODE_NAME =
   /(security|verification|verify|confirmation|one[-_ ]?time|access|email)[-_ ]?(code|pin)|\botp\b|passcode/i;
 const CODE_HEADING =
   /verify (your )?email|enter (the )?(security |verification )?code|check your (email|inbox)/i;
-const LOGIN_HEADING = /^(sign|log) ?in\b|sign in to (continue|apply)|log in to (continue|apply)/i;
+const LOGIN_HEADING_START = /^(?:sign|log) ?in\b/i;
+const LOGIN_HEADING_ANY = /(?:sign|log) in to (?:continue|apply)/i;
 
 export function detectChallenges(snap: DomSnapshot): Challenge[] {
   const out: Challenge[] = [];
@@ -73,7 +74,8 @@ export function detectChallenges(snap: DomSnapshot): Challenge[] {
   }
   for (const h of snap.headings) {
     if (CODE_HEADING.test(h)) add('email_code', 'heading:code');
-    if (LOGIN_HEADING.test(h)) add('login_wall', 'heading:login');
+    if (LOGIN_HEADING_START.test(h) || LOGIN_HEADING_ANY.test(h))
+      add('login_wall', 'heading:login');
   }
   return out;
 }

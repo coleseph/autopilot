@@ -40,14 +40,15 @@ export function snapshot(over: Partial<DomSnapshot> = {}): DomSnapshot {
   };
 }
 
-export function fakeDriver(snaps: DomSnapshot[]) {
+/** `advanceOn` lists extra methods that move to the next snapshot (a page reacting to input). */
+export function fakeDriver(snaps: DomSnapshot[], advanceOn: string[] = []) {
   const calls: { method: string; args: unknown[] }[] = [];
   let i = 0;
   const rec =
     (method: string) =>
     (...args: unknown[]) => {
       calls.push({ method, args });
-      if (method === 'click') i = Math.min(i + 1, snaps.length - 1);
+      if (method === 'click' || advanceOn.includes(method)) i = Math.min(i + 1, snaps.length - 1);
       return Promise.resolve();
     };
   const driver: BrowserDriver = {

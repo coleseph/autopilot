@@ -68,6 +68,17 @@ describe('executeFillPlan', () => {
     expect(calls).toEqual([]);
   });
 
+  it('stops as soon as a challenge appears in reaction to input', async () => {
+    const form = snapshot({ controls: [control({ name: 'a' }), control({ name: 'b' })] });
+    const { driver, calls } = fakeDriver(
+      [form, { ...form, challengeMarkers: ['cf-turnstile'] }],
+      ['typeText'],
+    );
+    const r = await executeFillPlan(driver, plan(op('a'), op('b')), spec, deps);
+    expect(r.status).toBe('needs_you');
+    expect(calls.map((c) => c.method)).toEqual(['typeText']);
+  });
+
   it('never fills a hidden field, and reports it', async () => {
     const { driver, calls } = fakeDriver([
       snapshot({ controls: [control({ name: 'hp', visible: false })] }),

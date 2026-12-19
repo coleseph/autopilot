@@ -33,7 +33,7 @@ export function createDomDriver(doc: Document = document): BrowserDriver {
   return Object.freeze({
     runtime: 'extension' as const,
     snapshot() {
-      return Promise.resolve(captureDomSnapshot());
+      return Promise.resolve(captureDomSnapshot(doc));
     },
     typeText(selector: string, value: string) {
       const el = one(doc, selector) as HTMLInputElement | HTMLTextAreaElement;

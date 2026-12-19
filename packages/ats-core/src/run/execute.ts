@@ -142,7 +142,7 @@ async function fillVisible(
   fields: Map<string, FormField[]>,
   pending: Map<string, FillOp>,
   st: StepState,
-): Promise<void> {
+): Promise<Challenge[]> {
   const { step, trace, filled, issues, deps } = st;
   for (const [signature, op] of [...pending]) {
     const matches = fields.get(signature) ?? [];
@@ -174,7 +174,16 @@ async function fillVisible(
     pending.delete(signature);
     if (outcome === 'filled') filled.push(signature);
     else issues.push({ signature, label: op.label, reason: outcome });
+    // A challenge can appear in reaction to input (e.g. after the email field): stop at once.
+    const appeared = detectChallenges(await driver.snapshot());
+    if (appeared.length > 0) return appeared;
   }
+  return [];
+}
+
+function stopForChallenge(challenges: Challenge[], filled: string[], trace: FillTrace): FillResult {
+  trace.challenges.push(...challenges.map((c) => `${c.kind}:${c.evidence}`));
+  return { status: 'needs_you', reason: 'challenge', challenges, filled, trace };
 }
 
 export async function executeFillPlan(
@@ -199,14 +208,18 @@ export async function executeFillPlan(
   for (let step = 0; step < maxSteps; step++) {
     const snap = await driver.snapshot();
     const challenges = detectChallenges(snap);
-    if (challenges.length > 0) {
-      trace.challenges.push(...challenges.map((c) => `${c.kind}:${c.evidence}`));
-      return { status: 'needs_you', reason: 'challenge', challenges, filled, trace };
-    }
+    if (challenges.length > 0) return stopForChallenge(challenges, filled, trace);
     const live = spec.parseForm(snap);
     if (step === 0) await shoot('before', live);
     const fields = bySignature(live);
-    await fillVisible(driver, fields, pending, { step, trace, filled, issues, deps });
+    const appeared = await fillVisible(driver, fields, pending, {
+      step,
+      trace,
+      filled,
+      issues,
+      deps,
+    });
+    if (appeared.length > 0) return stopForChallenge(appeared, filled, trace);
     const next = pending.size > 0 ? spec.nextStep(snap) : null;
     if (next === null) {
       // Whatever is left is hidden or absent on the final step: never filled.

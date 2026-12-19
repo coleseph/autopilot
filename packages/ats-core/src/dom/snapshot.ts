@@ -72,9 +72,9 @@ export interface DomSnapshot {
 }
 
 /* eslint-disable -- serialized into the page: plain DOM code, no outer references */
-export function captureDomSnapshot(): DomSnapshot {
-  const doc = document;
-  const win = window;
+export function captureDomSnapshot(target?: Document): DomSnapshot {
+  const doc = target ?? document;
+  const win = doc.defaultView ?? window;
   const clip = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
   const textOf = (el: Element | null): string => {
     if (!el) return '';

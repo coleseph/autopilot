@@ -13,10 +13,15 @@ const MAX_KEY = 160;
 
 /** Lowercase, ASCII letters and digits, single spaces; drops a trailing required marker. */
 export function normalizeLabel(label: string): string {
-  return label
+  // Linear-time only: labels are untrusted page text (no backtracking on repeated characters).
+  let s = label
+    .slice(0, 2000)
     .normalize('NFKD')
     .toLowerCase()
-    .replace(/\(required\)|\*+\s*$/g, ' ')
+    .replaceAll('(required)', ' ')
+    .trimEnd();
+  while (s.endsWith('*')) s = s.slice(0, -1).trimEnd();
+  return s
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .slice(0, MAX_KEY)
