@@ -1,6 +1,6 @@
 # 04 — Target architecture
 
-Assumes the recommended options in doc 03 (D-01 AWS, D-02 extension-first, D-06 DBOS, D-08 Sonnet/Opus-only runtime routing (accepted)). Where a decision changes, the affected section names the decision.
+Reflects the accepted decisions in doc 03, recorded as ADRs in [docs/adr](../adr/README.md): AWS (ADR-0001), extension-first (ADR-0002), WorkOS AuthKit (ADR-0006), DBOS (ADR-0007), Sonnet/Opus-only runtime routing (ADR-0008), Gmail OAuth from day one (ADR-0004), Amazon Transcribe for voice practice (ADR-0019). Where a decision changes, add a superseding ADR and update the affected section.
 
 ## 1. System context
 
@@ -8,7 +8,7 @@ Assumes the recommended options in doc 03 (D-01 AWS, D-02 extension-first, D-06 
  User's browser ──► Web app (Next.js) ──┐
  User's browser ──► Extension (MV3) ────┼──► API (Fastify, Zod, OpenAPI) ──► Postgres 16 (+pgvector, RLS)
                                         │            │                         ▲
- User's Gmail ◄── filter XML / Apps Script ◄─────────┤                         │
+ User's Gmail ◄── OAuth gmail.modify (filter XML fallback) ┤                         │
                                                      ├──► Workflow engine (DBOS, in Postgres)
                                                      │        ├─ discovery workers  (HTTP fetchers, no browser)
                                                      │        ├─ enrichment / matching workers (LLM via gateway)
@@ -18,7 +18,9 @@ Assumes the recommended options in doc 03 (D-01 AWS, D-02 extension-first, D-06 
                                                      │        └─ agents runner (W6)
                                                      ├──► S3 (resumes, generated PDFs, traces) SSE-KMS
                                                      ├──► KMS (per-user data keys)
-                                                     └──► LLM gateway ──► Anthropic API (Sonnet 5.5 / Opus 5.5), Voyage embeddings
+                                                     ├──► LLM gateway ──► Anthropic API (Sonnet 5.5 / Opus 5.5), Voyage embeddings
+                                                     ├──► SpeechToText adapter ──► Amazon Transcribe streaming (voice practice)
+                                                     └──► WorkOS AuthKit (sign-in, MFA, step-up via auth_time)
 ```
 
 Trust boundaries: browser ↔ API (untrusted input), API ↔ DB (RLS-scoped transaction per request), workers ↔ third-party sites (untrusted HTML, isolated network), gateway ↔ LLM (prompt-injection surface: job descriptions and emails are untrusted text).
@@ -54,7 +56,7 @@ All user-owned tables carry `user_id` and an RLS policy `user_id = current_setti
 
 | Domain | Tables |
 |---|---|
-| Identity | `users`, `user_settings`, `sessions` (if self-hosted auth), `consents` (what the user agreed to, versioned) |
+| Identity | `users` (our UUID; `workos_user_id` external reference), `user_settings`, `extension_pairings` (our short-lived, audience-bound tokens), `consents` (what the user agreed to, versioned). Sessions live in WorkOS (ADR-0006). |
 | Profiles | `profiles` (persona), `profile_titles`, `profile_preferences`, `profile_resume_variants`, `profile_answer_overrides` |
 | Experience | `experience_items` (role, employer, dates), `experience_facts` (atomic accomplishment, metric, tools, source span, never_use flag), `projects`, `skills`, `voice_profile` |
 | Answers | `question_intents` (global taxonomy, versioned), `intent_lexicon`, `answers` (user-level answer per intent; `enc_value` for sensitive intents), `question_observations` (raw question text seen on forms → intent, confidence) |

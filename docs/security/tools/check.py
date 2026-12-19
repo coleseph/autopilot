@@ -69,7 +69,7 @@ for row in sec3.splitlines():
         for tok in re.findall(r"`([a-z_]+)`", cell):
             if tok in ("enc_value",):
                 continue
-            if tok not in names:
+            if tok not in names and not any(tok == c["name"] for t in d["cls"].T for c in t["cols"]):
                 err(f"doc 04 section 3 table `{tok}` missing from the classification register")
 
 # 2. ASVS

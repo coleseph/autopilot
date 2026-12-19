@@ -68,8 +68,8 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|
 | Anthropic API (Sonnet 5.5, Opus 5.5) | out | llm-gateway | S0, S1, S2 fields a route declares; never N-flagged | API key (Secrets Manager) | T-106 |
 | Voyage AI embeddings | out | llm-gateway | S0 job text, S1 facts | API key | T-308 |
-| Speech-to-text provider (D-21) | out | coach worker | S2 audio | API key | T-602 |
-| Managed auth provider (WorkOS or Clerk, D-05) | in/out | API, web | S2 email, name | SDK keys, signed webhooks | T-103 |
+| Amazon Transcribe streaming (ADR-0019) | internal (AWS) | coach worker | S2 audio | IAM role | T-602 |
+| WorkOS AuthKit (ADR-0006); sessions live in WorkOS | in/out | API, web | S2 email, name | API key, signed webhooks | T-103 |
 | Google OAuth, Gmail API, Pub/Sub | in/out | gmail worker, API | S2 message ids, labels; no bodies stored | OAuth client secret, per-user tokens (K), Pub/Sub OIDC | T-504 |
 | Stripe | in/out | billing | S2 customer id, email | secret key, webhook signing secret | T-508 |
 | ATS public APIs and boards (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable) | out | discovery | none | none | T-302/T-303 |
@@ -168,7 +168,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-LLM-01 | TB6 | T,E | Prompt injection in job descriptions, form labels, emails or web pages steers outputs (fake knockouts, hidden instructions to add claims, mis-classifying interview emails). | Untrusted text in delimited blocks; routes reading it have no tools and schema-only output; validators (provenance, numbers, enums); no route triggers a side effect; injection eval set per route. | T-106, T-113, T-401, T-502 | Medium |
 | TM-LLM-02 | TB6 | I | S3 data or credentials sent to a model provider. | never_llm guard on register-flagged fields; routes declare input fields; tests feed every N column through every route. | T-106 | Low |
-| TM-LLM-03 | TB6 | I | Provider retains or trains on user data. | Commercial API terms with no training; zero-data-retention where offered; subprocessor list; speech provider chosen on data terms (D-21). | T-001, T-510 | Low |
+| TM-LLM-03 | TB6 | I | Provider retains or trains on user data. | Commercial API terms with no training; zero-data-retention where offered; subprocessor list; speech via Amazon Transcribe in our AWS account with AI-services data opt-out policy (ADR-0019). | T-001, T-510 | Low |
 | TM-LLM-04 | TB6 | D | Cost exhaustion through loops, retries or abuse of LLM-backed routes. | Per-user and per-route budgets fail closed, rate limits, max tokens per route, alerts on burn. | T-106, T-112 | Low |
 | TM-LLM-05 | TB6 | I | Shared response cache returns one user's personalised output to another. | Response cache only for routes whose input is public job text (no user fields); cache key includes route, prompt hash and input hash; per-user routes never cached across users. | T-106 | Low |
 | TM-LLM-06 | TB6 | T | Poisoned embeddings or exemplars bias matching or intent mapping for everyone. | Global exemplars and mappings promoted only after review or k distinct users; per-user data never in global indexes. | T-205, T-308 | Medium |
@@ -243,7 +243,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-COA-01 | TB6 | I | Voice audio retained beyond 24 hours or used for training by the provider. | Lifecycle + deletion job with clock-controlled test; provider data terms (D-21); mic consent. | T-602, T-001 | Low |
+| TM-COA-01 | TB6 | I | Voice audio retained beyond 24 hours or used for training by the provider. | Lifecycle + deletion job with clock-controlled test; AWS AI-services opt-out policy so audio is not used for service improvement (ADR-0019); mic consent. | T-602, T-001 | Low |
 | TM-COA-02 | TB5 | T | Company brief cites fabricated or malicious sources. | Every claim cites a fetched public source; fetched via the SSRF-safe fetcher. | T-601, T-301 | Low |
 
 ### ADM: Support console and staff access

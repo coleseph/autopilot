@@ -9,7 +9,7 @@ The column-level register is [docs/security/data-classification.md](../security/
 | Class | Examples | Rules |
 |---|---|---|
 | **S3 – special category** | EEO race/ethnicity/gender, disability, veteran status, criminal history, date of birth, government IDs (never collected unless a form requires; then pause) | field-level encryption with the user's data key; never sent to an LLM (`never_llm`); never logged; decrypted only inside the fill-plan builder at the moment of filling |
-| **S2 – sensitive PII** | resume files, contact details, work authorization, salary, email metadata, OAuth tokens | encrypted at rest (KMS); access only via RLS-scoped queries; redacted in logs; tokens encrypted with a separate key |
+| **S2 – sensitive PII** | resume files, contact details, work authorization, salary, email metadata, OAuth tokens, interview-practice audio (deleted within 24 hours) and transcripts | encrypted at rest (KMS); access only via RLS-scoped queries; redacted in logs; tokens encrypted with a separate key |
 | **S1 – user content** | experience facts, answers, tailored resumes, preferences | RLS; encrypted at rest at storage level |
 | **S0 – public** | job postings, company boards, title catalog | integrity matters (provenance), not secrecy |
 
@@ -18,7 +18,7 @@ The column-level register is [docs/security/data-classification.md](../security/
 | Threat | Where | Control |
 |---|---|---|
 | Cross-user data access | API, workers | Postgres RLS on every user table, request-scoped transaction setting `app.user_id`, app DB role without BYPASSRLS, drift test that fails CI if a user table lacks a policy (T-102) |
-| Account takeover | auth | passkeys, MFA for sensitive actions, session rotation, rate limits, breached-password check if passwords exist, device/session list with revoke |
+| Account takeover | auth | WorkOS AuthKit (ADR-0006): passkeys, MFA required, no SMS factor, step-up (auth_time ≤ 5 min) for sensitive actions, session rotation, rate limits, breached-password check if passwords exist, device/session list with revoke |
 | Prompt injection from job text or emails | gateway | untrusted text delimited; routes reading it have no tools and schema-only output; no route triggers side effects; output validators (provenance, number checks) |
 | Fabricated claims submitted to employers | tailoring | provenance validator blocks any bullet without fact IDs or with numbers not in facts; human review in One-tap |
 | Submitting to a real employer from tests/dev | workers, extension | real-employer guard (T-008): non-prod egress allowlist, Playwright route interception, adapter `submit` refuses unless `ENV=prod` and the gate passes |
@@ -57,9 +57,9 @@ Required on every PR: typecheck, lint (incl. security lint rules), unit + integr
 ## 6. Privacy and compliance
 
 - Consent records versioned (`consents`); purpose-limited processing; data export and deletion self-serve (T-210).
-- Subprocessor list (cloud, Anthropic, Voyage, Stripe, auth provider, error tracking) published before launch.
+- Subprocessor list published before launch: AWS (hosting, KMS, Amazon Transcribe for voice practice, with the AWS AI services opt-out policy in force, ADR-0019), Anthropic, Voyage, WorkOS (auth, AWS-hosted in the US, ADR-0006), Stripe, Sentry. Adding a vendor needs an ADR that checks its region (ADR-0016) and training/retention terms.
 - Legal review before charging (brief §5): ToS, privacy policy, state privacy laws, ATS terms review, aggregator licences.
-- Gmail: Phase 3 requires Google OAuth verification and CASA; design server-side handling so the CASA scope is narrow (only the inbox worker touches Gmail data, no bodies stored).
+- Gmail (ADR-0004): OAuth `gmail.modify` from day one; Google OAuth verification and CASA (T-513) gate public launch, with a 100-user cap until then. Keep the CASA scope narrow: only the inbox worker touches Gmail data, and no bodies are stored.
 
 ## 7. Security ownership in the plan
 

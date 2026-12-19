@@ -17,13 +17,12 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-73 tables, 743 columns: 5 S3, 56 S2, 473 S1, 209 S0.
+72 tables, 731 columns: 5 S3, 52 S2, 465 S1, 209 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`sessions`](#sessions) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -108,7 +107,7 @@ Contact fields are fill-plan inputs; tailoring prompts use placeholders, not val
 | Column | Class | Flags | Note |
 |---|---|---|---|
 | `id` | S1 |  | uuid v7; also the RLS key (policy id = app.user_id) |
-| `auth_subject` | S2 | N | managed auth provider subject id (D-05) |
+| `workos_user_id` | S2 | N | WorkOS AuthKit user id, external reference (ADR-0006) |
 | `email` | S2 | N | login email; also the base of the +jobs address (D-04b) |
 | `email_verified_at` | S1 |  |  |
 | `display_name` | S2 | N |  |
@@ -135,27 +134,6 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### sessions
-
-Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke or expiry
-
-Mirror of provider sessions for the device list; session tokens are never stored.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `provider_session_id` | S2 | H | hash only; used to list and revoke |
-| `kind` | S1 |  | web \| extension |
-| `device_label` | S2 |  |  |
-| `user_agent` | S2 |  |  |
-| `ip_hash` | S2 | H |  |
-| `last_seen_at` | S1 |  |  |
-| `expires_at` | S1 |  |  |
-| `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

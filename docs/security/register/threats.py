@@ -108,7 +108,7 @@ THREATS = [
 ("TM-LLM-02", "LLM", "TB6", "I", "S3 data or credentials sent to a model provider.",
  "never_llm guard on register-flagged fields; routes declare input fields; tests feed every N column through every route.", ["T-106"], "Low"),
 ("TM-LLM-03", "LLM", "TB6", "I", "Provider retains or trains on user data.",
- "Commercial API terms with no training; zero-data-retention where offered; subprocessor list; speech provider chosen on data terms (D-21).", ["T-001", "T-510"], "Low"),
+ "Commercial API terms with no training; zero-data-retention where offered; subprocessor list; speech via Amazon Transcribe in our AWS account with AI-services data opt-out policy (ADR-0019).", ["T-001", "T-510"], "Low"),
 ("TM-LLM-04", "LLM", "TB6", "D", "Cost exhaustion through loops, retries or abuse of LLM-backed routes.",
  "Per-user and per-route budgets fail closed, rate limits, max tokens per route, alerts on burn.", ["T-106", "T-112"], "Low"),
 ("TM-LLM-05", "LLM", "TB6", "I", "Shared response cache returns one user's personalised output to another.",
@@ -171,7 +171,7 @@ THREATS = [
  "Contacts are per-user with RLS; no cross-user sharing; no bulk export; suppression list honoured globally.", ["T-604"], "Low"),
 # --- Coach
 ("TM-COA-01", "COA", "TB6", "I", "Voice audio retained beyond 24 hours or used for training by the provider.",
- "Lifecycle + deletion job with clock-controlled test; provider data terms (D-21); mic consent.", ["T-602", "T-001"], "Low"),
+ "Lifecycle + deletion job with clock-controlled test; AWS AI-services opt-out policy so audio is not used for service improvement (ADR-0019); mic consent.", ["T-602", "T-001"], "Low"),
 ("TM-COA-02", "COA", "TB5", "T", "Company brief cites fabricated or malicious sources.", "Every claim cites a fetched public source; fetched via the SSRF-safe fetcher.", ["T-601", "T-301"], "Low"),
 # --- Admin
 ("TM-ADM-01", "ADM", "TB10", "E,I", "Insider or compromised staff account reads user data.",

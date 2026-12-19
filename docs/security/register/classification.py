@@ -44,7 +44,7 @@ KEEP = "until the user deletes it or the account (crypto-shred, D-16)"
 # ---------------------------------------------------------------- Identity
 table("users", "Identity", "user", "T-101", KEEP, [
     ("id", "S1", "", "uuid v7; also the RLS key (policy id = app.user_id)"),
-    ("auth_subject", "S2", "N", "managed auth provider subject id (D-05)"),
+    ("workos_user_id", "S2", "N", "WorkOS AuthKit user id, external reference (ADR-0006)"),
     ("email", "S2", "N", "login email; also the base of the +jobs address (D-04b)"),
     ("email_verified_at", "S1"),
     ("display_name", "S2", "N"),
@@ -60,12 +60,6 @@ table("users", "Identity", "user", "T-101", KEEP, [
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
     ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
     ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA")))
-table("sessions", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
-    ("provider_session_id", "S2", "H", "hash only; used to list and revoke"),
-    ("kind", "S1", "", "web | extension"),
-    ("device_label", "S2"), ("user_agent", "S2"), ("ip_hash", "S2", "H"),
-    ("last_seen_at", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")),
-    note="Mirror of provider sessions for the device list; session tokens are never stored.")
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),

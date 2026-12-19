@@ -1,10 +1,11 @@
 import sys, collections
 sys.path.insert(0,__import__('os').path.dirname(__file__))
 from items import I
-OUT=(sys.argv[1].rstrip('/')+'/') if len(sys.argv)>1 else '/mnt/project-files/autopilot-plan/'
+import os
+OUT=(sys.argv[1].rstrip('/')+'/') if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '')  # docs/plan/ next to tools/
 # Security acceptance criteria from the T-005 register (docs/security/register/item_security.py), when present.
-_sec=__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','..','security','register','item_security.py')
-if __import__('os').path.exists(_sec):
+_sec=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','security','register','item_security.py')
+if os.path.exists(_sec):
     import importlib.util as _u
     _sp=_u.spec_from_file_location('item_security',_sec); _m=_u.module_from_spec(_sp); _sp.loader.exec_module(_m)
     for _i in I:
@@ -128,7 +129,7 @@ o=[]
 o.append("# 10 — Session dispatch\n")
 o.append("Computed from the dependency graph in doc 08. Nothing has landed yet, so the dispatch is given as **rounds**: every item in a round can run in parallel cloud sessions once every item in earlier rounds that it depends on has merged. Items also wait for any open decision they name (doc 03).\n")
 o.append("## 0. Before round 1\n")
-o.append("All product and platform decisions were answered on 2026-12-19 (doc 03); only D-21 (speech-to-text provider) remains and T-001 settles it. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).\n")
+o.append("All product and platform decisions were answered on 2026-12-19 (doc 03) and recorded as ADRs in docs/adr by T-001, including the two engineering picks it owned: WorkOS AuthKit for auth (ADR-0006) and Amazon Transcribe for speech-to-text (ADR-0019, D-21). No item is blocked by an open decision. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).\n")
 maxl=max(layer.values())
 o.append("## 1. Rounds\n")
 o.append("| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |")

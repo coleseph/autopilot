@@ -30,7 +30,7 @@ SECTION = {
     "V4.1": (["T-108", "T-006"], "Content-Type on every body; HTTPS-only APIs (no redirect); trusted proxy headers only from the ALB."),
     "V4.2": (["T-006"], "ALB desync mitigation mode 'strictest'; single HTTP parser path."),
     "V4.3": ([], ""),
-    "V4.4": (["T-602"], "Applies only if voice practice streams audio over our own WebSocket: WSS, Origin check, session-bound token."),
+    "V4.4": (["T-602"], "Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token."),
     # V5 File Handling
     "V5.1": (["T-109"], "Upload policy per purpose: types, extensions, max size and max unpacked size documented in the files README."),
     "V5.2": (["T-109"], "Size limits at signed-URL issue and on receipt; magic-byte sniffing; DOCX treated as zip with unpacked-size and entry limits."),
@@ -177,5 +177,5 @@ NA = {
     "V10.4": "We do not operate an OAuth authorization server; the managed auth provider (D-05) and Google do. Extension pairing tokens are first-party tokens covered by V9 under T-103.",
     "V10.6": "We are not an OpenID Provider.",
     "V10.7": "Consent screens belong to the authorization server (Google, auth provider). Our own processing consents are versioned in the consents table (T-210).",
-    "V17": "No self-hosted TURN, media or signaling server. If T-602 streams audio over WebRTC, the speech-to-text provider (D-21) runs that infrastructure and is assessed as a subprocessor.",
+    "V17": "No self-hosted TURN, media or signaling server. If T-602 streams audio over WebRTC, Amazon Transcribe (ADR-0019) is AWS-managed; we run no WebRTC infrastructure.",
 }
