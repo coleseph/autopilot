@@ -99,6 +99,10 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
+      // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
+      res(
+        `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,
+      ),
     ],
     reason: RESOURCE_SCOPED,
   },

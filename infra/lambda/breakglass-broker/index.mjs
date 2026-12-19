@@ -90,7 +90,8 @@ const store = {
         new UpdateItemCommand({
           TableName: TABLE,
           Key: marshall({ id }),
-          UpdateExpression: 'SET #s = :issued, issuedAt = :t',
+          // An issued item has no expiry until it is reviewed (see RETENTION_SECONDS).
+          UpdateExpression: 'SET #s = :issued, issuedAt = :t REMOVE expiresAt',
           ConditionExpression: '#s = :approved AND requesterId = :r AND approvedAt >= :nb',
           ExpressionAttributeNames: { '#s': 'status' },
           ExpressionAttributeValues: marshall({
@@ -103,16 +104,36 @@ const store = {
         }),
       ),
     ),
-  markReviewed: (id, now) =>
+  async listUnreviewed() {
+    const items = [];
+    let key;
+    do {
+      const out = await ddb.send(
+        new ScanCommand({
+          TableName: TABLE,
+          ExclusiveStartKey: key,
+          ConsistentRead: true,
+          Limit: 100,
+          FilterExpression: '#s = :issued AND attribute_not_exists(reviewedAt)',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: marshall({ ':issued': 'issued' }),
+        }),
+      );
+      for (const i of out.Items ?? []) items.push(unmarshall(i));
+      key = out.LastEvaluatedKey;
+    } while (key && items.length < 200);
+    return items;
+  },
+  markReviewed: (id, now, expiresAt) =>
     conditional(() =>
       ddb.send(
         new UpdateItemCommand({
           TableName: TABLE,
           Key: marshall({ id }),
-          UpdateExpression: 'SET reviewedAt = :t',
+          UpdateExpression: 'SET reviewedAt = :t, expiresAt = :e',
           ConditionExpression: '#s = :issued AND attribute_not_exists(reviewedAt)',
           ExpressionAttributeNames: { '#s': 'status' },
-          ExpressionAttributeValues: marshall({ ':issued': 'issued', ':t': now }),
+          ExpressionAttributeValues: marshall({ ':issued': 'issued', ':t': now, ':e': expiresAt }),
         }),
       ),
     ),
