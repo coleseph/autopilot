@@ -102,7 +102,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(7);
+    expect(Object.keys(buckets)).toHaveLength(8);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -114,7 +114,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(7);
+    expect(policies).toHaveLength(8);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -122,7 +122,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(5);
+    expect(kms).toHaveLength(6);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -353,6 +353,38 @@ describe('T-005 security acceptance', () => {
     expect(onDataKey[0]?.Condition).toEqual({
       Null: { 'kms:EncryptionContext:user_id': 'false' },
       StringEquals: { 'kms:EncryptionContext:purpose': 'user_dek' },
+    });
+  });
+
+  it('T-510: no application role can reach the compliance bucket', () => {
+    for (const role of ['Api', 'Workers'])
+      expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(/StorageCompliance/);
+  });
+
+  it('T-510 7a: a CloudTrail metric filter pages on user-DEK unwraps by the workers role', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('WorkersDekUnwrap'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    for (const needle of [
+      'kms.amazonaws.com',
+      'Decrypt',
+      'sessionIssuer.arn',
+      'WorkersTaskRole',
+      'KeysData',
+    ])
+      expect(pattern).toContain(needle);
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'WorkersDekUnwrap',
+      Namespace: 'Autopilot/Security',
+      Period: 3600,
+      Threshold: 200,
+      AlarmActions: Match.anyValue(),
+    });
+    prod.hasResourceProperties('AWS::CloudTrail::Trail', {
+      CloudWatchLogsLogGroupArn: Match.anyValue(),
+      CloudWatchLogsRoleArn: Match.anyValue(),
     });
   });
 

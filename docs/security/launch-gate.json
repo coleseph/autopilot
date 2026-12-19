@@ -12,7 +12,6 @@
     "G3: pen-test report not filed",
     "G4: docs/legal/review.json missing",
     "G5: docs/legal/subprocessors.md missing",
-    "G6: docs/runbooks/incident-response.md missing",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
     "G8: 89 threat(s) or abuse case(s) not re-reviewed",
@@ -39,7 +38,8 @@
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
     "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).",
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
-    "G12: CO-6: ATS fixture selectors verified read-only against real public pages."
+    "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
+    "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause."
   ],
   "gates": {
     "G1": {
@@ -61,7 +61,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 6,
+      "blocking": 7,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
@@ -91,7 +91,7 @@
       "title": "Subprocessor list published"
     },
     "G6": {
-      "blocking": 2,
+      "blocking": 1,
       "excepted": false,
       "ok": false,
       "title": "Incident response runbook and tabletop"
