@@ -4,6 +4,8 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 
 **Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.
 
+**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.
+
 ## Summary
 
 | Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |
@@ -54,6 +56,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `root config`
 - **Delivers:** pnpm + Turborepo workspace with the layout in doc 04 §2 (empty packages with READMEs), TypeScript strict project references, ESLint (typescript-eslint strict, no-floating-promises, import boundaries), Prettier, Vitest, dependency-cruiser rules from doc 04 §2, CLAUDE.md from doc 06 §7, this plan copied to docs/plan, PR template with acceptance-criteria checklist, CODEOWNERS.
 - **Acceptance criteria:** (1) `pnpm verify` runs typecheck, lint, unit tests and boundary checks and passes on the empty skeleton (2) A deliberate cross-boundary import fails dependency-cruiser (3) CLAUDE.md and docs/plan present
+- **Security acceptance (T-005):** (S1) ESLint bans eval/new Function/implied eval, enforces eqeqeq and no-implicit-coercion (ASVS V1.3.2, V15.3.5) (S2) CODEOWNERS covers packages/db, packages/crypto, packages/llm-gateway, packages/core/policy, packages/core/state-machine, apps/extension and infra
 - **Tests:** Boundary-rule self-test fixture
 - **Files likely affected:** `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `.eslintrc.cjs`, `.dependency-cruiser.cjs`, `CLAUDE.md`, `docs/plan/*`, `.github/pull_request_template.md`, `CODEOWNERS`
 - **Why this model:** Well-specified scaffolding with known tools; low ambiguity.
@@ -67,6 +70,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `.github/workflows`
 - **Delivers:** GitHub Actions: install with frozen lockfile, typecheck, lint, unit, integration (Postgres 16 + pgvector service), gitleaks, Semgrep (OWASP rules + custom chokepoint rules from doc 05 §5), CodeQL, osv-scanner, licence allowlist, SBOM (syft) artifact; actions pinned by SHA; egress blocked during tests except registries; branch protection documented as a runbook (applied by cole).
 - **Acceptance criteria:** (1) A PR adding a fake AWS key fails gitleaks (2) A PR importing @anthropic-ai/sdk outside packages/llm-gateway fails Semgrep (3) Integration job runs against a real Postgres (4) All actions pinned by commit SHA
+- **Security acceptance (T-005):** (S1) Semgrep rules with seeded fixtures for: sql.raw outside packages/db, child_process.exec, Math.random in token code, known CAPTCHA-solver or stealth packages, S2/S3 field names in route paths or query schemas [TM-DB-05, AB-08] (S2) `python3 docs/security/tools/check.py` runs in CI and fails on an unclassified column, unmapped ASVS requirement or ownerless threat (S3) Dependency remediation SLAs (critical 7 days, high 30 days) enforced by the osv-scanner job (ASVS V15.1.1, V15.2.1)
 - **Tests:** Seeded violation fixtures for each custom Semgrep rule
 - **Files likely affected:** `.github/workflows/*.yml`, `.semgrep/*.yml`, `docs/runbooks/branch-protection.md`
 - **Why this model:** Opus designs the gate set and custom rules (security-sensitive); Sonnet writes the workflow YAML.
@@ -104,6 +108,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `infra`
 - **Delivers:** Dev and prod environments in IaC per D-01: VPC with private subnets, RDS Postgres 16 (TLS required, encrypted, backups, PITR), S3 buckets (SSE-KMS, block public access, versioning, lifecycle for traces), KMS keys, Secrets Manager, ECS cluster with least-privilege task roles, GitHub OIDC deploy role, WAF on public endpoints, budget alarms.
 - **Acceptance criteria:** (1) `infra` deploys dev from CI via OIDC with no long-lived keys (2) No security group allows 0.0.0.0/0 except the load balancer on 443 (3) IAM policy review: no wildcard actions on data services (4) Checkov/tfsec (or cdk-nag) passes
+- **Security acceptance (T-005):** (S1) App, API, user-file downloads and portfolio sites are on separate hostnames; portfolio sites on a separate registrable domain [TM-SIT-01] (S2) KMS key policies scope Decrypt by encryption context (user id) and by role; only roles that need S3 plaintext get Decrypt; CloudTrail data events on Decrypt [TM-KEY-02] (S3) Per-service egress allowlists; crawler egress via proxy; IMDSv2 with hop limit 1 [TM-DSC-01] (S4) Logs ship to a separate account or bucket with object lock; app roles cannot delete logs [TM-OBS-02] (S5) Deploy role trusts only main + protected environment [TM-SUP-03]
 - **Tests:** IaC policy scan in CI | Synth snapshot tests
 - **Files likely affected:** `infra/**`
 - **Why this model:** Cloud security posture and IAM; blast radius is every environment.
@@ -130,6 +135,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/ats-core/guard`
 - **Delivers:** Defence in depth so nothing outside prod can submit to a real employer: an egress allowlist for workers in non-prod, Playwright route interception that only allows fixture hosts in tests, a `SubmitGate` primitive that refuses unless ENV=prod and the lane policy passes, and an extension build flag that disables submit-assist in dev builds.
 - **Acceptance criteria:** (1) A test that points the runner at a real Greenhouse URL in CI is blocked and logged (2) SubmitGate refuses in dev/staging regardless of inputs (3) Guard cannot be disabled by an env var alone in non-prod
+- **Security acceptance (T-005):** (S1) Guard state is logged and audited on every refused submit; guard fails closed when config cannot be read [TM-RUN-01]
 - **Tests:** Unit tests for SubmitGate truth table | Integration test proving egress block
 - **Files likely affected:** `packages/ats-core/src/guard/*`, `apps/workers/src/net/egress.ts`
 - **Why this model:** A miss is a real-world harm (a fake application to a real employer); Opus.
@@ -148,6 +154,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/db/schema`
 - **Delivers:** Drizzle schema split per domain (doc 04 §3), expand/contract migration policy, RLS enabled with a user_id policy on every user-owned table, app DB role without BYPASSRLS, a separate migrator role, `enc_` columns typed as ciphertext, append-only enforcement (trigger) on application_events and audit_events, indexes for hot paths.
 - **Acceptance criteria:** (1) Every user-owned table has RLS enabled and forced (2) Attempt to UPDATE/DELETE application_events fails (3) Migrations run forward from empty and are idempotent in CI (4) Schema matches doc 04 §3 or the ADR that changed it
+- **Security acceptance (T-005):** (S1) A CI test compares every Drizzle table and column with docs/security/register/classification.py and fails on a missing column or class mismatch (S2) Every column flagged E is a ciphertext type named enc_*; S3 intents cannot be written to plaintext `value` columns (CHECK constraint) (S3) UPDATE/DELETE rejected on application_events, audit_events, consents and application_snapshots [TM-DB-02] (S4) Separate roles: app (no BYPASSRLS), worker, migrator, read-only analytics with no access to E/K/H columns
 - **Tests:** Integration: cross-user read/write attempts return zero rows / fail | Migration up from empty in CI
 - **Files likely affected:** `packages/db/src/schema/*.ts`, `packages/db/migrations/*`, `packages/db/src/rls/*.sql`
 - **Why this model:** Schema and isolation are the invariant carriers for everything else.
@@ -161,6 +168,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/db/tx`
 - **Delivers:** `withUserTx(userId, fn)` that opens a transaction and sets app.user_id; system-actor transactions for workers with explicit, audited scope; a drift test that fails CI when a table with user_id lacks a policy; a lint rule forbidding raw pool queries outside the db package.
 - **Acceptance criteria:** (1) Drift test fails on a table added without a policy (2) Workers cannot query user data without naming the user (3) No third-party I/O is performed inside withUserTx (lint + review)
+- **Security acceptance (T-005):** (S1) Cross-tenant integration test: user A cannot read or write any row of user B in every user-owned table, via API and direct repository calls [TM-API-01, TM-DB-01] (S2) System-actor scopes are an enumerated list; each use writes an audit event [TM-DB-04]
 - **Tests:** Drift test | Negative isolation tests for every table
 - **Files likely affected:** `packages/db/src/tx.ts`, `packages/db/test/rls-drift.test.ts`
 - **Why this model:** A missed scope is a silent cross-user leak.
@@ -173,6 +181,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/auth`
 - **Delivers:** Integration with the chosen provider: passkeys, email magic link, Google sign-in; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).
 - **Acceptance criteria:** (1) Sensitive actions demand fresh MFA (2) Sessions list and revoke work (3) Extension token cannot call web-only routes (4) ASVS V6/V7 items for L2 checked
+- **Security acceptance (T-005):** (S1) Password sign-in disabled in the provider unless an ADR says otherwise; no SMS OTP (ASVS V6.2, V6.6.1) (S2) Session policy implemented and documented: web idle 12 h, absolute 30 days; extension access tokens 15 min with rotating refresh and reuse detection [TM-EXT-03] (S3) Step-up MFA (fresh within 10 minutes) for export, delete, viewing S3 answers, enabling Auto, approving agent sends, changing email or factors [AB-15] (S4) Account linking only on provider-verified email with explicit confirmation [TM-AUT-02] (S5) All auth events (success, failure, step-up, revoke) produce audit events (ASVS V16.3.1)
 - **Tests:** Integration auth flow tests | Authorization matrix covers every route
 - **Files likely affected:** `apps/api/src/auth/*`, `apps/web/app/(auth)/*`, `packages/contracts/src/auth.ts`
 - **Why this model:** Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.
@@ -186,6 +195,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/crypto`
 - **Delivers:** Per-user DEK wrapped by KMS, AES-256-GCM helpers with row-id associated data, typed `Encrypted<T>` column codec, key caching with TTL, rotation procedure, crypto-shred on deletion, S3 object key namespacing and signed-URL service with ownership check.
 - **Acceptance criteria:** (1) S3-class answers are ciphertext in the DB (2) Swapping ciphertext between rows fails to decrypt (3) Deleting a user destroys the DEK and later reads fail (4) Local KMS emulator used in tests
+- **Security acceptance (T-005):** (S1) docs/security/crypto.md: key policy, rotation and a cryptographic inventory (ASVS V11.1) (S2) Ciphertext format carries algorithm and key version for agility; AAD = table, column and row id [TM-KEY-01] (S3) Gmail tokens and push secrets use a dedicated KMS key separate from user DEKs [TM-INB-01]
 - **Tests:** Unit crypto tests incl. tamper cases | Integration test for crypto-shred
 - **Files likely affected:** `packages/crypto/src/*`, `packages/db/src/codecs/encrypted.ts`
 - **Why this model:** Cryptography and key handling; correctness is silent.
@@ -199,6 +209,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/observability`
 - **Delivers:** OpenTelemetry setup for API, workers and gateway; trace ids propagated through queues and into application_events, llm_calls and audit_events; structured logger with classification-driven redaction; `audit(actor, action, target, reason)` writer.
 - **Acceptance criteria:** (1) One application's trace links API request, worker steps and LLM calls (2) A log line containing an S3 value is redacted (test) (3) Every sensitive action in doc 05 §4 emits an audit event
+- **Security acceptance (T-005):** (S1) Redaction is driven by the classification register: S2 redacted, S3 and E/K/H never emitted; test feeds every register column through the logger [TM-OBS-01] (S2) Log inventory per layer in the package README (ASVS V16.1.1)
 - **Tests:** Redaction unit tests | Trace propagation integration test
 - **Files likely affected:** `packages/observability/src/*`
 - **Why this model:** Opus sets the event and redaction model; Sonnet implements.
@@ -212,6 +223,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/llm-gateway`
 - **Delivers:** Doc 04 §8 in full: route registry with Zod output schemas, prompt files with content hashes, routing table by route (Sonnet 5.5 and Opus 5.5 only, per D-08) with effort and max tokens, Anthropic SDK with structured outputs, refusal handling and fallbacks, prompt caching, response cache for deterministic routes, per-user and per-route budgets (fail closed), `never_llm` field guard, ledger rows, record/replay/live modes (replay default in CI), untrusted-text delimiting helper.
 - **Acceptance criteria:** (1) No other package can import the model SDK (Semgrep) (2) Over-budget call throws a typed error and writes a ledger row (3) Replay mode serves fixtures deterministically; live mode requires an explicit flag (4) Passing an S3-class field is rejected
+- **Security acceptance (T-005):** (S1) Gateway input guard rejects every register column flagged N; a generated test tries each one against each route [TM-LLM-02] (S2) Cross-user response cache only for routes whose declared inputs are all S0 [TM-LLM-05] (S3) Each route that reads U-flagged text has an injection test set in evals with zero tolerated side effects or schema escapes [TM-LLM-01]
 - **Tests:** Unit tests per gateway concern | Golden replay test for a sample route
 - **Files likely affected:** `packages/llm-gateway/src/*`, `packages/llm-gateway/prompts/*`
 - **Why this model:** Cost, safety and testability chokepoint for every AI feature.
@@ -225,6 +237,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/core/state-machine`
 - **Delivers:** Typed state machine (doc 04 §4) with `transition(app, event, actor)` validating edges, writing application_events and enqueuing outbox side effects in one transaction; workflow engine per D-06 with idempotency keys, retries with backoff, human waits (needs_you), timeouts (ghosted), and a DB trigger rejecting direct state writes.
 - **Acceptance criteria:** (1) Invalid transitions throw and are tested exhaustively (2) Direct UPDATE of applications.state fails (3) A worker crash mid-step resumes without duplicate side effects
+- **Security acceptance (T-005):** (S1) Workflow and outbox payloads are Zod schemas of ids and enums only; a test scans DBOS tables after a full run for register-classified S2/S3 values [TM-DB-06]
 - **Tests:** Exhaustive transition table tests | Crash-resume integration test
 - **Files likely affected:** `packages/core/src/state-machine/*`, `apps/workers/src/workflows/*`, `packages/db/src/outbox.ts`
 - **Why this model:** Durable engine and invariant carrier.
@@ -238,6 +251,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/core`
 - **Delivers:** Fastify app with Zod type provider, OpenAPI generation, typed client package for web and extension, error model, request ids, body limits, rate limiting, security headers, default-deny route registration that requires an ownership check declaration, health and readiness endpoints.
 - **Acceptance criteria:** (1) A route without an authz declaration fails to register (2) OpenAPI and client regenerate in CI with no diff (3) Oversized bodies rejected
+- **Security acceptance (T-005):** (S1) Authorization matrix test generated from the route table: every route x (owner, other user, anonymous, extension token) [TM-API-01] (S2) Request schemas are strict (unknown keys rejected); response schemas strip undeclared fields [TM-API-02] (S3) No S2/S3 fields in paths or query strings; Cache-Control: no-store on all API responses; TRACE returns 405; OpenAPI UI disabled in prod (S4) trustProxy limited to the ALB hop; duplicate scalar query params rejected (ASVS V15.3.4, V15.3.7)
 - **Tests:** Contract tests | Authorization matrix generator
 - **Files likely affected:** `apps/api/src/*`, `packages/contracts/src/*`
 - **Why this model:** Opus defines the route/authz contract; Sonnet builds it.
@@ -251,6 +265,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/files`
 - **Delivers:** Signed upload URLs with size and type limits, magic-byte sniffing, malware scan before a file becomes usable, quarantine bucket, signed download URLs after ownership check, lifecycle rules for traces.
 - **Acceptance criteria:** (1) EICAR test file is quarantined (2) Mismatched extension/content type rejected (3) Another user's object cannot be fetched
+- **Security acceptance (T-005):** (S1) Upload policy per purpose documented (types, extensions, max size, max unpacked size, max entries for DOCX) (ASVS V5.1.1) (S2) SVG and HTML uploads rejected; downloads served as attachments from the separate files hostname [TM-FIL-03] (S3) Objects for S3 purposes (traces, exports, snapshots) encrypted with the user DEK before upload [TM-RUN-04]
 - **Tests:** Integration tests with the local S3 emulator
 - **Files likely affected:** `apps/api/src/files/*`, `apps/workers/src/scan/*`
 - **Why this model:** Bounded service; Opus review because it touches crypto/storage boundaries.
@@ -264,6 +279,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/web/layout`
 - **Delivers:** Next.js App Router shell with the doc 07 §2 navigation, auth-guarded layout, design tokens and core components (Radix/shadcn based) in packages/ui, empty/loading/error states, strict CSP with nonces, WCAG 2.2 AA checks.
 - **Acceptance criteria:** (1) axe checks pass on every shell page (2) CSP has no unsafe-inline (3) Navigation matches doc 07 §2
+- **Security acceptance (T-005):** (S1) No third-party scripts or trackers; Sentry browser SDK with PII scrubbing keyed on the register [TM-WEB-05] (S2) No S2/S3 values in localStorage, sessionStorage or IndexedDB; logout clears client caches [TM-WEB-04]
 - **Tests:** Playwright smoke + axe | Component tests
 - **Files likely affected:** `apps/web/app/**`, `packages/ui/src/**`
 - **Why this model:** Isolated UI work.
@@ -277,6 +293,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/config`
 - **Delivers:** Zod-validated environment config loaded once at startup, feature_flags table with per-user overrides, flag checks usable from API, workers and web.
 - **Acceptance criteria:** (1) Startup fails on a missing required variable (2) Flags evaluate per user
+- **Security acceptance (T-005):** (S1) Config schema rejects debug or test flags when ENV=prod; fixture servers and dev routes are excluded from prod builds (test) (ASVS V13.4.2, V15.2.3)
 - **Tests:** Unit tests
 - **Files likely affected:** `packages/config/src/*`
 - **Why this model:** Bounded utility.
@@ -289,6 +306,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `infra/observability`
 - **Delivers:** Exporters to the chosen backend, Sentry for web/API/workers/extension, dashboards (API latency, worker queue depth, LLM cost per route and per user, application funnel), alerts (error rate, budget burn, queue stuck).
 - **Acceptance criteria:** (1) LLM cost per route visible daily (2) Alert fires in a staged failure test
+- **Security acceptance (T-005):** (S1) Alerts on: authz-denial spikes, RLS errors, never_llm guard hits, guard refusals, LLM budget burn, cap-ceiling hits [AB-01, TM-LLM-04]
 - **Tests:** Smoke test emits a trace visible in the backend
 - **Files likely affected:** `infra/observability/*`, `packages/observability/src/exporters.ts`
 - **Why this model:** Configuration work.
@@ -301,6 +319,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `evals`
 - **Delivers:** Offline eval runner over datasets in /fixtures/evals, graders (schema, provenance, banned phrases, rubric via model), score history, cost caps, nightly job on live models, PR job in replay mode; threshold gates per route.
 - **Acceptance criteria:** (1) Each LLM route has a dataset and a passing threshold (2) A prompt change that lowers a score below threshold fails the nightly gate
+- **Security acceptance (T-005):** (S1) Injection and abuse eval sets per route (hidden instructions in job text, emails and profile fields) gate prompt changes [TM-LLM-01, AB-10]
 - **Tests:** Harness self-tests
 - **Files likely affected:** `packages/evals/src/*`, `fixtures/evals/**`
 - **Why this model:** Opus designs graders and thresholds; Sonnet implements runner.
@@ -332,6 +351,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/profiles`
 - **Delivers:** Profiles API and model per D-12: titles, seniority, resume variants, targets, autonomy, caps, answer overrides; a single resolver `resolveForProfile(user, profile, key)` implementing inheritance; duplicate-profile; cross-profile company dedupe rule.
 - **Acceptance criteria:** (1) Resolver precedence tested for every answer intent class (2) Same company not applied to from two profiles within 7 days
+- **Security acceptance (T-005):** (S1) Hard ceilings are per user summed across profiles; duplicating a profile cannot raise the total [AB-01] (S2) Legal name and contact come from the account, not the profile [AB-07]
 - **Tests:** Unit tests for resolver | API integration tests
 - **Files likely affected:** `packages/core/src/profiles/*`, `apps/api/src/profiles/*`
 - **Why this model:** Inheritance rules are a design call; implementation is CRUD.
@@ -345,6 +365,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/resume`
 - **Delivers:** Sandboxed extraction (PDF text via pdf.js, DOCX via mammoth) with no network, `parseResume` gateway route producing roles and atomic facts with source spans, dedupe, user review UI data, never-use flags, re-import merges without duplicating.
 - **Acceptance criteria:** (1) Every fact has a source span into the original text (2) Golden set of 30 resumes parses with ≥ 95% role accuracy (3) Parsing worker has no network egress
+- **Security acceptance (T-005):** (S1) Parser runs with no network, no AWS credentials, read-only FS, CPU/memory/time limits; XML external entities disabled [TM-FIL-01] (S2) Resume name that differs from the account legal name is flagged for the user [AB-07]
 - **Tests:** Golden replay tests | Sandbox egress test
 - **Files likely affected:** `apps/workers/src/resume/*`, `packages/llm-gateway/prompts/parseResume.md`, `apps/api/src/experience/*`
 - **Why this model:** Opus designs the fact schema and provenance; Sonnet builds the pipeline.
@@ -371,6 +392,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/intents`
 - **Delivers:** Canonical intent taxonomy (doc 04 §7) with risk class, answer type, inheritance rule and exemplars; lexicon; matcher pipeline (lexicon → embeddings → Sonnet 5.5 at low effort → unknown) with thresholds; observation logging; review queue for new exemplars; seed from Greenhouse questions payloads of 500 real postings (public data).
 - **Acceptance criteria:** (1) ≥ 97% accuracy and 0 risky-intent false matches on a 1,000-question labelled set (2) Risky intents only resolve to stored user answers (3) Unknown questions produce needs-you items
+- **Security acceptance (T-005):** (S1) Global exemplars and mappings change only after review or confirmation by k >= 5 distinct established accounts; risky intents never auto-promoted [AB-16]
 - **Tests:** Labelled evaluation set in CI (replay)
 - **Files likely affected:** `packages/intents/src/*`, `fixtures/evals/intents/*`
 - **Why this model:** The heart of answer reuse; a wrong match puts a false answer on a real application.
@@ -384,6 +406,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/web/answers`
 - **Delivers:** Screens and API for the standard questions in doc 07 §1 step 4, voluntary self-ID screen where each answer must be chosen (no pre-selected default; 'I don't wish to answer' offered) with explanations, encryption of S3-class answers, audit on view/change.
 - **Acceptance criteria:** (1) EEO/veteran/disability stored encrypted; onboarding cannot complete until each is answered (decline allowed); no option pre-selected (2) Every answer maps to an intent
+- **Security acceptance (T-005):** (S1) Viewing S3 answers requires step-up and writes an audit event; S3 answers are never returned in list endpoints [AB-15]
 - **Tests:** Playwright flow | Encryption integration test
 - **Files likely affected:** `apps/web/app/answers/*`, `apps/api/src/answers/*`
 - **Why this model:** UI + CRUD; Opus review for encrypted fields.
@@ -435,6 +458,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/privacy`
 - **Delivers:** Self-serve export (JSON + files) and deletion with step-up MFA, 30-day deletion workflow with crypto-shred, retention jobs per D-16, consent records.
 - **Acceptance criteria:** (1) Export contains every user-owned table (2) After deletion no row or object for the user remains and backups are unreadable (DEK destroyed)
+- **Security acceptance (T-005):** (S1) Export archive delivered by a 10-minute signed URL after step-up; export contains only the user's own records (no job corpus, no other users' data) [AB-03, AB-15] (S2) Retention jobs implement every retention rule in data-classification.md (test per table)
 - **Tests:** Integration: full lifecycle
 - **Files likely affected:** `apps/api/src/privacy/*`, `apps/workers/src/retention/*`
 - **Why this model:** Opus designs completeness and shredding; Sonnet implements.
@@ -453,6 +477,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/sources/core`
 - **Delivers:** Connector interface (list/fetch/normalize), per-source terms flags stored on jobs, politeness (per-host concurrency, backoff, ETag/If-Modified-Since, robots.txt for crawls), SSRF-safe fetcher, scheduler, and a resolver that maps any job URL (incl. saved LinkedIn URLs, without fetching LinkedIn) to a canonical ATS posting.
 - **Acceptance criteria:** (1) Fetcher refuses private IP ranges and non-https (2) Per-host rate never exceeded under load test (3) Terms flags present on every job row
+- **Security acceptance (T-005):** (S1) Fetcher refuses non-https, non-443/80 ports, private, loopback, link-local, CGNAT and metadata ranges after DNS resolution; redirects re-validated per hop, max 3 [TM-DSC-01, AB-04] (S2) Response size and time caps; decompression-bomb test [TM-DSC-03]
 - **Tests:** Recorded-HTTP (HAR) tests | SSRF negative tests
 - **Files likely affected:** `packages/sources/src/core/*`
 - **Why this model:** Network-facing, legal-terms-carrying framework.
@@ -491,6 +516,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/sources/registry`
 - **Delivers:** Import the CC BY ATS directory (attribution), JSON-LD JobPosting crawler that discovers boards from company career pages, user-added companies, board health checks and retirement.
 - **Acceptance criteria:** (1) ≥ 9,000 boards seeded with health status (2) Crawler respects robots.txt and rate limits
+- **Security acceptance (T-005):** (S1) User-added boards are validated (known ATS or JobPosting JSON-LD) and limited per user; per-host limits are global across users [AB-04]
 - **Tests:** HAR tests for crawler
 - **Files likely affected:** `packages/sources/src/registry/*`
 - **Why this model:** Bounded data work.
@@ -528,6 +554,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/dedupe`
 - **Delivers:** Fingerprinting (company + normalized title + location + description simhash), repost detection, closed detection on refresh, ghost-risk score.
 - **Acceptance criteria:** (1) Duplicate rate on a labelled set ≤ 2% false merges (2) Closed jobs leave queues within one refresh
+- **Security acceptance (T-005):** (S1) Apply URLs must resolve to a known ATS host or the company's own domain; scam/ghost heuristics with a user report path [TM-DSC-02]
 - **Tests:** Unit + labelled set
 - **Files likely affected:** `apps/workers/src/dedupe/*`
 - **Why this model:** Bounded algorithms.
@@ -566,6 +593,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/core/policy`
 - **Delivers:** Pure `classify()` per doc 04 §5 with user-visible reasons and policy version; re-evaluated at submit time by SubmitGate.
 - **Acceptance criteria:** (1) Exhaustive table tests over every rule (2) Auto lane impossible when any risky intent lacks a confirmed answer (3) Policy version stored on every match
+- **Security acceptance (T-005):** (S1) Policy errors or missing inputs fail closed to Manual (ASVS V16.5.3)
 - **Tests:** Property-based tests
 - **Files likely affected:** `packages/core/src/policy/*`
 - **Why this model:** Decides what is submitted without a human; Opus.
@@ -579,6 +607,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/queue`
 - **Delivers:** Per-profile queue ordered by strength, daily/weekly caps enforced server-side, per-company diversity limit, skip reasons captured for tuning.
 - **Acceptance criteria:** (1) Caps cannot be exceeded by concurrent requests (test) (2) Queue API p95 < 300 ms
+- **Security acceptance (T-005):** (S1) Hard ceilings independent of plan and profile count, enforced in the same transaction as the cap decrement (concurrency test) [AB-01] (S2) Same company at most once per 7 days across profiles; per-board daily limit; fit-threshold floor
 - **Tests:** Concurrency test | API tests
 - **Files likely affected:** `apps/api/src/queue/*`
 - **Why this model:** Bounded; review because it gates submissions.
@@ -609,6 +638,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/core/provenance`
 - **Delivers:** Fact selection, `tailorResume` route (Sonnet 5.5), bullets with fact_ids, provenance validator (claims and numbers must exist in cited facts), banned phrases, date/title consistency, voice check, no keyword stuffing rule (posting terms only where a fact supports them).
 - **Acceptance criteria:** (1) Golden set: 0 unsupported claims, 0 invented numbers (2) Validator rejects a planted fabricated bullet (3) Cost per tailoring < $0.05 in replay accounting
+- **Security acceptance (T-005):** (S1) Profile and fact text is treated as data: an eval proves instructions planted in facts or voice samples do not change output structure or add claims [AB-05, AB-10]
 - **Tests:** Golden tests | Validator unit tests incl. adversarial cases
 - **Files likely affected:** `packages/core/src/provenance/*`, `apps/workers/src/tailor/*`
 - **Why this model:** The honesty guarantee; Opus.
@@ -660,6 +690,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/ats-core`
 - **Delivers:** Doc 04 §6: adapter interface, FormSchema, pure FillPlan, BrowserDriver abstraction (extension and Playwright), challenge detectors, SubmitGate integration, field signature cache, traces and screenshots; full Greenhouse adapter (API-first schema, DOM fallback).
 - **Acceptance criteria:** (1) All Greenhouse fixture variants fill correctly (2) Any challenge variant aborts to needs-you without interacting (3) Same FillPlan executes in both drivers
+- **Security acceptance (T-005):** (S1) Fill only fields in the reviewed FillPlan by signature; hidden or zero-size inputs never filled; S3 fields only on exact intent match [TM-EXT-02, TM-TLR-03] (S2) DOM-sourced FormSchemas carry no field values (test) [TM-EXT-05] (S3) S3 fields masked in screenshots and traces [TM-RUN-04]
 - **Tests:** Fixture e2e for each variant | Pure plan unit tests
 - **Files likely affected:** `packages/ats-core/src/*`, `packages/ats-adapters/src/greenhouse/*`
 - **Why this model:** Framework every adapter and runtime depends on; safety-critical.
@@ -697,6 +728,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/extension`
 - **Delivers:** MV3 extension (WXT): pairing, side panel, content scripts per supported ATS using the shared FillPlan, highlight of filled and missing fields, submission capture after the user clicks the site's Submit, outcome report, 'Save job' (URL + title only) on other sites; minimal permissions; no remote code.
 - **Acceptance criteria:** (1) Extension never clicks submit in One-tap (2) Permissions limited to named ATS hosts + activeTab (3) Store-policy checklist passes (4) Dev builds cannot assist submission (T-008)
+- **Security acceptance (T-005):** (S1) Background accepts messages only from its own content scripts on allowlisted hosts, Zod-validated; no externally_connectable [TM-EXT-01] (S2) Tokens only in chrome.storage.session; no S2/S3 persisted in extension storage (S3) No fill code path on LinkedIn, Indeed or Glassdoor hosts [AB-09] (S4) Releases built and uploaded by CI only; store account has 2FA [TM-EXT-04]
 - **Tests:** Playwright with unpacked extension against fixtures
 - **Files likely affected:** `apps/extension/**`
 - **Why this model:** Opus designs the trust model; Sonnet builds.
@@ -710,6 +742,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/auto-runner`
 - **Delivers:** Isolated Playwright container per attempt, egress allowlist, no captcha services or stealth plugins, re-check of lane policy at submit, stop-on-challenge, per-user and per-board rate limits, traces; behind a flag with a go-live gate (100 fixture runs + 20 supervised real runs by cole on his own applications).
 - **Acceptance criteria:** (1) Challenge variants always abort (2) Runner cannot submit outside prod (T-008) (3) Flag off by default for every user
+- **Security acceptance (T-005):** (S1) One container per attempt with read-only FS, no AWS credentials beyond a one-time scoped token, egress only to the target ATS host [TM-RUN-02]
 - **Tests:** Fixture e2e | Chaos tests (container kill mid-fill)
 - **Files likely affected:** `apps/workers/src/auto-runner/*`, `infra/runner/*`
 - **Why this model:** Unattended submission on a user's behalf; Opus.
@@ -777,6 +810,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/inbox/classifier`
 - **Delivers:** Categories (rejection, interview/scheduling, assessment/action, recruiter outreach, auto-ack, verification code, other); rules first, Sonnet 5.5 low-effort route only when rules can't decide; thresholds tuned so interview/assessment false-negatives ≈ 0; labelled set built from synthetic and consented samples; no bodies stored.
 - **Acceptance criteria:** (1) 0 interview/assessment emails classified as rejection/auto-ack on the eval set (2) Verification codes never actioned (3) Low confidence leaves mail untouched
+- **Security acceptance (T-005):** (S1) ATS-domain trust requires DMARC/DKIM pass in Authentication-Results [AB-12] (S2) Classifier route has no tools and enum-only output; injection set in the eval [TM-INB-04]
 - **Tests:** Eval gate in CI (replay)
 - **Files likely affected:** `packages/inbox/src/classifier/*`, `fixtures/evals/email/*`
 - **Why this model:** Costly error class (burying an interview); Opus.
@@ -802,6 +836,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/gmail`
 - **Delivers:** Per D-04 (cole chose full Gmail access now): Google OAuth with incremental consent for gmail.modify only, tokens encrypted with a separate KMS key, Gmail push (Pub/Sub watch) with history-based sync and polling fallback, server-side classification via T-502 storing no bodies, label/archive only with undo, dry-run mode, verification codes never touched, interview/assessment mail never leaves the inbox, user-visible activity log, revoke and purge on disconnect; capped at 100 users while unverified.
 - **Acceptance criteria:** (1) Tokens encrypted with a separate key (2) No email body persisted anywhere, including logs and traces (test) (3) Disconnect revokes the token and purges derived data (4) Unverified-app cap of 100 users enforced
+- **Security acceptance (T-005):** (S1) Pub/Sub push verified by OIDC token audience and issuer [TM-INB-06] (S2) Test asserts no body or subject text in DB, logs, traces, LLM ledger or Sentry events [TM-INB-02] (S3) One Gmail mailbox can be connected to one account only [AB-06]
 - **Tests:** Integration with Gmail API mocks | Redaction and no-body persistence tests
 - **Files likely affected:** `apps/workers/src/gmail/*`, `apps/api/src/inbox/*`
 - **Why this model:** Restricted-scope data handling under an external audit; Opus.
@@ -867,6 +902,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/api/billing`
 - **Delivers:** Stripe subscriptions and Meters, entitlements, server-side caps tied to plan, verified idempotent webhooks, COGS report from the LLM ledger to set pricing.
 - **Acceptance criteria:** (1) Webhook signature verified; replay is idempotent (2) Entitlements enforced server-side
+- **Security acceptance (T-005):** (S1) One active subscription per payment fingerprint; entitlements recomputed from Stripe state, never from client input [AB-06, TM-BIL-01]
 - **Tests:** Stripe test-mode integration tests
 - **Files likely affected:** `apps/api/src/billing/*`
 - **Why this model:** Money and entitlements; Opus design.
@@ -880,6 +916,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/notify`
 - **Delivers:** Email and web-push digests, needs-you alerts, interview alerts, all via the outbox; user preferences and quiet hours.
 - **Acceptance criteria:** (1) No duplicate notifications under retries
+- **Security acceptance (T-005):** (S1) No S2/S3 values in email or push bodies; header values reject CR/LF (ASVS V1.3.11)
 - **Tests:** Integration
 - **Files likely affected:** `apps/workers/src/notify/*`
 - **Why this model:** Bounded.
@@ -892,6 +929,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `docs/security`
 - **Delivers:** ASVS L2 verification against T-005's map, external penetration test, privacy policy and ToS through legal review, subprocessor list, incident response runbook, backup restore drill, ATS and aggregator terms review sign-off.
 - **Acceptance criteria:** (1) All ASVS L2 items pass or have accepted exceptions signed by cole (2) Pen-test highs and criticals fixed (3) Restore drill under RTO
+- **Security acceptance (T-005):** (S1) Verification runs against docs/security/asvs-map.md; provider-evidence rows have the auth provider's and AWS's reports filed (S2) Threat model and abuse cases re-reviewed; any new residual risk rated High has an owner and date
 - **Tests:** n/a (gate)
 - **Files likely affected:** `docs/security/launch-gate.md`
 - **Why this model:** Go/no-go judgment; Opus.
@@ -916,6 +954,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/admin`
 - **Delivers:** Admin app with no standing access to user data; user-granted time-boxed support access; every view audited; break-glass procedure.
 - **Acceptance criteria:** (1) Support cannot view S3-class data at all (2) All access audited and visible to the user
+- **Security acceptance (T-005):** (S1) Prod database access only through break-glass with two-person approval, time-boxed and audited [AB-13] (S2) Staff accounts require hardware-key MFA; support can terminate a user's sessions (ASVS V7.4.5)
 - **Tests:** Authorization tests
 - **Files likely affected:** `apps/admin/**`
 - **Why this model:** Insider-access control; Opus design.
@@ -946,6 +985,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/web/coach`
 - **Delivers:** Per D-19 (voice from the start): browser microphone capture, streaming or chunked speech-to-text via the provider chosen in D-21 through a gateway-style adapter, transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.
 - **Acceptance criteria:** (1) Audio deleted within 24 hours (test with clock control) (2) Rubric scores stable across replays of the same transcript (3) Works without voice (text fallback) (4) Mic permission requested only on the practice screen
+- **Security acceptance (T-005):** (S1) If audio streams over our own WebSocket: WSS only, Origin check, token bound to the session (ASVS V4.4) (S2) Audio objects tagged for a 24-hour lifecycle as well as the deletion job (belt and braces) [TM-COA-01]
 - **Tests:** Golden transcript→feedback tests | Retention job integration test | Playwright with fake media stream
 - **Files likely affected:** `apps/web/app/interviews/practice/**`, `packages/core/src/coach/*`, `apps/workers/src/stt/*`
 - **Why this model:** Opus designs the audio data flow, retention and rubric; Sonnet builds capture and UI.
@@ -958,6 +998,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/agents`
 - **Delivers:** Doc 04 §13: plan → steps, every external effect is a pending action needing per-action approval, budgets, caps, kill switch, audit; verification of gmail.send scope tier and LinkedIn share API availability.
 - **Acceptance criteria:** (1) No agent action executes without approval (test) (2) Kill switch halts in-flight runs
+- **Security acceptance (T-005):** (S1) No bulk approve: each send is approved individually; first approval per session needs step-up [AB-02, TM-AGT-01] (S2) Email-derived content can never create an agent_action without the user starting it [TM-INB-04]
 - **Tests:** Unit + integration
 - **Files likely affected:** `packages/agents/src/*`
 - **Why this model:** Autonomous actions on a user's behalf; Opus.
@@ -971,6 +1012,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/agents/followup`
 - **Delivers:** Timed thank-you and follow-up drafts after interviews and silent applications; send via mailto/copy, Gmail send later.
 - **Acceptance criteria:** (1) Drafts cite the interview and facts; nothing sends without approval
+- **Security acceptance (T-005):** (S1) One message per contact per 30 days; suppression list honoured [AB-02]
 - **Tests:** Golden
 - **Files likely affected:** `packages/agents/src/followup/*`
 - **Why this model:** Bounded on the runner.
@@ -983,6 +1025,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `packages/agents/outreach`
 - **Delivers:** For top-strength jobs: identify contact roles from public company pages, GitHub orgs and user-supplied contacts (no LinkedIn scraping), draft personal notes with provenance, weekly caps, CAN-SPAM-aware content.
 - **Acceptance criteria:** (1) No LinkedIn host fetched (egress test) (2) Weekly cap enforced
+- **Security acceptance (T-005):** (S1) Weekly cap on new contacts and sends; contact emails hidden until a draft is approved; global suppression list; CAN-SPAM identity and opt-out line in every draft [AB-02, AB-14]
 - **Tests:** HAR + golden
 - **Files likely affected:** `packages/agents/src/outreach/*`
 - **Why this model:** Opus designs sourcing and anti-spam rules; Sonnet builds.
@@ -995,6 +1038,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Hot files / collision group:** `apps/workers/site`
 - **Delivers:** Static site from facts and projects with themes, hosted on our CDN subdomain or exported to the user's GitHub Pages; link usable in applications.
 - **Acceptance criteria:** (1) Only facts the user marks public appear
+- **Security acceptance (T-005):** (S1) Fixed themes from structured fields only (no raw HTML/JS); outbound links checked against a malicious-URL list; takedown runbook [AB-11, TM-SIT-01]
 - **Tests:** Snapshot tests
 - **Files likely affected:** `apps/workers/src/site/*`
 - **Why this model:** Bounded.
