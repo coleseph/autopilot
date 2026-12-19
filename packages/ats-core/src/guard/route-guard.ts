@@ -19,7 +19,7 @@ export interface GuardedRoute {
 }
 
 export interface Routable {
-  route(url: string, handler: (route: GuardedRoute) => Promise<void>): Promise<void>;
+  route(url: string, handler: (route: GuardedRoute) => Promise<void>): Promise<unknown>;
 }
 
 export interface RouteGuardOptions {

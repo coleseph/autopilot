@@ -1,5 +1,14 @@
 # @autopilot/ats-adapters
 
-Greenhouse, Lever, Ashby adapters.
+Vendor adapters built on `@autopilot/ats-core`. Each supplies only the vendor-specific parts; planning, filling, verifying and submitting are shared.
 
-Status: empty skeleton (T-002). See docs/plan/04_ARCHITECTURE.md section 2.
+## Greenhouse (T-405)
+
+- `detect`: `https://boards.greenhouse.io/{token}/jobs/{id}` and `job-boards.*`, US and EU; the loopback fixture at `/greenhouse/{token}/jobs/{id}`. Plain http real hosts are rejected.
+- `fetchSchema`: Job Board API `GET /v1/boards/{token}/jobs/{id}?questions=true`, Zod-validated; unknown question types become `unsupported` fields (needs-you). Returns null for a closed job (404).
+- `parseForm`: DOM fallback over a snapshot, and how the live page is matched at fill time.
+- Fixed vendor names (`first_name`, `resume`, `job_application[gender]`, `gdpr_*` ...) are keyed by name and map to intents exactly (`src/greenhouse/names.ts`); EEO answers can only reach EEO fields this way. Demographic questions differ per job, so they map by label and always go to needs-you.
+
+Tests: `src/greenhouse/greenhouse.e2e.test.ts` runs every T-007 Greenhouse variant in Chromium (`pnpm test:e2e`): API and DOM schemas agree; every non-challenge variant fills and submits through the non-prod SubmitGate; every challenge aborts with zero page actions; the same FillPlan in the DOM driver (injected bundle, as the extension runs it) and the Playwright driver produces identical submissions; honeypots and duplicate fields are not filled; S3 values never appear in traces.
+
+Fidelity: the fixture markup is unverified against live Greenhouse pages (fixtures/ats/README.md). Before the extension relies on `parseForm` for a real page, compare it with a saved real page. In particular, live pages may style the file input as visually hidden, which the executor currently refuses to fill.
