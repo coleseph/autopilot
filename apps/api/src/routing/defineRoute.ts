@@ -26,6 +26,8 @@ const RATE_LIMITS = {
   auth: { max: 10, timeWindow: '1 minute' },
   upload: { max: 20, timeWindow: '1 minute' },
   llm: { max: 30, timeWindow: '1 minute' },
+  /** Public recipient opt-out (T-604): 5 per IP per hour; a global daily cap is enforced in the service. */
+  optout: { max: 5, timeWindow: '1 hour' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;

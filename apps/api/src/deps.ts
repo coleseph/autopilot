@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
+import type { OutreachService } from './outreach/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
@@ -85,4 +86,6 @@ export interface AppDeps {
   applications: ApplicationsService;
   /** Needs-you queue (T-410). */
   needsYou: NeedsYouService;
+  /** Outreach contacts and the public recipient opt-out (T-604). */
+  outreach: OutreachService;
 }
