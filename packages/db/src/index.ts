@@ -34,10 +34,18 @@ export {
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
+export * from './enrichment.js';
+export * from './geo.js';
 export * from './scopes.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
 export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
+export {
+  mapTitleToCatalog,
+  TITLE_MATCH_MARGIN,
+  TITLE_MATCH_MIN,
+  type TitleMapping,
+} from './catalog/map.js';
 export type { Ciphertext, Hmac, WrappedKey } from './schema/columns.js';
 export {
   assertNotInDbTx,

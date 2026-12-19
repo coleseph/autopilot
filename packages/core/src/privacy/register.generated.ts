@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '60d7a2ac0098a421727649da83e129797f17a1d9d803e3a1ed8af77e86834eed';
+export const REGISTER_HASH = '00980f3d72f77d2fcedeb8e7c45055a0564c4b89be74b18cdc151805132da6b3';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1745,6 +1745,247 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'normalized_title',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'title_match_score',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority_source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'comp_period',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'comp_source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'description_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enrich_status',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enrich_attempts',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enriched_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enriched_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enrich_claimed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_locations',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'raw',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'city',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'region',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'country',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'geo_place_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lat',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lon',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'geo_places',
+    owner: 'global',
+    retention: 'versioned; GeoNames cities15000 (CC BY 4.0)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ascii_name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'region',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'country',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lat',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lon',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'population',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'alt_names',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_enrichments',
+    owner: 'global',
+    retention: 'unreferenced rows deleted after 90 days (T-307 sweep)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enrichment_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'requirements',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'knockouts',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'model_seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'prompt_versions',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'cost_usd_micros',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1849,6 +2090,21 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'required',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'years',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1887,6 +2143,26 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confidence',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quote_start',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quote_end',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'content_hash',
         cls: 'S0',
         flags: '',
       },

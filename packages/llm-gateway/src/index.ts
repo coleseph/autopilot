@@ -40,6 +40,11 @@ export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.j
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
+  ExtractKnockoutsOutput,
+  KnockoutKind,
+  extractKnockouts,
+} from './routes/extract-knockouts.js';
+export {
   ParseResumeOutput,
   ResumeFact,
   ResumeRole,
