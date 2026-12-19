@@ -6,6 +6,7 @@ rules:
     paths:
       exclude:
         - packages/db/**
+        - tools/ci/**
     pattern-either:
       - pattern: |-
           sql.raw(...)

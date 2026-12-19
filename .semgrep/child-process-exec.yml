@@ -7,15 +7,20 @@ rules:
       exclude:
         - tools/**
     pattern-either:
-      - pattern: |-
-          $CP.exec(...)
-      - pattern: |-
-          $CP.execSync(...)
+      - patterns:
+          - pattern-either:
+              - pattern: |-
+                  $CP.exec(...)
+              - pattern: |-
+                  $CP.execSync(...)
+              - pattern: |-
+                  $CP.spawn(..., {..., shell: true, ...})
+          - metavariable-regex:
+              metavariable: $CP
+              regex: ^(cp|child_process|childProcess|proc)$
       - pattern: |-
           exec(...)
       - pattern: |-
           execSync(...)
-      - pattern: |-
-          $CP.spawn(..., {..., shell: true, ...})
       - pattern: |-
           spawn(..., {..., shell: true, ...})

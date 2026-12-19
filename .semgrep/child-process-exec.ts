@@ -8,3 +8,5 @@ spawn('ls', [], { shell: true });
 execFile('ls', ['-l']);
 // ok: autopilot.child-process-exec
 spawn('ls', [], {});
+// ok: autopilot.child-process-exec
+const m = /boundary=(.+)/i.exec(contentType);
