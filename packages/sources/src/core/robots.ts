@@ -13,7 +13,6 @@ import { systemClock } from './politeness.js';
 interface Rule {
   readonly allow: boolean;
   readonly pattern: string;
-  readonly regex: RegExp;
 }
 
 export interface Robots {
@@ -26,13 +25,42 @@ export const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000;
 const ALLOW_ALL: Robots = { isAllowed: () => true };
 const DISALLOW_ALL: Robots = { isAllowed: () => false };
 
-function compile(pattern: string): RegExp {
+const MAX_PATTERN = 512;
+const MAX_PATH = 2048;
+
+/**
+ * Matches a robots path pattern (`*` wildcard, trailing `$` anchor) against a path
+ * prefix-wise. Iterative wildcard matching with single backtrack point: O(n·m) worst
+ * case on bounded inputs, no regular expressions built from remote text.
+ */
+export function robotsPatternMatches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith('$');
-  const body = (anchored ? pattern.slice(0, -1) : pattern)
-    .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('.*');
-  return new RegExp(`^${body}${anchored ? '$' : ''}`);
+  const pat = anchored ? pattern.slice(0, -1) : pattern;
+  const text = path.slice(0, MAX_PATH);
+  let p = 0;
+  let t = 0;
+  let star = -1;
+  let mark = 0;
+  while (t < text.length) {
+    if (p < pat.length && pat[p] !== '*' && pat[p] === text[t]) {
+      p += 1;
+      t += 1;
+    } else if (p < pat.length && pat[p] === '*') {
+      star = p;
+      mark = t;
+      p += 1;
+    } else if (p === pat.length && !anchored) {
+      return true; // pattern consumed: prefix match
+    } else if (star !== -1) {
+      p = star + 1;
+      mark += 1;
+      t = mark;
+    } else {
+      return false;
+    }
+  }
+  while (p < pat.length && pat[p] === '*') p += 1;
+  return p === pat.length;
 }
 
 /** Parses robots.txt and returns the rules for `productToken` (falls back to `*`). */
@@ -43,10 +71,10 @@ export function parseRobots(text: string, productToken: string): Robots {
   let lastWasAgent = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
-    const m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(line);
-    if (!m) continue;
-    const key = (m[1] ?? '').toLowerCase();
-    const value = (m[2] ?? '').trim();
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
     if (key === 'user-agent') {
       if (!current || !lastWasAgent) {
         current = { agents: [], rules: [] };
@@ -58,8 +86,8 @@ export function parseRobots(text: string, productToken: string): Robots {
     }
     lastWasAgent = false;
     if (!current || (key !== 'allow' && key !== 'disallow')) continue;
-    if (value === '') continue; // empty Disallow allows everything
-    current.rules.push({ allow: key === 'allow', pattern: value, regex: compile(value) });
+    if (value === '' || value.length > MAX_PATTERN) continue; // empty Disallow allows everything
+    current.rules.push({ allow: key === 'allow', pattern: value });
   }
   const mine = groups.filter((g) => g.agents.includes(token));
   const chosen = mine.length > 0 ? mine : groups.filter((g) => g.agents.includes('*'));
@@ -69,7 +97,7 @@ export function parseRobots(text: string, productToken: string): Robots {
     isAllowed(pathAndQuery) {
       let best: Rule | undefined;
       for (const r of rules) {
-        if (!r.regex.test(pathAndQuery)) continue;
+        if (!robotsPatternMatches(r.pattern, pathAndQuery)) continue;
         if (
           !best ||
           r.pattern.length > best.pattern.length ||

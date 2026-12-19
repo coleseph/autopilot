@@ -38,6 +38,7 @@ export type Resolution =
 
 type AtsPosting = Extract<Resolution, { kind: 'ats_posting' }>;
 
+const MAX_URL = 4096;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIGITS = /^\d{1,20}$/;
@@ -121,11 +122,24 @@ function aggregatorSite(host: string): AggregatorSite | undefined {
   return undefined;
 }
 
+/** Job id from /jobs/view/<slug-ending-in-digits>/ without a regex on user input. */
+function linkedinViewId(pathname: string): string | null {
+  const parts = pathname.split('/').filter((x) => x !== '');
+  const i = parts.indexOf('view');
+  if (i < 1 || parts[i - 1] !== 'jobs') return null;
+  const seg = parts[i + 1] ?? '';
+  let start = seg.length;
+  while (start > 0 && seg.charCodeAt(start - 1) >= 48 && seg.charCodeAt(start - 1) <= 57)
+    start -= 1;
+  const id = seg.slice(start);
+  return id.length > 0 && id.length <= 20 ? id : null;
+}
+
 function aggregatorRef(site: AggregatorSite, url: URL): string | undefined {
   const p = url.searchParams;
   let ref: string | null;
   if (site === 'linkedin') {
-    ref = /\/jobs\/view\/(?:[^/]*-)?(\d+)/.exec(url.pathname)?.[1] ?? p.get('currentJobId');
+    ref = linkedinViewId(url.pathname) ?? p.get('currentJobId');
   } else if (site === 'indeed') {
     ref = p.get('jk') ?? p.get('vjk');
   } else {
@@ -165,6 +179,7 @@ export function resolveJobUrl(
   input: string,
   hint: { readonly title?: string; readonly company?: string } = {},
 ): Resolution {
+  if (input.length > MAX_URL) return { kind: 'invalid', reason: 'not_a_url' };
   let url: URL;
   try {
     url = new URL(input.trim());
