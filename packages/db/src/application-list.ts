@@ -193,7 +193,7 @@ export async function getApplicationDetail(
   }>(sql`
     SELECT created_at, from_state, to_state, actor FROM application_events
      WHERE application_id = ${applicationId} AND user_id = ${userId}
-     ORDER BY created_at, id`);
+     ORDER BY created_at, (from_state IS NOT NULL), id`);
   const emails = await tx.execute<{
     id: string;
     category: string | null;
