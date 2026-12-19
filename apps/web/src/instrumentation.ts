@@ -1,3 +1,5 @@
+import { createFixtureInterviewSource } from './interviews/fixture.js';
+import { registerInterviewSource } from './interviews/source.js';
 import { createFixturePipelineSource } from './pipeline/fixture.js';
 import { registerPipelineSource } from './pipeline/source.js';
 import { createFixtureReviewSource } from './review/fixture.js';
@@ -13,5 +15,6 @@ export function register(): void {
     registerSessionSource(() => Promise.resolve({ userId: 'e2e-user', linkPending: false }));
     registerReviewSource(createFixtureReviewSource());
     registerPipelineSource(createFixturePipelineSource());
+    registerInterviewSource(createFixtureInterviewSource());
   }
 }
