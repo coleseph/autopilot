@@ -1,0 +1,130 @@
+/**
+ * Ashby public job posting API connector (T-302, doc 02 R-1).
+ *
+ *   list: GET api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true
+ *
+ * Compensation comes as tiers; the annual Salary component is used for the range.
+ * Ashby has no public submit API; applying goes through the posting's page.
+ */
+import { z } from 'zod';
+import type {
+  BoardRef,
+  DiscoveryClient,
+  ListResult,
+  NormalizedJob,
+  SourceConnector,
+} from '../core/connector.js';
+import { assertSlug, defined, getJson, parseDate, publicApiTerms } from './common.js';
+import { htmlToText } from './html.js';
+
+export const ASHBY_SOURCE = 'ashby_api';
+
+const Component = z.looseObject({
+  compensationType: z.string().nullish(),
+  interval: z.string().nullish(),
+  currencyCode: z.string().nullish(),
+  minValue: z.number().nullish(),
+  maxValue: z.number().nullish(),
+});
+const Job = z.looseObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  jobUrl: z.string(),
+  applyUrl: z.string().nullish(),
+  location: z.string().nullish(),
+  isListed: z.boolean().nullish(),
+  isRemote: z.boolean().nullish(),
+  workplaceType: z.string().nullish(),
+  publishedAt: z.string().nullish(),
+  descriptionPlain: z.string().nullish(),
+  descriptionHtml: z.string().nullish(),
+  compensation: z
+    .looseObject({
+      summaryComponents: z.array(Component).nullish(),
+      compensationTiers: z
+        .array(z.looseObject({ components: z.array(Component).nullish() }))
+        .nullish(),
+    })
+    .nullish(),
+});
+type AshbyJob = z.infer<typeof Job>;
+const Body = z.looseObject({ jobs: z.array(Job) });
+
+const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
+  onsite: 'onsite',
+  remote: 'remote',
+  hybrid: 'hybrid',
+};
+
+function salary(job: AshbyJob): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
+  const comps = [
+    ...(job.compensation?.summaryComponents ?? []),
+    ...(job.compensation?.compensationTiers ?? []).flatMap((t) => t.components ?? []),
+  ].filter(
+    (c) =>
+      c.compensationType === 'Salary' &&
+      /year/i.test(c.interval ?? '') &&
+      typeof c.minValue === 'number' &&
+      typeof c.maxValue === 'number' &&
+      /^[A-Z]{3}$/.test(c.currencyCode ?? ''),
+  );
+  const currency = comps[0]?.currencyCode ?? undefined;
+  if (currency === undefined) return {};
+  const same = comps.filter((c) => c.currencyCode === currency);
+  return {
+    compMin: Math.round(Math.min(...same.map((c) => c.minValue ?? 0))),
+    compMax: Math.round(Math.max(...same.map((c) => c.maxValue ?? 0))),
+    compCurrency: currency,
+  };
+}
+
+export const ashbyConnector: SourceConnector = {
+  ats: 'ashby',
+  mode: 'api',
+  source: {
+    key: ASHBY_SOURCE,
+    name: 'Ashby public job posting API',
+    licenceNote:
+      'Public read-only posting API (developers.ashbyhq.com/docs/public-job-posting-api), no key. Postings are the employer’s own public listings. Ashby has no public submit API.',
+    terms: publicApiTerms(ASHBY_SOURCE),
+  },
+
+  async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
+    const res = await getJson(
+      client,
+      `https://api.ashbyhq.com/posting-api/job-board/${assertSlug(board.slug)}?includeCompensation=true`,
+      'ashby list',
+      board.etag,
+      signal,
+    );
+    if (res.notModified) return { notModified: true, postings: [] };
+    const body = Body.parse(res.json);
+    return {
+      notModified: false,
+      postings: body.jobs
+        .filter((j) => j.isListed !== false)
+        .map((j) => ({ externalId: j.id, url: j.jobUrl, payload: j })),
+      ...(res.etag === undefined ? {} : { etag: res.etag }),
+    };
+  },
+
+  normalize(posting): NormalizedJob {
+    const j = posting.payload as AshbyJob;
+    const remote =
+      WORKPLACE[(j.workplaceType ?? '').toLowerCase()] ??
+      (j.isRemote === true ? 'remote' : undefined);
+    const text =
+      j.descriptionPlain ?? (j.descriptionHtml ? htmlToText(j.descriptionHtml) : undefined);
+    return defined({
+      externalId: j.id,
+      canonicalUrl: j.jobUrl,
+      applyUrl: j.applyUrl ?? undefined,
+      title: j.title,
+      location: j.location ? j.location.slice(0, 300) : undefined,
+      remoteType: remote,
+      ...salary(j),
+      descriptionText: text?.slice(0, 100_000),
+      postedAt: parseDate(j.publishedAt),
+    });
+  },
+};
