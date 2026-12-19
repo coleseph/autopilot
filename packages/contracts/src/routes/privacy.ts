@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { strict } from '../common';
+import { Id, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
-/** Account deletion contracts (T-210, docs/design/T-210.md section 3.1). Export routes follow in a later part. */
+/** Data export and account deletion contracts (T-210, docs/design/T-210.md sections 2.1 and 3.1). */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 
 export const DeletionState = z.enum([
@@ -51,5 +51,55 @@ export const privacyDeletionStatus = defineContract({
   path: '/v1/privacy/deletion',
   response: DeletionStatus,
   auth: AUTH_WEB,
+  externalIo: true,
+});
+
+export const ExportState = z.enum(['queued', 'running', 'ready', 'failed', 'expired']);
+
+export const ExportStatus = z.object({
+  exportId: Id,
+  status: ExportState,
+  requestedAt: z.iso.datetime(),
+  /** When the archive is deleted; set once it is ready. */
+  expiresAt: z.iso.datetime().nullable(),
+});
+export type ExportStatus = z.infer<typeof ExportStatus>;
+
+/**
+ * Starts a data export. Needs step-up. One active export per user (409) and at most one request
+ * per 24 hours (429). The archive is built by a worker; poll the status route.
+ */
+export const privacyExportRequest = defineContract({
+  id: 'privacy.requestExport',
+  method: 'POST',
+  path: '/v1/privacy/exports',
+  response: ExportStatus,
+  auth: AUTH_WEB,
+  stepUp: true,
+  externalIo: true,
+});
+
+/** The latest export, or null when the user never asked for one. */
+export const privacyExportStatus = defineContract({
+  id: 'privacy.exportStatus',
+  method: 'GET',
+  path: '/v1/privacy/exports/latest',
+  response: z.object({ export: ExportStatus.nullable() }),
+  auth: AUTH_WEB,
+  externalIo: true,
+});
+
+/**
+ * A 10-minute download link for a ready export (design 2.1, S1). Needs step-up; writes
+ * `export.download`. The link is never sent by email.
+ */
+export const privacyExportDownload = defineContract({
+  id: 'privacy.downloadExport',
+  method: 'POST',
+  path: '/v1/privacy/exports/:exportId/download',
+  params: strict({ exportId: Id }),
+  response: z.object({ url: z.url(), expiresAt: z.iso.datetime() }),
+  auth: { kind: 'owner', audiences: ['web'], resource: 'export_job', idParam: 'exportId' },
+  stepUp: true,
   externalIo: true,
 });

@@ -126,8 +126,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['privacy.cancelDeletion'], a[0], opts),
       deletionStatus: (...a: ArgsTuple<R['privacy.deletionStatus']>) =>
         callRoute(routes['privacy.deletionStatus'], a[0], opts),
+      downloadExport: (...a: ArgsTuple<R['privacy.downloadExport']>) =>
+        callRoute(routes['privacy.downloadExport'], a[0], opts),
+      exportStatus: (...a: ArgsTuple<R['privacy.exportStatus']>) =>
+        callRoute(routes['privacy.exportStatus'], a[0], opts),
       requestDeletion: (...a: ArgsTuple<R['privacy.requestDeletion']>) =>
         callRoute(routes['privacy.requestDeletion'], a[0], opts),
+      requestExport: (...a: ArgsTuple<R['privacy.requestExport']>) =>
+        callRoute(routes['privacy.requestExport'], a[0], opts),
     },
     profiles: {
       archive: (...a: ArgsTuple<R['profiles.archive']>) =>

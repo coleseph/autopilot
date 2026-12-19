@@ -1,8 +1,15 @@
-import type { DeletionStatus } from '@autopilot/contracts';
+import type { DeletionStatus, ExportStatus } from '@autopilot/contracts';
+/** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
+type UserTx = object;
 
-/** The seam deletion routes use; tests inject a fake, production uses createPrivacyService. */
+/** The seam privacy routes use; tests inject a fake, production uses createPrivacyService. */
 export interface PrivacyService {
   requestDeletion(userId: string): Promise<DeletionStatus>;
   cancelDeletion(userId: string): Promise<DeletionStatus>;
   deletionStatus(userId: string): Promise<DeletionStatus>;
+  requestExport(userId: string): Promise<ExportStatus>;
+  exportStatus(userId: string): Promise<{ export: ExportStatus | null }>;
+  /** Ownership check for `privacy.downloadExport`, under the caller's RLS transaction. */
+  ownsExport(tx: UserTx, userId: string, exportId: string): Promise<boolean>;
+  downloadExport(userId: string, exportId: string): Promise<{ url: string; expiresAt: string }>;
 }

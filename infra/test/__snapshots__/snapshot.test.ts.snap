@@ -5844,6 +5844,15 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Status": "Enabled",
             },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-export-downloads",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "exports-tmp/",
+              "Status": "Enabled",
+            },
           ],
         },
         "LoggingConfiguration": {
@@ -12820,6 +12829,15 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 14,
               },
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-export-downloads",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "exports-tmp/",
               "Status": "Enabled",
             },
           ],

@@ -18,6 +18,7 @@ import { inflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   exportArchiveRef,
+  expireExport,
   exportObjectKey,
   runExport,
   type ExportDeps,
@@ -71,6 +72,10 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
     store: {
       put: (k, body) => {
         stored.set(k, body);
+        return Promise.resolve();
+      },
+      delete: (k) => {
+        stored.delete(k);
         return Promise.resolve();
       },
     },
@@ -181,5 +186,23 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
     await expect(runExport(deps(), a, exportId)).rejects.toThrow('not queued');
     const other = await queued(a);
     await expect(runExport(deps(), b, other)).rejects.toThrow('not queued');
+  });
+
+  it('expires a ready archive once: object deleted, status expired, other users untouched', async () => {
+    const exportId = await queued(a);
+    const out = await runExport(deps(), a, exportId);
+    expect(stored.has(out.objectKey)).toBe(true);
+    // Another user's id cannot expire a's export.
+    expect(await expireExport(deps(), b, exportId)).toBe(false);
+    expect((await q('SELECT status FROM export_jobs WHERE id = $1', [exportId])).rows[0]).toEqual({
+      status: 'ready',
+    });
+    expect(await expireExport(deps(), a, exportId)).toBe(true);
+    expect(stored.has(out.objectKey)).toBe(false);
+    expect((await q('SELECT status FROM export_jobs WHERE id = $1', [exportId])).rows[0]).toEqual({
+      status: 'expired',
+    });
+    // A replayed step is harmless.
+    expect(await expireExport(deps(), a, exportId)).toBe(false);
   });
 });
