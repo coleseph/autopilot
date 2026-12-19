@@ -3,7 +3,10 @@
   "compilerOptions": {
     "composite": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"]
   },
-  "include": ["src"]
+  "include": ["src", "src/openapi.json"]
 }

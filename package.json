@@ -13,21 +13,26 @@
     "format:check": "prettier --check .",
     "test": "vitest run --project unit --passWithNoTests",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm boundaries",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm boundaries && pnpm gen:api:check",
     "test:integration": "vitest run --project integration --passWithNoTests",
     "setup:cloud": "bash scripts/setup-cloud.sh",
     "dev:db": "bash scripts/dev-db.sh start",
-    "dev:db:stop": "bash scripts/dev-db.sh stop"
+    "dev:db:stop": "bash scripts/dev-db.sh stop",
+    "gen:api": "python3 tools/api/gen-sensitive-fields.py && prettier --write packages/contracts/src/generated && tsx tools/api/gen.ts",
+    "gen:api:check": "tsx tools/api/gen.ts --check"
   },
   "devDependencies": {
+    "@autopilot/contracts": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "turbo": "^2.11.17",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }
