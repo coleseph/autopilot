@@ -7,3 +7,4 @@ export * from './registry/index.js';
 export * from './enrich/index.js';
 export * from './privacy/index.js';
 export * from './embed/index.js';
+export * from './resume/index.js';
