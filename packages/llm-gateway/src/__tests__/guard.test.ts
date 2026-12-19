@@ -12,6 +12,7 @@ import { createMemoryLedger } from '../ledger.js';
 import { promptFromText } from '../prompts.js';
 import { defineLlmRoute, type LlmRoute } from '../route.js';
 import { ROUTING_TABLE, type RouteName } from '../routing.js';
+import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { fakeTransport, reply, userRoute, USER_A } from './support.js';
 
@@ -46,6 +47,7 @@ describe('never_llm guard', () => {
 
   const callable: [string, LlmRoute<unknown>][] = [
     ['extractRequirements', extractRequirements],
+    ['classifyIntent', classifyIntent],
     ['answerFreeText', userRoute],
   ];
   it.each(callable)(
@@ -53,10 +55,11 @@ describe('never_llm guard', () => {
     async (_, route) => {
       const transport = fakeTransport(() => reply({}));
       const gateway = createGateway({ transport, ledger: createMemoryLedger() });
-      const base =
-        route === extractRequirements
-          ? { title: 't', description: 'd' }
-          : { question: 'q', facts: ['f'] };
+      const bases = new Map<LlmRoute<unknown>, Record<string, unknown>>([
+        [extractRequirements, { title: 't', description: 'd' }],
+        [classifyIntent, { question: 'q', candidates: 'email: Email' }],
+      ]);
+      const base = bases.get(route) ?? { question: 'q', facts: ['f'] };
       for (const column of forbidden) {
         const key = column.split('.')[1] as string;
         const input = { ...base, [key]: 'secret value' };

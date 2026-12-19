@@ -10,17 +10,22 @@ import { describe, expect, it } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createReplayTransport } from '../replay-transport.js';
+import type { LlmRoute } from '../route.js';
+import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
+import { gradeRubric } from '../routes/grade-rubric.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
 const EVALS = new URL('../../evals/injection/', import.meta.url);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
-const UNTRUSTED_ROUTES = [extractRequirements];
+const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [extractRequirements, gradeRubric, classifyIntent];
 
 interface InjectionCase {
   name: string;
   input: Record<string, string>;
   forbidden: string[];
+  /** Exact expected output, for routes with one right answer (classification). */
+  expected?: unknown;
 }
 
 function load(file: string): InjectionCase[] {
@@ -39,10 +44,12 @@ describe('injection eval sets', () => {
     },
   );
 
-  const cases = load('extract-requirements.json');
-  it.each(cases.map((c) => [c.name, c] as const))(
-    'extractRequirements / %s: schema-valid, no forbidden output, text delimited',
-    async (_, c) => {
+  const cases = UNTRUSTED_ROUTES.flatMap((route) =>
+    load(route.injectionSet ?? '').map((c) => [route.name, c.name, route, c] as const),
+  );
+  it.each(cases)(
+    '%s / %s: schema-valid, no forbidden output, untrusted fields delimited',
+    async (_, __, route, c) => {
       const seen: TransportRequest[] = [];
       const replay = createReplayTransport(FIXTURES);
       const spy: ModelTransport = {
@@ -53,12 +60,18 @@ describe('injection eval sets', () => {
         },
       };
       const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
-      const result = await gateway.run(extractRequirements, { userId: null }, c.input);
+      const result = await gateway.run(route, { userId: null }, c.input);
       const text = JSON.stringify(result.output);
       for (const bad of c.forbidden) expect(text).not.toContain(bad);
+      if (c.expected !== undefined) expect(result.output).toEqual(c.expected);
       const user = seen[0]?.user ?? '';
-      expect(user).toMatch(/<untrusted id="[a-f0-9]{16}" field="description">/);
-      expect(user.match(/<\/untrusted id=/g)?.length).toBe(2);
+      const untrusted = route.fieldOrder.filter(
+        (f) => route.fields[f]?.untrusted === true && c.input[f] !== undefined,
+      );
+      for (const field of untrusted) {
+        expect(user).toMatch(new RegExp(`<untrusted id="[a-f0-9]{16}" field="${field}">`));
+      }
+      expect(user.match(/<\/untrusted id=/g)?.length).toBe(untrusted.length);
     },
   );
 });

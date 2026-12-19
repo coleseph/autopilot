@@ -9,5 +9,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/core": "workspace:*",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/llm-gateway": "workspace:*"
   }
 }

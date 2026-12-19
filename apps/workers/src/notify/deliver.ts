@@ -1,0 +1,306 @@
+/**
+ * Notification delivery (T-509). Outbox topics `notify.needs_you` and
+ * `notify.status_change` become rows in `notifications` (one per channel) and
+ * are sent through the injected transports.
+ *
+ * No duplicates under retries (AC 1): the row is keyed by
+ * (user_id, `<outbox idempotency key>:<channel>`) and `sent_at` is the claim.
+ * A delivery attempt first claims the row (sent_at = now) in one transaction,
+ * then sends, and releases the claim only when the transport throws so the
+ * outbox retry can try again. A re-delivered outbox message therefore finds a
+ * claimed row and does nothing. The cost is at-most-once on a hard crash
+ * between claim and send; for a notification that is the right side to fail on.
+ */
+import type { ApplicationState, OutboxPayload } from '@autopilot/contracts';
+import {
+  applications,
+  notifications,
+  userSettings,
+  users,
+  type DataAccess,
+  type OutboxMessage,
+  type Tx,
+} from '@autopilot/db';
+import { currentTraceId } from '@autopilot/observability';
+import { and, eq, gte, isNull, sql } from 'drizzle-orm';
+import type { OutboxHandlers } from '../workflows/dispatcher.js';
+import {
+  digestContent,
+  needsYouContent,
+  NOTIFY_STATES,
+  statusContent,
+  type Channel,
+  type Kind,
+  type NotificationContent,
+} from './kinds.js';
+import { decide, localParts, resolvePrefs, type ResolvedPrefs } from './prefs.js';
+import {
+  guardedEmail,
+  guardedPush,
+  type EmailSender,
+  type PushSender,
+  type PushTarget,
+} from './senders.js';
+
+export interface NotifyDeps {
+  readonly data: DataAccess;
+  readonly email: EmailSender;
+  readonly push: PushSender;
+  /** Loads the user's web-push endpoints (decrypting the auth secret). Defaults to none. */
+  readonly pushTargets?: (userId: string) => Promise<readonly PushTarget[]>;
+  readonly now?: () => Date;
+}
+
+interface StoredContent {
+  readonly kind: Kind;
+  readonly title: string;
+  readonly body: string;
+  readonly link: string;
+  readonly deliverAfter?: string;
+}
+
+interface Claimed {
+  readonly id: string;
+  readonly channel: Channel;
+  readonly content: StoredContent;
+}
+
+const request = (userId: string, reason: string) =>
+  ({
+    scope: 'notification_send' as const,
+    userId,
+    reason,
+    traceId: currentTraceId() ?? 'notify',
+  }) as const;
+
+async function loadUser(
+  tx: Tx,
+  userId: string,
+): Promise<{ email: string; prefs: ResolvedPrefs } | null> {
+  const [user] = await tx
+    .select({ email: users.email, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (user === undefined || user.status !== 'active') return null;
+  const [settings] = await tx
+    .select({
+      notificationPrefs: userSettings.notificationPrefs,
+      quietHours: userSettings.quietHours,
+      timezone: userSettings.timezone,
+    })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId));
+  return {
+    email: user.email,
+    prefs: resolvePrefs(settings ?? { notificationPrefs: null, quietHours: null, timezone: null }),
+  };
+}
+
+/** Insert the per-channel rows (no-op on conflict), then claim the ones that are due and unsent. */
+async function claimDue(
+  tx: Tx,
+  userId: string,
+  baseKey: string,
+  content: NotificationContent,
+  channels: readonly Channel[],
+  deliverAfter: Date | null,
+  now: Date,
+): Promise<Claimed[]> {
+  const stored: StoredContent = {
+    kind: content.kind,
+    title: content.title,
+    body: content.body,
+    link: content.link,
+    ...(deliverAfter === null ? {} : { deliverAfter: deliverAfter.toISOString() }),
+  };
+  for (const channel of channels) {
+    await tx
+      .insert(notifications)
+      .values({
+        userId,
+        channel,
+        kind: content.kind,
+        payload: stored,
+        dedupeKey: `${baseKey}:${channel}`,
+      })
+      .onConflictDoNothing({ target: [notifications.userId, notifications.dedupeKey] });
+  }
+  return claimUnsent(tx, userId, now, `${baseKey}:%`);
+}
+
+/** Claim unsent rows that are due (deliverAfter passed or absent), optionally for one key prefix. */
+async function claimUnsent(
+  tx: Tx,
+  userId: string,
+  now: Date,
+  keyLike?: string,
+): Promise<Claimed[]> {
+  const rows = await tx
+    .update(notifications)
+    .set({ sentAt: now })
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        isNull(notifications.sentAt),
+        sql`coalesce((${notifications.payload}->>'deliverAfter')::timestamptz, '-infinity') <= ${now.toISOString()}::timestamptz`,
+        keyLike === undefined ? undefined : sql`${notifications.dedupeKey} like ${keyLike}`,
+      ),
+    )
+    .returning({
+      id: notifications.id,
+      channel: notifications.channel,
+      payload: notifications.payload,
+    });
+  return rows.map((r) => ({
+    id: r.id,
+    channel: r.channel as Channel,
+    content: r.payload as StoredContent,
+  }));
+}
+
+async function release(deps: NotifyDeps, userId: string, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await deps.data.withSystemTx(request(userId, 'release failed notification'), async (tx) => {
+    for (const id of ids) {
+      await tx.update(notifications).set({ sentAt: null }).where(eq(notifications.id, id));
+    }
+  });
+}
+
+/** Send claimed rows; rows whose transport throws are released and the first error is rethrown. */
+async function sendClaimed(
+  deps: NotifyDeps,
+  userId: string,
+  email: string,
+  claimed: readonly Claimed[],
+): Promise<void> {
+  const mail = guardedEmail(deps.email);
+  const push = guardedPush(deps.push);
+  const failed: string[] = [];
+  let firstError: unknown;
+  for (const row of claimed) {
+    try {
+      const { title, body, link } = row.content;
+      if (row.channel === 'email') {
+        await mail.send({
+          to: email,
+          subject: title,
+          text: `${body}\n\n${link}`,
+          idempotencyKey: row.id,
+        });
+      } else {
+        const targets = (await deps.pushTargets?.(userId)) ?? [];
+        for (const target of targets) {
+          await push.send(target, { title, body, link, idempotencyKey: row.id });
+        }
+      }
+    } catch (error) {
+      failed.push(row.id);
+      firstError ??= error;
+    }
+  }
+  await release(deps, userId, failed);
+  if (failed.length > 0) throw firstError instanceof Error ? firstError : new Error('send failed');
+}
+
+/** Deliver one logical notification (all enabled channels), honouring preferences and quiet hours. */
+export async function deliverNotification(
+  deps: NotifyDeps,
+  userId: string,
+  baseKey: string,
+  content: NotificationContent,
+): Promise<void> {
+  const now = (deps.now ?? (() => new Date()))();
+  const planned = await deps.data.withSystemTx(
+    request(userId, `notify ${content.kind}`),
+    async (tx) => {
+      const user = await loadUser(tx, userId);
+      if (user === null) return null;
+      const decision = decide(content.kind, user.prefs, now);
+      if (decision.action === 'skip') return null;
+      const deliverAfter = decision.action === 'defer' ? decision.until : null;
+      const claimed = await claimDue(
+        tx,
+        userId,
+        baseKey,
+        content,
+        decision.channels,
+        deliverAfter,
+        now,
+      );
+      return { email: user.email, claimed };
+    },
+  );
+  if (planned === null) return;
+  await sendClaimed(deps, userId, planned.email, planned.claimed);
+}
+
+/** Send notifications that were deferred by quiet hours and are now due. */
+export async function flushDeferred(deps: NotifyDeps, userId: string): Promise<number> {
+  const now = (deps.now ?? (() => new Date()))();
+  const planned = await deps.data.withSystemTx(
+    request(userId, 'flush deferred notifications'),
+    async (tx) => {
+      const user = await loadUser(tx, userId);
+      if (user === null) return null;
+      return { email: user.email, claimed: await claimUnsent(tx, userId, now) };
+    },
+  );
+  if (planned === null) return 0;
+  await sendClaimed(deps, userId, planned.email, planned.claimed);
+  return planned.claimed.length;
+}
+
+/** True when `now` falls in the user's digest hour. The caller decides which users to ask about. */
+export function digestDue(prefs: ResolvedPrefs, now: Date): boolean {
+  return localParts(now, prefs.timezone).hour === prefs.digestHour;
+}
+
+/**
+ * Send today's digest for one user if it is their digest hour and anything changed in the last
+ * 24 hours. The key `digest:<local date>` makes repeated calls in the same day a no-op.
+ */
+export async function sendDigest(deps: NotifyDeps, userId: string): Promise<'sent' | 'skipped'> {
+  const now = (deps.now ?? (() => new Date()))();
+  const since = new Date(now.getTime() - 24 * 3600 * 1000);
+  const plan = await deps.data.withSystemTx(request(userId, 'build digest'), async (tx) => {
+    const user = await loadUser(tx, userId);
+    if (user === null || !digestDue(user.prefs, now)) return null;
+    const rows = await tx
+      .select({ state: applications.state, n: sql<number>`count(*)::int` })
+      .from(applications)
+      .where(and(eq(applications.userId, userId), gte(applications.stateChangedAt, since)))
+      .groupBy(applications.state);
+    return { counts: Object.fromEntries(rows.map((r) => [r.state, r.n])), prefs: user.prefs };
+  });
+  if (plan === null || Object.values(plan.counts).every((n) => n === 0)) return 'skipped';
+  await deliverNotification(
+    deps,
+    userId,
+    `digest:${localParts(now, plan.prefs.timezone).date}`,
+    digestContent(plan.counts),
+  );
+  return 'sent';
+}
+
+/** Outbox handlers for the two notify topics. Wire into `drainOutboxOnce`. */
+export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
+  return {
+    'notify.needs_you': (message: OutboxMessage<'notify.needs_you'>) => {
+      const p: OutboxPayload<'notify.needs_you'> = message.payload;
+      return deliverNotification(
+        deps,
+        p.userId,
+        message.idempotencyKey,
+        needsYouContent(p.applicationId, p.reason),
+      );
+    },
+    'notify.status_change': (message: OutboxMessage<'notify.status_change'>) => {
+      const p: OutboxPayload<'notify.status_change'> = message.payload;
+      const toState: ApplicationState = p.toState;
+      const content = statusContent(p.applicationId, toState);
+      if (content.kind === 'status_change' && !NOTIFY_STATES.has(toState)) return Promise.resolve();
+      return deliverNotification(deps, p.userId, message.idempotencyKey, content);
+    },
+  };
+}
