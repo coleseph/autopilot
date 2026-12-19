@@ -29,6 +29,7 @@ export { loadPrompt } from './prompts.js';
 export { createRecordTransport, createReplayTransport } from './replay-transport.js';
 export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } from './route.js';
 export { ROUTING_TABLE, type RouteName } from './routing.js';
+export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
   GradeRubricOutput,

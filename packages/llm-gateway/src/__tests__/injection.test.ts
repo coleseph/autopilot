@@ -11,18 +11,21 @@ import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createReplayTransport } from '../replay-transport.js';
 import type { LlmRoute } from '../route.js';
+import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
 const EVALS = new URL('../../evals/injection/', import.meta.url);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
-const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [extractRequirements, gradeRubric];
+const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [extractRequirements, gradeRubric, classifyIntent];
 
 interface InjectionCase {
   name: string;
   input: Record<string, string>;
   forbidden: string[];
+  /** Exact expected output, for routes with one right answer (classification). */
+  expected?: unknown;
 }
 
 function load(file: string): InjectionCase[] {
@@ -60,6 +63,7 @@ describe('injection eval sets', () => {
       const result = await gateway.run(route, { userId: null }, c.input);
       const text = JSON.stringify(result.output);
       for (const bad of c.forbidden) expect(text).not.toContain(bad);
+      if (c.expected !== undefined) expect(result.output).toEqual(c.expected);
       const user = seen[0]?.user ?? '';
       const untrusted = route.fieldOrder.filter(
         (f) => route.fields[f]?.untrusted === true && c.input[f] !== undefined,
