@@ -25,9 +25,9 @@ before upload (`putServerObject`), bound to the file row id.
 - Production wires `clamdScanner` (ClamAV INSTREAM) and `createS3Store` with two buckets, `quarantine` and `clean`, both
   SSE-KMS with public access blocked. CDK: `quarantine` is Storage/Quarantine and `clean` is Storage/Documents (T-602
   part 3c). The async scan worker is still a follow-up.
-- Practice audio (T-602) lands under `users/<uuid>/audio/<uuid>`. `createS3Store` signs `x-amz-tagging: retention=24h`
-  into that upload (the client must send the returned headers) and tags the clean copy the same way; both buckets
-  expire tagged objects after 1 day. The tag is the backstop only: the privacy service runs `privacy.audio_sweep`
+- Practice audio (T-602) lands under `users/<uuid>/audio/<uuid>`. The API signs `x-amz-tagging: retention=24h` into
+  that upload (the client must send the returned headers) and tags the clean copy the same way (T-602 part 3b-2); the
+  API role may tag only `users/*/audio/*` in both buckets, and both buckets expire tagged objects after 1 day. The tag is the backstop only: the privacy service runs `privacy.audio_sweep`
   every 15 minutes, and every delete removes all versions and delete markers (`s3:DeleteObjectVersion`), so no bytes
   outlive the 24 h promise as a noncurrent version.
 - Transcribe writes `stt/<uuid>.json` into the clean bucket; a prefix rule there expires it after 1 day. The adapter's
