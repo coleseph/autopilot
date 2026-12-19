@@ -151,4 +151,13 @@ CARRYOVERS = [
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
+    {"id": "CO-9", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
+                "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
+    {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "When the ECS services exist, the G11 check also asserts the privacy service uses "
+                "PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets "
+                "WORKER_ROLE=general."},
+    {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
+     "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
 ]
