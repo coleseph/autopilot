@@ -1,4 +1,4 @@
-import { AppError, applicationsSnapshot } from '@autopilot/contracts';
+import { AppError, applicationsReview, applicationsSnapshot } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -19,5 +19,17 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         need(c.principal, 'principal').userId,
         c.params.applicationId,
       ),
+  });
+  defineRoute(app, applicationsReview, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: async (c) => {
+      const review = await svc.review(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+      );
+      if (review === null) throw new AppError('not_found', 'no draft for this application yet');
+      return review;
+    },
   });
 }

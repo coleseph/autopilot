@@ -342,8 +342,12 @@ export async function saveMatches(
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,
-        status = EXCLUDED.status, lane = EXCLUDED.lane, lane_reasons = EXCLUDED.lane_reasons,
-        policy_version = EXCLUDED.policy_version, skip_reason = NULL, updated_at = now()
+        -- A user's skip (T-311) survives rescoring; only the score and lane are refreshed.
+        status = CASE WHEN matches.status = 'skipped' THEN 'skipped' ELSE EXCLUDED.status END,
+        lane = EXCLUDED.lane, lane_reasons = EXCLUDED.lane_reasons,
+        policy_version = EXCLUDED.policy_version,
+        skip_reason = CASE WHEN matches.status = 'skipped' THEN matches.skip_reason END,
+        updated_at = now()
       WHERE matches.user_id = ${userId}`);
   }
   let filteredExisting = 0;
@@ -351,7 +355,8 @@ export async function saveMatches(
     const res = await tx.execute(sql`
       UPDATE matches SET status = 'filtered', score = NULL, skip_reason = ${f.reason},
                          weights_version = ${f.weightsVersion}, updated_at = now()
-      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}`);
+      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}
+        AND status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
   return { upserted: scored.length, filteredExisting };

@@ -83,6 +83,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@autopilot/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@autopilot/ats-core':
         specifier: workspace:*
         version: link:../../packages/ats-core

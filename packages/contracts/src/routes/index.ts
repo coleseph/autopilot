@@ -1,4 +1,5 @@
 import { applicationsSnapshot } from './applications';
+import { applicationsReview } from './review';
 import {
   authCallback,
   authDevicesList,
@@ -42,7 +43,9 @@ import {
   gmailUndo,
 } from './inbox';
 import { needsYouList, needsYouResolve } from './needs-you';
+import { queueAccept, queueList, queueSkip } from './queue';
 import { openapiDoc } from './openapi';
+import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -78,6 +81,7 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.review': applicationsReview,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
@@ -101,9 +105,16 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
+  'contacts.list': contactsList,
+  'contacts.add': contactsAdd,
+  'contacts.markSuppressed': contactsMarkSuppressed,
+  'outreach.optOut': optOut,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'queue.list': queueList,
+  'queue.accept': queueAccept,
+  'queue.skip': queueSkip,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
