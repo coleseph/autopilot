@@ -30,7 +30,10 @@ export const gmailConnections = pgTable(
     encRefreshToken: ciphertext('enc_refresh_token'), // S2 KN
     encAccessToken: ciphertext('enc_access_token'), // S2 KN
     scopes: text('scopes').array(), // S1
-    historyId: uuid('history_id'), // S1
+    historyId: uuid('history_id'), // S1 (unused: Gmail history ids are 64-bit integers; see history_cursor)
+    historyCursor: text('history_cursor'), // S1
+    lastSyncAt: timestamp('last_sync_at', TZ), // S1
+    lastPushAt: timestamp('last_push_at', TZ), // S1
     watchExpiresAt: timestamp('watch_expires_at', TZ), // S1
     mode: text('mode'), // S1
     status: text('status').notNull(), // S1
@@ -39,7 +42,10 @@ export const gmailConnections = pgTable(
   },
   (t) => [
     index('gmail_connections_user_idx').on(t.userId),
+    uniqueIndex('gmail_connections_user_key').on(t.userId),
+    uniqueIndex('gmail_connections_mailbox_key').on(sql`lower(${t.email})`),
     check('gmail_connections_mode_ck', sql`${t.mode} in ('dry_run', 'active')`),
+    check('gmail_connections_cursor_ck', sql`${t.historyCursor} ~ '^[0-9]{1,20}$'`),
   ],
 );
 

@@ -1,6 +1,7 @@
 import {
   AppError,
   DEFAULT_BODY_LIMIT_BYTES,
+  EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
   SENSITIVE_FIELD_NAMES,
@@ -41,6 +42,11 @@ export interface HandlerContext<C extends RouteContract> {
   /** Request cookies (T-103). */
   cookies: Record<string, string>;
   userAgent: string;
+  /**
+   * The raw Authorization header, only on EXTERNAL_BEARER_PATHS (public routes that verify a
+   * third party's token themselves); undefined on every other route.
+   */
+  authorization: string | undefined;
   /** Queue a Set-Cookie for the response. */
   setCookie(name: string, value: string, options?: CookieOptions): void;
   clearCookie(name: string): void;
@@ -85,6 +91,11 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
   ) {
     fail('stepUp routes must allow only the web audience');
   }
+  if (
+    (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path) &&
+    auth.kind !== 'public'
+  )
+    fail('external bearer paths must be public');
   if (auth.kind === 'public' && !pathAllowed(contract.path))
     fail(`public route outside allowlist: ${contract.path}`);
   if (auth.kind === 'owner' && !contract.params?.shape[auth.idParam])
@@ -138,6 +149,7 @@ export function defineRoute<const C extends RouteContract>(
     throw new RouteRegistrationError(contract.id, 'owner route without ownership function');
   }
   const rate = contract.rateLimit ?? 'default';
+  const externalBearer = (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path);
   const run = async (req: FastifyRequest, reply: FastifyReply) => {
     const principal = req.principal;
     const base = {
@@ -150,6 +162,7 @@ export function defineRoute<const C extends RouteContract>(
       setStatus: (code: number) => void reply.status(code),
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.headers['user-agent'] ?? '',
+      authorization: externalBearer ? req.headers.authorization : undefined,
       setCookie: (name: string, value: string, options?: CookieOptions) => {
         req.pendingCookies.push({ name, value, options: options ?? {} });
       },

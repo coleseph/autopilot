@@ -96,5 +96,27 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
+export {
+  deleteGmailData,
+  getGmailConnection,
+  getUndoTarget,
+  gmailConnectionCount,
+  gmailDueSyncs,
+  gmailMailboxOwner,
+  hasEmailEvent,
+  insertEmailEvent,
+  insertGmailConnection,
+  insertUndoEntry,
+  listEmailActivity,
+  lockGmailConnects,
+  markUndone,
+  updateGmailConnection,
+  type EmailActivityRow,
+  type EmailEventInsert,
+  type GmailConnectionRow,
+  type GmailMode,
+  type GmailStatus,
+  type UndoTarget,
+} from './gmail.js';
 export * from './experience.js';
 export * from './experience-bank.js';

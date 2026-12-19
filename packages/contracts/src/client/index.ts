@@ -78,6 +78,24 @@ export function createClient(opts: ClientOptions) {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
       ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),
     },
+    inbox: {
+      gmail_activity: (...a: ArgsTuple<R['inbox.gmail_activity']>) =>
+        callRoute(routes['inbox.gmail_activity'], a[0], opts),
+      gmail_connect_complete: (...a: ArgsTuple<R['inbox.gmail_connect_complete']>) =>
+        callRoute(routes['inbox.gmail_connect_complete'], a[0], opts),
+      gmail_connect_start: (...a: ArgsTuple<R['inbox.gmail_connect_start']>) =>
+        callRoute(routes['inbox.gmail_connect_start'], a[0], opts),
+      gmail_disconnect: (...a: ArgsTuple<R['inbox.gmail_disconnect']>) =>
+        callRoute(routes['inbox.gmail_disconnect'], a[0], opts),
+      gmail_mode_put: (...a: ArgsTuple<R['inbox.gmail_mode_put']>) =>
+        callRoute(routes['inbox.gmail_mode_put'], a[0], opts),
+      gmail_push: (...a: ArgsTuple<R['inbox.gmail_push']>) =>
+        callRoute(routes['inbox.gmail_push'], a[0], opts),
+      gmail_status: (...a: ArgsTuple<R['inbox.gmail_status']>) =>
+        callRoute(routes['inbox.gmail_status'], a[0], opts),
+      gmail_undo: (...a: ArgsTuple<R['inbox.gmail_undo']>) =>
+        callRoute(routes['inbox.gmail_undo'], a[0], opts),
+    },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>
         callRoute(routes['meta.openapi'], a[0], opts),
