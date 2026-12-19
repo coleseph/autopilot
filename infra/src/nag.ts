@@ -51,15 +51,26 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   {
     path: 'Compute/ApiTaskRole',
     ids: (c) => [
-      res('*'), // transcribe:StartTranscriptionJob / GetTranscriptionJob
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/PracticeAudio')}/*`),
+      res(`${c.arnOf('Storage/Quarantine')}/*`), // T-109 upload quarantine
+      res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio retention tag
     ],
     reason: RESOURCE_SCOPED,
   },
   {
     path: 'Compute/WorkersTaskRole',
-    ids: (c) => [res(`${c.arnOf('Storage/Documents')}/*`), res(`${c.arnOf('Storage/Traces')}/*`)],
+    ids: (c) => [
+      res(`${c.arnOf('Storage/Documents')}/*`),
+      res(`${c.arnOf('Storage/Traces')}/*`),
+      // T-602: StartTranscriptionJob has no resource type (output bucket, key prefix and KMS key
+      // are pinned by condition); organizations:DescribeEffectivePolicy has none either.
+      res('*'),
+      res(`arn:aws:transcribe:${c.region}:${c.account}:transcription-job/stt-*`),
+      res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`),
+      res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
+      res(`${c.arnOf('Storage/Documents')}/stt/*`),
+    ],
     reason: RESOURCE_SCOPED,
   },
   {
@@ -69,6 +80,9 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
       res(`${c.arnOf('Storage/Documents')}/exports/*`), // T-210 export archive delete at expiry
       res(`${c.arnOf('Storage/Documents')}/exports-tmp/*`), // T-210 download copy cleanup
+      res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
+      res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
+      res(`${c.arnOf('Storage/Documents')}/stt/*`),
     ],
     reason: RESOURCE_SCOPED,
   },

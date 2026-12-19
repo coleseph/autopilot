@@ -100,7 +100,7 @@ export async function insertTestSnapshot(
   applicationId: string,
 ): Promise<void> {
   await db.query(
-    "INSERT INTO application_snapshots (user_id, application_id, enc_answers, answers_digest, submitted_at) VALUES ($1, $2, '\\x00', 'test', now()) ON CONFLICT DO NOTHING",
+    "INSERT INTO application_snapshots (user_id, application_id, enc_answers, answers_digest, submitted_at, attempt) SELECT $1, $2, '\\x00', 'test', now(), 1 + count(*) FROM application_events WHERE application_id = $2 AND event = 'undo_observed_submit' ON CONFLICT DO NOTHING",
     [userId, applicationId],
   );
 }

@@ -33,14 +33,12 @@
     "G9: crawler:career_pages: no terms review",
     "G10: casa/status.json: letterOfValidationOn not set",
     "G10: casa/status.json: restrictedScopeApprovedOn not set",
-    "G12: CO-2: T-508: billing sync idempotency key covers only the pending window.",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
     "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).",
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
     "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.",
     "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.",
-    "G12: CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.",
     "G12: CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.",
     "G12: CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.",
     "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled: a PgauditSource over the RDS log group, a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark."
@@ -65,7 +63,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 11,
+      "blocking": 9,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
