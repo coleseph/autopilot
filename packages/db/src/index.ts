@@ -62,7 +62,10 @@ export {
   assertNotInDbTx,
   currentDbScope,
   TenantScopeError,
+  POLLING_SCOPES,
   type DbScope,
+  type PollingScope,
+  type PollingTxRequest,
   type SystemTxRequest,
   type Tx,
 } from './tx.js';

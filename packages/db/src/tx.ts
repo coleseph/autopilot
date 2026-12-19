@@ -126,17 +126,28 @@ export async function withSystemTx<T>(
 }
 
 /**
+ * Scopes allowed to skip the audit row on an empty poll (T-711). A closed list: adding a scope is
+ * a reviewed edit here. Every scope on it must only claim rows, so a poll that claims none has
+ * touched nothing.
+ */
+export const POLLING_SCOPES = ['outbox_drain'] as const;
+export type PollingScope = (typeof POLLING_SCOPES)[number];
+export type PollingTxRequest = SystemTxRequest & { readonly scope: PollingScope };
+
+/**
  * Like `withSystemTx`, but the `system_scope.use` audit row is written after `fn`, and only when
- * `count(result)` is above zero; its reason carries the count (T-711). For polling claims (the
- * outbox drain): a poll that touched no row leaves no audit row, so an idle worker writes none.
- * Use it only where `fn` reads and writes nothing else when the count is zero.
+ * `count(result)` is above zero; its reason carries the count (T-711). Only for the polling scopes
+ * above (type and runtime check): a poll that touched no row leaves no audit row, so an idle
+ * worker writes none.
  */
 export async function withSystemTxIfAny<T>(
   db: Database,
-  request: SystemTxRequest,
+  request: PollingTxRequest,
   fn: (tx: Tx) => Promise<T>,
   count: (result: T) => number,
 ): Promise<T> {
+  if (!(POLLING_SCOPES as readonly string[]).includes(request.scope))
+    throw new TenantScopeError(`scope ${request.scope} is not a polling scope; use withSystemTx`);
   return runSystemTx(db, request, fn, count);
 }
 

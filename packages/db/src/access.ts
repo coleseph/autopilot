@@ -7,6 +7,7 @@ import {
   withSystemTx,
   withSystemTxIfAny,
   withUserTx,
+  type PollingTxRequest,
   type SystemTxRequest,
   type Tx,
 } from './tx.js';
@@ -16,7 +17,7 @@ export interface DataAccess {
   withSystemTx<T>(request: SystemTxRequest, fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Audited only when `count(result) > 0` (polling claims; T-711). */
   withSystemTxIfAny<T>(
-    request: SystemTxRequest,
+    request: PollingTxRequest,
     fn: (tx: Tx) => Promise<T>,
     count: (result: T) => number,
   ): Promise<T>;
