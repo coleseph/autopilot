@@ -150,6 +150,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
       await step(e);
     await observed();
     await step('undo_observed_submit');
+    await insertTestSnapshot(tdb.pool, u, app); // the re-submit is a new attempt with its own snapshot
 
     const afterUndo = await reportMeterUsage({ data, stripe, now: () => new Date() });
     expect(afterUndo.sent).toBe(0);

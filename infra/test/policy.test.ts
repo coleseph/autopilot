@@ -104,7 +104,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(8);
+    expect(Object.keys(buckets)).toHaveLength(9);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -116,7 +116,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(8);
+    expect(policies).toHaveLength(9);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -124,7 +124,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(6);
+    expect(kms).toHaveLength(7);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -225,6 +225,7 @@ describe('T-005 security acceptance', () => {
     Statement: (Statement & {
       Condition?: Record<string, Record<string, unknown>>;
       Sid?: string;
+      Resource?: unknown;
     })[];
   };
   const policyOf = (t: Template, rolePrefix: string): Doc['Statement'] => {
@@ -339,7 +340,13 @@ describe('T-005 security acceptance', () => {
           c.StringEquals?.['kms:ViaService'] !== undefined &&
           c.StringLike?.['kms:EncryptionContext:aws:s3:arn'] !== undefined;
         const perUser = c.Null?.['kms:EncryptionContext:user_id'] === 'false';
-        expect(scoped || perUser, JSON.stringify(st)).toBe(true);
+        // T-602: Transcribe writes its encrypted output with the caller's grant, workers only.
+        const transcribe =
+          role === 'Workers' &&
+          st.Sid === 'TranscribeOutputKey' &&
+          c.StringEquals?.['kms:ViaService'] === 'transcribe.us-east-1.amazonaws.com' &&
+          JSON.stringify(st.Resource).includes('KeysObjects');
+        expect(scoped || perUser || transcribe, JSON.stringify(st)).toBe(true);
       }
     },
   );
@@ -465,25 +472,91 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it('T-210: only privacy workers delete documents, and only under the export prefixes', () => {
-    expect(
-      policyOf(prod, 'Workers').some(
-        (st) =>
-          st.Effect === 'Allow' &&
-          JSON.stringify(st).includes('s3:DeleteObject"') &&
-          JSON.stringify(st).includes('Documents'),
-      ),
-    ).toBe(false);
-    const deletes = policyOf(prod, 'PrivacyWorkers').filter(
-      (st) =>
-        st.Effect === 'Allow' &&
-        asArray(st.Action).includes('s3:DeleteObject') &&
-        JSON.stringify(st).includes('Documents'),
+  it('T-210 / T-602: workers delete documents only under named prefixes, never the whole bucket', () => {
+    const deletesOn = (role: string, bucket: string): string[] =>
+      policyOf(prod, role)
+        .filter((st) => st.Effect === 'Allow' && asArray(st.Action).includes('s3:DeleteObject'))
+        .flatMap((st) => asArray(st.Resource as unknown[] | undefined))
+        .map((r) => JSON.stringify(r))
+        .filter((r) => r.includes(bucket));
+    const suffix = (r: string): string => (/"(\/[^"]*)"\]\]\}$/u.exec(r) ?? [])[1] ?? r;
+    expect(deletesOn('Workers', 'Documents').map(suffix).sort()).toEqual([
+      '/stt/*',
+      '/users/*/audio/*',
+    ]);
+    expect(deletesOn('PrivacyWorkers', 'Documents').map(suffix).sort()).toEqual([
+      '/exports-tmp/*',
+      '/exports/*',
+      '/stt/*',
+      '/users/*/audio/*',
+    ]);
+  });
+
+  it('T-602: Transcribe start is pinned to the clean bucket, stt/ and the objects key; jobs are stt-*', () => {
+    const workers = policyOf(prod, 'Workers');
+    const start = workers.filter((st) =>
+      asArray(st.Action).includes('transcribe:StartTranscriptionJob'),
     );
-    expect(deletes).toHaveLength(1);
-    expect(JSON.stringify(deletes[0])).toMatch(/\/exports\/\*/u);
-    expect(JSON.stringify(deletes[0])).toMatch(/\/exports-tmp\/\*/u);
-    expect(JSON.stringify(deletes[0])).not.toMatch(/Documents[^"]*","\/\*"/u);
+    expect(start).toHaveLength(1);
+    const c = start[0]?.Condition ?? {};
+    expect(JSON.stringify(c.StringEquals?.['transcribe:OutputBucketName'])).toMatch(
+      /StorageDocuments/u,
+    );
+    expect(JSON.stringify(c.StringEquals?.['transcribe:OutputEncryptionKMSKeyId'])).toMatch(
+      /KeysObjects/u,
+    );
+    expect(c.StringLike?.['transcribe:OutputKey']).toBe('stt/*');
+    const jobs = workers.find((st) => st.Sid === 'TranscribeOwnJobs');
+    expect(asArray(jobs?.Action).sort()).toEqual([
+      'transcribe:DeleteTranscriptionJob',
+      'transcribe:GetTranscriptionJob',
+    ]);
+    expect(JSON.stringify(jobs?.Resource)).toMatch(/:transcription-job\/stt-\*"/u);
+    // No other role may run Transcribe, and nobody may pass a data-access role to it.
+    for (const role of ['Api', 'PrivacyWorkers'])
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/transcribe:/u);
+    for (const role of ['Api', 'Workers', 'PrivacyWorkers'])
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/iam:PassRole/u);
+  });
+
+  it('T-602: the API tags only practice audio in quarantine; the sweeper lists only stt/', () => {
+    const tag = policyOf(prod, 'Api').find((st) => st.Sid === 'PracticeAudioTag');
+    expect(asArray(tag?.Action)).toEqual(['s3:PutObjectTagging']);
+    expect(JSON.stringify(tag?.Resource)).toMatch(/StorageQuarantine.*\/users\/\*\/audio\/\*"/u);
+    const list = policyOf(prod, 'PrivacyWorkers').find((st) => st.Sid === 'AudioSweepListStt');
+    expect(list?.Condition).toEqual({ StringLike: { 's3:prefix': ['stt/*'] } });
+    for (const role of ['Api', 'Workers'])
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/s3:ListBucket/u);
+  });
+
+  it('T-602: practice audio and Transcribe output expire within a day on both T-109 buckets', () => {
+    const rulesOf = (prefix: string): Record<string, unknown>[] => {
+      const found = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
+        id.startsWith(prefix),
+      );
+      expect(found).toHaveLength(1);
+      return (
+        found[0]?.[1] as {
+          Properties: { LifecycleConfiguration: { Rules: Record<string, unknown>[] } };
+        }
+      ).Properties.LifecycleConfiguration.Rules;
+    };
+    const tagRule = {
+      Id: 'expire-practice-audio-24h',
+      Status: 'Enabled',
+      TagFilters: [{ Key: 'retention', Value: '24h' }],
+      ExpirationInDays: 1,
+      NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+    };
+    expect(rulesOf('StorageQuarantine')).toContainEqual(tagRule);
+    expect(rulesOf('StorageDocuments')).toContainEqual(tagRule);
+    expect(rulesOf('StorageDocuments')).toContainEqual({
+      Id: 'expire-transcribe-output',
+      Status: 'Enabled',
+      Prefix: 'stt/',
+      ExpirationInDays: 1,
+      NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+    });
   });
 });
 

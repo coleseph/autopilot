@@ -224,6 +224,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                       [
                         {
                           "Fn::GetAtt": [
+                            "StorageQuarantine381A7D7C",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
                             "StorageTraces5D09ED83",
                             "Arn",
                           ],
@@ -1396,7 +1410,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     ],
                   ],
                 },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
               ],
+            },
+            {
+              "Action": "s3:PutObjectTagging",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*/audio/*",
+                  ],
+                ],
+              },
+              "Sid": "PracticeAudioTag",
             },
             {
               "Action": [
@@ -1418,6 +1465,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StoragePracticeAudioB4080234",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
                         "Arn",
                       ],
                     },
@@ -1451,15 +1504,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "EnvelopeKeysPerUser",
-            },
-            {
-              "Action": [
-                "transcribe:GetTranscriptionJob",
-                "transcribe:StartTranscriptionJob",
-              ],
-              "Effect": "Allow",
-              "Resource": "*",
-              "Sid": "Transcribe",
             },
             {
               "Action": "kms:Encrypt",
@@ -1948,6 +1992,73 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
               "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/stt/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AudioSweepDelete",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "stt/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDocumentsCD3FCE94",
+                  "Arn",
+                ],
+              },
+              "Sid": "AudioSweepListStt",
             },
             {
               "Action": "kms:Decrypt",
@@ -2473,6 +2584,112 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": "transcribe:StartTranscriptionJob",
+              "Condition": {
+                "StringEquals": {
+                  "transcribe:OutputBucketName": {
+                    "Ref": "StorageDocumentsCD3FCE94",
+                  },
+                  "transcribe:OutputEncryptionKMSKeyId": {
+                    "Fn::GetAtt": [
+                      "KeysObjectsE671E940",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringLike": {
+                  "transcribe:OutputKey": "stt/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "TranscribeStartPinnedOutput",
+            },
+            {
+              "Action": [
+                "transcribe:DeleteTranscriptionJob",
+                "transcribe:GetTranscriptionJob",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:transcribe:us-east-1:111111111111:transcription-job/stt-*",
+              "Sid": "TranscribeOwnJobs",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/stt/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "PracticeAudioDelete",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "transcribe.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+              "Sid": "TranscribeOutputKey",
+            },
+            {
+              "Action": "organizations:DescribeEffectivePolicy",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "AiOptOutCheck",
             },
             {
               "Action": [
@@ -6974,6 +7191,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageQuarantine381A7D7C",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/quarantine/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageTraces5D09ED83",
                       "Arn",
                     ],
@@ -7664,6 +7915,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             },
             {
               "ExpirationInDays": 1,
+              "Id": "expire-practice-audio-24h",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Status": "Enabled",
+              "TagFilters": [
+                {
+                  "Key": "retention",
+                  "Value": "24h",
+                },
+              ],
+            },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-transcribe-output",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "stt/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
               "Id": "expire-export-downloads",
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1,
@@ -8139,6 +8413,179 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                       {
                         "Fn::GetAtt": [
                           "StoragePracticeAudioB4080234",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageQuarantine381A7D7C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpiredObjectDeleteMarker": true,
+              "Id": "remove-expired-delete-markers",
+              "Status": "Enabled",
+            },
+            {
+              "Id": "expire-deleted-versions",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 14,
+              },
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-practice-audio-24h",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Status": "Enabled",
+              "TagFilters": [
+                {
+                  "Key": "retention",
+                  "Value": "24h",
+                },
+              ],
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "quarantine/",
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageQuarantinePolicy25BF76F8": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageQuarantine381A7D7C",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
                           "Arn",
                         ],
                       },
@@ -8744,6 +9191,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                         {
                           "Fn::GetAtt": [
                             "StorageDocumentsCD3FCE94",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageQuarantine381A7D7C",
                             "Arn",
                           ],
                         },
@@ -9929,7 +10390,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     ],
                   ],
                 },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
               ],
+            },
+            {
+              "Action": "s3:PutObjectTagging",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*/audio/*",
+                  ],
+                ],
+              },
+              "Sid": "PracticeAudioTag",
             },
             {
               "Action": [
@@ -9951,6 +10445,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StoragePracticeAudioB4080234",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
                         "Arn",
                       ],
                     },
@@ -9984,15 +10484,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "EnvelopeKeysPerUser",
-            },
-            {
-              "Action": [
-                "transcribe:GetTranscriptionJob",
-                "transcribe:StartTranscriptionJob",
-              ],
-              "Effect": "Allow",
-              "Resource": "*",
-              "Sid": "Transcribe",
             },
             {
               "Action": "kms:Encrypt",
@@ -10481,6 +10972,73 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/stt/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AudioSweepDelete",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "stt/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDocumentsCD3FCE94",
+                  "Arn",
+                ],
+              },
+              "Sid": "AudioSweepListStt",
             },
             {
               "Action": "kms:Decrypt",
@@ -11006,6 +11564,112 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": "transcribe:StartTranscriptionJob",
+              "Condition": {
+                "StringEquals": {
+                  "transcribe:OutputBucketName": {
+                    "Ref": "StorageDocumentsCD3FCE94",
+                  },
+                  "transcribe:OutputEncryptionKMSKeyId": {
+                    "Fn::GetAtt": [
+                      "KeysObjectsE671E940",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringLike": {
+                  "transcribe:OutputKey": "stt/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "TranscribeStartPinnedOutput",
+            },
+            {
+              "Action": [
+                "transcribe:DeleteTranscriptionJob",
+                "transcribe:GetTranscriptionJob",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:transcribe:us-east-1:222222222222:transcription-job/stt-*",
+              "Sid": "TranscribeOwnJobs",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/stt/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "PracticeAudioDelete",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "transcribe.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+              "Sid": "TranscribeOutputKey",
+            },
+            {
+              "Action": "organizations:DescribeEffectivePolicy",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "AiOptOutCheck",
             },
             {
               "Action": [
@@ -15846,6 +16510,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageQuarantine381A7D7C",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/quarantine/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageTraces5D09ED83",
                       "Arn",
                     ],
@@ -16536,6 +17234,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             },
             {
               "ExpirationInDays": 1,
+              "Id": "expire-practice-audio-24h",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Status": "Enabled",
+              "TagFilters": [
+                {
+                  "Key": "retention",
+                  "Value": "24h",
+                },
+              ],
+            },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-transcribe-output",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "stt/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
               "Id": "expire-export-downloads",
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1,
@@ -17011,6 +17732,179 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                       {
                         "Fn::GetAtt": [
                           "StoragePracticeAudioB4080234",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageQuarantine381A7D7C": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpiredObjectDeleteMarker": true,
+              "Id": "remove-expired-delete-markers",
+              "Status": "Enabled",
+            },
+            {
+              "Id": "expire-deleted-versions",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 14,
+              },
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
+              "Id": "expire-practice-audio-24h",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Status": "Enabled",
+              "TagFilters": [
+                {
+                  "Key": "retention",
+                  "Value": "24h",
+                },
+              ],
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "quarantine/",
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageQuarantinePolicy25BF76F8": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageQuarantine381A7D7C",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
                           "Arn",
                         ],
                       },

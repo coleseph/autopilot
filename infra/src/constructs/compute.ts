@@ -9,6 +9,7 @@ import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import type { AppSecretName } from './secrets.js';
+import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX } from './storage.js';
 
 export interface ComputeProps {
   readonly config: EnvConfig;
@@ -22,6 +23,7 @@ export interface ComputeProps {
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
+    readonly quarantine: s3.IBucket;
     readonly traces: s3.IBucket;
     readonly practiceAudio: s3.IBucket;
     readonly deletionLedger: s3.IBucket;
@@ -186,10 +188,25 @@ export class Compute extends Construct {
     api.addToPolicy(
       new iam.PolicyStatement({
         actions: objectRw,
-        resources: [buckets.documents.arnForObjects('*'), buckets.practiceAudio.arnForObjects('*')],
+        // T-109 file store: signed PUT into quarantine, sniff and scan there, copy to clean.
+        resources: [
+          buckets.documents.arnForObjects('*'),
+          buckets.quarantine.arnForObjects('*'),
+          buckets.practiceAudio.arnForObjects('*'),
+        ],
       }),
     );
-    api.addToPolicy(this.s3KeyUse(keys.objects, [buckets.documents, buckets.practiceAudio]));
+    // T-602: the practice-audio PUT carries the retention=24h tag, so the lifecycle backstop applies.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PracticeAudioTag',
+        actions: ['s3:PutObjectTagging'],
+        resources: [buckets.quarantine.arnForObjects(AUDIO_OBJECTS)],
+      }),
+    );
+    api.addToPolicy(
+      this.s3KeyUse(keys.objects, [buckets.documents, buckets.practiceAudio, buckets.quarantine]),
+    );
     // Per-user envelope keys (T-104): direct use of the data key, only with a
     // user_id encryption context. T-104 must pass { user_id } on every call.
     api.addToPolicy(
@@ -198,14 +215,6 @@ export class Compute extends Construct {
         actions: ['kms:Encrypt', 'kms:Decrypt', 'kms:GenerateDataKey'],
         resources: [keys.data.keyArn],
         conditions: { Null: { 'kms:EncryptionContext:user_id': 'false' } },
-      }),
-    );
-    api.addToPolicy(
-      new iam.PolicyStatement({
-        sid: 'Transcribe',
-        actions: ['transcribe:StartTranscriptionJob', 'transcribe:GetTranscriptionJob'],
-        // Transcribe job actions do not support resource-level permissions.
-        resources: ['*'],
       }),
     );
 
@@ -258,10 +267,75 @@ export class Compute extends Construct {
       }),
     );
 
+    this.addPracticeVoice(workers, props);
+
     const privacyWorkers = this.createPrivacyWorkersRole(assumedBy, props, dbConnect);
     for (const role of [api, workers, privacyWorkers])
       role.addToPolicy(this.denyLogTampering(props));
     return { api, workers, privacyWorkers };
+  }
+
+  /**
+   * T-602 voice practice on the general workers (design sections 3 and 4). Transcribe runs with the
+   * caller's credentials: it reads the clean audio object and writes `stt/<uuid>.json` back into
+   * the clean bucket, encrypted with the objects key. Job names are `stt-<uuid>`; the worker deletes
+   * the job, its output and the audio (both buckets) right after reading the transcript.
+   */
+  private addPracticeVoice(role: iam.Role, props: ComputeProps): void {
+    const { keys, buckets } = props;
+    const { account, region } = Stack.of(this);
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'TranscribeStartPinnedOutput',
+        actions: ['transcribe:StartTranscriptionJob'],
+        // StartTranscriptionJob has no resource type; the output location and key are pinned.
+        resources: ['*'],
+        conditions: {
+          StringEquals: {
+            'transcribe:OutputBucketName': buckets.documents.bucketName,
+            'transcribe:OutputEncryptionKMSKeyId': keys.objects.keyArn,
+          },
+          StringLike: { 'transcribe:OutputKey': `${STT_OUTPUT_PREFIX}*` },
+        },
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'TranscribeOwnJobs',
+        actions: ['transcribe:GetTranscriptionJob', 'transcribe:DeleteTranscriptionJob'],
+        resources: [`arn:aws:transcribe:${region}:${account}:transcription-job/stt-*`],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PracticeAudioDelete',
+        actions: ['s3:DeleteObject'],
+        resources: [
+          buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(`${STT_OUTPUT_PREFIX}*`),
+        ],
+      }),
+    );
+    // Transcribe encrypts its output with the objects key on the caller's behalf.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'TranscribeOutputKey',
+        actions: ['kms:Encrypt', 'kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: [keys.objects.keyArn],
+        conditions: {
+          StringEquals: { 'kms:ViaService': `transcribe.${region}.amazonaws.com` },
+        },
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AiOptOutCheck',
+        actions: ['organizations:DescribeEffectivePolicy'],
+        // Organizations has no resource type for an effective-policy read.
+        resources: ['*'],
+      }),
+    );
   }
 
   /**
@@ -297,6 +371,27 @@ export class Compute extends Construct {
           buckets.documents.arnForObjects('exports/*'),
           buckets.documents.arnForObjects('exports-tmp/*'),
         ],
+      }),
+    );
+    // T-602 audio sweeper (practice.audio_sweep, CO-14): deletes stale practice audio in both T-109
+    // buckets and leftover Transcribe output; lists only the `stt/` prefix to find the latter.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AudioSweepDelete',
+        actions: ['s3:DeleteObject'],
+        resources: [
+          buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(`${STT_OUTPUT_PREFIX}*`),
+        ],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AudioSweepListStt',
+        actions: ['s3:ListBucket'],
+        resources: [buckets.documents.bucketArn],
+        conditions: { StringLike: { 's3:prefix': [`${STT_OUTPUT_PREFIX}*`] } },
       }),
     );
     // ADR-0024: the export worker unwraps the user's DEK to decrypt E columns and files. Decrypt

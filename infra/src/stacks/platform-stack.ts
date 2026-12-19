@@ -60,6 +60,7 @@ export class PlatformStack extends Stack {
       key: this.keys.telemetry,
       dataBuckets: [
         this.storage.documents,
+        this.storage.quarantine,
         this.storage.traces,
         this.storage.practiceAudio,
         this.storage.deletionLedger,

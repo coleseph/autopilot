@@ -11,6 +11,7 @@ import {
   createSnapshot,
   listArtifacts,
   readSnapshotAnswers,
+  readSnapshotMeta,
   recordArtifact,
   SnapshotRequiredError,
   type SnapshotAnswer,
@@ -313,5 +314,73 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
       (await tdb.pool.query<{ state: string }>('SELECT state FROM applications WHERE id=$1', [app]))
         .rows[0]?.state,
     ).toBe('submitted');
+  });
+
+  it('after an undone observed submit, the re-submit records its own snapshot and keeps the first as history (CO-12)', async () => {
+    const app = await newApp();
+    const step = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, { applicationId: app, event, actor, trace, ...extra }),
+      );
+    const snap = (a: SnapshotAnswer[]) =>
+      withUserTx(db, user, (tx) =>
+        createSnapshot(tx, {
+          userId: user,
+          applicationId: app,
+          resumeArtifactId: null,
+          coverArtifactId: null,
+          formSchemaId: null,
+          answers: a,
+          submittedAt: new Date(),
+          key,
+        }),
+      );
+    for (const e of ['start_draft', 'draft_ready', 'route_to_lane'] as const) await step(e);
+    const first = await snap(answers);
+    await step('mark_submitted_manually', { reason: 'extension_observed' });
+    expect(first).toMatchObject({ attempt: 1, created: true });
+    expect((await snap([])).created).toBe(false); // a retried step in the same attempt is a no-op
+
+    await step('undo_observed_submit');
+    // The undone attempt no longer counts: the database refuses a submit that reuses it.
+    await expect(
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, {
+          applicationId: app,
+          event: 'mark_submitted_manually',
+          actor,
+          trace,
+          reason: 'extension_observed',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(SnapshotRequiredError);
+
+    // The database refuses it too, whoever writes the state.
+    const err = await tdb.pool
+      .query(
+        `BEGIN; SELECT set_config('app.state_transition', '${app}', true); UPDATE applications SET state='submitted' WHERE id='${app}'; INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ('${user}','${app}','awaiting_review','submitted','x','system'); COMMIT;`,
+      )
+      .catch((e: unknown) => e);
+    await tdb.pool.query('ROLLBACK').catch(() => undefined);
+    expect((err as { code?: string }).code).toBe('23000');
+
+    const second = await snap([answers[0] as SnapshotAnswer]);
+    expect(second).toMatchObject({ attempt: 2, created: true });
+    expect(second.id).not.toBe(first.id);
+    await step('mark_submitted_manually', { reason: 'extension_observed' });
+
+    // Readers see what was actually sent the second time; the first is kept, unchanged.
+    expect((await withUserTx(db, user, (tx) => readSnapshotMeta(tx, app)))?.id).toBe(second.id);
+    expect(await withUserTx(db, user, (tx) => readSnapshotAnswers(tx, user, app, key))).toEqual([
+      answers[0],
+    ]);
+    const rows = await tdb.pool.query<{ id: string; attempt: number }>(
+      'SELECT id, attempt FROM application_snapshots WHERE application_id = $1 ORDER BY attempt',
+      [app],
+    );
+    expect(rows.rows).toEqual([
+      { id: first.id, attempt: 1 },
+      { id: second.id, attempt: 2 },
+    ]);
   });
 });
