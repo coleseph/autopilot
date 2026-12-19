@@ -344,7 +344,23 @@ table("story_bank", "Coach/agents", "user", "T-601", KEEP, U(
 table("practice_sessions", "Coach/agents", "user", "T-602", "audio 24 h; rest until deleted", U(
     ("prep_pack_id", "S1"), ("question_id", "S1"),
     ("audio_file_id", "S2", "P", "deleted within 24 hours (D-19)"), ("audio_deleted_at", "S1"),
-    ("transcript", "S2", "F"), ("rubric_scores", "S1"), ("feedback", "S1", "F")))
+    ("transcript", "S2", "F"), ("rubric_scores", "S1"), ("feedback", "S1", "F"),
+    ("mode", "S1", "", "voice | text"),
+    ("status", "S1", "", "awaiting_answer | transcribing | scoring | done | failed"),
+    ("question_key", "S1", "", "pack:<id> | req:<id> | common:<id>"),
+    ("question_text", "S1", "F", "from our packs and templates only"),
+    ("duration_ms", "S1"), ("metrics", "S1", "", "numbers only: speaking time, words, pace, filler counts"),
+    ("judgement", "S2", "F", "the model's categories and transcript quotes; the per-user score cache"),
+    ("score_key", "S0", "", "hash of rubric version, prompt version, question and transcript"),
+    ("rubric_version", "S0"), ("stt_provider", "S0"),
+    ("stt_job_id", "S1", "", "random provider job name; carries no user or session id"),
+    ("failure", "S1", "", "stt_failed | too_short | too_long | no_speech | score_unavailable")))
+table("practice_schedule", "Coach/agents", "user", "T-602", KEEP, U(
+    ("question_key", "S1"), ("box", "S1", "", "Leitner box 1 to 5"), ("due_at", "S1"),
+    ("last_score", "S1"), ("last_session_id", "S1")))
+table("system_checks", "Platform", "global", "T-602", "overwritten by each check", [
+    ("name", "S0", "", "e.g. aws_ai_opt_out"), ("ok", "S0"), ("checked_at", "S0"),
+    ("detail_code", "S0")])
 table("agent_runs", "Coach/agents", "user", "T-607", "1 year", U(
     ("agent_type", "S1"), ("status", "S1"), ("budget", "S1"), ("started_at", "S1"), ("ended_at", "S1"),
     ("killed_by", "S1")))

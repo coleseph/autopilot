@@ -174,7 +174,89 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V1.3.4": [
+      # V3.7.1 (supported client technologies) and V1.1.1 (single decode) have no test yet. Owners: T-110
+    # for V3.7.1 (a browserslist/engines check in apps/web), T-108 for V1.1.1 (a double-encoding case in
+    # apps/api/test/behaviour.test.ts).
+    "V3.5.5": [
+        {"kind": "test", "path": "apps/extension/src/bundle.test.ts", "name": "no bundle contains %j"},
+        {"kind": "test", "path": "apps/extension/src/manifest.test.ts", "name": "has no externally_connectable, web_accessible_resources or custom CSP"},
+    ],
+    "V3.4.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V3.4.6": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V14.2.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "allows no third-party origins (no scripts or trackers, T-005 S1)"},
+    ],
+    "V14.3.1": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "logout clears local, session, IndexedDB and Cache storage"},
+    ],
+    "V14.3.2": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
+    ],
+    "V14.3.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "no source file outside client-cache.ts and the sign-out button reads or writes browser storage"},
+    ],
+    "V3.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.1": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V1.2.2 an untrusted link must be https before the page renders it"},
+    ],
+    "V1.2.4": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.2.5": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.3.6": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "never opens a connection to a host resolving to a private address"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V13.2.5": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V15.3.2": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "follows at most 3 redirects"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
+    ],
+    "V1.5.1": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects XXE before parsing and never touches the target (S1)"},
+    ],
+    "V15.2.2": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects inputs over 4 MiB and empty inputs"},
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "kills a run past the wall-clock limit"},
+    ],
+    "V15.1.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a high 31 days old"},
+    ],
+    "V15.1.2": [
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V15.2.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V14.1.1": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V14.1.2": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V2.3.1": [
+        {"kind": "test", "path": "packages/core/src/state-machine/transition.test.ts", "name": "%s + %s: allowed exactly when the table lists it"},
+    ],
+    "V2.3.3": [
+        {"kind": "test", "path": "packages/observability/src/audit.int.test.ts", "name": "rolls back with the action"},
+    ],
+    "V1.3.4": [
         {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
     ],
     "V5.1.1": [
@@ -397,4 +479,7 @@ CARRYOVERS = [
     {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
                 "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
+    {"id": "CO-14", "sourcePr": 190, "status": "open", "fixPr": None,
+     "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
+                "before the voice_practice flag can evaluate on."},
 ]
