@@ -2,7 +2,8 @@
  * The extension manifest, generated per build target from this one typed source (T-408 §3).
  *
  * Permissions are exactly storage, sidePanel, activeTab and identity. Host access is the adapter
- * hosts plus the API origin; non-prod adds loopback for the fixture server. There is no
+ * hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
+ * loopback for the fixture server. There is no
  * externally_connectable, no web_accessible_resources and no custom CSP (the MV3 default allows no
  * remote code). manifest.test.ts pins all of this.
  */
@@ -15,6 +16,8 @@ export interface ManifestInput {
   readonly target: BuildTarget;
   /** The API origin for this target, e.g. https://api.example.com. */
   readonly apiOrigin: string;
+  /** The origin presigned resume downloads come from, e.g. https://files.example.com (T-408 §18). */
+  readonly filesOrigin: string;
   /** Extension version, dotted integers. */
   readonly version: string;
 }
@@ -42,19 +45,24 @@ export interface ExtensionManifest {
 
 const isLoopback = (host: string) => (LOOPBACK_HOSTS as readonly string[]).includes(host);
 
-/** Validates the API origin for the target and returns its match pattern. */
-export function apiMatchPattern(apiOrigin: string, target: BuildTarget): string {
-  const u = new URL(apiOrigin);
-  if (u.origin !== apiOrigin.replace(/\/$/, '')) throw new Error('apiOrigin must be a bare origin');
-  if (isBlockedHost(u.hostname)) throw new Error('apiOrigin is a blocked host');
+/** Validates a build-time origin (API or files) for the target and returns its match pattern. */
+export function originMatchPattern(origin: string, target: BuildTarget, what = 'origin'): string {
+  const u = new URL(origin);
+  if (u.origin !== origin.replace(/\/$/, '')) throw new Error(`${what} must be a bare origin`);
+  if (isBlockedHost(u.hostname)) throw new Error(`${what} is a blocked host`);
   const loop = isLoopback(u.hostname);
   if (target === 'prod' && (loop || u.protocol !== 'https:')) {
-    throw new Error('prod apiOrigin must be https and not loopback');
+    throw new Error(`prod ${what} must be https and not loopback`);
   }
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && loop)) {
-    throw new Error('apiOrigin must be https (http only on loopback)');
+    throw new Error(`${what} must be https (http only on loopback)`);
   }
   return `${u.protocol}//${u.hostname}/*`;
+}
+
+/** Validates the API origin for the target and returns its match pattern. */
+export function apiMatchPattern(apiOrigin: string, target: BuildTarget): string {
+  return originMatchPattern(apiOrigin, target, 'apiOrigin');
 }
 
 export function manifestFor(input: ManifestInput): ExtensionManifest {
@@ -66,6 +74,7 @@ export function manifestFor(input: ManifestInput): ExtensionManifest {
   const hostPermissions = [
     ...adapterPatterns,
     apiMatchPattern(input.apiOrigin, target),
+    originMatchPattern(input.filesOrigin, target, 'filesOrigin'),
     ...(fixtures ? LOOPBACK_HOSTS.map((h) => `http://${h}/*`) : []),
   ];
   return {

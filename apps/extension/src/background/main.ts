@@ -10,6 +10,7 @@ import type { CryptoLike } from './pkce.js';
 
 declare const __AUTOPILOT_API_ORIGIN__: string;
 declare const __AUTOPILOT_APP_ORIGIN__: string;
+declare const __AUTOPILOT_FILES_ORIGIN__: string;
 declare const chrome: ChromeApi;
 
 const target = readBuildTarget();
@@ -21,6 +22,7 @@ startBackground(
     target: target as BuildTarget,
     apiOrigin: __AUTOPILOT_API_ORIGIN__,
     appOrigin: __AUTOPILOT_APP_ORIGIN__,
+    filesOrigin: __AUTOPILOT_FILES_ORIGIN__,
   },
   { fetch: (input, init) => fetch(input, init), crypto: crypto as unknown as CryptoLike },
 );
