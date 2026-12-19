@@ -4,7 +4,7 @@ import { defineConfig } from 'drizzle-kit';
 export default defineConfig({
   dialect: 'postgresql',
   schema: process.env['DRIZZLE_SCHEMA'] ?? './src/schema/index.ts',
-  out: './migrations',
+  out: process.env['DRIZZLE_OUT'] ?? './migrations',
   strict: true,
   verbose: true,
 });
