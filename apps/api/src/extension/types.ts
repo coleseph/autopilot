@@ -37,12 +37,30 @@ export interface ExtensionService {
     userId: string,
     applicationId: string,
   ): Promise<{ state: ApplicationState }>;
+  /**
+   * A download URL for a resume the application's ready answers attach (T-408 §18): 404 for any
+   * other file, 409 outside the fillable states. Opens its own transaction; presigns outside it.
+   */
+  resumeFile(userId: string, applicationId: string, fileId: string): Promise<ResumeFileResult>;
   saveJob(
     tx: UserTx,
     userId: string,
     url: string,
     title: string,
   ): Promise<{ id: string; created: boolean }>;
+}
+
+export interface ResumeFileResult {
+  readonly url: string;
+  readonly expiresInSeconds: number;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly size: number;
+}
+
+/** The files service's presigner (FilesService.downloadUrl): clean, non-DEK files of the owner only. */
+export interface ResumeDownloads {
+  downloadUrl(userId: string, fileId: string): Promise<{ url: string; expiresInSeconds: number }>;
 }
 
 export interface ExtensionServiceOptions {
@@ -55,6 +73,8 @@ export interface ExtensionServiceOptions {
    * It must go through the route guard (fixture hosts outside prod; never a submit).
    */
   readonly http?: JsonFetcher;
+  /** Presigns resume downloads for the extension. Unset: resume transfer is refused (409). */
+  readonly files?: ResumeDownloads;
   /** Accept loopback fixture URLs (T-007). Only outside prod. */
   readonly allowFixtureHosts: boolean;
 }

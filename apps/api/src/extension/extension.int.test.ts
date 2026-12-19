@@ -89,6 +89,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
   let appA = '';
   const keyA = new UserKey(A, 1, randomBytes(32));
   const keyB = new UserKey(B, 1, randomBytes(32));
+  const presigned: string[] = [];
 
   const call = (user: string, url: string, body: object) =>
     app.inject({
@@ -225,6 +226,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       keys: { get: (u) => Promise.resolve(u === A ? keyA : keyB) },
       adapters: [greenhouse],
       allowFixtureHosts: false,
+      files: {
+        downloadUrl: (u, f) => {
+          presigned.push(`${u}:${f}`);
+          return Promise.resolve({
+            url: `https://files.example.test/${f}?sig=x`,
+            expiresInSeconds: 300,
+          });
+        },
+      },
     });
     app = await buildApp(testDeps({ db, extension }));
   });
@@ -287,6 +297,64 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       payload: { url: URL_OK },
     });
     expect([401, 403]).toContain(res.statusCode);
+  });
+
+  it('resume file: only a clean resume this application attaches, only for its owner', async () => {
+    const file = async (user: string, status: string) =>
+      (
+        await q<{ id: string }>(
+          "INSERT INTO files (user_id, purpose, object_key, original_filename, mime_sniffed, size_bytes, sha256, scan_status) VALUES ($1, 'resume', $2, 'cv.pdf', 'application/pdf', 2048, 'x', $3) RETURNING id",
+          [user, `u/${user}/resume/${randomUUID()}`, status],
+        )
+      )[0]?.id ?? '';
+    const attached = await file(A, 'clean');
+    const other = await file(A, 'clean');
+    const pending = await file(A, 'pending');
+    await data.withUserTx(A, async (tx) => {
+      for (const [sig, id] of [
+        ['gh:resume', attached],
+        ['gh:resume-2', pending],
+      ] as const) {
+        await saveApplicationAnswer(tx, {
+          userId: A,
+          applicationId: appA,
+          fieldSignature: sig,
+          intentKey: 'resume',
+          decision: 'stored',
+          status: 'ready',
+          answerRef: `file:${id}`,
+          value: null,
+          factIds: [],
+          validatorReport: { source: 'account' },
+          promptVersion: null,
+        });
+      }
+    });
+    const ask = (user: string, fileId: string) =>
+      call(user, `/v1/applications/${appA}/file`, { fileId });
+
+    const ok = await ask(A, attached);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({
+      url: `https://files.example.test/${attached}?sig=x`,
+      expiresInSeconds: 300,
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      size: 2048,
+    });
+    // Another file of the same user, a file not yet scanned clean, and another user: 404.
+    expect((await ask(A, other)).statusCode).toBe(404);
+    expect((await ask(A, pending)).statusCode).toBe(404);
+    expect((await ask(B, attached)).statusCode).toBe(404);
+    expect(presigned).toEqual([`${A}:${attached}`]);
+    // The web app cannot use this route.
+    const web = await app.inject({
+      method: 'POST',
+      url: `/v1/applications/${appA}/file`,
+      headers: { 'x-test-user': A, 'x-csrf-token': 'csrf-1' },
+      payload: { fileId: attached },
+    });
+    expect([401, 403]).toContain(web.statusCode);
   });
 
   it('outcome: non-submit outcomes leave the state alone', async () => {
@@ -396,6 +464,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     );
     const late = await post(A);
     expect(late.statusCode).toBe(409);
+  });
+
+  it('resume file: refused once the application is no longer fillable', async () => {
+    const [row] = await q<{ ref: string }>(
+      "SELECT answer_ref AS ref FROM application_answers WHERE application_id = $1 AND field_signature = 'gh:resume'",
+      [appA],
+    );
+    const res = await call(A, `/v1/applications/${appA}/file`, {
+      fileId: (row?.ref ?? '').slice('file:'.length),
+    });
+    expect(res.statusCode).toBe(409);
   });
 
   it('saves a job: URL (no fragment) and title only, once per URL, per user', async () => {

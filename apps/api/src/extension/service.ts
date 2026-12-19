@@ -23,7 +23,7 @@ import {
   type FormSchema,
   type RefValue,
 } from '@autopilot/ats-core';
-import { AppError, type ApplicationState } from '@autopilot/contracts';
+import { AppError, MAX_EXTENSION_FILE_BYTES, type ApplicationState } from '@autopilot/contracts';
 import { InvalidTransitionError } from '@autopilot/core';
 import type { UserKey } from '@autopilot/crypto';
 import {
@@ -46,7 +46,12 @@ import { applications, jobs } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
-import type { ExtensionService, ExtensionServiceOptions, FillSessionResult } from './types';
+import type {
+  ExtensionService,
+  ExtensionServiceOptions,
+  FillSessionResult,
+  ResumeFileResult,
+} from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 const FILLABLE: readonly string[] = ['awaiting_review', 'manual_prep'];
@@ -309,6 +314,46 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         if (err instanceof ApplicationNotFoundError) throw new AppError('not_found', 'Not found');
         throw err;
       }
+    },
+
+    async resumeFile(userId, applicationId, fileId): Promise<ResumeFileResult> {
+      const files = opts.files;
+      if (files === undefined) {
+        throw new AppError('conflict', 'File transfer unavailable', [
+          { path: 'file', code: 'unavailable' },
+        ]);
+      }
+      const ref = `file:${fileId}`;
+      const file = await opts.db.withUserTx(userId, async (t) => {
+        const tx = db(t);
+        const [row] = await tx
+          .select({ state: applications.state })
+          .from(applications)
+          .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)));
+        if (row === undefined) throw new AppError('not_found', 'Not found');
+        if (!FILLABLE.includes(row.state)) {
+          throw new AppError('conflict', 'Application is not ready to fill', [
+            { path: 'state', code: row.state },
+          ]);
+        }
+        // Only a file this application's ready answers attach; any other id of the user is 404.
+        const answers = await loadReadyAnswers(tx, applicationId);
+        if (!answers.some((a) => a.answerRef === ref)) return null;
+        const [f] = await loadFileRows(tx, userId, [ref]);
+        return f ?? null;
+      });
+      if (file === null) throw new AppError('not_found', 'Not found');
+      if (file.size > MAX_EXTENSION_FILE_BYTES) {
+        throw new AppError('conflict', 'File is too large', [{ path: 'file', code: 'too_large' }]);
+      }
+      const signed = await files.downloadUrl(userId, file.fileId);
+      return {
+        url: signed.url,
+        expiresInSeconds: signed.expiresInSeconds,
+        name: file.name,
+        mimeType: file.mimeType,
+        size: file.size,
+      };
     },
 
     saveJob: (tx, userId, url, title) => {
