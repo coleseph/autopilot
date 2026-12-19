@@ -227,8 +227,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       adapters: [greenhouse],
       allowFixtureHosts: false,
       files: {
-        downloadUrl: (u, f) => {
-          presigned.push(`${u}:${f}`);
+        downloadUrl: (u, f, o) => {
+          presigned.push(`${u}:${f}:${String(o.ttlSeconds)}`);
           return Promise.resolve({
             url: `https://files.example.test/${f}?sig=x`,
             expiresInSeconds: 300,
@@ -346,7 +346,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect((await ask(A, other)).statusCode).toBe(404);
     expect((await ask(A, pending)).statusCode).toBe(404);
     expect((await ask(B, attached)).statusCode).toBe(404);
-    expect(presigned).toEqual([`${A}:${attached}`]);
+    expect(presigned).toEqual([`${A}:${attached}:90`]);
+    // One audit event per read, with the file id only.
+    const audits = await q<{ target_type: string; target_id: string }>(
+      "SELECT target_type, target_id FROM audit_events WHERE user_id = $1 AND action = 'extension.file_read'",
+      [A],
+    );
+    expect(audits).toEqual([{ target_type: 'file', target_id: attached }]);
     // The web app cannot use this route.
     const web = await app.inject({
       method: 'POST',
