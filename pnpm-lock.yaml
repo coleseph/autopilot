@@ -71,6 +71,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@aws-sdk/client-s3':
         specifier: ^3.1194.0
         version: 3.1194.0
@@ -107,6 +110,9 @@ importers:
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability

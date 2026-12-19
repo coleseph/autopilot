@@ -8,6 +8,7 @@ import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { VoiceService } from './voice/types';
+import type { AnswersService } from './answers/types';
 
 export interface Principal {
   userId: string;
@@ -69,4 +70,5 @@ export interface AppDeps {
   support: SupportService;
   voice: VoiceService;
   preferences: PreferencesService;
+  answers: AnswersService;
 }
