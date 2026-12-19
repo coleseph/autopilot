@@ -22,3 +22,5 @@ functions cannot be generated). Two checks keep the TypeScript schema honest.
 
 Do not use `drizzle-kit generate` to write a migration: its output would miss policies and
 grants. Use it only through the scripts above.
+
+**Racing schema changes.** There is one baseline snapshot, so two PRs that change the schema will conflict on it, like migration numbers. Whoever merges second re-merges main, then runs `refresh-snapshot.mjs` again (never hand-merge the JSON).
