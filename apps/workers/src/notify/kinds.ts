@@ -11,8 +11,14 @@ import type { ApplicationState, TransitionReason } from '@autopilot/contracts';
 export const CHANNELS = ['email', 'push'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const KINDS = ['needs_you', 'interview', 'status_change', 'digest'] as const;
+export const KINDS = ['needs_you', 'interview', 'status_change', 'digest', 'export_ready'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/**
+ * Account notices the user asked for themselves (a data export). They are not in the user's
+ * preferences: email always goes to the verified account address, push never.
+ */
+export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['export_ready']);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
 export const URGENT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['interview']);
@@ -105,5 +111,18 @@ export function digestContent(counts: Readonly<Record<string, number>>): Notific
     title: 'Your daily Autopilot digest',
     body: lines.length === 0 ? 'Nothing changed since your last digest.' : lines.join('\n'),
     link: '/today',
+  };
+}
+
+/**
+ * T-210: the export is ready. No download link and no expiry date (AB-15): the user signs in and
+ * steps up to download, so a forwarded or leaked email gives nothing away.
+ */
+export function exportReadyContent(): NotificationContent {
+  return {
+    kind: 'export_ready',
+    title: 'Your Autopilot data export is ready',
+    body: 'The data export you requested is ready. Sign in to Autopilot and open Privacy settings to download it. If you did not request it, change your password and contact support.',
+    link: '/settings/privacy',
   };
 }

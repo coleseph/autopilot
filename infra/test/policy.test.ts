@@ -154,6 +154,27 @@ describe('data stores', () => {
     });
   });
 
+  it('export download copies expire in a day and no bucket is replicated or backed up (T-210)', () => {
+    const rules = Object.values(platform.findResources('AWS::S3::Bucket')).flatMap(
+      (b: { Properties?: { LifecycleConfiguration?: { Rules?: { Id?: string }[] } } }) =>
+        b.Properties?.LifecycleConfiguration?.Rules ?? [],
+    );
+    const exportRules = rules.filter((r) => r.Id === 'expire-export-downloads');
+    expect(exportRules).toEqual([
+      {
+        Id: 'expire-export-downloads',
+        Prefix: 'exports-tmp/',
+        ExpirationInDays: 1,
+        NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+        Status: 'Enabled',
+      },
+    ]);
+    // Plaintext copies must never land where deletion cannot reach them.
+    for (const b of Object.values(platform.findResources('AWS::S3::Bucket')))
+      expect(JSON.stringify(b)).not.toContain('ReplicationConfiguration');
+    expect(Object.keys(platform.findResources('AWS::Backup::BackupSelection'))).toHaveLength(0);
+  });
+
   it('Postgres 16 is private, encrypted, TLS-only, backed up and protected', () => {
     platform.hasResourceProperties('AWS::RDS::DBInstance', {
       Engine: 'postgres',
