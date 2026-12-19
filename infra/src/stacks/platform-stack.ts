@@ -60,6 +60,7 @@ export class PlatformStack extends Stack {
       key: this.keys.telemetry,
       dataBuckets: [
         this.storage.documents,
+        this.storage.quarantine,
         this.storage.traces,
         this.storage.practiceAudio,
         this.storage.deletionLedger,
@@ -121,13 +122,18 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
-    new Breakglass(this, 'Breakglass', {
+    const breakglass = new Breakglass(this, 'Breakglass', {
       config,
       logKey: this.keys.telemetry,
       trailLogGroup: audit.trailLogGroup,
       topic: observability.topic,
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
     });
+    // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
+    breakglass.grantReviewJob(
+      this.compute.taskRoles.privacyWorkers,
+      this.database.instance.instanceIdentifier,
+    );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });

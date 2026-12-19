@@ -7,6 +7,16 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    agents: {
+      approveAction: (...a: ArgsTuple<R['agents.approveAction']>) =>
+        callRoute(routes['agents.approveAction'], a[0], opts),
+      executeAction: (...a: ArgsTuple<R['agents.executeAction']>) =>
+        callRoute(routes['agents.executeAction'], a[0], opts),
+      listActions: (...a: ArgsTuple<R['agents.listActions']>) =>
+        callRoute(routes['agents.listActions'], a[0], opts),
+      rejectAction: (...a: ArgsTuple<R['agents.rejectAction']>) =>
+        callRoute(routes['agents.rejectAction'], a[0], opts),
+    },
     answers: {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),

@@ -23,4 +23,11 @@ before upload (`putServerObject`), bound to the file row id.
 ## Operating notes
 
 - Production wires `clamdScanner` (ClamAV INSTREAM) and `createS3Store` with two buckets, `quarantine` and `clean`, both
-  SSE-KMS with public access blocked. The CDK quarantine bucket and the async scan worker are follow-ups (T-006 hot area).
+  SSE-KMS with public access blocked. CDK: `quarantine` is Storage/Quarantine and `clean` is Storage/Documents (T-602
+  part 3c). The async scan worker is still a follow-up.
+- Practice audio (T-602) lands under `users/<uuid>/audio/<uuid>`. The API must send the `retention=24h` tag on that PUT
+  (`x-amz-tagging`); both buckets expire tagged objects after 1 day. The tag is the backstop only: the voice worker
+  deletes audio right after transcription and the privacy-role sweeper removes anything older.
+- Transcribe writes `stt/<uuid>.json` into the clean bucket; a prefix rule there expires it after 1 day. The adapter's
+  `kmsKeyId` must be the objects key ARN (Keys/Objects): the workers role may start a job only with that output key,
+  that bucket and an `stt/` output key, and may get or delete only jobs named `stt-*`.

@@ -15,6 +15,7 @@ type Statement = {
   Action: string | string[];
   Resource?: unknown;
   Principal?: { AWS?: unknown };
+  Condition?: Record<string, Record<string, string[]>>;
 };
 const statementsOf = (r: CfnResource): Statement[] => {
   const props = r.Properties ?? {};
@@ -140,6 +141,35 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       .map(([, r]) => JSON.stringify(r.Properties?.['Roles']));
     expect(invokers).toHaveLength(1);
     expect(invokers[0]).toContain('BreakglassConsoleRole');
+  });
+
+  it('serves the review operations from a function that cannot assume the access role or issue', () => {
+    const fn = byPath('BreakglassReviewer', 'AWS::Lambda::Function').find(
+      ([, r]) => (r.Properties?.['Handler'] as string) === 'index.handler',
+    );
+    const vars = (fn?.[1].Properties?.['Environment'] as { Variables: Record<string, unknown> })
+      .Variables;
+    expect(vars['BROKER_MODE']).toBe('review');
+    const reviewerRoleId = byPath('BreakglassReviewerRole', 'AWS::IAM::Role')[0]?.[0] ?? '';
+    const st = policiesFor(reviewerRoleId);
+    const actions = st.flatMap((s) => asArray(s.Action));
+    expect(actions.filter((a) => a.startsWith('sts:'))).toEqual([]);
+    expect(actions).not.toContain('dynamodb:PutItem');
+    expect(actions).toContain('dynamodb:UpdateItem');
+    const update = st.find((x) => asArray(x.Action).includes('dynamodb:UpdateItem'));
+    expect(update?.Condition?.['ForAllValues:StringEquals']?.['dynamodb:Attributes']).toEqual([
+      'id',
+      'status',
+      'reviewedAt',
+      'expiresAt',
+    ]);
+    // The broker's own function must not be in review mode, and nothing but the console may invoke it.
+    const broker = byPath('BreakglassBroker', 'AWS::Lambda::Function').find(
+      ([, r]) => (r.Properties?.['Handler'] as string) === 'index.handler',
+    )?.[1].Properties;
+    expect(
+      (broker?.['Environment'] as { Variables: Record<string, unknown> }).Variables,
+    ).not.toHaveProperty('BROKER_MODE');
   });
 
   it('pages on every AssumeRole of the access role', () => {

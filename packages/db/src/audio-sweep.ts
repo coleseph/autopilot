@@ -1,6 +1,6 @@
 /**
  * Audio sweeper storage (T-602 design section 3). Runs under system scope `audio_sweep` and only
- * through the SECURITY DEFINER functions of migration 0042, which return ids and object keys for
+ * through the SECURITY DEFINER functions of migration 0043, which return ids and object keys for
  * `purpose = 'audio'` files older than 23 h 30 min (DB clock, any scan status) and nothing else.
  */
 import { sql } from 'drizzle-orm';

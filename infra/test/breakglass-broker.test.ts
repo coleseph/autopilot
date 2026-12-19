@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import {
   APPROVAL_WINDOW_MS,
   MAX_SESSION_MINUTES,
+  RETENTION_SECONDS,
+  REVIEW_DEADLINE_MS,
+  REVIEW_OPS,
   createBroker,
   type BrokerItem,
   type BrokerResult,
@@ -18,7 +21,7 @@ const BOB = '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7a02';
 const REQ = '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7a10';
 const T0 = 1_800_000_000_000;
 
-function setup() {
+function setup(ops?: readonly string[]) {
   let clock = T0;
   const items = new Map<string, BrokerItem>();
   const assumed: {
@@ -52,7 +55,19 @@ function setup() {
         (i.approvedAt ?? 0) < notBefore
       )
         return Promise.resolve(false);
-      items.set(id, { ...i, status: 'issued', issuedAt: now });
+      const issued: BrokerItem = { ...i, status: 'issued', issuedAt: now };
+      delete issued.expiresAt;
+      items.set(id, issued);
+      return Promise.resolve(true);
+    },
+    listUnreviewed: () =>
+      Promise.resolve(
+        [...items.values()].filter((i) => i.status === 'issued' && i.reviewedAt === undefined),
+      ),
+    markReviewed: (id, now, expiresAt) => {
+      const i = items.get(id);
+      if (!i || i.status !== 'issued' || i.reviewedAt !== undefined) return Promise.resolve(false);
+      items.set(id, { ...i, reviewedAt: now, expiresAt });
       return Promise.resolve(true);
     },
   };
@@ -60,6 +75,7 @@ function setup() {
   const handle = createBroker({
     log: (l) => logs.push(l),
     store,
+    ...(ops ? { ops } : {}),
     roleArn: ROLE,
     environment: 'prod',
     region: 'us-east-1',
@@ -221,5 +237,84 @@ describe('break-glass broker', () => {
     const rows = (out.ok ? out.value : []) as Record<string, unknown>[];
     expect(rows.map((r) => r['id'])).toEqual(['6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7a11', REQ]);
     expect(Object.keys(rows[0] ?? {})).not.toContain('expiresAt');
+  });
+});
+
+describe('break-glass review operations', () => {
+  const issueOne = async (b: ReturnType<typeof setup>, minutes = 30) => {
+    await b.run({ op: 'create', record: b.record({ durationMinutes: minutes }) });
+    await b.run({ op: 'approve', id: REQ, approverId: BOB });
+    await b.run({ op: 'issue', id: REQ, requesterId: ALICE });
+  };
+  it('keeps the two functions apart: the console cannot mark reviews, the job cannot issue', async () => {
+    const b = setup();
+    await issueOne(b);
+    b.advance(31 * 60_000);
+    expect(b.reason(await b.run({ op: 'due_reviews' }))).toBe('invalid');
+    expect(b.reason(await b.run({ op: 'mark_reviewed', id: REQ }))).toBe('invalid');
+    const job = setup(REVIEW_OPS);
+    expect(job.reason(await job.run({ op: 'create', record: job.record() }))).toBe('invalid');
+    expect(job.reason(await job.run({ op: 'issue', id: REQ, requesterId: ALICE }))).toBe('invalid');
+    expect(job.reason(await job.run({ op: 'approve', id: REQ, approverId: BOB }))).toBe('invalid');
+  });
+
+  it('never lets an unreviewed session expire: no expiry once issued, a week after the review', async () => {
+    const c = setup();
+    await c.run({ op: 'create', record: c.record({ durationMinutes: 15 }) });
+    expect(c.items.get(REQ)?.expiresAt).toBeGreaterThan(0); // a request nobody issues is cleaned up
+    await c.run({ op: 'approve', id: REQ, approverId: BOB });
+    await c.run({ op: 'issue', id: REQ, requesterId: ALICE });
+    expect(c.items.get(REQ)).not.toHaveProperty('expiresAt');
+    const job = setup(REVIEW_OPS);
+    job.items.set(REQ, c.items.get(REQ) as BrokerItem);
+    job.advance(16 * 60_000);
+    await job.run({ op: 'mark_reviewed', id: REQ });
+    const stored = job.items.get(REQ);
+    expect(stored?.expiresAt).toBe(Math.floor((T0 + 16 * 60_000) / 1000) + RETENTION_SECONDS);
+  });
+
+  it('lists a session only after it ended, with its window, and flags one past the deadline', async () => {
+    const c = setup();
+    // Build the item with the console function, then read it through a review function on the same items.
+    await issueOne(c, 30);
+    const job = setup(REVIEW_OPS);
+    job.items.set(REQ, c.items.get(REQ) as never);
+    const issuedAt = c.items.get(REQ)?.issuedAt as number;
+    const rows = async () => {
+      const out = await job.run({ op: 'due_reviews' });
+      return (out.ok ? out.value : []) as Record<string, unknown>[];
+    };
+    expect(await rows()).toEqual([]); // not ended yet
+    job.advance(31 * 60_000);
+    expect(await rows()).toEqual([
+      {
+        id: REQ,
+        incidentId: 'INC-1042',
+        requesterId: ALICE,
+        windowFrom: issuedAt,
+        windowTo: issuedAt + 30 * 60_000,
+        overdue: false,
+      },
+    ]);
+    job.advance(REVIEW_DEADLINE_MS);
+    expect((await rows())[0]?.['overdue']).toBe(true);
+  });
+
+  it('marks a finished session reviewed once, and refuses an unfinished, unissued or unknown one', async () => {
+    const c = setup();
+    await issueOne(c, 15);
+    const job = setup(REVIEW_OPS);
+    job.items.set(REQ, c.items.get(REQ) as never);
+    expect(job.reason(await job.run({ op: 'mark_reviewed', id: REQ }))).toBe('not_ended');
+    job.advance(16 * 60_000);
+    expect(job.reason(await job.run({ op: 'mark_reviewed', id: REQ }))).toBe('ok');
+    expect(job.reason(await job.run({ op: 'mark_reviewed', id: REQ }))).toBe('already_reviewed');
+    expect(job.items.get(REQ)?.reviewedAt).toBeGreaterThan(0);
+    expect(JSON.stringify(await job.run({ op: 'due_reviews' }))).toBe('{"ok":true,"value":[]}');
+    expect(job.reason(await job.run({ op: 'mark_reviewed', id: 'nope' }))).toBe('not_found');
+    const other = setup(REVIEW_OPS);
+    await other.run({ op: 'mark_reviewed', id: REQ });
+    other.items.set(REQ, { ...c.items.get(REQ), status: 'approved' } as BrokerItem);
+    expect(other.reason(await other.run({ op: 'mark_reviewed', id: REQ }))).toBe('not_issued');
   });
 });

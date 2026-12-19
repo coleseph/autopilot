@@ -44,7 +44,38 @@ export class Breakglass extends Construct {
   public readonly broker: lambda.Function;
   public readonly role: iam.Role;
   public readonly consoleRole: iam.Role;
+  /** The review job's function: lists finished sessions and marks them reviewed; cannot issue access. */
+  public readonly reviewer: lambda.Function;
   public readonly alarm: cw.Alarm;
+
+  /**
+   * What the review job's role needs: invoke the review function, and read the database's pgaudit log
+   * group, only that one (`/aws/rds/instance/<id>/postgresql`, which RDS creates).
+   */
+  grantReviewJob(role: iam.IRole, dbInstanceIdentifier: string): void {
+    this.grantReviewInvoke(role);
+    const { account, region } = Stack.of(this);
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadDatabaseAuditLog',
+        actions: ['logs:FilterLogEvents', 'logs:DescribeLogStreams'],
+        resources: [
+          `arn:aws:logs:${region}:${account}:log-group:/aws/rds/instance/${dbInstanceIdentifier}/postgresql:*`,
+        ],
+      }),
+    );
+  }
+
+  /** Lets a role invoke the review function and nothing else of the break-glass set. */
+  grantReviewInvoke(role: iam.IRole): void {
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'InvokeBreakglassReviewer',
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.reviewer.functionArn],
+      }),
+    );
+  }
 
   constructor(scope: Construct, id: string, props: BreakglassProps) {
     super(scope, id);
@@ -168,6 +199,69 @@ export class Breakglass extends Construct {
         TABLE_NAME: this.table.tableName,
         BREAKGLASS_ROLE_ARN: this.role.roleArn,
         BREAKGLASS_ENVIRONMENT: envName === 'prod' ? 'prod' : 'staging',
+      },
+    });
+
+    // The review job's function: same code, other operations, and a role with no STS and no table writes
+    // beyond marking a review. The console's role cannot invoke it, so the console cannot hide a session.
+    const reviewerLogs = new logs.LogGroup(this, 'ReviewerLogs', {
+      retention: logs.RetentionDays.ONE_YEAR,
+      encryptionKey: props.logKey,
+      removalPolicy: removal,
+    });
+    const reviewerRole = new iam.Role(this, 'ReviewerRole', {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      description: 'Break-glass review function: reads requests and marks them reviewed',
+    });
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'OwnLogsOnly',
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [reviewerLogs.logGroupArn, `${reviewerLogs.logGroupArn}:*`],
+      }),
+    );
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RequestTableRead',
+        actions: ['dynamodb:GetItem', 'dynamodb:Scan'],
+        resources: [this.table.tableArn],
+      }),
+    );
+    // Defense in depth: even a bug in the function cannot rewrite who requested or approved a session.
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MarkReviewedOnly',
+        actions: ['dynamodb:UpdateItem'],
+        resources: [this.table.tableArn],
+        conditions: {
+          'ForAllValues:StringEquals': {
+            'dynamodb:Attributes': ['id', 'status', 'reviewedAt', 'expiresAt'],
+          },
+        },
+      }),
+    );
+    key.grant(reviewerRole, 'kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey');
+    this.reviewer = new lambda.Function(this, 'Reviewer', {
+      description: 'T-512 break-glass review: due sessions and the reviewed mark (no access issue)',
+      runtime: lambda.Runtime.NODEJS_26_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '../../lambda/breakglass-broker'),
+        { exclude: ['*.d.mts'] },
+      ),
+      role: reviewerRole,
+      environmentEncryption: key,
+      memorySize: 256,
+      timeout: Duration.seconds(15),
+      reservedConcurrentExecutions: 2,
+      logGroup: reviewerLogs,
+      retryAttempts: 0,
+      environment: {
+        TABLE_NAME: this.table.tableName,
+        BREAKGLASS_ROLE_ARN: this.role.roleArn,
+        BREAKGLASS_ENVIRONMENT: envName === 'prod' ? 'prod' : 'staging',
+        BROKER_MODE: 'review',
       },
     });
 
