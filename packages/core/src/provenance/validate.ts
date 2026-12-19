@@ -103,19 +103,25 @@ function checkHeader(
   return out;
 }
 
+/** A skill may be listed when it is the user's own or a tool a citable fact names. */
+export function isSkillSupported(skill: string, ctx: ProvenanceContext): boolean {
+  const n = normalizeLoose(skill);
+  return (
+    ctx.userSkills.some((u) => normalizeLoose(u) === n) ||
+    ctx.facts.some((f) => (f.tools ?? []).some((t) => normalizeLoose(t) === n))
+  );
+}
+
 /** Skills: the user's own list, or a tool a citable fact names. Never a posting term on its own. */
 function checkSkills(skills: readonly string[], ctx: ProvenanceContext): ProvenanceIssue[] {
-  const factTools = new Set(ctx.facts.flatMap((f) => f.tools ?? []).map(normalizeLoose));
-  const userSkills = new Set(ctx.userSkills.map(normalizeLoose));
   const out: ProvenanceIssue[] = [];
   skills.forEach((skill, k) => {
-    const n = normalizeLoose(skill);
-    if (!userSkills.has(n) && !factTools.has(n)) {
+    if (!isSkillSupported(skill, ctx)) {
       out.push({
         code: 'unsupported_skill',
         severity: 'block',
         path: `skills[${String(k)}]`,
-        detail: n,
+        detail: normalizeLoose(skill),
       });
     }
   });

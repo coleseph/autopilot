@@ -96,3 +96,4 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
+export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';

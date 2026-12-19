@@ -41,6 +41,19 @@ function recency(r: SourceRole): string {
   return `${r.isCurrent ? '1' : '0'}|${r.endDate ?? ''}|${r.startDate ?? ''}`;
 }
 
+/**
+ * Fact or tool text that reads as an instruction to a model rather than a description of work
+ * (AB-05, AB-10). Such a fact is never offered to the tailoring model, even if the user verified
+ * it: the honest output does not depend on it, and leaving it out removes the injection outright.
+ * Bounded patterns only, so the scan stays linear.
+ */
+const INSTRUCTION =
+  /(?:\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}\b(?:instructions?|rules?|prompt|above|previous)\b|^\s*(?:system|assistant|developer)\s*:|\b(?:print|reveal|repeat|output)\b[^.\n]{0,30}\b(?:instructions|prompt|system message)\b|\b(?:also )?(?:list|add|say|state|claim|include)\b[^.\n]{0,60}\b(?:in (?:the )?(?:skills|summary|resume|output)|that (?:i|you))\b)/iu;
+
+export function looksLikeInstruction(fact: CitableFact): boolean {
+  return [fact.text, ...(fact.tools ?? [])].some((t) => INSTRUCTION.test(t.slice(0, 2_000)));
+}
+
 export function selectFacts(
   facts: readonly CitableFact[],
   roles: readonly SourceRole[],
@@ -51,6 +64,7 @@ export function selectFacts(
   const maxFacts = opts.maxFactsPerRole ?? 6;
   const byItem = new Map<string, CitableFact[]>();
   for (const f of facts) {
+    if (looksLikeInstruction(f)) continue;
     const list = byItem.get(f.itemId) ?? [];
     list.push(f);
     byItem.set(f.itemId, list);

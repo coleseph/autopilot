@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "edbae749a7499390e1d3fcd2",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@6e88eed228d3",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Moved billing from cron jobs to Kafka consumers with exactly-once processing\",\"factIds\":[\"0190f000-0000-7000-8000-000000002712\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000002710\",\"bullets\":[{\"text\":\"Moved billing from cron jobs to Kafka consumers with exactly-once processing\",\"factIds\":[\"0190f000-0000-7000-8000-000000002712\"]},{\"text\":\"Designed the Go service that issues refunds for the support team\",\"factIds\":[\"0190f000-0000-7000-8000-000000002714\"]},{\"text\":\"Reduced p95 API latency by 40% by moving hot reads to a Redis cache\",\"factIds\":[\"0190f000-0000-7000-8000-000000002711\"]},{\"text\":\"Wrote the on-call runbook used by 3 teams\",\"factIds\":[\"0190f000-0000-7000-8000-000000002713\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-000000002774\",\"bullets\":[{\"text\":\"Built a TypeScript ETL pipeline that loads 2M rows nightly into PostgreSQL\",\"factIds\":[\"0190f000-0000-7000-8000-000000002775\"]},{\"text\":\"Migrated 14 cron scripts to a shared job scheduler\",\"factIds\":[\"0190f000-0000-7000-8000-000000002777\"]},{\"text\":\"Added Docker-based integration tests that cut flaky builds by half\",\"factIds\":[\"0190f000-0000-7000-8000-000000002776\"]}]}],\"skills\":[\"Go\",\"PostgreSQL\",\"Kafka\",\"TypeScript\",\"Redis\",\"Docker\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1213,
+      "outputTokens": 1809,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
