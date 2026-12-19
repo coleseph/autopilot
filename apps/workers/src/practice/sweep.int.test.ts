@@ -18,7 +18,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runAudioSweep', () => {
   const user = randomUUID();
   const deletedKeys: string[] = [];
   const failing = new Set<string>();
+  const stt: { key: string; modified: Date }[] = [];
   const store: AudioStore = {
+    deleteSttOlderThan: (cutoff) => {
+      const old = stt.filter((o) => o.modified < cutoff);
+      for (const o of old) stt.splice(stt.indexOf(o), 1);
+      return Promise.resolve(old.length);
+    },
     deleteEverywhere: (key) => {
       if (failing.has(key)) return Promise.reject(new Error('s3 down'));
       deletedKeys.push(key);
@@ -81,6 +87,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runAudioSweep', () => {
     expect(await runAudioSweep({ data, store })).toMatchObject({ deleted: 0 });
   });
 
+  it('deletes Transcribe output older than 23 h 30 min and keeps younger output', async () => {
+    const now = new Date();
+    const at = (min: number) => new Date(now.getTime() - min * 60_000);
+    stt.push(
+      { key: 'stt/a.json', modified: at(23 * 60 + 29) },
+      { key: 'stt/b.json', modified: at(23 * 60 + 31) },
+    );
+    const out = await runAudioSweep({ data, store, now: () => now });
+    expect(out.deleted).toBe(1);
+    expect(stt.map((o) => o.key)).toEqual(['stt/a.json']);
+  });
+
   it('keeps the row when the object delete fails, and retries next run', async () => {
     const f = await file('audio', '26 hours', 'clean');
     failing.add(f.key);
@@ -131,6 +149,39 @@ describe('createS3AudioStore', () => {
     await store.deleteEverywhere(key);
     expect(sent.map((s) => s.Bucket)).toEqual(['q', 'c']);
     expect(sent.every((s) => s.Key === key)).toBe(true);
+  });
+
+  it('lists stt/ in the clean bucket and deletes only old stt output keys', async () => {
+    const old = new Date('2026-12-18T00:00:00Z');
+    const young = new Date('2026-12-19T11:00:00Z');
+    const uuid = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+    const calls: { name: string; input: Record<string, unknown> }[] = [];
+    const s3 = createS3AudioStore({
+      client: {
+        send: (cmd: { constructor: { name: string }; input: Record<string, unknown> }) => {
+          calls.push({ name: cmd.constructor.name, input: cmd.input });
+          if (cmd.constructor.name === 'ListObjectsV2Command') {
+            return Promise.resolve({
+              IsTruncated: false,
+              Contents: [
+                { Key: `stt/${uuid(1)}.json`, LastModified: old },
+                { Key: `stt/${uuid(2)}.json`, LastModified: young },
+                { Key: 'stt/not-ours.txt', LastModified: old },
+              ],
+            });
+          }
+          return Promise.resolve({});
+        },
+      } as never,
+      quarantineBucket: 'q',
+      cleanBucket: 'c',
+    });
+    const n = await s3.deleteSttOlderThan(new Date('2026-12-19T00:00:00Z'));
+    expect(n).toBe(1);
+    const dels = calls.filter((c) => c.name === 'DeleteObjectCommand');
+    expect(dels.map((d) => d.input['Key'])).toEqual([`stt/${uuid(1)}.json`]);
+    expect(dels[0]?.input['Bucket']).toBe('c');
+    expect(calls[0]?.input['Prefix']).toBe('stt/');
   });
 
   it('refuses any other key', async () => {
@@ -195,7 +246,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 voice health checks', () => {
       'w',
       'w@example.test',
     ]);
-    await runAudioSweep({ data, store: { deleteEverywhere: () => Promise.resolve() } });
+    await runAudioSweep({
+      data,
+      store: {
+        deleteEverywhere: () => Promise.resolve(),
+        deleteSttOlderThan: () => Promise.resolve(0),
+      },
+    });
     expect(await row('audio_sweep')).toMatchObject({ ok: true });
     await tdb.pool.query(
       `INSERT INTO files (user_id, purpose, object_key, sha256, created_at) VALUES ($1, 'audio', $2, 'x', now() - interval '30 hours')`,
@@ -203,7 +260,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 voice health checks', () => {
     );
     await runAudioSweep({
       data,
-      store: { deleteEverywhere: () => Promise.reject(new Error('down')) },
+      store: {
+        deleteEverywhere: () => Promise.reject(new Error('down')),
+        deleteSttOlderThan: () => Promise.resolve(0),
+      },
     });
     expect(await row('audio_sweep')).toMatchObject({ ok: false, detail_code: 'delete_failed' });
   });

@@ -10,6 +10,8 @@ import { currentTraceId, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import type { AudioStore } from './audio-store.js';
 
+/** 23 h 30 min: matches the files policy (migration 0041). */
+export const AUDIO_MAX_AGE_MS = 23.5 * 3_600_000;
 export const AUDIO_SWEEP_BATCH = 100;
 export const AUDIO_SWEEP_MAX_BATCHES = 50;
 
@@ -24,6 +26,7 @@ export interface AudioSweepSummary {
 export async function runAudioSweep(deps: {
   readonly data: DataAccess;
   readonly store: AudioStore;
+  readonly now?: () => Date;
   readonly batchSize?: number;
   readonly maxBatches?: number;
 }): Promise<AudioSweepSummary> {
@@ -76,6 +79,16 @@ export async function runAudioSweep(deps: {
       }),
     );
   }
+  // Transcribe output has no files row: delete anything under stt/ older than 23 h 30 min.
+  const cutoff = new Date((deps.now?.() ?? new Date()).getTime() - AUDIO_MAX_AGE_MS);
+  let sttDeleted = 0;
+  try {
+    sttDeleted = await deps.store.deleteSttOlderThan(cutoff);
+  } catch {
+    failed += 1;
+  }
+  deleted += sttDeleted;
+
   // The voice_practice flag needs a recent ok sweep (CO-14): a failed or capped run is not ok.
   await deps.data.withSystemTx({ ...request, reason: 'audio sweep health' }, (tx) =>
     recordSystemCheck(
