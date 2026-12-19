@@ -10,6 +10,7 @@ import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
+import type { ExperienceService } from './experience/types';
 
 export interface Principal {
   userId: string;
@@ -73,4 +74,5 @@ export interface AppDeps {
   voice: VoiceService;
   preferences: PreferencesService;
   answers: AnswersService;
+  experience: ExperienceService;
 }
