@@ -311,6 +311,9 @@ export const outbox = pgTable(
   (t) => [
     index('outbox_user_idx').on(t.userId),
     uniqueIndex('outbox_idempotency_key_key').on(t.idempotencyKey),
+    index('outbox_claim_topic_idx')
+      .on(t.topic, t.availableAt)
+      .where(sql`status = 'pending'`),
     index('outbox_pending_idx')
       .on(t.availableAt)
       .where(sql`status = 'pending'`),

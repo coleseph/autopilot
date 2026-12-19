@@ -13,6 +13,7 @@ interface Ack {
 interface Ctx {
   readonly account: string;
   readonly region: string;
+  readonly envName: string;
   /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
   readonly arnOf: (path: string) => string;
 }
@@ -38,12 +39,28 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: 'Public load balancer: TCP 443 from the internet is its purpose; WAF is attached.',
   },
   {
-    path: 'Compute/ExecutionRole',
+    path: 'Compute/ApiExecutionRole',
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
       res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/ApiLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/WorkersExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/WorkersLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/PrivacyWorkersExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/PrivacyWorkersLogs')}:*`),
     ],
     reason: RESOURCE_SCOPED,
@@ -55,6 +72,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/PracticeAudio')}/*`),
       res(`${c.arnOf('Storage/Quarantine')}/*`), // T-109 upload quarantine
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio retention tag
+      res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`), // T-602 tag on the clean copy
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -64,7 +82,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/Traces')}/*`),
       // T-602: StartTranscriptionJob has no resource type (output bucket, key prefix and KMS key
-      // are pinned by condition); organizations:DescribeEffectivePolicy has none either.
+      // are pinned by condition).
       res('*'),
       res(`arn:aws:transcribe:${c.region}:${c.account}:transcription-job/stt-*`),
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`),
@@ -74,15 +92,56 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'Compute/WorkersTaskRole',
+    ids: (c) => {
+      // The Auto runner launcher grants exist only where the runner is deployed (T-409 part 3a).
+      try {
+        return [
+          res(
+            `arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-auto-runner:*`,
+          ),
+          res(`arn:aws:ecs:${c.region}:${c.account}:task/<ComputeCluster4F8E5F81>/*`),
+          res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+        ];
+      } catch {
+        return [];
+      }
+    },
+    reason:
+      'The launcher may start only the runner task definition family, stop and describe tasks of this ' +
+      'cluster, and write or delete per-attempt env files under attempts/ in the hand-off bucket (never read them).',
+  },
+  {
+    path: 'AutoRunner/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('AutoRunner/Logs')}:*`),
+      res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'AutoRunner/Task',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'Only ENV and the private attempt API URL are set, neither a secret. The per-attempt token is never ' +
+      'in the task definition or in RunTask overrides: it arrives as an env file the execution role reads.',
+  },
+  {
     path: 'Compute/PrivacyWorkersTaskRole',
     ids: (c) => [
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
       res(`${c.arnOf('Storage/Documents')}/exports/*`), // T-210 export archive delete at expiry
       res(`${c.arnOf('Storage/Documents')}/exports-tmp/*`), // T-210 download copy cleanup
+      res('*'), // T-602 organizations:DescribeEffectivePolicy (AI opt-out check): no resource type
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
+      // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
+      res(
+        `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,
+      ),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -103,6 +162,30 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     path: 'Breakglass/BrokerRole',
     ids: (c) => [res(`${c.arnOf('Breakglass/BrokerLogs')}:*`)],
     reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Breakglass/ReviewerRole',
+    ids: (c) => [res(`${c.arnOf('Breakglass/ReviewerLogs')}:*`)],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Bastion/InstanceRole',
+    ids: () => [res('*')], // SSM agent channel (ssm/ssmmessages/ec2messages): no resource types
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Breakglass/AccessRole',
+    ids: (c) => [res(`arn:aws:ssm:${c.region}:${c.account}:session/*`)],
+    reason:
+      'Terminate or resume a Session Manager session: the resource is any session, and the ' +
+      "ssm:resourceTag/aws:ssmmessages:session-id condition limits it to the caller's own (T-512 CO-15).",
+  },
+  {
+    path: 'Bastion/Instance',
+    ids: () => ['AwsSolutions::AwsSolutions-EC29'],
+    reason:
+      'Dev bastion is stateless and replaced by a deploy; prod sets termination protection (retainData).',
+    only: 'dev',
   },
   {
     path: 'GithubDeployRole',
@@ -159,6 +242,7 @@ export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,
     region: Token.isUnresolved(stack.region) ? '<AWS::Region>' : stack.region,
+    envName,
     arnOf: (path) => {
       const node = stack.node.findChild(path.split('/')[0] ?? '');
       const target = path

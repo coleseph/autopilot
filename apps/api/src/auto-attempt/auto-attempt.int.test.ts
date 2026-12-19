@@ -1,0 +1,409 @@
+/**
+ * T-409 attempt API against real Postgres 16: the one-time token is the only credential, the
+ * bundle is served once, and the click gate re-checks the kill switch, the lane and the preflight
+ * before it moves the application to `submitting`. Skipped when DATABASE_URL is unset.
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+import { greenhouse } from '@autopilot/ats-adapters';
+import { FillPlanSchema, type FormSchema } from '@autopilot/ats-core';
+import { UserKey } from '@autopilot/crypto';
+import {
+  applyTransition,
+  createDataAccess,
+  issueAttempt,
+  newAttemptToken,
+  recordFormSchema,
+  saveApplicationAnswer,
+  type DataAccess,
+} from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from '@autopilot/db/testing';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDeps } from '../../test/helpers';
+import { buildApp } from '../app';
+import type { Database } from '../deps';
+import { createAutoAttemptService } from './service';
+
+const A = randomUUID();
+const B = randomUUID();
+const JOB_URL = 'https://boards.greenhouse.io/acme/jobs/123';
+const HOST = 'boards.greenhouse.io';
+
+const SCHEMA: FormSchema = {
+  version: 1,
+  ats: 'greenhouse',
+  source: 'api',
+  fields: [
+    {
+      key: 'email',
+      signature: 'gh:email',
+      label: 'Email',
+      family: 'text',
+      answerType: 'email',
+      options: [],
+      required: true,
+      section: 'standard',
+      sensitivity: 'S1',
+      knownIntent: 'email',
+    },
+  ],
+};
+
+describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  let app: FastifyInstance;
+  let jobId = '';
+  let profileId = '';
+  let matchId = '';
+  const state = { killed: false, killThrows: false, available: true };
+  const key = new UserKey(A, 1, randomBytes(32));
+
+  const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
+    (await tdb.pool.query<T>(sql, args)).rows;
+
+  /** An application walked to auto_ready through the state machine, plus an issued attempt. */
+  const setup = async (user = A) => {
+    const appId =
+      (
+        await q<{ id: string }>(
+          "INSERT INTO applications (user_id, state, lane, ats, job_id, profile_id, match_id) VALUES ($1, 'queued', 'auto', 'greenhouse', $2, $3, $4) RETURNING id",
+          [user, jobId, profileId, matchId],
+        )
+      )[0]?.id ?? '';
+    await data.withUserTx(user, async (tx) => {
+      for (const event of ['start_draft', 'draft_ready', 'route_to_lane'] as const) {
+        await applyTransition(tx, {
+          applicationId: appId,
+          event,
+          actor: 'system',
+          trace: { traceId: null },
+        });
+      }
+      await saveApplicationAnswer(tx, {
+        userId: user,
+        applicationId: appId,
+        fieldSignature: 'gh:email',
+        intentKey: 'email',
+        decision: 'stored',
+        status: 'ready',
+        answerRef: 'account:email',
+        value: null,
+        factIds: [],
+        validatorReport: { source: 'account' },
+        promptVersion: null,
+      });
+    });
+    const token = newAttemptToken(user);
+    await data.withSystemTx(
+      { scope: 'workflow_step', userId: user, reason: 'test', traceId: 't1' },
+      (tx) => issueAttempt(tx, { userId: user, applicationId: appId, targetHost: HOST, token }),
+    );
+    return { appId, token: token.token, attemptId: token.attemptId };
+  };
+
+  const post = (path: string, token: string | null, body: object = {}) =>
+    app.inject({
+      method: 'POST',
+      url: `/v1/internal/auto-attempt/${path}`,
+      headers: token === null ? {} : { authorization: `Attempt ${token}` },
+      payload: body,
+    });
+  const stateOf = async (id: string) =>
+    (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))[0]?.state;
+  const attemptState = async (id: string) =>
+    (await q<{ state: string }>('SELECT state FROM auto_attempts WHERE id = $1', [id]))[0]?.state;
+  const RESULT = {
+    outcome: 'submitted',
+    challenge: null,
+    endHost: HOST,
+    filled: 3,
+    needsYou: 0,
+    issues: 0,
+  };
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    const url = new URL(DATABASE_URL ?? '');
+    url.pathname = `/${tdb.name}`;
+    data = createDataAccess({ connectionString: url.href });
+    for (const [id, n] of [
+      [A, 'a'],
+      [B, 'b'],
+    ] as const) {
+      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_${n}`,
+        `${n}@x.test`,
+      ]);
+    }
+    await q(
+      "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",
+    );
+    const company = (
+      await q<{ id: string }>(
+        "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+      )
+    )[0]?.id;
+    const board = (
+      await q<{ id: string }>(
+        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+        [company],
+      )
+    )[0]?.id;
+    jobId =
+      (
+        await q<{ id: string }>(
+          "INSERT INTO jobs (title, company_id, board_id, external_id, canonical_url, terms_flags) VALUES ('Engineer', $1, $2, '123', $3, $4::jsonb) RETURNING id",
+          [company, board, JOB_URL, JSON.stringify(TEST_TERMS_FLAGS)],
+        )
+      )[0]?.id ?? '';
+    await data.withSystemTx(
+      { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
+      (tx) =>
+        recordFormSchema(tx, {
+          jobId,
+          ats: 'greenhouse',
+          signature: 'form:test',
+          source: 'api',
+          schema: SCHEMA,
+        }),
+    );
+    profileId =
+      (
+        await q<{ id: string }>(
+          "INSERT INTO profiles (user_id, name, is_default, autonomy, daily_cap, weekly_cap, fit_threshold) VALUES ($1, 'main', true, 'auto', 5, 25, 50) RETURNING id",
+          [A],
+        )
+      )[0]?.id ?? '';
+    matchId =
+      (
+        await q<{ id: string }>(
+          "INSERT INTO matches (user_id, profile_id, job_id, score, lane, policy_version, status) VALUES ($1, $2, $3, 90, 'auto', 'lane-v1', 'new') RETURNING id",
+          [A, profileId, jobId],
+        )
+      )[0]?.id ?? '';
+
+    const db: Database = {
+      withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
+      ping: () => Promise.resolve(),
+    };
+    const autoAttempt = createAutoAttemptService({
+      db,
+      keys: { get: () => Promise.resolve(key) },
+      adapters: [greenhouse],
+      readFile: () => Promise.resolve(null),
+      autoAvailable: () => Promise.resolve(state.available),
+      autoKilled: () =>
+        state.killThrows ? Promise.reject(new Error('db down')) : Promise.resolve(state.killed),
+    });
+    app = await buildApp(testDeps({ db, autoAttempt }));
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('answers 401 to a missing, malformed or unknown token, all the same', async () => {
+    const { token } = await setup();
+    const forged = token.slice(0, -2) + (token.endsWith('AA') ? 'BB' : 'AA');
+    for (const t of [null, 'junk', forged]) {
+      const res = await post('bundle', t);
+      expect(res.statusCode).toBe(401);
+    }
+    const noScheme = await app.inject({
+      method: 'POST',
+      url: '/v1/internal/auto-attempt/bundle',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {},
+    });
+    expect(noScheme.statusCode).toBe(401);
+  });
+
+  it('serves the bundle once, with the plan values and no cache', async () => {
+    const { token, attemptId } = await setup();
+    const res = await post('bundle', token);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json<{ plan: unknown; targetHost: string; applyUrl: string; ats: string }>();
+    expect(body).toMatchObject({ targetHost: HOST, applyUrl: JOB_URL, ats: 'greenhouse' });
+    expect(FillPlanSchema.parse(body.plan).ops).toEqual([
+      expect.objectContaining({ signature: 'gh:email', kind: 'type', value: 'a@x.test' }),
+    ]);
+    expect(await attemptState(attemptId)).toBe('bundle_served');
+    expect((await post('bundle', token)).statusCode).toBe(401);
+  });
+
+  it('refuses the bundle when Auto is off or killed, and fails closed when the switch is unreadable', async () => {
+    for (const set of [
+      () => (state.available = false),
+      () => (state.killed = true),
+      () => (state.killThrows = true),
+    ]) {
+      Object.assign(state, { killed: false, killThrows: false, available: true });
+      set();
+      const { token, attemptId } = await setup();
+      expect((await post('bundle', token)).statusCode).toBe(409);
+      // The refusal is recorded on the attempt so the workflow can say why.
+      const row = await q<{ state: string; result: { outcome: string; reasons: string[] } }>(
+        'SELECT state, result FROM auto_attempts WHERE id = $1',
+        [attemptId],
+      );
+      expect(row[0]?.state).toBe('settled');
+      expect(row[0]?.result.outcome).toBe('refused');
+      expect(row[0]?.result.reasons).toHaveLength(1);
+    }
+    Object.assign(state, { killed: false, killThrows: false, available: true });
+  });
+
+  it('needs a served bundle before the click gate', async () => {
+    const { token } = await setup();
+    expect((await post('submit-intent', token)).statusCode).toBe(401);
+  });
+
+  it('allows the click once: submit_intent, then submitting through the state machine', async () => {
+    const { appId, token, attemptId } = await setup();
+    await post('bundle', token);
+    const res = await post('submit-intent', token);
+    expect(res.json()).toEqual({ allowed: true, policyVersion: 'lane-v1' });
+    expect(await stateOf(appId)).toBe('submitting');
+    expect(await attemptState(attemptId)).toBe('submit_intent');
+    expect((await post('submit-intent', token)).statusCode).toBe(401);
+    const events = await q<{ event: string; actor: string }>(
+      "SELECT event, actor FROM application_events WHERE application_id = $1 AND event = 'start_submit'",
+      [appId],
+    );
+    expect(events).toEqual([{ event: 'start_submit', actor: 'worker:auto_runner' }]);
+  });
+
+  it('refuses the click when the kill switch is on or unreadable, changing nothing', async () => {
+    for (const set of [() => (state.killed = true), () => (state.killThrows = true)]) {
+      Object.assign(state, { killed: false, killThrows: false, available: true });
+      const { appId, token, attemptId } = await setup();
+      await post('bundle', token);
+      set();
+      const res = await post('submit-intent', token);
+      expect(res.json()).toEqual({ allowed: false, reason: 'kill_switch' });
+      expect(await stateOf(appId)).toBe('auto_ready');
+      expect(await attemptState(attemptId)).toBe('bundle_served');
+    }
+    Object.assign(state, { killed: false, killThrows: false, available: true });
+  });
+
+  it('re-runs the lane policy at the click: Auto turned off since the bundle', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    state.available = false;
+    const res = await post('submit-intent', token);
+    state.available = true;
+    expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
+    expect(await stateOf(appId)).toBe('auto_ready');
+  });
+
+  it('refuses the click once the user has moved the application on', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    await data.withUserTx(A, (tx) =>
+      applyTransition(tx, {
+        applicationId: appId,
+        event: 'withdraw',
+        actor: `user:${A}`,
+        trace: { traceId: null },
+      }),
+    );
+    const res = await post('submit-intent', token);
+    expect(res.json()).toEqual({ allowed: false, reason: 'not_ready' });
+  });
+
+  it('settles with a closed-shape result, once', async () => {
+    const { token, attemptId } = await setup();
+    await post('bundle', token);
+    const aborted = { ...RESULT, outcome: 'aborted' };
+    expect((await post('result', token, aborted)).statusCode).toBe(200);
+    expect(await attemptState(attemptId)).toBe('settled');
+    expect((await post('result', token, aborted)).statusCode).toBe(401);
+    const stored = await q<{ result: object }>('SELECT result FROM auto_attempts WHERE id = $1', [
+      attemptId,
+    ]);
+    expect(stored[0]?.result).toEqual(aborted);
+  });
+
+  it('records a submit: snapshot, submit_succeeded, audit event and a trace row', async () => {
+    const { appId, token, attemptId } = await setup();
+    await post('bundle', token);
+    await post('submit-intent', token);
+    const res = await post('result', token, RESULT);
+    expect(res.statusCode).toBe(200);
+    expect(await stateOf(appId)).toBe('submitted');
+    expect(await attemptState(attemptId)).toBe('settled');
+    const snaps = await q('SELECT 1 FROM application_snapshots WHERE application_id = $1', [appId]);
+    expect(snaps).toHaveLength(1);
+    const audit = await q<{ action: string; actor: string }>(
+      "SELECT action, actor FROM audit_events WHERE target_id = $1 AND action = 'application.submit.auto'",
+      [appId],
+    );
+    expect(audit).toEqual([{ action: 'application.submit.auto', actor: 'system:auto_runner' }]);
+    const traces = await q<{ runtime: string; outcome: string; challenge_detected: boolean }>(
+      'SELECT runtime, outcome, challenge_detected FROM attempt_traces WHERE application_id = $1',
+      [appId],
+    );
+    expect(traces).toEqual([
+      { runtime: 'runner', outcome: 'submitted', challenge_detected: false },
+    ]);
+  });
+
+  it('does not believe a submit that never passed the click gate', async () => {
+    const { appId, token, attemptId } = await setup();
+    await post('bundle', token);
+    expect((await post('result', token, RESULT)).statusCode).toBe(200);
+    expect(await stateOf(appId)).toBe('auto_ready');
+    const row = await q<{ result: { outcome: string; reasons: string[] } }>(
+      'SELECT result FROM auto_attempts WHERE id = $1',
+      [attemptId],
+    );
+    // Its own refusal, so the orchestrator never retries it, and an audit row records it.
+    expect(row[0]?.result).toMatchObject({
+      outcome: 'refused',
+      reasons: ['submit_without_intent'],
+    });
+    const audit = await q<{ action: string }>(
+      'SELECT action FROM audit_events WHERE target_id = $1',
+      [appId],
+    );
+    expect(audit).toEqual([{ action: 'application.submit.anomaly' }]);
+  });
+
+  it('flags a challenge on the trace so the board cooldown applies', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    const body = { ...RESULT, outcome: 'challenge', challenge: 'captcha' };
+    expect((await post('result', token, body)).statusCode).toBe(200);
+    const traces = await q<{ challenge_detected: boolean }>(
+      'SELECT challenge_detected FROM attempt_traces WHERE application_id = $1',
+      [appId],
+    );
+    expect(traces).toEqual([{ challenge_detected: true }]);
+    expect(await stateOf(appId)).toBe('auto_ready');
+  });
+
+  it('rejects a result with an unknown field or value', async () => {
+    const { token } = await setup();
+    await post('bundle', token);
+    expect((await post('result', token, { ...RESULT, answer: 'x' })).statusCode).toBe(400);
+    expect((await post('result', token, { ...RESULT, outcome: 'maybe' })).statusCode).toBe(400);
+  });
+
+  it('keeps users apart: a token claiming another user finds nothing', async () => {
+    const { token } = await setup();
+    const parts = token.split('.');
+    const swapped = [B, parts[1], parts[2]].join('.');
+    expect((await post('bundle', swapped)).statusCode).toBe(401);
+  });
+});

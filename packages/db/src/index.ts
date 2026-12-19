@@ -1,6 +1,12 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
 export * from './auth-repo.js';
-export { createDataAccess, type DataAccess } from './access.js';
+export {
+  createDataAccess,
+  createOpsDataAccess,
+  type DataAccess,
+  type DataAccessHandle,
+  type OpsDataAccess,
+} from './access.js';
 export {
   approvalCounts,
   endAgentRun,
@@ -13,9 +19,11 @@ export {
   markActionRejected,
   type AgentActionView,
   type AgentRunInsert,
+  type AgentRunCreated,
   type ApprovalCounts,
   type PendingActionInsert,
 } from './agents.js';
+export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
 export type { PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
@@ -41,7 +49,9 @@ export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';
 export * from './insights.js';
+export * from './auto-attempts.js';
 export * from './snapshots.js';
+export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
@@ -60,6 +70,7 @@ export {
   currentDbScope,
   TenantScopeError,
   type DbScope,
+  type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
 } from './tx.js';
@@ -141,7 +152,13 @@ export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
+export * from './audio-sweep.js';
+export * from './system-checks.js';
 export * from './practice.js';
+export * from './cogs.js';
 export * from './outreach-inputs.js';
+export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
+export * from './application-list.js';
 export * from './switches.js';
+export * from './not-before.js';

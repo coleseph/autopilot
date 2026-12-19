@@ -22,6 +22,8 @@ export function buildCsp({ nonce, dev, apiOrigin }: CspOptions): string {
     ['style-src', ["'self'", ...(dev ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])]],
     ['img-src', ["'self'", 'data:']],
     ['font-src', ["'self'"]],
+    // Instant replay of the answer just recorded plays from a blob URL made in this page (T-602).
+    ['media-src', ["'self'", 'blob:']],
     ['connect-src', connect],
     ['object-src', ["'none'"]],
     ['base-uri', ["'none'"]],

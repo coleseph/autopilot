@@ -1,4 +1,9 @@
-import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
+import {
+  applicationsDetail,
+  applicationsList,
+  applicationsPrepareAnswers,
+  applicationsSnapshot,
+} from './applications';
 import {
   applicationsFile,
   applicationsOutcome,
@@ -6,6 +11,7 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
+import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
 import { applicationsReview } from './review';
 import {
   authCallback,
@@ -69,7 +75,15 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from './practice';
+import {
+  agentsActionApprove,
+  agentsActionExecute,
+  agentsActionReject,
+  agentsActionsList,
+} from './agents';
 import {
   contactsAdd,
   contactsList,
@@ -112,6 +126,8 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.list': applicationsList,
+  'applications.detail': applicationsDetail,
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
@@ -142,6 +158,9 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
+  'auto_attempt.bundle': autoAttemptBundle,
+  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
+  'auto_attempt.result': autoAttemptResult,
   'contacts.list': contactsList,
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
@@ -152,6 +171,12 @@ export const routes = {
   'practice.get': practiceGet,
   'practice.delete': practiceDelete,
   'practice.queue': practiceQueue,
+  'agents.listActions': agentsActionsList,
+  'agents.approveAction': agentsActionApprove,
+  'agents.rejectAction': agentsActionReject,
+  'agents.executeAction': agentsActionExecute,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

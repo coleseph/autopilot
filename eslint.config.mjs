@@ -71,6 +71,14 @@ export default defineConfig(
   },
   { files: ['**/*.mjs'], extends: [tseslint.configs.disableTypeChecked] },
   {
+    // T-710: a voided promise must end in .catch(...), or its rejection is unhandled.
+    // Server processes only: a browser tab survives an unhandled rejection, a server does not.
+    files: ['apps/api/**/*.ts', 'apps/workers/**/*.ts', 'apps/admin/**/*.ts'],
+    // Tests run under vitest, which already fails the run on an unhandled rejection.
+    ignores: ['**/*.test.ts', '**/test/**', '**/__tests__/**'],
+    rules: { 'autopilot/no-void-promise': 'error' },
+  },
+  {
     files: ['packages/core/**/*.ts'],
     rules: { complexity: ['warn', 10] },
   },

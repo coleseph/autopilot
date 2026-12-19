@@ -26,6 +26,12 @@ export const fixtures: Record<string, RouteFixture> = {
   'practice.get': { params: { sessionId: R1 } },
   'practice.delete': { params: { sessionId: R1 } },
   'practice.queue': {},
+  'agents.listActions': {},
+  'agents.approveAction': { params: { actionId: R1 } },
+  'agents.rejectAction': { params: { actionId: R1 } },
+  'agents.executeAction': { params: { actionId: R1 } },
+  'practice.voiceStatus': {},
+  'practice.voiceConsent': { body: { granted: true } },
   'contacts.list': {},
   'contacts.add': { body: { name: 'Pat Lee', email: 'pat@example.com' } },
   'contacts.markSuppressed': { body: { contactId: R1 } },
@@ -40,6 +46,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'privacy.requestExport': {},
   'privacy.exportStatus': {},
   'privacy.downloadExport': { params: { exportId: R1 } },
+  'applications.list': {},
+  'applications.detail': { params: { applicationId: R1 } },
   'applications.snapshot': { params: { applicationId: R1 } },
   'applications.prepare_answers': { params: { applicationId: R1 } },
   'applications.outcome': {
@@ -117,6 +125,13 @@ export const fixtures: Record<string, RouteFixture> = {
   // The push token is verified by the handler, so a matrix caller gets 401.
   'inbox.gmail_push': {
     body: { message: { data: 'e30', messageId: '1' }, subscription: 's' },
+    passStatus: 401,
+  },
+  // The attempt token is checked by the service, so a matrix caller gets 401.
+  'auto_attempt.bundle': { passStatus: 401 },
+  'auto_attempt.submit_intent': { passStatus: 401 },
+  'auto_attempt.result': {
+    body: { outcome: 'aborted', challenge: null, endHost: null, filled: 0, needsYou: 0, issues: 0 },
     passStatus: 401,
   },
   'auth.extension_token': {

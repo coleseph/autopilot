@@ -283,6 +283,48 @@ describe('mapStories and gapsFor (T-601 §6)', () => {
     expect(gaps.length).toBeLessThanOrEqual(8);
   });
 
+  it('is a total order: tied stories, requirements and gaps do not follow input order', () => {
+    const twin = (id: string, title: string): StoryForMap => ({
+      id,
+      title,
+      competencies: ['failure', 'ownership'],
+      text: 'debugged production incident rollback',
+      hasResult: false,
+    });
+    const a = twin('9b', 'Payments on-call');
+    const b = twin('1a', 'Monolith to Go services');
+    const reqs = [
+      req('22222222-2222-4222-8222-222222222222', 'skill', 'Terraform', 0.8),
+      req('11111111-1111-4111-8111-111111111111', 'skill', 'Kafka', 0.8),
+    ];
+    const run = (stories: StoryForMap[], requirements: PrepRequirement[]) => {
+      const { questions } = selectQuestions({
+        common,
+        family: backend,
+        requirements,
+        stage: 'onsite',
+      });
+      const map = mapStories(questions, stories);
+      const gaps = gapsFor({
+        questions,
+        map,
+        requirements: requirements.map((r) => ({ ...r, years: null })),
+        skills: [],
+        yearsExperience: null,
+        stories,
+        hasCitableFacts: true,
+      });
+      return { keys: questions.map((q) => q.key), map, gaps };
+    };
+    const forward = run([a, b], reqs);
+    expect(run([b, a], [...reqs].reverse())).toEqual(forward);
+    // Ties go by title: "Monolith…" before "Payments…"; requirements by text: Kafka before Terraform.
+    expect(forward.map['pack:swe-iq-02']?.[0]).toBe('1a');
+    expect(forward.keys.indexOf('req:11111111-1111-4111-8111-111111111111')).toBeLessThan(
+      forward.keys.indexOf('req:22222222-2222-4222-8222-222222222222'),
+    );
+  });
+
   it('says to verify facts when none are citable', () => {
     expect(
       gapsFor({

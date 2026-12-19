@@ -150,4 +150,98 @@ describe.skipIf(DATABASE_URL === undefined)('practice service (T-602)', () => {
     await data.withUserTx(a, (tx) => s.delete(tx, v.id));
     expect(await code(data.withUserTx(a, (tx) => s.get(tx, v.id)))).toBe('not_found');
   });
+
+  describe('voice gates (AC 4, AC 5)', () => {
+    const vsvc = (enabled = true) =>
+      createPracticeService({ common, voiceEnabled: () => Promise.resolve(enabled) });
+    const audioFile = async (user: string, scan = 'clean', purpose = 'audio') =>
+      (
+        await q(
+          `INSERT INTO files (user_id, purpose, object_key, sha256, scan_status)
+           VALUES ($1, $2, $3, 'x', $4) RETURNING id`,
+          [user, purpose, `users/${user}/audio/${randomUUID()}`, scan],
+        )
+      ).rows[0] as { id: string };
+    const grant = (user: string, granted = true) =>
+      data.withUserTx(user, (tx) => vsvc().setVoiceConsent(tx, user, granted));
+    const mk = (user: string, svc = vsvc()) =>
+      data.withUserTx(user, (tx) =>
+        svc.create(tx, user, { questionKey: 'common:q1', mode: 'voice' }),
+      );
+
+    it('is unavailable when the flag is off, and needs consent when it is on', async () => {
+      expect(await code(mk(a, vsvc(false)))).toBe('not_found');
+      expect(await code(mk(a))).toBe('forbidden');
+      await grant(a);
+      expect(await mk(a)).toMatchObject({ mode: 'voice', status: 'awaiting_answer' });
+      await grant(a, false);
+      expect(await code(mk(a))).toBe('forbidden');
+    });
+
+    it('reports availability, consent and the seconds left on the plan', async () => {
+      const st = await data.withUserTx(b, (tx) => vsvc().voiceStatus(tx, b));
+      expect(st).toEqual({
+        available: true,
+        consented: false,
+        secondsLeft: 1200,
+        maxAnswerSeconds: 180,
+      });
+      const off = await data.withUserTx(b, (tx) => vsvc(false).voiceStatus(tx, b));
+      expect(off.available).toBe(false);
+      expect((await grant(b)).consented).toBe(true);
+    });
+
+    it('accepts a clean audio file of the user’s own and queues one scoring message', async () => {
+      await grant(a);
+      const view = await mk(a);
+      const f = await audioFile(a);
+      const answered = await data.withUserTx(a, (tx) =>
+        vsvc().answer(tx, a, view.id, { fileId: f.id, durationMs: 45_000 }),
+      );
+      expect(answered.status).toBe('transcribing');
+      const out = await q(`SELECT payload FROM outbox WHERE idempotency_key = $1`, [
+        `practice:${view.id}`,
+      ]);
+      expect(out.rows).toHaveLength(1);
+    });
+
+    it('refuses another user’s file, a file still being scanned, and a non-audio file', async () => {
+      await grant(a);
+      const view = await mk(a);
+      const answer = (fileId: string) =>
+        data.withUserTx(a, (tx) => vsvc().answer(tx, a, view.id, { fileId, durationMs: 30_000 }));
+      expect(await code(answer((await audioFile(b)).id))).toBe('not_found');
+      expect(await code(answer((await audioFile(a, 'pending')).id))).toBe('not_found');
+      expect(await code(answer((await audioFile(a, 'clean', 'resume')).id))).toBe('not_found');
+      expect((await data.withUserTx(a, (tx) => vsvc().get(tx, view.id))).status).toBe(
+        'awaiting_answer',
+      );
+    });
+
+    it('stops a spoken answer that would pass the plan’s monthly minutes (429 voice_cap)', async () => {
+      const c = randomUUID();
+      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+        c,
+        `wos_${c}`,
+        `${c}@example.test`,
+      ]);
+      await grant(c);
+      await q(
+        `INSERT INTO usage_ledger (user_id, meter, quantity, period, source_id, meter_state)
+         VALUES ($1, 'voice_seconds', 1150, $2, $3, 'local')`,
+        [c, new Date().toISOString().slice(0, 7), randomUUID()],
+      );
+      const view = await mk(c);
+      const f = await audioFile(c);
+      const err = (await data
+        .withUserTx(c, (tx) => vsvc().answer(tx, c, view.id, { fileId: f.id, durationMs: 60_000 }))
+        .catch((e: unknown) => e)) as AppError;
+      expect(err.code).toBe('rate_limited');
+      expect(err.details?.[0]?.code).toBe('voice_cap');
+      const ok = await data.withUserTx(c, (tx) =>
+        vsvc().answer(tx, c, view.id, { fileId: f.id, durationMs: 45_000 }),
+      );
+      expect(ok.status).toBe('transcribing');
+    });
+  });
 });

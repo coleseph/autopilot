@@ -135,7 +135,12 @@ function effectsFor(
 export function transition(app: ApplicationRef, input: TransitionInput): TransitionResult {
   const to = resolveTarget(app, input);
   const reason = input.reason ?? null;
-  if (input.event === 'raise_needs_you' && reason === null) {
+  if (
+    (input.event === 'raise_needs_you' ||
+      input.event === 'submit_interrupted' ||
+      input.event === 'demote_lane') &&
+    reason === null
+  ) {
     throw new InvalidTransitionError('reason_required', app.state, input.event);
   }
   return {

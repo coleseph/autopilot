@@ -309,6 +309,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'auto_attempts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'practice_sessions',
     register: 'audio 24 h; rest until deleted',
     rule: {
@@ -316,6 +321,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
       event:
         'audio expires after 24 hours (object lifecycle); the row stays until the user deletes it',
     },
+  },
+  {
+    table: 'outreach_crawls',
+    register: '30 days',
+    rule: { kind: 'age', column: 'crawled_at', duration: { amount: 30, unit: 'days' } },
   },
   {
     table: 'practice_schedule',

@@ -1,6 +1,8 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
+import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
 
 const built = build();
@@ -349,6 +351,42 @@ describe('T-005 security acceptance', () => {
     },
   );
 
+  it('T-508 / ADR-0026: each execution role injects only its own secrets', () => {
+    const readable = (prefix: string): string[] => {
+      const entries = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
+        id.startsWith(`Compute${prefix}ExecutionRoleDefaultPolicy`),
+      );
+      expect(entries).toHaveLength(1);
+      const doc = (entries[0]?.[1] as { Properties: { PolicyDocument: Doc } }).Properties
+        .PolicyDocument;
+      const st = doc.Statement.find((x) =>
+        asArray(x.Action).includes('secretsmanager:GetSecretValue'),
+      );
+      const refs = JSON.stringify((st as { Resource?: unknown } | undefined)?.Resource ?? []);
+      return APP_SECRET_NAMES.filter((n) =>
+        refs.includes(`Secrets${n.replace(/[^A-Za-z0-9]/g, '')}`),
+      ).sort();
+    };
+    for (const [service, prefix] of [
+      ['api', 'Api'],
+      ['workers', 'Workers'],
+      ['privacyWorkers', 'PrivacyWorkers'],
+    ] as const) {
+      expect(readable(prefix)).toEqual([...SECRETS_BY_SERVICE[service]].sort());
+    }
+    // The pinned table itself (ADR-0026, T-508 refinement).
+    expect(SECRETS_BY_SERVICE.api).not.toContain('stripe-billing-hmac-key');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('stripe-webhook-secret');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('stripe-billing-hmac-key');
+    expect(SECRETS_BY_SERVICE.workers).not.toContain('stripe-webhook-secret');
+    expect(SECRETS_BY_SERVICE.api).not.toContain('anthropic-api-key');
+    expect(
+      Object.keys(prod.findResources('AWS::IAM::Role')).some((id) =>
+        id.startsWith('ComputeExecutionRole'),
+      ),
+    ).toBe(false);
+  });
+
   it('G11: the general workers role holds no data key statement', () => {
     expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/KeysData/);
     expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/EnvelopeKeys/);
@@ -481,14 +519,70 @@ describe('T-005 security acceptance', () => {
       expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/iam:PassRole/u);
   });
 
-  it('T-602: the API tags only practice audio in quarantine; the sweeper lists only stt/', () => {
+  it('T-602: the API tags only practice audio; purges list versions only under the audio and stt/ prefixes', () => {
     const tag = policyOf(prod, 'Api').find((st) => st.Sid === 'PracticeAudioTag');
     expect(asArray(tag?.Action)).toEqual(['s3:PutObjectTagging']);
-    expect(JSON.stringify(tag?.Resource)).toMatch(/StorageQuarantine.*\/users\/\*\/audio\/\*"/u);
-    const list = policyOf(prod, 'PrivacyWorkers').find((st) => st.Sid === 'AudioSweepListStt');
-    expect(list?.Condition).toEqual({ StringLike: { 's3:prefix': ['stt/*'] } });
+    const tagged = asArray(tag?.Resource as unknown[] | undefined).map((r) => JSON.stringify(r));
+    expect(tagged).toHaveLength(2);
+    for (const r of tagged)
+      expect(r).toMatch(/(StorageQuarantine|StorageDocuments).*\/users\/\*\/audio\/\*"/u);
+    for (const [role, sid] of [
+      ['Workers', 'PracticeAudioListVersions'],
+      ['PrivacyWorkers', 'AudioSweepListVersions'],
+    ] as const) {
+      const list = policyOf(prod, role).find((st) => st.Sid === sid);
+      expect(asArray(list?.Action)).toEqual(['s3:ListBucketVersions']);
+      expect(list?.Condition).toEqual({
+        StringLike: { 's3:prefix': ['users/*/audio/*', 'stt/*'] },
+      });
+    }
+    for (const role of ['Api', 'Workers', 'PrivacyWorkers'])
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/"s3:ListBucket"/u);
+    expect(JSON.stringify(policyOf(prod, 'Api'))).not.toMatch(/s3:ListBucketVersions/u);
+  });
+
+  it('T-602: audio purges may delete every version, only under the audio and stt/ prefixes', () => {
+    for (const role of ['Workers', 'PrivacyWorkers']) {
+      const versioned = policyOf(prod, role).filter((st) =>
+        asArray(st.Action).includes('s3:DeleteObjectVersion'),
+      );
+      expect(versioned).toHaveLength(1);
+      const res = asArray(versioned[0]?.Resource as unknown[] | undefined).map((r) =>
+        JSON.stringify(r),
+      );
+      expect(res).toHaveLength(3);
+      for (const r of res) expect(r).toMatch(/\/(users\/\*\/audio\/\*|stt\/\*)"\]\]\}$/u);
+    }
+    expect(JSON.stringify(policyOf(prod, 'Api'))).not.toMatch(/DeleteObjectVersion/u);
+  });
+
+  it('T-602: only the privacy workers run the AI opt-out check', () => {
     for (const role of ['Api', 'Workers'])
-      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/s3:ListBucket/u);
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/organizations:/u);
+    expect(JSON.stringify(policyOf(prod, 'PrivacyWorkers'))).toMatch(
+      /organizations:DescribeEffectivePolicy/u,
+    );
+  });
+
+  it('T-512 CO-15: only the privacy workers read the database audit log and invoke the review function', () => {
+    const read = policyOf(prod, 'PrivacyWorkers').find((st) => st.Sid === 'ReadDatabaseAuditLog');
+    expect(asArray(read?.Action).sort()).toEqual([
+      'logs:DescribeLogStreams',
+      'logs:FilterLogEvents',
+    ]);
+    expect(JSON.stringify(read?.Resource)).toMatch(
+      /log-group:\/aws\/rds\/instance\/.*\/postgresql:\*/u,
+    );
+    const invoke = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'InvokeBreakglassReviewer',
+    );
+    expect(asArray(invoke?.Action)).toEqual(['lambda:InvokeFunction']);
+    expect(JSON.stringify(invoke?.Resource)).toContain('BreakglassReviewer');
+    expect(JSON.stringify(invoke?.Resource)).not.toContain('BreakglassBroker');
+    for (const role of ['Api', 'Workers'])
+      expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(
+        /ReadDatabaseAuditLog|InvokeBreakglass/u,
+      );
   });
 
   it('T-602: practice audio and Transcribe output expire within a day on both T-109 buckets', () => {

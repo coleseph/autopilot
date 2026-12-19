@@ -15,6 +15,7 @@ type Statement = {
   Action: string | string[];
   Resource?: unknown;
   Principal?: { AWS?: unknown };
+  Condition?: Record<string, Record<string, string[]>>;
 };
 const statementsOf = (r: CfnResource): Statement[] => {
   const props = r.Properties ?? {};
@@ -71,8 +72,15 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       (s) => s.Principal === undefined,
     );
     const allows = st.filter((s) => s.Effect === 'Allow');
-    expect(allows.flatMap((s) => asArray(s.Action))).toEqual(['rds-db:connect']);
-    expect(JSON.stringify(allows.map((s) => s.Resource))).toMatch(/autopilot_breakglass_login/u);
+    // CO-15: plus the bastion port forward (bastion.test.ts pins its scope).
+    expect(allows.flatMap((s) => asArray(s.Action)).sort()).toEqual([
+      'rds-db:connect',
+      'ssm:ResumeSession',
+      'ssm:StartSession',
+      'ssm:TerminateSession',
+    ]);
+    const login = allows.filter((s) => asArray(s.Action).includes('rds-db:connect'));
+    expect(JSON.stringify(login.map((s) => s.Resource))).toMatch(/autopilot_breakglass_login/u);
     const denies = st.filter((s) => s.Effect === 'Deny');
     expect(denies.flatMap((s) => asArray(s.Action))).toEqual(
       expect.arrayContaining(['kms:Decrypt', 'kms:GenerateDataKey', 'kms:CreateGrant']),
@@ -140,6 +148,63 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       .map(([, r]) => JSON.stringify(r.Properties?.['Roles']));
     expect(invokers).toHaveLength(1);
     expect(invokers[0]).toContain('BreakglassConsoleRole');
+  });
+
+  it('serves the review operations from a function that cannot assume the access role or issue', () => {
+    const fn = byPath('BreakglassReviewer', 'AWS::Lambda::Function').find(
+      ([, r]) => (r.Properties?.['Handler'] as string) === 'index.handler',
+    );
+    const vars = (fn?.[1].Properties?.['Environment'] as { Variables: Record<string, unknown> })
+      .Variables;
+    expect(vars['BROKER_MODE']).toBe('review');
+    const reviewerRoleId = byPath('BreakglassReviewerRole', 'AWS::IAM::Role')[0]?.[0] ?? '';
+    const st = policiesFor(reviewerRoleId);
+    const actions = st.flatMap((s) => asArray(s.Action));
+    expect(actions.filter((a) => a.startsWith('sts:'))).toEqual([]);
+    expect(actions).not.toContain('dynamodb:PutItem');
+    expect(actions).toContain('dynamodb:UpdateItem');
+    const update = st.find((x) => asArray(x.Action).includes('dynamodb:UpdateItem'));
+    expect(update?.Condition?.['ForAllValues:StringEquals']?.['dynamodb:Attributes']).toEqual([
+      'id',
+      'status',
+      'reviewedAt',
+      'expiresAt',
+    ]);
+    // The broker's own function must not be in review mode, and nothing but the console may invoke it.
+    const broker = byPath('BreakglassBroker', 'AWS::Lambda::Function').find(
+      ([, r]) => (r.Properties?.['Handler'] as string) === 'index.handler',
+    )?.[1].Properties;
+    expect(
+      (broker?.['Environment'] as { Variables: Record<string, unknown> }).Variables,
+    ).not.toHaveProperty('BROKER_MODE');
+  });
+
+  it('pages when the review needs a person, and when it has not run for three hours', () => {
+    const alarms = all.filter(([, r]) => r.Type === 'AWS::CloudWatch::Alarm');
+    const find = (name: string) =>
+      alarms.find(([, r]) => JSON.stringify(r.Properties?.['AlarmName']).includes(name))?.[1]
+        .Properties;
+    const page = find('BreakglassReviewPage');
+    expect(page?.['MetricName']).toBe('BreakglassReviewPage');
+    expect(page?.['TreatMissingData']).toBe('notBreaching');
+    const beat = find('BreakglassReviewHeartbeat');
+    expect(beat).toMatchObject({
+      MetricName: 'BreakglassReviewRun',
+      ComparisonOperator: 'LessThanThreshold',
+      Threshold: 1,
+      EvaluationPeriods: 3,
+      TreatMissingData: 'breaching',
+    });
+    // Only prod pages: break-glass is not used in dev, where the heartbeat would alarm for ever.
+    for (const a of [page, beat])
+      if (stack.stackName.includes('prod'))
+        expect(JSON.stringify(a?.['AlarmActions'])).toContain('Topic');
+      else expect(a?.['AlarmActions']).toBeUndefined();
+    const filters = byPath('Breakglass', 'AWS::Logs::MetricFilter').map(([, r]) =>
+      JSON.stringify(r.Properties?.['FilterPattern']),
+    );
+    expect(filters.some((f) => f.includes('breakglass.review.run'))).toBe(true);
+    expect(filters.some((f) => f.includes('breakglass.review.page'))).toBe(true);
   });
 
   it('pages on every AssumeRole of the access role', () => {

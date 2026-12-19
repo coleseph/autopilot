@@ -63,6 +63,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     appId = await newApp();
   });
 
+  it('submit_interrupted hands an Auto application back as One-tap, never Auto (T-409)', async () => {
+    const id = await newApp('auto');
+    const run = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, { applicationId: id, event, actor, trace, ...extra }),
+      );
+    for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const) await run(e);
+    expect(await state(id)).toBe('auto_ready');
+    await run('start_submit');
+    await run('submit_interrupted', { reason: 'captcha_or_login_wall' });
+    expect(await state(id)).toBe('needs_you');
+    await run('resolve_needs_you');
+    expect(await state(id)).toBe('awaiting_review');
+  });
+
+  it('demote_lane makes an Auto application One-tap for good (T-409)', async () => {
+    const id = await newApp('auto');
+    const run = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, { applicationId: id, event, actor, trace, ...extra }),
+      );
+    for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const) await run(e);
+    expect(await state(id)).toBe('auto_ready');
+    const res = await run('demote_lane', { reason: 'lane_policy' });
+    expect(res.effects).toEqual([]);
+    const row = await tdb.pool.query<{ state: string; lane: string }>(
+      'SELECT state, lane FROM applications WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+  });
+
   it('walks the One-tap happy path and records every edge', async () => {
     await insertTestSnapshot(tdb.pool, user, appId);
     for (const e of [

@@ -8,6 +8,8 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
+import { taskRoleName } from '../org-guardrails.js';
+import type { AppSecretName } from './secrets.js';
 import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX } from './storage.js';
 
 export interface ComputeProps {
@@ -40,6 +42,26 @@ export interface ComputeProps {
 export type ServiceName = 'api' | 'workers' | 'privacyWorkers';
 
 /**
+ * Which third-party secrets each service's execution role may inject (least privilege; the Stripe
+ * rows are the table in ADR-0026's T-508 refinement). A secret not listed for a service is not
+ * readable by its tasks at all.
+ */
+export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> = {
+  // Sign-in, Gmail consent, Checkout and the Customer Portal, Stripe webhook verification.
+  api: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key', 'stripe-webhook-secret'],
+  // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
+  workers: [
+    'anthropic-api-key',
+    'voyage-api-key',
+    'google-oauth-client',
+    'stripe-secret-key',
+    'stripe-billing-hmac-key',
+  ],
+  // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
+  privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
+};
+
+/**
  * ECS Fargate cluster plus one task role and one security group per service.
  * Services and task definitions arrive with their images (T-104, T-409); the
  * roles are fixed here so their permissions are reviewed in one place.
@@ -47,13 +69,18 @@ export type ServiceName = 'api' | 'workers' | 'privacyWorkers';
  */
 export class Compute extends Construct {
   public readonly cluster: ecs.Cluster;
-  public readonly executionRole: iam.Role;
+  /** One execution role per service, so each injects only its own secrets. */
+  public readonly executionRoles: Record<ServiceName, iam.Role>;
   public readonly taskRoles: Record<ServiceName, iam.Role>;
   public readonly securityGroups: Record<ServiceName, ec2.SecurityGroup>;
   public readonly logGroups: Record<ServiceName, logs.LogGroup>;
 
+  /** Fixes task role names so the organization SCP's exemption matches them (org-guardrails.ts). */
+  private readonly envName: string;
+
   constructor(scope: Construct, id: string, props: ComputeProps) {
     super(scope, id);
+    this.envName = props.config.name;
     const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.cluster = this.createCluster(props, removalPolicy);
 
@@ -76,7 +103,11 @@ export class Compute extends Construct {
         StringEquals: { 'aws:SourceAccount': account },
       },
     });
-    this.executionRole = this.createExecutionRole(ecsTasks, props);
+    this.executionRoles = {
+      api: this.createExecutionRole('Api', 'api', ecsTasks, props),
+      workers: this.createExecutionRole('Workers', 'workers', ecsTasks, props),
+      privacyWorkers: this.createExecutionRole('PrivacyWorkers', 'privacyWorkers', ecsTasks, props),
+    };
     this.taskRoles = this.createTaskRoles(ecsTasks, props);
     this.securityGroups = this.createSecurityGroups(props.vpc);
   }
@@ -98,12 +129,17 @@ export class Compute extends Construct {
     });
   }
 
-  /** Execution role: pull images, write logs, inject secrets at task start. */
-  private createExecutionRole(assumedBy: iam.IPrincipal, props: ComputeProps): iam.Role {
+  /** Execution role: pull images, write this service's logs, inject this service's secrets. */
+  private createExecutionRole(
+    name: string,
+    service: ServiceName,
+    assumedBy: iam.IPrincipal,
+    props: ComputeProps,
+  ): iam.Role {
     const { account, region } = Stack.of(this);
-    const role = new iam.Role(this, 'ExecutionRole', {
+    const role = new iam.Role(this, `${name}ExecutionRole`, {
       assumedBy,
-      description: 'ECS task execution: image pull, logs, secret injection',
+      description: `ECS task execution (${name}): image pull, logs, its own secrets`,
     });
     role.addToPolicy(
       new iam.PolicyStatement({ actions: ['ecr:GetAuthorizationToken'], resources: ['*'] }),
@@ -121,10 +157,15 @@ export class Compute extends Construct {
     role.addToPolicy(
       new iam.PolicyStatement({
         actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
-        resources: Object.values(this.logGroups).map((g) => `${g.logGroupArn}:*`),
+        resources: [`${this.logGroups[service].logGroupArn}:*`],
       }),
     );
-    this.grantSecretRead(role, Object.values(props.appSecrets), props.keys.secrets);
+    const secrets = SECRETS_BY_SERVICE[service].map((n) => {
+      const secret = props.appSecrets[n];
+      if (secret === undefined) throw new Error(`app secret ${n} is not defined`);
+      return secret;
+    });
+    this.grantSecretRead(role, secrets, props.keys.secrets);
     return role;
   }
 
@@ -160,12 +201,16 @@ export class Compute extends Construct {
         ],
       }),
     );
-    // T-602: the practice-audio PUT carries the retention=24h tag, so the lifecycle backstop applies.
+    // T-602: practice-audio PUTs carry the retention=24h tag, so the lifecycle backstop applies.
     api.addToPolicy(
       new iam.PolicyStatement({
         sid: 'PracticeAudioTag',
         actions: ['s3:PutObjectTagging'],
-        resources: [buckets.quarantine.arnForObjects(AUDIO_OBJECTS)],
+        // The signed upload into quarantine and the API's clean copy both carry the tag.
+        resources: [
+          buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(AUDIO_OBJECTS),
+        ],
       }),
     );
     api.addToPolicy(
@@ -273,7 +318,7 @@ export class Compute extends Construct {
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'PracticeAudioDelete',
-        actions: ['s3:DeleteObject'],
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
         resources: [
           buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
           buckets.documents.arnForObjects(AUDIO_OBJECTS),
@@ -281,6 +326,7 @@ export class Compute extends Construct {
         ],
       }),
     );
+    role.addToPolicy(this.audioVersionList('PracticeAudioListVersions', buckets));
     // Transcribe encrypts its output with the objects key on the caller's behalf.
     role.addToPolicy(
       new iam.PolicyStatement({
@@ -292,14 +338,19 @@ export class Compute extends Construct {
         },
       }),
     );
-    role.addToPolicy(
-      new iam.PolicyStatement({
-        sid: 'AiOptOutCheck',
-        actions: ['organizations:DescribeEffectivePolicy'],
-        // Organizations has no resource type for an effective-policy read.
-        resources: ['*'],
-      }),
-    );
+  }
+
+  /**
+   * Lists versions only under the practice-audio and `stt/` prefixes, so a purge can delete every
+   * version of an object (CO-14) without being able to list anything else in either bucket.
+   */
+  private audioVersionList(sid: string, buckets: ComputeProps['buckets']): iam.PolicyStatement {
+    return new iam.PolicyStatement({
+      sid,
+      actions: ['s3:ListBucketVersions'],
+      resources: [buckets.quarantine.bucketArn, buckets.documents.bucketArn],
+      conditions: { StringLike: { 's3:prefix': [AUDIO_OBJECTS, `${STT_OUTPUT_PREFIX}*`] } },
+    });
   }
 
   /**
@@ -337,12 +388,12 @@ export class Compute extends Construct {
         ],
       }),
     );
-    // T-602 audio sweeper (practice.audio_sweep, CO-14): deletes stale practice audio in both T-109
-    // buckets and leftover Transcribe output; lists only the `stt/` prefix to find the latter.
+    // T-602 audio sweeper (privacy.audio_sweep, CO-14): deletes every version of stale practice audio
+    // in both T-109 buckets and of leftover Transcribe output; lists versions only under those prefixes.
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'AudioSweepDelete',
-        actions: ['s3:DeleteObject'],
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
         resources: [
           buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
           buckets.documents.arnForObjects(AUDIO_OBJECTS),
@@ -350,12 +401,14 @@ export class Compute extends Construct {
         ],
       }),
     );
+    role.addToPolicy(this.audioVersionList('AudioSweepListVersions', buckets));
+    // The daily AI opt-out check (privacy.ai_optout_check) runs here with the other scheduled jobs.
     role.addToPolicy(
       new iam.PolicyStatement({
-        sid: 'AudioSweepListStt',
-        actions: ['s3:ListBucket'],
-        resources: [buckets.documents.bucketArn],
-        conditions: { StringLike: { 's3:prefix': [`${STT_OUTPUT_PREFIX}*`] } },
+        sid: 'AiOptOutCheck',
+        actions: ['organizations:DescribeEffectivePolicy'],
+        // Organizations has no resource type for an effective-policy read.
+        resources: ['*'],
       }),
     );
     // ADR-0024: the export worker unwraps the user's DEK to decrypt E columns and files. Decrypt
@@ -443,7 +496,12 @@ export class Compute extends Construct {
   }
 
   private mkTaskRole(name: string, assumedBy: iam.IPrincipal, description: string): iam.Role {
-    return new iam.Role(this, `${name}TaskRole`, { assumedBy, description });
+    const service = name.replace(/(?<=[a-z])(?=[A-Z])/gu, '-').toLowerCase();
+    return new iam.Role(this, `${name}TaskRole`, {
+      assumedBy,
+      description,
+      roleName: taskRoleName(this.envName, service),
+    });
   }
 
   private grantSecretRead(role: iam.Role, secrets: secretsmanager.ISecret[], key: kms.IKey): void {

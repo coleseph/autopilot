@@ -20,6 +20,7 @@ import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { OutreachService } from '../src/outreach/types';
 import type { PracticeService } from '../src/practice/types';
+import type { AgentsApiService } from '../src/agents/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -27,6 +28,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
+import type { AutoAttemptService } from '../src/auto-attempt/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
@@ -210,10 +212,52 @@ export const fakePractice: PracticeService = {
   get: () => Promise.resolve(PRACTICE_VIEW),
   delete: () => Promise.resolve(),
   queue: () => Promise.resolve([]),
+  voiceStatus: () =>
+    Promise.resolve({
+      available: false,
+      consented: false,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+  setVoiceConsent: () =>
+    Promise.resolve({
+      available: false,
+      consented: true,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+};
+
+/** Static agents service for route-level tests; the real one is exercised in actions.int.test.ts. */
+export const fakeAgents: AgentsApiService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  approve: () => Promise.resolve(),
+  reject: () => Promise.resolve(),
+  execute: () => Promise.resolve({ channel: 'copy', text: 'Thanks for your time.' }),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
 export const fakeApplications: ApplicationsService = {
+  list: () => Promise.resolve({ items: [], nextCursor: null, total: 0 }),
+  detail: (_tx, userId, id) =>
+    Promise.resolve(
+      OWNERS[id] === userId
+        ? {
+            id,
+            title: 'Engineer',
+            company: 'Example',
+            profile: 'Backend',
+            state: 'queued' as const,
+            lane: null,
+            updatedAt: new Date(0).toISOString(),
+            strength: null,
+            strengthParts: [],
+            timeline: [],
+            emails: [],
+          }
+        : null,
+    ),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
@@ -357,6 +401,13 @@ export const fakeBilling: BillingService = {
   portal: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/test_fixture' }),
 };
 
+/** The attempt API answers 401 to anything without a valid one-time token; the real service is in auto-attempt tests. */
+export const fakeAutoAttempt: AutoAttemptService = {
+  bundle: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+  submitIntent: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+  result: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -450,10 +501,12 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     needsYou: fakeNeedsYou,
     interviews: fakeInterviews,
     extension: fakeExtension,
+    autoAttempt: fakeAutoAttempt,
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
     practice: fakePractice,
+    agents: fakeAgents,
     logger: {
       error: (o) => void errors.push(o),
       warn: (o) => void warnings.push(o),

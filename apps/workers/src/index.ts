@@ -19,6 +19,7 @@ export * from './site/index.js';
 export * from './apply/index.js';
 export * from './draft/index.js';
 export * from './billing/index.js';
+export * from './agents/index.js';
 export * from './runtime/index.js';
 export * from './coach/index.js';
 export * from './practice/index.js';

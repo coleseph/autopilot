@@ -16,7 +16,7 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { recordUsage, voidUsage } from './billing.js';
+import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
@@ -62,7 +62,9 @@ async function resumeStateOf(tx: Tx, applicationId: string): Promise<Application
     )
     .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
     .limit(1);
-  return (last?.fromState ?? undefined) as ApplicationState | undefined;
+  const from = (last?.fromState ?? undefined) as ApplicationState | undefined;
+  // submit_interrupted (T-409) leaves `submitting`: the user finishes it as One-tap, never Auto.
+  return from === 'submitting' ? 'awaiting_review' : from;
 }
 
 /**
@@ -143,7 +145,12 @@ export async function applyTransition(
   }
 
   await tx.execute(sql`SELECT set_config('app.state_transition', ${row.id}, true)`);
-  await tx.update(applications).set({ state: result.to }).where(eq(applications.id, row.id));
+  // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
+  // entering auto_ready again can never start another runner attempt.
+  await tx
+    .update(applications)
+    .set({ state: result.to, ...(event === 'demote_lane' ? { lane: 'one_tap' } : {}) })
+    .where(eq(applications.id, row.id));
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
 
   const eventId = await insertEvent(tx, row.userId, row.id, result, input.trace.traceId);
@@ -160,13 +167,22 @@ export async function applyTransition(
   }
   if (result.to === 'submitted') {
     // Metered in the same transaction as the act (T-508 section 8); once per application.
-    await recordUsage(tx, {
+    const counted = await recordUsage(tx, {
       userId: row.userId,
       meter: 'applications_submitted',
       quantity: 1,
       sourceId: row.id,
       at: new Date(),
     });
+    // Already billed, then undone (credit flagged), now submitted again: cancel that credit.
+    if (!counted) {
+      await cancelOpenUsageCredit(tx, {
+        userId: row.userId,
+        applicationId: row.id,
+        actor,
+        traceId: input.trace.traceId,
+      });
+    }
   }
   if (result.event === 'undo_observed_submit') {
     // The submit did not really happen: it must not be billed (T-508).

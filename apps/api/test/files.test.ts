@@ -159,6 +159,24 @@ describe('upload policy', () => {
     }
   });
 
+  it('audio is tagged retention=24h on the signed upload and on the copy to clean (T-602)', async () => {
+    const { svc, store, upload } = setup();
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
+    const a = await upload(USER_A, webm, {
+      purpose: 'audio',
+      filename: 'a.webm',
+      contentType: 'audio/webm',
+    });
+    expect(store.signedTags.get(`quarantine:${a.key}`)).toEqual({ retention: '24h' });
+    expect(await svc.complete(USER_A, a.fileId)).toBe('clean');
+    expect(store.tags.get(`clean:${a.key}`)).toEqual({ retention: '24h' });
+    // Other purposes carry no retention tag.
+    const r = await upload(USER_A, pdf());
+    expect(store.signedTags.has(`quarantine:${r.key}`)).toBe(false);
+    await svc.complete(USER_A, r.fileId);
+    expect(store.tags.has(`clean:${r.key}`)).toBe(false);
+  });
+
   it('audio is sniffed by magic bytes', async () => {
     const { svc, upload } = setup();
     const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);

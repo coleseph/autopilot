@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = [
   'auto.disable',
   'lane_policy.change',
   'application.submit.auto',
+  /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
+  'application.submit.anomaly',
   'agent.action.approve',
   'agent.action.reject',
   'agent.action.execute',
@@ -49,12 +51,14 @@ export const AUDIT_ACTIONS = [
   'contact.add',
   'contact.mark_suppressed',
   'outreach.optout',
+  'agent.outreach.contacts_found',
   'agent.run.request',
   'ops.switch',
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
   'billing.portal_opened',
   'billing.usage_credit_needed',
+  'billing.usage_credit_cancelled',
   'support.billing.allow_card',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -83,6 +87,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'auto.disable': 'T-310',
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
+  'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
   'agent.action.reject': 'T-607',
   'agent.action.execute': 'T-607',
@@ -110,12 +115,14 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'contact.add': 'T-604',
   'contact.mark_suppressed': 'T-604',
   'outreach.optout': 'T-604',
+  'agent.outreach.contacts_found': 'T-604',
   'agent.run.request': 'T-604',
   'ops.switch': 'T-510',
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
   'billing.portal_opened': 'T-508',
   'billing.usage_credit_needed': 'T-508',
+  'billing.usage_credit_cancelled': 'T-508',
   'support.billing.allow_card': 'T-508',
 };
 

@@ -33,6 +33,8 @@ export const PracticeFailure = z.enum([
 ]);
 export const PRACTICE_TEXT_MAX = 4000;
 export const PRACTICE_TEXT_MIN_WORDS = 15;
+/** Longest spoken answer, claimed by the client or measured from the transcript (T-602). */
+export const PRACTICE_VOICE_MAX_MS = 180_000;
 
 const Dimensions = z.object({
   star: z.number().nullable(),
@@ -87,7 +89,7 @@ export const practiceAnswer = defineContract({
   body: strict({
     text: z.string().max(PRACTICE_TEXT_MAX).optional(),
     fileId: Id.optional(),
-    durationMs: z.int().min(1).max(180_000).optional(),
+    durationMs: z.int().min(1).max(PRACTICE_VOICE_MAX_MS).optional(),
   }).superRefine((b, ctx) => {
     const typed = b.text !== undefined;
     const spoken = b.fileId !== undefined && b.durationMs !== undefined;
@@ -134,5 +136,33 @@ export const practiceQueue = defineContract({
       }),
     ),
   }),
+  auth: AUTH_WEB,
+});
+
+/** What the practice screen needs before it offers the microphone (AC 4, AC 5). */
+export const VoiceStatus = z.object({
+  /** The voice_practice flag, guarded by the opt-out and sweep checks. */
+  available: z.boolean(),
+  consented: z.boolean(),
+  /** Seconds of spoken practice left this month on the user's plan. */
+  secondsLeft: z.int().min(0),
+  maxAnswerSeconds: z.literal(180),
+});
+export type VoiceStatus = z.infer<typeof VoiceStatus>;
+
+export const practiceVoiceStatus = defineContract({
+  id: 'practice.voiceStatus',
+  method: 'GET',
+  path: '/v1/practice/voice',
+  response: VoiceStatus,
+  auth: AUTH_WEB,
+});
+
+export const practiceVoiceConsent = defineContract({
+  id: 'practice.voiceConsent',
+  method: 'PUT',
+  path: '/v1/practice/voice/consent',
+  body: strict({ granted: z.boolean() }),
+  response: VoiceStatus,
   auth: AUTH_WEB,
 });

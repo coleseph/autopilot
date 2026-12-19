@@ -79,7 +79,11 @@ const columns = {
 };
 
 /** Open items, newest first. Dismissed and finished items are not listed. */
-export async function listInterviewItems(tx: Tx, userId: string): Promise<InterviewItemRow[]> {
+export async function listInterviewItems(
+  tx: Tx,
+  userId: string,
+  page: { limit: number; offset: number } = { limit: 200, offset: 0 },
+): Promise<InterviewItemRow[]> {
   const rows = await tx
     .select(columns)
     .from(interviewItems)
@@ -89,8 +93,9 @@ export async function listInterviewItems(tx: Tx, userId: string): Promise<Interv
         sql`${interviewItems.status} in ('to_schedule','scheduled')`,
       ),
     )
-    .orderBy(desc(interviewItems.createdAt))
-    .limit(200);
+    .orderBy(desc(interviewItems.createdAt), interviewItems.id)
+    .limit(page.limit)
+    .offset(page.offset);
   return rows as InterviewItemRow[];
 }
 

@@ -1,0 +1,42 @@
+/** Shared types of the API composition root (T-701), kept apart so its builder files form no cycle. */
+import type { KeyManagementService, UserKeyring } from '@autopilot/crypto';
+import type { DataAccessHandle } from '@autopilot/db';
+import type { Fetch } from '@autopilot/inbox';
+import type { Logger as ObsLogger } from '@autopilot/observability';
+import type { S3Client } from '@aws-sdk/client-s3';
+import type { BootConfig } from './config.js';
+import type { Logger } from './deps.js';
+
+/** A wiring problem with a fixed, value-free message, safe to print at boot. */
+export class CompositionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CompositionError';
+  }
+}
+
+/** Network clients a test may replace; production builds them from the config. */
+export interface ApiClients {
+  readonly kms?: KeyManagementService;
+  readonly s3?: { readonly client: S3Client; readonly downloadClient: S3Client };
+  readonly fetch?: Fetch;
+}
+
+/** Shared inputs of the builders below. */
+export interface Ctx {
+  readonly cfg: BootConfig;
+  readonly clients: ApiClients;
+  readonly data: DataAccessHandle;
+  readonly logger: Logger;
+  readonly obs: ObsLogger;
+  readonly region: { readonly region?: string };
+  readonly fetch: Fetch;
+  /** Dev/test stand-ins in use, for the boot log line. */
+  readonly fallbacks: string[];
+}
+
+export interface Keys {
+  readonly kms: KeyManagementService;
+  readonly keyring: UserKeyring;
+  readonly credentialsKeyId: string | undefined;
+}

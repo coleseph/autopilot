@@ -98,4 +98,6 @@ async function main(): Promise<void> {
   process.stdout.write(JSON.stringify(report));
 }
 
-void main();
+main().catch(() => {
+  process.exit(1);
+});

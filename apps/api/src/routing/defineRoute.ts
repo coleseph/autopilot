@@ -232,7 +232,13 @@ export function defineRoute<const C extends RouteContract>(
       bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
       config: {
         autopilotContract: contract, // an onRoute hook rejects routes without it
-        rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
+        rateLimit:
+          rate === 'none'
+            ? false
+            : {
+                ...RATE_LIMITS[rate],
+                keyGenerator: rateKey,
+              },
       },
       onRequest: (req, _reply, done) => {
         try {

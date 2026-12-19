@@ -13,6 +13,7 @@ export * from './routes/profiles';
 export * from './routes/support';
 export * from './routes/needs-you';
 export * from './routes/interviews';
+export * from './routes/auto-attempt';
 export * from './routes/extension';
 export * from './routes/queue';
 export * from './routes/billing';
@@ -27,6 +28,7 @@ export * from './routes/preferences';
 export * from './routes/inbox';
 export * from './routes/outreach';
 export * from './routes/practice';
+export * from './routes/agents';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

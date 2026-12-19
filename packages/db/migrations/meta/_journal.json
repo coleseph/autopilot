@@ -274,6 +274,41 @@
       "when": 1797701433480,
       "tag": "0042_t411_snapshot_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797702283523,
+      "tag": "0043_t602_audio_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797705425360,
+      "tag": "0044_t409_auto_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797706660460,
+      "tag": "0045_t715_hot_path_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797717788456,
+      "tag": "0046_t604_outreach_crawls",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797719580070,
+      "tag": "0047_t510_ops_switch",
+      "breakpoints": true
     }
   ]
 }

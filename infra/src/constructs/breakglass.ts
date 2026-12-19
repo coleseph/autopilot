@@ -25,6 +25,8 @@ export interface BreakglassProps {
   readonly trailLogGroup: logs.ILogGroup;
   readonly topic: sns.ITopic;
   readonly dbInstanceResourceId: string;
+  /** The privacy workers' log group: the review job's run and page lines land here. */
+  readonly reviewLogGroup: logs.ILogGroup;
 }
 
 /**
@@ -36,15 +38,50 @@ export interface BreakglassProps {
  * - `consoleRole`: what the admin console runs as; it may invoke the broker and nothing else here.
  * An alarm pages on every AssumeRole of the access role.
  *
- * Not here yet: the network path to the database (a bastion with SSM Session Manager) and the
- * account-level deny of every other `rds-db:connect` (an organization SCP; docs/runbooks/infra.md).
+ * The network path is the `Bastion` construct (an SSM port forward, bastion.ts); the account-level
+ * deny of every other `rds-db:connect` is the organization SCP in org-guardrails.ts.
  */
 export class Breakglass extends Construct {
   public readonly table: dynamodb.Table;
   public readonly broker: lambda.Function;
   public readonly role: iam.Role;
   public readonly consoleRole: iam.Role;
+  /** The review job's function: lists finished sessions and marks them reviewed; cannot issue access. */
+  public readonly reviewer: lambda.Function;
   public readonly alarm: cw.Alarm;
+  /** Pages when the review job needs a person (a session it could not review, or findings). */
+  public readonly reviewPageAlarm: cw.Alarm;
+  /** Pages when the review job has not run for three hours (missing data counts as a breach). */
+  public readonly reviewHeartbeatAlarm: cw.Alarm;
+
+  /**
+   * What the review job's role needs: invoke the review function, and read the database's pgaudit log
+   * group, only that one (`/aws/rds/instance/<id>/postgresql`, which RDS creates).
+   */
+  grantReviewJob(role: iam.IRole, dbInstanceIdentifier: string): void {
+    this.grantReviewInvoke(role);
+    const { account, region } = Stack.of(this);
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadDatabaseAuditLog',
+        actions: ['logs:FilterLogEvents', 'logs:DescribeLogStreams'],
+        resources: [
+          `arn:aws:logs:${region}:${account}:log-group:/aws/rds/instance/${dbInstanceIdentifier}/postgresql:*`,
+        ],
+      }),
+    );
+  }
+
+  /** Lets a role invoke the review function and nothing else of the break-glass set. */
+  grantReviewInvoke(role: iam.IRole): void {
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'InvokeBreakglassReviewer',
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.reviewer.functionArn],
+      }),
+    );
+  }
 
   constructor(scope: Construct, id: string, props: BreakglassProps) {
     super(scope, id);
@@ -171,6 +208,69 @@ export class Breakglass extends Construct {
       },
     });
 
+    // The review job's function: same code, other operations, and a role with no STS and no table writes
+    // beyond marking a review. The console's role cannot invoke it, so the console cannot hide a session.
+    const reviewerLogs = new logs.LogGroup(this, 'ReviewerLogs', {
+      retention: logs.RetentionDays.ONE_YEAR,
+      encryptionKey: props.logKey,
+      removalPolicy: removal,
+    });
+    const reviewerRole = new iam.Role(this, 'ReviewerRole', {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      description: 'Break-glass review function: reads requests and marks them reviewed',
+    });
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'OwnLogsOnly',
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [reviewerLogs.logGroupArn, `${reviewerLogs.logGroupArn}:*`],
+      }),
+    );
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RequestTableRead',
+        actions: ['dynamodb:GetItem', 'dynamodb:Scan'],
+        resources: [this.table.tableArn],
+      }),
+    );
+    // Defense in depth: even a bug in the function cannot rewrite who requested or approved a session.
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MarkReviewedOnly',
+        actions: ['dynamodb:UpdateItem'],
+        resources: [this.table.tableArn],
+        conditions: {
+          'ForAllValues:StringEquals': {
+            'dynamodb:Attributes': ['id', 'status', 'reviewedAt', 'expiresAt'],
+          },
+        },
+      }),
+    );
+    key.grant(reviewerRole, 'kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey');
+    this.reviewer = new lambda.Function(this, 'Reviewer', {
+      description: 'T-512 break-glass review: due sessions and the reviewed mark (no access issue)',
+      runtime: lambda.Runtime.NODEJS_26_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '../../lambda/breakglass-broker'),
+        { exclude: ['*.d.mts'] },
+      ),
+      role: reviewerRole,
+      environmentEncryption: key,
+      memorySize: 256,
+      timeout: Duration.seconds(15),
+      reservedConcurrentExecutions: 2,
+      logGroup: reviewerLogs,
+      retryAttempts: 0,
+      environment: {
+        TABLE_NAME: this.table.tableName,
+        BREAKGLASS_ROLE_ARN: this.role.roleArn,
+        BREAKGLASS_ENVIRONMENT: envName === 'prod' ? 'prod' : 'staging',
+        BROKER_MODE: 'review',
+      },
+    });
+
     this.consoleRole = new iam.Role(this, 'ConsoleRole', {
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com').withConditions({
         StringEquals: { 'aws:SourceAccount': account },
@@ -215,5 +315,50 @@ export class Breakglass extends Construct {
       treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     });
     this.alarm.addAlarmAction(new cwActions.SnsAction(props.topic));
+
+    // The review job (apps/workers/src/breakglass/aws.ts) logs one `breakglass.review.run` line per run
+    // and one `breakglass.review.page` line per page. A job that never runs would otherwise be silent.
+    const reviewMetric = (name: string, event: string, metricName: string): cw.Metric => {
+      new logs.MetricFilter(this, name, {
+        logGroup: props.reviewLogGroup,
+        filterPattern: logs.FilterPattern.stringValue('$.event', '=', event),
+        metricNamespace: BREAKGLASS_NAMESPACE,
+        metricName,
+        metricValue: '1',
+      });
+      return new cw.Metric({
+        namespace: BREAKGLASS_NAMESPACE,
+        metricName,
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      });
+    };
+    this.reviewPageAlarm = new cw.Alarm(this, 'ReviewPageAlarm', {
+      alarmName: `autopilot-${envName}-BreakglassReviewPage`,
+      alarmDescription:
+        'The break-glass review needs a person: a finished session was not reviewed within 24 hours, or its ' +
+        'findings need incident response. List due sessions with the review function and see ' +
+        'docs/runbooks/incident-response.md.',
+      metric: reviewMetric('ReviewPageFilter', 'breakglass.review.page', 'BreakglassReviewPage'),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    this.reviewHeartbeatAlarm = new cw.Alarm(this, 'ReviewHeartbeatAlarm', {
+      alarmName: `autopilot-${envName}-BreakglassReviewHeartbeat`,
+      alarmDescription:
+        'The break-glass review job has not run for three hours. Sessions are going unreviewed: check the ' +
+        'privacy workers service, its scheduled jobs and BREAKGLASS_REVIEW_FUNCTION / BREAKGLASS_DB_LOG_GROUP.',
+      metric: reviewMetric('ReviewRunFilter', 'breakglass.review.run', 'BreakglassReviewRun'),
+      threshold: 1,
+      evaluationPeriods: 3,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    // Break-glass is not used outside prod, so in dev the heartbeat would alarm for ever: no action there.
+    if (envName === 'prod')
+      for (const a of [this.reviewPageAlarm, this.reviewHeartbeatAlarm])
+        a.addAlarmAction(new cwActions.SnsAction(props.topic));
   }
 }

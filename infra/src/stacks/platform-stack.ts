@@ -6,6 +6,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
+import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
@@ -17,6 +18,7 @@ import {
 } from '../constructs/key-use-alarm.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
+import { AutoRunner } from '../constructs/auto-runner.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
@@ -106,6 +108,20 @@ export class PlatformStack extends Stack {
     });
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
+    // The Auto lane runner (T-409 part 3a). Deployed only once its private attempt API URL is set.
+    if (config.autoRunnerApiUrl !== undefined) {
+      const runner = new AutoRunner(this, 'AutoRunner', {
+        config,
+        vpc,
+        cluster: this.compute.cluster,
+        secretsKey: this.keys.secrets,
+        logKey: this.keys.telemetry,
+        accessLogs: this.storage.accessLogs,
+        attemptApiUrl: config.autoRunnerApiUrl,
+      });
+      runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
+    }
+
     this.edge = new Edge(this, 'Edge', {
       config,
       vpc,
@@ -122,19 +138,34 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
-    new Breakglass(this, 'Breakglass', {
+    const breakglass = new Breakglass(this, 'Breakglass', {
       config,
       logKey: this.keys.telemetry,
       trailLogGroup: audit.trailLogGroup,
       topic: observability.topic,
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
+      reviewLogGroup: this.compute.logGroups.privacyWorkers,
     });
+    // The network path for a break-glass session: a port forward through the bastion (CO-15).
+    const bastion = new Bastion(this, 'Bastion', {
+      config,
+      vpc,
+      databaseSecurityGroup: this.database.securityGroup,
+    });
+    this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
+    bastion.grantPortForward(breakglass.role);
+    // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
+    breakglass.grantReviewJob(
+      this.compute.taskRoles.privacyWorkers,
+      this.database.instance.instanceIdentifier,
+    );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,
     });
+    new CfnOutput(this, 'BastionInstanceId', { value: bastion.instance.instanceId });
   }
 
   /** Use the configured AZs instead of a context lookup. */

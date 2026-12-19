@@ -65,6 +65,10 @@ export class Network extends Construct {
       EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,
       EcrDocker: ec2.InterfaceVpcEndpointAwsService.ECR_DOCKER,
       Sts: ec2.InterfaceVpcEndpointAwsService.STS,
+      // Session Manager for the break-glass bastion (T-512 CO-15): the agent never needs the internet.
+      Ssm: ec2.InterfaceVpcEndpointAwsService.SSM,
+      SsmMessages: ec2.InterfaceVpcEndpointAwsService.SSM_MESSAGES,
+      Ec2Messages: ec2.InterfaceVpcEndpointAwsService.EC2_MESSAGES,
     };
     for (const [name, service] of Object.entries(interfaceServices)) {
       this.vpc.addInterfaceEndpoint(name, {

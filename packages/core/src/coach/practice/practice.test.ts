@@ -138,6 +138,23 @@ describe('scorePractice', () => {
     expect(s.overall).toBeGreaterThan(0);
   });
 
+  it('scores a voice answer from precomputed metrics exactly as from word timings', () => {
+    const spoken = words(TRANSCRIPT.repeat(3), 150);
+    const fromWords = scorePractice({
+      mode: 'voice',
+      transcript: TRANSCRIPT,
+      words: spoken,
+      judgement: JUDGEMENT,
+    });
+    const fromMetrics = scorePractice({
+      mode: 'voice',
+      transcript: TRANSCRIPT,
+      ...(fromWords.metrics ? { metrics: fromWords.metrics } : {}),
+      judgement: JUDGEMENT,
+    });
+    expect(fromMetrics).toEqual(fromWords);
+  });
+
   it('earns nothing for a quote the transcript does not contain', () => {
     const invented: Judgement = {
       ...JUDGEMENT,

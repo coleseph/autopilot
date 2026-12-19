@@ -7,13 +7,27 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    agents: {
+      approveAction: (...a: ArgsTuple<R['agents.approveAction']>) =>
+        callRoute(routes['agents.approveAction'], a[0], opts),
+      executeAction: (...a: ArgsTuple<R['agents.executeAction']>) =>
+        callRoute(routes['agents.executeAction'], a[0], opts),
+      listActions: (...a: ArgsTuple<R['agents.listActions']>) =>
+        callRoute(routes['agents.listActions'], a[0], opts),
+      rejectAction: (...a: ArgsTuple<R['agents.rejectAction']>) =>
+        callRoute(routes['agents.rejectAction'], a[0], opts),
+    },
     answers: {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      detail: (...a: ArgsTuple<R['applications.detail']>) =>
+        callRoute(routes['applications.detail'], a[0], opts),
       file: (...a: ArgsTuple<R['applications.file']>) =>
         callRoute(routes['applications.file'], a[0], opts),
+      list: (...a: ArgsTuple<R['applications.list']>) =>
+        callRoute(routes['applications.list'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
@@ -57,6 +71,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_challenge'], a[0], opts),
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
+    },
+    auto_attempt: {
+      bundle: (...a: ArgsTuple<R['auto_attempt.bundle']>) =>
+        callRoute(routes['auto_attempt.bundle'], a[0], opts),
+      result: (...a: ArgsTuple<R['auto_attempt.result']>) =>
+        callRoute(routes['auto_attempt.result'], a[0], opts),
+      submit_intent: (...a: ArgsTuple<R['auto_attempt.submit_intent']>) =>
+        callRoute(routes['auto_attempt.submit_intent'], a[0], opts),
     },
     billing: {
       checkout: (...a: ArgsTuple<R['billing.checkout']>) =>
@@ -177,6 +199,10 @@ export function createClient(opts: ClientOptions) {
       get: (...a: ArgsTuple<R['practice.get']>) => callRoute(routes['practice.get'], a[0], opts),
       queue: (...a: ArgsTuple<R['practice.queue']>) =>
         callRoute(routes['practice.queue'], a[0], opts),
+      voiceConsent: (...a: ArgsTuple<R['practice.voiceConsent']>) =>
+        callRoute(routes['practice.voiceConsent'], a[0], opts),
+      voiceStatus: (...a: ArgsTuple<R['practice.voiceStatus']>) =>
+        callRoute(routes['practice.voiceStatus'], a[0], opts),
     },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>

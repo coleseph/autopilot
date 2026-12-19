@@ -9,6 +9,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
+import { pageRequest, toPage } from '../routing/paging';
 
 function need<T>(v: T | null, what: string): T {
   if (v === null) throw new AppError('internal', `${what} missing in an authenticated route`);
@@ -22,7 +23,10 @@ export function registerOutreachRoutes(app: FastifyInstance): void {
   const uid = (c: { principal: Principal | null }): string => need(c.principal, 'principal').userId;
 
   defineRoute(app, contactsList, {
-    handler: async (c) => ({ items: await svc().list(tx(c)) }),
+    handler: async (c) => {
+      const page = pageRequest(c.query);
+      return toPage(await svc().list(tx(c), page), page);
+    },
   });
   defineRoute(app, contactsAdd, {
     handler: async (c) => ({ result: await svc().add(tx(c), uid(c), c.body) }),

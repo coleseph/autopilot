@@ -10,18 +10,12 @@
  * - KMS and the vendor schema read are I/O, so they happen outside any transaction (T-102).
  */
 import {
-  buildFillPlan,
   FillPlanSchema,
-  fillContextFromAnswers,
   FormSchemaSchema,
   isFixtureHost,
   toFillPlan,
   type AtsMatch,
-  type CachedMapping,
-  type FileHandle,
-  type FillPlan,
   type FormSchema,
-  type RefValue,
 } from '@autopilot/ats-core';
 import { AppError, MAX_EXTENSION_FILE_BYTES, type ApplicationState } from '@autopilot/contracts';
 import { InvalidTransitionError } from '@autopilot/core';
@@ -29,23 +23,18 @@ import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
   ApplicationNotFoundError,
-  createSnapshot,
-  decryptField,
   findApplicationForPosting,
-  listArtifacts,
   loadFileRows,
   loadReadyAnswers,
-  loadRefRows,
-  lookupFieldMappings,
   saveLink,
-  type ReadyAnswer,
-  type RefRow,
   type Tx,
 } from '@autopilot/db';
 import { applications, jobs } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
+import { planInTx } from '../fill/plan';
+import { snapshotSubmittedApplication } from '../fill/snapshot';
 import type {
   ExtensionService,
   ExtensionServiceOptions,
@@ -65,94 +54,6 @@ export function normalizePageUrl(raw: string): URL {
   return u;
 }
 
-function mappingMap(rows: Awaited<ReturnType<typeof lookupFieldMappings>>) {
-  const out = new Map<string, CachedMapping>();
-  for (const r of rows) {
-    const prev = out.get(r.signature);
-    // A reviewed row wins; otherwise keep the first (oldest).
-    if (prev === undefined || (!prev.reviewed && r.reviewed)) out.set(r.signature, r);
-  }
-  return out;
-}
-
-/** Refs of answers whose field mapping is exact: the only refs an S3 value may come from. */
-function exactRefs(
-  schema: FormSchema,
-  answers: readonly ReadyAnswer[],
-  mappings: Map<string, CachedMapping>,
-) {
-  const ctx = fillContextFromAnswers(schema, answers, {
-    mappings,
-    refs: new Map(),
-    files: new Map(),
-  });
-  const out = new Set<string>();
-  for (const a of ctx.answers.values()) {
-    if (a.exact && a.prepared.kind === 'ref') out.add(a.prepared.ref);
-  }
-  return out;
-}
-
-async function decryptRefs(
-  tx: Tx,
-  userId: string,
-  key: UserKey,
-  rows: readonly RefRow[],
-  allowedS3: ReadonlySet<string>,
-): Promise<Map<string, RefValue>> {
-  const refs = new Map<string, RefValue>();
-  for (const r of rows) {
-    if (r.enc !== null) {
-      if (r.sensitivity !== 'S3' || !allowedS3.has(r.ref)) continue;
-      // Audited in the transaction that reads it; a failed audit write aborts the plan.
-      await writeAudit(tx, {
-        userId,
-        actor: `user:${userId}`,
-        action: 'answers.s3_fill_read',
-        target: { type: 'answer', id: r.enc.rowId },
-      });
-      const value = decryptField<string | string[]>(
-        key,
-        { userId, table: 'answers', column: 'enc_value', rowId: r.enc.rowId },
-        r.enc.ciphertext,
-      );
-      refs.set(r.ref, { value, sensitivity: 'S3', intent: r.intentKey });
-    } else if (r.value !== null && r.sensitivity !== 'S3') {
-      refs.set(r.ref, { value: r.value, sensitivity: r.sensitivity, intent: r.intentKey });
-    }
-  }
-  return refs;
-}
-
-/** Everything the plan reads, in one RLS transaction: answers, mappings, refs (S3 audited), files. */
-async function planInTx(
-  tx: Tx,
-  userId: string,
-  applicationId: string,
-  formSchema: FormSchema,
-  key: UserKey,
-): Promise<FillPlan> {
-  const answers = await loadReadyAnswers(tx, applicationId);
-  const mappings = mappingMap(
-    await lookupFieldMappings(
-      tx,
-      formSchema.fields.map((f) => f.signature),
-    ),
-  );
-  const refList = answers.flatMap((a) => (a.answerRef === null ? [] : [a.answerRef]));
-  const rows = await loadRefRows(tx, userId, refList);
-  const fileRows = await loadFileRows(tx, userId, refList);
-  const refs = await decryptRefs(tx, userId, key, rows, exactRefs(formSchema, answers, mappings));
-  const files = new Map<string, FileHandle>(
-    fileRows.map((f) => [
-      f.ref,
-      { fileId: f.fileId, name: f.name, mimeType: f.mimeType, size: f.size },
-    ]),
-  );
-  const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files });
-  return buildFillPlan(formSchema, ctx);
-}
-
 /** Snapshot of what was sent, then mark_submitted_manually by the user (reason extension_observed). */
 async function recordObservedSubmit(
   tx: Tx,
@@ -161,27 +62,7 @@ async function recordObservedSubmit(
   formSchemaId: string | null,
   key: UserKey,
 ): Promise<{ state: ApplicationState; changed: boolean }> {
-  const answers = await loadReadyAnswers(tx, applicationId);
-  const arts = await listArtifacts(tx, applicationId);
-  const latest = (kind: 'resume' | 'cover_letter') =>
-    arts.filter((a) => a.kind === kind).at(-1)?.id ?? null;
-  await createSnapshot(tx, {
-    userId,
-    applicationId,
-    resumeArtifactId: latest('resume'),
-    coverArtifactId: latest('cover_letter'),
-    formSchemaId,
-    answers: answers.map((a) => ({
-      fieldSignature: a.fieldSignature,
-      intentKey: a.intentKey,
-      value: a.value,
-      answerRef: a.answerRef,
-      factIds: a.factIds,
-      sensitive: false,
-    })),
-    submittedAt: new Date(),
-    key,
-  });
+  await snapshotSubmittedApplication(tx, userId, applicationId, formSchemaId, key);
   try {
     const res = await applyTransition(tx, {
       applicationId,

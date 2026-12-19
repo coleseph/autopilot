@@ -3,14 +3,15 @@
  * user's own transaction (RLS); the crawl and the model calls happen outside any transaction. One
  * value of `OutreachDeps` serves one run: its crawl budget (30 requests, robots.txt included) is
  * shared by every company domain the run visits, so a run can never exceed the cap however many
- * prospects it has. No contact address, page text, fact or draft is logged or put on a span.
+ * prospects it has. A crawl that read at least one page is recorded (part 9d), and a company
+ * crawled for this user within `OUTREACH_CRAWL_COOLDOWN_MS` is not crawled again. No contact address, page text, fact or draft is logged or put on a span.
  */
 import {
   MAX_FETCHES_PER_RUN,
   createContactSuppression,
   createOutreachCrawler,
-  type ContactCandidate,
   type ContactKey,
+  type OutreachCrawlResult,
   type OutreachDeps,
   type OutreachFact,
   type OutreachRunEvent,
@@ -18,6 +19,7 @@ import {
 } from '@autopilot/agents';
 import { postingTermsFrom, selectFacts } from '@autopilot/core';
 import {
+  OUTREACH_CRAWL_COOLDOWN_MS,
   contactEmailHash,
   loadBannedPhrases,
   loadContactsByHash,
@@ -26,6 +28,7 @@ import {
   loadTailoringInputs,
   loadUserContactsAt,
   persistCandidates,
+  recordOutreachCrawl,
   type ContactInput,
   type DataAccess,
 } from '@autopilot/db';
@@ -49,7 +52,7 @@ export interface OutreachRunConfig {
   readonly transport?: Transport;
   readonly resolve?: Resolver;
   readonly clock?: Clock;
-  readonly record?: (userId: string, event: OutreachRunEvent) => Promise<void>;
+  readonly record?: (userId: string, runId: string, event: OutreachRunEvent) => Promise<void>;
 }
 
 export class OutreachSenderMissing extends Error {
@@ -72,9 +75,9 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
   const now = cfg.now ?? (() => new Date());
   let fetchesUsed = 0;
 
-  const crawl = async (domain: string): Promise<{ candidates: readonly ContactCandidate[] }> => {
+  const crawl = async (domain: string): Promise<OutreachCrawlResult> => {
     const left = MAX_FETCHES_PER_RUN - fetchesUsed;
-    if (left <= 0) return { candidates: [] };
+    if (left <= 0) return { candidates: [], pagesRead: 0 };
     // One crawler per domain, allowed only that domain, with what is left of the run's budget.
     const crawler = createOutreachCrawler({
       userAgent: cfg.userAgent,
@@ -86,7 +89,7 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
     });
     try {
       const result = await crawler.crawl(domain);
-      return { candidates: result.candidates };
+      return { candidates: result.candidates, pagesRead: crawler.fetchCount() };
     } finally {
       fetchesUsed += crawler.fetchCount();
     }
@@ -99,7 +102,10 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
     ...(cfg.record === undefined ? {} : { record: cfg.record }),
 
     loadProspectInputs: async (userId) => {
-      const rows = await cfg.data.withUserTx(userId, (tx) => loadProspectRows(tx, userId));
+      const crawledSince = new Date(now().getTime() - OUTREACH_CRAWL_COOLDOWN_MS);
+      const rows = await cfg.data.withUserTx(userId, (tx) =>
+        loadProspectRows(tx, userId, { crawledSince }),
+      );
       // Materials quality is not stored per job yet; null uses the neutral factor (doc 04 §10).
       return rows.map((r) => ({ ...r, materials: null }));
     },
@@ -108,6 +114,11 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
       cfg.data.withUserTx(userId, (tx) => loadUserContactsAt(tx, userId, companyId)),
 
     crawl,
+
+    recordCrawl: (userId, companyId, counts) =>
+      cfg.data.withUserTx(userId, (tx) =>
+        recordOutreachCrawl(tx, userId, { companyId, crawledAt: now(), ...counts }),
+      ),
 
     storeDiscovered: async (userId, prospect, ranked) => {
       const inputs: ContactInput[] = ranked

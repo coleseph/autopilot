@@ -97,27 +97,14 @@
     },
     {
       "kind": "no_result",
-      "storyId": "Onboarding redesign"
+      "storyId": "Component library"
     },
     {
       "kind": "no_result",
-      "storyId": "Component library"
+      "storyId": "Onboarding redesign"
     }
   ],
   "stories": [
-    {
-      "title": "Onboarding redesign",
-      "competencies": [
-        "customer_focus"
-      ],
-      "situation": null,
-      "task": null,
-      "action": "Redesigned the onboarding flow using research from customer interviews.",
-      "result": null,
-      "facts": [
-        "fact0"
-      ]
-    },
     {
       "title": "Component library",
       "competencies": [
@@ -129,6 +116,19 @@
       "result": null,
       "facts": [
         "fact1"
+      ]
+    },
+    {
+      "title": "Onboarding redesign",
+      "competencies": [
+        "customer_focus"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Redesigned the onboarding flow using research from customer interviews.",
+      "result": null,
+      "facts": [
+        "fact0"
       ]
     }
   ],
