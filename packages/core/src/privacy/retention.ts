@@ -12,7 +12,7 @@ export type RetentionRule =
   | { kind: 'account_lifetime' }
   /** Delete rows whose `column` is older than `duration`. */
   | { kind: 'age'; column: string; duration: Duration; status?: StatusFilter; objects?: boolean }
-  /** Delete rows `duration` after the first non-null of `columns` (an end-of-life event). */
+  /** Delete rows `duration` after the earliest non-null of `columns` (an end-of-life event). */
   | { kind: 'after'; columns: string[]; duration: Duration; status?: StatusFilter }
   /** Delete rows `duration` after the parent row's `column` (e.g. matches: job closed + 1 year). */
   | { kind: 'after_parent'; parent: string; via: string; column: string; duration: Duration }

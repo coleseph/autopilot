@@ -23,8 +23,8 @@
     "test:e2e": "vitest run --project e2e",
     "gen:api": "python3 tools/api/gen-sensitive-fields.py && prettier --write packages/contracts/src/generated && tsx tools/api/gen.ts",
     "gen:api:check": "tsx tools/api/gen.ts --check",
-    "gen:privacy": "python3 tools/privacy/gen-register.py && prettier --write packages/core/src/privacy/register.generated.ts",
-    "gen:privacy:check": "python3 tools/privacy/gen-register.py --check",
+    "gen:privacy": "python3 tools/privacy/gen-register.py && tsx tools/privacy/gen-retention-migration.ts && prettier --write packages/core/src/privacy/register.generated.ts",
+    "gen:privacy:check": "python3 tools/privacy/gen-register.py --check && tsx tools/privacy/gen-retention-migration.ts --check",
     "evals": "pnpm --filter @autopilot/evals evals"
   },
   "devDependencies": {
