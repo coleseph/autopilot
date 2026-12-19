@@ -20,7 +20,9 @@ export async function startHarness(): Promise<Harness> {
       // Tests must never leave loopback: abort anything else.
       await context.route('**/*', (route) => {
         const u = new URL(route.request().url());
-        return u.hostname === '127.0.0.1' || u.protocol === 'about:' || u.protocol === 'data:' ? route.continue() : route.abort();
+        return u.hostname === '127.0.0.1' || u.protocol === 'about:' || u.protocol === 'data:'
+          ? route.continue()
+          : route.abort();
       });
       return { page: await context.newPage(), context };
     },
@@ -31,7 +33,11 @@ export async function startHarness(): Promise<Harness> {
   };
 }
 
-export const PDF = { name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fixture') };
+export const PDF = {
+  name: 'cv.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4 fixture'),
+};
 
 /** Fills the identity and resume fields shared by every vendor. */
 export async function fillBasics(page: Page, vendor: Vendor): Promise<void> {

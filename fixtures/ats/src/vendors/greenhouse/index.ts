@@ -20,7 +20,8 @@ const chrome: Chrome = {
   dialect: greenhouseDialect,
   formId: 'application-form',
   submitLabel: 'Submit application',
-  jobHeading: (v) => `<div id="app_body"><h1 class="section-header">${esc(v.title)}</h1><p>Fixture Co. - Remote (US)</p><h2>Apply for this job</h2></div>`,
+  jobHeading: (v) =>
+    `<div id="app_body"><h1 class="section-header">${esc(v.title)}</h1><p>Fixture Co. - Remote (US)</p><h2>Apply for this job</h2></div>`,
   sectionWrap(section, inner) {
     const h = SECTION_HEADINGS[section];
     if (!h) return `<fieldset class="application--${section}">${inner}</fieldset>`;
@@ -38,7 +39,8 @@ const chrome: Chrome = {
     '<label for="security-code">Security code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"><button type="button">Verify</button></form>',
   loginWall: () =>
     '<h1>Sign in to continue</h1><form id="login-form" action="#" method="post"><label for="login-email">Email</label><input id="login-email" type="email" name="email"><label for="login-password">Password</label><input id="login-password" type="password" name="password"><button type="submit">Sign in</button></form>',
-  confirmation: () => '<div id="application_confirmation" class="flash-pending"><h1>Thank you for applying.</h1><p>Your application has been submitted.</p></div>',
+  confirmation: () =>
+    '<div id="application_confirmation" class="flash-pending"><h1>Thank you for applying.</h1><p>Your application has been submitted.</p></div>',
   closed: () => '<h1>The job you are looking for is no longer open.</h1>',
 };
 
@@ -51,32 +53,51 @@ export function createGreenhouse(deps: SiteDeps): Site {
     handle(req) {
       const segs = req.path.split('/').filter(Boolean);
       // Public Job Board API: /boards-api/v1/boards/{token}/jobs[/{id}]
-      if (segs[0] === 'boards-api' && segs[1] === 'v1' && segs[2] === 'boards' && segs[4] === 'jobs') {
-        if (req.method !== 'GET' && !(req.method === 'POST' && segs[5])) return json(405, { error: 'Method not allowed' });
+      if (
+        segs[0] === 'boards-api' &&
+        segs[1] === 'v1' &&
+        segs[2] === 'boards' &&
+        segs[4] === 'jobs'
+      ) {
+        if (req.method === 'POST' && !segs[5]) return json(405, { error: 'Method not allowed' });
         const token = segs[3] ?? '';
         if (token !== GREENHOUSE_TOKEN) return json404;
         const origin = deps.origin();
         const jobId = segs[5];
         if (!jobId) {
-          const jobs = variants.filter((v) => !v.closed).map((v) => greenhouseJob(v, origin, token, false));
+          const jobs = variants
+            .filter((v) => !v.closed)
+            .map((v) => greenhouseJob(v, origin, token, false));
           return json(200, { jobs, meta: { total: jobs.length } });
         }
         const variant = findVariantByJobId('greenhouse', variants, jobId);
         if (!variant || variant.closed) return json404;
         if (req.method === 'POST') {
           const r = handleApiSubmit(deps, chrome, 'greenhouse', variant, req);
-          if (r.outcome === 'rejected_validation') return json(422, { status: 422, error: 'Invalid attribute', errors: r.errors });
-          if (r.outcome === 'blocked_challenge') return json(403, { status: 403, error: 'Challenge required' });
+          if (r.outcome === 'rejected_validation')
+            return json(422, { status: 422, error: 'Invalid attribute', errors: r.errors });
+          if (r.outcome === 'blocked_challenge')
+            return json(403, { status: 403, error: 'Challenge required' });
           return json(200, { success: 'Application submitted' });
         }
-        return json(200, greenhouseJob(variant, origin, token, req.query.get('questions') === 'true'));
+        return json(
+          200,
+          greenhouseJob(variant, origin, token, req.query.get('questions') === 'true'),
+        );
       }
       // Hosted board: /{token}/jobs/{id}
       const hostedId = segs[2];
       if (segs.length === 3 && segs[0] === GREENHOUSE_TOKEN && segs[1] === 'jobs' && hostedId) {
         const variant = findVariantByJobId('greenhouse', variants, hostedId);
         if (!variant) return html(404, '<h1>Job not found</h1>');
-        return handleHostedForm(deps, chrome, 'greenhouse', variant, req, `/greenhouse/${GREENHOUSE_TOKEN}/jobs/${jobIdFor('greenhouse', variant.id)}`);
+        return handleHostedForm(
+          deps,
+          chrome,
+          'greenhouse',
+          variant,
+          req,
+          `/greenhouse/${GREENHOUSE_TOKEN}/jobs/${jobIdFor('greenhouse', variant.id)}`,
+        );
       }
       return undefined;
     },

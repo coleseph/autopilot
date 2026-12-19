@@ -19,7 +19,8 @@ const chrome: Chrome = {
   dialect: ashbyDialect,
   formId: 'ashby-application-form',
   submitLabel: 'Submit Application',
-  jobHeading: (v) => `<div class="ashby-job-posting-header"><h1>${esc(v.title)}</h1><nav><a href="#">Overview</a> <a href="#" aria-current="page">Application</a></nav></div>`,
+  jobHeading: (v) =>
+    `<div class="ashby-job-posting-header"><h1>${esc(v.title)}</h1><nav><a href="#">Overview</a> <a href="#" aria-current="page">Application</a></nav></div>`,
   sectionWrap(section, inner) {
     const h = HEADINGS[section];
     return `<div class="_section_1k4yz_14 ashby-application-form-section-container" data-section="${section}">${h ? `<h2>${esc(h)}</h2>` : ''}${inner}</div>`;
@@ -34,7 +35,8 @@ const chrome: Chrome = {
     '<label for="security-code">Verification code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"></div>',
   loginWall: () =>
     '<h1>Sign in</h1><form id="login-form" action="#" method="post"><label for="login-email">Email</label><input id="login-email" type="email" name="email"><label for="login-password">Password</label><input id="login-password" type="password" name="password"><button type="submit">Continue</button></form>',
-  confirmation: () => '<div class="ashby-application-form-success-container"><h2>Success</h2><p>Your application was successfully submitted. We\u2019ll be in touch soon!</p></div>',
+  confirmation: () =>
+    '<div class="ashby-application-form-success-container"><h2>Success</h2><p>Your application was successfully submitted. We\u2019ll be in touch soon!</p></div>',
   closed: () => '<h1>Job not found</h1><p>The job you requested was not found.</p>',
 };
 
@@ -51,7 +53,13 @@ function job(v: Variant, origin: string, withComp: boolean) {
     publishedAt: '2026-01-02T14:00:00.000+00:00',
     isListed: true,
     isRemote: true,
-    address: { postalAddress: { addressRegion: 'California', addressCountry: 'United States', addressLocality: 'San Francisco' } },
+    address: {
+      postalAddress: {
+        addressRegion: 'California',
+        addressCountry: 'United States',
+        addressLocality: 'San Francisco',
+      },
+    },
     jobUrl: `${origin}/ashby/${ASHBY_ORG}/${id}`,
     applyUrl: `${origin}/ashby/${ASHBY_ORG}/${id}/application`,
     descriptionHtml: `<p>${esc(v.description)}</p>`,
@@ -65,7 +73,16 @@ function job(v: Variant, origin: string, withComp: boolean) {
       compensationTierSummary: '$150K - $190K',
       scrapeableCompensationSalarySummary: '$150K - $190K',
       compensationTiers: [],
-      summaryComponents: [{ summary: '$150K - $190K', compensationType: 'Salary', interval: '1 YEAR', currencyCode: 'USD', minValue: 150000, maxValue: 190000 }],
+      summaryComponents: [
+        {
+          summary: '$150K - $190K',
+          compensationType: 'Salary',
+          interval: '1 YEAR',
+          currencyCode: 'USD',
+          minValue: 150000,
+          maxValue: 190000,
+        },
+      ],
     },
   };
 }
@@ -87,13 +104,27 @@ export function createAshby(deps: SiteDeps): Site {
       }
       // Hosted pages: /{org}/{id} and /{org}/{id}/application
       const [org, id, tail] = segs;
-      if (org === ASHBY_ORG && id && (segs.length === 2 || (segs.length === 3 && tail === 'application'))) {
+      if (
+        org === ASHBY_ORG &&
+        id &&
+        (segs.length === 2 || (segs.length === 3 && tail === 'application'))
+      ) {
         const variant = findVariantByJobId('ashby', variants, id);
         if (!variant) return html(404, chrome.closed());
         if (segs.length === 2) {
-          return html(200, `<!doctype html><html><body><h1>${esc(variant.title)}</h1><a href="/ashby/${ASHBY_ORG}/${id}/application">Apply for this Job</a></body></html>`);
+          return html(
+            200,
+            `<!doctype html><html><body><h1>${esc(variant.title)}</h1><a href="/ashby/${ASHBY_ORG}/${id}/application">Apply for this Job</a></body></html>`,
+          );
         }
-        return handleHostedForm(deps, chrome, 'ashby', variant, req, `/ashby/${ASHBY_ORG}/${id}/application`);
+        return handleHostedForm(
+          deps,
+          chrome,
+          'ashby',
+          variant,
+          req,
+          `/ashby/${ASHBY_ORG}/${id}/application`,
+        );
       }
       return undefined;
     },

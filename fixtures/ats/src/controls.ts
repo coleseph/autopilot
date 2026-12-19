@@ -38,7 +38,9 @@ function control(d: Dialect, f: FieldDef): string {
     case 'radio':
     case 'multiselect': {
       const type = f.kind === 'radio' ? 'radio' : 'checkbox';
-      return `<div role="${f.kind === 'radio' ? 'radiogroup' : 'group'}" id="${esc(id)}">${(f.options ?? [])
+      return `<div role="${f.kind === 'radio' ? 'radiogroup' : 'group'}" id="${esc(id)}">${(
+        f.options ?? []
+      )
         .map(
           (o, i) =>
             `<label class="option"><input${attrs({ type, name, value: o, id: `${id}_${i}` })}> ${esc(o)}</label>`,
@@ -51,7 +53,14 @@ function control(d: Dialect, f: FieldDef): string {
     case 'file':
       return `<input${attrs({ type: 'file', ...common, accept: f.accept?.map((a) => `.${a}`).join(',') })}>`;
     default: {
-      const type = { text: 'text', email: 'email', tel: 'tel', url: 'url', number: 'number', date: 'date' }[f.kind];
+      const type = {
+        text: 'text',
+        email: 'email',
+        tel: 'tel',
+        url: 'url',
+        number: 'number',
+        date: 'date',
+      }[f.kind];
       return `<input${attrs({ type, ...common, maxlength: f.maxLength, min: f.min, max: f.max })}>`;
     }
   }
@@ -67,6 +76,10 @@ export function renderField(d: Dialect, f: FieldDef, serverError?: string): stri
   return `<div class="${esc(d.wrapperClass)}"${attrs(dataAttrs(f))}>${inner}${help}${err}</div>`;
 }
 
-export function renderFields(d: Dialect, fields: FieldDef[], errors: Record<string, string> = {}): string {
+export function renderFields(
+  d: Dialect,
+  fields: FieldDef[],
+  errors: Record<string, string> = {},
+): string {
   return fields.map((f) => renderField(d, f, errors[f.key])).join('\n');
 }

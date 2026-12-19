@@ -31,14 +31,22 @@ export interface SiteDeps {
   origin: () => string;
 }
 
-export const html = (status: number, body: string): SiteResponse => ({ status, contentType: 'text/html; charset=utf-8', body });
+export const html = (status: number, body: string): SiteResponse => ({
+  status,
+  contentType: 'text/html; charset=utf-8',
+  body,
+});
 export const json = (status: number, value: unknown): SiteResponse => ({
   status,
   contentType: 'application/json; charset=utf-8',
   body: JSON.stringify(value),
 });
 
-export function findVariantByJobId(vendor: Vendor, variants: Variant[], jobId: string): Variant | undefined {
+export function findVariantByJobId(
+  vendor: Vendor,
+  variants: Variant[],
+  jobId: string,
+): Variant | undefined {
   return variants.find((v) => jobIdFor(vendor, v.id) === jobId);
 }
 

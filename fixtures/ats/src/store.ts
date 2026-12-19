@@ -8,7 +8,11 @@ export class SubmissionStore {
   private items: Submission[] = [];
 
   record(input: Omit<Submission, 'id' | 'receivedAt'>): Submission {
-    const submission: Submission = { ...input, id: randomUUID(), receivedAt: new Date().toISOString() };
+    const submission: Submission = {
+      ...input,
+      id: randomUUID(),
+      receivedAt: new Date().toISOString(),
+    };
     this.items.push(submission);
     if (this.items.length > MAX_RECORDS) this.items.shift();
     return submission;
@@ -16,7 +20,9 @@ export class SubmissionStore {
 
   list(filter: { vendor?: Vendor; variantId?: string } = {}): Submission[] {
     return this.items.filter(
-      (s) => (!filter.vendor || s.vendor === filter.vendor) && (!filter.variantId || s.variantId === filter.variantId),
+      (s) =>
+        (!filter.vendor || s.vendor === filter.vendor) &&
+        (!filter.variantId || s.variantId === filter.variantId),
     );
   }
 

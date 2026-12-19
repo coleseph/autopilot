@@ -45,7 +45,9 @@ export function parseMultipart(body: Buffer, contentType: string): ParsedBody {
           if (filename !== '' || content.length > 0) {
             result.files[name] = {
               filename,
-              contentType: /content-type:\s*([^\r\n]+)/i.exec(headers)?.[1]?.trim() ?? 'application/octet-stream',
+              contentType:
+                /content-type:\s*([^\r\n]+)/i.exec(headers)?.[1]?.trim() ??
+                'application/octet-stream',
               size: content.length,
               sha256: createHash('sha256').update(content).digest('hex'),
             };
