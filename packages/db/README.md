@@ -29,3 +29,14 @@ Drizzle schema, migrations, RLS and database roles (T-101).
 - No third-party I/O inside either callback: the ESLint rule `autopilot/no-io-in-db-tx` catches it lexically, and I/O helpers call `assertNotInDbTx()` at runtime. Transactions don't nest.
 - Lint also forbids importing `pg`, `postgres` or `drizzle-orm/node-postgres` outside this package, and any literal `app.user_id` / `app.system_scope` outside `src/tx.ts`.
 - `findRlsDrift(client)` returns any table with `user_id` that lacks forced RLS or an isolation policy, and any app/worker policy not tied to the user or a scope. `src/tx.int.test.ts` runs it on the migrated schema and against deliberately broken tables.
+
+## Title catalog seed (T-201)
+
+`src/seed/titles` builds and loads the global title catalog: families, the IC/manager seniority vocabulary, a curated modern-title overlay (D-14) and, optionally, O\*NET 31.1 titles (CC BY 4.0).
+
+```
+DATABASE_URL=... pnpm --filter @autopilot/db seed:titles                      # overlay + vocabularies
+DATABASE_URL=... pnpm --filter @autopilot/db seed:titles -- --onet-dir ./onet --download   # plus O*NET
+```
+
+Idempotent (upsert on `title_catalog_title_source_key`). Titles are folded with `normalizeTitle` (shared with search in `apps/api/src/catalog`). Run as the worker or migrator role.
