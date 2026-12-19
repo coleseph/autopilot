@@ -19,6 +19,12 @@ rules:
           - pattern: |-
               import '$MOD'
           - pattern: |-
+              export * from '$MOD'
+          - pattern: |-
+              export * as $X from '$MOD'
+          - pattern: |-
+              export {...} from '$MOD'
+          - pattern: |-
               require('$MOD')
           - pattern: |-
               await import('$MOD')

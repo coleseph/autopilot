@@ -12,3 +12,11 @@ import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
 import { z } from 'zod';
 // ok: autopilot.model-sdk-outside-gateway
 import { complete } from '@autopilot/llm-gateway';
+// ruleid: autopilot.model-sdk-outside-gateway
+export * from '@anthropic-ai/sdk';
+// ruleid: autopilot.model-sdk-outside-gateway
+export { Anthropic } from '@anthropic-ai/sdk';
+// ruleid: autopilot.model-sdk-outside-gateway
+export * as openai from 'openai';
+// ok: autopilot.model-sdk-outside-gateway
+export * from './local';
