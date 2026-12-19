@@ -42,6 +42,8 @@ describe('extension manifest (T-408 §3)', () => {
     expect(prod.host_permissions).toEqual([
       ...GH,
       'https://jobs.ashbyhq.com/*',
+      'https://jobs.lever.co/*',
+      'https://jobs.eu.lever.co/*',
       'https://api.autopilot.example/*',
     ]);
   });
@@ -52,6 +54,7 @@ describe('extension manifest (T-408 §3)', () => {
     expect(dev.host_permissions).toContain('http://127.0.0.1/*');
     expect(dev.content_scripts[0]?.matches).toContain('http://127.0.0.1/greenhouse/*');
     expect(dev.content_scripts[1]?.matches).toContain('http://127.0.0.1/ashby/*');
+    expect(dev.content_scripts[2]?.matches).toContain('http://127.0.0.1/lever/*');
   });
 
   it('has no externally_connectable, web_accessible_resources or custom CSP', () => {
@@ -74,6 +77,12 @@ describe('extension manifest (T-408 §3)', () => {
       {
         matches: ['https://jobs.ashbyhq.com/*'],
         js: ['content/ashby.js'],
+        run_at: 'document_idle',
+        all_frames: false,
+      },
+      {
+        matches: ['https://jobs.lever.co/*', 'https://jobs.eu.lever.co/*'],
+        js: ['content/lever.js'],
         run_at: 'document_idle',
         all_frames: false,
       },

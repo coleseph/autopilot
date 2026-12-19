@@ -58,19 +58,24 @@ describe('background wiring (T-408 part 1)', () => {
       fetch,
       crypto: testCrypto,
     });
-    expect(await bg.handle({ type: 'panel.state' }, panelSender())).toEqual({ paired: false });
+    expect(await bg.handle({ type: 'panel.state' }, panelSender())).toEqual({
+      paired: false,
+      prefs: { autoFillOnOpen: false },
+    });
     expect(await bg.handle({ type: 'pair.start' }, panelSender())).toEqual({ ok: true });
-    expect(await bg.handle({ type: 'panel.state' }, panelSender())).toEqual({ paired: true });
+    expect(await bg.handle({ type: 'panel.state' }, panelSender())).toMatchObject({ paired: true });
     expect(await bg.handle({ type: 'pair.disconnect' }, panelSender())).toEqual({ paired: false });
     expect(session.data.has(TOKENS_KEY)).toBe(false);
   });
 
-  it('content messages are accepted but fill is not available until part 3', async () => {
+  it('a plan request while unpaired answers not_paired and calls nothing', async () => {
     const { chrome } = fakeChrome();
-    const bg = startBackground(chrome, config, { fetch: vi.fn(), crypto: testCrypto });
+    const fetch = vi.fn();
+    const bg = startBackground(chrome, config, { fetch, crypto: testCrypto });
     expect(await bg.handle({ type: 'plan.request' }, contentSender())).toEqual({
-      error: 'not_available',
+      error: 'not_paired',
     });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('authed calls send the bearer; a 401 refreshes once and retries', async () => {
@@ -125,7 +130,7 @@ describe('background wiring (T-408 part 1)', () => {
     const respond = vi.fn();
     expect(listeners[0]?.({ type: 'panel.state' }, panelSender(), respond)).toBe(true);
     await vi.waitFor(() => {
-      expect(respond).toHaveBeenCalledWith({ paired: false });
+      expect(respond).toHaveBeenCalledWith({ paired: false, prefs: { autoFillOnOpen: false } });
     });
     expect(EXT_ID).toHaveLength(32);
   });

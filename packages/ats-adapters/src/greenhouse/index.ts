@@ -22,7 +22,7 @@ export const greenhouseSpec = {
   isConfirmation: isGreenhouseConfirmation,
 };
 
-export const greenhouse: AtsAdapter = createAdapter(greenhouseSpec);
+export const greenhouse: AtsAdapter = /* @__PURE__ */ createAdapter(greenhouseSpec);
 
 export { detectGreenhouse, GREENHOUSE_HOSTS } from './detect.js';
 export { fetchGreenhouseSchema, greenhouseApiToSchema, GreenhouseJobSchema } from './api.js';
