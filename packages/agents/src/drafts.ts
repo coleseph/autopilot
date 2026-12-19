@@ -3,19 +3,18 @@ import { z } from 'zod';
 import { CHANNELS } from './types.js';
 
 export const DraftSpec = z
-  .object({
+  .strictObject({
     kind: z.enum(['email', 'post', 'site_publish']),
     channel: z.enum(CHANNELS),
     recipientName: z.string().min(1).max(200).nullable(),
-    recipientEmail: z.string().email().max(320).nullable(),
+    recipientEmail: z.email().max(320).nullable(),
     subject: z.string().min(1).max(300).nullable(),
     body: z.string().min(1).max(20_000),
     /** Provenance: every draft cites the user facts it uses (T-401 validator runs before this). */
-    factIds: z.array(z.string().uuid()).min(1).max(100),
+    factIds: z.array(z.uuid()).min(1).max(100),
   })
-  .strict()
   .refine((d) => d.kind !== 'email' || d.recipientEmail !== null, {
-    message: 'an email draft needs a recipient',
+    error: 'an email draft needs a recipient',
   });
 export type DraftSpec = z.infer<typeof DraftSpec>;
 

@@ -14,7 +14,7 @@ import {
 } from './types.js';
 
 /** The only approval input: one action. An array or extra key is rejected (no bulk approve). */
-export const ApproveRequest = z.object({ actionId: z.string().uuid() }).strict();
+export const ApproveRequest = z.strictObject({ actionId: z.uuid() });
 export type ApproveRequest = z.infer<typeof ApproveRequest>;
 
 export interface ApprovalFacts {

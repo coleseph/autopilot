@@ -2,7 +2,8 @@
 -- code path. New actions start pending_approval with no approval fields, belong to a running run of
 -- the same user (runs start only from a user session, so email-derived content cannot create one
 -- on its own), keep their identity fields, and move only along the lifecycle in
--- packages/agents/src/transitions.ts. Expand-only: adds a check and a trigger.
+-- packages/agents/src/transitions.ts. Only the API role (autopilot_app) may approve.
+-- Expand-only: adds checks and a trigger.
 ALTER TABLE "agent_runs" ADD CONSTRAINT "agent_runs_status_ck"
   CHECK ("status" in ('running', 'completed', 'killed', 'budget_exhausted', 'failed'));
 --> statement-breakpoint
@@ -47,6 +48,10 @@ BEGIN
   END IF;
 
   IF OLD."status" = 'pending_approval' AND NEW."status" = 'approved' THEN
+    -- Only the API request role approves: worker code (the runner, a workflow step) never can.
+    IF current_user <> 'autopilot_app' THEN
+      RAISE EXCEPTION 'agent_actions: only the user, through the API, can approve an action' USING ERRCODE = 'insufficient_privilege';
+    END IF;
     RETURN NEW;
   ELSIF OLD."status" = 'pending_approval' AND NEW."status" IN ('rejected', 'expired')
         AND NEW."approved_at" IS NULL AND NEW."approved_session_id" IS NULL THEN

@@ -4,7 +4,12 @@
  * approval per session) and S2 (an action cannot exist without a user-started running run).
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import {
+  createDataAccess,
+  markActionApproved,
+  markActionExecuted,
+  type DataAccess,
+} from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { KillSwitch } from './kill-switch.js';
@@ -86,6 +91,25 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     ).rejects.toThrow(/pending_approval/);
   });
 
+  it('worker code cannot approve, even acting for the same user; it can still execute', async () => {
+    const out = await run([draftStep('w1@acme.test')]);
+    const [id] = out.actionIds;
+    const approveAsWorker = db.withSystemTx(
+      { scope: 'workflow_step', userId: user, reason: 'policy', traceId: 't' },
+      (tx) => markActionApproved(tx, id ?? '', { sessionId: 'forged', now }),
+    );
+    const err = await approveAsWorker.catch(
+      (e: unknown) => e as { cause?: { code?: string; message?: string } },
+    );
+    expect(err).toMatchObject({ cause: { code: '42501' } });
+    expect(await approveAction(deps(), user, fresh, { actionId: id })).toEqual({ ok: true });
+    const executed = await db.withSystemTx(
+      { scope: 'workflow_step', userId: user, reason: 'policy', traceId: 't' },
+      (tx) => markActionExecuted(tx, id ?? '', now),
+    );
+    expect(executed).toBe(true);
+  });
+
   it('an action needs a running run of the same user (email content cannot start one)', async () => {
     const out = await run([draftStep('b@acme.test')]);
     for (const [owner, runId] of [
@@ -141,8 +165,8 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     });
 
     const { rows } = await tdb.pool.query<{ action: string; n: number }>(
-      "SELECT action, count(*)::int AS n FROM audit_events WHERE user_id = $1 AND action LIKE 'agent.%' GROUP BY action ORDER BY action",
-      [user],
+      "SELECT action, count(*)::int AS n FROM audit_events WHERE user_id = $1 AND target_id = ANY($2) AND action LIKE 'agent.%' GROUP BY action ORDER BY action",
+      [user, [c, d]],
     );
     expect(rows).toEqual([
       { action: 'agent.action.approve', n: 2 },
