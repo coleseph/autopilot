@@ -186,11 +186,13 @@ export const applicationSnapshots = pgTable(
     encAnswers: ciphertext('enc_answers').notNull(), // S3 EN
     answersDigest: text('answers_digest').notNull(), // S1
     submittedAt: timestamp('submitted_at', TZ), // S1
+    /** 1 + the application's undone submits when this was taken (migration 0041). */
+    attempt: integer('attempt').notNull().default(1), // S1
     ...timestamps(),
   },
   (t) => [
     index('application_snapshots_user_idx').on(t.userId),
-    uniqueIndex('application_snapshots_application_key').on(t.applicationId),
+    uniqueIndex('application_snapshots_application_attempt_key').on(t.applicationId, t.attempt),
   ],
 );
 

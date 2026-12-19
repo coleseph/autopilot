@@ -11,13 +11,22 @@
  *   (derived from the user's key) of the answers with every sensitive value left out.
  * - A row cannot move into `submitted` without its snapshot (deferred trigger, migration 0026);
  *   `applyTransition` also checks first so the caller gets a typed error.
+ * - An undone observed submit (T-408) voids nothing, because snapshots are append-only. The next
+ *   submit is a new attempt (1 + the application's `undo_observed_submit` events) with its own
+ *   snapshot; the undone one stays as history, and every reader and guard uses the current attempt
+ *   (migration 0041).
  */
 import { selfIdQuestion } from '@autopilot/core';
 import type { UserKey } from '@autopilot/crypto';
 import { uuidv7 } from '@autopilot/crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import { decryptField, encryptField } from './codecs/encrypted.js';
-import { applicationSnapshots, applications, artifacts } from './schema/applying.js';
+import {
+  applicationEvents,
+  applicationSnapshots,
+  applications,
+  artifacts,
+} from './schema/applying.js';
 import { files } from './schema/storage.js';
 import type { Tx } from './tx.js';
 
@@ -111,6 +120,20 @@ export interface SnapshotInput {
   readonly key: UserKey;
 }
 
+/** The attempt a snapshot taken now belongs to: 1 + the number of undone observed submits. */
+export async function currentAttempt(tx: Tx, applicationId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: count() })
+    .from(applicationEvents)
+    .where(
+      and(
+        eq(applicationEvents.applicationId, applicationId),
+        eq(applicationEvents.event, 'undo_observed_submit'),
+      ),
+    );
+  return 1 + (row?.n ?? 0);
+}
+
 export const snapshotRef = (userId: string, rowId: string) =>
   ({ userId, table: 'application_snapshots', column: 'enc_answers', rowId }) as const;
 
@@ -146,12 +169,14 @@ export interface SnapshotMeta {
   readonly formSchemaId: string | null;
   readonly answersDigest: string;
   readonly submittedAt: Date | null;
+  readonly attempt: number;
   readonly created: boolean;
 }
 
 /**
- * Writes the application's one snapshot. A second call returns the first (the unique index and the
- * immutability trigger mean it can never change), so a retried submit step is safe.
+ * Writes the snapshot of the application's current attempt. A second call in the same attempt
+ * returns the first (the unique index and the immutability trigger mean it can never change), so a
+ * retried submit step is safe. After an undo, the next call records a new attempt.
  */
 export async function createSnapshot(tx: Tx, input: SnapshotInput): Promise<SnapshotMeta> {
   await assertOwnApplication(tx, input.userId, input.applicationId);
@@ -165,6 +190,7 @@ export async function createSnapshot(tx: Tx, input: SnapshotInput): Promise<Snap
       .where(and(inArray(artifacts.id, refs), eq(artifacts.applicationId, input.applicationId)));
     if (own.length !== new Set(refs).size) throw new InvalidSnapshotReferenceError();
   }
+  const attempt = await currentAttempt(tx, input.applicationId);
   const id = uuidv7();
   const enc = encryptField(input.key, snapshotRef(input.userId, id), input.answers);
   const inserted = await tx
@@ -179,6 +205,7 @@ export async function createSnapshot(tx: Tx, input: SnapshotInput): Promise<Snap
       encAnswers: enc,
       answersDigest: answersDigest(input.key, input.answers),
       submittedAt: input.submittedAt,
+      attempt,
     })
     .onConflictDoNothing()
     .returning({ id: applicationSnapshots.id });
@@ -195,6 +222,7 @@ const metaCols = {
   formSchemaId: applicationSnapshots.formSchemaId,
   answersDigest: applicationSnapshots.answersDigest,
   submittedAt: applicationSnapshots.submittedAt,
+  attempt: applicationSnapshots.attempt,
 };
 
 export async function readSnapshotMeta(
@@ -205,12 +233,15 @@ export async function readSnapshotMeta(
     .select(metaCols)
     .from(applicationSnapshots)
     .where(eq(applicationSnapshots.applicationId, applicationId))
+    .orderBy(desc(applicationSnapshots.attempt))
     .limit(1);
   return row ?? null;
 }
 
+/** The latest snapshot, which is what was sent unless the submit was undone since. */
 export async function hasSnapshot(tx: Tx, applicationId: string): Promise<boolean> {
-  return (await readSnapshotMeta(tx, applicationId)) !== null;
+  const meta = await readSnapshotMeta(tx, applicationId);
+  return meta !== null && meta.attempt === (await currentAttempt(tx, applicationId));
 }
 
 export interface ArtifactView {
@@ -250,6 +281,7 @@ export async function readSnapshotAnswers(
     .select({ id: applicationSnapshots.id, enc: applicationSnapshots.encAnswers })
     .from(applicationSnapshots)
     .where(eq(applicationSnapshots.applicationId, applicationId))
+    .orderBy(desc(applicationSnapshots.attempt))
     .limit(1);
   if (row === undefined) return null;
   return decryptField<SnapshotAnswer[]>(key, snapshotRef(userId, row.id), row.enc);

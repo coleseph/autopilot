@@ -268,7 +268,8 @@ table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("form_schema_id", "S0"),
     ("enc_answers", "S3", "EN", "exact answers submitted, including self-ID; JSON encrypted with the DEK"),
     ("answers_digest", "S1", "", "SHA-256 of the canonical plaintext; proves immutability"),
-    ("submitted_at", "S1")),
+    ("submitted_at", "S1"),
+    ("attempt", "S1", "", "1 + undone observed submits; the undone attempt stays as history (T-510 CO-12)")),
     note="Immutable: no UPDATE (trigger).")
 table("form_schemas", "Applying", "global", "T-405", "versioned", G(
     ("ats", "S0"), ("signature", "S0"), ("schema", "S0", "U", "labels and options only; never user values"),

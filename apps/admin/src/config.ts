@@ -2,6 +2,18 @@ import { z } from 'zod';
 
 const AAGUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Splits a comma list of https URLs (the FIDO metadata servers). */
+export function parseList(raw: string): readonly string[] {
+  const list = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+  for (const u of list)
+    if (!/^https:\/\/[^\s/]+(\/\S*)?$/u.test(u))
+      throw new Error(`FIDO_MDS_SERVERS has a bad entry: ${u}`);
+  return list;
+}
+
 /** Splits a comma list of AAGUIDs; an empty list means no key can be enrolled (fail closed). */
 export function parseAaguids(raw: string | undefined): readonly string[] {
   const list = (raw ?? '')
@@ -30,6 +42,8 @@ export const ConfigSchema = z.object({
   SESSION_SECRET: z.string().min(43),
   /** Comma list of reviewed FIDO2 security-key AAGUIDs. Empty: nobody can enrol. */
   HARDWARE_KEY_AAGUIDS: z.string().default(''),
+  /** Comma list of FIDO MDS3 servers whose signed BLOB is the source of key metadata. */
+  FIDO_MDS_SERVERS: z.string().default('https://mds3.fidoalliance.org/'),
   DATABASE_URL: z.string().min(1),
 });
 export type Config = z.infer<typeof ConfigSchema>;
@@ -44,5 +58,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error('ADMIN_ORIGIN must be https outside dev and test');
   }
   parseAaguids(config.HARDWARE_KEY_AAGUIDS);
+  if (parseList(config.FIDO_MDS_SERVERS).length === 0) throw new Error('FIDO_MDS_SERVERS is empty');
   return config;
 }

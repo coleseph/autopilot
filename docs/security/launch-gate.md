@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 10 |
+| G12 | Review carry-overs closed | blocking | 8 |
 
 ## Open items
 
@@ -83,13 +83,11 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G12 Review carry-overs closed
 
-- CO-2: T-508: billing sync idempotency key covers only the pending window.
 - CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
-- CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.
 - CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.
 - CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled: a PgauditSource over the RDS log group, a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark.

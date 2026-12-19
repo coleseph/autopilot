@@ -16,6 +16,7 @@ export {
   type ApprovalCounts,
   type PendingActionInsert,
 } from './agents.js';
+export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
 export type { PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
@@ -142,3 +143,4 @@ export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
 export * from './practice.js';
+export * from './outreach-inputs.js';

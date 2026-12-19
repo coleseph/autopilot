@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAdminApp, enrolmentCodeHash } from './app.js';
 import type { SsoIdentity, StaffSso } from './sso.js';
 import { createWebAuthn } from './webauthn.js';
+import { attestationWithChain } from './webauthn.fixture.js';
 
 const AAGUID = '11111111-2222-4333-8444-555555555555';
 const ORIGIN = 'https://admin.corp.test';
@@ -50,6 +51,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
         verified: true,
         registrationInfo: {
           fmt: nextFmt,
+          attestationObject: attestationWithChain(),
           aaguid: nextAaguid,
           userVerified: true,
           credential: {
