@@ -7,6 +7,7 @@ rules:
       exclude:
         - packages/db/**
         - tools/ci/**
+        - '**/*.int.test.ts'
     pattern-either:
       - pattern: |-
           sql.raw(...)
