@@ -60,7 +60,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
       return { taskArn: `arn:task/${req.attemptId}` };
     },
     status: () => Promise.resolve('stopped'),
-    release: (arn) => {
+    release: ({ taskArn: arn }) => {
       released.push(arn);
       return Promise.resolve();
     },

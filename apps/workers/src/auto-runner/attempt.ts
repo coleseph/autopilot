@@ -43,8 +43,8 @@ export interface RunnerLauncher {
     readonly token: string;
   }): Promise<{ readonly taskArn: string }>;
   status(taskArn: string): Promise<'running' | 'stopped'>;
-  /** Stops the task if it still runs and drops its egress allowance. Idempotent. */
-  release(taskArn: string): Promise<void>;
+  /** Stops the task if it still runs and removes its hand-off. Idempotent. */
+  release(ref: { readonly attemptId: string; readonly taskArn: string }): Promise<void>;
 }
 
 export interface AutoRunnerDeps {
@@ -364,7 +364,9 @@ export async function runAutoAttempt(
         if (delay !== undefined) await ctl.sleep(delay);
       }
       await ctl.step(`release_${String(n)}`, () =>
-        deps.launcher.release(launched.taskArn).catch(() => undefined),
+        deps.launcher
+          .release({ attemptId: launched.attemptId, taskArn: launched.taskArn })
+          .catch(() => undefined),
       );
       if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
       f = polled;
