@@ -1,0 +1,139 @@
+import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
+import type { IConstruct } from 'constructs';
+
+interface Ack {
+  /** Construct path below the stack, e.g. `Edge/Sg`. A trailing `*` matches one path segment by prefix. */
+  readonly path: string;
+  /** Rule id, or granular finding ids built from the stack (logical ids, account, region). */
+  readonly ids: (ctx: Ctx) => string[];
+  readonly reason: string;
+  readonly only?: 'dev' | 'prod';
+}
+
+interface Ctx {
+  readonly account: string;
+  readonly region: string;
+  /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
+  readonly arnOf: (path: string) => string;
+}
+
+const IAM5 = 'AwsSolutions::AwsSolutions-IAM5';
+const IAM4 = 'AwsSolutions::AwsSolutions-IAM4';
+const res = (r: string): string => `${IAM5}[Resource::${r}]`;
+
+const RESOURCE_SCOPED =
+  'Actions are listed explicitly (no action wildcards; test/policy.test.ts enforces this). The wildcard is ' +
+  'only in the resource: objects in one bucket, streams in one log group, repositories under autopilot/, ' +
+  'CDK bootstrap roles of this account and region, or an API that has no resource-level permissions.';
+
+/**
+ * Every cdk-nag finding we accept, with its reason. Anything not listed fails
+ * synth. Findings are acknowledged one by one (granular ids), never whole rules
+ * on IAM, so a new wildcard fails until someone writes down why it is needed.
+ */
+export const ACKNOWLEDGEMENTS: readonly Ack[] = [
+  {
+    path: 'Edge/Sg',
+    ids: () => ['AwsSolutions::AwsSolutions-EC23'],
+    reason: 'Public load balancer: TCP 443 from the internet is its purpose; WAF is attached.',
+  },
+  {
+    path: 'Compute/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
+      res(`${c.arnOf('Compute/ApiLogs')}:*`),
+      res(`${c.arnOf('Compute/WorkersLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/ApiTaskRole',
+    ids: (c) => [
+      res('*'), // transcribe:StartTranscriptionJob / GetTranscriptionJob
+      res(`${c.arnOf('Storage/Documents')}/*`),
+      res(`${c.arnOf('Storage/PracticeAudio')}/*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/WorkersTaskRole',
+    ids: (c) => [res(`${c.arnOf('Storage/Documents')}/*`), res(`${c.arnOf('Storage/Traces')}/*`)],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'GithubDeployRole',
+    ids: (c) => [
+      res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Database/Postgres/MonitoringRole',
+    ids: () => [
+      `${IAM4}[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole]`,
+    ],
+    reason:
+      'AmazonRDSEnhancedMonitoringRole is the AWS-maintained, minimal policy for RDS enhanced monitoring.',
+  },
+  {
+    path: 'Database/Postgres',
+    ids: () => ['AwsSolutions::AwsSolutions-RDS11'],
+    reason:
+      'Default port kept: the instance is in isolated subnets and reachable only from app security groups.',
+  },
+  {
+    path: 'Database/Postgres',
+    ids: () => ['AwsSolutions::AwsSolutions-RDS3'],
+    reason: 'Dev runs single-AZ to save cost; prod is Multi-AZ.',
+    only: 'dev',
+  },
+  {
+    path: 'LogRetention*',
+    ids: () => [
+      `${IAM4}[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]`,
+      res('*'),
+    ],
+    reason: 'CDK log-retention helper: sets retention on log groups that RDS creates at runtime.',
+  },
+  {
+    path: 'Secrets/*',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'Vendor-issued API keys and OAuth clients rotate at the vendor (docs/runbooks/infra.md); the DB secret rotates every 30 days.',
+  },
+];
+
+function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
+  const rel = node.node.path.slice(stack.node.path.length + 1);
+  return pattern.endsWith('*')
+    ? rel.startsWith(pattern.slice(0, -1)) && !rel.slice(pattern.length - 1).includes('/')
+    : rel === pattern;
+}
+
+export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
+  const ctx: Ctx = {
+    // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
+    account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,
+    region: Token.isUnresolved(stack.region) ? '<AWS::Region>' : stack.region,
+    arnOf: (path) => {
+      const node = stack.node.findChild(path.split('/')[0] ?? '');
+      const target = path
+        .split('/')
+        .slice(1)
+        .reduce<IConstruct>((n, part) => n.node.findChild(part), node);
+      const cfn = target.node.defaultChild;
+      if (!(cfn instanceof CfnElement)) throw new Error(`No CloudFormation resource at ${path}`);
+      return `<${stack.getLogicalId(cfn)}.Arn>`;
+    },
+  };
+  for (const ack of ACKNOWLEDGEMENTS) {
+    if (ack.only !== undefined && ack.only !== envName) continue;
+    const targets = stack.node.findAll().filter((n) => n !== stack && matches(stack, n, ack.path));
+    if (targets.length === 0) continue;
+    const ids = ack.ids(ctx);
+    for (const node of targets) {
+      for (const id of ids) Validations.of(node).acknowledge({ id, reason: ack.reason });
+    }
+  }
+}

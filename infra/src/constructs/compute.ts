@@ -1,0 +1,273 @@
+import { RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as ecs from 'aws-cdk-lib/aws-ecs';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import type * as s3 from 'aws-cdk-lib/aws-s3';
+import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { Construct } from 'constructs';
+import type { EnvConfig } from '../config.js';
+
+export interface ComputeProps {
+  readonly config: EnvConfig;
+  readonly vpc: ec2.IVpc;
+  readonly keys: {
+    readonly data: kms.IKey;
+    readonly objects: kms.IKey;
+    readonly secrets: kms.IKey;
+    readonly telemetry: kms.IKey;
+  };
+  readonly buckets: {
+    readonly documents: s3.IBucket;
+    readonly traces: s3.IBucket;
+    readonly practiceAudio: s3.IBucket;
+  };
+  readonly appSecrets: Record<string, secretsmanager.ISecret>;
+  /** Buckets that hold logs; app roles get an explicit deny on tampering. */
+  readonly logBuckets: s3.IBucket[];
+  readonly dbInstanceResourceId: string;
+}
+
+export type ServiceName = 'api' | 'workers';
+
+/**
+ * ECS Fargate cluster plus one task role and one security group per service.
+ * Services and task definitions arrive with their images (T-104, T-409); the
+ * roles are fixed here so their permissions are reviewed in one place.
+ * Policies list exact actions only: no `*` actions on data services.
+ */
+export class Compute extends Construct {
+  public readonly cluster: ecs.Cluster;
+  public readonly executionRole: iam.Role;
+  public readonly taskRoles: Record<ServiceName, iam.Role>;
+  public readonly securityGroups: Record<ServiceName, ec2.SecurityGroup>;
+  public readonly logGroups: Record<ServiceName, logs.LogGroup>;
+
+  constructor(scope: Construct, id: string, props: ComputeProps) {
+    super(scope, id);
+    const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
+    this.cluster = this.createCluster(props, removalPolicy);
+
+    const mkLogs = (name: string): logs.LogGroup =>
+      new logs.LogGroup(this, `${name}Logs`, {
+        retention: logs.RetentionDays.THREE_MONTHS,
+        encryptionKey: props.keys.telemetry,
+        removalPolicy,
+      });
+    this.logGroups = { api: mkLogs('Api'), workers: mkLogs('Workers') };
+
+    const { account, region } = Stack.of(this);
+    const ecsTasks = new iam.ServicePrincipal('ecs-tasks.amazonaws.com', {
+      conditions: {
+        ArnLike: { 'aws:SourceArn': `arn:aws:ecs:${region}:${account}:*` },
+        StringEquals: { 'aws:SourceAccount': account },
+      },
+    });
+    this.executionRole = this.createExecutionRole(ecsTasks, props);
+    this.taskRoles = this.createTaskRoles(ecsTasks, props);
+    this.securityGroups = this.createSecurityGroups(props.vpc);
+  }
+
+  private createCluster(props: ComputeProps, removalPolicy: RemovalPolicy): ecs.Cluster {
+    const execLogGroup = new logs.LogGroup(this, 'ExecLogs', {
+      retention: logs.RetentionDays.THREE_MONTHS,
+      encryptionKey: props.keys.telemetry,
+      removalPolicy,
+    });
+    return new ecs.Cluster(this, 'Cluster', {
+      vpc: props.vpc,
+      containerInsightsV2: ecs.ContainerInsights.ENHANCED,
+      executeCommandConfiguration: {
+        kmsKey: props.keys.telemetry,
+        logging: ecs.ExecuteCommandLogging.OVERRIDE,
+        logConfiguration: { cloudWatchLogGroup: execLogGroup, cloudWatchEncryptionEnabled: true },
+      },
+    });
+  }
+
+  /** Execution role: pull images, write logs, inject secrets at task start. */
+  private createExecutionRole(assumedBy: iam.IPrincipal, props: ComputeProps): iam.Role {
+    const { account, region } = Stack.of(this);
+    const role = new iam.Role(this, 'ExecutionRole', {
+      assumedBy,
+      description: 'ECS task execution: image pull, logs, secret injection',
+    });
+    role.addToPolicy(
+      new iam.PolicyStatement({ actions: ['ecr:GetAuthorizationToken'], resources: ['*'] }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:BatchGetImage',
+        ],
+        resources: [`arn:aws:ecr:${region}:${account}:repository/autopilot/*`],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: Object.values(this.logGroups).map((g) => `${g.logGroupArn}:*`),
+      }),
+    );
+    this.grantSecretRead(role, Object.values(props.appSecrets), props.keys.secrets);
+    return role;
+  }
+
+  private createTaskRoles(
+    assumedBy: iam.IPrincipal,
+    props: ComputeProps,
+  ): Record<ServiceName, iam.Role> {
+    const { keys, buckets } = props;
+    const { account, region } = Stack.of(this);
+    const objectRw = ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:DeleteObject'];
+    const dbConnect = new iam.PolicyStatement({
+      sid: 'RdsIamAuth',
+      actions: ['rds-db:connect'],
+      resources: [
+        `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/autopilot_app`,
+      ],
+    });
+
+    const api = this.mkTaskRole(
+      'Api',
+      assumedBy,
+      'API task: documents, practice audio, envelope keys',
+    );
+    api.addToPolicy(dbConnect);
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        actions: objectRw,
+        resources: [buckets.documents.arnForObjects('*'), buckets.practiceAudio.arnForObjects('*')],
+      }),
+    );
+    api.addToPolicy(this.s3KeyUse(keys.objects, [buckets.documents, buckets.practiceAudio]));
+    // Per-user envelope keys (T-104): direct use of the data key, only with a
+    // user_id encryption context. T-104 must pass { user_id } on every call.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EnvelopeKeysPerUser',
+        actions: ['kms:Encrypt', 'kms:Decrypt', 'kms:GenerateDataKey'],
+        resources: [keys.data.keyArn],
+        conditions: { Null: { 'kms:EncryptionContext:user_id': 'false' } },
+      }),
+    );
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'Transcribe',
+        actions: ['transcribe:StartTranscriptionJob', 'transcribe:GetTranscriptionJob'],
+        // Transcribe job actions do not support resource-level permissions.
+        resources: ['*'],
+      }),
+    );
+
+    // Workers get the objects key only, and only through S3 for their buckets.
+    const workers = this.mkTaskRole(
+      'Workers',
+      assumedBy,
+      'Workers: browser runs, traces, documents read',
+    );
+    workers.addToPolicy(dbConnect);
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        actions: objectRw,
+        resources: [buckets.traces.arnForObjects('*')],
+      }),
+    );
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject'],
+        resources: [buckets.documents.arnForObjects('*')],
+      }),
+    );
+    workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+
+    for (const role of [api, workers]) role.addToPolicy(this.denyLogTampering(props));
+    return { api, workers };
+  }
+
+  /**
+   * KMS for S3 SSE only (T-005 S2): the key can be used only by S3 on this
+   * role's behalf, and only for objects in the listed buckets.
+   */
+  private s3KeyUse(key: kms.IKey, bucketsUsed: s3.IBucket[]): iam.PolicyStatement {
+    return new iam.PolicyStatement({
+      actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+      resources: [key.keyArn],
+      conditions: {
+        StringEquals: { 'kms:ViaService': `s3.${Stack.of(this).region}.amazonaws.com` },
+        // With S3 Bucket Keys the context is the bucket ARN.
+        StringLike: { 'kms:EncryptionContext:aws:s3:arn': bucketsUsed.map((b) => b.bucketArn) },
+      },
+    });
+  }
+
+  /** App roles can never delete or reconfigure logs (T-005 S4, TM-OBS-02). */
+  private denyLogTampering(props: ComputeProps): iam.PolicyStatement {
+    const { account, region } = Stack.of(this);
+    const logBuckets = props.logBuckets;
+    return new iam.PolicyStatement({
+      sid: 'DenyLogTampering',
+      effect: iam.Effect.DENY,
+      actions: [
+        's3:DeleteObject*',
+        's3:PutBucket*',
+        's3:PutLifecycleConfiguration',
+        's3:PutObjectRetention',
+        's3:PutObjectLegalHold',
+        's3:BypassGovernanceRetention',
+        'logs:Delete*',
+        'logs:PutRetentionPolicy',
+        'cloudtrail:StopLogging',
+        'cloudtrail:DeleteTrail',
+        'cloudtrail:UpdateTrail',
+        'cloudtrail:PutEventSelectors',
+      ],
+      resources: [
+        ...logBuckets.flatMap((b) => [b.bucketArn, b.arnForObjects('*')]),
+        `arn:aws:logs:${region}:${account}:log-group:*`,
+        `arn:aws:cloudtrail:${region}:${account}:trail/*`,
+      ],
+    });
+  }
+
+  private createSecurityGroups(vpc: ec2.IVpc): Record<ServiceName, ec2.SecurityGroup> {
+    const mkSg = (name: string, description: string): ec2.SecurityGroup =>
+      new ec2.SecurityGroup(this, `${name}Sg`, { vpc, description, allowAllOutbound: false });
+    const api = mkSg('Api', 'API tasks: ingress from the load balancer only');
+    const workers = mkSg('Workers', 'Workers: no ingress');
+    // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages).
+    // TODO(T-409): per-service egress allowlists and crawler egress through a
+    // proxy / AWS Network Firewall (T-005 S3); security groups cannot filter by domain.
+    for (const sg of [api, workers])
+      sg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS egress');
+    return { api, workers };
+  }
+
+  private mkTaskRole(name: string, assumedBy: iam.IPrincipal, description: string): iam.Role {
+    return new iam.Role(this, `${name}TaskRole`, { assumedBy, description });
+  }
+
+  private grantSecretRead(role: iam.Role, secrets: secretsmanager.ISecret[], key: kms.IKey): void {
+    if (secrets.length === 0) return;
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
+        resources: secrets.map((s) => s.secretArn),
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['kms:Decrypt'],
+        resources: [key.keyArn],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `secretsmanager.${Stack.of(this).region}.amazonaws.com`,
+          },
+        },
+      }),
+    );
+  }
+}
