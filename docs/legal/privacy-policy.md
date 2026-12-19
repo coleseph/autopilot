@@ -40,7 +40,7 @@ We do not sell your personal data. We do not use it for advertising. Some featur
   - Stripe: payments;
   - Sentry: error reports with personal data removed;
   - our email and notification provider.
-    They process data only on our instructions, under contracts.
+    They process data only on our instructions, under contracts. The current list, with what each can see and where, is in [Subprocessors](subprocessors.md).
 - **Legal and safety.** We share data when the law requires it, or to protect users and the service.
 - **Business transfers.** In a merger or sale we will give notice first. For Google user data, we will ask for your consent first.
 

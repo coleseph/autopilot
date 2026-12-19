@@ -1,0 +1,116 @@
+family: solutions
+title: Solutions and Sales Engineering
+research_notes:
+  Solutions engineering interviews mix technical demos, discovery and customer communication
+  (public sales engineering interview guides).
+questions:
+  - id: solutions-iq-01
+    text: Walk me through a technical demo you would give for our product.
+    kind: role
+    competencies:
+      - communication
+      - customer_focus
+    stages:
+      - onsite
+  - id: solutions-iq-02
+    text: How do you uncover a customer's technical requirements?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-03
+    text: Tell me about a proof of concept that went wrong.
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-04
+    text: How do you explain a complex integration to a non-technical buyer?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-05
+    text: How do you work with account executives?
+    kind: behavioral
+    competencies:
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-06
+    text: Tell me about a time you said a customer requirement could not be met.
+    kind: behavioral
+    competencies:
+      - conflict
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-07
+    text: How do you prepare for a technical evaluation?
+    kind: role
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-08
+    text: How do you feed customer needs back to the product team?
+    kind: role
+    competencies:
+      - influence
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-iq-09
+    text: Explain an API integration you built or supported.
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: solutions-iq-10
+    text: How do you keep your technical skills current?
+    kind: motivation
+    competencies:
+      - learning
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: solutions-ask-01
+    text: How do solutions engineers and account executives split work?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-ask-02
+    text: What does a typical evaluation look like?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-ask-03
+    text: How much custom work goes into deals?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-ask-04
+    text: How are customer requests fed back to product?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: solutions-ask-05
+    text: What is the ratio of engineers to account executives?
+    stages:
+      - recruiter_screen
+      - hiring_manager

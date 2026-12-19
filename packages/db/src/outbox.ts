@@ -25,13 +25,16 @@ export interface OutboxMessage<T extends OutboxTopic = OutboxTopic> {
 export const OUTBOX_LEASE_SECONDS = 300;
 export const OUTBOX_MAX_ATTEMPTS = 8;
 
-/** Insert one message. Payload is validated (ids and enums only); a repeated key is a no-op. */
+/**
+ * Insert one message. Payload is validated (ids and enums only); a repeated key is a no-op.
+ * Returns whether a new row was written.
+ */
 export async function enqueueOutbox<T extends OutboxTopic>(
   tx: Tx,
   message: { userId: string; topic: T; payload: OutboxPayload<T>; idempotencyKey: string },
-): Promise<void> {
+): Promise<boolean> {
   const payload: unknown = OUTBOX_PAYLOADS[message.topic].parse(message.payload);
-  await tx
+  const rows = await tx
     .insert(outbox)
     .values({
       userId: message.userId,
@@ -40,7 +43,9 @@ export async function enqueueOutbox<T extends OutboxTopic>(
       idempotencyKey: message.idempotencyKey,
       status: 'pending',
     })
-    .onConflictDoNothing({ target: outbox.idempotencyKey });
+    .onConflictDoNothing({ target: outbox.idempotencyKey })
+    .returning({ id: outbox.id });
+  return rows.length > 0;
 }
 
 /**

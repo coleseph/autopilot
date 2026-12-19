@@ -7,6 +7,7 @@ export * from './jobs/index.js';
 export * from './text/index.js';
 export * from './answers/index.js';
 export * from './cover/index.js';
+export * from './coach/index.js';
 export * from './experience/index.js';
 export * from './provenance/index.js';
 export * from './onboarding/index.js';

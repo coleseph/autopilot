@@ -1,0 +1,122 @@
+family: eng-mgmt
+title: Engineering Management
+research_notes:
+  Engineering manager interviews focus on people leadership, delivery, hiring and technical
+  judgement (public engineering manager interview guides).
+questions:
+  - id: eng-mgmt-iq-01
+    text: How do you run one-on-ones?
+    kind: role
+    competencies:
+      - leadership
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-02
+    text: Tell me about a time you helped an underperforming engineer.
+    kind: behavioral
+    competencies:
+      - leadership
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-03
+    text: How do you balance feature work, technical debt and reliability?
+    kind: role
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-04
+    text: Tell me about a hire you are proud of and one you would make differently.
+    kind: behavioral
+    competencies:
+      - leadership
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-05
+    text: How do you handle a project that is falling behind?
+    kind: role
+    competencies:
+      - ownership
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-06
+    text: Tell me about a time you disagreed with your own manager.
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-07
+    text: How do you help engineers grow toward promotion?
+    kind: role
+    competencies:
+      - leadership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-08
+    text: Describe how you set goals for your team.
+    kind: role
+    competencies:
+      - leadership
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-09
+    text: Tell me about a time you had to deliver difficult news to your team.
+    kind: behavioral
+    competencies:
+      - communication
+      - leadership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-iq-10
+    text: How technical are you day to day, and how do you stay current?
+    kind: motivation
+    competencies:
+      - technical_depth
+      - learning
+    stages:
+      - recruiter_screen
+      - hiring_manager
+      - onsite
+asks:
+  - id: eng-mgmt-ask-01
+    text: How big is the team, and how is it structured?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: eng-mgmt-ask-02
+    text: What is the biggest challenge facing the team?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-ask-03
+    text: How are managers supported and evaluated here?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: eng-mgmt-ask-04
+    text: How much hiring is planned this year?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: eng-mgmt-ask-05
+    text: What would you want from me in the first quarter?
+    stages:
+      - hiring_manager
+      - onsite

@@ -194,6 +194,7 @@ export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+  prepareAnswers: () => Promise.resolve('queued'),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,

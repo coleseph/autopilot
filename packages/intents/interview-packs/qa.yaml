@@ -1,0 +1,117 @@
+family: qa
+title: Quality and Test Engineering
+research_notes:
+  QA interviews focus on test strategy, automation, risk-based testing and working with
+  developers (public QA interview guides).
+questions:
+  - id: qa-iq-01
+    text: How would you test a checkout page?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - technical
+      - onsite
+  - id: qa-iq-02
+    text: How do you decide what to automate and what to test manually?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: qa-iq-03
+    text: Tell me about a serious bug you caught before release.
+    kind: behavioral
+    competencies:
+      - ownership
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: qa-iq-04
+    text: How do you deal with flaky tests?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: qa-iq-05
+    text: Tell me about a time you disagreed with a developer about a bug's severity.
+    kind: behavioral
+    competencies:
+      - conflict
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: qa-iq-06
+    text: How do you write a good bug report?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - technical
+  - id: qa-iq-07
+    text: How would you build a test strategy for a new product?
+    kind: role
+    competencies:
+      - technical_depth
+      - ambiguity
+    stages:
+      - technical
+      - onsite
+  - id: qa-iq-08
+    text: How do you test APIs?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: qa-iq-09
+    text: Tell me about a time a bug escaped to production. What did you change?
+    kind: behavioral
+    competencies:
+      - failure
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: qa-iq-10
+    text: How do you measure test coverage that matters?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+asks:
+  - id: qa-ask-01
+    text: How do QA and developers share responsibility for quality?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: qa-ask-02
+    text: What does the release process look like?
+    stages:
+      - technical
+      - onsite
+  - id: qa-ask-03
+    text: Which test tools are in use today?
+    stages:
+      - technical
+      - onsite
+  - id: qa-ask-04
+    text: Where do most production bugs come from?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: qa-ask-05
+    text: How is test automation maintained?
+    stages:
+      - technical
+      - onsite

@@ -9,8 +9,8 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G1 | ASVS L1 + L2 verified | blocking | 2 |
 | G2 | Provider assurance reports filed | blocking | 6 |
 | G3 | External penetration test | blocking | 1 |
-| G4 | Legal review by counsel | blocking | 1 |
-| G5 | Subprocessor list published | blocking | 1 |
+| G4 | Legal review by counsel | blocking | 3 |
+| G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
@@ -42,11 +42,9 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G4 Legal review by counsel
 
-- docs/legal/review.json missing
-
-### G5 Subprocessor list published
-
-- docs/legal/subprocessors.md missing
+- privacy-policy: not reviewed by counsel
+- terms-of-service: not reviewed by counsel
+- state-privacy-notices: not reviewed by counsel
 
 ### G6 Incident response runbook and tabletop
 

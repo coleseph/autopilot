@@ -1,0 +1,119 @@
+family: ml
+title: Machine Learning and AI
+research_notes:
+  ML interviews cover modelling choices, evaluation, deployment and data issues (public
+  ML engineering interview guides).
+questions:
+  - id: ml-iq-01
+    text: How would you build a model to rank items for a user?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-02
+    text: How do you evaluate a model before and after it ships?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-03
+    text: Tell me about a model that performed worse in production than offline. What happened?
+    kind: behavioral
+    competencies:
+      - failure
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: ml-iq-04
+    text: How do you detect and handle data drift?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-05
+    text: When would you not use machine learning for a problem?
+    kind: role
+    competencies:
+      - technical_depth
+      - prioritization
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: ml-iq-06
+    text: How do you trade off model quality against latency and cost?
+    kind: role
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-07
+    text: Describe how you would evaluate a system built on a large language model.
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-08
+    text: Tell me about a time you explained model limitations to stakeholders.
+    kind: behavioral
+    competencies:
+      - communication
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: ml-iq-09
+    text: How do you check a model for unfair outcomes across groups?
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - technical
+      - onsite
+  - id: ml-iq-10
+    text: Walk me through the most interesting model you have shipped.
+    kind: behavioral
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: ml-ask-01
+    text: How do models go from experiment to production here?
+    stages:
+      - technical
+      - onsite
+  - id: ml-ask-02
+    text: How is model quality monitored after launch?
+    stages:
+      - technical
+      - onsite
+  - id: ml-ask-03
+    text: What compute and data does the team have access to?
+    stages:
+      - technical
+      - onsite
+  - id: ml-ask-04
+    text: Which ML problem matters most to the business right now?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: ml-ask-05
+    text: How do research and engineering work together?
+    stages:
+      - hiring_manager
+      - onsite

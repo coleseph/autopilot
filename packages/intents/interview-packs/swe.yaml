@@ -1,0 +1,121 @@
+family: swe
+title: Software Engineering
+research_notes:
+  Software engineering loops commonly mix coding, system design and behavioural rounds (public
+  interview guides from large tech employers).
+questions:
+  - id: swe-iq-01
+    text: How would you design a URL shortener that handles millions of requests a day?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: swe-iq-02
+    text: Walk me through how you would debug a service whose latency suddenly doubled.
+    kind: role
+    competencies:
+      - technical_depth
+      - failure
+    stages:
+      - technical
+      - onsite
+  - id: swe-iq-03
+    text: How do you decide when code is ready to ship?
+    kind: role
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: swe-iq-04
+    text: Tell me about the hardest bug you have tracked down.
+    kind: behavioral
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: swe-iq-05
+    text: Tell me about a time you made a trade-off between speed and quality.
+    kind: behavioral
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: swe-iq-06
+    text: How do you approach reviewing someone else's code?
+    kind: role
+    competencies:
+      - collaboration
+      - communication
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: swe-iq-07
+    text: Describe a system you built and how you would change it today.
+    kind: role
+    competencies:
+      - technical_depth
+      - learning
+    stages:
+      - technical
+      - onsite
+  - id: swe-iq-08
+    text: How do you keep a large codebase maintainable as the team grows?
+    kind: role
+    competencies:
+      - technical_depth
+      - leadership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: swe-iq-09
+    text: Tell me about a time you reduced technical debt. How did you justify it?
+    kind: behavioral
+    competencies:
+      - influence
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: swe-iq-10
+    text: How do you test code that depends on external services?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+asks:
+  - id: swe-ask-01
+    text: What does the code review and release process look like?
+    stages:
+      - technical
+      - onsite
+  - id: swe-ask-02
+    text: How is on-call organised, and how often are engineers paged?
+    stages:
+      - technical
+      - onsite
+  - id: swe-ask-03
+    text: How much of the roadmap do engineers shape?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: swe-ask-04
+    text: What does the tech stack look like, and what would you change about it?
+    stages:
+      - technical
+      - onsite
+  - id: swe-ask-05
+    text: How do engineers grow here?
+    stages:
+      - hiring_manager
+      - onsite

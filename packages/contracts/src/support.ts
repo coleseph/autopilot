@@ -58,6 +58,7 @@ export const STAFF_AUDIT_ACTIONS = [
   'staff.session.revoke_all',
   'breakglass.request',
   'breakglass.approve',
+  'breakglass.issue',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 

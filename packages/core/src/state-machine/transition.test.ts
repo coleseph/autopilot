@@ -224,4 +224,20 @@ describe('side effects', () => {
       transition(app('submitting'), inputFor('submit_succeeded')).effects.map((f) => f.topic),
     ).toEqual(['workflow.ghost_timer', 'notify.status_change']);
   });
+
+  it('entering awaiting_review or manual_prep from drafted prepares answers (T-408)', () => {
+    const topics = (s: ApplicationState, lane: ApplicationRef['lane'], e: ApplicationEvent) =>
+      transition(app(s, lane), inputFor(e)).effects.map((f) => f.topic);
+    expect(topics('drafted', 'one_tap', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'manual', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'auto', 'route_to_lane')).not.toContain('workflow.prepare_answers');
+    // A resume after needs-you keeps the answers the user just gave.
+    const resumed = transition(app('needs_you'), {
+      event: 'resolve_needs_you',
+      actor,
+      resumeTo: 'awaiting_review',
+    });
+    expect(resumed.to).toBe('awaiting_review');
+    expect(resumed.effects.map((f) => f.topic)).not.toContain('workflow.prepare_answers');
+  });
 });
