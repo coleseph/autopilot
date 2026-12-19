@@ -302,6 +302,7 @@ describe('needs-you queue on Today (T-410)', () => {
   const ITEM = '0190f000-0000-7000-8000-00000000000b';
   const APP = '0190f000-0000-7000-8000-00000000000c';
   const FACT = '0190f000-0000-7000-8000-00000000000d';
+  const SELF_ID_ITEM = '0190f000-0000-7000-8000-00000000000e';
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
@@ -331,9 +332,20 @@ describe('needs-you queue on Today (T-410)', () => {
           },
           job: { title: 'Backend Engineer', company: 'Example Payments' },
           canSave: true,
+          sensitive: false,
           createdAt: '2026-12-19T00:00:00.000Z',
         };
-        res.end(JSON.stringify({ items: open ? [item] : [] }));
+        const selfId = {
+          ...item,
+          id: SELF_ID_ITEM,
+          reason: 'option_unmapped',
+          questionText: 'Gender',
+          intentKey: 'eeo_gender',
+          suggestion: null,
+          canSave: false,
+          sensitive: true,
+        };
+        res.end(JSON.stringify({ items: open ? [item, selfId] : [] }));
       } else if (url === `/v1/needs-you/${ITEM}/resolve` && req.method === 'POST') {
         let raw = '';
         req.on('data', (c: Buffer) => (raw += c.toString()));
@@ -379,13 +391,21 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
-    await page.getByRole('heading', { name: 'Backend Engineer at Example Payments' }).waitFor();
+    await page
+      .getByRole('heading', { name: 'Backend Engineer at Example Payments' })
+      .first()
+      .waitFor();
     expect(await page.getByText('Our draft did not pass the check').count()).toBe(1);
     await page.getByText('Suggested answer, from your experience').click();
     expect(await page.getByText('Gave two weeks notice at Example Payments').isVisible()).toBe(
       true,
     );
     expect(await page.getByLabel('Your answer').inputValue()).toBe('Two weeks.');
+    // A self-ID question has no text box: it points to the encrypted self-ID screen.
+    expect(await page.getByRole('link', { name: 'self-ID screen' }).getAttribute('href')).toBe(
+      '/answers',
+    );
+    expect(await page.getByRole('textbox').count()).toBe(1);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

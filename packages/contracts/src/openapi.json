@@ -2148,6 +2148,7 @@
                             ]
                           },
                           "canSave": { "type": "boolean" },
+                          "sensitive": { "type": "boolean" },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -2165,6 +2166,7 @@
                           "suggestion",
                           "job",
                           "canSave",
+                          "sensitive",
                           "createdAt"
                         ],
                         "additionalProperties": false

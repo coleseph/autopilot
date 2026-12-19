@@ -41,6 +41,12 @@ function conflict(err: NeedsYouConflictError): AppError {
       return new AppError('invalid_request', 'This action does not fit this item', [
         { path: 'action', code: 'wrong_kind' },
       ]);
+    case 'sensitive_answer':
+      return new AppError(
+        'invalid_request',
+        'Answer this on the self-ID screen; it is stored encrypted there',
+        [{ path: 'action', code: 'sensitive_answer' }],
+      );
     case 'cannot_save':
       return new AppError('invalid_request', 'This answer cannot be saved for reuse', [
         { path: 'save', code: 'cannot_save' },

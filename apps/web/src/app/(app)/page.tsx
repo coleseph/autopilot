@@ -2,6 +2,7 @@ import type { NeedsYouItem } from '@autopilot/contracts';
 import { Badge, Button, Card, EmptyState, ErrorState, VisuallyHidden } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { NAV_SECTIONS } from '../../lib/nav.js';
 import { loadNeedsYou } from '../../lib/needs-you-api.js';
 import {
@@ -118,6 +119,26 @@ function FieldItem({ item }: { item: NeedsYouItem }) {
   );
 }
 
+/** Self-ID (S3) questions are never typed here: they are set, encrypted, on the self-ID screen. */
+function SensitiveItem({ item }: { item: NeedsYouItem }) {
+  return (
+    <form action={resolveNeedsYouAction}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <p>
+        <strong>{item.questionText ?? 'A voluntary self-identification question'}</strong>
+      </p>
+      <p>
+        This is a voluntary self-identification question. Set your answer, or choose not to say, on
+        the <Link href="/answers">self-ID screen</Link>, where it is stored encrypted. Then come
+        back and mark this done.
+      </p>
+      <Button type="submit" name="action" value="done">
+        I have set it
+      </Button>
+    </form>
+  );
+}
+
 function Item({ item }: { item: NeedsYouItem }) {
   const headingId = `item-${item.id}`;
   return (
@@ -125,7 +146,9 @@ function Item({ item }: { item: NeedsYouItem }) {
       <Card aria-labelledby={headingId} role="group">
         <h3 id={headingId}>{itemHeading(item)}</h3>
         <Badge tone="attention">Needs you</Badge> <span>{reasonText(item.reason)}</span>
-        {item.kind === 'field' ? (
+        {item.sensitive ? (
+          <SensitiveItem item={item} />
+        ) : item.kind === 'field' ? (
           <FieldItem item={item} />
         ) : (
           <form action={resolveNeedsYouAction}>

@@ -208,18 +208,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
     expect(open.rowCount).toBe(1);
   });
 
-  it('rejects an answer without text, text on a non-answer, and saving an S3 answer', async () => {
+  it('rejects an answer without text, text on a non-answer, and any typed S3 answer', async () => {
     const appId = await pausedApp();
     const id = await raise(appId, { fieldSignature: 'q_g', intentKey: 'eeo_gender' });
     const url = `/v1/needs-you/${id}/resolve`;
     expect((await call(A, 'POST', url, { action: 'answer' })).statusCode).toBe(400);
     expect((await call(A, 'POST', url, { action: 'done', text: 'x' })).statusCode).toBe(400);
-    const s3 = await call(A, 'POST', url, { action: 'answer', text: 'x', save: true });
-    expect(s3.statusCode).toBe(400);
-    expect(s3.json<{ error: { details: { code: string }[] } }>().error.details[0]?.code).toBe(
-      'cannot_save',
+    for (const save of [true, false]) {
+      const s3 = await call(A, 'POST', url, { action: 'answer', text: 'x', save });
+      expect(s3.statusCode).toBe(400);
+      expect(s3.json<{ error: { details: { code: string }[] } }>().error.details[0]?.code).toBe(
+        'sensitive_answer',
+      );
+    }
+    const stored = await tdb.pool.query(
+      'SELECT 1 FROM application_answers WHERE application_id = $1',
+      [appId],
     );
-    const once = await call(A, 'POST', url, { action: 'answer', text: 'x', save: false });
-    expect(once.json()).toMatchObject({ resolution: 'answered_once', outcome: 'resumed' });
+    expect(stored.rowCount).toBe(0);
+    const done = await call(A, 'POST', url, { action: 'done' });
+    expect(done.json()).toMatchObject({ resolution: 'done', outcome: 'resumed' });
   });
 });

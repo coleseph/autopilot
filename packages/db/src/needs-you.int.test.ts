@@ -259,7 +259,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you queue', () => {
     expect(msg.rows[0]?.payload.resolution).toBe('resolved');
   });
 
-  it('a saved answer records a user-confirmed intent observation (AC 2); S3 cannot be saved', async () => {
+  it('a saved answer records a user-confirmed intent observation (AC 2); S3 is never typed in', async () => {
     const app = await pausedApp();
     const id = await withUserTx(db, a, (tx) => raiseFieldNeedsYou(tx, field(app)));
     const out = await resolve(id, { action: 'answer', text: 'One month', save: true });
@@ -275,8 +275,47 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you queue', () => {
       raiseFieldNeedsYou(tx, field(app, { fieldSignature: 'q_g', intentKey: 'eeo_gender' })),
     );
     await expect(resolve(s3, { action: 'answer', text: 'x', save: true })).rejects.toThrow(
-      'cannot_save',
+      'sensitive_answer',
     );
+  });
+
+  it('an S3 question refuses a typed answer and stores nothing; done closes it after self-ID', async () => {
+    const app = await pausedApp();
+    const id = await withUserTx(db, a, (tx) =>
+      raiseFieldNeedsYou(
+        tx,
+        field(app, {
+          fieldSignature: 'q_gender',
+          intentKey: 'eeo_gender',
+          reason: 'option_unmapped',
+        }),
+      ),
+    );
+    const view = (await withUserTx(db, a, (tx) => listOpenNeedsYou(tx))).find((i) => i.id === id);
+    expect(view).toMatchObject({ sensitive: true, canSave: false });
+    for (const save of [false, true])
+      await expect(resolve(id, { action: 'answer', text: 'Female', save })).rejects.toThrow(
+        'sensitive_answer',
+      );
+    const answers = await tdb.pool.query(
+      "SELECT 1 FROM application_answers WHERE application_id = $1 AND field_signature = 'q_gender'",
+      [app],
+    );
+    expect(answers.rowCount).toBe(0);
+    const out = await resolve(id, { action: 'done' });
+    expect(out).toMatchObject({ kind: 'done', outcome: 'resumed' });
+    const row = await tdb.pool.query<{ resolution: string | null }>(
+      'SELECT resolution FROM needs_you_items WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]?.resolution).toBeNull();
+  });
+
+  it('cannot raise an item on another user’s application', async () => {
+    const app = await pausedApp();
+    await expect(
+      withUserTx(db, b, (tx) => raiseFieldNeedsYou(tx, field(app, { userId: b }))),
+    ).rejects.toThrow('not stored');
   });
 
   it('withdrawing closes every open item and withdraws the application', async () => {

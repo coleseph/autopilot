@@ -29,6 +29,8 @@ export const NeedsYouItem = z.object({
   job: z.object({ title: z.string(), company: z.string().nullable() }).nullable(),
   /** The answer can also be saved to the answer bank for future applications. */
   canSave: z.boolean(),
+  /** A voluntary self-ID (S3) question: set it on the self-ID screen, then mark the item done. */
+  sensitive: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type NeedsYouItem = z.infer<typeof NeedsYouItem>;

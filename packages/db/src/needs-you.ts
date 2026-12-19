@@ -82,9 +82,10 @@ export async function raiseFieldNeedsYou(tx: Tx, item: RaiseFieldItem): Promise<
     INSERT INTO needs_you_items
       (user_id, application_id, kind, reason, question_text, context, suggested_answer,
        suggested_fact_ids, field_signature, intent_key)
-    VALUES (${item.userId}, ${item.applicationId}, 'field', ${item.reason}, ${item.questionText},
-            ${JSON.stringify(context)}::jsonb, ${suggestion}, ${factIds}::uuid[],
-            ${item.fieldSignature}, ${item.intentKey})
+    SELECT ${item.userId}, a.id, 'field', ${item.reason}, ${item.questionText},
+           ${JSON.stringify(context)}::jsonb, ${suggestion}, ${factIds}::uuid[],
+           ${item.fieldSignature}, ${item.intentKey}
+      FROM applications a WHERE a.id = ${item.applicationId} AND a.user_id = ${item.userId}
     ON CONFLICT (application_id, field_signature) WHERE resolved_at IS NULL AND kind = 'field'
     DO UPDATE SET reason = EXCLUDED.reason, question_text = EXCLUDED.question_text,
       context = EXCLUDED.context, suggested_answer = EXCLUDED.suggested_answer,
@@ -108,7 +109,8 @@ export async function raiseApplicationNeedsYou(
   if (!REASON.test(item.reason)) throw new Error('reason must be a code');
   const res = await tx.execute<{ id: string }>(sql`
     INSERT INTO needs_you_items (user_id, application_id, kind, reason, workflow_id)
-    VALUES (${item.userId}, ${item.applicationId}, 'application', ${item.reason}, ${item.workflowId})
+    SELECT ${item.userId}, a.id, 'application', ${item.reason}, ${item.workflowId}
+      FROM applications a WHERE a.id = ${item.applicationId} AND a.user_id = ${item.userId}
     ON CONFLICT (application_id) WHERE resolved_at IS NULL AND kind = 'application'
     DO UPDATE SET reason = EXCLUDED.reason, workflow_id = EXCLUDED.workflow_id
     RETURNING id`);
@@ -134,6 +136,8 @@ export interface NeedsYouView {
   readonly job: { readonly title: string; readonly company: string | null } | null;
   /** The answer may go to the answer bank: a known intent that is not S3 and not asked per company. */
   readonly canSave: boolean;
+  /** An S3 question: answered on the self-ID screen (encrypted), never typed here. */
+  readonly sensitive: boolean;
   readonly createdAt: Date;
 }
 
@@ -208,6 +212,7 @@ async function toViews(tx: Tx, rows: readonly ViewRow[]): Promise<NeedsYouView[]
       r.intent_id !== null &&
       r.sensitivity !== 'S3' &&
       r.reason !== 'per_company',
+    sensitive: r.kind === 'field' && r.sensitivity === 'S3',
     createdAt: new Date(r.created_at),
   }));
 }
@@ -244,7 +249,10 @@ export type NeedsYouAction =
 export type SettleOutcome = 'waiting' | 'resuming' | 'resumed' | 'withdrawn' | 'none';
 
 export class NeedsYouConflictError extends Error {
-  constructor(readonly code: 'not_found' | 'already_resolved' | 'wrong_kind' | 'cannot_save') {
+  constructor(
+    readonly code:
+      'not_found' | 'already_resolved' | 'wrong_kind' | 'cannot_save' | 'sensitive_answer',
+  ) {
     super(`needs-you item ${code}`);
     this.name = 'NeedsYouConflictError';
   }
@@ -295,9 +303,13 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
   const r = input.resolution;
   let kind: NeedsYouResolutionKind;
   let stored: string | null = null;
+  // An S3 answer (EEO, disability, veteran, ...) is stored only on the self-ID screen, encrypted,
+  // and filled by reference: never as text here (application_answers.value is S2).
+  const sensitive = item.kind === 'field' && (await intentFlags(tx, item.intent_key))?.s3 === true;
   if (r.action === 'answer') {
     if (item.kind !== 'field' || item.field_signature === null)
       throw new NeedsYouConflictError('wrong_kind');
+    if (sensitive) throw new NeedsYouConflictError('sensitive_answer');
     kind = r.save ? 'answered_saved' : 'answered_once';
     if (r.save) await recordObservation(tx, item);
     await saveApplicationAnswer(tx, {
@@ -315,7 +327,8 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
     });
     stored = r.text;
   } else if (r.action === 'done') {
-    if (item.kind !== 'application') throw new NeedsYouConflictError('wrong_kind');
+    // Application items, and S3 fields the user has answered on the self-ID screen.
+    if (item.kind !== 'application' && !sensitive) throw new NeedsYouConflictError('wrong_kind');
     kind = 'done';
   } else {
     kind = 'withdrawn';
