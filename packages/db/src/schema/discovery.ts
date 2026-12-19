@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -9,6 +10,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -109,10 +111,27 @@ export const jobs = pgTable(
     ghostScore: doublePrecision('ghost_score'), // S0
     dedupeFingerprint: text('dedupe_fingerprint'), // S0
     formSchemaId: uuid('form_schema_id'), // S0
+    normalizedTitle: text('normalized_title'), // S0 U
+    titleMatchScore: real('title_match_score'), // S0
+    senioritySource: text('seniority_source'), // S0
+    compPeriod: text('comp_period'), // S0
+    compSource: text('comp_source'), // S0
+    descriptionHash: text('description_hash'), // S0
+    enrichStatus: text('enrich_status').default('pending').notNull(), // S0
+    enrichAttempts: integer('enrich_attempts').default(0).notNull(), // S0
+    enrichedHash: text('enriched_hash'), // S0
+    enrichedAt: timestamp('enriched_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
+    index('jobs_enrich_pending_idx')
+      .on(t.enrichStatus, t.lastSeenAt)
+      .where(sql`enrich_status = 'pending'`),
+    check('jobs_enrich_status_ck', sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`),
+    check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
+    check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
+    check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_dedupe_idx').on(t.dedupeFingerprint),
     index('jobs_open_posted_idx')
@@ -121,6 +140,71 @@ export const jobs = pgTable(
     index('jobs_title_idx').on(t.titleId),
     check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
   ],
+);
+
+/** geo_places (global, T-306). Retention: versioned; GeoNames cities15000 (CC BY 4.0). */
+export const geoPlaces = pgTable(
+  'geo_places',
+  {
+    id: pk(),
+    name: text('name').notNull(), // S0
+    asciiName: text('ascii_name').notNull(), // S0
+    region: text('region'), // S0
+    country: text('country').notNull(), // S0
+    lat: doublePrecision('lat').notNull(), // S0
+    lon: doublePrecision('lon').notNull(), // S0
+    population: integer('population'), // S0
+    altNames: text('alt_names').array(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    index('geo_places_ascii_region_idx').on(t.asciiName, t.region),
+    index('geo_places_ascii_country_idx').on(t.asciiName, t.country),
+    uniqueIndex('geo_places_identity_key').on(t.asciiName, t.region, t.country, t.lat, t.lon),
+  ],
+);
+
+/** job_locations (global, T-306). Retention: with the job. */
+export const jobLocations = pgTable(
+  'job_locations',
+  {
+    id: pk(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }), // S0
+    raw: text('raw'), // S0 U
+    city: text('city'), // S0
+    region: text('region'), // S0
+    country: text('country'), // S0
+    geoPlaceId: uuid('geo_place_id').references(() => geoPlaces.id), // S0
+    lat: doublePrecision('lat'), // S0
+    lon: doublePrecision('lon'), // S0
+    kind: text('kind').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    index('job_locations_job_idx').on(t.jobId),
+    index('job_locations_country_region_idx').on(t.country, t.region),
+    index('job_locations_geo_place_idx').on(t.geoPlaceId),
+    check('job_locations_kind_ck', sql`${t.kind} in ('onsite', 'hybrid', 'remote')`),
+  ],
+);
+
+/** job_enrichments (global, T-306): shared cache keyed by content hash. Retention: 90 days unreferenced. */
+export const jobEnrichments = pgTable(
+  'job_enrichments',
+  {
+    id: pk(),
+    contentHash: text('content_hash').notNull(), // S0
+    enrichmentVersion: integer('enrichment_version').notNull(), // S0
+    requirements: jsonb('requirements').notNull(), // S0 U
+    knockouts: jsonb('knockouts').notNull(), // S0 U
+    modelSeniority: text('model_seniority'), // S0
+    promptVersions: jsonb('prompt_versions').notNull(), // S0
+    costUsdMicros: bigint('cost_usd_micros', { mode: 'number' }).default(0).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('job_enrichments_key').on(t.contentHash, t.enrichmentVersion)],
 );
 
 /** job_raw (global, T-301). Retention: 90 days. */
@@ -150,9 +234,18 @@ export const jobRequirements = pgTable(
     importance: doublePrecision('importance'), // S0
     route: text('route').notNull(), // S0
     promptVersion: text('prompt_version'), // S0
+    required: boolean('required').default(true).notNull(), // S0
+    years: integer('years'), // S0
+    contentHash: text('content_hash'), // S0
     ...timestamps(),
   },
-  (t) => [index('job_requirements_job_idx').on(t.jobId)],
+  (t) => [
+    index('job_requirements_job_idx').on(t.jobId),
+    check(
+      'job_requirements_kind_ck',
+      sql`${t.kind} in ('skill', 'experience', 'education', 'certification', 'language', 'authorization', 'other')`,
+    ),
+  ],
 );
 
 /** job_knockouts (global, T-306). Retention: with the job. */
@@ -164,13 +257,17 @@ export const jobKnockouts = pgTable(
     kind: text('kind').notNull(), // S0
     text: text('text'), // S0 U
     confidence: doublePrecision('confidence'), // S0
+    quoteStart: integer('quote_start'), // S0
+    quoteEnd: integer('quote_end'), // S0
+    detail: text('detail'), // S0 U
+    contentHash: text('content_hash'), // S0
     ...timestamps(),
   },
   (t) => [
     index('job_knockouts_job_idx').on(t.jobId),
     check(
       'job_knockouts_kind_ck',
-      sql`${t.kind} in ('citizenship', 'clearance', 'licence', 'on_site', 'other')`,
+      sql`${t.kind} in ('citizenship', 'clearance', 'licence', 'on_site', 'no_sponsorship', 'other')`,
     ),
   ],
 );
