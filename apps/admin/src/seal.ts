@@ -4,6 +4,9 @@
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
+/** The full 16-byte GCM tag is required; a shorter one is never accepted. */
+const TAG_BYTES = 16;
+
 export function sealKey(secret: string, purpose: string): Buffer {
   return Buffer.from(
     hkdfSync(
@@ -18,7 +21,7 @@ export function sealKey(secret: string, purpose: string): Buffer {
 
 export function seal(key: Buffer, value: unknown): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_BYTES });
   const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
 }
@@ -28,11 +31,14 @@ export function unseal(key: Buffer, token: string): unknown {
   try {
     const raw = Buffer.from(token, 'base64url');
     if (raw.length < 29) return null;
-    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    const text = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString(
-      'utf8',
-    );
+    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), {
+      authTagLength: TAG_BYTES,
+    });
+    decipher.setAuthTag(raw.subarray(12, 12 + TAG_BYTES));
+    const text = Buffer.concat([
+      decipher.update(raw.subarray(12 + TAG_BYTES)),
+      decipher.final(),
+    ]).toString('utf8');
     return JSON.parse(text) as unknown;
   } catch {
     return null;
