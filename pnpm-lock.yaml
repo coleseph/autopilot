@@ -546,6 +546,21 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/speech:
+    dependencies:
+      '@aws-sdk/client-organizations':
+        specifier: ^3.1194.0
+        version: 3.1194.0
+      '@aws-sdk/client-s3':
+        specifier: ^3.1194.0
+        version: 3.1194.0
+      '@aws-sdk/client-transcribe':
+        specifier: ^3.1194.0
+        version: 3.1194.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/ui:
     dependencies:
       '@radix-ui/react-slot':
@@ -597,8 +612,16 @@ packages:
     resolution: {integrity: sha512-csUtgTqmhhwRhj6KYEoYHDO0C9HrKwSA0/r4DAZG8moq2uLowyVxK5mzCMyZvH3LJhPEaSP4i6sDRRpHd1p1zg==}
     engines: {node: '>=20.0.0'}
 
+  '@aws-sdk/client-organizations@3.1194.0':
+    resolution: {integrity: sha512-jSYyYTNQaLcVElNScsbGuFKZ0st6vGymLV3Ras/UHGhp9HPQ2KomEzUAeKqNuW4rWkgmJDaqQzkbN2TorCKr5w==}
+    engines: {node: '>=20.0.0'}
+
   '@aws-sdk/client-s3@3.1194.0':
     resolution: {integrity: sha512-scABXLy7luUoFY8c7hDxul38lhfheavePbECFINiLfPQENA22aThyR8dAE5KL6P+p6XrlsO1Tu4uWRCuWsgY/Q==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-transcribe@3.1194.0':
+    resolution: {integrity: sha512-iR5ZVI3Pc+XhnYSP9VpCzlJt/NnLOnY4I/AX27MINQ83utByWCGATY52BKwkMVoJKsxiAmygrkE+qIYHDaf0pw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.982.2':
@@ -3427,6 +3450,17 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-organizations@3.1194.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.3
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-s3@3.1194.0':
     dependencies:
       '@aws-sdk/checksums': 3.1003.0
@@ -3434,6 +3468,17 @@ snapshots:
       '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/middleware-sdk-s3': 3.972.98
       '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.3
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-transcribe@3.1194.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.43.3
       '@smithy/fetch-http-handler': 5.8.1
