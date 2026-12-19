@@ -1,3 +1,4 @@
+import { contentDispositionAttachment } from './content-disposition';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -42,7 +43,7 @@ export function createS3Store({ client, downloadClient, buckets }: S3StoreOption
       const cmd = new GetObjectCommand({
         Bucket: buckets[bucket],
         Key: key,
-        ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        ResponseContentDisposition: contentDispositionAttachment(filename),
         ResponseContentType: 'application/octet-stream',
       });
       return getSignedUrl(downloadClient, cmd, { expiresIn: guardTtl(ttlSeconds) });
