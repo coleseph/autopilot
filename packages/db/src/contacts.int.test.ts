@@ -14,6 +14,7 @@ import {
   contactEmailHash,
   isSuppressed,
   listContacts,
+  markContactUsed,
   maskEmail,
   normalizeEmail,
   persistCandidates,
@@ -236,5 +237,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 contacts', () => {
         persistCandidates(tx, a, [candidate(9, { source: 'user', sourceUrl: null })]),
       ),
     ).rejects.toThrow();
+  });
+
+  it('using a contact moves last_used_at and updated_at (retention clock), and the hash check is validated', async () => {
+    await withUserTx(db(), a, (tx) => persistCandidates(tx, a, [candidate(20)]));
+    const [row] = await withUserTx(db(), a, async (tx) => {
+      const rows = await listContacts(tx);
+      return rows.filter((r) => r.name === candidate(20).name);
+    });
+    expect(row).toBeDefined();
+    const id = row?.id ?? '';
+    await tdb.pool.query(
+      `UPDATE contacts SET updated_at = now() - interval '400 days' WHERE id = $1`,
+      [id],
+    );
+    await withUserTx(db(), a, (tx) => markContactUsed(tx, id));
+    const after = await tdb.pool.query<{ used: boolean; fresh: boolean }>(
+      `SELECT last_used_at IS NOT NULL AS used, updated_at > now() - interval '1 day' AS fresh
+         FROM contacts WHERE id = $1`,
+      [id],
+    );
+    expect(after.rows[0]).toEqual({ used: true, fresh: true });
+    const ck = await tdb.pool.query<{ convalidated: boolean }>(
+      `SELECT convalidated FROM pg_constraint WHERE conname = 'contacts_email_hash_ck'`,
+    );
+    expect(ck.rows[0]?.convalidated).toBe(true);
   });
 });

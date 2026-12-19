@@ -48,6 +48,21 @@ module.exports = {
       },
     },
     {
+      name: 'extension-never-submits',
+      comment:
+        'T-408 §8 (AC 1): the browser extension never reaches the shared submit step, and holds no server code (database, keys, model gateway). The built-bundle test checks what ships.',
+      severity: 'error',
+      from: { path: '(^|/)apps/extension/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: [
+          `${PKG}ats-core/src/run/submit\\.ts$`,
+          `${PKG}db/`,
+          `${PKG}crypto/`,
+          `${PKG}llm-gateway/`,
+        ],
+      },
+    },
+    {
       name: 'admin-imports-only-support-db',
       comment:
         'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',

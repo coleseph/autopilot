@@ -765,8 +765,8 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
             </select>
           </label>
           <label
-            >Minutes (15 to 120)
-            <input name="durationMinutes" type="number" min="15" max="120" value="60" required
+            >Minutes (15 to 60)
+            <input name="durationMinutes" type="number" min="15" max="60" value="60" required
           /></label>
           <button>Request access</button>
         </form>
@@ -812,7 +812,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         400,
         html`<p class="error">
-          Check the incident id, reason (at least 10 characters), environment and length (15 to 120
+          Check the incident id, reason (at least 10 characters), environment and length (15 to 60
           minutes).
         </p>`,
       );

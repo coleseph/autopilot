@@ -1,5 +1,10 @@
 export { configureEngine, launchEngine, shutdownEngine, type EngineOptions } from './engine.js';
-export { defineWorkflow, type WorkflowDefinition } from './define.js';
+export {
+  defineWorkflow,
+  restrictWorkflowRegistration,
+  WorkflowNotAllowedError,
+  type WorkflowDefinition,
+} from './define.js';
 export {
   DEFAULT_RETRY,
   effectKey,

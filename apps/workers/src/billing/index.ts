@@ -25,3 +25,5 @@ export const billingSyncHandler = (workflow: WorkflowDefinition<BillingSyncInput
     userId: p.userId,
     stripeEventId: p.stripeEventId,
   }));
+
+export { stripeDeletionHook, type StripeDeletionHookDeps } from './deletion-hook.js';
