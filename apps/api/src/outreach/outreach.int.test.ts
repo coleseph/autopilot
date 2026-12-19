@@ -1,5 +1,5 @@
 /** T-604 contacts and public opt-out on real Postgres (design sections 6, 7 and 10). */
-import { AppError } from '@autopilot/contracts';
+import type { AppError } from '@autopilot/contracts';
 import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
