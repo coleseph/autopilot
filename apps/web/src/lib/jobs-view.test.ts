@@ -1,0 +1,94 @@
+import { QUEUE_SKIP_REASONS, type QueueItem } from '@autopilot/contracts';
+import { LANE_REASON_CODES } from '@autopilot/core';
+import { describe, expect, it } from 'vitest';
+import {
+  GHOST_REASON_TEXT,
+  ageText,
+  ghostDetail,
+  ghostLevel,
+  knockoutLines,
+  laneLine,
+  parseLane,
+  parseSkipReason,
+  reasonText,
+  SKIP_LABEL,
+  splitByLane,
+} from './jobs-view.js';
+
+const item = (over: Partial<QueueItem>): QueueItem => ({
+  matchId: 'm',
+  jobId: 'j',
+  title: 'Engineer',
+  company: 'Acme',
+  fit: 80,
+  strength: { score: 70, factors: { fit: 1, materials: 1, timing: 1, warmPath: 0 } },
+  lane: 'one_tap',
+  laneReasons: [],
+  ageDays: 3,
+  ghostScore: null,
+  ghostReasons: [],
+  knockouts: [],
+  ...over,
+});
+
+describe('jobs feed view (T-312)', () => {
+  it('has a plain sentence for every lane reason code the policy can emit', () => {
+    for (const code of LANE_REASON_CODES) {
+      expect(reasonText(code), code).not.toBe('Needs a closer look.');
+      expect(reasonText(code), code).not.toMatch(/_/);
+    }
+    expect(reasonText('brand_new_code')).toBe('Needs a closer look.');
+  });
+
+  it('shows the lane and its reasons on every card (AC 2)', () => {
+    expect(laneLine(item({ lane: 'auto' }))).toMatch(/^Auto: every check passed/);
+    expect(laneLine(item({ lane: 'manual', laneReasons: ['account_required'] }))).toBe(
+      'Manual: The site needs you to create an account or sign in.',
+    );
+    for (const lane of ['auto', 'one_tap', 'manual'] as const) {
+      expect(laneLine(item({ lane, laneReasons: ['fit_unscored'] })).length).toBeGreaterThan(8);
+    }
+  });
+
+  it('groups items into the three tabs and defaults an unknown tab to One-tap', () => {
+    const g = splitByLane([item({ lane: 'auto' }), item({ lane: 'manual' }), item({})]);
+    expect([g.auto.length, g.one_tap.length, g.manual.length]).toEqual([1, 1, 1]);
+    expect(parseLane('manual')).toBe('manual');
+    expect(parseLane('../x')).toBe('one_tap');
+  });
+
+  it('badges ghost risk only when the score warrants it, and explains why in words', () => {
+    expect(ghostLevel(null)).toBe('none');
+    expect(ghostLevel(0.2)).toBe('none');
+    expect(ghostLevel(0.5)).toBe('watch');
+    expect(ghostLevel(0.8)).toBe('high');
+    expect(ghostDetail(['age_90d', 'untrusted_apply_url', 'unknown'])).toBe(
+      'posted over 90 days ago, apply link goes outside the company and its job board',
+    );
+    expect(Object.keys(GHOST_REASON_TEXT)).toContain('reposted');
+  });
+
+  it('words ages and skip reasons, and rejects a skip reason outside the closed set', () => {
+    expect(ageText(null)).toBe('Posting date unknown');
+    expect(ageText(0)).toBe('Posted today');
+    expect(ageText(1)).toBe('Posted 1 day ago');
+    expect(ageText(9)).toBe('Posted 9 days ago');
+    expect(Object.keys(SKIP_LABEL).sort()).toEqual([...QUEUE_SKIP_REASONS].sort());
+    expect(parseSkipReason('pay_too_low')).toBe('pay_too_low');
+    expect(parseSkipReason('whatever')).toBeUndefined();
+  });
+
+  it('lists what the posting requires, with its own detail when there is one', () => {
+    expect(knockoutLines(item({}))).toEqual([]);
+    expect(
+      knockoutLines(
+        item({
+          knockouts: [
+            { kind: 'clearance', detail: 'Active TS/SCI' },
+            { kind: 'no_sponsorship', detail: null },
+          ],
+        }),
+      ),
+    ).toEqual(['Requires a security clearance: Active TS/SCI', 'Does not sponsor visas']);
+  });
+});

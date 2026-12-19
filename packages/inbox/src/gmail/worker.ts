@@ -17,6 +17,7 @@ import {
   gmailDueSyncs,
   hasEmailEvent,
   insertEmailEvent,
+  insertInterviewItem,
   insertUndoEntry,
   markUndone,
   updateGmailConnection,
@@ -26,6 +27,7 @@ import {
 } from '@autopilot/db';
 import { currentTraceId, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
+import { interviewFacts } from '../scheduling/facts.js';
 import { refreshTokenRef } from './connect.js';
 import { GoogleHttpError } from './google-http.js';
 import { applyChange, CATEGORY_LABELS, NO_CHANGE, planLabelChange, undoChange } from './labels.js';
@@ -138,7 +140,13 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
       const msg = await deps.gmail.getMessage(token, id);
       if (!msg.labelIds.includes('INBOX')) continue;
       // Content exists only inside this block: classification returns enums and numbers.
-      const cls = await classifyMessage(toEmailMessage(msg), { model });
+      const email = toEmailMessage(msg);
+      const cls = await classifyMessage(email, { model });
+      // Link and reply-by date are read here, while the text is in memory; only they are stored.
+      const interview =
+        cls.category === 'interview_scheduling'
+          ? interviewFacts(email.text, cls.authenticated, now())
+          : null;
       const labelName = CATEGORY_LABELS[cls.category];
       const live = c.mode === 'active';
       let change = NO_CHANGE;
@@ -163,6 +171,13 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
           dryRun: !live,
           receivedAt: receivedMs === null ? null : new Date(receivedMs),
         });
+        if (eventId !== null && interview !== null)
+          await insertInterviewItem(tx, {
+            userId: c.userId,
+            emailEventId: eventId,
+            applicationId: null,
+            ...interview,
+          });
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {
             userId: c.userId,

@@ -1,5 +1,7 @@
 import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import type * as logs from 'aws-cdk-lib/aws-logs';
+import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { Audit } from '../constructs/audit.js';
@@ -7,6 +9,11 @@ import { BudgetAlarms } from '../constructs/budget.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
+import {
+  DECRYPT_ALARM_PER_HOUR,
+  DENIED_DECRYPT_PER_HOUR,
+  KeyUseAlarm,
+} from '../constructs/key-use-alarm.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
@@ -45,8 +52,9 @@ export class PlatformStack extends Stack {
       logKey: this.keys.telemetry,
       retainData,
     });
-    new Audit(this, 'Audit', {
+    const audit = new Audit(this, 'Audit', {
       envName: config.name,
+      retainData,
       logArchive: this.storage.logArchive,
       key: this.keys.telemetry,
       dataBuckets: [
@@ -54,6 +62,7 @@ export class PlatformStack extends Stack {
         this.storage.traces,
         this.storage.practiceAudio,
         this.storage.deletionLedger,
+        this.storage.compliance,
       ],
     });
     const secrets = new AppSecrets(this, 'Secrets', {
@@ -80,6 +89,10 @@ export class PlatformStack extends Stack {
     });
     this.database.allowFrom(this.compute.securityGroups.api, 'Postgres from API tasks');
     this.database.allowFrom(this.compute.securityGroups.workers, 'Postgres from workers');
+    this.database.allowFrom(
+      this.compute.securityGroups.privacyWorkers,
+      'Postgres from privacy workers',
+    );
     for (const sg of Object.values(this.compute.securityGroups)) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
@@ -100,12 +113,13 @@ export class PlatformStack extends Stack {
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');
 
     new BudgetAlarms(this, 'Budget', { config, key: this.keys.telemetry });
-    new Observability(this, 'Observability', {
+    const observability = new Observability(this, 'Observability', {
       config,
       key: this.keys.telemetry,
       logGroups: Object.values(this.compute.logGroups),
       loadBalancer: this.edge.loadBalancer,
     });
+    this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
@@ -117,5 +131,39 @@ export class PlatformStack extends Stack {
   /** Use the configured AZs instead of a context lookup. */
   public override get availabilityZones(): string[] {
     return this.fixedAzs;
+  }
+  /**
+   * Data-key Decrypt alarms (T-510 7a, ADR-0026; watchdog on #156): the privacy workers' unwrap
+   * volume, any Decrypt by the general workers (an incident after the split), and denied probes.
+   */
+  private keyUseAlarms(envName: string, trailLogGroup: logs.ILogGroup, topic: sns.ITopic): void {
+    const common = { envName, trailLogGroup, dataKey: this.keys.data, topic };
+    new KeyUseAlarm(this, 'PrivacyWorkersDekUnwrap', {
+      ...common,
+      name: 'PrivacyWorkersDekUnwrap',
+      role: this.compute.taskRoles.privacyWorkers,
+      threshold: DECRYPT_ALARM_PER_HOUR,
+      description:
+        'Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0026). ' +
+        'Check running exports and deletions; if unexplained, follow the data key exposure playbook.',
+    });
+    new KeyUseAlarm(this, 'WorkersDekUnwrap', {
+      ...common,
+      name: 'WorkersDekUnwrap',
+      role: this.compute.taskRoles.workers,
+      threshold: 1,
+      description:
+        'The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), ' +
+        'so any call is an incident: follow the data key exposure playbook.',
+    });
+    new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
+      ...common,
+      name: 'DataKeyDecryptDenied',
+      deniedOnly: true,
+      threshold: DENIED_DECRYPT_PER_HOUR,
+      description:
+        'Denied KMS Decrypt calls from any principal: possible probing of the data key. ' +
+        'Find the caller in CloudTrail and follow the data key exposure playbook.',
+    });
   }
 }

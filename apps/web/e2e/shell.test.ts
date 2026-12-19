@@ -291,7 +291,7 @@ describe('session through the API (T-103)', () => {
   });
 
   it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
-    const res = await fetch(`${webBase}/jobs`, {
+    const res = await fetch(`${webBase}/agents`, {
       headers: { cookie: '__Host-ap_session=good; tracker=1' },
     });
     expect(res.status).toBe(200);
@@ -299,14 +299,14 @@ describe('session through the API (T-103)', () => {
   });
 
   it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
-    const anon = await fetch(`${webBase}/jobs`, { redirect: 'manual' });
+    const anon = await fetch(`${webBase}/agents`, { redirect: 'manual' });
     expect(anon.headers.get('location')).toBe('/login');
-    const bad = await fetch(`${webBase}/jobs`, {
+    const bad = await fetch(`${webBase}/agents`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=stale' },
     });
     expect(bad.headers.get('location')).toBe('/login');
-    const pending = await fetch(`${webBase}/jobs`, {
+    const pending = await fetch(`${webBase}/agents`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=pending' },
     });
@@ -544,6 +544,13 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
+    // The prefilled draft hydrates after first paint; fill only once it has landed,
+    // or hydration overwrites (or appends to) what we typed.
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.value ===
+        'Two weeks.',
+    );
     await page.getByLabel('Your answer').fill('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
@@ -603,6 +610,24 @@ describe('applications pipeline (T-505)', () => {
     await page.goto(`${base}/applications/not-a-uuid`);
     await page.locator('h1, h2').first().waitFor();
     expect(await page.locator('main').innerText()).toContain('Page not found');
+    await page.close();
+  });
+});
+
+describe('interview queue (T-506)', () => {
+  it('shows the three buckets, links only verified senders, and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews`);
+    await page.locator('h1').waitFor();
+    for (const h of [/Ready to schedule/, /Upcoming/, /Follow-ups/])
+      expect(await page.getByRole('heading', { name: h }).count()).toBe(1);
+    const links = await page.locator('main a[target="_blank"]').count();
+    expect(links).toBe(3);
+    expect(await page.locator('main').innerText()).toContain('could not verify the sender');
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.close();
   });
 });

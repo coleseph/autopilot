@@ -44,6 +44,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/ApiLogs')}:*`),
       res(`${c.arnOf('Compute/WorkersLogs')}:*`),
+      res(`${c.arnOf('Compute/PrivacyWorkersLogs')}:*`),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -58,9 +59,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   },
   {
     path: 'Compute/WorkersTaskRole',
+    ids: (c) => [res(`${c.arnOf('Storage/Documents')}/*`), res(`${c.arnOf('Storage/Traces')}/*`)],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/PrivacyWorkersTaskRole',
     ids: (c) => [
       res(`${c.arnOf('Storage/Documents')}/*`),
-      res(`${c.arnOf('Storage/Traces')}/*`),
       res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
       res(`${c.arnOf('Storage/Documents')}/exports/*`), // T-210 export archive delete at expiry
       res(`${c.arnOf('Storage/Documents')}/exports-tmp/*`), // T-210 download copy cleanup

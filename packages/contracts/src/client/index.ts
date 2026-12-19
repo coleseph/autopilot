@@ -54,6 +54,11 @@ export function createClient(opts: ClientOptions) {
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
+    billing: {
+      get: (...a: ArgsTuple<R['billing.get']>) => callRoute(routes['billing.get'], a[0], opts),
+      stripe_webhook: (...a: ArgsTuple<R['billing.stripe_webhook']>) =>
+        callRoute(routes['billing.stripe_webhook'], a[0], opts),
+    },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),
@@ -115,6 +120,16 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['inbox.gmail_status'], a[0], opts),
       gmail_undo: (...a: ArgsTuple<R['inbox.gmail_undo']>) =>
         callRoute(routes['inbox.gmail_undo'], a[0], opts),
+    },
+    interviews: {
+      dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>
+        callRoute(routes['interviews.dismiss'], a[0], opts),
+      list: (...a: ArgsTuple<R['interviews.list']>) =>
+        callRoute(routes['interviews.list'], a[0], opts),
+      schedule: (...a: ArgsTuple<R['interviews.schedule']>) =>
+        callRoute(routes['interviews.schedule'], a[0], opts),
+      thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
+        callRoute(routes['interviews.thankYou'], a[0], opts),
     },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),

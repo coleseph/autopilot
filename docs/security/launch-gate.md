@@ -1,0 +1,96 @@
+# Launch gate (T-510)
+
+Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the register, not this file. Design: docs/design/T-510.md. A red gate keeps public sign-up invite-only; it never blocks deploys.
+
+**Decision as of 2026-12-19: NO-GO**
+
+| Gate | Condition | State | Open |
+|---|---|---|---|
+| G1 | ASVS L1 + L2 verified | blocking | 2 |
+| G2 | Provider assurance reports filed | blocking | 6 |
+| G3 | External penetration test | blocking | 1 |
+| G4 | Legal review by counsel | blocking | 1 |
+| G5 | Subprocessor list published | blocking | 1 |
+| G6 | Incident response runbook and tabletop | blocking | 1 |
+| G7 | Restore drill under RTO and RPO | blocking | 1 |
+| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
+| G9 | ATS and aggregator terms reviewed | blocking | 15 |
+| G10 | Google CASA and restricted-scope approval | blocking | 2 |
+| G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
+| G12 | Review carry-overs closed | blocking | 9 |
+
+## Open items
+
+### G1 ASVS L1 + L2 verified
+
+- 43/218 mapped requirements evidenced; 35 N/A
+- 175 requirement(s) without evidence
+- still open by owning item: T-002 2, T-003 6, T-005 4, T-006 20, T-007 1, T-008 1, T-101 3, T-102 2, T-103 71, T-104 1, T-105 13, T-106 6, T-107 4, T-108 33, T-109 12, T-110 14, T-111 4, T-112 9, T-203 2, T-204 2, T-205 1, T-301 7, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+
+### G2 Provider assurance reports filed
+
+- AWS: report not filed
+- WorkOS: report not filed
+- Anthropic: report not filed
+- Voyage: report not filed
+- Stripe: report not filed
+- Sentry: report not filed
+
+### G3 External penetration test
+
+- pen-test report not filed
+
+### G4 Legal review by counsel
+
+- docs/legal/review.json missing
+
+### G5 Subprocessor list published
+
+- docs/legal/subprocessors.md missing
+
+### G6 Incident response runbook and tabletop
+
+- tabletop not run
+
+### G7 Restore drill under RTO and RPO
+
+- no restore drill recorded
+
+### G8 Threat model and abuse cases re-reviewed
+
+- 89 threat(s) or abuse case(s) not re-reviewed
+
+### G9 ATS and aggregator terms reviewed
+
+- aggregator:adzuna: no terms review
+- aggregator:arbeitnow: no terms review
+- aggregator:hn_whos_hiring: no terms review
+- aggregator:the_muse: no terms review
+- aggregator:usajobs: no terms review
+- apply:ashby: no terms review
+- apply:greenhouse: no terms review
+- apply:lever: no terms review
+- board:ashby: no terms review
+- board:greenhouse: no terms review
+- board:lever: no terms review
+- board:recruitee: no terms review
+- board:smartrecruiters: no terms review
+- board:workable: no terms review
+- crawler:career_pages: no terms review
+
+### G10 Google CASA and restricted-scope approval
+
+- casa/status.json: letterOfValidationOn not set
+- casa/status.json: restrictedScopeApprovedOn not set
+
+### G12 Review carry-overs closed
+
+- CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.
+- CO-2: T-508: billing sync idempotency key covers only the pending window.
+- CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
+- CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
+- CO-5: T-308: 500k-job recall benchmark run on a larger box.
+- CO-6: ATS fixture selectors verified read-only against real public pages.
+- CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
+- CO-9: Enforce workflowAllowed at registration when the worker entry point is composed: registering a disallowed workflow name throws, with a test in that PR (ADR-0026).
+- CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.

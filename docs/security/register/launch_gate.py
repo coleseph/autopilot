@@ -1,0 +1,258 @@
+"""Launch security and compliance gate register (T-510, docs/design/T-510.md).
+
+The source of truth for whether Autopilot may open public sign-up. `tools/launch_gate.py` checks
+every row against the repository and renders docs/security/launch-gate.md and launch-gate.json.
+Edit this file, never the generated ones. Dates are ISO strings ("2027-01-31"). Reports, pen-test
+details and signatures live outside git (the private Storage/Compliance bucket and the project
+thread); this file holds only metadata.
+
+AS_OF is the date time-based rules are evaluated against in the generated files. Bump it whenever
+you record evidence, so the committed report is reproducible; the deploy step re-evaluates at the
+real date (`launch_gate.py --decide`).
+"""
+
+AS_OF = "2026-12-19"
+
+# Restore drill targets (G7). Chosen on the O3 decision card under cole's standing rule.
+RTO_MINUTES = 240
+RPO_MINUTES = 15
+
+# --------------------------------------------------------------------------------------------
+# G1: evidence per ASVS 5.0 L1/L2 requirement mapped in asvs_map.py. A requirement with no entry
+# here is pending. Kinds (design 3.1):
+#   {"kind": "test",     "path": "...", "name": "<it(...) title>"}
+#   {"kind": "policy",   "path": "infra/test/....test.ts", "name": "<it(...) title>"}
+#   {"kind": "ci",       "job": "<job key in .github/workflows/*.yml>"}
+#   {"kind": "doc",      "path": "...", "heading": "<markdown heading text>"}
+#   {"kind": "provider", "provider": "<PROVIDERS name>"}
+#   {"kind": "manual",   "verifier": "...", "on": "YYYY-MM-DD", "method": "...", "result": "pass"}
+#   {"kind": "exception","id": "<EXCEPTIONS id>"}
+EVIDENCE = {
+    "V11.1.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "1. Key hierarchy"},
+    ],
+    "V11.1.2": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "5. Cryptographic inventory"},
+    ],
+    "V11.2.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "passes key id, AES_256 and the encryption context on every call"},
+    ],
+    "V11.2.2": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "round-trips the header and rejects foreign bytes"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.2.3": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.3.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+    ],
+    "V11.3.2": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+    ],
+    "V11.3.3": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "detects tampering anywhere in the ciphertext"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "refuses fields of another user and other users"},
+    ],
+    "V11.4.1": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "is deterministic, key-bound and label-bound"},
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.4.3": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.4.4": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "2. Formats and algorithms"},
+    ],
+    "V11.5.1": [
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "uses a fresh IV every time"},
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V11.6.1": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "5. Cryptographic inventory"},
+    ],
+    "V14.2.4": [
+        {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
+        {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "crypto-shred makes the key and every ciphertext unreadable"},
+    ],
+    "V12.1.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.1.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "has no plain-HTTP listener and a WAF on the load balancer"},
+    ],
+    "V12.3.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every bucket blocks public access, is versioned, encrypted and TLS-only"},
+    ],
+    "V12.3.3": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+    ],
+    "V4.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)"},
+    ],
+    "V2.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects non-strict body schema"},
+    ],
+    "V2.2.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "malformed path id returns 400 before ownership runs"},
+    ],
+    "V3.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "HSTS only in prod"},
+    ],
+    "V3.4.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "only allowlisted origins; credentials for web origin only"},
+    ],
+    "V3.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.5": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V4.1.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "with 1 hop, a spoofed first X-Forwarded-For hop is ignored"},
+    ],
+    "V8.2.1": [
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects a route with no auth declaration"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+    ],
+    "V8.2.2": [
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects owner route without ownership fn"},
+    ],
+    "V13.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "TRACE returns 405"},
+    ],
+    "V13.4.5": [
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "is served outside prod and is a 404 in prod"},
+    ],
+    "V16.5.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "thrown Error returns 500 with generic message and traceId, no stack"},
+    ],
+    "V16.5.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "ownership function that throws returns 500 and never reaches the handler"},
+    ],
+    "V7.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+    ],
+    "V7.3.2": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects a session after 30 days absolute, however active"},
+    ],
+    "V7.4.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "sign-out revokes at the provider, not just the cookie"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "revoking a session ends it at the provider and clears the cookies"},
+    ],
+    "V9.1.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.3": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.4": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a plain sign-in does not pass a stepUp route: 403 step_up_required"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "magic-link re-auth plus a correct TOTP code passes; a wrong code does not"},
+    ],
+    "V13.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
+    ],
+}
+
+# --------------------------------------------------------------------------------------------
+# Exceptions (design 3.4). Signed only by cole, risk low or medium, at most 180 days.
+# {"id", "scope": "V6.2.1" | "PT-3" | "G9", "reason", "compensatingControl", "risk",
+#  "signedBy": "cole", "signedOn", "expiresOn", "trackingItem", "approvalLink"}
+EXCEPTIONS = []
+
+# --------------------------------------------------------------------------------------------
+# G2: provider assurance reports. Filed in the compliance bucket by cole; metadata only here.
+# {"report": "SOC 2 Type II", "periodEnd": "YYYY-MM-DD", "filedOn": "YYYY-MM-DD", "objectKey": "..."}
+PROVIDERS = {
+    "AWS": None,
+    "WorkOS": None,
+    "Anthropic": None,
+    "Voyage": None,
+    "Stripe": None,
+    "Sentry": None,
+}
+
+# --------------------------------------------------------------------------------------------
+# G3: external penetration test (design 5). Titles only; details stay in the compliance bucket.
+PENTEST = {"vendor": None, "reportFiledOn": None}
+# {"id": "PT-1", "severity": "critical|high|medium|low|info", "title", "status": "open|fixed|accepted",
+#  "fixPr": 123, "retestedOn": "YYYY-MM-DD"}
+FINDINGS = []
+
+# --------------------------------------------------------------------------------------------
+# G6: incident response tabletop (design 7).
+TABLETOP_ON = None
+
+# --------------------------------------------------------------------------------------------
+# G7: restore drills (design 4). ledgerSource must be "object_lock": the run re-applied
+# deletions from the out-of-database Object Lock ledger (#114), not only deletion_requests.
+# {"on", "env": "staging", "rtoMinutes", "rpoMinutes", "redeletedSecondRun": 0,
+#  "ledgerSource": "object_lock", "runner", "notes"}
+DRILLS = []
+
+# --------------------------------------------------------------------------------------------
+# G8: threat model and abuse case re-review. Every TM-* and AB-* id needs a row.
+# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?}}
+THREAT_REVIEW = {}
+
+# --------------------------------------------------------------------------------------------
+# G9: terms review for every discovery source and apply adapter in the code (design 2, ADR-0010).
+# {"board:greenhouse": {"decision": "allowed|allowed_with_conditions|not_allowed",
+#                       "reviewedOn", "reviewer", "conditions"?, "keptOffBy"?}}
+# A not_allowed source may stay in the code only while a flag keeps it off: name it in keptOffBy
+# (for example "source_adzuna", default off in packages/sources/src/aggregators/registry.ts).
+TERMS = {}
+
+# --------------------------------------------------------------------------------------------
+# G12: review follow-ups deferred to launch (watchdog review of #147). Open ones keep the gate red.
+# status: open | done | superseded (superseded needs "by": a gate id or carry-over id).
+CARRYOVERS = [
+    {"id": "CO-1", "sourcePr": 113, "status": "open", "fixPr": None,
+     "summary": "T-408: undo for an extension-observed submit, as TM-EXT-06 claims."},
+    {"id": "CO-2", "sourcePr": 139, "status": "open", "fixPr": None,
+     "summary": "T-508: billing sync idempotency key covers only the pending window."},
+    {"id": "CO-3", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md)."},
+    {"id": "CO-4", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required)."},
+    {"id": "CO-5", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "T-308: 500k-job recall benchmark run on a larger box."},
+    {"id": "CO-6", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "ATS fixture selectors verified read-only against real public pages."},
+    {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
+     "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
+    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
+                "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
+    {"id": "CO-9", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
+                "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
+    {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "When the ECS services exist, the G11 check also asserts the privacy service uses "
+                "PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets "
+                "WORKER_ROLE=general."},
+    {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
+     "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
+]

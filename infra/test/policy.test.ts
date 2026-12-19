@@ -102,7 +102,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(7);
+    expect(Object.keys(buckets)).toHaveLength(8);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -114,7 +114,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(7);
+    expect(policies).toHaveLength(8);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -122,7 +122,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(5);
+    expect(kms).toHaveLength(6);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -280,14 +280,16 @@ describe('T-005 security acceptance', () => {
     // RDS keeps automated backups for at most 35 days; the lock must outlive them.
     expect(RETENTION.deletionLedgerDays).toBeGreaterThan(35);
 
-    const workers = policyOf(prod, 'Workers').filter((st) =>
+    const privacy = policyOf(prod, 'PrivacyWorkers').filter((st) =>
       JSON.stringify((st as { Resource?: unknown }).Resource).includes('StorageDeletionLedger'),
     );
-    const ledgerActions = workers.flatMap((st) => asArray(st.Action));
+    const ledgerActions = privacy.flatMap((st) => asArray(st.Action));
     expect(ledgerActions).toEqual(['s3:PutObject']);
-    expect(policyOf(prod, 'Api').some((st) => JSON.stringify(st).includes('DeletionLedger'))).toBe(
-      false,
-    );
+    for (const role of ['Api', 'Workers'])
+      expect(
+        policyOf(prod, role).some((st) => JSON.stringify(st).includes('DeletionLedger')),
+        role,
+      ).toBe(false);
 
     const operator = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
       id.startsWith('StorageRestoreOperatorRoleDefaultPolicy'),
@@ -307,7 +309,7 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it.each(['Api', 'Workers'])(
+  it.each(['Api', 'Workers', 'PrivacyWorkers'])(
     'S4: %s task role is denied deleting or reconfiguring logs',
     (role) => {
       const deny = policyOf(prod, role).find((st) => st.Sid === 'DenyLogTampering');
@@ -323,7 +325,7 @@ describe('T-005 security acceptance', () => {
     },
   );
 
-  it.each(['Api', 'Workers'])(
+  it.each(['Api', 'Workers', 'PrivacyWorkers'])(
     'S2: %s uses the objects key only through S3, for its own buckets',
     (role) => {
       const kmsStatements = policyOf(prod, role).filter(
@@ -340,11 +342,16 @@ describe('T-005 security acceptance', () => {
     },
   );
 
-  it('S2: the data (envelope) key needs a user_id context; workers may only unwrap DEKs (ADR-0024)', () => {
+  it('G11: the general workers role holds no data key statement', () => {
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/KeysData/);
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/EnvelopeKeys/);
+  });
+
+  it('S2: the data (envelope) key needs a user_id context; privacy workers may only unwrap DEKs (ADR-0024, ADR-0026)', () => {
     const dataKeyRef = /KeysData/;
     const envelope = policyOf(prod, 'Api').find((st) => st.Sid === 'EnvelopeKeysPerUser');
     expect(envelope?.Condition).toEqual({ Null: { 'kms:EncryptionContext:user_id': 'false' } });
-    const onDataKey = policyOf(prod, 'Workers').filter((st) =>
+    const onDataKey = policyOf(prod, 'PrivacyWorkers').filter((st) =>
       JSON.stringify(st).match(dataKeyRef),
     );
     expect(onDataKey).toHaveLength(1);
@@ -356,8 +363,80 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it('T-210: workers delete documents only under the export prefixes', () => {
-    const deletes = policyOf(prod, 'Workers').filter(
+  it('T-510: no application role can reach the compliance bucket', () => {
+    for (const role of ['Api', 'Workers', 'PrivacyWorkers'])
+      expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(/StorageCompliance/);
+  });
+
+  it('T-510 7a: a CloudTrail metric filter pages on user-DEK unwraps by the privacy workers role', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('PrivacyWorkersDekUnwrap'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    for (const needle of [
+      'kms.amazonaws.com',
+      'Decrypt',
+      'sessionIssuer.arn',
+      'PrivacyWorkersTaskRole',
+      'KeysData',
+    ])
+      expect(pattern).toContain(needle);
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'PrivacyWorkersDekUnwrap',
+      Namespace: 'Autopilot/Security',
+      Period: 3600,
+      Threshold: 200,
+      AlarmActions: Match.anyValue(),
+    });
+    prod.hasResourceProperties('AWS::CloudTrail::Trail', {
+      CloudWatchLogsLogGroupArn: Match.anyValue(),
+      CloudWatchLogsRoleArn: Match.anyValue(),
+    });
+  });
+
+  it('T-510 7a: any data-key Decrypt by the general workers pages at once (watchdog on #156)', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('"WorkersDekUnwrap"'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('ComputeWorkersTaskRole');
+    expect(pattern).toContain('KeysData');
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'WorkersDekUnwrap',
+      Threshold: 1,
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('T-510 7a: denied Decrypt calls from any role page as probes', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('DataKeyDecryptDenied'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('AccessDenied');
+    // No resource term: CloudTrail can omit resources[] on IAM denials (watchdog on #161).
+    expect(pattern).not.toContain('resources[0]');
+    expect(pattern).not.toContain('sessionIssuer');
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'DataKeyDecryptDenied',
+      Period: 3600,
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('T-210: only privacy workers delete documents, and only under the export prefixes', () => {
+    expect(
+      policyOf(prod, 'Workers').some(
+        (st) =>
+          st.Effect === 'Allow' &&
+          JSON.stringify(st).includes('s3:DeleteObject"') &&
+          JSON.stringify(st).includes('Documents'),
+      ),
+    ).toBe(false);
+    const deletes = policyOf(prod, 'PrivacyWorkers').filter(
       (st) =>
         st.Effect === 'Allow' &&
         asArray(st.Action).includes('s3:DeleteObject') &&
@@ -381,6 +460,30 @@ describe('edge and cost', () => {
     }
     platform.resourceCountIs('AWS::WAFv2::WebACLAssociation', 1);
     platform.hasResourceProperties('AWS::WAFv2::WebACL', { Scope: 'REGIONAL' });
+  });
+
+  it('every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy', () => {
+    const listeners = Object.values(
+      platform.findResources('AWS::ElasticLoadBalancingV2::Listener'),
+    );
+    expect(listeners.length).toBeGreaterThan(0);
+    for (const l of listeners) {
+      expect((l as { Properties: { SslPolicy?: string } }).Properties.SslPolicy).toBe(
+        'ELBSecurityPolicy-TLS13-1-2-2021-06',
+      );
+    }
+  });
+
+  it('the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)', () => {
+    const albs = Object.values(platform.findResources('AWS::ElasticLoadBalancingV2::LoadBalancer'));
+    expect(albs).toHaveLength(1);
+    for (const attr of [
+      { Key: 'routing.http.desync_mitigation_mode', Value: 'strictest' },
+      { Key: 'routing.http.drop_invalid_header_fields.enabled', Value: 'true' },
+    ])
+      platform.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
+        LoadBalancerAttributes: Match.arrayWith([attr]),
+      });
   });
 
   it('has a monthly budget with alarms', () => {
