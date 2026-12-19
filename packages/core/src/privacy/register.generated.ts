@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'e87900b0a71683230c4abf1bdf055a58589cfbfac467da180299cafebabfb398';
+export const REGISTER_HASH = 'bdb343d8f884aea6f99e15902199fa933d24da1891383806230fbd63ebf52458';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3725,6 +3725,66 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'F',
       },
       {
+        name: 'mode',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_text',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'duration_ms',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'metrics',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'judgement',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'score_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'rubric_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stt_provider',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stt_job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'failure',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -3732,6 +3792,85 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'practice_schedule',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'box',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_score',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'system_checks',
+    owner: 'global',
+    retention: 'overwritten by each check',
+    columns: [
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ok',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_code',
+        cls: 'S0',
         flags: '',
       },
     ],
