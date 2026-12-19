@@ -115,6 +115,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../../packages/llm-gateway
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
