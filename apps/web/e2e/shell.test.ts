@@ -544,6 +544,13 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
+    // The prefilled draft hydrates after first paint; fill only once it has landed,
+    // or hydration overwrites (or appends to) what we typed.
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.value ===
+        'Two weeks.',
+    );
     await page.getByLabel('Your answer').fill('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();

@@ -72,8 +72,11 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 When the API and worker entrypoints are composed:
 
 - API: pass `exports: { keys: <UserKeyring>, store: createS3Store({...}) }` to `createPrivacyService`. Without it, the download route answers `internal`. The `clean` bucket is the documents bucket.
-- Workers: register `registerDataExport(deps)` and `registerExportDownloadCleanup(deps)` with `store: createS3ExportStore({ client, bucket: <documents bucket> })`, then add `privacyExportHandlers({...})` and `notifyHandlers(...)` (which serves `notify.export_ready`) to `drainOutboxOnce`.
-- IAM (ADR-0024): workers may only `kms:Decrypt` user DEKs and delete under `exports/` and `exports-tmp/`.
+- Workers run as two ECS services from one image (ADR-0026). Each task must set `WORKER_ROLE`; there is no default.
+  - `WORKER_ROLE=privacy` (task role `PrivacyWorkers`): register `registerDataExport(deps)`, `registerExportDownloadCleanup(deps)` and `registerAccountDeletion(deps)` with `store: createS3ExportStore({ client, bucket: <documents bucket> })`, and drain `handlersForRole('privacy', privacyExportHandlers({...}))`.
+  - `WORKER_ROLE=general` (task role `Workers`): everything else, including `notifyHandlers(...)` (which serves `notify.export_ready`), drained through `handlersForRole('general', ...)`.
+  - Both: `configureEngine({ ..., executorId: executorIdFor(role) })`, and register only workflows for which `workflowAllowed(role, name)` is true.
+- IAM (ADR-0024, ADR-0026): only `PrivacyWorkers` may `kms:Decrypt` user DEKs, delete under `exports/` and `exports-tmp/`, and put deletion-ledger entries. The general `Workers` role holds no data-key statement. `PrivacyWorkersDekUnwrap` pages on unusual unwrap volume, `WorkersDekUnwrap` on any Decrypt by the general role, and `DataKeyDecryptDenied` on denied probes.
 
 ## Deploys
 

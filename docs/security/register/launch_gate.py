@@ -79,6 +79,101 @@ EVIDENCE = {
         {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
         {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "crypto-shred makes the key and every ciphertext unreadable"},
     ],
+    "V12.1.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.1.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "has no plain-HTTP listener and a WAF on the load balancer"},
+    ],
+    "V12.3.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every bucket blocks public access, is versioned, encrypted and TLS-only"},
+    ],
+    "V12.3.3": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+    ],
+    "V4.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)"},
+    ],
+    "V2.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects non-strict body schema"},
+    ],
+    "V2.2.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "malformed path id returns 400 before ownership runs"},
+    ],
+    "V3.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "HSTS only in prod"},
+    ],
+    "V3.4.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "only allowlisted origins; credentials for web origin only"},
+    ],
+    "V3.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.5": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V4.1.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "with 1 hop, a spoofed first X-Forwarded-For hop is ignored"},
+    ],
+    "V8.2.1": [
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects a route with no auth declaration"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+    ],
+    "V8.2.2": [
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects owner route without ownership fn"},
+    ],
+    "V13.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "TRACE returns 405"},
+    ],
+    "V13.4.5": [
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "is served outside prod and is a 404 in prod"},
+    ],
+    "V16.5.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "thrown Error returns 500 with generic message and traceId, no stack"},
+    ],
+    "V16.5.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "ownership function that throws returns 500 and never reaches the handler"},
+    ],
+    "V7.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+    ],
+    "V7.3.2": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects a session after 30 days absolute, however active"},
+    ],
+    "V7.4.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "sign-out revokes at the provider, not just the cookie"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "revoking a session ends it at the provider and clears the cookies"},
+    ],
+    "V9.1.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.3": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.4": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a plain sign-in does not pass a stepUp route: 403 step_up_required"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "magic-link re-auth plus a correct TOTP code passes; a wrong code does not"},
+    ],
+    "V13.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
+    ],
 }
 
 # --------------------------------------------------------------------------------------------
@@ -151,6 +246,15 @@ CARRYOVERS = [
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
-    {"id": "CO-9", "sourcePr": 152, "status": "open", "fixPr": None,
+    {"id": "CO-9", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
+                "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
+    {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
+     "summary": "When the ECS services exist, the G11 check also asserts the privacy service uses "
+                "PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets "
+                "WORKER_ROLE=general."},
+    {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
+     "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
+    {"id": "CO-12", "sourcePr": 152, "status": "open", "fixPr": None,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
 ]

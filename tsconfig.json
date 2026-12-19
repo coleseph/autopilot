@@ -56,6 +56,9 @@
       "path": "packages/crypto"
     },
     {
+      "path": "packages/billing"
+    },
+    {
       "path": "packages/observability"
     },
     {
