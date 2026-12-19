@@ -159,5 +159,6 @@ export * from './cogs.js';
 export * from './outreach-inputs.js';
 export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
+export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';

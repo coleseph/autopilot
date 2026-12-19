@@ -1,9 +1,23 @@
-import type { ApplicationReview, ApplicationSnapshotView } from '@autopilot/contracts';
+import type {
+  ApplicationDetailView,
+  ApplicationReview,
+  ApplicationSnapshotView,
+  ApplicationsListView,
+  ApplicationState,
+} from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
 /** The seam routes use; tests inject a fake, production uses createApplicationsService. */
 export interface ApplicationsService {
+  /** One page of the user's applications, newest first. Throws `InvalidCursorError` on a bad cursor. */
+  list(
+    tx: UserTx,
+    userId: string,
+    filter: { cursor?: string; profileId?: string; state?: ApplicationState },
+  ): Promise<ApplicationsListView>;
+  /** One application with its timeline and linked emails; null when it is not the user's. */
+  detail(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationDetailView | null>;
   /** RLS-scoped: true only when the application exists and belongs to `userId`. */
   ownsApplication(tx: UserTx, userId: string, applicationId: string): Promise<boolean>;
   /** The submitted snapshot (or null before submit) and the draft history. Never returns answers. */
