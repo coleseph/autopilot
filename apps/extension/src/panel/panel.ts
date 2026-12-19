@@ -1,0 +1,81 @@
+/**
+ * Side panel page (T-408 §4), built to panel.js and loaded by sidepanel.html. It only sends
+ * `PanelMessage`s to its own background and shows fixed strings from `view.ts` with
+ * `textContent`; it never renders page or API text as HTML and never talks to a page itself.
+ * The active tab id comes from `tabs.query`, which needs no `tabs` permission for the id.
+ */
+import type { PanelMessage } from '../messages.js';
+import { MESSAGES, statusOfFill, statusOfPair, statusOfSave, viewOfState } from './view.js';
+
+export interface PanelEnv {
+  readonly document: Document;
+  send(msg: PanelMessage): Promise<unknown>;
+  activeTabId(): Promise<number | null>;
+}
+
+export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
+  const doc = env.document;
+  const el = (id: string): HTMLElement => {
+    const e = doc.getElementById(id);
+    if (e === null) throw new Error(`panel element #${id} missing`);
+    return e;
+  };
+  const button = (id: string) => el(id) as HTMLButtonElement;
+  const status = el('status');
+  const connect = button('connect');
+  const disconnect = button('disconnect');
+  const fill = button('fill');
+  const save = button('save');
+  const auto = el('auto-fill') as HTMLInputElement;
+  const say = (s: string) => {
+    status.textContent = s;
+  };
+
+  const refresh = async () => {
+    const v = viewOfState(await env.send({ type: 'panel.state' }).catch(() => undefined));
+    connect.hidden = v.paired;
+    disconnect.hidden = !v.paired;
+    fill.disabled = !v.paired;
+    save.disabled = !v.paired;
+    auto.disabled = !v.paired;
+    auto.checked = v.autoFillOnOpen;
+    say(v.status);
+  };
+
+  /** Runs one action at a time; its own button stays disabled while it runs. */
+  const action = (button: HTMLButtonElement, run: () => Promise<string | null>) => {
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      void run()
+        .catch(() => MESSAGES.failed)
+        .then(async (s) => {
+          await refresh();
+          if (s !== null) say(s);
+        });
+    });
+  };
+  const onTab = async (type: 'panel.fill' | 'panel.saveJob', of: (r: unknown) => string) => {
+    const tabId = await env.activeTabId();
+    if (tabId === null) return MESSAGES.noTab;
+    return of(await env.send({ type, tabId }));
+  };
+
+  action(connect, async () => statusOfPair(await env.send({ type: 'pair.start' })));
+  action(disconnect, async () => {
+    await env.send({ type: 'pair.disconnect' });
+    return MESSAGES.disconnected;
+  });
+  action(fill, () => onTab('panel.fill', statusOfFill));
+  action(save, () => onTab('panel.saveJob', statusOfSave));
+  auto.addEventListener('change', () => {
+    void env
+      .send({ type: 'panel.setPrefs', autoFillOnOpen: auto.checked })
+      .catch(() => undefined)
+      .then(refresh);
+  });
+
+  say(MESSAGES.loading);
+  void refresh();
+  return { refresh };
+}
