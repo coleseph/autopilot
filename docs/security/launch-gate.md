@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 11 |
+| G12 | Review carry-overs closed | blocking | 10 |
 
 ## Open items
 
@@ -83,7 +83,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G12 Review carry-overs closed
 
-- CO-2: T-508: billing sync idempotency key covers only the pending window.
 - CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.

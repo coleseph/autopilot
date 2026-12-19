@@ -450,7 +450,7 @@ TERMS = {}
 CARRYOVERS = [
     {"id": "CO-1", "sourcePr": 113, "status": "done", "fixPr": 152,
      "summary": "T-408: undo for an extension-observed submit, as TM-EXT-06 claims."},
-    {"id": "CO-2", "sourcePr": 139, "status": "open", "fixPr": None,
+    {"id": "CO-2", "sourcePr": 139, "status": "done", "fixPr": 150,
      "summary": "T-508: billing sync idempotency key covers only the pending window."},
     {"id": "CO-3", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md)."},

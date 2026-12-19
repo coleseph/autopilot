@@ -33,7 +33,6 @@
     "G9: crawler:career_pages: no terms review",
     "G10: casa/status.json: letterOfValidationOn not set",
     "G10: casa/status.json: restrictedScopeApprovedOn not set",
-    "G12: CO-2: T-508: billing sync idempotency key covers only the pending window.",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
     "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).",
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
@@ -65,7 +64,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 11,
+      "blocking": 10,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"

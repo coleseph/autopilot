@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-88 tables, 978 columns: 5 S3, 68 S2, 590 S1, 315 S0.
+88 tables, 979 columns: 5 S3, 68 S2, 591 S1, 315 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -942,6 +942,7 @@ Immutable: no UPDATE (trigger).
 | `enc_answers` | S3 | EN | exact answers submitted, including self-ID; JSON encrypted with the DEK |
 | `answers_digest` | S1 |  | SHA-256 of the canonical plaintext; proves immutability |
 | `submitted_at` | S1 |  |  |
+| `attempt` | S1 |  | 1 + undone observed submits; the undone attempt stays as history (T-510 CO-12) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
