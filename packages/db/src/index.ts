@@ -138,6 +138,7 @@ export * from './answer-prep.js';
 export * from './lanes.js';
 export * from './interview-items.js';
 export * from './prep-packs.js';
+export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
 export * from './practice.js';

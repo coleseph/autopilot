@@ -232,3 +232,17 @@ body {
   padding: 0 var(--ap-space-2);
   font: inherit;
 }
+.ap-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  min-height: 9rem;
+  padding: var(--ap-space-2);
+  font: inherit;
+}
+.ap-mark {
+  background: var(--ap-highlight, #fff2a8);
+  color: inherit;
+  padding: 0 0.125rem;
+}

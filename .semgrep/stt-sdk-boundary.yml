@@ -1,0 +1,35 @@
+rules:
+  - id: autopilot.stt-sdk-boundary
+    message: >-
+      Speech SDKs (Amazon Transcribe, Deepgram) may only be imported inside packages/speech (T-602, docs/design/T-602.md
+      section 4). Use the SpeechToText port from @autopilot/speech.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - packages/speech/**
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              import $X from '$MOD'
+          - pattern: |-
+              import {...} from '$MOD'
+          - pattern: |-
+              import * as $X from '$MOD'
+          - pattern: |-
+              import '$MOD'
+          - pattern: |-
+              export * from '$MOD'
+          - pattern: |-
+              export * as $X from '$MOD'
+          - pattern: |-
+              export {...} from '$MOD'
+          - pattern: |-
+              require('$MOD')
+          - pattern: |-
+              await import('$MOD')
+          - pattern: |-
+              import('$MOD')
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(@aws-sdk/client-transcribe|@aws-sdk/client-transcribe-streaming|@deepgram/.*)$
