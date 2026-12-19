@@ -144,6 +144,11 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
   },
   "Outputs": {
+    "BastionInstanceId": {
+      "Value": {
+        "Ref": "BastionInstanceD5ADABD5",
+      },
+    },
     "ClusterName": {
       "Value": {
         "Ref": "ComputeCluster4F8E5F81",
@@ -171,6 +176,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Default": "/cdk-bootstrap/hnb659fds/version",
       "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
       "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+    "SsmParameterValueawsserviceamiamazonlinuxlatestal2023amikernel61arm64C96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-arm64",
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
     },
   },
   "Resources": {
@@ -441,6 +450,216 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "BastionInstanceD5ADABD5": {
+      "DependsOn": [
+        "BastionInstanceRoleDefaultPolicy17DE6607",
+        "BastionInstanceRole74940209",
+      ],
+      "Properties": {
+        "AvailabilityZone": "us-east-1a",
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "DeleteOnTermination": true,
+              "Encrypted": true,
+              "VolumeSize": 8,
+              "VolumeType": "gp3",
+            },
+          },
+        ],
+        "DisableApiTermination": false,
+        "EbsOptimized": true,
+        "IamInstanceProfile": {
+          "Ref": "BastionInstanceInstanceProfile35BB5D85",
+        },
+        "ImageId": {
+          "Ref": "SsmParameterValueawsserviceamiamazonlinuxlatestal2023amikernel61arm64C96584B6F00A464EAD1953AFF4B05118Parameter",
+        },
+        "InstanceType": "t4g.nano",
+        "LaunchTemplate": {
+          "LaunchTemplateName": "InstanceLaunchTemplate",
+          "Version": {
+            "Fn::GetAtt": [
+              "BastionInstanceLaunchTemplateA02A092E",
+              "LatestVersionNumber",
+            ],
+          },
+        },
+        "Monitoring": true,
+        "NetworkInterfaces": [
+          {
+            "AssociatePublicIpAddress": false,
+            "DeviceIndex": "0",
+            "GroupSet": [
+              {
+                "Fn::GetAtt": [
+                  "BastionSg0AE54FA7",
+                  "GroupId",
+                ],
+              },
+            ],
+            "SubnetId": {
+              "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+            },
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "autopilot:role",
+            "Value": "breakglass-bastion",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-dev-platform/Bastion/Instance",
+          },
+        ],
+        "UserData": {
+          "Fn::Base64": "#!/bin/bash",
+        },
+      },
+      "Type": "AWS::EC2::Instance",
+    },
+    "BastionInstanceInstanceProfile35BB5D85": {
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::InstanceProfile",
+    },
+    "BastionInstanceLaunchTemplateA02A092E": {
+      "Properties": {
+        "LaunchTemplateData": {
+          "MetadataOptions": {
+            "HttpTokens": "required",
+          },
+        },
+        "LaunchTemplateName": "InstanceLaunchTemplate",
+      },
+      "Type": "AWS::EC2::LaunchTemplate",
+    },
+    "BastionInstanceRole74940209": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass bastion: SSM agent channel only; no data, key or database access",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BastionInstanceRoleDefaultPolicy17DE6607": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "ec2messages:AcknowledgeMessage",
+                "ec2messages:DeleteMessage",
+                "ec2messages:FailMessage",
+                "ec2messages:GetEndpoint",
+                "ec2messages:GetMessages",
+                "ec2messages:SendReply",
+                "ssm:UpdateInstanceInformation",
+                "ssmmessages:CreateControlChannel",
+                "ssmmessages:CreateDataChannel",
+                "ssmmessages:OpenControlChannel",
+                "ssmmessages:OpenDataChannel",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "SsmAgentChannel",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BastionInstanceRoleDefaultPolicy17DE6607",
+        "Roles": [
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BastionSg0AE54FA7": {
+      "Properties": {
+        "GroupDescription": "Break-glass bastion: no inbound; HTTPS to VPC endpoints and Postgres only",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "10.10.0.0/16",
+            "Description": "SSM agent to the VPC interface endpoints",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "BastionSgtoAutopilotdevplatformDatabaseSg5305241954325E62DA97": {
+      "Properties": {
+        "Description": "Postgres for the port forward",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "BastionSg0AE54FA7",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "BreakglassAccessRole94136F1E": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -517,6 +736,46 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Effect": "Deny",
               "Resource": "*",
               "Sid": "NoKeyUse",
+            },
+            {
+              "Action": "ssm:StartSession",
+              "Condition": {
+                "BoolIfExists": {
+                  "ssm:SessionDocumentAccessCheck": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSessionToRemoteHost",
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:ec2:us-east-1:111111111111:instance/",
+                      {
+                        "Ref": "BastionInstanceD5ADABD5",
+                      },
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "BastionPortForwardOnly",
+            },
+            {
+              "Action": [
+                "ssm:ResumeSession",
+                "ssm:TerminateSession",
+              ],
+              "Condition": {
+                "StringLike": {
+                  "ssm:resourceTag/aws:ssmmessages:session-id": [
+                    "\${aws:userid}",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:111111111111:session/*",
+              "Sid": "OwnSessionsOnly",
             },
           ],
           "Version": "2012-10-17",
@@ -1557,6 +1816,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "API task: documents, practice audio, envelope keys",
+        "RoleName": "autopilot-dev-api-task",
         "Tags": [
           {
             "Key": "app",
@@ -2119,6 +2379,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "RoleName": "autopilot-dev-privacy-workers-task",
         "Tags": [
           {
             "Key": "app",
@@ -2700,6 +2961,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "RoleName": "autopilot-dev-workers-task",
         "Tags": [
           {
             "Key": "app",
@@ -3588,6 +3850,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
+    },
+    "DatabaseSgfromAutopilotdevplatformBastionSg39C74ED154327F4F6014": {
+      "Properties": {
+        "Description": "Postgres from the break-glass bastion",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "BastionSg0AE54FA7",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
     },
     "DatabaseSgfromAutopilotdevplatformComputeApiSg2EDF325654325CAE40AF": {
       "Properties": {
@@ -4610,6 +4893,47 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::VPC",
     },
+    "NetworkVpcEc2MessagesB028CE22": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ec2messages",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-dev-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
     "NetworkVpcEcrApi2346E672": {
       "Properties": {
         "PrivateDnsEnabled": true,
@@ -4975,6 +5299,88 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "ServiceName": "com.amazonaws.us-east-1.secretsmanager",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-dev-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
+    "NetworkVpcSsmD1505451": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ssm",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-dev-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
+    "NetworkVpcSsmMessages02018EB8": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ssmmessages",
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
@@ -9376,6 +9782,11 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
   },
   "Outputs": {
+    "BastionInstanceId": {
+      "Value": {
+        "Ref": "BastionInstanceD5ADABD5",
+      },
+    },
     "ClusterName": {
       "Value": {
         "Ref": "ComputeCluster4F8E5F81",
@@ -9403,6 +9814,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Default": "/cdk-bootstrap/hnb659fds/version",
       "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
       "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+    "SsmParameterValueawsserviceamiamazonlinuxlatestal2023amikernel61arm64C96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-arm64",
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
     },
   },
   "Resources": {
@@ -9673,6 +10088,216 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "BastionInstanceD5ADABD5": {
+      "DependsOn": [
+        "BastionInstanceRoleDefaultPolicy17DE6607",
+        "BastionInstanceRole74940209",
+      ],
+      "Properties": {
+        "AvailabilityZone": "us-east-1a",
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "DeleteOnTermination": true,
+              "Encrypted": true,
+              "VolumeSize": 8,
+              "VolumeType": "gp3",
+            },
+          },
+        ],
+        "DisableApiTermination": true,
+        "EbsOptimized": true,
+        "IamInstanceProfile": {
+          "Ref": "BastionInstanceInstanceProfile35BB5D85",
+        },
+        "ImageId": {
+          "Ref": "SsmParameterValueawsserviceamiamazonlinuxlatestal2023amikernel61arm64C96584B6F00A464EAD1953AFF4B05118Parameter",
+        },
+        "InstanceType": "t4g.nano",
+        "LaunchTemplate": {
+          "LaunchTemplateName": "InstanceLaunchTemplate",
+          "Version": {
+            "Fn::GetAtt": [
+              "BastionInstanceLaunchTemplateA02A092E",
+              "LatestVersionNumber",
+            ],
+          },
+        },
+        "Monitoring": true,
+        "NetworkInterfaces": [
+          {
+            "AssociatePublicIpAddress": false,
+            "DeviceIndex": "0",
+            "GroupSet": [
+              {
+                "Fn::GetAtt": [
+                  "BastionSg0AE54FA7",
+                  "GroupId",
+                ],
+              },
+            ],
+            "SubnetId": {
+              "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+            },
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "autopilot:role",
+            "Value": "breakglass-bastion",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-prod-platform/Bastion/Instance",
+          },
+        ],
+        "UserData": {
+          "Fn::Base64": "#!/bin/bash",
+        },
+      },
+      "Type": "AWS::EC2::Instance",
+    },
+    "BastionInstanceInstanceProfile35BB5D85": {
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::InstanceProfile",
+    },
+    "BastionInstanceLaunchTemplateA02A092E": {
+      "Properties": {
+        "LaunchTemplateData": {
+          "MetadataOptions": {
+            "HttpTokens": "required",
+          },
+        },
+        "LaunchTemplateName": "InstanceLaunchTemplate",
+      },
+      "Type": "AWS::EC2::LaunchTemplate",
+    },
+    "BastionInstanceRole74940209": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass bastion: SSM agent channel only; no data, key or database access",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BastionInstanceRoleDefaultPolicy17DE6607": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "ec2messages:AcknowledgeMessage",
+                "ec2messages:DeleteMessage",
+                "ec2messages:FailMessage",
+                "ec2messages:GetEndpoint",
+                "ec2messages:GetMessages",
+                "ec2messages:SendReply",
+                "ssm:UpdateInstanceInformation",
+                "ssmmessages:CreateControlChannel",
+                "ssmmessages:CreateDataChannel",
+                "ssmmessages:OpenControlChannel",
+                "ssmmessages:OpenDataChannel",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "SsmAgentChannel",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BastionInstanceRoleDefaultPolicy17DE6607",
+        "Roles": [
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BastionSg0AE54FA7": {
+      "Properties": {
+        "GroupDescription": "Break-glass bastion: no inbound; HTTPS to VPC endpoints and Postgres only",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "10.20.0.0/16",
+            "Description": "SSM agent to the VPC interface endpoints",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "BastionSgtoAutopilotprodplatformDatabaseSg11C0165C5432A61350F2": {
+      "Properties": {
+        "Description": "Postgres for the port forward",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "BastionSg0AE54FA7",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "BreakglassAccessRole94136F1E": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -9749,6 +10374,46 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Effect": "Deny",
               "Resource": "*",
               "Sid": "NoKeyUse",
+            },
+            {
+              "Action": "ssm:StartSession",
+              "Condition": {
+                "BoolIfExists": {
+                  "ssm:SessionDocumentAccessCheck": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSessionToRemoteHost",
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:ec2:us-east-1:222222222222:instance/",
+                      {
+                        "Ref": "BastionInstanceD5ADABD5",
+                      },
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "BastionPortForwardOnly",
+            },
+            {
+              "Action": [
+                "ssm:ResumeSession",
+                "ssm:TerminateSession",
+              ],
+              "Condition": {
+                "StringLike": {
+                  "ssm:resourceTag/aws:ssmmessages:session-id": [
+                    "\${aws:userid}",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:222222222222:session/*",
+              "Sid": "OwnSessionsOnly",
             },
           ],
           "Version": "2012-10-17",
@@ -10789,6 +11454,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "API task: documents, practice audio, envelope keys",
+        "RoleName": "autopilot-prod-api-task",
         "Tags": [
           {
             "Key": "app",
@@ -11351,6 +12017,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "RoleName": "autopilot-prod-privacy-workers-task",
         "Tags": [
           {
             "Key": "app",
@@ -11932,6 +12599,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "RoleName": "autopilot-prod-workers-task",
         "Tags": [
           {
             "Key": "app",
@@ -12829,6 +13497,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
+    },
+    "DatabaseSgfromAutopilotprodplatformBastionSg5793DB125432A5009106": {
+      "Properties": {
+        "Description": "Postgres from the break-glass bastion",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "BastionSg0AE54FA7",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
     },
     "DatabaseSgfromAutopilotprodplatformComputeApiSg765297D5543205C8377C": {
       "Properties": {
@@ -13820,6 +14509,50 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::VPC",
     },
+    "NetworkVpcEc2MessagesB028CE22": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ec2messages",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-prod-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
     "NetworkVpcEcrApi2346E672": {
       "Properties": {
         "PrivateDnsEnabled": true,
@@ -14206,6 +14939,94 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "ServiceName": "com.amazonaws.us-east-1.secretsmanager",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-prod-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
+    "NetworkVpcSsmD1505451": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ssm",
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
+          },
+          {
+            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+          {
+            "Key": "Name",
+            "Value": "Autopilot-prod-platform/Network/Vpc",
+          },
+        ],
+        "VpcEndpointType": "Interface",
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::VPCEndpoint",
+    },
+    "NetworkVpcSsmMessages02018EB8": {
+      "Properties": {
+        "PrivateDnsEnabled": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "NetworkEndpointSg3346AA69",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServiceName": "com.amazonaws.us-east-1.ssmmessages",
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",

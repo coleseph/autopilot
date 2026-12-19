@@ -8,6 +8,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
+import { taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
 import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX } from './storage.js';
 
@@ -74,8 +75,12 @@ export class Compute extends Construct {
   public readonly securityGroups: Record<ServiceName, ec2.SecurityGroup>;
   public readonly logGroups: Record<ServiceName, logs.LogGroup>;
 
+  /** Fixes task role names so the organization SCP's exemption matches them (org-guardrails.ts). */
+  private readonly envName: string;
+
   constructor(scope: Construct, id: string, props: ComputeProps) {
     super(scope, id);
+    this.envName = props.config.name;
     const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.cluster = this.createCluster(props, removalPolicy);
 
@@ -479,7 +484,12 @@ export class Compute extends Construct {
   }
 
   private mkTaskRole(name: string, assumedBy: iam.IPrincipal, description: string): iam.Role {
-    return new iam.Role(this, `${name}TaskRole`, { assumedBy, description });
+    const service = name.replace(/(?<=[a-z])(?=[A-Z])/gu, '-').toLowerCase();
+    return new iam.Role(this, `${name}TaskRole`, {
+      assumedBy,
+      description,
+      roleName: taskRoleName(this.envName, service),
+    });
   }
 
   private grantSecretRead(role: iam.Role, secrets: secretsmanager.ISecret[], key: kms.IKey): void {
