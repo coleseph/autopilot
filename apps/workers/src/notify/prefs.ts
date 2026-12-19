@@ -6,7 +6,7 @@
  * "send everything": a corrupt row must not turn a quiet user into a noisy one.
  */
 import { z } from 'zod';
-import { CHANNELS, KINDS, URGENT_KINDS, type Channel, type Kind } from './kinds.js';
+import { ACCOUNT_KINDS, CHANNELS, KINDS, URGENT_KINDS, type Channel, type Kind } from './kinds.js';
 
 const ChannelFlags = z.object({ email: z.boolean(), push: z.boolean() }).partial().strict();
 
@@ -37,6 +37,7 @@ export const DEFAULT_CHANNELS: Record<Kind, Record<Channel, boolean>> = {
   interview: { email: true, push: true },
   status_change: { email: false, push: false },
   digest: { email: true, push: false },
+  export_ready: { email: true, push: false },
 };
 export const DEFAULT_QUIET: QuietHours = { enabled: true, start: '22:00', end: '07:00' };
 export const DEFAULT_TIMEZONE = 'UTC';
@@ -67,7 +68,8 @@ export function resolvePrefs(raw: {
   const channels = structuredClone(DEFAULT_CHANNELS);
   if (prefs.success) {
     for (const kind of KINDS) {
-      Object.assign(channels[kind], prefs.data.kinds[kind] ?? {});
+      if (ACCOUNT_KINDS.has(kind)) continue;
+      Object.assign(channels[kind], prefs.data.kinds[kind as keyof typeof prefs.data.kinds] ?? {});
     }
   }
   const timezone =
