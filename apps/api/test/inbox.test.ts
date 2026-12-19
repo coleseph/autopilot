@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { as, fakeGmail, testApp, USER_A } from './helpers';
+import { as, fakeGmail, fakeOutreach, testApp, USER_A } from './helpers';
 
 /** Gmail push webhook wiring (T-504 S1): the session resolver never sees Google's bearer token. */
 describe('gmail push route', () => {
@@ -62,5 +62,41 @@ describe('gmail push route', () => {
     expect(res.json<{ error: { message: string } }>().error.message).toBe(
       'Authentication required',
     );
+  });
+});
+
+/** T-604 public recipient opt-out: no session, strict body, rate limited per IP. */
+describe('outreach opt-out route', () => {
+  const post = (app: Awaited<ReturnType<typeof testApp>>, email: string) =>
+    app.inject({ method: 'POST', url: '/v1/optout', payload: { email } });
+
+  it('answers without a session and rejects unknown keys', async () => {
+    const seen: string[] = [];
+    const app = await testApp({
+      outreach: {
+        ...fakeOutreach,
+        optOut: (e) => {
+          seen.push(e);
+          return Promise.resolve();
+        },
+      },
+    });
+    const ok = await post(app, 'a@example.com');
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ ok: true });
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/v1/optout',
+      payload: { email: 'a@example.com', extra: 1 },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(seen).toEqual(['a@example.com']);
+  });
+
+  it('limits one address to 5 requests an hour', async () => {
+    const app = await testApp({});
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i += 1) codes.push((await post(app, 'b@example.com')).statusCode);
+    expect(codes).toEqual([200, 200, 200, 200, 200, 429, 429]);
   });
 });

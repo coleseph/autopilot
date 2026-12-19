@@ -48,6 +48,12 @@ export function createClient(opts: ClientOptions) {
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
+    contacts: {
+      add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
+      list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),
+      markSuppressed: (...a: ArgsTuple<R['contacts.markSuppressed']>) =>
+        callRoute(routes['contacts.markSuppressed'], a[0], opts),
+    },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
         callRoute(routes['experience.factCreate'], a[0], opts),
@@ -114,6 +120,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['onboarding.get'], a[0], opts),
       recordStep: (...a: ArgsTuple<R['onboarding.recordStep']>) =>
         callRoute(routes['onboarding.recordStep'], a[0], opts),
+    },
+    outreach: {
+      optOut: (...a: ArgsTuple<R['outreach.optOut']>) =>
+        callRoute(routes['outreach.optOut'], a[0], opts),
     },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>
