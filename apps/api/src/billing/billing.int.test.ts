@@ -242,9 +242,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       tx.execute(sql`SELECT user_id FROM payment_fingerprints WHERE fingerprint_hmac = ${hmac}`),
     );
     expect(seen.rows).toEqual([]);
-    expect(await asV<boolean>((tx) => cardActiveElsewhere(tx, hmac, V))).toBe(true);
+    expect(await asV<boolean>((tx) => cardActiveElsewhere(tx, [hmac], V))).toBe(true);
     expect(
-      await asV<boolean>((tx) => cardActiveElsewhere(tx, Buffer.from('e'.repeat(64), 'hex'), V)),
+      await asV<boolean>((tx) => cardActiveElsewhere(tx, [Buffer.from('e'.repeat(64), 'hex')], V)),
     ).toBe(false);
     const changed = await asV<{ rowCount: number | null }>((tx) =>
       tx.execute(sql`UPDATE payment_fingerprints SET active = false WHERE user_id = ${U}`),

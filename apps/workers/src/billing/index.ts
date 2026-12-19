@@ -1,6 +1,13 @@
 import { startsWorkflow } from '../workflows/dispatcher.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import type { BillingSyncInput } from './sync.js';
+export {
+  reconcileBilling,
+  RECONCILE_LOOKBACK_DAYS,
+  STALE_SYNC_HOURS,
+  type ReconcileDeps,
+  type ReconcileSummary,
+} from './reconcile.js';
 
 export {
   BillingSyncInput,
