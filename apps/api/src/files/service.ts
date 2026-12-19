@@ -37,6 +37,11 @@ export interface FilesServiceDeps {
 }
 
 /** Strip any path and control characters; the name is display-only and never reaches an object key. */
+/** Audio is deleted within 24 h (T-602): every audio object carries the tag the lifecycle rule expires. */
+export const AUDIO_RETENTION_TAG = { retention: '24h' } as const;
+const tagsFor = (purpose: string): { tags?: Readonly<Record<string, string>> } =>
+  purpose === 'audio' ? { tags: AUDIO_RETENTION_TAG } : {};
+
 export function safeFilename(name: string): string {
   const base = (name.split(/[\\/]/).pop() ?? '').replace(/["\p{Cc}]/gu, '').trim();
   return base.slice(0, 200) || 'file';
@@ -85,6 +90,7 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
         contentType: input.contentType,
         sizeBytes: input.sizeBytes,
         ttlSeconds: UPLOAD_TTL_SECONDS,
+        ...tagsFor(input.purpose),
       });
       return { fileId, upload, expiresInSeconds: UPLOAD_TTL_SECONDS };
     },
@@ -119,7 +125,7 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
         await repo.update(userId, fileId, { ...common, scanStatus: 'quarantined' });
         return 'quarantined';
       }
-      await store.put('clean', row.objectKey, bytes);
+      await store.put('clean', row.objectKey, bytes, tagsFor(purpose));
       await store.delete('quarantine', row.objectKey);
       await repo.update(userId, fileId, {
         ...common,

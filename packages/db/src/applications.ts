@@ -16,7 +16,7 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { recordUsage, voidUsage } from './billing.js';
+import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
@@ -160,13 +160,22 @@ export async function applyTransition(
   }
   if (result.to === 'submitted') {
     // Metered in the same transaction as the act (T-508 section 8); once per application.
-    await recordUsage(tx, {
+    const counted = await recordUsage(tx, {
       userId: row.userId,
       meter: 'applications_submitted',
       quantity: 1,
       sourceId: row.id,
       at: new Date(),
     });
+    // Already billed, then undone (credit flagged), now submitted again: cancel that credit.
+    if (!counted) {
+      await cancelOpenUsageCredit(tx, {
+        userId: row.userId,
+        applicationId: row.id,
+        actor,
+        traceId: input.trace.traceId,
+      });
+    }
   }
   if (result.event === 'undo_observed_submit') {
     // The submit did not really happen: it must not be billed (T-508).

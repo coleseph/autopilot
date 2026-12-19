@@ -10,8 +10,16 @@
 export const APPROVAL_WINDOW_MS = 15 * 60_000;
 export const MAX_SESSION_MINUTES = 60;
 export const MIN_SESSION_MINUTES = 15;
-/** DynamoDB TTL: finished requests disappear after a week; the audit trail is kept elsewhere. */
+/**
+ * DynamoDB TTL: a request that was never issued disappears a week after it was made. Once issued, the
+ * item has no expiry until it is reviewed, then a week more, so an unreviewed session can never be erased.
+ */
 export const RETENTION_SECONDS = 7 * 24 * 3600;
+/** A finished session must be reviewed within this long (the review job pages when one is overdue). */
+export const REVIEW_DEADLINE_MS = 24 * 3600_000;
+/** The operations of the console's function and of the review job's function; no function serves both. */
+export const CONSOLE_OPS = ['create', 'list', 'get', 'approve', 'issue'];
+export const REVIEW_OPS = ['due_reviews', 'mark_reviewed'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INCIDENT = /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/;
 const EMAIL = /^[^@\s]{1,100}@[^@\s]{1,200}$/;
@@ -33,7 +41,7 @@ function publicRecord(item) {
     status: item.status,
     createdAt: item.createdAt,
   };
-  for (const k of ['approverId', 'approvedAt', 'issuedAt'])
+  for (const k of ['approverId', 'approvedAt', 'issuedAt', 'reviewedAt'])
     if (item[k] !== undefined) out[k] = item[k];
   return out;
 }
@@ -57,6 +65,8 @@ function publicRecord(item) {
  */
 export function createBroker(deps) {
   const now = deps.now ?? Date.now;
+  // A function serves one set of operations (CONSOLE_OPS or REVIEW_OPS), chosen by its deployment.
+  const allowed = new Set(deps.ops ?? CONSOLE_OPS);
 
   async function create(input) {
     const r = input ?? {};
@@ -100,6 +110,44 @@ export function createBroker(deps) {
         .slice(0, 50)
         .map(publicRecord),
     );
+  }
+
+  /**
+   * Issued sessions that have ended and have not been reviewed, oldest first. The review job gets
+   * everything it needs to read the database log for the session's window.
+   */
+  async function dueReviews() {
+    const t = now();
+    const items = await deps.store.listUnreviewed();
+    const due = items
+      .filter((i) => i.status === 'issued' && typeof i.issuedAt === 'number')
+      .filter((i) => i.reviewedAt === undefined)
+      .map((i) => ({ item: i, endsAt: i.issuedAt + i.durationMinutes * 60_000 }))
+      .filter((x) => x.endsAt <= t)
+      .sort((a, b) => a.endsAt - b.endsAt)
+      .slice(0, 50)
+      .map(({ item, endsAt }) => ({
+        id: item.id,
+        incidentId: item.incidentId,
+        requesterId: item.requesterId,
+        windowFrom: item.issuedAt,
+        windowTo: endsAt,
+        overdue: t - endsAt > REVIEW_DEADLINE_MS,
+      }));
+    return ok(due);
+  }
+
+  /** Marks a finished session reviewed, once. The conditional write also stops a double mark. */
+  async function markReviewed(id) {
+    if (typeof id !== 'string' || !UUID.test(id)) return refuse('not_found');
+    const item = await deps.store.get(id);
+    if (item === null) return refuse('not_found');
+    const t = now();
+    if (item.status !== 'issued' || typeof item.issuedAt !== 'number') return refuse('not_issued');
+    if (item.issuedAt + item.durationMinutes * 60_000 > t) return refuse('not_ended');
+    if (item.reviewedAt !== undefined) return refuse('already_reviewed');
+    const done = await deps.store.markReviewed(id, t, Math.floor(t / 1000) + RETENTION_SECONDS);
+    return done ? ok(null) : refuse('already_reviewed');
   }
 
   async function get(id) {
@@ -184,6 +232,7 @@ export function createBroker(deps) {
   };
 
   function dispatch(e) {
+    if (!allowed.has(e.op)) return Promise.resolve(refuse('invalid'));
     switch (e.op) {
       case 'create':
         return create(e.record);
@@ -195,6 +244,10 @@ export function createBroker(deps) {
         return approve(e.id, e.approverId);
       case 'issue':
         return issue(e.id, e.requesterId);
+      case 'due_reviews':
+        return dueReviews();
+      case 'mark_reviewed':
+        return markReviewed(e.id);
       default:
         return Promise.resolve(refuse('invalid'));
     }

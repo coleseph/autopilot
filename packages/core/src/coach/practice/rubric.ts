@@ -197,13 +197,18 @@ export interface ScoreInput {
   readonly transcript: string;
   /** Word timings from speech to text; required in voice mode. */
   readonly words?: readonly SpokenWord[];
+  /**
+   * Voice metrics computed when the transcript was made (the worker keeps numbers, not word
+   * timings, between the transcribe and score steps). Wins over `words` when both are given.
+   */
+  readonly metrics?: SpeechMetrics;
   /** The model's judgement, or null when it was unavailable (model dimensions are "not scored"). */
   readonly judgement: Judgement | null;
 }
 
 export function scorePractice(input: ScoreInput): PracticeScore {
   const { mode, transcript } = input;
-  const metrics = mode === 'voice' ? speechMetrics(input.words ?? []) : null;
+  const metrics = mode === 'voice' ? (input.metrics ?? speechMetrics(input.words ?? [])) : null;
   const words = metrics ? metrics.words : wordCount(transcript);
   const model = input.judgement ? scoreJudgement(transcript, input.judgement) : null;
   const dimensions: Record<Dimension, number | null> = {

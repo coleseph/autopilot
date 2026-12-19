@@ -9,7 +9,7 @@ import {
   UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
-import { createBroker } from './broker.mjs';
+import { CONSOLE_OPS, REVIEW_OPS, createBroker } from './broker.mjs';
 
 const TABLE = process.env.TABLE_NAME;
 const ddb = new DynamoDBClient({});
@@ -90,7 +90,8 @@ const store = {
         new UpdateItemCommand({
           TableName: TABLE,
           Key: marshall({ id }),
-          UpdateExpression: 'SET #s = :issued, issuedAt = :t',
+          // An issued item has no expiry until it is reviewed (see RETENTION_SECONDS).
+          UpdateExpression: 'SET #s = :issued, issuedAt = :t REMOVE expiresAt',
           ConditionExpression: '#s = :approved AND requesterId = :r AND approvedAt >= :nb',
           ExpressionAttributeNames: { '#s': 'status' },
           ExpressionAttributeValues: marshall({
@@ -103,10 +104,45 @@ const store = {
         }),
       ),
     ),
+  async listUnreviewed() {
+    const items = [];
+    let key;
+    do {
+      const out = await ddb.send(
+        new ScanCommand({
+          TableName: TABLE,
+          ExclusiveStartKey: key,
+          ConsistentRead: true,
+          Limit: 100,
+          FilterExpression: '#s = :issued AND attribute_not_exists(reviewedAt)',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: marshall({ ':issued': 'issued' }),
+        }),
+      );
+      for (const i of out.Items ?? []) items.push(unmarshall(i));
+      key = out.LastEvaluatedKey;
+    } while (key && items.length < 200);
+    return items;
+  },
+  markReviewed: (id, now, expiresAt) =>
+    conditional(() =>
+      ddb.send(
+        new UpdateItemCommand({
+          TableName: TABLE,
+          Key: marshall({ id }),
+          UpdateExpression: 'SET reviewedAt = :t, expiresAt = :e',
+          ConditionExpression: '#s = :issued AND attribute_not_exists(reviewedAt)',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: marshall({ ':issued': 'issued', ':t': now, ':e': expiresAt }),
+        }),
+      ),
+    ),
 };
 
 const broker = createBroker({
   store,
+  // BROKER_MODE is fixed by the deployment: the console's function cannot mark reviews, the review job's cannot issue.
+  ops: process.env.BROKER_MODE === 'review' ? REVIEW_OPS : CONSOLE_OPS,
   roleArn: process.env.BREAKGLASS_ROLE_ARN,
   environment: process.env.BREAKGLASS_ENVIRONMENT,
   region: process.env.AWS_REGION,

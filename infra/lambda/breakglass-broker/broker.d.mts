@@ -2,6 +2,9 @@ export const APPROVAL_WINDOW_MS: number;
 export const MAX_SESSION_MINUTES: number;
 export const MIN_SESSION_MINUTES: number;
 export const RETENTION_SECONDS: number;
+export const REVIEW_DEADLINE_MS: number;
+export const CONSOLE_OPS: readonly string[];
+export const REVIEW_OPS: readonly string[];
 export type BrokerResult = { ok: true; value: unknown } | { ok: false; reason: string };
 export interface BrokerItem {
   id: string;
@@ -16,6 +19,7 @@ export interface BrokerItem {
   approverId?: string;
   approvedAt?: number;
   issuedAt?: number;
+  reviewedAt?: number;
 }
 export interface BrokerStore {
   get(id: string): Promise<BrokerItem | null>;
@@ -23,6 +27,10 @@ export interface BrokerStore {
   list(): Promise<BrokerItem[]>;
   approve(id: string, approverId: string, now: number, notBefore: number): Promise<boolean>;
   markIssued(id: string, requesterId: string, now: number, notBefore: number): Promise<boolean>;
+  /** Issued sessions without a review mark (a filtered scan). */
+  listUnreviewed(): Promise<BrokerItem[]>;
+  /** Sets reviewedAt and the expiry; false when already reviewed or not issued. */
+  markReviewed(id: string, now: number, expiresAt: number): Promise<boolean>;
 }
 export interface BrokerDeps {
   store: BrokerStore;
@@ -38,6 +46,8 @@ export interface BrokerDeps {
     sessionToken: string;
     expiration: number;
   }>;
+  /** Operations this function serves; default CONSOLE_OPS. */
+  ops?: readonly string[];
   now?: () => number;
   log?: (line: Record<string, unknown>) => void;
   roleArn: string;

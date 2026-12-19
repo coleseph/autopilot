@@ -139,7 +139,7 @@ export async function acceptPracticeAnswer(
        WHERE id = ${id}
          AND EXISTS (SELECT 1 FROM files f
                       WHERE f.id = ${answer.fileId} AND f.user_id = app_current_user_id()
-                        AND f.purpose = 'audio')`);
+                        AND f.purpose = 'audio' AND f.scan_status = 'clean')`);
     if ((upd.rowCount ?? 0) === 0) return 'not_found';
   }
   return 'accepted';
@@ -312,4 +312,106 @@ export async function findPrepQuestion(tx: Tx, questionId: string): Promise<Prep
   return r
     ? { id: r.id, text: r.text.slice(0, 400), origin: r.origin === 'req' ? 'req' : 'pack' }
     : null;
+}
+
+/** What the transcribe step needs: the clean audio object and any provider job already started. */
+export interface VoiceJob {
+  readonly status: PracticeStatus;
+  readonly objectKey: string | null;
+  readonly fileId: string | null;
+  readonly sttJobId: string | null;
+  readonly durationMs: number | null;
+}
+
+export async function getVoiceJob(tx: Tx, id: string): Promise<VoiceJob | null> {
+  const res = await tx.execute<{
+    status: PracticeStatus;
+    object_key: string | null;
+    file_id: string | null;
+    stt_job_id: string | null;
+    duration_ms: number | null;
+  }>(sql`
+    SELECT p.status, f.object_key, f.id AS file_id, p.stt_job_id, p.duration_ms
+      FROM practice_sessions p LEFT JOIN files f ON f.id = p.audio_file_id
+     WHERE p.id = ${id} AND p.mode = 'voice'`);
+  const r = res.rows[0];
+  return r
+    ? {
+        status: r.status,
+        objectKey: r.object_key,
+        fileId: r.file_id,
+        sttJobId: r.stt_job_id,
+        durationMs: r.duration_ms,
+      }
+    : null;
+}
+
+/** Records the provider job once; a replay keeps the first id. Returns the id now stored. */
+export async function setSttJob(tx: Tx, id: string, jobId: string): Promise<string> {
+  const res = await tx.execute<{ stt_job_id: string }>(sql`
+    UPDATE practice_sessions SET stt_job_id = coalesce(stt_job_id, ${jobId})
+     WHERE id = ${id} RETURNING stt_job_id`);
+  const stored = res.rows[0]?.stt_job_id;
+  if (stored === undefined) throw new Error('practice session not found');
+  return stored;
+}
+
+/**
+ * Stores the transcript and the numbers derived from the word timings (never the timings), and
+ * moves a `transcribing` session to `scoring`. Returns false when it was not `transcribing`.
+ */
+export async function saveTranscript(
+  tx: Tx,
+  id: string,
+  t: { transcript: string; metrics: unknown; sttProvider: string },
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    UPDATE practice_sessions
+       SET transcript = ${t.transcript}, metrics = ${JSON.stringify(t.metrics)}::jsonb,
+           stt_provider = ${t.sttProvider}, status = 'scoring'
+     WHERE id = ${id} AND status = 'transcribing'`);
+  return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * The audio is gone from the buckets: clears the session's link, stamps `audio_deleted_at` and
+ * deletes the file row, in the user's own transaction. Returns false when there was no link.
+ */
+export async function unlinkOwnAudio(tx: Tx, id: string): Promise<boolean> {
+  const cur = await tx.execute<{ audio_file_id: string | null }>(
+    sql`SELECT audio_file_id FROM practice_sessions WHERE id = ${id} FOR UPDATE`,
+  );
+  const fileId = cur.rows[0]?.audio_file_id;
+  if (fileId === undefined || fileId === null) return false;
+  await tx.execute(
+    sql`UPDATE practice_sessions SET audio_file_id = NULL, audio_deleted_at = now() WHERE id = ${id}`,
+  );
+  await tx.execute(sql`DELETE FROM files WHERE id = ${fileId} AND purpose = 'audio'`);
+  return true;
+}
+
+/** Spoken seconds this user has used in a `YYYY-MM` period (usage_ledger, own rows by RLS). */
+export async function voiceSecondsUsed(tx: Tx, period: string): Promise<number> {
+  const res = await tx.execute<{ n: string }>(sql`
+    SELECT coalesce(sum(quantity), 0)::text AS n FROM usage_ledger
+     WHERE meter = 'voice_seconds' AND period = ${period} AND meter_state <> 'voided'`);
+  return Number(res.rows[0]?.n ?? 0);
+}
+
+export const VOICE_CONSENT_POLICY = '2026-12-19';
+
+/** True when the user's latest `voice_audio` consent row is a grant. */
+export async function hasVoiceConsent(tx: Tx): Promise<boolean> {
+  const res = await tx.execute<{ granted: boolean }>(sql`
+    SELECT granted FROM consents WHERE purpose = 'voice_audio' AND user_id = app_current_user_id()
+     ORDER BY created_at DESC, id DESC LIMIT 1`);
+  return res.rows[0]?.granted === true;
+}
+
+/** Appends a grant or a withdrawal (the table is append-only). */
+export async function recordVoiceConsent(tx: Tx, userId: string, granted: boolean): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO consents (user_id, purpose, policy_version, granted, granted_at, revoked_at, source)
+    VALUES (${userId}, 'voice_audio', ${VOICE_CONSENT_POLICY}, ${granted},
+            ${granted ? sql`now()` : sql`NULL`}, ${granted ? sql`NULL` : sql`now()`}, 'settings')`);
 }
