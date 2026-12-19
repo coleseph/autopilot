@@ -1,6 +1,5 @@
 import { Badge, Button, Card, EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import {
   loadSupportPage,
   type FailureReason,
@@ -15,6 +14,7 @@ import {
   scopeLabels,
 } from '../../../../lib/support-view.js';
 import { createGrantAction, requestCodeAction, revokeGrantAction } from './actions.js';
+import { serverDeps } from '../../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Support access' };
 export const dynamic = 'force-dynamic';
@@ -163,14 +163,7 @@ function History({ data }: { data: SupportPageData }) {
 
 export default async function SupportAccessPage({ searchParams }: Props) {
   const q = await searchParams;
-  const jar = await cookies();
-  const res = await loadSupportPage({
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  });
+  const res = await loadSupportPage(await serverDeps());
   return (
     <>
       <h1>Support access</h1>

@@ -4,7 +4,6 @@
  * When the API cannot be reached the page shows an error state, never invented data.
  */
 import type { PracticeSessionView, VoiceStatus } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import {
   createSession,
   deleteSession,
@@ -18,6 +17,7 @@ import {
   type QueueItems,
 } from '../lib/practice-api.js';
 import type { Outcome, SupportApiDeps } from '../lib/support-api.js';
+import { serverDeps } from '../lib/server-api.js';
 
 export interface PracticeSource {
   queue(): Promise<Outcome<QueueItems>>;
@@ -38,14 +38,7 @@ export function registerPracticeSource(source: PracticeSource): void {
 }
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const apiSource: PracticeSource = {
