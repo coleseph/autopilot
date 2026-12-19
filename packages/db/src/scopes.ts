@@ -10,7 +10,7 @@
  *   scope (migration 0003) grant any rows.
  */
 export const SYSTEM_SCOPES = {
-  /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0010). */
+  /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0011). */
   retention_purge: {
     subject: 'none',
     description: 'Delete rows that passed their register retention period',
@@ -33,6 +33,10 @@ export const SYSTEM_SCOPES = {
   notification_send: { subject: 'user', description: 'Send a notification to a user' },
   /** Workflow steps acting for one user (T-107). */
   workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
+  /** Sign-in lookup of a users row by its WorkOS id, before the user is known (T-103). Served by the app_auth_user_id() SECURITY DEFINER function (no cross-user policy). */
+  auth_identity: { subject: 'none', description: 'Resolve a provider identity to a user id' },
+  /** Auth audit events for accounts that do not exist or could not be identified (T-103, ASVS V16.3.1). */
+  audit_auth_anon: { subject: 'none', description: 'Record auth events with no known user' },
   /** Finds due deletion requests across users (T-210). Policy: deletion_requests_scheduler. */
   deletion_scheduler: {
     subject: 'none',

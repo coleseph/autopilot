@@ -1,0 +1,36 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-302 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.ashbyhq.com/posting-api/job-board/acme?includeCompensation=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "etag",
+              "value": "\"ab-1\""
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"jobs\":[{\"id\":\"a1\",\"title\":\"Product Designer\",\"jobUrl\":\"https://jobs.ashbyhq.com/acme/a1\",\"applyUrl\":\"https://jobs.ashbyhq.com/acme/a1/application\",\"location\":\"San Francisco, CA\",\"isListed\":true,\"isRemote\":false,\"workplaceType\":\"Hybrid\",\"publishedAt\":\"2026-11-20T00:00:00.000+00:00\",\"descriptionPlain\":\"Design with us.\",\"compensation\":{\"compensationTierSummary\":\"$150K – $190K\",\"summaryComponents\":[{\"compensationType\":\"Salary\",\"interval\":\"1 YEAR\",\"currencyCode\":\"USD\",\"minValue\":150000,\"maxValue\":190000},{\"compensationType\":\"EquityPercentage\",\"interval\":\"NONE\",\"minValue\":0.1,\"maxValue\":0.3}]}},{\"id\":\"a2\",\"title\":\"Hidden Role\",\"jobUrl\":\"https://jobs.ashbyhq.com/acme/a2\",\"isListed\":false,\"descriptionPlain\":\"Not public.\"},{\"id\":\"a3\",\"title\":\"Contract Editor\",\"jobUrl\":\"https://jobs.ashbyhq.com/acme/a3\",\"location\":\"Anywhere\",\"isListed\":true,\"isRemote\":true,\"workplaceType\":\"Remote\",\"descriptionHtml\":\"<p>Edit docs.</p>\",\"compensation\":{\"summaryComponents\":[{\"compensationType\":\"Salary\",\"interval\":\"1 HOUR\",\"currencyCode\":\"USD\",\"minValue\":60,\"maxValue\":80}]}}]}"
+          }
+        }
+      }
+    ]
+  }
+}

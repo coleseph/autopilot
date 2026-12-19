@@ -1,0 +1,353 @@
+/** /v1/auth/* routes (T-103). Handlers are thin: they call the auth services and set cookies. */
+import { randomBytes } from 'node:crypto';
+import {
+  authCallback,
+  authDevicesList,
+  authDevicesRevoke,
+  authExtensionPair,
+  authExtensionRefresh,
+  authExtensionToken,
+  authLinkConfirm,
+  authLinkDecline,
+  authMe,
+  authSessionsList,
+  authSessionsRevoke,
+  authSessionsRevokeOthers,
+  authSignIn,
+  authSignOut,
+  authStepUpChallenge,
+  authStepUpVerify,
+  AppError,
+  SESSION_ABSOLUTE_S,
+  STEP_UP_MAX_AGE_S,
+  type AuthMethod,
+} from '@autopilot/contracts';
+import type { FastifyInstance } from 'fastify';
+import { deviceLabel, ipPrefix } from '../auth/audit.js';
+import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
+import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
+import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
+import { decideLink } from '../auth/linking.js';
+import type { AuthServices } from '../auth/services.js';
+import {
+  mintGrantCookie,
+  startChallenge,
+  verifyChallenge,
+  type StepUpActor,
+} from '../auth/step-up.js';
+import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-session.js';
+import type { Principal } from '../deps';
+import { defineRoute } from '../routing/defineRoute';
+
+interface SignInState {
+  readonly n: string;
+  /** Present for a step-up re-authentication: the user who must come back. */
+  readonly su?: string;
+  readonly exp: number;
+}
+
+const STATE_TTL_S = 600;
+
+function webActor(principal: Principal | null): StepUpActor {
+  if (!principal?.sid || !principal.idpUserId)
+    throw new AppError('unauthenticated', 'Authentication required');
+  return {
+    userId: principal.userId,
+    sid: principal.sid,
+    idpUserId: principal.idpUserId,
+    authTime: principal.authTime,
+  };
+}
+
+const methodLabel = (m: AuthMethod): AuthMethod => m;
+
+export function registerAuthRoutes(app: FastifyInstance): void {
+  const s = (): AuthServices => app.autopilot.auth;
+
+  defineRoute(app, authSignIn, {
+    handler: (ctx) => {
+      const svc = s();
+      if (ctx.query.stepUp && !ctx.principal) {
+        throw new AppError('unauthenticated', 'Authentication required');
+      }
+      const state: SignInState = {
+        n: randomBytes(18).toString('base64url'),
+        ...(ctx.query.stepUp && ctx.principal ? { su: ctx.principal.userId } : {}),
+        exp: Math.floor(svc.now() / 1000) + STATE_TTL_S,
+      };
+      ctx.setCookie(COOKIE.state, signPayload(svc.secrets.contextKey, state), {
+        maxAgeSeconds: STATE_TTL_S,
+      });
+      return Promise.resolve({
+        authorizationUrl: svc.provider.authorizationUrl({
+          state: state.n,
+          redirectUri: svc.redirectUri,
+          maxAgeZero: ctx.query.stepUp === 'true',
+        }),
+      });
+    },
+  });
+
+  defineRoute(app, authCallback, {
+    handler: async (ctx) => {
+      const svc = s();
+      const nowS = Math.floor(svc.now() / 1000);
+      const state = verifyPayload<SignInState>(svc.secrets.contextKey, ctx.cookies[COOKIE.state]);
+      const failure = async (detail: string): Promise<never> => {
+        await svc.audit.record({
+          name: 'auth.sign_in.failure',
+          userId: null,
+          traceId: ctx.traceId,
+          ip: ipPrefix(ctx.ip),
+          outcome: 'denied',
+          detail,
+        });
+        await recordFailure(svc, RULES.callbackFailure, ctx.ip, (seconds) =>
+          svc.audit.record({
+            name: 'auth.lockout',
+            userId: null,
+            traceId: ctx.traceId,
+            ip: ipPrefix(ctx.ip),
+            outcome: 'denied',
+            detail: `callback:${String(seconds)}s`,
+          }),
+        );
+        throw new AppError('invalid_request', 'Sign-in failed');
+      };
+      await assertNotLocked(svc, RULES.callbackFailure, ctx.ip);
+      if (!state || state.exp < nowS || !safeEqual(state.n, ctx.query.state))
+        return failure('bad_state');
+      ctx.clearCookie(COOKIE.state);
+      let result;
+      try {
+        result = await svc.provider.authenticateWithCode(ctx.query.code, {
+          ip: ctx.ip,
+          userAgent: ctx.userAgent,
+        });
+      } catch {
+        return failure('provider_rejected');
+      }
+      if (!result.user.emailVerified) return failure('email_unverified');
+      const link = decideLink(result);
+      if (link.kind === 'refuse') return failure('link_unverified_email');
+      let userId = await svc.identities.findUserId(result.user.id);
+      if (state.su !== undefined && userId !== state.su) return failure('step_up_wrong_user');
+      userId ??= await svc.identities.createUser({
+        providerUserId: result.user.id,
+        email: result.user.email,
+      });
+      const sid = result.session.sid;
+      ctx.setCookie(COOKIE.session, result.sealedSession, { maxAgeSeconds: SESSION_ABSOLUTE_S });
+      const linkPending = link.kind === 'pending_confirmation';
+      if (linkPending) await svc.identities.setLinkPending(userId, true);
+      const webCtx = {
+        uid: userId,
+        wu: result.user.id,
+        seen: nowS,
+        ca: nowS,
+        ...(linkPending ? { lp: true as const } : {}),
+      };
+      const c = contextCookie(svc, webCtx);
+      ctx.setCookie(c.name, c.value, c.options);
+      const csrf = csrfCookie(svc, sid);
+      ctx.setCookie(csrf.name, csrf.value, csrf.options);
+      await svc.audit.record({
+        name: linkPending ? 'auth.link.requested' : 'auth.sign_in.success',
+        userId,
+        traceId: ctx.traceId,
+        subjectId: sid,
+        ip: ipPrefix(ctx.ip),
+        userAgent: deviceLabel(ctx.userAgent),
+        outcome: 'ok',
+        detail: methodLabel(result.session.authMethod),
+      });
+      if (linkPending) return { status: 'link_pending' as const };
+      if (state.su === undefined) return { status: 'signed_in' as const };
+      if (result.session.authMethod !== 'passkey') return { status: 'totp_required' as const };
+      // Passkey user verification (biometric or PIN) counts as the second factor.
+      const grant = mintGrantCookie(svc, { sid, userId, method: 'passkey', iat: nowS });
+      ctx.setCookie(grant.name, grant.value, grant.options);
+      await svc.audit.record({
+        name: 'auth.step_up.success',
+        userId,
+        traceId: ctx.traceId,
+        subjectId: sid,
+        outcome: 'ok',
+        detail: 'passkey',
+      });
+      return { status: 'step_up_complete' as const };
+    },
+  });
+
+  defineRoute(app, authMe, {
+    handler: (ctx) => {
+      const p = ctx.principal;
+      const fresh = (t: number | undefined) =>
+        t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
+      return Promise.resolve({
+        userId: p?.userId ?? '',
+        audience: p?.audience ?? 'web',
+        stepUpFresh: fresh(p?.authTime) && fresh(p?.stepUp?.at),
+        linkPending: p?.linkPending === true,
+      });
+    },
+  });
+
+  defineRoute(app, authSignOut, {
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      await s().provider.revokeSession(actor.sid);
+      for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
+      await s().audit.record({
+        name: 'auth.sign_out',
+        userId: actor.userId,
+        traceId: ctx.traceId,
+        subjectId: actor.sid,
+        outcome: 'ok',
+      });
+      return { ok: true as const };
+    },
+  });
+
+  defineRoute(app, authSessionsList, {
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      const sessions = await s().provider.listSessions(actor.idpUserId);
+      return {
+        items: sessions.map((x) => ({
+          id: x.sid,
+          current: x.sid === actor.sid,
+          createdAt: new Date(x.createdAt * 1000).toISOString(),
+          lastActiveAt: new Date(x.lastActiveAt * 1000).toISOString(),
+          authMethod: x.authMethod,
+          device: deviceLabel(x.userAgent),
+          ipPrefix: ipPrefix(x.ip),
+        })),
+      };
+    },
+  });
+
+  defineRoute(app, authSessionsRevoke, {
+    // Ownership is the provider's: only the caller's own sessions are revocable. Others are 404.
+    ownership: async (_tx, principal, id) =>
+      (await s().provider.listSessions(webActor(principal).idpUserId)).some((x) => x.sid === id),
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      await s().provider.revokeSession(ctx.params.sessionId);
+      if (ctx.params.sessionId === actor.sid)
+        for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
+      await s().audit.record({
+        name: 'auth.session.revoke',
+        userId: actor.userId,
+        traceId: ctx.traceId,
+        subjectId: ctx.params.sessionId,
+        outcome: 'ok',
+      });
+      return { ok: true as const };
+    },
+  });
+
+  defineRoute(app, authSessionsRevokeOthers, {
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      const others = (await s().provider.listSessions(actor.idpUserId)).filter(
+        (x) => x.sid !== actor.sid,
+      );
+      for (const x of others) {
+        await s().provider.revokeSession(x.sid);
+        await s().audit.record({
+          name: 'auth.session.revoke',
+          userId: actor.userId,
+          traceId: ctx.traceId,
+          subjectId: x.sid,
+          outcome: 'ok',
+        });
+      }
+      return { revoked: others.length };
+    },
+  });
+
+  defineRoute(app, authStepUpChallenge, {
+    handler: async (ctx) => ({ challengeId: await startChallenge(s(), webActor(ctx.principal)) }),
+  });
+
+  defineRoute(app, authStepUpVerify, {
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      const grant = await verifyChallenge(
+        s(),
+        actor,
+        ctx.body.challengeId,
+        ctx.body.code,
+        ctx.traceId,
+      );
+      ctx.setCookie(grant.name, grant.value, grant.options);
+      const csrf = csrfCookie(s(), actor.sid); // privilege change: rotate the CSRF token
+      ctx.setCookie(csrf.name, csrf.value, csrf.options);
+      return { method: 'totp' as const };
+    },
+  });
+
+  const resolveLink =
+    (outcome: 'confirmed' | 'declined') =>
+    async (ctx: {
+      principal: Principal | null;
+      traceId: string;
+      setCookie: (n: string, v: string, o?: { maxAgeSeconds?: number }) => void;
+    }) => {
+      const actor = webActor(ctx.principal);
+      await s().identities.setLinkPending(actor.userId, false);
+      const c = contextCookie(s(), {
+        uid: actor.userId,
+        wu: actor.idpUserId,
+        seen: Math.floor(s().now() / 1000),
+        ca: ctx.principal?.authTime ?? Math.floor(s().now() / 1000),
+      });
+      ctx.setCookie(c.name, c.value, c.options);
+      await s().audit.record({
+        name: outcome === 'confirmed' ? 'auth.link.confirmed' : 'auth.link.declined',
+        userId: actor.userId,
+        traceId: ctx.traceId,
+        subjectId: actor.sid,
+        outcome: 'ok',
+      });
+      return { ok: true as const };
+    };
+  defineRoute(app, authLinkConfirm, { handler: resolveLink('confirmed') });
+  defineRoute(app, authLinkDecline, { handler: resolveLink('declined') });
+
+  defineRoute(app, authExtensionPair, {
+    handler: (ctx) =>
+      startPairing(s(), {
+        userId: webActor(ctx.principal).userId,
+        codeChallenge: ctx.body.codeChallenge,
+        deviceLabel: ctx.body.deviceLabel,
+      }),
+  });
+  defineRoute(app, authExtensionToken, {
+    handler: (ctx) => completePairing(s(), ctx.body.code, ctx.body.codeVerifier, ctx.traceId),
+  });
+  defineRoute(app, authExtensionRefresh, {
+    handler: (ctx) => refresh(s(), ctx.body.refreshToken, ctx.traceId),
+  });
+
+  defineRoute(app, authDevicesList, {
+    handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),
+  });
+  defineRoute(app, authDevicesRevoke, {
+    ownership: async (_tx, principal, id) =>
+      (await s().pairings.list(principal.userId)).some((d) => d.pairingId === id),
+    handler: async (ctx) => {
+      const ok = await revokeDevice(
+        s(),
+        webActor(ctx.principal).userId,
+        ctx.params.pairingId,
+        ctx.traceId,
+      );
+      if (!ok) throw new AppError('not_found', 'Not found');
+      return { ok: true as const };
+    },
+  });
+}
+
+export { hmac };

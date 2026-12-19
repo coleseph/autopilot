@@ -25,6 +25,21 @@ describe('defineRoute registration rules', () => {
     ).rejects.toThrow(/missing authz declaration/);
   });
 
+  it('rejects a stepUp route that allows the extension audience (T-103 rule 8)', async () => {
+    const c = defineContract({
+      ...base,
+      id: 'x.stepup',
+      path: '/v1/x/step',
+      auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+      stepUp: true,
+    });
+    await expect(
+      reg((a) => {
+        defineRoute(a, c, { handler: ok });
+      }),
+    ).rejects.toThrow(/only the web audience/);
+  });
+
   it('rejects owner route without ownership fn', async () => {
     const c = defineContract({
       ...base,

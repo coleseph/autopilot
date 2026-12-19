@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { serializeCookie, type SetCookie } from './auth/cookies';
 import type { AppDeps } from './deps';
 import { registerErrorHandling } from './plugins/error-handler';
 import { parseQuery } from './plugins/query';
@@ -36,6 +37,7 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
   });
   app.decorate('autopilot', { ...deps, draining: false });
   app.decorateRequest('principal', null);
+  app.decorateRequest('pendingCookies', null as unknown as SetCookie[]); // set per request in onRequest
   app.removeContentTypeParser('text/plain'); // JSON bodies only: anything else is 415
 
   // Every route must come from defineRoute (carries the contract); OPTIONS is CORS-only.
@@ -71,7 +73,18 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
 
   // Principal first so the rate limiter can key by user (T-103 supplies the real resolver).
   app.addHook('onRequest', async (req) => {
-    req.principal = await app.autopilot.principals.resolve(req.headers);
+    req.pendingCookies = [];
+    req.principal = await app.autopilot.principals.resolve(req.headers, req.pendingCookies);
+  });
+  app.addHook('onSend', (req, reply, payload, done) => {
+    const cookies = (req.pendingCookies as typeof req.pendingCookies | null) ?? [];
+    if (cookies.length > 0) {
+      void reply.header(
+        'set-cookie',
+        cookies.map((c) => serializeCookie(c.name, c.value, c.options)),
+      );
+    }
+    done(null, payload);
   });
   await app.register(rateLimit, { global: false, hook: 'onRequest' });
 

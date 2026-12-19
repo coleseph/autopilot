@@ -1,6 +1,6 @@
 # @autopilot/sources
 
-Discovery connectors, the SSRF-safe fetch stack and the job URL resolver (T-301). Board connectors (Greenhouse, Lever, Ashby) arrive in T-302; normalization, dedupe and enrichment in T-306.
+Discovery connectors, the SSRF-safe fetch stack and the job URL resolver (T-301). Board connectors (Greenhouse, Lever, Ashby) are in `src/ats` (T-302); normalization, dedupe and enrichment in T-306.
 
 ## Fetch stack
 
@@ -20,6 +20,18 @@ Connectors never open sockets. They get a `DiscoveryClient` built by `createDisc
 ## Connectors
 
 A `SourceConnector` has `list(board, client)`, optional `fetchDetail(posting, client)`, and a pure `normalize(posting, board)`. Its `source` carries the `TermsFlags` (`@autopilot/contracts`) and a licence/ToS note (ADR-0010); `ConnectorRegistry` refuses a connector without valid flags or a note. `toJobRecord` validates the output with `NormalizedJobSchema` and stamps the source's terms flags on every job record. The database refuses job rows without them (migration 0008).
+
+## Board connectors (`src/ats`, T-302)
+
+`boardConnectors()` returns a registry with Greenhouse, Lever and Ashby, all `api` mode with `public_api` terms flags and a licence note. Each parses the response with a lenient Zod schema (unknown keys kept, wrong types fail the board) and slugs are restricted to `[A-Za-z0-9._-]` before they enter a URL.
+
+- **Greenhouse**: list with `content=true` (entity-escaped HTML description), then per job `questions=true&pay_transparency=true`. A job that 404s between the two calls keeps its list data. Pay ranges of one currency combine into min/max.
+- **Lever**: `?mode=json`. An HTML answer with a 200 fails the board as `ConnectorError:not_json`. Only annual salary is kept. EU-hosted sites need the registry to record the region (T-304).
+- **Ashby**: `includeCompensation=true`; unlisted jobs are skipped; only the annual Salary component is kept.
+- **SmartRecruiters**: pages of 100 (bounded at 50 pages), detail call per posting for the description; an unknown company is 200 with zero results, i.e. an empty board. **Recruitee**: company is a subdomain (single host label only); a wrong slug fails at DNS and is reported as `unknown_company`. **Workable**: widget feed with `details=true`; 404 is `unknown_company` (T-303).
+- **FormSchema** (`form-schema.ts`): `connector.formSchema(posting)` is pure and returns the form for ATSs whose API has it (Greenhouse). EEO and demographic questions carry `sensitive: true` (their answers are S3: never logged or sent to a model). A field type we don't know returns `null` (incomplete) instead of a partial schema, so the lane policy sends it to Manual. The shape is local to this package until T-405 moves it into `ats-core`.
+
+Recordings in `src/ats/__tests__/fixtures` are synthetic, built from the documented response shapes; replace them with real captures when the sandbox can reach the vendors.
 
 ## Scheduler
 

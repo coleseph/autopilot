@@ -43,7 +43,7 @@ function main(check: boolean): void {
   const next = text.slice(0, start) + generatedPolicies() + text.slice(stop);
   if (check) {
     if (next !== text) {
-      console.error('retention policies in 0010 are stale; run pnpm gen:privacy');
+      console.error('retention policies are stale; run pnpm gen:privacy');
       process.exit(1);
     }
     return;

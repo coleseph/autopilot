@@ -1,0 +1,52 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-303 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://apply.workable.com/api/v1/widget/accounts/acme?details=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"name\":\"Acme\",\"jobs\":[{\"title\":\"ML Engineer\",\"shortcode\":\"ABC123DEF4\",\"url\":\"https://apply.workable.com/j/ABC123DEF4\",\"application_url\":\"https://apply.workable.com/j/ABC123DEF4/apply\",\"telecommuting\":true,\"city\":\"Boston\",\"state\":\"Massachusetts\",\"country\":\"United States\",\"published_on\":\"2026-12-05\",\"description\":\"<p>Train &amp; ship models.</p>\"},{\"title\":\"Office Manager\",\"shortcode\":\"ZZZ999XXX1\",\"url\":\"https://apply.workable.com/j/ZZZ999XXX1\",\"telecommuting\":false,\"city\":\"Denver\",\"country\":\"United States\",\"created_at\":\"2026-12-06T12:00:00.000Z\"}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://apply.workable.com/api/v1/widget/accounts/ghost?details=true",
+          "headers": []
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"error\":\"Not found\"}"
+          }
+        }
+      }
+    ]
+  }
+}
