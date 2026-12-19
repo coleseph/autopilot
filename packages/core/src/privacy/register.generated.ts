@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '4dcc9f0f20a1ba8d7572005f1b4ce2822577d9ee428ca7631c7d7900d47cf4f6';
+export const REGISTER_HASH = '526fa2f61296540b8757cd9630f3e0d58e7882c667158715e26bc4303ce5e111';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4073,6 +4073,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'request_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4280,6 +4285,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'suppressed',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'outreach_crawls',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'crawled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pages_read',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found',
         cls: 'S1',
         flags: '',
       },

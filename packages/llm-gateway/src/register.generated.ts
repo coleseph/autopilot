@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '6c97c69503782e693d9026ea66fea3aa9d70b35d0a99f59c3a1329098204132d';
+export const REGISTER_HASH = '77a13370cd50cfd63cf03daef500c586b6ea9476573f9257a8acfc767388b69c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -29,6 +29,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_runs.ended_at': { cls: 'S1', flags: '' },
   'agent_runs.id': { cls: 'S1', flags: '' },
   'agent_runs.killed_by': { cls: 'S1', flags: '' },
+  'agent_runs.request_key': { cls: 'S1', flags: '' },
   'agent_runs.started_at': { cls: 'S1', flags: '' },
   'agent_runs.status': { cls: 'S1', flags: '' },
   'agent_runs.updated_at': { cls: 'S1', flags: '' },
@@ -635,6 +636,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'outcome_facts.title_family_id': { cls: 'S0', flags: '' },
   'outcome_facts.updated_at': { cls: 'S1', flags: '' },
   'outcome_facts.user_id': { cls: 'S1', flags: '' },
+  'outreach_crawls.company_id': { cls: 'S0', flags: '' },
+  'outreach_crawls.crawled_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.created_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.found': { cls: 'S1', flags: '' },
+  'outreach_crawls.id': { cls: 'S1', flags: '' },
+  'outreach_crawls.pages_read': { cls: 'S1', flags: '' },
+  'outreach_crawls.updated_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.user_id': { cls: 'S1', flags: '' },
   'payment_fingerprints.active': { cls: 'S1', flags: '' },
   'payment_fingerprints.created_at': { cls: 'S0', flags: '' },
   'payment_fingerprints.fingerprint_hmac': { cls: 'S2', flags: 'H' },

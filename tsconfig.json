@@ -23,6 +23,9 @@
       "path": "apps/workers"
     },
     {
+      "path": "apps/runner"
+    },
+    {
       "path": "packages/contracts"
     },
     {
