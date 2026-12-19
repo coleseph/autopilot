@@ -225,6 +225,13 @@
       "when": 1797687270303,
       "tag": "0035_t508_billing_support",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797687969615,
+      "tag": "0036_t604_contacts_validate",
+      "breakpoints": true
     }
   ]
 }
