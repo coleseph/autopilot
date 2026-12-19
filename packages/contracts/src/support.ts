@@ -42,3 +42,24 @@ export const SupportActivityItem = z.object({
   at: z.iso.datetime(),
 });
 export type SupportActivityItem = z.infer<typeof SupportActivityItem>;
+
+/**
+ * Staff audit actions (docs/design/T-512.md section 5). These go to `staff_audit_events`, not to a
+ * user's audit log. The database CHECK is generated from this list and a test compares them.
+ */
+export const STAFF_AUDIT_ACTIONS = [
+  'staff.sign_in',
+  'staff.sign_in_failed',
+  'staff.create',
+  'staff.disable',
+  'staff.enrol.issue',
+  'staff.key.enroll',
+  'staff.key.clone_suspected',
+  'staff.session.revoke_all',
+  'breakglass.request',
+  'breakglass.approve',
+] as const;
+export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
+
+export const STAFF_ROLES = ['support', 'admin'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
