@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@autopilot/config": "workspace:*",
+    "@autopilot/core": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
