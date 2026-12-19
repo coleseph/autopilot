@@ -48,20 +48,14 @@ function queryString(query: Record<string, unknown> | undefined): string {
   return s ? `?${s}` : '';
 }
 
-/** Normalises the optional args tuple of generated client methods. */
-export function argsOf(a: unknown[]): {
-  params?: Record<string, unknown>;
-  query?: Record<string, unknown>;
-  body?: unknown;
-} {
-  return a[0] ?? {};
-}
-
 export async function callRoute<C extends RouteContract>(
   contract: C,
-  args: { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown },
+  callArgs:
+    | { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown }
+    | undefined,
   opts: ClientOptions,
 ): Promise<CallResult<C>> {
+  const args = callArgs ?? {};
   const doFetch = opts.fetch ?? fetch;
   const headers: Record<string, string> = {
     accept: 'application/json',

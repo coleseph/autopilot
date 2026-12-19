@@ -13,6 +13,7 @@
   "dependencies": {
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
+    "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@aws-sdk/client-s3": "^3.1194.0",

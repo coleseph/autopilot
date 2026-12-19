@@ -27,10 +27,12 @@ export function enforceAuthn(
       throw new AppError('forbidden', 'CSRF token missing or invalid');
     }
   }
-  if (
-    contract.stepUp &&
-    (!principal.authTime || nowSeconds - principal.authTime > STEP_UP_MAX_AGE_SECONDS)
-  ) {
+  if (contract.stepUp) requireStepUp(principal, nowSeconds);
+}
+
+/** Throws `step_up_required` unless the caller authenticated strongly in the last five minutes. For handlers whose step-up depends on the request body. */
+export function requireStepUp(principal: Principal, nowSeconds: number): void {
+  if (!principal.authTime || nowSeconds - principal.authTime > STEP_UP_MAX_AGE_SECONDS) {
     throw new AppError('step_up_required', 'Recent authentication required');
   }
 }
