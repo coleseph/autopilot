@@ -29,6 +29,12 @@ export const SYSTEM_SCOPES = {
   gmail_sync: { subject: 'user', description: 'Sync and classify one user’s job-search mail' },
   /** Matching and ranking for one user (T-309, T-311). */
   matching: { subject: 'user', description: 'Score and rank jobs for a user' },
+  /**
+   * Billing sync for one user (T-508): writes subscriptions, entitlements, billing_customers and
+   * payment_fingerprints from state fetched from Stripe, for the scoped user only. Duplicate-card
+   * detection across users is the app_card_active_elsewhere() SECURITY DEFINER function (0032).
+   */
+  billing_sync: { subject: 'user', description: 'Sync a user’s plan and limits from Stripe' },
   /** Notifications for one user (T-509). */
   notification_send: { subject: 'user', description: 'Send a notification to a user' },
   /** Workflow steps acting for one user (T-107). */
@@ -59,6 +65,14 @@ export const SYSTEM_SCOPES = {
   gmail_scheduler: {
     subject: 'none',
     description: 'Find Gmail connections due a sync or watch renewal',
+  },
+  /**
+   * Stores a verified Stripe webhook event and maps its customer to a user (T-508). The mapping is
+   * the app_billing_customer_user() SECURITY DEFINER function (migration 0032); no cross-user policy.
+   */
+  billing_customer_lookup: {
+    subject: 'none',
+    description: 'Record a Stripe webhook event and find which user its customer belongs to',
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },

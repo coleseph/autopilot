@@ -3,3 +3,4 @@
 One per worker or operational procedure.
 
 - [restore.md](restore.md): after a database restore, re-apply completed account deletions before taking traffic (T-210).
+- [incident-response.md](incident-response.md): severity, roles, first hour, containment playbooks, evidence, notification and post-incident review (T-510 G6).

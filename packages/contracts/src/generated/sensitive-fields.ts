@@ -12,6 +12,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'enc_refresh_token',
   'enc_value',
   'file_id',
+  'fingerprint_hmac',
   'google_sub',
   'home_geo',
   'ip_hash',

@@ -4,6 +4,7 @@ import {
   EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
+  RAW_BODY_PATHS,
   SENSITIVE_FIELD_NAMES,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -49,6 +50,12 @@ export interface HandlerContext<C extends RouteContract> {
    * third party's token themselves); undefined on every other route.
    */
   authorization: string | undefined;
+  /**
+   * Only on RAW_BODY_PATHS: the exact request bytes and the caller's signature header, which the
+   * handler verifies itself. Undefined on every other route (bodies there are parsed JSON).
+   */
+  rawBody: Buffer | undefined;
+  signature: string | undefined;
   /** Queue a Set-Cookie for the response. */
   setCookie(name: string, value: string, options?: CookieOptions): void;
   clearCookie(name: string): void;
@@ -111,6 +118,11 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
         fail(`sensitive field "${key}" in ${where}`);
     }
   }
+  if (Object.hasOwn(RAW_BODY_PATHS, contract.path)) {
+    if (auth.kind !== 'public') fail('raw-body paths must be public');
+    if (contract.body) fail('raw-body paths take no body schema');
+    if (contract.method !== 'POST') fail('raw-body paths are POST only');
+  }
   if (contract.body && (contract.method === 'GET' || contract.method === 'DELETE'))
     fail('body on GET/DELETE');
   for (const [where, schema] of [
@@ -152,6 +164,9 @@ export function defineRoute<const C extends RouteContract>(
   }
   const rate = contract.rateLimit ?? 'default';
   const externalBearer = (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path);
+  const rawHeader = Object.hasOwn(RAW_BODY_PATHS, contract.path)
+    ? RAW_BODY_PATHS[contract.path as keyof typeof RAW_BODY_PATHS]
+    : null;
   const run = async (req: FastifyRequest, reply: FastifyReply) => {
     const principal = req.principal;
     const base = {
@@ -165,6 +180,8 @@ export function defineRoute<const C extends RouteContract>(
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.headers['user-agent'] ?? '',
       authorization: externalBearer ? req.headers.authorization : undefined,
+      rawBody: rawHeader !== null && Buffer.isBuffer(req.body) ? req.body : undefined,
+      signature: rawHeader !== null ? singleHeader(req.headers[rawHeader]) : undefined,
       setCookie: (name: string, value: string, options?: CookieOptions) => {
         req.pendingCookies.push({ name, value, options: options ?? {} });
       },
@@ -197,31 +214,49 @@ export function defineRoute<const C extends RouteContract>(
     }
     return contract.response.parse(result); // strips undeclared keys (S2)
   };
-  app.route({
-    method: contract.method,
-    url: contract.path,
-    bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
-    config: {
-      autopilotContract: contract, // an onRoute hook rejects routes without it
-      rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
-    },
-    onRequest: (req, _reply, done) => {
-      try {
-        const csrf = req.headers['x-csrf-token'];
-        enforceAuthn(
-          contract,
-          req.principal,
-          req.method,
-          typeof csrf === 'string' ? csrf : undefined,
-          Math.floor(Date.now() / 1000),
-        );
-        done();
-      } catch (err) {
-        done(err as Error);
-      }
-    },
-    handler: run,
+  const register = (target: FastifyInstance) =>
+    target.route({
+      method: contract.method,
+      url: contract.path,
+      bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+      config: {
+        autopilotContract: contract, // an onRoute hook rejects routes without it
+        rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
+      },
+      onRequest: (req, _reply, done) => {
+        try {
+          const csrf = req.headers['x-csrf-token'];
+          enforceAuthn(
+            contract,
+            req.principal,
+            req.method,
+            typeof csrf === 'string' ? csrf : undefined,
+            Math.floor(Date.now() / 1000),
+          );
+          done();
+        } catch (err) {
+          done(err as Error);
+        }
+      },
+      handler: run,
+    });
+  if (rawHeader === null) {
+    register(app);
+    return;
+  }
+  // Encapsulated so the buffer parser applies to this route only; every other route keeps JSON.
+  void app.register((child, _opts, done) => {
+    child.removeAllContentTypeParsers();
+    child.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, next) => {
+      next(null, body);
+    });
+    register(child);
+    done();
   });
+}
+
+function singleHeader(v: string | string[] | undefined): string | undefined {
+  return typeof v === 'string' ? v : undefined;
 }
 
 function rateKey(req: FastifyRequest): string {

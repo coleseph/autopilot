@@ -43,8 +43,15 @@ import {
   gmailStatus,
   gmailUndo,
 } from './inbox';
+import {
+  interviewsDismiss,
+  interviewsList,
+  interviewsSchedule,
+  interviewsThankYou,
+} from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
+import { billingGet, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -116,9 +123,15 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'interviews.list': interviewsList,
+  'interviews.schedule': interviewsSchedule,
+  'interviews.thankYou': interviewsThankYou,
+  'interviews.dismiss': interviewsDismiss,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
+  'billing.get': billingGet,
+  'billing.stripe_webhook': billingStripeWebhook,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

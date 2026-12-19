@@ -1,0 +1,121 @@
+{
+  "asOf": "2026-12-19",
+  "blocking": [
+    "G1: 197 requirement(s) without evidence",
+    "G1: still open by owning item: T-002 2, T-003 6, T-005 4, T-006 25, T-007 1, T-008 2, T-101 3, T-102 4, T-103 79, T-104 1, T-105 13, T-106 7, T-107 4, T-108 47, T-109 13, T-110 19, T-111 4, T-112 10, T-203 2, T-204 2, T-205 1, T-301 7, T-310 1, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1",
+    "G2: AWS: report not filed",
+    "G2: WorkOS: report not filed",
+    "G2: Anthropic: report not filed",
+    "G2: Voyage: report not filed",
+    "G2: Stripe: report not filed",
+    "G2: Sentry: report not filed",
+    "G3: pen-test report not filed",
+    "G4: docs/legal/review.json missing",
+    "G5: docs/legal/subprocessors.md missing",
+    "G6: tabletop not run",
+    "G7: no restore drill recorded",
+    "G8: 89 threat(s) or abuse case(s) not re-reviewed",
+    "G9: aggregator:adzuna: no terms review",
+    "G9: aggregator:arbeitnow: no terms review",
+    "G9: aggregator:hn_whos_hiring: no terms review",
+    "G9: aggregator:the_muse: no terms review",
+    "G9: aggregator:usajobs: no terms review",
+    "G9: apply:ashby: no terms review",
+    "G9: apply:greenhouse: no terms review",
+    "G9: apply:lever: no terms review",
+    "G9: board:ashby: no terms review",
+    "G9: board:greenhouse: no terms review",
+    "G9: board:lever: no terms review",
+    "G9: board:recruitee: no terms review",
+    "G9: board:smartrecruiters: no terms review",
+    "G9: board:workable: no terms review",
+    "G9: crawler:career_pages: no terms review",
+    "G10: casa/status.json: letterOfValidationOn not set",
+    "G10: casa/status.json: restrictedScopeApprovedOn not set",
+    "G11: infra policy test 'G11: the general workers role holds no data key statement' not present (design 7a)",
+    "G12: CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.",
+    "G12: CO-2: T-508: billing sync idempotency key covers only the pending window.",
+    "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
+    "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).",
+    "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
+    "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
+    "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause."
+  ],
+  "gates": {
+    "G1": {
+      "blocking": 2,
+      "excepted": false,
+      "ok": false,
+      "title": "ASVS L1 + L2 verified"
+    },
+    "G10": {
+      "blocking": 2,
+      "excepted": false,
+      "ok": false,
+      "title": "Google CASA and restricted-scope approval"
+    },
+    "G11": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "DEK unwrap isolated to a privacy worker role"
+    },
+    "G12": {
+      "blocking": 7,
+      "excepted": false,
+      "ok": false,
+      "title": "Review carry-overs closed"
+    },
+    "G2": {
+      "blocking": 6,
+      "excepted": false,
+      "ok": false,
+      "title": "Provider assurance reports filed"
+    },
+    "G3": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "External penetration test"
+    },
+    "G4": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "Legal review by counsel"
+    },
+    "G5": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "Subprocessor list published"
+    },
+    "G6": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "Incident response runbook and tabletop"
+    },
+    "G7": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "Restore drill under RTO and RPO"
+    },
+    "G8": {
+      "blocking": 1,
+      "excepted": false,
+      "ok": false,
+      "title": "Threat model and abuse cases re-reviewed"
+    },
+    "G9": {
+      "blocking": 15,
+      "excepted": false,
+      "ok": false,
+      "title": "ATS and aggregator terms reviewed"
+    }
+  },
+  "go": false,
+  "rpoMinutes": 15,
+  "rtoMinutes": 240
+}

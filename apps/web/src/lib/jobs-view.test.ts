@@ -6,6 +6,7 @@ import {
   ageText,
   ghostDetail,
   ghostLevel,
+  knockoutLines,
   laneLine,
   parseLane,
   parseSkipReason,
@@ -26,6 +27,7 @@ const item = (over: Partial<QueueItem>): QueueItem => ({
   ageDays: 3,
   ghostScore: null,
   ghostReasons: [],
+  knockouts: [],
   ...over,
 });
 
@@ -74,5 +76,19 @@ describe('jobs feed view (T-312)', () => {
     expect(Object.keys(SKIP_LABEL).sort()).toEqual([...QUEUE_SKIP_REASONS].sort());
     expect(parseSkipReason('pay_too_low')).toBe('pay_too_low');
     expect(parseSkipReason('whatever')).toBeUndefined();
+  });
+
+  it('lists what the posting requires, with its own detail when there is one', () => {
+    expect(knockoutLines(item({}))).toEqual([]);
+    expect(
+      knockoutLines(
+        item({
+          knockouts: [
+            { kind: 'clearance', detail: 'Active TS/SCI' },
+            { kind: 'no_sponsorship', detail: null },
+          ],
+        }),
+      ),
+    ).toEqual(['Requires a security clearance: Active TS/SCI', 'Does not sponsor visas']);
   });
 });
