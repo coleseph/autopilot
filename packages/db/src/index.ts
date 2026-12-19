@@ -39,6 +39,7 @@ export * from './cover-approval.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';
+export * from './snapshots.js';
 export * from './scopes.js';
 export * from './vector.js';
 export * from './schema/index.js';

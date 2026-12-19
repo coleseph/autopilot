@@ -1,6 +1,6 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { RETENTION, loadConfig } from '../src/config.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
 
 const built = build();
@@ -102,7 +102,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(6);
+    expect(Object.keys(buckets)).toHaveLength(7);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -114,7 +114,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(6);
+    expect(policies).toHaveLength(7);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -122,7 +122,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(4);
+    expect(kms).toHaveLength(5);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -223,11 +223,14 @@ describe('T-005 security acceptance', () => {
       KMSKeyId: Match.anyValue(),
       EventSelectors: Match.arrayWith([{ IncludeManagementEvents: true, ReadWriteType: 'All' }]),
     });
-    const locked = Object.values(prod.findResources('AWS::S3::Bucket')).filter(
-      (b) =>
-        (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled ===
-        true,
-    );
+    const locked = Object.entries(prod.findResources('AWS::S3::Bucket'))
+      .filter(
+        ([id, b]) =>
+          !id.startsWith('StorageDeletionLedger') &&
+          (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled ===
+            true,
+      )
+      .map(([, b]) => b);
     expect(locked).toHaveLength(2);
     for (const b of locked) {
       expect(
@@ -240,6 +243,46 @@ describe('T-005 security acceptance', () => {
     }
     dev.hasResourceProperties('AWS::S3::Bucket', {
       ObjectLockConfiguration: { Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } } },
+    });
+  });
+
+  it('T-210: the deletion ledger is locked past any backup; workers put, the operator reads', () => {
+    const ledger = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
+      id.startsWith('StorageDeletionLedger'),
+    );
+    expect(ledger).toHaveLength(1);
+    const props = (ledger[0]?.[1] as { Properties: Record<string, unknown> }).Properties;
+    expect(props['ObjectLockConfiguration']).toEqual({
+      ObjectLockEnabled: 'Enabled',
+      Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: RETENTION.deletionLedgerDays } },
+    });
+    // RDS keeps automated backups for at most 35 days; the lock must outlive them.
+    expect(RETENTION.deletionLedgerDays).toBeGreaterThan(35);
+
+    const workers = policyOf(prod, 'Workers').filter((st) =>
+      JSON.stringify((st as { Resource?: unknown }).Resource).includes('StorageDeletionLedger'),
+    );
+    const ledgerActions = workers.flatMap((st) => asArray(st.Action));
+    expect(ledgerActions).toEqual(['s3:PutObject']);
+    expect(policyOf(prod, 'Api').some((st) => JSON.stringify(st).includes('DeletionLedger'))).toBe(
+      false,
+    );
+
+    const operator = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('StorageRestoreOperatorRoleDefaultPolicy'),
+    );
+    expect(operator).toHaveLength(1);
+    const opActions = (
+      operator[0]?.[1] as { Properties: { PolicyDocument: Doc } }
+    ).Properties.PolicyDocument.Statement.flatMap((st) => asArray(st.Action)).sort();
+    expect(opActions).toEqual(['kms:Decrypt', 's3:GetObject', 's3:ListBucket']);
+    prod.hasResourceProperties('AWS::IAM::Role', {
+      Description: Match.stringLikeRegexp('deletion ledger'),
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({ Condition: { Bool: { 'aws:MultiFactorAuthPresent': 'true' } } }),
+        ],
+      },
     });
   });
 

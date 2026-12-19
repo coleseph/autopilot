@@ -42,6 +42,11 @@ export const RETENTION = {
   practiceAudioDays: 1,
   accessLogDays: 365,
   appLogDays: 90,
+  /**
+   * Deletion ledger lock (T-210 3.5): longer than any database backup or PITR window (RDS allows at
+   * most 35 days), so a restore can never predate a ledger entry that has already expired.
+   */
+  deletionLedgerDays: 40,
 } as const;
 
 const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2']);

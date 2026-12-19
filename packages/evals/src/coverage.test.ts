@@ -11,6 +11,7 @@ import {
   classifyEmail,
   extractKnockouts,
   parseResume,
+  rerankMatches,
   tailorResume,
   type LlmRoute,
 } from '@autopilot/llm-gateway';
@@ -54,6 +55,7 @@ const DRAFTS: Record<string, LlmRoute<unknown>> = {
   classifyEmail,
   extractKnockouts,
   parseResume,
+  rerankMatches,
   tailorResume,
 };
 

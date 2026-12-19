@@ -282,3 +282,22 @@ describe('uuidv7', () => {
     expect(a < b).toBe(true);
   });
 });
+
+describe('UserKey.hmac', () => {
+  const k = new UserKey(userA, 3, dek());
+  it('is deterministic, key-bound and label-bound', () => {
+    expect(k.hmac('x', 'data')).toBe(k.hmac('x', 'data'));
+    expect(k.hmac('x', 'data')).toMatch(/^[0-9a-f]{64}$/);
+    expect(k.hmac('x', 'data')).not.toBe(k.hmac('y', 'data'));
+    expect(k.hmac('x', 'data')).not.toBe(k.hmac('x', 'other'));
+    expect(new UserKey(userA, 3, new Uint8Array(32).fill(9)).hmac('x', 'data')).not.toBe(
+      k.hmac('x', 'data'),
+    );
+  });
+  it('needs a label and refuses a destroyed key', () => {
+    expect(() => k.hmac('', 'data')).toThrow('label');
+    const dead = new UserKey(userA, 3, dek());
+    dead.destroy();
+    expect(() => dead.hmac('x', 'data')).toThrow('destroyed');
+  });
+});
