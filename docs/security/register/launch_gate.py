@@ -174,7 +174,54 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V1.3.4": [
+      "V1.2.4": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.2.5": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.3.6": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "never opens a connection to a host resolving to a private address"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V13.2.5": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V15.3.2": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "follows at most 3 redirects"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
+    ],
+    "V1.5.1": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects XXE before parsing and never touches the target (S1)"},
+    ],
+    "V15.2.2": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects inputs over 4 MiB and empty inputs"},
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "kills a run past the wall-clock limit"},
+    ],
+    "V15.1.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a high 31 days old"},
+    ],
+    "V15.1.2": [
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V15.2.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V14.1.1": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V14.1.2": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V2.3.1": [
+        {"kind": "test", "path": "packages/core/src/state-machine/transition.test.ts", "name": "%s + %s: allowed exactly when the table lists it"},
+    ],
+    "V2.3.3": [
+        {"kind": "test", "path": "packages/observability/src/audit.int.test.ts", "name": "rolls back with the action"},
+    ],
+    "V1.3.4": [
         {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
     ],
     "V5.1.1": [
@@ -394,4 +441,7 @@ CARRYOVERS = [
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
     {"id": "CO-12", "sourcePr": 152, "status": "open", "fixPr": None,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
+    {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
+     "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
+                "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
 ]

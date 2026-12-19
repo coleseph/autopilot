@@ -300,6 +300,8 @@ export const fakeBilling: BillingService = {
       subscription: null,
     }),
   receiveStripeEvent: () => Promise.reject(new AppError('invalid_request', 'Invalid signature')),
+  checkout: () => Promise.resolve({ url: 'https://checkout.stripe.com/c/pay/cs_test_fixture' }),
+  portal: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/test_fixture' }),
 };
 
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */

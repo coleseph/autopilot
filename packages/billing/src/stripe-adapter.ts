@@ -9,6 +9,7 @@
 import Stripe from 'stripe';
 import {
   IdempotencyKeySchema,
+  STRIPE_HOSTED_URL,
   StripeCustomerIdSchema,
   StripeSubscriptionIdSchema,
   type RefundOutcome,
@@ -42,6 +43,12 @@ function lookupKeyOf(sub: Stripe.Subscription): string | null {
   // One price per subscription in our catalog; more than one is not ours to interpret.
   if (sub.items.data.length !== 1) return null;
   return sub.items.data[0]?.price.lookup_key ?? null;
+}
+
+function hosted(url: string | null): string {
+  if (url === null || !STRIPE_HOSTED_URL.test(url))
+    throw new Error('unexpected Stripe session URL');
+  return url;
 }
 
 export function createStripeAdapter(options: StripeAdapterOptions): StripePort {
@@ -123,6 +130,45 @@ export function createStripeAdapter(options: StripeAdapterOptions): StripePort {
         refunded = true;
       }
       return refunded ? 'refunded' : 'nothing_to_refund';
+    },
+
+    async createCustomer(userId, idempotencyKey) {
+      const c = await stripe.customers.create(
+        { metadata: { user_id: userId } },
+        { idempotencyKey: IdempotencyKeySchema.parse(idempotencyKey) },
+      );
+      return StripeCustomerIdSchema.parse(c.id);
+    },
+
+    async createCheckoutSession(input) {
+      const prices = await stripe.prices.list({
+        lookup_keys: [input.priceLookupKey],
+        active: true,
+        limit: 1,
+      });
+      const price = prices.data[0];
+      if (price === undefined) throw new Error('no active price for the lookup key');
+      const session = await stripe.checkout.sessions.create(
+        {
+          mode: 'subscription',
+          customer: StripeCustomerIdSchema.parse(input.customerId),
+          client_reference_id: input.userId,
+          line_items: [{ price: price.id, quantity: 1 }],
+          success_url: input.successUrl,
+          cancel_url: input.cancelUrl,
+          subscription_data: { metadata: { user_id: input.userId } },
+        },
+        { idempotencyKey: IdempotencyKeySchema.parse(input.idempotencyKey) },
+      );
+      return hosted(session.url);
+    },
+
+    async createPortalSession(customerId, returnUrl) {
+      const session = await stripe.billingPortal.sessions.create({
+        customer: StripeCustomerIdSchema.parse(customerId),
+        return_url: returnUrl,
+      });
+      return hosted(session.url);
     },
   };
 }
