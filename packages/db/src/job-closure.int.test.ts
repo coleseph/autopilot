@@ -1,6 +1,6 @@
 /**
  * T-706 integration tests (real Postgres 16): a posting closes only after two complete listings without
- * it, six hours apart; a listing that would close over half a board is held; a job that returns resets.
+ * it, six hours apart; a listing that would close a large share of a board is held, then confirmed or healed; a job that returns resets.
  */
 import { randomUUID } from 'node:crypto';
 import type { TermsFlags } from '@autopilot/contracts';
@@ -118,32 +118,72 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 closing postings that leave a
     expect((await state())['job-4']).toMatchObject({ closed: false, missing_count: 0 });
   });
 
-  it('holds a listing that would close more than half the board, and flags the board', async () => {
-    await listing([1, 2, 3, 4]);
-    await listing([1]); // 2, 3, 4 missing once: nothing is due yet, so nothing is held
-    const held = (): Promise<boolean> =>
-      tdb.pool
-        .query<{ held: boolean }>(
-          'SELECT listing_held_at IS NOT NULL AS held FROM company_boards WHERE id = $1',
-          [boardId],
-        )
-        .then((r) => r.rows[0]?.held ?? false);
+  const twelve = Array.from({ length: 12 }, (_, i) => i + 1);
+  const held = (): Promise<boolean> =>
+    tdb.pool
+      .query<{ held: boolean }>(
+        'SELECT listing_held_at IS NOT NULL AS held FROM company_boards WHERE id = $1',
+        [boardId],
+      )
+      .then((r) => r.rows[0]?.held ?? false);
+  const ageHold = (hours: number) =>
+    tdb.pool.query(
+      `UPDATE company_boards SET listing_held_at = listing_held_at - make_interval(hours => $1)
+       WHERE id = $2`,
+      [hours, boardId],
+    );
+
+  it('holds a listing that would close a large share of a board, then heals on a normal listing', async () => {
+    await listing(twelve);
+    await listing([1]); // 11 missing once: nothing is due yet, so nothing is held
     expect(await held()).toBe(false);
     await age(7);
-    const out = await listing([1]); // 3 of 4 would close
+    const out = await listing([1]); // 11 of 12 would close
     expect(out).toMatchObject({ held: true, closedJobIds: [], markedMissing: 0 });
     expect(Object.values(await state()).every((j) => !j.closed)).toBe(true);
     expect(await held()).toBe(true);
-    // A normal listing afterwards clears the flag.
-    await listing([1, 2, 3, 4]);
+    // A repeated bad listing inside the window neither closes nor moves the flag's timestamp.
+    expect((await listing([1])).held).toBe(true);
+    // A normal listing afterwards resets the jobs and clears the flag.
+    await listing(twelve);
+    expect(await held()).toBe(false);
+    expect(Object.values(await state()).every((j) => !j.closed && j.missing_count === 0)).toBe(true);
+  });
+
+  it('applies a held mass close once a later complete listing confirms it', async () => {
+    await listing(twelve);
+    await listing([1]);
+    await age(7);
+    expect((await listing([1])).held).toBe(true);
+    await ageHold(7);
+    const out = await listing([1]);
+    expect(out).toMatchObject({ held: false, massCloseConfirmed: true });
+    expect(out.closedJobIds).toHaveLength(11);
     expect(await held()).toBe(false);
   });
 
-  it('closes exactly half of a board but not more', async () => {
-    await listing([1, 2, 3, 4]);
-    await listing([1, 2]);
+  it('closes a one-job board and a board whose every job is gone', async () => {
+    await listing([1]);
+    await listing([]); // reconcile still runs when called directly; the tick never calls it for empty lists
     await age(7);
-    expect((await listing([1, 2])).closedJobIds).toHaveLength(2);
+    expect((await listing([])).closedJobIds).toHaveLength(1);
+    await tdb.pool.query('DELETE FROM jobs');
+    await listing([1, 2, 3, 4]);
+    await listing([]);
+    await age(7);
+    expect((await listing([])).closedJobIds).toHaveLength(4);
+  });
+
+  it('closes up to half of a larger board without a hold, but holds above it', async () => {
+    await listing(twelve);
+    await listing(twelve.slice(0, 6));
+    await age(7);
+    expect((await listing(twelve.slice(0, 6))).closedJobIds).toHaveLength(6);
+    await tdb.pool.query('DELETE FROM jobs');
+    await listing(twelve);
+    await listing(twelve.slice(0, 5));
+    await age(7);
+    expect((await listing(twelve.slice(0, 5))).held).toBe(true);
   });
 
   it('never closes a job that was absent from fewer than two listings (property)', async () => {

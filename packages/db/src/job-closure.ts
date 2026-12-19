@@ -6,8 +6,10 @@
  * The rule, so that a bad listing can never mass-close a board:
  * - a job absent from a listing is marked missing the first time (`first_missing_at = now()`);
  * - it closes only when it is absent again at least `CLOSE_AFTER_HOURS` after that first absence;
- * - a listing that would close more than `MAX_CLOSE_SHARE` of the board's open jobs closes none and
- *   flags the board (`listing_held_at`) for the health pass;
+ * - a listing that would close more than `max(MIN_MASS_CLOSE, MAX_CLOSE_SHARE * open jobs)` closes
+ *   none and flags the board (`listing_held_at`, set once and kept) for the health pass; a later
+ *   complete listing at least `CLOSE_AFTER_HOURS` after the flag that still makes the same jobs due
+ *   confirms the mass close and applies it, while a normal listing clears the flag;
  * - the caller never calls it for a failed, blocked, not-modified or empty listing (an empty list is
  *   indistinguishable from an outage).
  * A job that reappears is reopened by `upsertDiscoveredJobs`.
@@ -17,6 +19,8 @@ import type { Tx } from './tx.js';
 
 export const CLOSE_AFTER_HOURS = 6;
 export const MAX_CLOSE_SHARE = 0.5;
+/** A listing may always close this many jobs, so small boards and boards that empty out can close. */
+export const MIN_MASS_CLOSE = 5;
 
 export interface ListingReconciliation {
   /** Jobs closed by this listing, for the follow-up on applications that point at them. */
@@ -25,6 +29,8 @@ export interface ListingReconciliation {
   readonly markedMissing: number;
   /** True when the listing would have closed too many jobs and nothing was changed. */
   readonly held: boolean;
+  /** True when a held mass close was confirmed by this listing and applied (log `board.mass_close_confirmed`). */
+  readonly massCloseConfirmed: boolean;
 }
 
 export async function reconcileBoardListing(
@@ -47,9 +53,18 @@ export async function reconcileBoardListing(
   const rows = open.rows;
   const total = rows.length;
   const due = rows.filter((r) => r.due).map((r) => r.id);
-  if (due.length > total * MAX_CLOSE_SHARE) {
-    await tx.execute(sql`UPDATE company_boards SET listing_held_at = now() WHERE id = ${boardId}`);
-    return { closedJobIds: [], markedMissing: 0, held: true };
+  let massCloseConfirmed = false;
+  if (due.length > Math.max(MIN_MASS_CLOSE, total * MAX_CLOSE_SHARE)) {
+    const confirmed = await tx.execute<{ ok: boolean }>(sql`
+      SELECT (listing_held_at IS NOT NULL
+              AND listing_held_at <= now() - make_interval(hours => ${CLOSE_AFTER_HOURS})) AS ok
+      FROM company_boards WHERE id = ${boardId}`);
+    if (!confirmed.rows[0]?.ok) {
+      await tx.execute(sql`UPDATE company_boards
+        SET listing_held_at = COALESCE(listing_held_at, now()) WHERE id = ${boardId}`);
+      return { closedJobIds: [], markedMissing: 0, held: true, massCloseConfirmed: false };
+    }
+    massCloseConfirmed = true;
   }
   const toMark = rows.filter((r) => r.missing && !r.counting);
   if (due.length > 0)
@@ -70,5 +85,6 @@ export async function reconcileBoardListing(
     closedJobIds: due,
     markedMissing: toMark.length,
     held: false,
+    massCloseConfirmed,
   };
 }
