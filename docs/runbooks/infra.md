@@ -110,5 +110,6 @@ Still to do at deploy time:
 - A network path to the database for the session (a bastion reached with SSM Session Manager). The role has no SSM permission yet, so no access can be used until that exists.
 - An organization SCP that denies `rds-db:connect` to every principal except the app task roles and `autopilot-breakglass-*`:
   `{"Effect":"Deny","Action":"rds-db:connect","Resource":"*","Condition":{"ArnNotLike":{"aws:PrincipalArn":["arn:aws:iam::*:role/autopilot-breakglass-*","arn:aws:iam::*:role/Autopilot-*-platform-Compute*TaskRole*"]}}}`. Check the task-role pattern against the deployed names before applying.
+- Wire the break-glass review (apps/workers/src/breakglass): a `PgauditSource` over the RDS log group `/aws/rds/instance/<id>/postgresql`, and a schedule that runs `reviewBreakglassSession` for each issued request after it ends (within 24 h). The broker needs a `reviewedAt` mark and a `list` of issued requests for that; the job takes the request, incident, requester and time window as input. Its page goes to the alarm topic.
 - Wire `createLambdaBroker` (apps/admin/src/breakglass-lambda.ts) into the admin server with a `lambda:Invoke` call and the function name.
 - Writes are deliberately not available yet; a write request path needs its own design pass.
