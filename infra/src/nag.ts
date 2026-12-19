@@ -91,6 +91,11 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'Breakglass/ReviewerRole',
+    ids: (c) => [res(`${c.arnOf('Breakglass/ReviewerLogs')}:*`)],
+    reason: RESOURCE_SCOPED,
+  },
+  {
     path: 'GithubDeployRole',
     ids: (c) => [
       res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),

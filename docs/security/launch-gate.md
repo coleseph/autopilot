@@ -93,4 +93,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.
 - CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.
 - CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.
-- CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled: a PgauditSource over the RDS log group, a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark.
+- CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, bastion/SSM and the SCP.

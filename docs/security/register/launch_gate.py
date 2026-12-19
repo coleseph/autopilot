@@ -484,6 +484,7 @@ CARRYOVERS = [
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job is scheduled: a PgauditSource over the RDS log group, "
-                "a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark."},
+                "admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark "
+                "and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, "
+                "bastion/SSM and the SCP."},
 ]
