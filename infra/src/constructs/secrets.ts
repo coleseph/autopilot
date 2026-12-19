@@ -9,6 +9,10 @@ export const APP_SECRET_NAMES = [
   'voyage-api-key',
   'workos-api-key',
   'google-oauth-client',
+  // T-508: restricted Stripe key, webhook signing secret(s), K_billing for card fingerprint HMACs.
+  'stripe-secret-key',
+  'stripe-webhook-secret',
+  'stripe-billing-hmac-key',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

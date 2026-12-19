@@ -48,6 +48,8 @@ export const AUDIT_ACTIONS = [
   'contact.add',
   'contact.mark_suppressed',
   'outreach.optout',
+  'billing.entitlements_changed',
+  'billing.duplicate_blocked',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -101,6 +103,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'contact.add': 'T-604',
   'contact.mark_suppressed': 'T-604',
   'outreach.optout': 'T-604',
+  'billing.entitlements_changed': 'T-508',
+  'billing.duplicate_blocked': 'T-508',
 };
 
 export const AUDIT_TARGET_TYPES = [

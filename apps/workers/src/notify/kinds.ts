@@ -11,14 +11,21 @@ import type { ApplicationState, TransitionReason } from '@autopilot/contracts';
 export const CHANNELS = ['email', 'push'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const KINDS = ['needs_you', 'interview', 'status_change', 'digest', 'export_ready'] as const;
+export const KINDS = [
+  'needs_you',
+  'interview',
+  'status_change',
+  'digest',
+  'export_ready',
+  'billing_blocked',
+] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
- * Account notices the user asked for themselves (a data export). They are not in the user's
+ * Account notices (a data export the user asked for, a billing block). They are not in the user's
  * preferences: email always goes to the verified account address, push never.
  */
-export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['export_ready']);
+export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['export_ready', 'billing_blocked']);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
 export const URGENT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['interview']);
@@ -125,5 +132,19 @@ export function exportReadyContent(): NotificationContent {
     title: 'Your Autopilot data export is ready',
     body: 'The data export you requested is ready. Sign in to Autopilot and open Privacy settings to download it. If you did not request it, change your password and contact support.',
     link: '/settings/privacy',
+  };
+}
+
+/**
+ * T-508 (S1, AB-06): the subscription was cancelled and refunded because its card already pays for
+ * another Autopilot account. It names no card and no other account. Support can lift the block for
+ * a legitimate case (docs/runbooks/billing.md).
+ */
+export function billingBlockedContent(): NotificationContent {
+  return {
+    kind: 'billing_blocked',
+    title: 'Your Autopilot subscription was cancelled and refunded',
+    body: 'The card used for your subscription already pays for another Autopilot account, and each card can pay for one account. We cancelled the new subscription and refunded the charge. You are on the free plan. If this is a mistake, contact support from Billing settings and we will review it.',
+    link: '/settings/billing',
   };
 }
