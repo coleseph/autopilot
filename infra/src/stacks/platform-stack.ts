@@ -103,7 +103,7 @@ export class PlatformStack extends Stack {
     }
 
     // Shared auth state and rate limits (T-709, ADR-0027): the API alone connects, by IAM.
-    const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.data });
+    const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
     cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
     cache.grantConnect(this.compute.taskRoles.api);
 

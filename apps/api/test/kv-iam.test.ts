@@ -1,8 +1,14 @@
 /** T-709 part 2: the ElastiCache IAM token, checked against an independent SigV4 computation. */
 import { createHash, createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IAM_TOKEN_TTL_S, iamTokenProvider } from '../src/auth/kv-iam';
-import { refreshIamAuth } from '../src/auth/kv-valkey';
+import {
+  IAM_RETRY_MS,
+  refreshIamAuth,
+  refreshOnReconnect,
+  startIamRefresh,
+} from '../src/auth/kv-valkey';
 
 const creds = {
   accessKeyId: 'AKIDEXAMPLE',
@@ -98,5 +104,85 @@ describe('refreshIamAuth', () => {
     await refreshIamAuth(down, { username: 'api', token: () => Promise.resolve('newer') });
     expect(down.options.password).toBe('newer');
     expect(calls).toHaveLength(1);
+  });
+});
+
+/** A stand-in for the ioredis client: status, stored password, AUTH calls, reconnect events. */
+function fakeClient(status = 'ready') {
+  const ee = new EventEmitter();
+  const auths: string[] = [];
+  return {
+    ee,
+    auths,
+    client: {
+      options: { password: 't0' as string | undefined },
+      status,
+      auth: (_u: string, p: string) => {
+        auths.push(p);
+        return Promise.resolve('OK');
+      },
+      on: (event: 'reconnecting', listener: () => void) => ee.on(event, listener),
+    },
+  };
+}
+
+describe('startIamRefresh', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('retries a failed refresh with backoff instead of waiting a full interval', async () => {
+    vi.useFakeTimers();
+    const { client, auths } = fakeClient();
+    let n = 0;
+    let failing = true;
+    const token = () => {
+      n += 1;
+      return failing
+        ? Promise.reject(new Error('no credentials'))
+        : Promise.resolve(`t${String(n)}`);
+    };
+    const stop = startIamRefresh(client, { username: 'api', token, refreshMs: 600_000 });
+    await vi.advanceTimersByTimeAsync(600_000); // first tick fails
+    expect(n).toBe(1);
+    await vi.advanceTimersByTimeAsync(IAM_RETRY_MS[0] ?? 0); // retry after 15 s, fails again
+    expect(n).toBe(2);
+    failing = false;
+    await vi.advanceTimersByTimeAsync(IAM_RETRY_MS[1] ?? 0); // retry after 30 s succeeds
+    expect(n).toBe(3);
+    expect(client.options.password).toBe('t3');
+    expect(auths).toEqual(['t3']);
+    await vi.advanceTimersByTimeAsync(IAM_RETRY_MS[2] ?? 0); // back on the normal interval
+    expect(n).toBe(3);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(n).toBe(4);
+    stop();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(n).toBe(4);
+  });
+});
+
+describe('refreshOnReconnect', () => {
+  it('after a failed refresh, a reconnect still presents a freshly minted token', async () => {
+    const { client, ee, auths } = fakeClient('reconnecting');
+    let n = 0;
+    let failing = true;
+    const token = () => {
+      n += 1;
+      return failing
+        ? Promise.reject(new Error('no credentials'))
+        : Promise.resolve(`t${String(n)}`);
+    };
+    // The periodic refresh failed: the stored token is the old one.
+    await expect(refreshIamAuth(client, { username: 'api', token })).rejects.toThrow();
+    expect(client.options.password).toBe('t0');
+    refreshOnReconnect(client, { username: 'api', token });
+    failing = false;
+    ee.emit('reconnecting');
+    await vi.waitFor(() => {
+      expect(client.options.password).toBe('t2');
+    });
+    // Not ready yet: the reconnect itself sends the stored token, no separate AUTH.
+    expect(auths).toEqual([]);
   });
 });

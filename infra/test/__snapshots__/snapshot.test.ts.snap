@@ -1878,7 +1878,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "Engine": "valkey",
         "KmsKeyId": {
           "Fn::GetAtt": [
-            "KeysDataA2F7C5E6",
+            "KeysCache82376DBB",
             "Arn",
           ],
         },
@@ -4752,6 +4752,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCache82376DBB": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: shared KV store (rate limits, auth state)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysCacheAlias253665A5": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/cache",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCredentials92347FCD": {
       "DeletionPolicy": "Delete",
@@ -12068,7 +12125,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "Engine": "valkey",
         "KmsKeyId": {
           "Fn::GetAtt": [
-            "KeysDataA2F7C5E6",
+            "KeysCache82376DBB",
             "Arn",
           ],
         },
@@ -14923,6 +14980,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCache82376DBB": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: shared KV store (rate limits, auth state)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysCacheAlias253665A5": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/cache",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCredentials92347FCD": {
       "DeletionPolicy": "Retain",

@@ -22,6 +22,7 @@ export const KV_COMMANDS = [
   'pexpire',
   'pttl',
   'ping',
+  // ioredis's ready check (enableReadyCheck, on by default) sends INFO before the first command.
   'info',
 ] as const;
 

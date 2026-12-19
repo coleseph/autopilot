@@ -211,7 +211,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(6); // the break-glass key is the sixth
+    expect(keys).toHaveLength(7); // the break-glass key and the cache key (T-709) included
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -813,6 +813,16 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     return found[0]?.Properties ?? {};
   };
 
+  it('the cache has its own KMS key, never the key that wraps user DEKs', () => {
+    const caches = Object.values(t.findResources('AWS::ElastiCache::ServerlessCache')) as {
+      Properties: { KmsKeyId: unknown };
+    }[];
+    expect(caches).toHaveLength(1);
+    const keyRef = JSON.stringify(caches[0]?.Properties.KmsKeyId);
+    expect(keyRef).toMatch(/KeysCache/);
+    expect(keyRef).not.toMatch(/KeysData/);
+  });
+
   it('is serverless Valkey 8 in the isolated subnets, on our KMS key, with no snapshots', () => {
     const c = one('AWS::ElastiCache::ServerlessCache');
     expect(c).toMatchObject({
@@ -821,7 +831,7 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
       ServerlessCacheName: 'autopilot-prod-kv',
       SnapshotRetentionLimit: 0,
     });
-    expect(JSON.stringify(c.KmsKeyId)).toMatch(/KeysData/);
+    expect(JSON.stringify(c.KmsKeyId)).toMatch(/KeysCache/);
     // The isolated "data" subnets, the same tier as Postgres.
     expect(JSON.stringify(c.SubnetIds)).toMatch(/NetworkVpcdataSubnet/);
     expect(c.UserGroupId).toBeDefined();

@@ -175,23 +175,67 @@ export async function refreshIamAuth(
   if (client.status === 'ready') await client.auth(cfg.username, token);
 }
 
-/** Refreshes every `refreshMs`; a failure waits for the next tick. Unref'd: never holds the process. */
+/** Backoff after a failed refresh, so the stored token never ages past its 15 minutes. */
+export const IAM_RETRY_MS: readonly number[] = [15_000, 30_000, 60_000];
+
+/**
+ * Refreshes every `refreshMs`. A failed refresh is retried after 15 s, 30 s, then every 60 s until
+ * one succeeds, then the normal interval resumes. Timers are unref'd: they never hold the process.
+ * Returns a stop function.
+ */
 export function startIamRefresh(
   client: IamRefreshable,
   cfg: Pick<ValkeyIamConfig, 'username' | 'token' | 'refreshMs'>,
-): NodeJS.Timeout {
-  const timer = setInterval(() => {
+): () => void {
+  const every = cfg.refreshMs ?? IAM_REFRESH_MS;
+  let timer: NodeJS.Timeout | undefined;
+  let stopped = false;
+  let failures = 0;
+  const schedule = (ms: number): void => {
+    if (stopped) return;
+    timer = setTimeout(tick, ms);
+    timer.unref();
+  };
+  function tick(): void {
+    refreshIamAuth(client, cfg).then(
+      () => {
+        failures = 0;
+        schedule(every);
+      },
+      () => {
+        const wait = IAM_RETRY_MS[Math.min(failures, IAM_RETRY_MS.length - 1)] ?? every;
+        failures += 1;
+        schedule(wait);
+      },
+    );
+  }
+  schedule(every);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/**
+ * Mints a fresh token whenever the client starts a reconnect, so a reconnect after a failed
+ * periodic refresh does not present an expired token. ioredis waits at least 100 ms
+ * (`retryStrategy`) before reconnecting, and minting is a local SigV4 presign with cached
+ * credentials. If minting is slower, that attempt fails auth and the next one uses the new token.
+ */
+export function refreshOnReconnect(
+  client: IamRefreshable & { on(event: 'reconnecting', listener: () => void): unknown },
+  cfg: Pick<ValkeyIamConfig, 'username' | 'token'>,
+): void {
+  client.on('reconnecting', () => {
     refreshIamAuth(client, cfg).catch(() => undefined);
-  }, cfg.refreshMs ?? IAM_REFRESH_MS);
-  timer.unref();
-  return timer;
+  });
 }
 
 /**
  * The shared store on ElastiCache with IAM auth (T-709 part 2). Mints the first token before
  * connecting, then every `refreshMs` mints another: the live connection re-authenticates with it
- * (extending its 12-hour limit) and a reconnect uses it. A failed refresh is left to the next one;
- * meanwhile commands keep working on the authenticated connection or fail closed.
+ * (extending its 12-hour limit). A failed refresh is retried with backoff, and every reconnect mints
+ * its own token; meanwhile commands keep working on the authenticated connection or fail closed.
  */
 export async function createValkeyKvWithIam(
   cfg: ValkeyIamConfig,
@@ -203,11 +247,12 @@ export async function createValkeyKvWithIam(
     valkeyClientOptions({ ...cfg, username: cfg.username, password: first }),
   );
   client.on('error', () => undefined);
-  const timer = startIamRefresh(client, cfg);
+  refreshOnReconnect(client, cfg);
+  const stop = startIamRefresh(client, cfg);
   return {
     kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret),
     close: async () => {
-      clearInterval(timer);
+      stop();
       client.disconnect();
       await Promise.resolve();
     },
