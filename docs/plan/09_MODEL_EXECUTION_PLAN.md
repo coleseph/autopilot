@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **21** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **18** items
-- Pure Sonnet 5.5: **36** items
-- Sonnet work that gets an Opus 5.5 review before merge: **22** items
-- Sonnet writes the code for **54 of 75** items; Opus designs or owns **39**.
+- Pure Opus 5.5: **28** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **28** items
+- Pure Sonnet 5.5: **48** items
+- Sonnet work that gets an Opus 5.5 review before merge: **35** items
+- Sonnet writes the code for **76 of 104** items; Opus designs or owns **56**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 51 Opus 5.5 sessions, 63 Sonnet 5.5 sessions, and 22 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 71 Opus 5.5 sessions, 89 Sonnet 5.5 sessions, and 35 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -148,3 +148,37 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-604 | Outreach agent for top prospects | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs sourcing and anti-spam rules; Sonnet builds. |
 | T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | LOW | Bounded. |
 | T-606 | Content agent (LinkedIn and blog drafts) | Sonnet 5.5 | M | LOW | Bounded. |
+
+### W7 — Audit 1 remediation: make it run, then make it scale
+
+| ID | Title | Model | Size | Priority | Why |
+|---|---|---|---|---|---|
+| T-701 | Composition roots: runnable API, worker and admin processes | Opus 5.5 | L | CRITICAL | Cross-cutting wiring of every security-relevant dependency (keys, roles, scopes); a wrong default is silent. |
+| T-702 | Deployable services: images, ECS services, migrations task and deploy pipeline | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | Opus designs service topology, IAM attachment and the migrate-then-deploy order; Sonnet writes Dockerfiles, CDK and workflow YAML. |
+| T-703 | Scheduler for cross-user jobs, with leases and heartbeats | Opus 5.5 | M | CRITICAL | Concurrency and exactly-once-per-period semantics across tasks; touches worker roles and the db invariant carrier. |
+| T-704 | Draft workflow: consume workflow.draft through to ready for review | Opus 5.5 | L | CRITICAL | Durable orchestration over the state machine and provenance validator; the core product path. |
+| T-705 | Match refresh triggers and fan-out | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus designs the fan-out bound and bucket keys (cost and load blast radius); Sonnet wires the call sites. |
+| T-706 | Close postings that leave a board | Sonnet 5.5 (Opus review) | M | HIGH | Bounded and specified here; Opus review because it writes packages/db and can mass-close on a bad rule. |
+| T-707 | Applications list and detail API, and wire the pipeline screens to it | Sonnet 5.5 | M | CRITICAL | Bounded CRUD on an established route framework. |
+| T-708 | Review actions: edit, approve cover template, approve and skip | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus designs the edit-revalidation and approve hand-off contract (provenance and state machine carriers); Sonnet builds routes and wiring. |
+| T-709 | Shared store for auth state and rate limits | Opus 5.5 | M | CRITICAL | Authentication state and abuse controls; atomicity and fail-closed behaviour are easy to get subtly wrong. |
+| T-710 | Process hardening: crash handlers, floating promises and trace ids | Sonnet 5.5 (Opus review) | S | HIGH | Small, specified bug fixes; Opus review because it edits apps/api/src/auth. |
+| T-711 | Outbox dispatcher: visible failures, concurrency and no idle audit writes | Opus 5.5 | M | HIGH | Delivery semantics and the audited system-scope harness (db tx carrier). |
+| T-712 | LLM gateway: atomic budgets, shared spend and cache, typed retries | Opus 5.5 | M | HIGH | The gateway is an invariant carrier; spend correctness under concurrency. |
+| T-713 | Enrichment cost and throughput | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus designs the demand rule and eval gate (cost and recall trade-off); Sonnet implements. |
+| T-714 | Discovery at scale: shared politeness, adaptive cadence and batched writes | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus sets the cadence and politeness contract (legal and reputational blast radius); Sonnet implements batching. |
+| T-715 | Database hot paths: indexes, round trips and a seeded benchmark | Sonnet 5.5 (Opus review) | M | MEDIUM | Specified query work; Opus review because it edits packages/db and tx. |
+| T-716 | File scanning off the request path | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs the quarantine state machine and worker permissions; Sonnet builds. |
+| T-717 | Notification delivery: senders, preferences and push subscription | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus designs suppression, unsubscribe and key handling; Sonnet builds senders, routes and the screen. |
+| T-718 | Operational metrics, dashboards, alarms and SLOs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus picks the SLOs and alarm thresholds; Sonnet instruments. |
+| T-719 | Design system v2 and layout shell | Opus 5.5 design → Sonnet 5.5 impl | M | HIGH | Opus makes one coherent design pass; Sonnet implements components. |
+| T-720 | Apply the design system to existing screens | Sonnet 5.5 | M | HIGH | Bounded UI work against a written design. |
+| T-721 | Profiles, preferences and experience screens | Sonnet 5.5 | L | HIGH | Bounded screens over existing typed routes. |
+| T-722 | Answers, self-ID and voice screens | Sonnet 5.5 | M | HIGH | Bounded; S3 display rules are already specified by T-206. |
+| T-723 | Settings: security, billing, data and inbox screens | Sonnet 5.5 | L | HIGH | Bounded screens over existing typed routes. |
+| T-724 | Agents and Insights screens | Sonnet 5.5 | M | MEDIUM | Bounded screens and one read route. |
+| T-725 | Web data loading: parallel fetches, streaming and one API helper | Sonnet 5.5 | M | MEDIUM | Mechanical refactor with a measurable target. |
+| T-726 | Extension: embedded application forms and pairing that survives a restart | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs the frame trust rules and token storage trade-off (extension background is an invariant carrier); Sonnet builds. |
+| T-727 | Schema and repo tooling debt | Sonnet 5.5 (Opus review) | M | MEDIUM | Bounded cleanups; Opus review for the packages/db part. |
+| T-728 | Full-stack system test of the core journey | Opus 5.5 | L | CRITICAL | Crosses every boundary and exercises the real-employer guard; needs judgement about what to assert. |
+| T-729 | Load and capacity baseline | Sonnet 5.5 | M | MEDIUM | Scripted measurement with a clear output. |

@@ -145,6 +145,14 @@ Decisions are grouped: **A. Product decisions** (change what users get; cole sho
 ### D-22 — How runner PRs merge
 - **Status: ACCEPTED 2026-12-19 by cole — auto-merge when checks pass.** Runners squash-merge their own PRs once required checks pass; PRs flagged for Opus review (or touching an invariant carrier) also need the watchdog's approval. cole reviews after the fact; reverts via PR. Details in doc 11.
 
+### D-23 — Shared store for auth state and rate limits (Audit 1, F-09)
+- **Status: PROPOSED 2026-12-19 — proceeding on the recommendation under D-22's "do not wait" rule; cole can change it before T-709 merges.**
+Pairing codes, lockout counters, device deny lists and every rate limit live in process memory today, which breaks as soon as two API tasks run. Options: (a) **ElastiCache Serverless for Valkey** in the private subnets, TLS and IAM auth (recommended: atomic counters with TTL are native, sub-millisecond, no load on Postgres; costs roughly $6 to $90 a month at our size [Estimate]); (b) a Postgres table with a sweeper (no new service, but puts a write on the primary for every rate-limited request); (c) DynamoDB with TTL (serverless, but single-digit-millisecond latency on every request and coarser TTL). Blocks T-709, then T-714.
+
+### D-24 — Extension pairing after a browser restart (Audit 1, F-22)
+- **Status: PROPOSED 2026-12-19 — proceeding on the recommendation; cole can change it before T-726 merges.**
+Tokens are kept only in `chrome.storage.session`, so closing the browser unpairs the extension and the user must pair again with step-up each time. Options: (a) **keep session-only tokens and make re-pairing one click from the side panel** (recommended: a stolen profile directory never yields a refresh token; the cost is one extra click and a passkey touch per browser start); (b) persist the refresh token in `storage.local`, wrapped by a non-extractable WebCrypto key, with the absolute lifetime cut from 30 days to 7 (smoother, but the wrapped token and its key sit in the same profile, so the protection is against casual copying only). Blocks the pairing half of T-726.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage
