@@ -9,6 +9,9 @@
  *   scope from the closed list in scopes.ts. Scopes that act for a user must
  *   name them; every use writes an audit event in the same transaction.
  *
+ * - `withSystemTxIfAny(db, request, fn, count)`: the same, audited only when `count` of
+ *   the result is above zero (polling claims, T-711).
+ *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
  * nesting, and `app.user_id` / `app.system_scope` are set nowhere else (lint).
@@ -119,9 +122,43 @@ export async function withSystemTx<T>(
   request: SystemTxRequest,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
+  return runSystemTx(db, request, fn, null);
+}
+
+/**
+ * Like `withSystemTx`, but the `system_scope.use` audit row is written after `fn`, and only when
+ * `count(result)` is above zero; its reason carries the count (T-711). For polling claims (the
+ * outbox drain): a poll that touched no row leaves no audit row, so an idle worker writes none.
+ * Use it only where `fn` reads and writes nothing else when the count is zero.
+ */
+export async function withSystemTxIfAny<T>(
+  db: Database,
+  request: SystemTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+  count: (result: T) => number,
+): Promise<T> {
+  return runSystemTx(db, request, fn, count);
+}
+
+async function runSystemTx<T>(
+  db: Database,
+  request: SystemTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+  count: ((result: T) => number) | null,
+): Promise<T> {
   const userId = validateSystemRequest(request);
   assertNotNested();
   const { scope } = request;
+  const audit = (tx: Tx, reason: string) =>
+    tx.insert(auditEvents).values({
+      userId,
+      actor: `system:${scope}`,
+      action: 'system_scope.use',
+      targetType: 'system_scope',
+      targetId: scope,
+      reason,
+      traceId: request.traceId,
+    });
   return storage.run({ kind: 'system', scope, userId }, () =>
     db.transaction(async (tx) => {
       // One round trip (T-715); a subjectless scope sets no user id.
@@ -130,16 +167,14 @@ export async function withSystemTx<T>(
           ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
           : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
       );
-      await tx.insert(auditEvents).values({
-        userId,
-        actor: `system:${scope}`,
-        action: 'system_scope.use',
-        targetType: 'system_scope',
-        targetId: scope,
-        reason: request.reason,
-        traceId: request.traceId,
-      });
-      return fn(tx);
+      if (count === null) {
+        await audit(tx, request.reason);
+        return fn(tx);
+      }
+      const result = await fn(tx);
+      const n = count(result);
+      if (n > 0) await audit(tx, `${request.reason} (${String(n)} rows)`);
+      return result;
     }),
   );
 }

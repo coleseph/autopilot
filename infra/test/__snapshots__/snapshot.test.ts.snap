@@ -6514,6 +6514,126 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityOutboxDead03DAB504F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxDead13CAD6FA3": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxDead2747BFBBC": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed0FA3D573D": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed14AA8F8F8": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed210B328F0": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityQueueAge0D2B79599": {
       "Properties": {
         "FilterPattern": "{ $.event = "queue.depth" }",
@@ -7096,6 +7216,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "never-llm-guard-hit",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityoutboxdeadCBEDAB70": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An outbox message went dead (T-711): requeue it from the admin console",
+        "AlarmName": "autopilot-dev-outbox-dead",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "OutboxDead",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [
@@ -16645,6 +16795,126 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityOutboxDead03DAB504F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxDead13CAD6FA3": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxDead2747BFBBC": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.dead" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OutboxDead",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed0FA3D573D": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed14AA8F8F8": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityOutboxFailed210B328F0": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "outbox.failed" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Topic",
+                "Value": "$.queue",
+              },
+            ],
+            "MetricName": "OutboxFailed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityQueueAge0D2B79599": {
       "Properties": {
         "FilterPattern": "{ $.event = "queue.depth" }",
@@ -17227,6 +17497,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "never-llm-guard-hit",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityoutboxdeadCBEDAB70": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An outbox message went dead (T-711): requeue it from the admin console",
+        "AlarmName": "autopilot-prod-outbox-dead",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "OutboxDead",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [
