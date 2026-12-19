@@ -101,6 +101,8 @@ export const TRANSITION_REASONS = [
   'email_signal',
   'no_response_timeout',
   'job_closed',
+  /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
+  'extension_observed',
 ] as const;
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);

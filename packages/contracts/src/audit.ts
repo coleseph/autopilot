@@ -42,6 +42,8 @@ export const AUDIT_ACTIONS = [
   'resume.import',
   'resume.name_mismatch',
   'resume.source_view',
+  'answers.s3_fill_read',
+  'application.submit.observed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -89,6 +91,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'resume.import': 'T-203',
   'resume.name_mismatch': 'T-203',
   'resume.source_view': 'T-203',
+  'answers.s3_fill_read': 'T-408',
+  'application.submit.observed': 'T-408',
 };
 
 export const AUDIT_TARGET_TYPES = [

@@ -96,4 +96,18 @@ describe('extension token store (T-408 §4)', () => {
     await session.set({ [TOKENS_KEY]: { accessToken: 'x' } });
     expect(await store.isPaired()).toBe(false);
   });
+
+  it('a failed save after a successful refresh reports unpaired, never reuses the old token', async () => {
+    const refresh = vi.fn(() => Promise.resolve(pair(2)));
+    const { store, session, advance } = setup(refresh);
+    await store.save(pair(1));
+    advance(899_000);
+    const realSet = session.set.bind(session);
+    session.set = () => Promise.reject(new Error('quota'));
+    await expect(store.accessToken()).rejects.toBeInstanceOf(NotPairedError);
+    expect(session.data.has(TOKENS_KEY)).toBe(false);
+    session.set = realSet;
+    await expect(store.accessToken()).rejects.toBeInstanceOf(NotPairedError);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 });
