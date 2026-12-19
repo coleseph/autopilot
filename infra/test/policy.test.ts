@@ -1,6 +1,8 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
+import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
 
 const built = build();
@@ -348,6 +350,42 @@ describe('T-005 security acceptance', () => {
       }
     },
   );
+
+  it('T-508 / ADR-0026: each execution role injects only its own secrets', () => {
+    const readable = (prefix: string): string[] => {
+      const entries = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
+        id.startsWith(`Compute${prefix}ExecutionRoleDefaultPolicy`),
+      );
+      expect(entries).toHaveLength(1);
+      const doc = (entries[0]?.[1] as { Properties: { PolicyDocument: Doc } }).Properties
+        .PolicyDocument;
+      const st = doc.Statement.find((x) =>
+        asArray(x.Action).includes('secretsmanager:GetSecretValue'),
+      );
+      const refs = JSON.stringify((st as { Resource?: unknown } | undefined)?.Resource ?? []);
+      return APP_SECRET_NAMES.filter((n) =>
+        refs.includes(`Secrets${n.replace(/[^A-Za-z0-9]/g, '')}`),
+      ).sort();
+    };
+    for (const [service, prefix] of [
+      ['api', 'Api'],
+      ['workers', 'Workers'],
+      ['privacyWorkers', 'PrivacyWorkers'],
+    ] as const) {
+      expect(readable(prefix)).toEqual([...SECRETS_BY_SERVICE[service]].sort());
+    }
+    // The pinned table itself (ADR-0026, T-508 refinement).
+    expect(SECRETS_BY_SERVICE.api).not.toContain('stripe-billing-hmac-key');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('stripe-webhook-secret');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('stripe-billing-hmac-key');
+    expect(SECRETS_BY_SERVICE.workers).not.toContain('stripe-webhook-secret');
+    expect(SECRETS_BY_SERVICE.api).not.toContain('anthropic-api-key');
+    expect(
+      Object.keys(prod.findResources('AWS::IAM::Role')).some((id) =>
+        id.startsWith('ComputeExecutionRole'),
+      ),
+    ).toBe(false);
+  });
 
   it('G11: the general workers role holds no data key statement', () => {
     expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/KeysData/);

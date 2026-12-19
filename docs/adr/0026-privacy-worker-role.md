@@ -44,4 +44,4 @@ Account deletion runs on the privacy role (`workflowAllowed` keeps `account.dele
 | `stripe-webhook-secret`   | yes (webhook verification)      | no                                     | no                                |
 | `stripe-billing-hmac-key` | no                              | yes (card fingerprint HMAC)            | no                                |
 
-The privacy role uses the key only to list and cancel subscriptions. It never sees card data or `K_billing`. Today one ECS execution role reads every app secret, because no task definition exists yet. When the task definitions land, each service gets only the secrets in its column, and an infra policy test pins this table (T-508 part 3c).
+The privacy role uses the key only to list and cancel subscriptions. It never sees card data or `K_billing`. Each service has its own ECS execution role (`Compute/<Service>ExecutionRole`) that can read only the secrets in its column. The map is `SECRETS_BY_SERVICE` in infra/src/constructs/compute.ts, which also covers the non-Stripe secrets, and the infra policy test "each execution role injects only its own secrets" pins it (T-508 part 3c).
