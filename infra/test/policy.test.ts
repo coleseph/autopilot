@@ -383,6 +383,18 @@ describe('edge and cost', () => {
     platform.hasResourceProperties('AWS::WAFv2::WebACL', { Scope: 'REGIONAL' });
   });
 
+  it('every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy', () => {
+    const listeners = Object.values(
+      platform.findResources('AWS::ElasticLoadBalancingV2::Listener'),
+    );
+    expect(listeners.length).toBeGreaterThan(0);
+    for (const l of listeners) {
+      expect((l as { Properties: { SslPolicy?: string } }).Properties.SslPolicy).toBe(
+        'ELBSecurityPolicy-TLS13-1-2-2021-06',
+      );
+    }
+  });
+
   it('has a monthly budget with alarms', () => {
     platform.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: { BudgetType: 'COST', TimeUnit: 'MONTHLY' },

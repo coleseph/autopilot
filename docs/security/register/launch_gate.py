@@ -79,6 +79,26 @@ EVIDENCE = {
         {"kind": "doc", "path": "docs/security/crypto.md", "heading": "3. Lifecycle"},
         {"kind": "test", "path": "packages/crypto/src/crypto.test.ts", "name": "crypto-shred makes the key and every ciphertext unreadable"},
     ],
+    "V12.1.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.1.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "has no plain-HTTP listener and a WAF on the load balancer"},
+    ],
+    "V12.3.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every bucket blocks public access, is versioned, encrypted and TLS-only"},
+    ],
+    "V12.3.3": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+    ],
+    "V13.2.1": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
+    ],
 }
 
 # --------------------------------------------------------------------------------------------
