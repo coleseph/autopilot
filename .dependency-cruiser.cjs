@@ -34,6 +34,19 @@ module.exports = {
       to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
     },
     {
+      name: 'resume-sandbox-isolated',
+      comment:
+        'The resume extraction sandbox (T-203, TM-FIL-01) runs with no network and no credentials: its code may not import workspace packages, database, workflow or AWS clients. build.ts, run-local.ts and tests are host-side.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/workers/src/resume/sandbox/',
+        pathNot: '(^|/)apps/workers/src/resume/sandbox/(__tests__/|build\\.ts$|run-local\\.ts$|.*\\.test\\.ts$)',
+      },
+      to: {
+        path: `${PKG}|(^|/)node_modules/(pg|drizzle-orm|@aws-sdk|@dbos-inc|esbuild)(/|$)|(^|/)apps/workers/src/(?!resume/sandbox/)`,
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},
