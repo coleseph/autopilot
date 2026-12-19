@@ -36,6 +36,11 @@ export const LanePolicyInputSchema = z.strictObject({
     known: z.boolean(),
     /** Required fields with no mapped intent. */
     unknownRequiredFields: Count,
+    /**
+     * Required fields whose mapping trust is neither `exact` nor `trusted` (ats-core
+     * `mappingTrust`): a first-seen or unreviewed mapping, however confident (AB-16).
+     */
+    untrustedRequiredFields: Count,
     /** Lowest mapping confidence over required fields; null when there are none. */
     minRequiredConfidence: Unit.nullable(),
   }),

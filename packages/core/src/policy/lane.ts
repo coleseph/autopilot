@@ -42,6 +42,7 @@ export const LANE_REASON_CODES = [
   'auto_not_confirmed',
   'ats_not_auto',
   'form_not_checked',
+  'mapping_unconfirmed',
   'low_confidence',
   'recent_challenge',
   'auto_cap_reached',
@@ -153,6 +154,13 @@ const RULES: readonly Rule[] = [
       ? oneTap(
           'form_not_checked',
           'One-tap for now: we check the application form when we draft it.',
+        )
+      : null,
+  (i) =>
+    i.form.untrustedRequiredFields > 0
+      ? oneTap(
+          'mapping_unconfirmed',
+          'One-tap: some answers come from a new form we have not confirmed yet.',
         )
       : null,
   (i) =>
