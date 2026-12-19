@@ -29,6 +29,9 @@ id = "generic-api-key"
 [[rules.allowlists]]
 description = "CDK asset hashes (S3Key sha256 .zip names) in infra snapshots are content hashes, not secrets"
 paths = ['''infra/test/__snapshots__/snapshot\.test\.ts\.snap$''']
+regexTarget = "line"
+regexes = ['''"S3Key": "[a-f0-9]{64}\.zip",?''']
+condition = "AND"
 [[rules.allowlists]]
 description = "History only: fake test credential in a removed auth test helper"
 commits = ["d9442e913b5f8e2bcb413ca6f7dfaa8f97322fe4"]
