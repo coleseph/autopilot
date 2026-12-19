@@ -1,0 +1,164 @@
+# Browser extension release (T-408 §10, S4). Manual dispatch from main only.
+# The build job has no secrets and no OIDC token: it builds the prod target from a clean
+# checkout, runs the extension's tests (manifest, bundle, never-submit) on what it built and zips
+# it. The attest job, which runs no project code, attests the zip's provenance. The upload job runs in the protected `extension-release` environment (required
+# reviewer), verifies the attestation, uploads to the Chrome Web Store API v2 and stages the
+# publish: a person presses Publish in the dashboard after review (docs/runbooks/extension-release.md).
+name: extension-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Extension version, dotted integers (e.g. 1.2.0)'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build, test and attest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      API_ORIGIN: ${{ vars.EXTENSION_PROD_API_ORIGIN }}
+      APP_ORIGIN: ${{ vars.EXTENSION_PROD_APP_ORIGIN }}
+      FILES_ORIGIN: ${{ vars.EXTENSION_PROD_FILES_ORIGIN }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443
+      - name: Check inputs
+        run: |
+          [[ "$VERSION" =~ ^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$ ]] || { echo "bad version"; exit 1; }
+          for o in "$API_ORIGIN" "$APP_ORIGIN" "$FILES_ORIGIN"; do
+            [[ "$o" =~ ^https://[a-z0-9.-]+$ ]] || { echo "set the EXTENSION_PROD_* origins (https, bare)"; exit 1; }
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build the prod target
+        run: >-
+          pnpm --filter @autopilot/extension exec tsx scripts/build.ts --target prod
+          --api "$API_ORIGIN" --app "$APP_ORIGIN" --files "$FILES_ORIGIN"
+          --version "$VERSION" --out "$GITHUB_WORKSPACE/dist/extension"
+      - name: Extension tests (manifest, bundle, never-submit)
+        run: pnpm vitest run --project unit apps/extension
+      - name: Built manifest is the prod one
+        run: |
+          node -e '
+            const m = require(process.env.GITHUB_WORKSPACE + "/dist/extension/manifest.json");
+            const bad = JSON.stringify(m).match(/127\.0\.0\.1|localhost|http:\/\/|externally_connectable|linkedin|indeed|glassdoor/i);
+            if (m.version !== process.env.VERSION || m.name !== "Autopilot" || bad) { console.error("bad manifest", bad); process.exit(1); }
+          '
+      - name: Zip
+        working-directory: dist/extension
+        run: |
+          find . -exec touch -d '1980-01-01T00:00:00Z' {} +
+          zip -X -r -D "$GITHUB_WORKSPACE/autopilot-extension-$VERSION.zip" .
+          sha256sum "$GITHUB_WORKSPACE/autopilot-extension-$VERSION.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-zip
+          path: autopilot-extension-${{ inputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # Attests in its own job, so the OIDC token never shares a runner with pnpm install or tests.
+  attest:
+    name: attest provenance
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 fulcio.sigstore.dev:443 rekor.sigstore.dev:443 tuf-repo-cdn.sigstore.dev:443
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: autopilot-extension-${{ inputs.version }}.zip
+
+  upload:
+    name: upload to the Chrome Web Store (staged)
+    needs: attest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: extension-release
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 tuf-repo-cdn.sigstore.dev:443 oauth2.googleapis.com:443 chromewebstore.googleapis.com:443
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+      - name: Verify provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: >-
+          gh attestation verify "autopilot-extension-$VERSION.zip" --repo "$REPO"
+          --signer-workflow "$REPO/.github/workflows/extension-release.yml"
+          --source-ref refs/heads/main
+      - name: Upload and stage
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          set -euo pipefail
+          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$CWS_CLIENT_ID" \
+            --data-urlencode "client_secret=$CWS_CLIENT_SECRET" \
+            --data-urlencode "refresh_token=$CWS_REFRESH_TOKEN" \
+            --data-urlencode "grant_type=refresh_token" | jq -er .access_token)
+          echo "::add-mask::$token"
+          base="https://chromewebstore.googleapis.com"
+          item="publishers/$CWS_PUBLISHER_ID/items/$CWS_EXTENSION_ID"
+          # Fail closed: only an explicit SUCCEEDED counts; a missing state is UNKNOWN.
+          state=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" \
+            -T "autopilot-extension-$VERSION.zip" "$base/upload/v2/$item:upload" \
+            | jq -r '.uploadState // "UNKNOWN"')
+          for _ in $(seq 1 30); do
+            [ "$state" = "SUCCEEDED" ] && break
+            [ "$state" = "IN_PROGRESS" ] || [ "$state" = "UNKNOWN" ] || break
+            sleep 10
+            state=$(curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+              "$base/v2/$item:fetchStatus" | jq -r '.lastAsyncUploadState // "UNKNOWN"')
+          done
+          [ "$state" = "SUCCEEDED" ] || { echo "upload state: $state"; exit 1; }
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" \
+            -H 'content-type: application/json' \
+            -d '{"publishType":"STAGED_PUBLISH","blockOnWarnings":true}' \
+            "$base/v2/$item:publish" | jq '{state, itemId}'
