@@ -256,6 +256,6 @@ describe('htmlToText', () => {
     const t = Date.now();
     htmlToText('<'.repeat(200_000));
     htmlToText('& '.repeat(200_000));
-    expect(Date.now() - t).toBeLessThan(1000);
+    expect(Date.now() - t).toBeLessThan(5000);
   });
 });

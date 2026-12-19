@@ -33,7 +33,7 @@ const TEXT: TypeRule = {
 };
 
 export const UPLOAD_POLICY: Record<ClientPurpose, PurposePolicy> = {
-  resume: { maxBytes: 5 * MiB, maxUnpackedBytes: 50 * MiB, maxEntries: 500, types: [PDF, DOCX] },
+  resume: { maxBytes: 4 * MiB, maxUnpackedBytes: 50 * MiB, maxEntries: 500, types: [PDF, DOCX] },
   writing_sample: {
     maxBytes: 2 * MiB,
     maxUnpackedBytes: 20 * MiB,

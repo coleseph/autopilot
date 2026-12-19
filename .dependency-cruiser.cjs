@@ -34,6 +34,31 @@ module.exports = {
       to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
     },
     {
+      name: 'resume-sandbox-isolated',
+      comment:
+        'The resume extraction sandbox (T-203, TM-FIL-01) runs with no network and no credentials: its code may not import workspace packages, database, workflow or AWS clients. build.ts, run-local.ts and tests are host-side.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/workers/src/resume/sandbox/',
+        pathNot:
+          '(^|/)apps/workers/src/resume/sandbox/(__tests__/|build\\.ts$|run-local\\.ts$|.*\\.test\\.ts$)',
+      },
+      to: {
+        path: `${PKG}|(^|/)node_modules/(pg|drizzle-orm|@aws-sdk|@dbos-inc|esbuild)(/|$)|(^|/)apps/workers/src/(?!resume/sandbox/)`,
+      },
+    },
+    {
+      name: 'admin-imports-only-support-db',
+      comment:
+        'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
+      severity: 'error',
+      from: { path: '(^|/)apps/admin/' },
+      to: {
+        path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
+        pathNot: `${PKG}db/src/support\\.ts$`,
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

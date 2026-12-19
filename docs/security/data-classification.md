@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-73 tables, 765 columns: 5 S3, 54 S2, 497 S1, 209 S0.
+73 tables, 767 columns: 5 S3, 54 S2, 499 S1, 209 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1427,6 +1427,8 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `user_id` | S1 |  | RLS key |
 | `staff_user_id` | S1 |  |  |
 | `scope` | S1 |  | never includes S3 tables |
+| `scopes` | S1 |  |  |
+| `ticket_ref` | S1 |  |  |
 | `reason` | S1 | F |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |
