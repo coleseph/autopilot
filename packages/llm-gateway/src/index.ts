@@ -61,6 +61,20 @@ export {
   answerFreeText,
 } from './routes/answer-free-text.js';
 export { COVER_LIMITS, CoverLetterOutput, coverLetter } from './routes/cover-letter.js';
+export {
+  DraftStarStoriesOutput,
+  draftStarStories,
+  STAR_COMPETENCIES,
+  STAR_LIMITS,
+  STAR_MAX_TOKENS,
+} from './routes/draft-star-stories.js';
+export {
+  BRIEF_MAX_TOKENS,
+  BRIEF_ROUTE_LIMITS,
+  BRIEF_SOURCE_IDS,
+  CompanyBriefOutput,
+  companyBrief,
+} from './routes/company-brief.js';
 export { DraftOutreachOutput, OUTREACH_LIMITS, draftOutreach } from './routes/draft-outreach.js';
 export { DraftFollowUpOutput, FOLLOW_UP_LIMITS, draftFollowUp } from './routes/draft-follow-up.js';
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
