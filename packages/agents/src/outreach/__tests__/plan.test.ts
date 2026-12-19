@@ -38,12 +38,19 @@ const GOOD_BODY = `Hi ${GREETING_TOKEN},\n\nI migrated an orders database to Pos
 interface Calls {
   gateway: unknown[];
   crawled: string[];
+  recorded: { companyId: string; pagesRead: number; found: number }[];
   suppressedAsked: string[];
   events: unknown[];
 }
 
 function harness(over: Partial<OutreachDeps> = {}, reply = GOOD_BODY) {
-  const calls: Calls = { gateway: [], crawled: [], suppressedAsked: [], events: [] };
+  const calls: Calls = {
+    gateway: [],
+    crawled: [],
+    recorded: [],
+    suppressedAsked: [],
+    events: [],
+  };
   const gateway: Gateway = {
     run: <O>(_route: unknown, _ctx: unknown, input: unknown) => {
       calls.gateway.push(input);
@@ -83,7 +90,11 @@ function harness(over: Partial<OutreachDeps> = {}, reply = GOOD_BODY) {
     loadUserContacts: () => Promise.resolve([]),
     crawl: (domain) => {
       calls.crawled.push(domain);
-      return Promise.resolve({ candidates });
+      return Promise.resolve({ candidates, pagesRead: 3 });
+    },
+    recordCrawl: (_u, companyId, counts) => {
+      calls.recorded.push({ companyId, ...counts });
+      return Promise.resolve();
     },
     storeDiscovered: (_u, _p, ranked) =>
       Promise.resolve({
@@ -118,7 +129,7 @@ const store = (): RunStore & { drafts: unknown[] } => {
   const drafts: unknown[] = [];
   return {
     drafts,
-    createRun: () => Promise.resolve('run-1'),
+    createRun: () => Promise.resolve({ runId: 'run-1', existing: false }),
     createPendingAction: (_u, _r, d) => {
       drafts.push(d);
       return Promise.resolve(`a${String(drafts.length)}`);
@@ -202,6 +213,35 @@ describe('outreachPlan', () => {
     expect(calls.crawled).toEqual([]);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]?.recipientEmail).toBe('jo@acme.example');
+  });
+
+  it('does not crawl a company crawled within the cooldown (9d)', async () => {
+    const { deps, calls } = harness({
+      loadProspectInputs: () => Promise.resolve([{ ...JOB, crawledRecently: true }]),
+    });
+    const { drafts } = await run(deps);
+    expect(calls.crawled).toEqual([]);
+    expect(calls.recorded).toEqual([]);
+    expect(drafts).toEqual([]);
+  });
+
+  it('crawls a company once per run for all its jobs and records that crawl (9d)', async () => {
+    const { deps, calls } = harness({
+      loadProspectInputs: () =>
+        Promise.resolve([JOB, { ...JOB, jobId: 'job-2', title: 'Platform Engineer' }]),
+    });
+    await run(deps);
+    expect(calls.crawled).toEqual(['acme.example']);
+    expect(calls.recorded).toEqual([{ companyId: 'co-1', pagesRead: 3, found: 3 }]);
+  });
+
+  it('records a crawl that found nothing, but not one that read no page (9d)', async () => {
+    const empty = harness({ crawl: () => Promise.resolve({ candidates: [], pagesRead: 2 }) });
+    await run(empty.deps);
+    expect(empty.calls.recorded).toEqual([{ companyId: 'co-1', pagesRead: 2, found: 0 }]);
+    const spent = harness({ crawl: () => Promise.resolve({ candidates: [], pagesRead: 0 }) });
+    await run(spent.deps);
+    expect(spent.calls.recorded).toEqual([]);
   });
 
   it('stops at five drafts and skips a job with fewer than two facts', async () => {

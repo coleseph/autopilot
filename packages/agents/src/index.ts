@@ -16,6 +16,7 @@ export {
   type AgentStep,
   type RunOutcome,
   type RunStore,
+  type CreatedRun,
   type StepContext,
   type StepResult,
   type UserStart,

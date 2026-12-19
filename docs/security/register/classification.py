@@ -364,7 +364,8 @@ table("system_checks", "Platform", "global", "T-602", "overwritten by each check
     ("detail_code", "S0")])
 table("agent_runs", "Coach/agents", "user", "T-607", "1 year", U(
     ("agent_type", "S1"), ("status", "S1"), ("budget", "S1"), ("started_at", "S1"), ("ended_at", "S1"),
-    ("killed_by", "S1")))
+    ("killed_by", "S1"),
+    ("request_key", "S1", "", "the user request's outbox key (agent type, user id, UTC day); one run per key")))
 table("agent_actions", "Coach/agents", "user", "T-607", "1 year", U(
     ("run_id", "S1"), ("kind", "S1"), ("target", "S2", "", "recipient or destination"),
     ("draft_id", "S1"), ("status", "S1", "", "pending_approval | approved | rejected | executed | expired"),
@@ -379,6 +380,9 @@ table("contacts", "Coach/agents", "user", "T-604", "1 year after last use; delet
     ("source_url", "S0"), ("source", "S1", "", "user | company_page (GitHub is not a source)"),
     ("suppressed", "S1", "", "this user's own mark; the global list is read through app_contact_is_suppressed")),
     note="Data about people who are not users: minimised, never shared across users, no bulk export (AB-14).")
+table("outreach_crawls", "Coach/agents", "user", "T-604", "30 days", U(
+    ("company_id", "S0"), ("crawled_at", "S1", "", "a company is not crawled again for this user within 7 days"),
+    ("pages_read", "S1"), ("found", "S1", "", "candidate count only; no page text or contact")))
 table("contact_suppressions", "Coach/agents", "system", "T-604", "kept indefinitely (opt-out proof)", G(
     ("email_hash", "S2", "H", "anyone who opted out is never drafted to again, by any user"),
     ("source", "S0", "", "recipient_link | recipient_reply | user_marked | admin"), ("key_version", "S0")))

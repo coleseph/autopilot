@@ -256,9 +256,20 @@ export const agentRuns = pgTable(
     startedAt: timestamp('started_at', TZ).notNull(), // S1
     endedAt: timestamp('ended_at', TZ), // S1
     killedBy: text('killed_by'), // S1
+    /** The user request's outbox key (T-604 9d); a second start with the same key reuses this run. */
+    requestKey: text('request_key'), // S1
     ...timestamps(),
   },
-  (t) => [index('agent_runs_user_idx').on(t.userId)],
+  (t) => [
+    index('agent_runs_user_idx').on(t.userId),
+    uniqueIndex('agent_runs_user_request_key')
+      .on(t.userId, t.requestKey)
+      .where(sql`request_key is not null`),
+    check(
+      'agent_runs_request_key_ck',
+      sql`${t.requestKey} IS NULL OR ${t.requestKey} ~ '^[a-z_]{1,32}:[a-z_]{1,32}:[0-9a-f-]{36}:[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
+    ),
+  ],
 );
 
 /** agent_actions (user, T-607). Retention: 1 year. */
@@ -341,6 +352,29 @@ export const contacts = pgTable(
       sql`${t.roleBucket} IS NULL OR ${t.roleBucket} IN ('hiring_manager', 'recruiter', 'team_member', 'role_address')`,
     ),
     check('contacts_email_hash_ck', sql`(${t.email} IS NULL) = (${t.emailHash} IS NULL)`),
+  ],
+);
+
+/** outreach_crawls (user, T-604 9d). Retention: 30 days. One row per user and company. */
+export const outreachCrawls = pgTable(
+  'outreach_crawls',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id), // S0
+    crawledAt: timestamp('crawled_at', TZ).notNull(), // S1
+    pagesRead: integer('pages_read').notNull(), // S1
+    found: integer('found').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('outreach_crawls_user_company_key').on(t.userId, t.companyId),
+    check('outreach_crawls_pages_ck', sql`${t.pagesRead} >= 1`),
+    check('outreach_crawls_found_ck', sql`${t.found} >= 0`),
   ],
 );
 

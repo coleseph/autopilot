@@ -21,7 +21,7 @@ function memoryStore() {
   const ended: { status: string; killedBy?: string }[] = [];
   const actions: string[] = [];
   const store: RunStore = {
-    createRun: () => Promise.resolve('run-1'),
+    createRun: () => Promise.resolve({ runId: 'run-1', existing: false }),
     createPendingAction: () => {
       actions.push(`a${actions.length + 1}`);
       return Promise.resolve(actions[actions.length - 1] ?? '');
@@ -53,6 +53,38 @@ const step = (
 });
 
 describe('agent runner', () => {
+  it('a second start of the same request runs nothing and ends the first run (9d)', async () => {
+    const { store, ended, actions } = memoryStore();
+    const keys: (string | undefined)[] = [];
+    const again: RunStore = {
+      ...store,
+      createRun: (_u, _t, _b, requestKey) => {
+        keys.push(requestKey);
+        return Promise.resolve({ runId: 'run-0', existing: true });
+      },
+    };
+    let ran = false;
+    const out = await runAgent(
+      {
+        agentType: 'outreach',
+        steps: [step('s', { costMicros: 1, drafts: [draft()] }, () => (ran = true))],
+      },
+      { ...start, requestKey: 'agent_run:outreach:u1:2026-12-19' },
+      { store: again, killSwitch: { isKilled: () => Promise.resolve(false) } },
+    );
+    expect(keys).toEqual(['agent_run:outreach:u1:2026-12-19']);
+    expect(ran).toBe(false);
+    expect(actions).toEqual([]);
+    expect(ended).toEqual([{ status: 'failed' }]);
+    expect(out).toEqual({
+      runId: 'run-0',
+      status: 'refused',
+      actionIds: [],
+      costMicros: 0,
+      detail: 'already_started',
+    });
+  });
+
   it('turns drafts into pending actions and completes', async () => {
     const { store, ended, actions } = memoryStore();
     const out = await runAgent(
