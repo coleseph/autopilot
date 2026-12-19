@@ -171,8 +171,8 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Depends on:** T-101, T-108
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/api/auth`
-- **Delivers:** Integration with the chosen provider: passkeys, email magic link, Google sign-in; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).
-- **Acceptance criteria:** (1) Sensitive actions demand fresh MFA (2) Sessions list and revoke work (3) Extension token cannot call web-only routes (4) ASVS V6/V7 items for L2 checked
+- **Delivers:** Integration with WorkOS AuthKit (ADR-0006; only apps/api/auth imports its SDK; our users keyed by our own UUID): passkeys, email magic link, Google sign-in, MFA required at environment level, no SMS factor; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).
+- **Acceptance criteria:** (1) Sensitive actions demand fresh MFA: auth_time within 5 minutes, else typed step_up_required; design proves maxAge=0 re-auth asks for the second factor or adds a WorkOS MFA challenge (ADR-0006) (2) Sessions list and revoke work (3) Extension token cannot call web-only routes (4) ASVS V6/V7 items for L2 checked
 - **Tests:** Integration auth flow tests | Authorization matrix covers every route
 - **Files likely affected:** `apps/api/src/auth/*`, `apps/web/app/(auth)/*`, `packages/contracts/src/auth.ts`
 - **Why this model:** Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.
@@ -942,10 +942,10 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** T-601, T-109
-- **Blocked by decisions:** D-21
+- **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/coach`
-- **Delivers:** Per D-19 (voice from the start): browser microphone capture, streaming or chunked speech-to-text via the provider chosen in D-21 through a gateway-style adapter, transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.
-- **Acceptance criteria:** (1) Audio deleted within 24 hours (test with clock control) (2) Rubric scores stable across replays of the same transcript (3) Works without voice (text fallback) (4) Mic permission requested only on the practice screen
+- **Delivers:** Per D-19 (voice from the start): browser microphone capture, streaming speech-to-text via Amazon Transcribe (ADR-0019) behind a swappable SpeechToText adapter, with a design-pass bake-off against Deepgram on 20+ synthetic interview answers (WER, filler-word capture, time to first partial), transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.
+- **Acceptance criteria:** (1) Audio deleted within 24 hours (test with clock control) (2) Rubric scores stable across replays of the same transcript (3) Works without voice (text fallback) (4) Mic permission requested only on the practice screen (5) AWS AI services opt-out policy for Transcribe verified in force by an infra test before the feature flag can be enabled (6) SpeechToText adapter contract test passes for the chosen provider
 - **Tests:** Golden transcript→feedback tests | Retention job integration test | Playwright with fake media stream
 - **Files likely affected:** `apps/web/app/interviews/practice/**`, `packages/core/src/coach/*`, `apps/workers/src/stt/*`
 - **Why this model:** Opus designs the audio data flow, retention and rubric; Sonnet builds capture and UI.

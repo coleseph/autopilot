@@ -78,8 +78,8 @@ item(id="T-102", wave=1, lane="S", model="O", review=False, size="M", pri="CRITI
  why="A missed scope is a silent cross-user leak.")
 item(id="T-103", wave=1, lane="S", model="OS", review=True, size="L", pri="CRITICAL", deps=["T-101","T-108"], dec=[], hot="apps/api/auth",
  title="Authentication, sessions and step-up MFA",
- delivers="Integration with the chosen provider: passkeys, email magic link, Google sign-in; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).",
- acc=["Sensitive actions demand fresh MFA","Sessions list and revoke work","Extension token cannot call web-only routes","ASVS V6/V7 items for L2 checked"],
+ delivers="Integration with WorkOS AuthKit (ADR-0006; only apps/api/auth imports its SDK; our users keyed by our own UUID): passkeys, email magic link, Google sign-in, MFA required at environment level, no SMS factor; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).",
+ acc=["Sensitive actions demand fresh MFA: auth_time within 5 minutes, else typed step_up_required; design proves maxAge=0 re-auth asks for the second factor or adds a WorkOS MFA challenge (ADR-0006)","Sessions list and revoke work","Extension token cannot call web-only routes","ASVS V6/V7 items for L2 checked"],
  tests=["Integration auth flow tests","Authorization matrix covers every route"],
  files=["apps/api/src/auth/*","apps/web/app/(auth)/*","packages/contracts/src/auth.ts"],
  why="Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.")
@@ -499,10 +499,10 @@ item(id="T-601", wave=6, lane="C", model="OS", review=False, size="L", pri="HIGH
  tests=["Golden tests"],
  files=["apps/workers/src/coach/*","apps/web/app/interviews/coach/**"],
  why="Opus designs the pack and story mapping; Sonnet builds.")
-item(id="T-602", wave=6, lane="C", model="OS", review=True, size="L", pri="HIGH", deps=["T-601","T-109"], dec=["D-21"], hot="apps/web/coach",
+item(id="T-602", wave=6, lane="C", model="OS", review=True, size="L", pri="HIGH", deps=["T-601","T-109"], dec=[], hot="apps/web/coach",
  title="Voice practice mode with STAR feedback",
- delivers="Per D-19 (voice from the start): browser microphone capture, streaming or chunked speech-to-text via the provider chosen in D-21 through a gateway-style adapter, transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.",
- acc=["Audio deleted within 24 hours (test with clock control)","Rubric scores stable across replays of the same transcript","Works without voice (text fallback)","Mic permission requested only on the practice screen"],
+ delivers="Per D-19 (voice from the start): browser microphone capture, streaming speech-to-text via Amazon Transcribe (ADR-0019) behind a swappable SpeechToText adapter, with a design-pass bake-off against Deepgram on 20+ synthetic interview answers (WER, filler-word capture, time to first partial), transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.",
+ acc=["Audio deleted within 24 hours (test with clock control)","Rubric scores stable across replays of the same transcript","Works without voice (text fallback)","Mic permission requested only on the practice screen","AWS AI services opt-out policy for Transcribe verified in force by an infra test before the feature flag can be enabled","SpeechToText adapter contract test passes for the chosen provider"],
  tests=["Golden transcript→feedback tests","Retention job integration test","Playwright with fake media stream"],
  files=["apps/web/app/interviews/practice/**","packages/core/src/coach/*","apps/workers/src/stt/*"],
  why="Opus designs the audio data flow, retention and rubric; Sonnet builds capture and UI.")

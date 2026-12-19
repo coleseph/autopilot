@@ -1,6 +1,6 @@
 # 03 — Design decisions
 
-Each decision has options, a recommendation and what it blocks. All decisions except D-21 were answered by cole on 2026-12-19 (status lines below); T-001 turns them into ADRs. Items blocked by an open decision are listed in doc 10.
+Each decision has options, a recommendation and what it blocks. All decisions were answered by cole on 2026-12-19 (status lines below), and T-001 settled the two engineering picks left to it (D-05 provider, D-21). Each decision is recorded as an ADR in [docs/adr](../adr/README.md). Items blocked by an open decision are listed in doc 10.
 
 Decisions are grouped: **A. Product decisions** (change what users get; cole should decide), **B. Platform decisions** (change cost, security or ops), **C. Engineering defaults** (adopted unless cole objects).
 
@@ -70,7 +70,7 @@ Decisions are grouped: **A. Product decisions** (change what users get; cole sho
 - **Blocks:** T-602 scope only.
 
 ### D-21 — Speech-to-text provider (added after D-19)
-- **Status: PROPOSED, engineering choice made in T-001.** Compare accuracy on interview-style speech, streaming latency, price per minute, and data terms (no training on user audio, deletion on request). Route through one adapter so it can be swapped.
+- **Status: DECIDED in T-001 (2026-12-19) — Amazon Transcribe streaming behind a swappable adapter, with a Deepgram bake-off in T-602's design pass; see ADR-0019.** Compared accuracy on interview-style speech, streaming latency, price per minute, and data terms (no training on user audio, deletion on request). Route through one adapter so it can be swapped.
 - **Blocks:** T-602.
 
 ### D-20 — Pricing
@@ -91,7 +91,7 @@ Decisions are grouped: **A. Product decisions** (change what users get; cole sho
 - **Blocks:** T-006, T-104, T-109, T-409.
 
 ### D-05 — Authentication
-- **Status: ACCEPTED 2026-12-19 by cole — managed provider (WorkOS AuthKit or Clerk); final pick in T-001 after a pricing and data-processing check (recommendation).**
+- **Status: ACCEPTED 2026-12-19 by cole — managed provider (WorkOS AuthKit or Clerk); final pick in T-001 after a pricing and data-processing check (recommendation). T-001 picked WorkOS AuthKit; see ADR-0006.**
 - **Options.** Managed (WorkOS AuthKit or Clerk: passkeys, MFA, bot protection) vs self-hosted library (Better Auth) storing users in our Postgres.
 - **Recommendation:** managed provider, pick in T-001 after a current pricing and data-processing check; passkeys + email magic link + Google sign-in; MFA required for sensitive actions (export, delete, enabling Auto).
 - **Blocks:** T-103.

@@ -4,7 +4,7 @@
 
 **Inputs.** `/mnt/project-files/auto-apply-project-brief.md` (the brief), cole's kickoff message of 2026-12-18 (the expanded vision: title selection, full application profile, profiles/personas, three job lanes, digital-recruiter loop, strategy recommendations, interview action queue, agents, interview coach), and web research done 2026-12-18 (sources inline in doc 02).
 
-**Status.** Draft for cole's review. Nothing in the repo yet (no repository exists). Decisions in doc 03 are marked `PROPOSED` until cole answers; items that depend on an open decision are `BLOCKED` in doc 09.
+**Status.** Accepted by cole on 2026-12-19 and committed to `coleseph/autopilot`. Every decision in doc 03 is recorded as an ADR in [docs/adr](../adr/README.md) (T-001); no item is blocked by an open decision.
 
 ## Reading order
 
