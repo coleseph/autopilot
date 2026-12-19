@@ -43,6 +43,18 @@ export {
   type LedgerStore,
 } from './ledger.js';
 export { resolveMode, type GatewayMode, type ModeEnv } from './mode.js';
+export {
+  DEFAULT_BREAKER,
+  DEFAULT_LIMITER,
+  DEFAULT_RETRY,
+  createBreaker,
+  createLimiter,
+  type Breaker,
+  type BreakerOptions,
+  type Limiter,
+  type LimiterOptions,
+  type RetryPolicy,
+} from './resilience.js';
 export { ALLOWED_MODELS, type Effort, type ModelId } from './models.js';
 export { loadPrompt } from './prompts.js';
 export {

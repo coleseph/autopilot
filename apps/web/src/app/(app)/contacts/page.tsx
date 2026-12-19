@@ -1,6 +1,5 @@
 import { Badge, Button, EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import {
   ADD_NOTICE,
   failureText,
@@ -8,6 +7,7 @@ import {
   type ContactView,
 } from '../../../lib/contacts-api.js';
 import { addContactAction, markSuppressedAction } from './actions.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Contacts' };
 export const dynamic = 'force-dynamic';
@@ -60,14 +60,7 @@ function Row({ c }: { c: ContactView }) {
 
 export default async function ContactsPage({ searchParams }: Props) {
   const q = await searchParams;
-  const jar = await cookies();
-  const res = await loadContacts({
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  });
+  const res = await loadContacts(await serverDeps());
   return (
     <>
       <h1>Contacts</h1>

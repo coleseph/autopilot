@@ -28,6 +28,11 @@ export class Keys extends Construct {
    * mailbox access (TM-INB-01): the API may only encrypt, the workers may decrypt.
    */
   public readonly credentials: kms.Key;
+  /**
+   * The shared KV store (ElastiCache Serverless, ADR-0027). Its own key, so the ElastiCache service
+   * never appears in the policy or grants of the key that wraps user DEKs (T-709 review).
+   */
+  public readonly cache: kms.Key;
 
   constructor(scope: Construct, id: string, props: KeysProps) {
     super(scope, id);
@@ -46,6 +51,7 @@ export class Keys extends Construct {
     this.secrets = make('Secrets', 'Secrets Manager values');
     this.telemetry = make('Telemetry', 'CloudWatch Logs and alarm topics');
     this.credentials = make('Credentials', 'third-party OAuth tokens (Gmail)');
+    this.cache = make('Cache', 'shared KV store (rate limits, auth state)');
 
     const { region, account } = Stack.of(this);
     this.telemetry.addToResourcePolicy(

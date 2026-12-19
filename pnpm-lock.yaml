@@ -128,6 +128,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1194.0
         version: 3.1194.0
+      '@aws-sdk/credential-provider-node':
+        specifier: 3.973.2
+        version: 3.973.2
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1194.0
         version: 3.1194.0
@@ -137,6 +140,15 @@ importers:
       '@fastify/rate-limit':
         specifier: ^11.3.0
         version: 11.3.0
+      '@smithy/hash-node':
+        specifier: ^4.5.2
+        version: 4.5.2
+      '@smithy/signature-v4':
+        specifier: 5.7.6
+        version: 5.7.6
+      '@smithy/types':
+        specifier: 4.21.0
+        version: 4.21.0
       '@workos-inc/node':
         specifier: ^12.6.0
         version: 12.6.0
@@ -2033,6 +2045,10 @@ packages:
 
   '@smithy/fetch-http-handler@5.8.1':
     resolution: {integrity: sha512-h8BdMUrUBhMhMaeK7QqAdINRZezCGuYOCpcOZZ1ewxbHST9rdTd09xwNpvLTYfzDRehxQiReK4SKbdYZxBA+ew==}
+    engines: {node: '>=18.0.0'}
+
+  '@smithy/hash-node@4.5.2':
+    resolution: {integrity: sha512-OcD8fGClTkP0BWHVEAgUp1RZyCw8cKfqTPQ+DgrSF5jvR8zKkw2Aud79L4G/1Fu3QKLcsHExxRIPQCcKx7+xkg==}
     engines: {node: '>=18.0.0'}
 
   '@smithy/node-http-handler@4.14.2':
@@ -4812,6 +4828,11 @@ snapshots:
     dependencies:
       '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@smithy/hash-node@4.5.2':
+    dependencies:
+      '@smithy/core': 3.43.3
       tslib: 2.9.1
 
   '@smithy/node-http-handler@4.14.2':

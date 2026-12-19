@@ -8,6 +8,7 @@ import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
 import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
+import { Cache } from '../constructs/cache.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
@@ -101,6 +102,11 @@ export class PlatformStack extends Stack {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
 
+    // Shared auth state and rate limits (T-709, ADR-0027): the API alone connects, by IAM.
+    const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
+    cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
+    cache.grantConnect(this.compute.taskRoles.api);
+
     const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
       vpc,
@@ -138,6 +144,7 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
+    cache.alarms(config.name, observability.topic);
     const breakglass = new Breakglass(this, 'Breakglass', {
       config,
       logKey: this.keys.telemetry,
@@ -161,6 +168,9 @@ export class PlatformStack extends Stack {
     );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
+    new CfnOutput(this, 'KvEndpoint', { value: cache.cache.attrEndpointAddress });
+    new CfnOutput(this, 'KvCacheName', { value: cache.cacheName });
+    new CfnOutput(this, 'KvUser', { value: cache.userId });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,

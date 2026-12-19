@@ -40,7 +40,7 @@ describe('needs-you api calls', () => {
     const { f, calls } = recorder(() => json({ items: [ITEM] }));
     const res = await loadNeedsYou({ apiOrigin: ORIGIN, cookieHeader: COOKIES, fetch: f });
     expect(res).toEqual({ ok: true, value: [ITEM] });
-    expect(calls[0]?.url).toBe(`${ORIGIN}/v1/needs-you`);
+    expect(calls[0]?.url).toBe(`${ORIGIN}/v1/needs-you?limit=50`);
     expect((calls[0]?.init.headers as Record<string, string>)['cookie']).toBe(
       '__Host-ap_session=s1; __Host-ap_csrf=tok',
     );

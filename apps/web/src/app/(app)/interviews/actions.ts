@@ -1,24 +1,17 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dismissInterview, scheduleInterview, thankYouSent } from '../../../lib/interviews-api.js';
 import { toIso } from '../../../lib/interviews-view.js';
 import { requireSession } from '../../../lib/session.js';
 import type { SupportApiDeps } from '../../../lib/support-api.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 const PAGE = '/interviews';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const text = (form: FormData, key: string): string => {

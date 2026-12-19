@@ -11,6 +11,7 @@ This document satisfies T-104 S1 (ASVS V11.1). The code is in `packages/crypto`,
 | Credentials key (KMS CMK `alias/autopilot/<env>/credentials`, `infra/src/constructs/keys.ts`, added in T-513) | KMS | Flag-K columns: `gmail_connections.enc_refresh_token` (in use), `enc_access_token` (unused: access tokens stay in memory), `push_subscriptions.enc_auth_secret` (grant to add when T-509 encrypts it) | IAM (`compute.ts`): API `kms:Encrypt` only (`GmailTokenSealOnly`), workers `kms:Decrypt` (`GmailTokenOpen`), both bound to the `gmail_connections` / `enc_refresh_token` encryption context | KMS automatic, yearly |
 | `alias/autopilot/<env>/objects` | KMS, T-006 | S3 objects (SSE-KMS); trace/export objects are also DEK-encrypted before upload (T-109) | Via S3 only (`kms:ViaService`) | KMS automatic, yearly |
 | `alias/autopilot/<env>/secrets`, `.../telemetry` | KMS, T-006 | Secrets Manager values; logs and alarms | Per T-006 | KMS automatic, yearly |
+| `alias/autopilot/<env>/cache` | KMS, T-709 | ElastiCache Serverless (Valkey) storage: rate-limit counters and auth state, keys stored as `ap:`+HMAC | Via ElastiCache only; its own key so the ElastiCache service never touches the data key's policy or grants | KMS automatic, yearly |
 | HMAC pepper (flag H) | Secrets Manager | Keyed hashes (`token_hash`, `ip_hash`, `subject_hash`, `email_hash`) | API, workers | Versioned in Secrets Manager; rehash on next write |
 
 The data key and the credentials key are separate (TM-INB-01). A grant on one never opens the other, and `CredentialCipher` refuses a blob that another key wrapped (`KeyId` is pinned on Decrypt).
@@ -60,6 +61,9 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 | `files.sha256`, `artifacts.content_sha256`, `job_raw.payload_sha256` | SHA-256 | node:crypto | n/a | T-109, T-411, T-301 |
 | S3 objects | SSE-KMS (AES-256) | S3 | Objects CMK | T-006, T-109 |
 | RDS storage and snapshots | AES-256 | RDS | Data CMK | T-006 |
+| Shared KV keys (`ap:` prefix) | HMAC-SHA-256 | node:crypto | `kv-key-secret` (Secrets Manager, 32 bytes) | T-709 |
+| Shared KV storage | AES-256 | ElastiCache | Cache CMK | T-709 |
+| Shared KV auth | SigV4 IAM token (15 min), TLS 1.2+ | @smithy/signature-v4 | API task role | T-709 |
 | TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |
 | Extension tokens | Random 256-bit, stored as HMAC | node:crypto | Pepper | T-103 |
 

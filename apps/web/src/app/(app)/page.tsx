@@ -1,8 +1,16 @@
 import type { NeedsYouItem } from '@autopilot/contracts';
-import { Badge, Button, Card, EmptyState, ErrorState, VisuallyHidden } from '@autopilot/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  VisuallyHidden,
+} from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { NAV_SECTIONS } from '../../lib/nav.js';
 import { loadNeedsYou } from '../../lib/needs-you-api.js';
 import {
@@ -20,6 +28,7 @@ import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/sour
 import { InsightSection, QueueSection, QueueUnavailable } from '../../today/sections.js';
 import { buildToday, type TodayView } from '../../today/view.js';
 import { resolveNeedsYouAction } from './actions.js';
+import { serverDeps } from '../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Today' };
 export const dynamic = 'force-dynamic';
@@ -177,28 +186,85 @@ function Item({ item }: { item: NeedsYouItem }) {
   );
 }
 
-export default async function TodayPage({ searchParams }: Props) {
-  const q = await searchParams;
-  const jar = await cookies();
-  const res = await loadNeedsYou({
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  });
+/** Each section loads on its own, so the three reads run side by side and the shell paints first. */
+async function NeedsYouSection() {
+  const res = await loadNeedsYou(await serverDeps());
   const empty = (
     <EmptyState
       title={today?.emptyTitle ?? 'Nothing needs you right now'}
       description={today?.emptyDescription ?? ''}
     />
   );
+  return (
+    <section aria-labelledby="needs-you-heading">
+      <h2 id="needs-you-heading">
+        <VisuallyHidden>Needs you</VisuallyHidden>
+      </h2>
+      {!res.ok ? (
+        <ErrorState
+          title="Could not load what needs you"
+          description={RESOLVE_FAILURE_TEXT[res.reason]}
+        />
+      ) : res.value.length === 0 ? (
+        empty
+      ) : (
+        <ul>
+          {res.value.map((item) => (
+            <Item key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+async function QueueSections() {
   let view: TodayView | null = null;
   try {
     view = buildToday(await getPipelineSource().list(), new Date());
   } catch (e) {
     if (!(e instanceof PipelineUnavailableError)) throw e;
   }
+  if (view === null) {
+    return (
+      <>
+        <QueueUnavailable id="one-tap-heading" heading="Ready to review" />
+        <QueueUnavailable id="interviews-heading" heading="Interviews to schedule" />
+        <QueueUnavailable id="follow-ups-heading" heading="Follow-ups due" />
+      </>
+    );
+  }
+  return (
+    <>
+      <QueueSection
+        id="one-tap-heading"
+        heading="Ready to review"
+        section={view.oneTap}
+        action="Review"
+        emptyTitle="Nothing to review"
+        emptyDescription="One-tap applications that are ready for your approval appear here."
+      />
+      <QueueSection
+        id="interviews-heading"
+        heading="Interviews to schedule"
+        section={view.interviews}
+        action="Open"
+        emptyTitle="No interviews waiting"
+        emptyDescription="When a company asks to interview you, it appears here."
+      />
+      <QueueSection
+        id="follow-ups-heading"
+        heading="Follow-ups due"
+        section={view.followUps}
+        action="Open"
+        emptyTitle="No follow-ups due"
+        emptyDescription="Applications with no reply after a week appear here."
+      />
+    </>
+  );
+}
+
+async function InsightSlot() {
   let card: InsightCard | null = null;
   let insightFailed = false;
   try {
@@ -207,64 +273,24 @@ export default async function TodayPage({ searchParams }: Props) {
     if (!(e instanceof InsightUnavailableError)) throw e;
     insightFailed = true;
   }
+  return <InsightSection card={card} failed={insightFailed} />;
+}
+
+export default async function TodayPage({ searchParams }: Props) {
+  const q = await searchParams;
   return (
     <>
       <h1>Today</h1>
       <Banner error={one(q.error)} notice={one(q.notice)} />
-      <section aria-labelledby="needs-you-heading">
-        <h2 id="needs-you-heading">
-          <VisuallyHidden>Needs you</VisuallyHidden>
-        </h2>
-        {!res.ok ? (
-          <ErrorState
-            title="Could not load what needs you"
-            description={RESOLVE_FAILURE_TEXT[res.reason]}
-          />
-        ) : res.value.length === 0 ? (
-          empty
-        ) : (
-          <ul>
-            {res.value.map((item) => (
-              <Item key={item.id} item={item} />
-            ))}
-          </ul>
-        )}
-      </section>
-      {view === null ? (
-        <>
-          <QueueUnavailable id="one-tap-heading" heading="Ready to review" />
-          <QueueUnavailable id="interviews-heading" heading="Interviews to schedule" />
-          <QueueUnavailable id="follow-ups-heading" heading="Follow-ups due" />
-        </>
-      ) : (
-        <>
-          <QueueSection
-            id="one-tap-heading"
-            heading="Ready to review"
-            section={view.oneTap}
-            action="Review"
-            emptyTitle="Nothing to review"
-            emptyDescription="One-tap applications that are ready for your approval appear here."
-          />
-          <QueueSection
-            id="interviews-heading"
-            heading="Interviews to schedule"
-            section={view.interviews}
-            action="Open"
-            emptyTitle="No interviews waiting"
-            emptyDescription="When a company asks to interview you, it appears here."
-          />
-          <QueueSection
-            id="follow-ups-heading"
-            heading="Follow-ups due"
-            section={view.followUps}
-            action="Open"
-            emptyTitle="No follow-ups due"
-            emptyDescription="Applications with no reply after a week appear here."
-          />
-        </>
-      )}
-      <InsightSection card={card} failed={insightFailed} />
+      <Suspense fallback={<LoadingState label="Loading what needs you" />}>
+        <NeedsYouSection />
+      </Suspense>
+      <Suspense fallback={<LoadingState label="Loading your queues" />}>
+        <QueueSections />
+      </Suspense>
+      <Suspense fallback={<LoadingState label="Loading this week's insight" />}>
+        <InsightSlot />
+      </Suspense>
     </>
   );
 }

@@ -1,6 +1,5 @@
 import { Badge, Button, Card, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import { loadOnboarding } from '../../../lib/onboarding-api.js';
 import {
   FAILURE_TEXT,
@@ -9,6 +8,7 @@ import {
   progressText,
 } from '../../../lib/onboarding-view.js';
 import { recordStepAction } from './actions.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Get started' };
 export const dynamic = 'force-dynamic';
@@ -22,14 +22,7 @@ const one = (v: string | string[] | undefined): string | undefined =>
 
 export default async function OnboardingPage({ searchParams }: Props) {
   const q = await searchParams;
-  const jar = await cookies();
-  const res = await loadOnboarding({
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  });
+  const res = await loadOnboarding(await serverDeps());
   const error = one(q.error);
   return (
     <>
