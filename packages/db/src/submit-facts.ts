@@ -83,5 +83,11 @@ export async function loadAutoApplication(
   const r = res.rows[0];
   return r === undefined
     ? null
-    : { state: r.state, lane: r.lane, url: r.url, schema: r.schema, formSchemaId: r.form_schema_id };
+    : {
+        state: r.state,
+        lane: r.lane,
+        url: r.url,
+        schema: r.schema,
+        formSchemaId: r.form_schema_id,
+      };
 }
