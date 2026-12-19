@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b09cb592e8077fe1bc5a5b2f0e58e5f3a5c43cb049d75869fc835fb37a42b806';
+export const REGISTER_HASH = '205d370b9bdce7c3c56ad720faa9705b595055669e9564ddf4d7e4dcb9c69500';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -548,6 +548,30 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_calls.trace_id': { cls: 'S1', flags: '' },
   'llm_calls.updated_at': { cls: 'S1', flags: '' },
   'llm_calls.user_id': { cls: 'S1', flags: '' },
+  'llm_reservations.actual_micros': { cls: 'S1', flags: '' },
+  'llm_reservations.created_at': { cls: 'S0', flags: '' },
+  'llm_reservations.day': { cls: 'S0', flags: '' },
+  'llm_reservations.expires_at': { cls: 'S0', flags: '' },
+  'llm_reservations.id': { cls: 'S0', flags: '' },
+  'llm_reservations.route': { cls: 'S0', flags: '' },
+  'llm_reservations.state': { cls: 'S0', flags: '' },
+  'llm_reservations.updated_at': { cls: 'S0', flags: '' },
+  'llm_reservations.user_id': { cls: 'S1', flags: '' },
+  'llm_reservations.worst_micros': { cls: 'S1', flags: '' },
+  'llm_response_cache.cache_key': { cls: 'S0', flags: '' },
+  'llm_response_cache.created_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.expires_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.id': { cls: 'S0', flags: '' },
+  'llm_response_cache.route': { cls: 'S0', flags: '' },
+  'llm_response_cache.updated_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.value': { cls: 'S1', flags: '' },
+  'llm_spend_days.created_at': { cls: 'S0', flags: '' },
+  'llm_spend_days.day': { cls: 'S0', flags: '' },
+  'llm_spend_days.id': { cls: 'S0', flags: '' },
+  'llm_spend_days.route': { cls: 'S0', flags: '' },
+  'llm_spend_days.spent_micros': { cls: 'S1', flags: '' },
+  'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
+  'llm_spend_days.user_id': { cls: 'S1', flags: '' },
   'matches.components': { cls: 'S1', flags: '' },
   'matches.created_at': { cls: 'S1', flags: '' },
   'matches.explanation': { cls: 'S1', flags: 'F' },

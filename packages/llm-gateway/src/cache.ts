@@ -5,7 +5,8 @@
  */
 export interface ResponseCache {
   get(key: string): Promise<unknown>;
-  set(key: string, value: unknown): Promise<void>;
+  /** `route` names the route the entry belongs to (stored with shared entries). */
+  set(key: string, value: unknown, meta?: { readonly route: string }): Promise<void>;
 }
 
 export function cacheKey(fixtureKey: string, scope: 'shared' | { userId: string }): string {
