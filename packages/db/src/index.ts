@@ -1,5 +1,20 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
 export { createDataAccess, type DataAccess } from './access.js';
+export {
+  approvalCounts,
+  endAgentRun,
+  expireRunActions,
+  getAgentAction,
+  insertAgentRun,
+  insertPendingAction,
+  markActionApproved,
+  markActionExecuted,
+  markActionRejected,
+  type AgentActionView,
+  type AgentRunInsert,
+  type ApprovalCounts,
+  type PendingActionInsert,
+} from './agents.js';
 export type { PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
