@@ -291,7 +291,7 @@ describe('session through the API (T-103)', () => {
   });
 
   it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
-    const res = await fetch(`${webBase}/jobs`, {
+    const res = await fetch(`${webBase}/agents`, {
       headers: { cookie: '__Host-ap_session=good; tracker=1' },
     });
     expect(res.status).toBe(200);
@@ -299,14 +299,14 @@ describe('session through the API (T-103)', () => {
   });
 
   it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
-    const anon = await fetch(`${webBase}/jobs`, { redirect: 'manual' });
+    const anon = await fetch(`${webBase}/agents`, { redirect: 'manual' });
     expect(anon.headers.get('location')).toBe('/login');
-    const bad = await fetch(`${webBase}/jobs`, {
+    const bad = await fetch(`${webBase}/agents`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=stale' },
     });
     expect(bad.headers.get('location')).toBe('/login');
-    const pending = await fetch(`${webBase}/jobs`, {
+    const pending = await fetch(`${webBase}/agents`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=pending' },
     });

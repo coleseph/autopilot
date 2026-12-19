@@ -81,10 +81,9 @@ export function createTokenStore(deps: TokenStoreDeps): TokenStore {
   const clear = () => deps.session.remove(TOKENS_KEY);
 
   const refresh = async (current: Stored): Promise<string> => {
+    let pair: TokenPair;
     try {
-      const pair = await deps.refresh(current.refreshToken);
-      await save(pair);
-      return pair.accessToken;
+      pair = await deps.refresh(current.refreshToken);
     } catch (err) {
       if (err instanceof RefreshRejectedError) {
         await clear();
@@ -92,6 +91,15 @@ export function createTokenStore(deps: TokenStoreDeps): TokenStore {
       }
       throw err;
     }
+    try {
+      await save(pair);
+    } catch {
+      // The server already rotated: the stored refresh token is spent, and presenting it again
+      // would trip reuse detection. Drop it and report unpaired instead.
+      await clear().catch(() => undefined);
+      throw new NotPairedError();
+    }
+    return pair.accessToken;
   };
 
   // Concurrent callers that all find the token near expiry share one refresh.
