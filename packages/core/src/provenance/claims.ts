@@ -84,7 +84,7 @@ function wordTokens(s: string): Set<string> {
   return out;
 }
 
-function claimGroupsIn(s: string): Set<string> {
+export function claimGroupsIn(s: string): Set<string> {
   const tokens = wordTokens(s);
   const hits = new Set<string>();
   for (const g of CLAIM_GROUPS) {
@@ -115,9 +115,11 @@ export interface ClaimCheckOptions {
   readonly postingTerms: readonly string[];
   readonly bannedPhrases: readonly string[];
   readonly voice?: VoiceRules | null;
+  /** Names a claim may use without a fact saying them (the posting's company and job title). */
+  readonly allowedEntities?: readonly string[];
 }
 
-type Add = (
+export type Add = (
   code: ProvenanceIssue['code'],
   severity: ProvenanceIssue['severity'],
   detail?: string,
@@ -145,7 +147,7 @@ function resolveCitations(
 }
 
 /** Every value in the claim must appear in a cited fact or its stored metric. */
-function checkNumbers(
+export function checkNumbers(
   text: string,
   cited: readonly CitableFact[],
   supportText: string,
@@ -201,7 +203,7 @@ const SENTENCE_END = /[.!?:;]$/u;
  * acronym, or a dotted product or domain name ("Node.js", "example.com"). Posting terms are left
  * to checkTerms so one problem gives one issue. Matching against the facts ignores case.
  */
-function checkEntities(
+export function checkEntities(
   text: string,
   supportText: string,
   terms: readonly string[],
@@ -286,7 +288,12 @@ export function checkClaim(
   checkNumbers(text, cited, supportText, add);
   checkTerms(text, supportText, opts.postingTerms, add);
   checkWording(text, supportText, add);
-  checkEntities(text, supportText, opts.postingTerms, add);
+  checkEntities(
+    text,
+    supportText,
+    [...opts.postingTerms, ...(opts.allowedEntities ?? []).flatMap((e) => e.split(/\s+/u))],
+    add,
+  );
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;

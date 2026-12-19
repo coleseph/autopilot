@@ -44,6 +44,14 @@ export class FileNotReadyError extends Error {
   }
 }
 
+/** The encryption binding of an import's extracted text; workers and the API must use the same one. */
+export const resumeTextRef = (userId: string, importId: string) => ({
+  userId,
+  table: 'resume_imports',
+  column: 'enc_extracted_text',
+  rowId: importId,
+});
+
 export interface ResumeImportRow {
   readonly id: string;
   readonly userId: string;

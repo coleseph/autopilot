@@ -98,3 +98,4 @@ export {
   type ProbeOutcome,
 } from './registry.js';
 export * from './experience.js';
+export * from './experience-bank.js';
