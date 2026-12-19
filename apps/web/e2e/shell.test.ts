@@ -75,7 +75,7 @@ afterAll(async () => {
   server.kill();
 });
 
-const PAGES = NAV_SECTIONS.map((s) => s.href);
+const PAGES = [...NAV_SECTIONS.map((s) => s.href), '/onboarding'];
 
 describe('shell pages', () => {
   it.each(PAGES)('%s has no axe violations (WCAG 2.2 AA)', async (path) => {
