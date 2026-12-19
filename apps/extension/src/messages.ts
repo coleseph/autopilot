@@ -30,6 +30,8 @@ export const ContentMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill.result'), summary: FillSummary }),
   z.strictObject({ type: z.literal('submit.observed') }),
   z.strictObject({ type: z.literal('outcome.detected'), outcome: DetectedOutcome }),
+  /** A resume the current plan attaches; the background checks the id against that plan (§18). */
+  z.strictObject({ type: z.literal('file.request'), fileId: z.uuid() }),
 ]);
 export type ContentMessage = z.infer<typeof ContentMessage>;
 
@@ -68,3 +70,19 @@ export function messageSize(raw: unknown): number {
 
 /** The content script's answer to `page.info`: page text, so untrusted and capped. */
 export const PageInfoReply = z.strictObject({ title: z.string().max(1000) });
+
+/** Largest file carried to a form, as in FillPlanSchema's file handle (MAX_EXTENSION_FILE_BYTES). */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** The background's answer to `file.request`: the bytes as base64, or a refusal. */
+export const FileReply = z.union([
+  z.strictObject({
+    type: z.literal('file'),
+    base64: z
+      .string()
+      .max(Math.ceil(MAX_FILE_BYTES / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+  }),
+  z.strictObject({ error: z.string().max(40) }),
+]);
+export type FileReply = z.infer<typeof FileReply>;

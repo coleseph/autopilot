@@ -5,9 +5,15 @@ import { PERMISSIONS, manifestFor } from './manifest.js';
 const prod = manifestFor({
   target: 'prod',
   apiOrigin: 'https://api.autopilot.example',
+  filesOrigin: 'https://files.autopilot.example',
   version: '1.2.3',
 });
-const dev = manifestFor({ target: 'dev', apiOrigin: 'http://127.0.0.1:4000', version: '0.0.1' });
+const dev = manifestFor({
+  target: 'dev',
+  apiOrigin: 'http://127.0.0.1:4000',
+  filesOrigin: 'http://127.0.0.1:4566',
+  version: '0.0.1',
+});
 const GH = [
   'https://boards.greenhouse.io/*',
   'https://job-boards.greenhouse.io/*',
@@ -22,7 +28,12 @@ describe('extension manifest (T-408 §3)', () => {
   });
 
   it.each(BUILD_TARGETS)('%s has no dangerous permission', (target) => {
-    const m = manifestFor({ target, apiOrigin: 'https://api.autopilot.example', version: '1' });
+    const m = manifestFor({
+      target,
+      apiOrigin: 'https://api.autopilot.example',
+      filesOrigin: 'https://files.autopilot.example',
+      version: '1',
+    });
     for (const p of [
       'scripting',
       'tabs',
@@ -38,13 +49,14 @@ describe('extension manifest (T-408 §3)', () => {
     expect(m.host_permissions.some((h) => h.includes('*://*') || h.startsWith('*'))).toBe(false);
   });
 
-  it('host permissions equal the adapter hosts plus the API', () => {
+  it('host permissions equal the adapter hosts plus the API and files origins', () => {
     expect(prod.host_permissions).toEqual([
       ...GH,
       'https://jobs.ashbyhq.com/*',
       'https://jobs.lever.co/*',
       'https://jobs.eu.lever.co/*',
       'https://api.autopilot.example/*',
+      'https://files.autopilot.example/*',
     ]);
   });
 
@@ -105,16 +117,36 @@ describe('extension manifest (T-408 §3)', () => {
     ['staging', 'https://api.example/v1'],
     ['dev', 'https://www.linkedin.com'],
     ['prod', 'not a url'],
-  ] as const)('%s refuses apiOrigin %s', (target, apiOrigin) => {
-    expect(() => manifestFor({ target, apiOrigin, version: '1' })).toThrow();
+  ] as const)('%s refuses apiOrigin or filesOrigin %s', (target, apiOrigin) => {
+    expect(() =>
+      manifestFor({ target, apiOrigin, filesOrigin: 'https://files.example', version: '1' }),
+    ).toThrow();
+    expect(() =>
+      manifestFor({
+        target,
+        apiOrigin: 'https://api.example',
+        filesOrigin: apiOrigin,
+        version: '1',
+      }),
+    ).toThrow();
   });
 
   it('refuses unknown targets and bad versions', () => {
     expect(() =>
-      manifestFor({ target: 'PROD' as 'prod', apiOrigin: 'https://a.example', version: '1' }),
+      manifestFor({
+        target: 'PROD' as 'prod',
+        apiOrigin: 'https://a.example',
+        filesOrigin: 'https://f.example',
+        version: '1',
+      }),
     ).toThrow();
     expect(() =>
-      manifestFor({ target: 'prod', apiOrigin: 'https://a.example', version: '1.x' }),
+      manifestFor({
+        target: 'prod',
+        apiOrigin: 'https://a.example',
+        filesOrigin: 'https://f.example',
+        version: '1.x',
+      }),
     ).toThrow();
   });
 });
