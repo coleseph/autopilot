@@ -12,3 +12,4 @@ import { routes } from './routes/index';
 export const routeTable = Object.values(routes);
 export { default as openApiDocument } from './openapi.json';
 export { createClient, type Client } from './client/index';
+export * from './audit';

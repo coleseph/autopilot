@@ -345,3 +345,62 @@ describe('config', () => {
     );
   });
 });
+
+describe('T-112 observability', () => {
+  it.each(
+    stacks.filter((s) => s.stackName.endsWith('platform')).map((s) => [s.stackName, s] as const),
+  )('%s alarms on every security alert, error rate, queue age and LLM burn', (_n, stack) => {
+    const t = Template.fromStack(stack);
+    const names = Object.values(t.findResources('AWS::CloudWatch::Alarm')).map(
+      (r) => (r.Properties as { AlarmName: string }).AlarmName,
+    );
+    for (const id of [
+      'authz-denial-spike',
+      'rls-violation',
+      'never-llm-guard-hit',
+      'real-employer-guard-block',
+      'llm-cap-ceiling-hit',
+      'error-rate',
+      'queue-stuck',
+      'llm-budget-burn',
+      'alb-5xx',
+    ]) {
+      expect(names.some((n) => n.endsWith(`-${id}`))).toBe(true);
+    }
+    t.resourceCountIs('AWS::CloudWatch::Dashboard', 1);
+    t.hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: '{ $.event = "authz.denied" }',
+    });
+  });
+});
+
+describe('T-112 follow-up: alarms can publish to the encrypted topic', () => {
+  it.each(
+    stacks.filter((s) => s.stackName.endsWith('platform')).map((s) => [s.stackName, s] as const),
+  )('%s scopes the SNS and KMS grants to this account and its alarms', (_n, stack) => {
+    const t = Template.fromStack(stack);
+    const condition = {
+      StringEquals: { 'aws:SourceAccount': Match.anyValue() },
+      ArnLike: { 'aws:SourceArn': Match.stringLikeRegexp(':alarm:autopilot-(dev|prod)-\\*$') },
+    };
+    t.hasResourceProperties('AWS::SNS::TopicPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Sid: 'AllowCloudWatchAlarmsPublish', Condition: condition }),
+        ]),
+      },
+    });
+    t.hasResourceProperties('AWS::KMS::Key', {
+      KeyPolicy: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'AllowCloudWatchAlarmsToPublish',
+            Principal: { Service: 'cloudwatch.amazonaws.com' },
+            Action: ['kms:Decrypt', 'kms:GenerateDataKey'],
+            Condition: condition,
+          }),
+        ]),
+      },
+    });
+  });
+});
