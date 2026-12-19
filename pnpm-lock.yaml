@@ -180,6 +180,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
       zod:
         specifier: ^3.25.76
         version: 3.25.76

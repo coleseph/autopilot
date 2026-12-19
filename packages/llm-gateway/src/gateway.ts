@@ -10,6 +10,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
+import { currentTraceId } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryRouteSpend,
@@ -33,7 +34,7 @@ export interface GatewayDeps {
   readonly limits?: BudgetLimits;
   readonly routeSpend?: RouteSpendCounter;
   readonly cache?: ResponseCache;
-  /** Current trace id (T-105 `currentTraceId`); null outside a span. */
+  /** Current trace id; defaults to T-105's `currentTraceId` (null outside a span). */
   readonly traceId?: () => string | null;
   readonly now?: () => Date;
 }
@@ -285,7 +286,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
     limits: deps.limits ?? DEFAULT_LIMITS,
     routeSpend: deps.routeSpend ?? createMemoryRouteSpend(),
     cache: deps.cache,
-    traceId: deps.traceId ?? (() => null),
+    traceId: deps.traceId ?? currentTraceId,
     now: deps.now ?? (() => new Date()),
   };
   return {
