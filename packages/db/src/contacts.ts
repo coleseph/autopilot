@@ -221,3 +221,20 @@ export async function revealEmail(
   if (email === null) return null;
   return (await isSuppressed(tx, suppressionHashes)) ? null : email;
 }
+
+/** The address of one of the caller's own contacts (RLS), for the server-side paths only. */
+export async function getOwnContactAddress(
+  tx: Tx,
+  contactId: string,
+): Promise<{ readonly found: boolean; readonly email: string | null }> {
+  const res = await tx.execute<{ email: string | null }>(
+    sql`SELECT email FROM contacts WHERE id = ${contactId}`,
+  );
+  const row = res.rows[0];
+  return { found: row !== undefined, email: row?.email ?? null };
+}
+
+/** The user's own mark on one of their contacts ("they asked not to be contacted"). */
+export async function flagContactSuppressed(tx: Tx, contactId: string): Promise<void> {
+  await tx.execute(sql`UPDATE contacts SET suppressed = true WHERE id = ${contactId}`);
+}

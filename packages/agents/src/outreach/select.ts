@@ -16,6 +16,8 @@ export interface ProspectJobInput {
   /** `companies.domain`, without scheme. Null when we do not know the company's site. */
   readonly companyDomain: string | null;
   readonly title: string;
+  /** Up to five extracted requirement strings (T-308 enrichment); empty when none. */
+  readonly requirements: readonly string[];
   readonly matchStatus: 'scored' | 'knocked_out' | 'filtered';
   /** Calibrated fit, 0..100 (T-309). */
   readonly fit: number;
@@ -34,6 +36,7 @@ export interface Prospect {
   readonly companyName: string;
   readonly companyDomain: string | null;
   readonly title: string;
+  readonly requirements: readonly string[];
   readonly strength: number;
 }
 
@@ -63,6 +66,7 @@ export function eligibleProspects(
       companyName: j.companyName,
       companyDomain: j.companyDomain,
       title: j.title,
+      requirements: j.requirements.slice(0, 5),
       strength: score,
     });
   }
