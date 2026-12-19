@@ -7,6 +7,11 @@ const OVERRIDE = { profileId: R1, intentKey: 'salary_expectation' };
 export const fixtures: Record<string, RouteFixture> = {
   'preferences.get': { params: P },
   'preferences.put': { params: P, body: { compFloor: 100000 } },
+  'answers.list': {},
+  'answers.put': { params: { intentKey: 'work_authorization_us' }, body: { value: 'yes' } },
+  'selfId.status': {},
+  'selfId.get': { params: { intentKey: 'eeo_gender' } },
+  'selfId.put': { params: { intentKey: 'eeo_gender' }, body: { choices: ['decline'] } },
   'voice.get': {},
   'voice.putBannedPhrases': { body: { phrases: ['synergy'] } },
   'voice.putSamples': { body: { samples: ['x'.repeat(60)] } },

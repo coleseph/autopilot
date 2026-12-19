@@ -32,6 +32,7 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
+import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -45,6 +46,11 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
+  'answers.list': answersList,
+  'answers.put': answersPut,
+  'selfId.status': selfIdStatus,
+  'selfId.get': selfIdGet,
+  'selfId.put': selfIdPut,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,

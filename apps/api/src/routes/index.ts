@@ -5,6 +5,7 @@ import { registerHealthRoutes } from './health';
 import { registerProfileRoutes } from '../profiles/routes';
 import { registerPreferenceRoutes } from '../preferences/routes';
 import { registerVoiceRoutes } from '../voice/routes';
+import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
@@ -16,4 +17,5 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAuthRoutes(app);
   registerVoiceRoutes(app);
   registerPreferenceRoutes(app);
+  registerAnswerRoutes(app);
 }

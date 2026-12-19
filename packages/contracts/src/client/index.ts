@@ -7,6 +7,10 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    answers: {
+      list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
+      put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
+    },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>
         callRoute(routes['auth.callback'], a[0], opts),
@@ -83,6 +87,12 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['profiles.resolved'], a[0], opts),
       update: (...a: ArgsTuple<R['profiles.update']>) =>
         callRoute(routes['profiles.update'], a[0], opts),
+    },
+    selfId: {
+      get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
+      status: (...a: ArgsTuple<R['selfId.status']>) =>
+        callRoute(routes['selfId.status'], a[0], opts),
     },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>
