@@ -145,6 +145,9 @@ export const OUTBOX_PAYLOADS = {
   'workflow.resume_import': z
     .object({ importId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  'workflow.match_profile': z
+    .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'notify.needs_you': z
     .object({
       applicationId: UUID,

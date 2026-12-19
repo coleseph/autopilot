@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '647e9c075193dc1b0de1868df43d83b634f67aabce88810e9ea68c02c73af81d';
+export const REGISTER_HASH = 'a3e0e6a6576868a20579435c925bf002812f9759b449122f13de6e88e5de369b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -131,6 +131,48 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'default_autonomy',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'onboarding_steps',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'step',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'outcome',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'completed_at',
         cls: 'S1',
         flags: '',
       },

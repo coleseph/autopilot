@@ -1,0 +1,259 @@
+/**
+ * T-309 part 2 match workflow (real Postgres 16 + pgvector + DBOS, in-process): title and vector
+ * recall, hard filters, knockouts, idempotent upserts, the profile ownership check, and DBOS
+ * checkpoints that hold no user data (TM-DB-06).
+ */
+import { randomUUID } from 'node:crypto';
+import { createDataAccess, enqueueMatchRefresh, listMatches, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from '@autopilot/db/testing';
+import {
+  createEmbedder,
+  createMemoryLedger,
+  createReplayEmbeddingTransport,
+  EMBEDDING_MODEL,
+} from '@autopilot/llm-gateway';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
+import { profileQueryText, registerMatchProfile } from './workflow.js';
+
+const A = randomUUID();
+const B = randomUUID();
+const NOW = new Date('2026-12-19T12:00:00Z');
+const SKILL_MARKER = 'Zyxwvutsk';
+
+describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  let workflow: ReturnType<typeof registerMatchProfile>;
+  const embedder = createEmbedder({
+    transport: createReplayEmbeddingTransport(),
+    ledger: createMemoryLedger(),
+  });
+  let profileA = '';
+  let titleBackend = '';
+  let titleOther = '';
+  const jobs: Record<string, string> = {};
+
+  const q = <T extends Record<string, unknown>>(text: string, args: unknown[] = []) =>
+    tdb.pool.query<T>(text, args);
+  const one = async (text: string, args: unknown[] = []) =>
+    (await q<{ id: string }>(text, args)).rows[0]?.id ?? '';
+
+  const addJob = async (
+    key: string,
+    o: {
+      titleId: string;
+      remote?: string;
+      compMax?: number | null;
+      closed?: boolean;
+      reqs?: string[];
+      knockout?: string;
+    },
+  ) => {
+    const id = await one(
+      `INSERT INTO jobs (title, title_id, seniority, remote_type, comp_min, comp_max, comp_currency,
+                         posted_at, first_seen_at, last_seen_at, closed_at, terms_flags, enrich_status)
+       VALUES ($1, $2, 'senior', $3, $4, $5, 'USD', $6, $6, $6, $7, $8, 'done') RETURNING id`,
+      [
+        `Job ${key}`,
+        o.titleId,
+        o.remote ?? 'remote',
+        o.compMax === null ? null : 170_000,
+        o.compMax === undefined ? 210_000 : o.compMax,
+        new Date(NOW.getTime() - 2 * 86_400_000),
+        o.closed ? NOW : null,
+        JSON.stringify(TEST_TERMS_FLAGS),
+      ],
+    );
+    for (const r of o.reqs ?? ['Python', 'PostgreSQL', 'Kubernetes'])
+      await q(
+        "INSERT INTO job_requirements (job_id, kind, text, route, required) VALUES ($1, 'skill', $2, 'test', true)",
+        [id, r],
+      );
+    if (o.knockout)
+      await q("INSERT INTO job_knockouts (job_id, kind, detail) VALUES ($1, $2, 'test')", [
+        id,
+        o.knockout,
+      ]);
+    jobs[key] = id;
+    return id;
+  };
+
+  const run = (userId: string, profileId: string) =>
+    workflow.run({ userId, profileId }, { workflowId: `t-${randomUUID()}` });
+  const rows = (profileId: string, userId = A) =>
+    data.withUserTx(userId, (tx) => listMatches(tx, userId, profileId));
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
+    data = createDataAccess({ connectionString: url, max: 4 });
+    for (const [id, n] of [
+      [A, 'a'],
+      [B, 'b'],
+    ] as const)
+      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_${n}${id.slice(0, 6)}`,
+        `${n}@x.test`,
+      ]);
+    const fam = await one(
+      "INSERT INTO title_families (name, track) VALUES ('T-309 family', 'tech') RETURNING id",
+    );
+    titleBackend = await one(
+      "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Backend Engineer', 'backend engineer', $1) RETURNING id",
+      [fam],
+    );
+    titleOther = await one(
+      "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Platform Engineer', 'platform engineer', $1) RETURNING id",
+      [fam],
+    );
+    const senior = await one(
+      "INSERT INTO seniority_levels (key, label, rank) VALUES ('senior', 'Senior', 3) ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label RETURNING id",
+    );
+    profileA = await one(
+      "INSERT INTO profiles (user_id, name, is_default) VALUES ($1, 'Backend', true) RETURNING id",
+      [A],
+    );
+    await q(
+      'INSERT INTO profile_titles (user_id, profile_id, title_id, seniority_level_id) VALUES ($1, $2, $3, $4)',
+      [A, profileA, titleBackend, senior],
+    );
+    await q(
+      `INSERT INTO profile_preferences (user_id, profile_id, comp_floor, comp_target, comp_currency,
+         locations, work_modes, relocation_ok, visa_sponsorship_needed)
+       VALUES ($1, $2, 150000, 190000, 'USD', '[]'::jsonb, ARRAY['remote','hybrid'], false, true)`,
+      [A, profileA],
+    );
+    for (const s of ['Python', 'PostgreSQL', 'Kubernetes', SKILL_MARKER])
+      await q('INSERT INTO skills (user_id, name) VALUES ($1, $2)', [A, s]);
+
+    await addJob('good', { titleId: titleBackend });
+    await addJob('knockout', { titleId: titleBackend, knockout: 'no_sponsorship' });
+    await addJob('lowpay', { titleId: titleBackend, compMax: 120_000 });
+    await addJob('closed', { titleId: titleBackend, closed: true });
+    await addJob('unrelated', { titleId: titleOther, reqs: ['Swift'] });
+    // A job under another title whose vector equals the profile's query vector: vector recall only.
+    const vecJob = await addJob('vector', { titleId: titleOther });
+    const [vec] = (
+      await embedder.embed(
+        'userQuery',
+        { userId: A },
+        [
+          profileQueryText(
+            ['Backend Engineer'],
+            ['Kubernetes', 'PostgreSQL', 'Python', SKILL_MARKER],
+          ),
+        ],
+        'query',
+      )
+    ).vectors;
+    await q(
+      'INSERT INTO job_embeddings (job_id, model, vector, content_hash) VALUES ($1, $2, $3::vector, $4)',
+      [vecJob, EMBEDDING_MODEL, `[${(vec ?? []).join(',')}]`, 'h'],
+    );
+
+    configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
+    workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
+    await launchEngine();
+  }, 60_000);
+  afterAll(async () => {
+    await shutdownEngine();
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('recalls by title and vector, filters, knocks out, and scores', async () => {
+    const out = await run(A, profileA);
+    expect(out).toMatchObject({
+      status: 'done',
+      scored: 2,
+      knockedOut: 1,
+      filtered: 1,
+      vectorRecall: true,
+    });
+    const r = await rows(profileA);
+    const by = new Map(r.map((m) => [m.jobId, m]));
+    expect(by.get(jobs['good'] ?? '')).toMatchObject({ status: 'scored' });
+    expect(by.get(jobs['good'] ?? '')?.score).toBeGreaterThan(80);
+    expect(by.get(jobs['knockout'] ?? '')).toMatchObject({ status: 'knocked_out', score: 0 });
+    expect(by.get(jobs['vector'] ?? '')).toMatchObject({ status: 'scored' });
+    for (const k of ['lowpay', 'closed', 'unrelated']) expect(by.has(jobs[k] ?? '')).toBe(false);
+
+    const stored = await q<{
+      components: Record<string, unknown>;
+      explanation: string;
+      policy_version: string;
+      weights_version: string;
+      lane: string | null;
+    }>(
+      'SELECT components, explanation, policy_version, weights_version, lane FROM matches WHERE job_id = $1',
+      [jobs['knockout']],
+    );
+    expect(stored.rows[0]).toMatchObject({
+      policy_version: 'unassigned',
+      weights_version: 'fit-w1',
+      lane: null,
+    });
+    expect(stored.rows[0]?.explanation).toMatch(/^Ruled out: requires no visa sponsorship/u);
+    expect(stored.rows[0]?.components).toHaveProperty('requirementCoverage');
+    expect(stored.rows[0]?.components).toHaveProperty('knockouts');
+  });
+
+  it('is idempotent, and marks a match filtered when the preferences change', async () => {
+    await run(A, profileA);
+    expect(await rows(profileA)).toHaveLength(3);
+    const company = await one(
+      "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+    );
+    await q('UPDATE jobs SET company_id = $1 WHERE id = $2', [company, jobs['good']]);
+    await q(
+      'UPDATE profile_preferences SET excluded_company_ids = ARRAY[$1::uuid] WHERE profile_id = $2',
+      [company, profileA],
+    );
+    await run(A, profileA);
+    const good = (await rows(profileA)).find((m) => m.jobId === jobs['good']);
+    expect(good).toMatchObject({ status: 'filtered', score: null });
+    const reason = await q<{ skip_reason: string }>(
+      'SELECT skip_reason FROM matches WHERE job_id = $1',
+      [jobs['good']],
+    );
+    expect(reason.rows[0]?.skip_reason).toBe('company_excluded');
+  });
+
+  it("skips another user's profile and writes nothing for them", async () => {
+    const before = await q<{ n: number }>('SELECT count(*)::int AS n FROM matches');
+    expect(await run(B, profileA)).toEqual({ status: 'skipped' });
+    const after = await q<{ n: number }>('SELECT count(*)::int AS n FROM matches');
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+    expect(await rows(profileA, B)).toEqual([]);
+  });
+
+  it('keeps user data out of DBOS checkpoints (TM-DB-06)', async () => {
+    const dump = await q<{ t: string }>(
+      "SELECT string_agg(coalesce(output, '') || coalesce(error, ''), ' ') AS t FROM dbos.operation_outputs",
+    );
+    const text = dump.rows[0]?.t ?? '';
+    expect(text).not.toContain(SKILL_MARKER);
+    expect(text).not.toContain('190000');
+    expect(text).not.toContain('Ruled out');
+  });
+
+  it('coalesces refresh requests per profile and bucket in the outbox', async () => {
+    for (let i = 0; i < 3; i++)
+      await data.withUserTx(A, (tx) => enqueueMatchRefresh(tx, A, profileA, '2026-12-19T12'));
+    await data.withUserTx(A, (tx) => enqueueMatchRefresh(tx, A, profileA, '2026-12-19T13'));
+    const res = await q<{ payload: unknown }>(
+      "SELECT payload FROM outbox WHERE topic = 'workflow.match_profile' ORDER BY idempotency_key",
+    );
+    expect(res.rows).toEqual([
+      { payload: { userId: A, profileId: profileA } },
+      { payload: { userId: A, profileId: profileA } },
+    ]);
+  });
+});

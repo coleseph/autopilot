@@ -23,6 +23,7 @@ import { createTestAuth } from '../../test/auth-helpers';
 import {
   fakeAnswers,
   fakeExperience,
+  fakeOnboarding,
   fakeGmail,
   fakePrivacy,
   testConfig,
@@ -118,6 +119,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         },
         profiles: createProfilesService(),
         privacy: fakePrivacy,
+        onboarding: fakeOnboarding,
         auth: createTestAuth().services,
         support: createSupportService(),
         filesRepo,
