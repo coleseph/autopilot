@@ -32,7 +32,6 @@
     "G9: crawler:career_pages: no terms review",
     "G10: casa/status.json: letterOfValidationOn not set",
     "G10: casa/status.json: restrictedScopeApprovedOn not set",
-    "G12: CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.",
     "G12: CO-2: T-508: billing sync idempotency key covers only the pending window.",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
     "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).",
@@ -40,7 +39,8 @@
     "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.",
     "G12: CO-9: Enforce workflowAllowed at registration when the worker entry point is composed: registering a disallowed workflow name throws, with a test in that PR (ADR-0026).",
-    "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general."
+    "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.",
+    "G12: CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."
   ],
   "gates": {
     "G1": {

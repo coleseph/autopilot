@@ -85,7 +85,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G12 Review carry-overs closed
 
-- CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.
 - CO-2: T-508: billing sync idempotency key covers only the pending window.
 - CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
@@ -94,3 +93,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
 - CO-9: Enforce workflowAllowed at registration when the worker entry point is composed: registering a disallowed workflow name throws, with a test in that PR (ADR-0026).
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
+- CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.

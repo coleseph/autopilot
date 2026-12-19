@@ -65,7 +65,7 @@ THREATS = [
 ("TM-EXT-05", "EXT", "TB3", "I", "DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values.",
  "Schema extraction keeps labels/options/types only; values stripped and a test asserts no value attributes leave the client.", ["T-405", "T-408"], "Low"),
 ("TM-EXT-06", "EXT", "TB3", "R", "Extension clicks submit, or user disputes that they submitted.",
- "Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user.", ["T-408", "T-411"], "Low"),
+ "Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user (undo_observed_submit, audited as application.submit.undo, only while it is the latest event).", ["T-408", "T-411"], "Low"),
 # --- API
 ("TM-API-01", "API", "TB2", "E,I", "Broken object-level authorization (IDOR) across users.",
  "Route-declared ownership checks, default deny, RLS as a second wall, generated authorization matrix test.", ["T-108", "T-102"], "Low"),

@@ -51,6 +51,8 @@ export const APPLICATION_EVENTS = [
   'retry_submit',
   'give_up',
   'mark_submitted_manually',
+  /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
+  'undo_observed_submit',
   'raise_needs_you',
   'resolve_needs_you',
   'withdraw',
