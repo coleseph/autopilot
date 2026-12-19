@@ -140,7 +140,7 @@ const toRow = (r: EnrichmentDbRow): EnrichmentRow => ({
   knockouts: r.knockouts,
   modelSeniority: r.model_seniority,
   promptVersions: r.prompt_versions,
-  costUsdMicros: Number(r.cost_usd_micros),
+  costUsdMicros: r.cost_usd_micros,
 });
 
 export async function getEnrichment(

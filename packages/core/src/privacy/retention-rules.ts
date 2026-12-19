@@ -144,6 +144,25 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
   },
   {
+    table: 'job_locations',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
+    table: 'geo_places',
+    register: 'versioned; GeoNames cities15000 (CC BY 4.0)',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'job_enrichments',
+    register: 'unreferenced rows deleted after 90 days (T-307 sweep)',
+    rule: {
+      kind: 'keep',
+      reason: 'shared public-posting cache; swept by the T-307 freshness sweep',
+      manual: true,
+    },
+  },
+  {
     table: 'job_raw',
     register: '90 days',
     rule: { kind: 'age', column: 'fetched_at', duration: { amount: 90, unit: 'days' } },

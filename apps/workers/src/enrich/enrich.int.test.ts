@@ -14,6 +14,7 @@ import {
   upsertDiscoveredJobs,
   type DataAccess,
   type DiscoveredJob,
+  type Tx,
 } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
@@ -103,12 +104,8 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
   let sourceId = '';
   const boards: string[] = [];
 
-  const sys = <T>(fn: Parameters<DataAccess['withSystemTx']>[1] & ((tx: never) => Promise<T>)) =>
-    data.withSystemTx(
-      { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
-      fn as never,
-    ) as Promise<T>;
-
+  const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
+    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, fn);
   const upsert = (boardIdx: number, jobs: DiscoveredJob[]) =>
     data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, (tx) =>
       upsertDiscoveredJobs(tx, { sourceId, boardId: boards[boardIdx] ?? '', jobs }),
@@ -149,7 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
         },
       ]),
     );
-    sourceId = (ids as Map<string, string>).get('fixture_ats') ?? '';
+    sourceId = ids.get('fixture_ats') ?? '';
     for (const slug of ['a', 'b']) {
       const c = await tdb.pool.query<{ id: string }>(
         "INSERT INTO companies (name) VALUES ('Northwind') RETURNING id",
@@ -209,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     });
     // The invented requirement is dropped; the detector adds the clearance the model missed.
     expect(r['n_req']).toBe(1);
-    const ko = await tdb.pool.query(
+    const ko = await tdb.pool.query<{ quote_start: number; quote_end: number }>(
       'SELECT kind, text, quote_start, quote_end, confidence FROM job_knockouts',
     );
     expect(ko.rows).toHaveLength(1);
@@ -218,7 +215,7 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
       text: 'Active TS/SCI clearance required.',
       confidence: 1,
     });
-    expect(POSTING.slice(ko.rows[0].quote_start, ko.rows[0].quote_end)).toBe(
+    expect(POSTING.slice(ko.rows[0]?.quote_start, ko.rows[0]?.quote_end)).toBe(
       'Active TS/SCI clearance required.',
     );
     const e = await tdb.pool.query('SELECT cost_usd_micros FROM job_enrichments');
@@ -291,10 +288,10 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     expect(a.enriched + b.enriched).toBe(2);
     expect((await row('r1'))['enrich_status']).toBe('done');
     expect((await row('r2'))['enrich_status']).toBe('done');
-    const n = await tdb.pool.query(
+    const n = await tdb.pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM job_enrichments e WHERE content_hash = (SELECT content_hash FROM jobs WHERE external_id = 'r1')",
     );
-    expect(n.rows[0].n).toBe(1);
+    expect(n.rows[0]?.n).toBe(1);
   });
 
   it('a gateway failure leaves the job pending with a counted attempt, then fails it after five', async () => {

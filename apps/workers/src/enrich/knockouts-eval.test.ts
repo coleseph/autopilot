@@ -7,8 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { detectKnockouts, validateKnockouts } from './enrichment-validate.js';
-import type { KnockoutKind } from './knockouts.data.js';
+import { detectKnockouts, validateKnockouts, type KnockoutKind } from '@autopilot/core';
 
 interface Case {
   id: string;

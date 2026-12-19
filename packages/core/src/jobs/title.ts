@@ -108,14 +108,14 @@ function isNoiseGroup(inner: string): boolean {
 }
 
 function dropNoiseGroups(s: string): string {
-  return s.replace(/[(\[{]([^()[\]{}]*)[)\]}]/g, (m, inner: string) =>
+  return s.replace(/[([{]([^()[\]{}]*)[)\]}]/g, (m, inner: string) =>
     isNoiseGroup(inner) ? ' ' : m,
   );
 }
 
 function dropLeftover(s: string): string {
   return s
-    .replace(/[(\[{]\s*[)\]}]/g, ' ')
+    .replace(/[([{]\s*[)\]}]/g, ' ')
     .replace(/\s+([,;:])/g, '$1')
     .replace(/([!?.,;:*_~=+|/\\-])\1{1,}/g, '$1')
     .replace(/\s+/g, ' ')

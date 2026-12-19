@@ -12,7 +12,11 @@ export function storedDescription(raw: string | null | undefined): string | null
   const text = raw
     .normalize('NFKC')
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replace(
+      // eslint-disable-next-line no-control-regex -- strips control characters on purpose
+      /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,
+      '',
+    )
     .trim();
   if (text === '') return null;
   return text.length > MAX_DESCRIPTION_CHARS ? text.slice(0, MAX_DESCRIPTION_CHARS) : text;

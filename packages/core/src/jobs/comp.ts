@@ -51,7 +51,6 @@ const RANGE = new RegExp(
   `${CUR}${NUM}${PERIOD_MARK}\\s?(?:-|–|—|to|and)\\s?${CUR}${NUM}(?:\\s?(USD|CAD|GBP|EUR|AUD|INR))?`,
   'g',
 );
-const SINGLE = new RegExp(`${CUR}${NUM}`, 'g');
 
 const SECTION =
   /(pay range|compensation|salary|base pay|pay band|annual (salary|base)|hourly (rate|pay|wage)|wage range|base salary)/i;
