@@ -1,0 +1,234 @@
+"""Self-tests for the launch gate tool (T-510 design section 12). Run: python3 -m pytest docs/security/tools"""
+import copy
+import datetime as dt
+import json
+import pathlib
+import sys
+import tempfile
+import types
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import launch_gate as lg  # noqa: E402
+
+AS_OF = dt.date(2027, 3, 1)
+G11 = lg.G11_TEST
+
+
+def green_register():
+    return types.SimpleNamespace(
+        AS_OF="2027-03-01",
+        RTO_MINUTES=240,
+        RPO_MINUTES=15,
+        EVIDENCE={
+            "V1.1.1": [{"kind": "test", "path": "a.test.ts", "name": "decodes once"}],
+            "V2.1.1": [{"kind": "ci", "job": "unit"}],
+            "V3.1.1": [{"kind": "doc", "path": "docs/x.md", "heading": "Validation rules"}],
+            "V4.1.1": [{"kind": "provider", "provider": "AWS"}],
+            "V5.1.1": [{"kind": "manual", "verifier": "o3", "on": "2027-02-01", "method": "header scan",
+                        "result": "pass"}],
+        },
+        EXCEPTIONS=[],
+        PROVIDERS={"AWS": {"report": "SOC 2 Type II", "periodEnd": "2026-09-30", "filedOn": "2027-01-10",
+                           "objectKey": "providers/aws-soc2.pdf"}},
+        PENTEST={"vendor": "Example Security", "reportFiledOn": "2027-02-10"},
+        FINDINGS=[{"id": "PT-1", "severity": "high", "title": "IDOR", "status": "fixed", "fixPr": 301,
+                   "retestedOn": "2027-02-20"}],
+        TABLETOP_ON="2027-02-15",
+        DRILLS=[{"on": "2027-02-20", "env": "staging", "rtoMinutes": 95, "rpoMinutes": 6,
+                 "redeletedSecondRun": 0, "ledgerSource": "object_lock", "runner": "cole"}],
+        THREAT_REVIEW={"TM-WEB-01": {"reviewedOn": "2027-02-01", "reviewer": "watchdog", "residual": "Low"},
+                       "AB-01": {"reviewedOn": "2027-02-01", "reviewer": "watchdog", "residual": "Medium"}},
+        TERMS={"board:greenhouse": {"decision": "allowed", "reviewedOn": "2027-01-20", "reviewer": "counsel"},
+               "aggregator:adzuna": {"decision": "not_allowed", "reviewedOn": "2027-01-20", "reviewer": "counsel",
+                                     "keptOffBy": "source_adzuna"}},
+        CARRYOVERS=[{"id": "CO-1", "sourcePr": 113, "status": "done", "fixPr": 400, "summary": "undo"},
+                    {"id": "CO-7", "sourcePr": None, "status": "superseded", "by": "G4", "summary": "policy"}],
+    )
+
+
+MAPPED = ["V1.1.1", "V2.1.1", "V3.1.1", "V4.1.1", "V5.1.1"]
+THREATS = {"TM-WEB-01", "AB-01"}
+
+
+class GateTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = pathlib.Path(self.tmp.name)
+        self.root = root
+
+        def w(rel, text):
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+
+        w("a.test.ts", "it('decodes once', () => {})")
+        w(".github/workflows/ci.yml", "name: ci\non: push\njobs:\n  unit:\n    runs-on: x\n  lint:\n    runs-on: x\n")
+        w("docs/x.md", "# Doc\n\n## Validation rules\n")
+        w("docs/legal/review.json", json.dumps({"documents": {
+            n: {"counselReviewedOn": "2027-01-15"} for n in ("privacy-policy", "terms-of-service",
+                                                             "state-privacy-notices")}}))
+        w("docs/legal/subprocessors.md", "# Subprocessors\n")
+        w("docs/runbooks/incident-response.md", "".join(f"## {s}\n\ntext\n\n" for s in lg.IR_SECTIONS))
+        w("docs/security/casa/status.json", json.dumps({"letterOfValidationOn": "2027-02-01",
+                                                       "restrictedScopeApprovedOn": "2027-02-05"}))
+        w("infra/test/policy.test.ts", f"it('{G11}', () => {{}})")
+        w("packages/sources/src/ats/greenhouse.ts", "export {}")
+        w("packages/sources/src/ats/common.ts", "export {}")
+        w("packages/sources/src/aggregators/gated.ts", "export const ADZUNA_SOURCE_KEY = 'adzuna';")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_gate(self, reg, as_of=AS_OF):
+        res = lg.evaluate(reg, lg.Ctx(self.root), as_of, na=[], threat_ids=THREATS, mapped=MAPPED)
+        _md, js = lg.report(reg, res, as_of)
+        return res, json.loads(js)
+
+    def blocking(self, data, gate):
+        return [b for b in data["blocking"] if b.startswith(gate + ":")]
+
+    def test_all_green_is_go(self):
+        _res, data = self.run_gate(green_register())
+        self.assertEqual(data["blocking"], [])
+        self.assertTrue(data["go"])
+
+    def test_shape_of_green_register_is_valid(self):
+        self.assertEqual(lg.shape_errors(green_register(), set(MAPPED), set(), THREATS), [])
+
+    def test_unresolvable_test_reference_fails_g1(self):
+        reg = green_register()
+        reg.EVIDENCE["V1.1.1"] = [{"kind": "test", "path": "a.test.ts", "name": "renamed test"}]
+        _res, data = self.run_gate(reg)
+        self.assertFalse(data["go"])
+        self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
+
+    def test_missing_ci_job_fails_g1(self):
+        reg = green_register()
+        reg.EVIDENCE["V2.1.1"] = [{"kind": "ci", "job": "nonexistent"}]
+        self.assertFalse(self.run_gate(reg)[1]["go"])
+
+    def test_stale_manual_check_fails(self):
+        reg = green_register()
+        reg.EVIDENCE["V5.1.1"][0]["on"] = "2026-11-01"  # 120 days before AS_OF
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G1"))
+
+    def test_pending_requirement_fails(self):
+        reg = green_register()
+        del reg.EVIDENCE["V3.1.1"]
+        self.assertIn("G1: 1 requirement(s) without evidence", self.run_gate(reg)[1]["blocking"])
+
+    def exception(self, **over):
+        x = {"id": "EX-1", "scope": "V3.1.1", "reason": "r", "compensatingControl": "c", "risk": "low",
+             "signedBy": "cole", "signedOn": "2027-02-01", "expiresOn": "2027-06-01", "trackingItem": "T-110",
+             "approvalLink": "https://example.test/thread"}
+        x.update(over)
+        return x
+
+    def test_valid_exception_counts_as_evidence(self):
+        reg = green_register()
+        reg.EXCEPTIONS = [self.exception()]
+        reg.EVIDENCE["V3.1.1"] = [{"kind": "exception", "id": "EX-1"}]
+        self.assertTrue(self.run_gate(reg)[1]["go"])
+
+    def test_exception_rules(self):
+        for over, why in (({"signedBy": "watchdog"}, "not signed by cole"),
+                          ({"risk": "high"}, "risk must be low or medium"),
+                          ({"expiresOn": "2027-09-01"}, "longer than 180 days"),
+                          ({"signedOn": "2026-10-01", "expiresOn": "2027-02-01"}, "expired")):
+            self.assertEqual(lg.exception_problem(self.exception(**over), AS_OF), why)
+            reg = green_register()
+            reg.EXCEPTIONS = [self.exception(**over)]
+            reg.EVIDENCE["V3.1.1"] = [{"kind": "exception", "id": "EX-1"}]
+            self.assertFalse(self.run_gate(reg)[1]["go"], why)
+
+    def test_gate_level_exception_turns_gate_excepted_not_silent(self):
+        reg = green_register()
+        reg.TABLETOP_ON = None
+        reg.EXCEPTIONS = [self.exception(scope="G6")]
+        res, data = self.run_gate(reg)
+        self.assertTrue(res["G6"]["excepted"])
+        self.assertTrue(data["go"])
+        md, _ = lg.report(reg, res, AS_OF)
+        self.assertIn("| G6 | Incident response runbook and tabletop | excepted |", md)
+
+    def test_high_finding_needs_merged_fix_and_retest(self):
+        for over in ({"status": "open"}, {"fixPr": None}, {"retestedOn": None}):
+            reg = green_register()
+            reg.FINDINGS[0].update(over)
+            self.assertTrue(self.blocking(self.run_gate(reg)[1], "G3"), over)
+
+    def test_medium_finding_needs_fix_or_exception(self):
+        reg = green_register()
+        reg.FINDINGS.append({"id": "PT-2", "severity": "medium", "title": "x", "status": "open"})
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G3"))
+        reg.EXCEPTIONS = [self.exception(scope="PT-2")]
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G3"))
+
+    def test_drill_rules(self):
+        for over in ({"rtoMinutes": 300}, {"rpoMinutes": 20}, {"redeletedSecondRun": 1},
+                     {"ledgerSource": "deletion_requests"}, {"env": "prod"}, {"on": "2027-01-01"}):
+            reg = green_register()
+            reg.DRILLS[0].update(over)
+            self.assertTrue(self.blocking(self.run_gate(reg)[1], "G7"), over)
+
+    def test_provider_report_older_than_a_year_fails(self):
+        reg = green_register()
+        reg.PROVIDERS["AWS"]["periodEnd"] = "2025-12-31"
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G2"))
+
+    def test_source_in_code_without_terms_row_fails(self):
+        (self.root / "packages/sources/src/ats/workable.ts").write_text("export {}", encoding="utf-8")
+        data = self.run_gate(green_register())[1]
+        self.assertIn("G9: board:workable: no terms review", data["blocking"])
+
+    def test_not_allowed_source_must_be_kept_off(self):
+        reg = green_register()
+        del reg.TERMS["aggregator:adzuna"]["keptOffBy"]
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G9"))
+
+    def test_high_residual_needs_owner_and_date(self):
+        reg = green_register()
+        reg.THREAT_REVIEW["AB-01"]["residual"] = "High"
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G8"))
+        reg.THREAT_REVIEW["AB-01"].update(owner="O3", dueOn="2027-04-01")
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G8"))
+
+    def test_open_carryover_and_missing_g11_test_block(self):
+        reg = green_register()
+        reg.CARRYOVERS[0]["status"] = "open"
+        (self.root / "infra/test/policy.test.ts").write_text("", encoding="utf-8")
+        data = self.run_gate(reg)[1]
+        self.assertTrue(self.blocking(data, "G12"))
+        self.assertTrue(self.blocking(data, "G11"))
+
+    def test_casa_and_legal_and_incident_runbook(self):
+        (self.root / "docs/security/casa/status.json").write_text("{}", encoding="utf-8")
+        (self.root / "docs/legal/review.json").write_text('{"documents": {}}', encoding="utf-8")
+        (self.root / "docs/runbooks/incident-response.md").write_text("## Severity\n", encoding="utf-8")
+        data = self.run_gate(green_register())[1]
+        for g in ("G10", "G4", "G6"):
+            self.assertTrue(self.blocking(data, g), g)
+
+    def test_shape_errors(self):
+        reg = green_register()
+        reg.EVIDENCE["V9.9.9"] = [{"kind": "test", "path": "a", "name": "b"}]
+        reg.EVIDENCE["V1.1.1"] = [{"kind": "vibes"}]
+        reg.CARRYOVERS.append({"id": "CO-9", "status": "superseded", "summary": "x"})
+        reg.THREAT_REVIEW["TM-NOPE-01"] = {}
+        errs = lg.shape_errors(reg, set(MAPPED), {"V8.8.8"}, THREATS)
+        joined = "\n".join(errs)
+        for needle in ("V9.9.9: not an ASVS", "unknown kind 'vibes'", "CO-9: superseded needs",
+                       "TM-NOPE-01: unknown"):
+            self.assertIn(needle, joined)
+
+    def test_report_is_deterministic(self):
+        reg = green_register()
+        a = self.run_gate(copy.deepcopy(reg))[1]
+        b = self.run_gate(copy.deepcopy(reg))[1]
+        self.assertEqual(a, b)
+
+
+if __name__ == "__main__":
+    unittest.main()
