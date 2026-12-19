@@ -44,6 +44,9 @@
       "path": "packages/intents"
     },
     {
+      "path": "packages/agents"
+    },
+    {
       "path": "packages/inbox"
     },
     {
