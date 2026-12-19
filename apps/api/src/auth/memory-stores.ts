@@ -1,0 +1,142 @@
+/** In-memory IdentityStore and PairingStore for tests and local development. Semantics match packages/db auth-repo. */
+import { randomUUID } from 'node:crypto';
+import type { DeviceSummary } from '@autopilot/contracts';
+import { uuidv7 } from '@autopilot/crypto';
+import type { Clock } from './types.js';
+import type { IdentityStore, PairingStore, RotateOutcome } from './services.js';
+
+export class MemoryIdentities implements IdentityStore {
+  readonly byProvider = new Map<string, string>();
+  readonly pending = new Set<string>();
+
+  findUserId(providerUserId: string): Promise<string | null> {
+    return Promise.resolve(this.byProvider.get(providerUserId) ?? null);
+  }
+
+  createUser(input: { providerUserId: string }): Promise<string> {
+    const id = uuidv7();
+    this.byProvider.set(input.providerUserId, id);
+    return Promise.resolve(id);
+  }
+
+  setLinkPending(userId: string, pending: boolean): Promise<void> {
+    if (pending) this.pending.add(userId);
+    else this.pending.delete(userId);
+    return Promise.resolve();
+  }
+}
+
+interface Row {
+  userId: string;
+  hash: string;
+  familyId: string;
+  pairingId: string;
+  label: string;
+  createdAt: number;
+  expiresAt: number;
+  usedAt?: number;
+  revokedAt?: number;
+}
+
+const GRACE_MS = 10_000;
+const SIBLING_TTL_MS = 60_000;
+const IDLE_MS = 7 * 24 * 3600 * 1000;
+const ABSOLUTE_MS = 30 * 24 * 3600 * 1000;
+
+export class MemoryPairings implements PairingStore {
+  readonly rows: Row[] = [];
+  constructor(private readonly now: Clock = Date.now) {}
+
+  create(input: { userId: string; deviceLabel: string; tokenHash: Uint8Array }) {
+    const pairingId = randomUUID();
+    const familyId = randomUUID();
+    const t = this.now();
+    this.rows.push({
+      userId: input.userId,
+      hash: Buffer.from(input.tokenHash).toString('hex'),
+      familyId,
+      pairingId,
+      label: input.deviceLabel,
+      createdAt: t,
+      expiresAt: t + ABSOLUTE_MS,
+    });
+    return Promise.resolve({ pairingId, familyId });
+  }
+
+  rotate(input: {
+    userId: string;
+    presentedHash: Uint8Array;
+    nextHash: Uint8Array;
+  }): Promise<RotateOutcome> {
+    const t = this.now();
+    const hash = Buffer.from(input.presentedHash).toString('hex');
+    const row = this.rows.find((r) => r.hash === hash && r.userId === input.userId);
+    if (!row || row.revokedAt !== undefined) return Promise.resolve({ kind: 'invalid' });
+    if (row.expiresAt <= t || t - row.createdAt > IDLE_MS)
+      return Promise.resolve({ kind: 'invalid' });
+    const successor = (ttl: number | null) => {
+      const rest = { ...row };
+      delete rest.usedAt;
+      this.rows.push({
+        ...rest,
+        hash: Buffer.from(input.nextHash).toString('hex'),
+        createdAt: t,
+        expiresAt: ttl === null ? row.expiresAt : Math.min(row.expiresAt, t + ttl),
+      });
+    };
+    const ref = { userId: row.userId, pairingId: row.pairingId, familyId: row.familyId };
+    if (row.usedAt !== undefined) {
+      if (t - row.usedAt <= GRACE_MS) {
+        successor(SIBLING_TTL_MS);
+        return Promise.resolve({ kind: 'ok', ...ref });
+      }
+      for (const r of this.rows) if (r.familyId === row.familyId) r.revokedAt ??= t;
+      return Promise.resolve({ kind: 'reuse', userId: row.userId, pairingId: row.pairingId });
+    }
+    row.usedAt = t;
+    successor(null);
+    return Promise.resolve({ kind: 'ok', ...ref });
+  }
+
+  list(userId: string): Promise<DeviceSummary[]> {
+    const t = this.now();
+    const byPairing = new Map<string, Row[]>();
+    for (const r of this.rows) {
+      if (r.userId !== userId || r.revokedAt !== undefined || r.expiresAt <= t) continue;
+      byPairing.set(r.pairingId, [...(byPairing.get(r.pairingId) ?? []), r]);
+    }
+    return Promise.resolve(
+      [...byPairing].map(([pairingId, rs]) => ({
+        pairingId,
+        deviceLabel: rs[0]?.label ?? '',
+        pairedAt: new Date(Math.min(...rs.map((r) => r.createdAt))).toISOString(),
+        lastRefreshAt: new Date(Math.max(...rs.map((r) => r.createdAt))).toISOString(),
+      })),
+    );
+  }
+
+  revoke(userId: string, pairingId: string): Promise<boolean> {
+    const t = this.now();
+    let any = false;
+    for (const r of this.rows) {
+      if (r.userId === userId && r.pairingId === pairingId && r.revokedAt === undefined) {
+        r.revokedAt = t;
+        any = true;
+      }
+    }
+    return Promise.resolve(any);
+  }
+
+  isActive(userId: string, pairingId: string): Promise<boolean> {
+    const t = this.now();
+    return Promise.resolve(
+      this.rows.some(
+        (r) =>
+          r.userId === userId &&
+          r.pairingId === pairingId &&
+          r.revokedAt === undefined &&
+          r.expiresAt > t,
+      ),
+    );
+  }
+}

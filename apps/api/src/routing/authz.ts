@@ -1,7 +1,14 @@
-import { AppError, type Audience, type AuthPolicy, type RouteContract } from '@autopilot/contracts';
+import {
+  AppError,
+  STEP_UP_MAX_AGE_S,
+  type Audience,
+  type AuthPolicy,
+  type RouteContract,
+} from '@autopilot/contracts';
+import { safeEqual } from '../auth/cookies';
 import type { Principal } from '../deps';
 
-const STEP_UP_MAX_AGE_SECONDS = 5 * 60;
+const AUTH_PATH_PREFIX = '/v1/auth/';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function audiencesOf(policy: AuthPolicy): Audience[] | null {
@@ -23,16 +30,24 @@ export function enforceAuthn(
   if (!audiencesOf(auth)?.includes(principal.audience))
     throw new AppError('forbidden', 'Not allowed');
   if (principal.audience === 'web' && !SAFE_METHODS.has(method)) {
-    if (!principal.csrfToken || csrfHeader !== principal.csrfToken) {
+    if (!principal.csrfToken || !csrfHeader || !safeEqual(csrfHeader, principal.csrfToken)) {
       throw new AppError('forbidden', 'CSRF token missing or invalid');
     }
+  }
+  // A pending identity link blocks everything except the auth routes that resolve it (T-103 S4).
+  if (principal.linkPending && !contract.path.startsWith(AUTH_PATH_PREFIX)) {
+    throw new AppError('forbidden', 'Confirm or decline the pending account link first');
   }
   if (contract.stepUp) requireStepUp(principal, nowSeconds);
 }
 
-/** Throws `step_up_required` unless the caller authenticated strongly in the last five minutes. For handlers whose step-up depends on the request body. */
+/**
+ * Throws `step_up_required` unless the truth table of T-103 section 6 holds: a fresh sign-in AND a fresh
+ * grant bound to this session. For handlers whose step-up depends on the request body.
+ */
 export function requireStepUp(principal: Principal, nowSeconds: number): void {
-  if (!principal.authTime || nowSeconds - principal.authTime > STEP_UP_MAX_AGE_SECONDS) {
+  const fresh = (t: number | undefined) => t !== undefined && nowSeconds - t <= STEP_UP_MAX_AGE_S;
+  if (!fresh(principal.authTime) || !fresh(principal.stepUp?.at)) {
     throw new AppError('step_up_required', 'Recent authentication required');
   }
 }

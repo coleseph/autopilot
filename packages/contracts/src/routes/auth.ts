@@ -1,0 +1,173 @@
+import { z } from 'zod';
+import { DeviceSummary, ExtensionTokenPair, SessionSummary, StepUpMethod } from '../auth';
+import { Id, strict } from '../common';
+import { defineContract } from '../route';
+
+const WEB = ['web'] as ('web' | 'extension')[];
+const ok = z.object({ ok: z.literal(true) });
+
+export const authSignIn = defineContract({
+  id: 'auth.sign_in',
+  method: 'GET',
+  path: '/v1/auth/sign-in',
+  query: strict({ stepUp: z.enum(['true']).optional() }),
+  response: z.object({ authorizationUrl: z.string() }),
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+});
+
+export const authCallback = defineContract({
+  id: 'auth.callback',
+  method: 'GET',
+  path: '/v1/auth/callback',
+  query: strict({ code: z.string().min(1).max(512), state: z.string().min(1).max(256) }),
+  response: z.object({
+    status: z.enum(['signed_in', 'step_up_complete', 'totp_required', 'link_pending']),
+  }),
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+});
+
+export const authMe = defineContract({
+  id: 'auth.me',
+  method: 'GET',
+  path: '/v1/auth/me',
+  response: z.object({
+    userId: Id,
+    audience: z.enum(['web', 'extension']),
+    stepUpFresh: z.boolean(),
+    linkPending: z.boolean(),
+  }),
+  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+  rateLimit: 'auth',
+});
+
+export const authSignOut = defineContract({
+  id: 'auth.sign_out',
+  method: 'POST',
+  path: '/v1/auth/sign-out',
+  response: ok,
+  auth: { kind: 'authenticated', audiences: WEB },
+  rateLimit: 'auth',
+});
+
+export const authSessionsList = defineContract({
+  id: 'auth.sessions_list',
+  method: 'GET',
+  path: '/v1/auth/sessions',
+  response: z.object({ items: z.array(SessionSummary) }),
+  auth: { kind: 'authenticated', audiences: WEB },
+});
+
+export const authSessionsRevoke = defineContract({
+  id: 'auth.sessions_revoke',
+  method: 'DELETE',
+  path: '/v1/auth/sessions/:sessionId',
+  params: strict({ sessionId: z.string().min(1).max(128) }),
+  response: ok,
+  auth: { kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' },
+  rateLimit: 'auth',
+});
+
+export const authSessionsRevokeOthers = defineContract({
+  id: 'auth.sessions_revoke_others',
+  method: 'POST',
+  path: '/v1/auth/sessions/revoke-others',
+  response: z.object({ revoked: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  stepUp: true,
+  rateLimit: 'auth',
+});
+
+export const authStepUpChallenge = defineContract({
+  id: 'auth.step_up_challenge',
+  method: 'POST',
+  path: '/v1/auth/step-up/challenge',
+  response: z.object({ challengeId: z.string() }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  rateLimit: 'auth',
+});
+
+export const authStepUpVerify = defineContract({
+  id: 'auth.step_up_verify',
+  method: 'POST',
+  path: '/v1/auth/step-up/verify',
+  body: strict({ challengeId: z.string().min(1).max(128), code: z.string().regex(/^\d{6}$/) }),
+  response: z.object({ method: StepUpMethod }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  rateLimit: 'auth',
+});
+
+export const authLinkConfirm = defineContract({
+  id: 'auth.link_confirm',
+  method: 'POST',
+  path: '/v1/auth/link/confirm',
+  response: ok,
+  auth: { kind: 'authenticated', audiences: WEB },
+  stepUp: true,
+  rateLimit: 'auth',
+});
+
+export const authLinkDecline = defineContract({
+  id: 'auth.link_decline',
+  method: 'POST',
+  path: '/v1/auth/link/decline',
+  response: ok,
+  auth: { kind: 'authenticated', audiences: WEB },
+  rateLimit: 'auth',
+});
+
+export const authExtensionPair = defineContract({
+  id: 'auth.extension_pair',
+  method: 'POST',
+  path: '/v1/auth/extension/pair',
+  body: strict({
+    codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    deviceLabel: z.string().trim().min(1).max(80),
+  }),
+  response: z.object({ code: z.string(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  stepUp: true,
+  rateLimit: 'auth',
+});
+
+export const authExtensionToken = defineContract({
+  id: 'auth.extension_token',
+  method: 'POST',
+  path: '/v1/auth/extension/token',
+  body: strict({
+    code: z.string().min(16).max(128),
+    codeVerifier: z.string().min(43).max(128),
+  }),
+  response: ExtensionTokenPair,
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+});
+
+export const authExtensionRefresh = defineContract({
+  id: 'auth.extension_refresh',
+  method: 'POST',
+  path: '/v1/auth/extension/refresh',
+  body: strict({ refreshToken: z.string().min(32).max(256) }),
+  response: ExtensionTokenPair,
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+});
+
+export const authDevicesList = defineContract({
+  id: 'auth.devices_list',
+  method: 'GET',
+  path: '/v1/auth/devices',
+  response: z.object({ items: z.array(DeviceSummary) }),
+  auth: { kind: 'authenticated', audiences: WEB },
+});
+
+export const authDevicesRevoke = defineContract({
+  id: 'auth.devices_revoke',
+  method: 'DELETE',
+  path: '/v1/auth/devices/:pairingId',
+  params: strict({ pairingId: Id }),
+  response: ok,
+  auth: { kind: 'owner', audiences: WEB, resource: 'device', idParam: 'pairingId' },
+  rateLimit: 'auth',
+});
