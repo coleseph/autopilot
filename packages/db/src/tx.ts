@@ -89,8 +89,10 @@ export async function withUserTx<T>(
   assertNotNested();
   return storage.run({ kind: 'user', userId }, () =>
     db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
-      await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      // One round trip (T-715): the role and the tenant id are both transaction-local.
+      await tx.execute(
+        sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.user_id', ${userId}, true)`,
+      );
       return fn(tx);
     }),
   );
@@ -122,9 +124,12 @@ export async function withSystemTx<T>(
   const { scope } = request;
   return storage.run({ kind: 'system', scope, userId }, () =>
     db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_worker`);
-      await tx.execute(sql`SELECT set_config('app.system_scope', ${scope}, true)`);
-      if (userId !== null) await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      // One round trip (T-715); a subjectless scope sets no user id.
+      await tx.execute(
+        userId === null
+          ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
+          : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
+      );
       await tx.insert(auditEvents).values({
         userId,
         actor: `system:${scope}`,
