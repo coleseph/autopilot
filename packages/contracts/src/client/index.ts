@@ -164,6 +164,8 @@ export function createClient(opts: ClientOptions) {
     outreach: {
       optOut: (...a: ArgsTuple<R['outreach.optOut']>) =>
         callRoute(routes['outreach.optOut'], a[0], opts),
+      startRun: (...a: ArgsTuple<R['outreach.startRun']>) =>
+        callRoute(routes['outreach.startRun'], a[0], opts),
     },
     practice: {
       answer: (...a: ArgsTuple<R['practice.answer']>) =>

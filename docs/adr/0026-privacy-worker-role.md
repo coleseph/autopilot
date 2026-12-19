@@ -27,6 +27,7 @@ Option 2.
 - A compromised general worker can no longer unwrap DEKs, delete export objects or write the deletion ledger. The infra test "G11: the general workers role holds no data key statement" pins this.
 - The privacy service runs no parser of hostile input. Its exposure is the export and deletion code, which reads only our own rows and objects.
 - `notify.export_ready` stays on the general role: it needs no key.
+- `workflow.agent_run` (T-604, the `agent.run` workflow) is on the general role: the outreach crawl parses hostile company pages, so it must never run where a DEK can be unwrapped. It starts only from the user's own request (TM-INB-04); the compose test pins the topic to the general role.
 - One more Fargate service to run. The ECS service and task definitions arrive with the composition root (T-409 and the first deploy); `docs/runbooks/infra.md` lists the env vars.
 - When the S3 object eraser for account deletion is wired, its `s3:ListBucket` and per-user-prefix `s3:DeleteObject` grants go on `PrivacyWorkers`, never on `Workers`.
 

@@ -68,3 +68,16 @@ export const optOut = defineContract({
   auth: { kind: 'public' },
   rateLimit: 'optout',
 });
+
+/**
+ * "Find people" (T-604 part 9b): the user starts an outreach run. Runs start only from this
+ * request (TM-INB-04). The run drafts notes for the user's approval; it never sends. At most one
+ * per UTC day (429 `rate_limited`), none while a run is still going (409 `conflict`).
+ */
+export const outreachRunsStart = defineContract({
+  id: 'outreach.startRun',
+  method: 'POST',
+  path: '/v1/outreach/runs',
+  response: z.object({ result: z.literal('queued') }),
+  auth: AUTH_WEB,
+});

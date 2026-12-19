@@ -3141,6 +3141,34 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/outreach/runs": {
+      "post": {
+        "operationId": "outreach.startRun",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "result": { "type": "string", "const": "queued" } },
+                  "required": ["result"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/practice/sessions": {
       "post": {
         "operationId": "practice.create",
