@@ -3,8 +3,9 @@
  *
  * - `general`: everything that parses hostile input (email, crawled pages, ATS forms). Its task
  *   role holds no data-key statement, so it can never unwrap a user's DEK.
- * - `privacy`: data export, export-download cleanup and account deletion. Its task role
- *   (`PrivacyWorkers`) is the only worker role with `EnvelopeKeysUnwrapOnly`.
+ * - `privacy`: data export, export-download cleanup, account deletion and every scheduled job
+ *   (`SCHEDULED_JOB_ROLES`, CO-13). Its task role (`PrivacyWorkers`) is the only worker role with
+ *   `EnvelopeKeysUnwrapOnly`.
  *
  * `drainOutboxOnce` claims only the topics it has handlers for, so the handler map is the topic
  * allow-list. `handlersForRole` refuses a map that strays outside the role, and each role uses its
@@ -72,3 +73,45 @@ export function handlersForRole(role: WorkerRole, handlers: OutboxHandlers): Out
 
 /** DBOS executor id for a role, so a service recovers only workflows it registered. */
 export const executorIdFor = (role: WorkerRole): string => `autopilot-workers-${role}`;
+
+/**
+ * Scheduled jobs and the one role allowed to run each (launch gate CO-13). Every job here touches
+ * user data in bulk (deletes rows, erases objects, or notifies users about access), so all of them
+ * run in the privacy service and none in the service that parses hostile input. A name not listed
+ * here is refused by both roles (default deny); a new job must be added here first.
+ */
+export const SCHEDULED_JOB_ROLES = Object.freeze({
+  /** T-210: starts `account.deletion` for each request whose grace period has ended. */
+  'privacy.deletion_scheduler': 'privacy',
+  /** T-210: age-based retention purge under the `retention_purge` scope. */
+  'privacy.retention_purge': 'privacy',
+  /** T-512 (CO-15): reviews each issued break-glass request's pgaudit lines. Wired by its item. */
+  'privacy.breakglass_review': 'privacy',
+  /** T-602 (CO-14): deletes practice audio past retention. Wired by its item. */
+  'privacy.audio_sweep': 'privacy',
+} as const satisfies Record<string, WorkerRole>);
+export type ScheduledJobName = keyof typeof SCHEDULED_JOB_ROLES;
+
+/** True when `role` may run the scheduled job called `name`. Unknown names are never allowed. */
+export function jobAllowed(role: WorkerRole, name: string): name is ScheduledJobName {
+  return Object.hasOwn(SCHEDULED_JOB_ROLES, name)
+    ? SCHEDULED_JOB_ROLES[name as ScheduledJobName] === role
+    : false;
+}
+
+/**
+ * Returns `jobs` unchanged when every job belongs to `role`; throws otherwise, so a composition
+ * that hands the general service a privacy job stops the boot. An empty map is fine: the general
+ * service has no scheduled jobs today.
+ */
+export function jobsForRole<J extends Readonly<Record<string, unknown>>>(
+  role: WorkerRole,
+  jobs: J,
+): J {
+  const stray = Object.keys(jobs).filter((name) => !jobAllowed(role, name));
+  if (stray.length > 0)
+    throw new WorkerRoleError(
+      `scheduled jobs not allowed for the ${role} role: ${stray.join(', ')}`,
+    );
+  return jobs;
+}

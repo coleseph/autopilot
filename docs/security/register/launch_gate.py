@@ -476,7 +476,7 @@ CARRYOVERS = [
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
     {"id": "CO-12", "sourcePr": 152, "status": "done", "fixPr": 208,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
-    {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
+    {"id": "CO-13", "sourcePr": 181, "status": "done", "fixPr": 213,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
                 "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
     {"id": "CO-14", "sourcePr": 190, "status": "open", "fixPr": None,
@@ -484,6 +484,7 @@ CARRYOVERS = [
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job is scheduled: a PgauditSource over the RDS log group, "
-                "a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark."},
+                "admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark "
+                "and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, "
+                "bastion/SSM and the SCP."},
 ]
