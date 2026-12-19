@@ -59,7 +59,10 @@ export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): 
 
 export interface ReadyAnswer {
   readonly fieldSignature: string;
+  readonly intentKey: string | null;
   readonly decision: AnswerDecision;
+  /** For stored answers: the resolver source (account, profile_override, user_answer, pack). */
+  readonly source: string | null;
   readonly answerRef: string | null;
   readonly value: string | null;
   readonly factIds: readonly string[];
@@ -69,18 +72,23 @@ export interface ReadyAnswer {
 export async function loadReadyAnswers(tx: Tx, applicationId: string): Promise<ReadyAnswer[]> {
   const res = await tx.execute<{
     field_signature: string;
+    intent_key: string | null;
     decision: AnswerDecision;
+    source: string | null;
     answer_ref: string | null;
     value: string | null;
     fact_ids: string[] | null;
   }>(sql`
-    SELECT field_signature, decision, answer_ref, value, fact_ids
+    SELECT field_signature, intent_key, decision, validator_report->>'source' AS source,
+           answer_ref, value, fact_ids
       FROM application_answers
      WHERE application_id = ${applicationId} AND status = 'ready'
      ORDER BY field_signature`);
   return res.rows.map((r) => ({
     fieldSignature: r.field_signature,
+    intentKey: r.intent_key,
     decision: r.decision,
+    source: r.source,
     answerRef: r.answer_ref,
     value: r.value,
     factIds: r.fact_ids ?? [],

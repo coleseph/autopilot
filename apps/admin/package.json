@@ -1,0 +1,23 @@
+{
+  "name": "@autopilot/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/contracts": "workspace:*",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/observability": "workspace:*",
+    "@fastify/formbody": "^8.0.2",
+    "@fastify/rate-limit": "^11.3.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
+  }
+}

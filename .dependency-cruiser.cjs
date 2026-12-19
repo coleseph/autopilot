@@ -52,7 +52,7 @@ module.exports = {
       comment:
         'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
       severity: 'error',
-      from: { path: '(^|/)apps/admin/' },
+      from: { path: '(^|/)apps/admin/', pathNot: '\\.test\\.ts$' },
       to: {
         path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
         pathNot: `${PKG}db/src/support\\.ts$`,

@@ -34,6 +34,7 @@ export const profiles = pgTable(
     fitThreshold: doublePrecision('fit_threshold'), // S1
     contactEmailOverride: text('contact_email_override'), // S2 N
     archivedAt: timestamp('archived_at', TZ), // S1
+    coverTemplateApprovedAt: timestamp('cover_template_approved_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [

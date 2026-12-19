@@ -85,7 +85,8 @@ table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal
 table("profiles", "Profiles", "user", "T-202", KEEP, U(
     ("name", "S1", "F"), ("is_default", "S1"), ("autonomy", "S1", "", "manual | one_tap | auto"),
     ("daily_cap", "S1", "", "bounded by the hard ceiling in T-311"), ("weekly_cap", "S1"),
-    ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1")))
+    ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1"),
+    ("cover_template_approved_at", "S1", "", "set when the user approves the first cover letter written for this profile (T-403)")))
 table("profile_titles", "Profiles", "user", "T-202", KEEP, U(
     ("profile_id", "S1"), ("title_id", "S1", "", "FK title_catalog"), ("seniority_level_id", "S1"),
     ("priority", "S1")))
@@ -272,7 +273,10 @@ table("field_mappings", "Applying", "global", "T-405", "versioned", G(
 table("needs_you_items", "Applying", "user", "T-410", "resolved items kept 1 year", U(
     ("application_id", "S1"), ("kind", "S1"), ("reason", "S1", "F"), ("question_text", "S1", "UF"),
     ("context", "S1", "UF"), ("suggested_answer", "S2", "F", "never offered for S3 or risky intents"),
-    ("suggested_fact_ids", "S1"), ("resolution", "S2", "F"), ("resolved_at", "S1")))
+    ("suggested_fact_ids", "S1"), ("resolution", "S2", "F"), ("resolved_at", "S1"),
+    ("field_signature", "S0", "", "set on field items: the form field the item asks about"),
+    ("intent_key", "S0"), ("workflow_id", "S1", "", "set on application items: the durable workflow waiting on it"),
+    ("resolution_kind", "S1", "", "answered_saved | answered_once | done | withdrawn")))
 table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecycle rule", U(
     ("application_id", "S1"), ("runtime", "S1", "", "extension | runner"),
     ("trace_file_id", "S3", "P", "screenshots/DOM of a filled form; self-ID fields masked at capture, object encrypted with the DEK"),
