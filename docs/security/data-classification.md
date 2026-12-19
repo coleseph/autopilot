@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-81 tables, 882 columns: 5 S3, 59 S2, 527 S1, 291 S0.
+81 tables, 886 columns: 5 S3, 59 S2, 530 S1, 292 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1138,8 +1138,12 @@ Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes
 | `application_id` | S1 |  |  |
 | `email_event_id` | S1 |  |  |
 | `scheduling_url` | S2 | U | extracted link; opened by the user, never fetched by us |
-| `deadline_at` | S1 |  |  |
+| `deadline_at` | S1 |  | reply-by time from the email |
 | `status` | S1 |  |  |
+| `scheduled_at` | S1 |  |  |
+| `thank_you_sent_at` | S1 |  |  |
+| `provider` | S0 |  |  |
+| `sender_verified` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

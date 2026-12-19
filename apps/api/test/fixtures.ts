@@ -9,6 +9,13 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
+  'interviews.list': {},
+  'interviews.schedule': {
+    params: { itemId: R1 },
+    body: { scheduledAt: '2026-12-30T15:00:00.000Z' },
+  },
+  'interviews.thankYou': { params: { itemId: R1 } },
+  'interviews.dismiss': { params: { itemId: R1 } },
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'preferences.get': { params: P },

@@ -333,6 +333,21 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       });
       for (const id of Object.values(ids))
         expect(google.labelNames('alice@gmail.test', id)).toEqual(['INBOX', 'UNREAD']);
+      // T-506: the interview request becomes one queue item with its verified link.
+      const items = await tdb.pool.query<{
+        status: string;
+        scheduling_url: string | null;
+        provider: string | null;
+      }>('SELECT status, scheduling_url, provider FROM interview_items WHERE user_id = $1', [
+        alice,
+      ]);
+      expect(items.rows).toEqual([
+        {
+          status: 'to_schedule',
+          scheduling_url: 'https://calendly.com/hmgx3dym3z/phone-screen',
+          provider: 'calendly',
+        },
+      ]);
     });
 
     it('active mode labels and archives only rejections; interviews and codes stay put', async () => {

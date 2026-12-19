@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '14345b3489724db0db0ba485c28eb3090951cdcf661ee8f827df6868bfb0e61b';
+export const REGISTER_HASH = 'f9b1189be1cd9c0ace6c78618947d526400c7c78272175fe0079bd9e0744cf7f';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -366,8 +366,12 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.deadline_at': { cls: 'S1', flags: '' },
   'interview_items.email_event_id': { cls: 'S1', flags: '' },
   'interview_items.id': { cls: 'S1', flags: '' },
+  'interview_items.provider': { cls: 'S0', flags: '' },
+  'interview_items.scheduled_at': { cls: 'S1', flags: '' },
   'interview_items.scheduling_url': { cls: 'S2', flags: 'U' },
+  'interview_items.sender_verified': { cls: 'S1', flags: '' },
   'interview_items.status': { cls: 'S1', flags: '' },
+  'interview_items.thank_you_sent_at': { cls: 'S1', flags: '' },
   'interview_items.updated_at': { cls: 'S1', flags: '' },
   'interview_items.user_id': { cls: 'S1', flags: '' },
   'job_embeddings.content_hash': { cls: 'S0', flags: '' },

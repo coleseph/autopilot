@@ -34,9 +34,26 @@ export const interviewItems = pgTable(
     schedulingUrl: text('scheduling_url'), // S2 U
     deadlineAt: timestamp('deadline_at', TZ), // S1
     status: text('status').notNull(), // S1
+    scheduledAt: timestamp('scheduled_at', TZ), // S1
+    thankYouSentAt: timestamp('thank_you_sent_at', TZ), // S1
+    provider: text('provider'), // S0
+    senderVerified: boolean('sender_verified').default(false).notNull(), // S1
     ...timestamps(),
   },
-  (t) => [index('interview_items_user_idx').on(t.userId)],
+  (t) => [
+    index('interview_items_user_idx').on(t.userId),
+    uniqueIndex('interview_items_user_event_key')
+      .on(t.userId, t.emailEventId)
+      .where(sql`email_event_id is not null`),
+    check(
+      'interview_items_status_ck',
+      sql`${t.status} in ('to_schedule', 'scheduled', 'done', 'dismissed')`,
+    ),
+    check(
+      'interview_items_provider_ck',
+      sql`${t.provider} is null or ${t.provider} in ('calendly', 'goodtime', 'greenhouse', 'other')`,
+    ),
+  ],
 );
 
 /** prep_packs (user, T-601). Retention: until the user deletes it or the account (crypto-shred, D-16). */

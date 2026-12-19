@@ -1,25 +1,15 @@
 /**
- * Where the interview queue gets its data (T-506). The production source is the API
- * (`GET /v1/interviews`, fed by interview-request email events); until it ships the default source
- * reports "unavailable" and the page shows an error state, never invented data. Browser tests
- * register a fixture source (instrumentation.ts).
+ * Where the interview queue gets its data (T-506). Production reads the API
+ * (`GET /v1/interviews`) with the visitor's own cookies. Browser tests register a fixture source
+ * (instrumentation.ts). When the API cannot be reached the page shows an error state, never
+ * invented data.
  */
-import type { QueueItemFacts } from '@autopilot/core';
-
-export interface InterviewItem extends QueueItemFacts {
-  readonly id: string;
-  readonly applicationId: string;
-  readonly company: string;
-  readonly title: string;
-  /** Verified scheduling link (https, known provider) or null. */
-  readonly schedulingUrl: string | null;
-  readonly provider: string | null;
-  /** The sender passed authentication (T-502). When false the page tells the user to check first. */
-  readonly senderVerified: boolean;
-}
+import type { InterviewItem } from '@autopilot/contracts';
+import { cookies } from 'next/headers';
+import { loadInterviews } from '../lib/interviews-api.js';
 
 export interface InterviewSource {
-  list(): Promise<InterviewItem[]>;
+  list(): Promise<readonly InterviewItem[]>;
 }
 
 const KEY = Symbol.for('autopilot.web.interviewSource');
@@ -35,8 +25,21 @@ export class InterviewsUnavailableError extends Error {
   }
 }
 
+const apiSource: InterviewSource = {
+  async list() {
+    const jar = await cookies();
+    const res = await loadInterviews({
+      apiOrigin: process.env.API_INTERNAL_ORIGIN,
+      cookieHeader: jar
+        .getAll()
+        .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+        .join('; '),
+    });
+    if (!res.ok) throw new InterviewsUnavailableError();
+    return res.value;
+  },
+};
+
 export function getInterviewSource(): InterviewSource {
-  const source = (globalThis as Holder)[KEY];
-  if (source) return source;
-  return { list: () => Promise.reject(new InterviewsUnavailableError()) };
+  return (globalThis as Holder)[KEY] ?? apiSource;
 }

@@ -1,15 +1,21 @@
-import { bucketOf, reminderFor, type QueueBucket, type Reminder } from '@autopilot/core';
-import { Badge, EmptyState, ErrorState } from '@autopilot/ui';
+import type { InterviewItem } from '@autopilot/contracts';
+import { bucketOf, reminderFor, type QueueBucket } from '@autopilot/core';
+import { Badge, Button, EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  InterviewsUnavailableError,
-  getInterviewSource,
-  type InterviewItem,
-} from '../../../interviews/source.js';
+import { ERROR, NOTICE, factsOf, reminderText } from '../../../lib/interviews-view.js';
+import { InterviewsUnavailableError, getInterviewSource } from '../../../interviews/source.js';
+import { interviewAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Interviews' };
 export const dynamic = 'force-dynamic';
+
+interface Props {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const one = (v: string | string[] | undefined): string | undefined =>
+  typeof v === 'string' ? v : undefined;
 
 const BUCKETS: readonly { id: QueueBucket; label: string; empty: string }[] = [
   {
@@ -21,26 +27,41 @@ const BUCKETS: readonly { id: QueueBucket; label: string; empty: string }[] = [
   { id: 'follow_up', label: 'Follow-ups', empty: 'No thank-you notes are due.' },
 ];
 
-function reminderText(r: Reminder): string {
-  switch (r.kind) {
-    case 'reply_overdue':
-      return `Reply overdue by ${String(r.days)} day${r.days === 1 ? '' : 's'}`;
-    case 'reply_soon':
-      return `Reply due in ${String(r.hours)} hours`;
-    case 'interview_soon':
-      return `Interview in ${String(r.hours)} hours`;
-    case 'send_thank_you':
-      return 'Send a thank-you note';
-  }
+function Banner({ q }: { q: Props['searchParams'] extends Promise<infer T> ? T : never }) {
+  const error = one(q.error);
+  const notice = one(q.notice);
+  if (error !== undefined)
+    return <p role="alert">{Object.hasOwn(ERROR, error) ? ERROR[error] : ERROR.unavailable}</p>;
+  if (notice !== undefined && Object.hasOwn(NOTICE, notice))
+    return <p role="status">{NOTICE[notice]}</p>;
+  return null;
 }
 
-function Item({ i, now }: { i: InterviewItem; now: Date }) {
-  const reminder = reminderFor(i, now);
+function Action({ id, action, label }: { id: string; action: string; label: string }) {
+  return (
+    <form action={interviewAction}>
+      <input type="hidden" name="itemId" value={id} />
+      <input type="hidden" name="action" value={action} />
+      <Button type="submit" variant="secondary">
+        {label}
+      </Button>
+    </form>
+  );
+}
+
+function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBucket }) {
+  const facts = factsOf(i, now);
+  const reminder = reminderFor(facts, now);
+  const pick = `when-${i.id}`;
   return (
     <li>
-      <Link href={`/applications/${i.applicationId}`}>
-        {i.title}, {i.company}
-      </Link>
+      {i.applicationId === null ? (
+        <p>Interview request</p>
+      ) : (
+        <Link href={`/applications/${i.applicationId}`}>
+          Interview request: open the application
+        </Link>
+      )}
       {reminder === null ? null : (
         <p>
           <Badge tone="attention">{reminderText(reminder)}</Badge>
@@ -52,29 +73,45 @@ function Item({ i, now }: { i: InterviewItem; now: Date }) {
           <time dateTime={i.scheduledAt}>{i.scheduledAt.slice(0, 16).replace('T', ' ')} UTC</time>
         </p>
       )}
-      {i.replyBy === null || i.scheduledAt !== null ? null : <p>Reply by {i.replyBy}.</p>}
+      {facts.replyBy === null || i.scheduledAt !== null ? null : <p>Reply by {facts.replyBy}.</p>}
       {i.schedulingUrl === null ? (
         i.scheduledAt === null ? (
-          <p>No scheduling link found. Open the email and reply with your availability.</p>
+          <p>
+            {i.senderVerified
+              ? 'No scheduling link found. Open the email and reply with your availability.'
+              : 'We could not verify the sender, so no link is shown. Open the email and check it before you reply.'}
+          </p>
         ) : null
-      ) : i.senderVerified ? (
+      ) : (
         <p>
           <a href={i.schedulingUrl} rel="noopener noreferrer" target="_blank">
             Pick a time with {i.provider ?? 'the scheduler'} (opens in a new tab)
           </a>
         </p>
-      ) : (
-        <p>
-          A scheduling link was found, but the sender could not be verified. Check the email before
-          you use it. We do not link it here.
-        </p>
       )}
+      {bucket === 'ready_to_schedule' ? (
+        <form action={interviewAction}>
+          <input type="hidden" name="itemId" value={i.id} />
+          <input type="hidden" name="action" value="schedule" />
+          <input type="hidden" name="offset" value="0" />
+          <label htmlFor={pick}>Interview time (UTC)</label>
+          <input id={pick} name="when" type="datetime-local" required />
+          <Button type="submit" variant="secondary">
+            Save the time
+          </Button>
+        </form>
+      ) : null}
+      {bucket === 'follow_up' ? (
+        <Action id={i.id} action="thank_you" label="I sent my thank-you note" />
+      ) : null}
+      <Action id={i.id} action="dismiss" label="Remove from queue" />
     </li>
   );
 }
 
-export default async function InterviewsPage() {
-  let items: InterviewItem[];
+export default async function InterviewsPage({ searchParams }: Props) {
+  const q = await searchParams;
+  let items: readonly InterviewItem[];
   try {
     items = await getInterviewSource().list();
   } catch (e) {
@@ -83,8 +120,8 @@ export default async function InterviewsPage() {
       <>
         <h1>Interviews</h1>
         <ErrorState
-          title="Interviews are not available yet"
-          description="This screen is not connected to your inbox yet. Nothing was changed."
+          title="Interviews are not available right now"
+          description="We could not load your interview queue. Nothing was changed."
         />
       </>
     );
@@ -93,6 +130,7 @@ export default async function InterviewsPage() {
     return (
       <>
         <h1>Interviews</h1>
+        <Banner q={q} />
         <EmptyState
           title="No interviews yet"
           description="When an employer asks to talk, scheduling and prep show up here, along with the Coach."
@@ -105,8 +143,9 @@ export default async function InterviewsPage() {
     <>
       <h1>Interviews</h1>
       <p>Your interview action queue.</p>
+      <Banner q={q} />
       {BUCKETS.map((b) => {
-        const rows = items.filter((i) => bucketOf(i) === b.id);
+        const rows = items.filter((i) => bucketOf(factsOf(i, now)) === b.id);
         return (
           <section key={b.id} aria-labelledby={`b-${b.id}`}>
             <h2 id={`b-${b.id}`}>
@@ -117,7 +156,7 @@ export default async function InterviewsPage() {
             ) : (
               <ul>
                 {rows.map((i) => (
-                  <Item key={i.id} i={i} now={now} />
+                  <Item key={i.id} i={i} now={now} bucket={b.id} />
                 ))}
               </ul>
             )}

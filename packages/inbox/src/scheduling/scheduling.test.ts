@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEADLINE_CASES, labelledCases } from './labelled.js';
 import { extractDeadline, extractSchedulingLinks, normalizeSchedulingUrl } from './extract.js';
+import { interviewFacts } from './facts.js';
 
 describe('scheduling links (AC 1)', () => {
   const cases = labelledCases();
@@ -48,5 +49,26 @@ describe('scheduling links (AC 1)', () => {
 describe('deadlines', () => {
   it.each(DEADLINE_CASES.map((c) => [c.id, c] as const))('%s', (_id, c) => {
     expect(extractDeadline(c.body, new Date(c.receivedAt))).toBe(c.expected);
+  });
+});
+
+describe('interviewFacts', () => {
+  const text =
+    'Pick a time: https://calendly.com/a/30min?utm_source=x. Please reply by December 18.';
+  const at = new Date('2026-12-14T10:00:00Z');
+  it('keeps the link and date for an authenticated sender', () => {
+    expect(interviewFacts(text, true, at)).toEqual({
+      schedulingUrl: 'https://calendly.com/a/30min',
+      provider: 'calendly',
+      senderVerified: true,
+      replyBy: new Date('2026-12-18T23:59:59Z'),
+    });
+  });
+  it('drops the link for an unauthenticated sender but keeps the date', () => {
+    const f = interviewFacts(text, false, at);
+    expect(f.schedulingUrl).toBeNull();
+    expect(f.provider).toBeNull();
+    expect(f.senderVerified).toBe(false);
+    expect(f.replyBy).not.toBeNull();
   });
 });

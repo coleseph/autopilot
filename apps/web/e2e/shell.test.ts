@@ -585,7 +585,7 @@ describe('interview queue (T-506)', () => {
       expect(await page.getByRole('heading', { name: h }).count()).toBe(1);
     const links = await page.locator('main a[target="_blank"]').count();
     expect(links).toBe(3);
-    expect(await page.locator('main').innerText()).toContain('sender could not be verified');
+    expect(await page.locator('main').innerText()).toContain('could not verify the sender');
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
