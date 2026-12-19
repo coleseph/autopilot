@@ -7,11 +7,23 @@
  *   budget stop falls back to title recall alone.
  * - Scoring is pure (`@autopilot/core` scoring) and runs in the same transaction that saves, so a
  *   retried step rewrites the same rows (idempotent upserts).
+ * - Rerank (part 3): the top 20 scored jobs go to the low-effort Sonnet route with the profile's
+ *   titles and skill names (S1) and the jobs' titles and requirements (S0). The model call happens
+ *   outside any transaction; its fit fills the `rerank` component and its reason is stored as that
+ *   component's note. Budget stops, refusals and invalid output leave the jobs "not reranked".
  * - Steps return ids and counts only: DBOS checkpoints hold no user data (TM-DB-06).
  */
-import { scoreFit, type FitResult } from '@autopilot/core';
+import {
+  applyRerank,
+  rerankRef,
+  scoreFit,
+  selectForRerank,
+  type FitResult,
+  type JobFacts,
+} from '@autopilot/core';
 import {
   loadJobFacts,
+  loadJobTitles,
   loadSeekerFacts,
   recallJobs,
   saveMatches,
@@ -20,7 +32,13 @@ import {
   type ScoredResult,
   type Tx,
 } from '@autopilot/db';
-import { EMBEDDING_MODEL, isLlmError, type Embedder } from '@autopilot/llm-gateway';
+import {
+  EMBEDDING_MODEL,
+  isLlmError,
+  rerankMatches,
+  type Embedder,
+  type Gateway,
+} from '@autopilot/llm-gateway';
 import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
@@ -34,6 +52,8 @@ export const VECTOR_RECALL = 200;
 export interface MatchDeps {
   readonly data: DataAccess;
   readonly embedder: Embedder;
+  /** Absent: matches stay "not reranked" (tests, or a deployment without model access). */
+  readonly gateway?: Gateway;
   readonly now?: () => Date;
 }
 
@@ -48,12 +68,44 @@ export type MatchProfileOutcome =
       scored: number;
       knockedOut: number;
       filtered: number;
+      reranked: number;
       vectorRecall: boolean;
     };
 
 /** What the profile's query vector is built from: catalog titles, then skill names. S1 only. */
 export function profileQueryText(titles: readonly string[], skills: readonly string[]): string {
   return `${titles.join('; ')}\nSkills: ${skills.slice(0, 60).join(', ')}`;
+}
+
+/** One line of posting text for the prompt: no line breaks, no field separators. */
+function oneLine(text: string, max: number): string {
+  const flat = text.replace(/[\r\n\t|]+/g, ' ').trim();
+  return flat.length > max ? flat.slice(0, max) : flat;
+}
+
+/** The `seeker` field: target titles and skill names only (S1). */
+export function rerankSeekerText(titles: readonly string[], skills: readonly string[]): string {
+  return `Titles: ${titles.map((t) => oneLine(t, 120)).join('; ')}\nSkills: ${skills
+    .slice(0, 80)
+    .map((s) => oneLine(s, 60))
+    .join(', ')}`;
+}
+
+/** The `jobs` field: `ref | title | requirements`, one job per line in `jobIds` order. */
+export function rerankJobsText(
+  jobIds: readonly string[],
+  facts: ReadonlyMap<string, JobFacts>,
+  titles: ReadonlyMap<string, string>,
+): string {
+  return jobIds
+    .map((id, i) => {
+      const reqs = (facts.get(id)?.requirements ?? [])
+        .slice(0, 25)
+        .map((r) => oneLine(r.text, 160))
+        .join('; ');
+      return `${rerankRef(i)} | ${oneLine(titles.get(id) ?? '', 200)} | ${reqs}`;
+    })
+    .join('\n');
 }
 
 /** `variant` only lets tests register several copies with different deps in one process. */
@@ -125,12 +177,72 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         }
         await saveMatches(tx, input.userId, input.profileId, scored, filtered);
         return {
+          top: selectForRerank(scored),
           scored: scored.filter((s) => s.result.status === 'scored').length,
           knockedOut: scored.filter((s) => s.result.status === 'knocked_out').length,
           filtered: filtered.length,
         };
       }),
     );
+
+  /**
+   * Step 3. Rerank the top jobs and re-save them with the rerank component. Returns a count. The
+   * model's answer never leaves this step, so the checkpoint holds no user data.
+   */
+  const rerank = (input: MatchProfileInput, top: readonly string[]) =>
+    step('rerank', async () => {
+      const gateway = deps.gateway;
+      if (gateway === undefined || top.length === 0) return 0;
+      const prompt = await sys(input, 'rerank.load', async (tx) => {
+        const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
+        if (seeker === null) return null;
+        if (seeker.titleNames.length === 0 && seeker.facts.skills.length === 0) return null;
+        const facts = new Map((await loadJobFacts(tx, top)).map((j) => [j.jobId, j] as const));
+        const titles = await loadJobTitles(tx, top);
+        const ids = top.filter((id) => facts.has(id) && titles.has(id));
+        if (ids.length === 0) return null;
+        return {
+          ids,
+          seeker: rerankSeekerText(seeker.titleNames, seeker.facts.skills),
+          jobs: rerankJobsText(ids, facts, titles),
+        };
+      });
+      if (prompt === null) return 0;
+      let results;
+      try {
+        const r = await gateway.run(
+          rerankMatches,
+          { userId: input.userId },
+          { seeker: prompt.seeker, jobs: prompt.jobs },
+        );
+        results = r.output.results;
+      } catch (err) {
+        if (
+          isLlmError(err, 'over_budget') ||
+          isLlmError(err, 'budget_unavailable') ||
+          isLlmError(err, 'refused') ||
+          isLlmError(err, 'schema_invalid') ||
+          isLlmError(err, 'truncated')
+        )
+          return 0;
+        throw err;
+      }
+      const byJob = applyRerank(prompt.ids, results);
+      if (byJob.size === 0) return 0;
+      return sys(input, 'rerank.save', async (tx) => {
+        const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
+        if (seeker === null) return 0;
+        const at = now();
+        const scored: { jobId: string; result: ScoredResult }[] = [];
+        for (const job of await loadJobFacts(tx, [...byJob.keys()])) {
+          const r = scoreFit(job, seeker.facts, { now: at, rerank: byJob.get(job.jobId) ?? null });
+          // Only jobs that are still scored take the rerank; anything else was saved by step 2.
+          if (r.status === 'scored') scored.push({ jobId: job.jobId, result: r });
+        }
+        await saveMatches(tx, input.userId, input.profileId, scored, []);
+        return scored.length;
+      });
+    });
 
   return defineWorkflow(
     `match.profile${variant ? `.${variant}` : ''}`,
@@ -140,10 +252,13 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       if ('skip' in r) return { status: 'skipped' };
       const counts = await scoreSave(input, r.jobIds);
       if (counts === null) return { status: 'skipped' };
+      const { top, ...rest } = counts;
+      const reranked = await rerank(input, top);
       return {
         status: 'done',
         candidates: r.jobIds.length,
-        ...counts,
+        ...rest,
+        reranked,
         vectorRecall: r.vectorRecall,
       };
     },

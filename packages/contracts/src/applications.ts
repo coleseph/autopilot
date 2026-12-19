@@ -159,6 +159,10 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /** T-210: build one data export archive; the workflow loads everything under the owner's scope. */
+  'workflow.export': z
+    .object({ exportId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'workflow.match_profile': z
     .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),

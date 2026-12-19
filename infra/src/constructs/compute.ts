@@ -23,6 +23,7 @@ export interface ComputeProps {
     readonly documents: s3.IBucket;
     readonly traces: s3.IBucket;
     readonly practiceAudio: s3.IBucket;
+    readonly deletionLedger: s3.IBucket;
   };
   readonly appSecrets: Record<string, secretsmanager.ISecret>;
   /** Buckets that hold logs; app roles get an explicit deny on tampering. */
@@ -201,7 +202,17 @@ export class Compute extends Construct {
         resources: [buckets.documents.arnForObjects('*')],
       }),
     );
-    workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+    // Deletion ledger (T-210 3.5): write-once entries; no read, no delete (Object Lock as well).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeletionLedgerPut',
+        actions: ['s3:PutObject'],
+        resources: [buckets.deletionLedger.arnForObjects('deletion-ledger/*')],
+      }),
+    );
+    workers.addToPolicy(
+      this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents, buckets.deletionLedger]),
+    );
     // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
     workers.addToPolicy(
       new iam.PolicyStatement({

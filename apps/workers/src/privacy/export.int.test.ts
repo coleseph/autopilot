@@ -1,0 +1,185 @@
+/**
+ * T-210 export archive on real Postgres (design section 6, tests 2-3): the archive has a file per
+ * user-owned table with exactly the user's rows, S3 answers decrypted, job context only next to
+ * the user's own applications, no other user's rows; the stored object is ciphertext bound to the
+ * user and export; a missing key fails closed and stores nothing.
+ */
+import { buildExportPlan } from '@autopilot/core';
+import { KeyUnavailableError, UserKey } from '@autopilot/crypto';
+import { createDataAccess, encryptField, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from '@autopilot/db/testing';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  exportArchiveRef,
+  exportObjectKey,
+  runExport,
+  type ExportDeps,
+  type ExportRow,
+} from './export.js';
+
+/** Reads a STORE-only ZIP (what buildZip writes) from its central directory. */
+function readZip(bytes: Uint8Array): Map<string, string> {
+  const buf = Buffer.from(bytes);
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = buf.readUInt16LE(end + 10);
+  let p = buf.readUInt32LE(end + 16);
+  const out = new Map<string, string>();
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const raw = buf.subarray(start, start + size);
+    out.set(name, (method === 0 ? raw : inflateRawSync(raw)).toString('utf8'));
+    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  return out;
+}
+
+describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  const a = randomUUID();
+  const b = randomUUID();
+  const keyA = new UserKey(a, 1, randomBytes(32));
+  const stored = new Map<string, Uint8Array>();
+  let jobId = '';
+
+  const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);
+  const one = async (text: string, params: unknown[] = []) =>
+    ((await q(text, params)).rows[0] as { id: string }).id;
+  const queued = (userId: string) =>
+    one(
+      "INSERT INTO export_jobs (user_id, status, expires_at) VALUES ($1, 'queued', now()) RETURNING id",
+      [userId],
+    );
+  const deps = (over: Partial<ExportDeps> = {}): ExportDeps => ({
+    data,
+    keyring: {
+      get: (id) =>
+        id === a ? Promise.resolve(keyA) : Promise.reject(new KeyUnavailableError('no key')),
+    },
+    store: {
+      put: (k, body) => {
+        stored.set(k, body);
+        return Promise.resolve();
+      },
+    },
+    now: () => new Date('2026-12-19T12:00:00Z'),
+    ...over,
+  });
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    data = createDataAccess({
+      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
+      max: 4,
+    });
+    for (const id of [a, b])
+      await q(
+        `INSERT INTO users (id, workos_user_id, email, wrapped_dek) VALUES ($1,$2,$3, decode('aa','hex'))`,
+        [id, `wos_${id}`, `${id}@example.test`],
+      );
+    const intent = await one(
+      "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('eeo_gender', 1, 'Gender', 'risky', 'S3', 'single_select') RETURNING id",
+    );
+    const answerId = randomUUID();
+    const enc = encryptField(
+      keyA,
+      { userId: a, table: 'answers', column: 'enc_value', rowId: answerId },
+      ['female'],
+    );
+    await q(
+      "INSERT INTO answers (id, user_id, intent_id, enc_value, source) VALUES ($1, $2, $3, $4, 'user')",
+      [answerId, a, intent, Buffer.from(enc)],
+    );
+    const company = await one(
+      "INSERT INTO companies (name) VALUES ('Example Payments') RETURNING id",
+    );
+    jobId = await one(
+      "INSERT INTO jobs (title, company_id, canonical_url, terms_flags) VALUES ('Backend Engineer', $1, 'https://boards.example.test/1', $2::jsonb) RETURNING id",
+      [company, JSON.stringify(TEST_TERMS_FLAGS)],
+    );
+    await q(
+      "INSERT INTO applications (user_id, job_id, state, ats) VALUES ($1, $2, 'queued', 'greenhouse')",
+      [a, jobId],
+    );
+    for (const id of [a, b])
+      await q(`INSERT INTO notifications (user_id, channel, kind) VALUES ($1,'email',$2)`, [
+        id,
+        `kind_${id === a ? 'a' : 'b'}`,
+      ]);
+  });
+  afterAll(async () => {
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('archives every user-owned table with only the user’s rows, decrypted, and seals it', async () => {
+    const exportId = await queued(a);
+    const out = await runExport(deps(), a, exportId);
+    expect(out.objectKey).toBe(exportObjectKey(a, exportId));
+    expect(out.expiresAt.toISOString()).toBe('2026-12-26T12:00:00.000Z');
+
+    const sealed = stored.get(out.objectKey);
+    if (sealed === undefined) throw new Error('nothing stored');
+    // The stored object is ciphertext: no table name or user id in clear.
+    expect(Buffer.from(sealed).includes(Buffer.from('manifest.json'))).toBe(false);
+    expect(Buffer.from(sealed).includes(Buffer.from(b))).toBe(false);
+    const files = readZip(keyA.decrypt(exportArchiveRef(a, exportId), sealed));
+
+    const plan = buildExportPlan().filter((t) => t.excluded === undefined);
+    expect([...files.keys()].sort()).toEqual(
+      ['manifest.json', ...plan.map((t) => `tables/${t.table}.json`)].sort(),
+    );
+    const table = (name: string) =>
+      JSON.parse(files.get(`tables/${name}.json`) ?? '[]') as ExportRow[];
+    expect(table('answers').map((r) => r['enc_value'])).toEqual([['female']]);
+    expect(table('notifications').map((r) => r['kind'])).toEqual(['kind_a']);
+    expect(table('users').map((r) => r['id'])).toEqual([a]);
+    expect(table('users')[0]).not.toHaveProperty('wrapped_dek');
+    expect(table('applications')[0]?.['job']).toEqual({
+      jobId,
+      title: 'Backend Engineer',
+      companyName: 'Example Payments',
+      canonicalUrl: 'https://boards.example.test/1',
+    });
+    const everything = [...files.values()].join('\n');
+    expect(everything).not.toContain(b);
+    expect(everything).not.toContain('kind_b');
+
+    const manifest = JSON.parse(files.get('manifest.json') ?? '{}') as {
+      tables: Record<string, number>;
+      omitted: { table: string }[];
+    };
+    expect(manifest.tables['answers']).toBe(1);
+    expect(manifest.omitted.some((o) => o.table === 'attempt_traces')).toBe(true);
+    const status = await q('SELECT status FROM export_jobs WHERE id = $1', [exportId]);
+    expect(status.rows[0]).toEqual({ status: 'ready' });
+  });
+
+  it('fails closed when the key cannot be unwrapped: status failed, nothing stored', async () => {
+    const exportId = await queued(b);
+    await expect(runExport(deps(), b, exportId)).rejects.toBeInstanceOf(KeyUnavailableError);
+    expect(stored.has(exportObjectKey(b, exportId))).toBe(false);
+    const status = await q('SELECT status FROM export_jobs WHERE id = $1', [exportId]);
+    expect(status.rows[0]).toEqual({ status: 'failed' });
+  });
+
+  it('refuses an export that is not queued, and another user’s export', async () => {
+    const exportId = await queued(a);
+    await q("UPDATE export_jobs SET status = 'ready' WHERE id = $1", [exportId]);
+    await expect(runExport(deps(), a, exportId)).rejects.toThrow('not queued');
+    const other = await queued(a);
+    await expect(runExport(deps(), b, other)).rejects.toThrow('not queued');
+  });
+});

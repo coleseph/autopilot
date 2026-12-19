@@ -7,6 +7,7 @@ import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DeletionDeps } from './deletion.js';
+import { createMemoryDeletionLedger } from './ledger.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { registerAccountDeletion, scheduleDueDeletions, deletionWorkflowId } from './workflow.js';
 
@@ -17,6 +18,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion workflow (T-210)',
   const notDue = randomUUID();
   const calls: string[] = [];
   let workflow: ReturnType<typeof registerAccountDeletion>;
+  const ledger = createMemoryDeletionLedger();
 
   const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);
   const request = async (userId: string, when: string) =>
@@ -45,6 +47,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion workflow (T-210)',
       data,
       keyring: { shred: (id) => store.destroy(id) },
       objects: { deleteByPrefix: () => Promise.resolve(0) },
+      ledger,
       hooks: [
         {
           name: 'workos',
@@ -73,6 +76,10 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion workflow (T-210)',
       workflow.run({ userId: due, requestId: dueId }, { workflowId: deletionWorkflowId(dueId) }),
     ).resolves.toMatchObject({ status: 'completed' });
     expect(calls).toEqual([due]);
+    // The ledger step ran after the database delete and holds ids and the completion time only.
+    expect([...ledger.entries.values()]).toEqual([
+      { userId: due, requestId: dueId, completedAt: expect.any(String) as string },
+    ]);
     expect((await q('SELECT 1 FROM users WHERE id = $1', [due])).rowCount).toBe(0);
     expect((await q('SELECT status FROM deletion_requests WHERE id = $1', [dueId])).rows).toEqual([
       { status: 'completed' },

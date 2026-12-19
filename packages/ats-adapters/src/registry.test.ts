@@ -4,7 +4,8 @@ import { ADAPTER_HOSTS, adapterForHost } from './registry.js';
 
 describe('adapter host registry', () => {
   it('lists the real Greenhouse hosts', () => {
-    expect(ADAPTER_HOSTS.map((a) => a.ats)).toEqual(['greenhouse']);
+    expect(ADAPTER_HOSTS.map((a) => a.ats)).toEqual(['greenhouse', 'ashby']);
+    expect(ADAPTER_HOSTS[1]?.hosts).toEqual(['jobs.ashbyhq.com']);
     expect(ADAPTER_HOSTS[0]?.hosts).toEqual([
       'boards.greenhouse.io',
       'job-boards.greenhouse.io',
@@ -25,6 +26,8 @@ describe('adapter host registry', () => {
     ['greenhouse.io', null],
     ['evil-boards.greenhouse.io.example', null],
     ['www.linkedin.com', null],
+    ['jobs.ashbyhq.com', 'ashby'],
+    ['ashbyhq.com', null],
     ['127.0.0.1', null],
   ])('adapterForHost(%j) = %j', (host, want) => {
     expect(adapterForHost(host)).toBe(want);

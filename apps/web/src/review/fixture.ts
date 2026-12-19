@@ -1,0 +1,148 @@
+/** In-memory review source for browser tests. Registered only under the test-session flag. */
+import type { ReviewSource } from './source.js';
+import type { ReviewData } from './view.js';
+
+export const FIXTURE_APPLICATION_ID = '11111111-1111-4111-8111-111111111111';
+export const FIXTURE_NEEDS_YOU_ID = '22222222-2222-4222-8222-222222222222';
+export const FIXTURE_FIRST_COVER_ID = '33333333-3333-4333-8333-333333333333';
+
+function base(id: string, needsYou: boolean): ReviewData {
+  return {
+    applicationId: id,
+    posting: {
+      title: 'Backend Engineer',
+      company: 'Example Co',
+      requirements: ['PostgreSQL', 'on-call', 'Kubernetes'],
+    },
+    resume: {
+      summary: null,
+      sections: [
+        {
+          roleId: 'role-1',
+          header: {
+            title: 'Software Engineer',
+            employer: 'Acme',
+            startDate: '2021-03-01',
+            endDate: null,
+            isCurrent: true,
+          },
+          bullets: [
+            {
+              text: 'Moved the orders database to PostgreSQL with no downtime.',
+              factIds: ['fact-1'],
+            },
+            { text: 'Joined the on-call rotation for the payments service.', factIds: ['fact-2'] },
+          ],
+        },
+      ],
+      skills: ['PostgreSQL'],
+    },
+    context: {
+      facts: [
+        {
+          id: 'fact-1',
+          itemId: 'role-1',
+          text: 'Migrated the orders database to PostgreSQL with no downtime.',
+          tools: ['PostgreSQL'],
+        },
+        {
+          id: 'fact-2',
+          itemId: 'role-1',
+          text: 'Part of the on-call rotation for the payments service.',
+        },
+      ],
+      roles: [
+        {
+          id: 'role-1',
+          title: 'Software Engineer',
+          employer: 'Acme',
+          startDate: '2021-03-01',
+          endDate: null,
+          isCurrent: true,
+        },
+      ],
+      userSkills: ['PostgreSQL'],
+      postingTerms: ['PostgreSQL', 'on-call', 'Kubernetes'],
+      bannedPhrases: ['rockstar'],
+    },
+    answers: [
+      {
+        fieldLabel: 'Are you authorized to work in the US?',
+        source: 'bank',
+        value: 'Yes',
+        sensitive: false,
+        factIds: [],
+      },
+      {
+        fieldLabel: 'Veteran status',
+        source: 'bank',
+        value: 'SECRET-VALUE-NEVER-SHOWN',
+        sensitive: true,
+        factIds: [],
+      },
+      needsYou
+        ? {
+            fieldLabel: 'Describe a time you disagreed with a PM',
+            source: 'needs_you',
+            value: null,
+            sensitive: false,
+            factIds: [],
+          }
+        : {
+            fieldLabel: 'Why do you want to work here?',
+            source: 'composed',
+            value: 'Your platform work matches what I did at Acme.',
+            sensitive: false,
+            factIds: ['fact-1'],
+          },
+    ],
+  };
+}
+
+export function createFixtureReviewSource(): ReviewSource & {
+  readonly decisions: string[];
+} {
+  const store = new Map<string, ReviewData>([
+    [FIXTURE_APPLICATION_ID, base(FIXTURE_APPLICATION_ID, false)],
+    [FIXTURE_NEEDS_YOU_ID, base(FIXTURE_NEEDS_YOU_ID, true)],
+    [
+      FIXTURE_FIRST_COVER_ID,
+      {
+        ...base(FIXTURE_FIRST_COVER_ID, false),
+        coverLetter: {
+          text: 'I moved the orders database to PostgreSQL with no downtime at Acme.',
+          factIds: ['fact-1'],
+          firstApprovalPending: true,
+        },
+      },
+    ],
+  ]);
+  const decisions: string[] = [];
+  return {
+    decisions,
+    load: (id) => Promise.resolve(store.get(id) ?? null),
+    saveEdit: (id, data) => {
+      store.set(id, data);
+      return Promise.resolve();
+    },
+    approveCoverTemplate: (id) => {
+      const data = store.get(id);
+      if (data?.coverLetter) {
+        store.set(id, {
+          ...data,
+          coverLetter: { ...data.coverLetter, firstApprovalPending: false },
+        });
+      }
+      decisions.push(`cover:${id}`);
+      return Promise.resolve();
+    },
+    approve: (id) => {
+      decisions.push(`approve:${id}`);
+      return Promise.resolve();
+    },
+    skip: (id) => {
+      decisions.push(`skip:${id}`);
+      return Promise.resolve();
+    },
+  };
+}

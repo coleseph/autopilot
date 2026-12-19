@@ -29,6 +29,8 @@ describe('extension hosts (AB-09)', () => {
     ['http://127.0.0.1:4100/greenhouse/acme/jobs/1', 'test', 'greenhouse'],
     ['http://localhost:4100/greenhouse/acme/jobs/1', 'dev', 'greenhouse'],
     ['http://127.0.0.1:4100/lever/acme/1', 'dev', null],
+    ['https://jobs.ashbyhq.com/acme/0b6c0d9e-1f6a-4a52-9a77-6c3f0f0f0f0f', 'prod', 'ashby'],
+    ['http://127.0.0.1:4100/ashby/acme/x', 'dev', 'ashby'],
     ['http://10.0.0.1/greenhouse/acme/jobs/1', 'dev', null],
     ['https://evil.example/greenhouse/acme/jobs/1', 'dev', null],
     ['nonsense', 'dev', null],

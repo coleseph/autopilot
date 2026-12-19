@@ -1,10 +1,11 @@
 /**
  * The adapters that exist, with the real hostnames each one serves (T-408). The browser extension
  * derives its host permissions and content-script matches from this list and nothing else, so a
- * host gets extension access only when an adapter for it has been built and tested. Lever and
- * Ashby join when T-406 and T-407 add their adapters.
+ * host gets extension access only when an adapter for it has been built and tested. Lever joins
+ * when T-406 adds its adapter.
  */
 import type { AtsKind } from '@autopilot/ats-core';
+import { ASHBY_HOSTS } from './ashby/detect.js';
 import { GREENHOUSE_HOSTS } from './greenhouse/detect.js';
 
 export interface AdapterHosts {
@@ -14,6 +15,7 @@ export interface AdapterHosts {
 
 export const ADAPTER_HOSTS: readonly AdapterHosts[] = Object.freeze([
   Object.freeze({ ats: 'greenhouse' as const, hosts: GREENHOUSE_HOSTS }),
+  Object.freeze({ ats: 'ashby' as const, hosts: ASHBY_HOSTS }),
 ]);
 
 /** The adapter whose real hosts include `hostname`, or null. Fixture (loopback) hosts are not here. */

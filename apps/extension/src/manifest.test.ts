@@ -39,7 +39,11 @@ describe('extension manifest (T-408 §3)', () => {
   });
 
   it('host permissions equal the adapter hosts plus the API', () => {
-    expect(prod.host_permissions).toEqual([...GH, 'https://api.autopilot.example/*']);
+    expect(prod.host_permissions).toEqual([
+      ...GH,
+      'https://jobs.ashbyhq.com/*',
+      'https://api.autopilot.example/*',
+    ]);
   });
 
   it('no loopback in prod; loopback only in non-prod', () => {
@@ -47,6 +51,7 @@ describe('extension manifest (T-408 §3)', () => {
     expect(all).not.toMatch(/127\.0\.0\.1|localhost|http:\/\//);
     expect(dev.host_permissions).toContain('http://127.0.0.1/*');
     expect(dev.content_scripts[0]?.matches).toContain('http://127.0.0.1/greenhouse/*');
+    expect(dev.content_scripts[1]?.matches).toContain('http://127.0.0.1/ashby/*');
   });
 
   it('has no externally_connectable, web_accessible_resources or custom CSP', () => {
@@ -66,6 +71,12 @@ describe('extension manifest (T-408 §3)', () => {
   it('content scripts: one per adapter, top frame only, document_idle', () => {
     expect(prod.content_scripts).toEqual([
       { matches: GH, js: ['content/greenhouse.js'], run_at: 'document_idle', all_frames: false },
+      {
+        matches: ['https://jobs.ashbyhq.com/*'],
+        js: ['content/ashby.js'],
+        run_at: 'document_idle',
+        all_frames: false,
+      },
     ]);
   });
 
