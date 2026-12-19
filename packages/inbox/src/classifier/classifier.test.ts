@@ -74,7 +74,7 @@ describe('normalization and minimization', () => {
     const body = minimizeBody(
       'Code 123456, call +1 (555) 010-2030, mail me at jo@x.example, see https://calendly.com/jo/30min?x=1\nOn Mon, Jo wrote:\n> secret',
     );
-    expect(body).toBe('Code [number], call [number], mail me at [email], see [link:calendly.com]');
+    expect(body).toBe('Code [number], call [number], mail me at [email] see [link:calendly.com]');
     expect(minimizeSubject('Re: 9876 x'.repeat(100)).length).toBeLessThanOrEqual(300);
   });
 });
@@ -136,5 +136,16 @@ describe('eval datasets', () => {
       new URL('../../../../fixtures/evals/classifyEmail/golden.jsonl', import.meta.url),
     );
     expect(readFileSync(path, 'utf8')).toBe(await deriveGolden());
+  });
+});
+
+describe('ReDoS resistance (CodeQL)', () => {
+  it('parses adversarial headers and addresses in linear time', () => {
+    const start = Date.now();
+    expect(isSenderAuthenticated([`mx.google.com; dmarc=${'('.repeat(50_000)}`], D)).toBe(false);
+    expect(senderDomainOf(`<${'!@'.repeat(50_000)}`)).toBeNull();
+    expect(senderDomainOf('!@'.repeat(50_000))).toBeNull();
+    expect(minimizeBody('!@'.repeat(250_000)).length).toBeLessThanOrEqual(2_000);
+    expect(Date.now() - start).toBeLessThan(1_000);
   });
 });

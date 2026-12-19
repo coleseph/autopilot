@@ -7,6 +7,8 @@ import { stripInvisible } from './normalize.js';
 
 const SUBJECT_MAX = 300;
 const BODY_MAX = 2_000;
+/** Inputs are cut to this before any regex runs, so redaction cost is bounded whatever arrives. */
+const SCAN_MAX = 8_000;
 
 function redact(text: string): string {
   return text
@@ -14,7 +16,9 @@ function redact(text: string): string {
       const h = host.toLowerCase().replace(/:\d+$/, '').replace(/^.*@/, '');
       return `[link:${h}]`;
     })
-    .replace(/[^\s<>()"',;:]+@[^\s<>()"',;:]+\.[a-z]{2,}/gi, '[email]')
+    .split(/(\s+)/)
+    .map((tok) => (tok.includes('@') && /\.[a-z]{2,}/i.test(tok) ? '[email]' : tok))
+    .join('')
     .replace(/\+?\d[\d\s().-]{2,}\d/g, (m) => (m.replace(/\D/g, '').length >= 4 ? '[number]' : m));
 }
 
@@ -30,11 +34,14 @@ function dropQuoted(body: string): string {
 }
 
 export function minimizeSubject(subject: string): string {
-  return redact(stripInvisible(subject)).replace(/\s+/g, ' ').trim().slice(0, SUBJECT_MAX);
+  return redact(stripInvisible(subject.slice(0, SCAN_MAX)))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SUBJECT_MAX);
 }
 
 export function minimizeBody(body: string): string {
-  return redact(stripInvisible(dropQuoted(body)))
+  return redact(stripInvisible(dropQuoted(body.slice(0, SCAN_MAX))))
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

@@ -12,15 +12,36 @@ interface Result {
   readonly props: Readonly<Record<string, string>>;
 }
 
+/** Removes RFC 5322 comments in one linear pass (nested parentheses included). */
+function stripComments(text: string): string {
+  let depth = 0;
+  let out = '';
+  for (const ch of text) {
+    if (ch === '(') {
+      if (depth === 0) out += ' ';
+      depth += 1;
+    } else if (ch === ')' && depth > 0) depth -= 1;
+    else if (depth === 0) out += ch;
+  }
+  return out;
+}
+
 function parseResults(header: string): { authserv: string; results: Result[] } {
   const [authserv = '', ...rest] = header.split(';');
   const results: Result[] = [];
   for (const part of rest) {
-    const m = /^\s*([a-z0-9-]+)\s*=\s*([a-z]+)\b(.*)$/i.exec(part.replace(/\([^)]*\)/g, ' '));
+    const m = /^\s*([a-z0-9-]+)\s*=\s*([a-z]+)\b(.*)$/i.exec(stripComments(part));
     if (!m) continue;
     const props: Record<string, string> = {};
-    for (const p of (m[3] ?? '').matchAll(/([a-z]+\.[a-z-]+)\s*=\s*("?)([^\s";]+)\2/gi)) {
-      props[(p[1] ?? '').toLowerCase()] = (p[3] ?? '').toLowerCase();
+    for (const token of (m[3] ?? '').split(/\s+/)) {
+      const eq = token.indexOf('=');
+      if (eq <= 0) continue;
+      const key = token.slice(0, eq).toLowerCase();
+      if (!/^[a-z]+\.[a-z-]+$/.test(key)) continue;
+      props[key] = token
+        .slice(eq + 1)
+        .replace(/^"|"$/g, '')
+        .toLowerCase();
     }
     results.push({
       method: (m[1] ?? '').toLowerCase(),

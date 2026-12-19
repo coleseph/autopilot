@@ -56,16 +56,26 @@ export function isAtsLookalike(domain: string): boolean {
 
 /** Lowercase domain of an RFC 5322 address ("Name <a@b.example>" or "a@b.example"), or null. */
 export function senderDomainOf(from: string): string | null {
-  const m = /<([^<>\s]+@[^<>\s]+)>\s*$/.exec(from) ?? /^\s*([^<>\s]+@[^<>\s]+)\s*$/.exec(from);
-  const addr = m?.[1];
-  if (addr === undefined) return null;
+  const trimmed = from.trim();
+  let addr = trimmed;
+  if (trimmed.endsWith('>')) {
+    const open = trimmed.lastIndexOf('<');
+    if (open < 0) return null;
+    addr = trimmed.slice(open + 1, -1);
+  }
+  const at = addr.lastIndexOf('@');
+  if (at <= 0 || /[\s<>]/.test(addr)) return null;
   const domain = addr
-    .slice(addr.lastIndexOf('@') + 1)
+    .slice(at + 1)
     .toLowerCase()
     .replace(/\.$/, '');
-  return /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)
-    ? domain
-    : null;
+  if (domain.length > 253) return null;
+  const labels = domain.split('.');
+  const ok =
+    labels.length >= 2 &&
+    /^[a-z]{2,63}$/.test(labels[labels.length - 1] ?? '') &&
+    labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l));
+  return ok ? domain : null;
 }
 
 const URL_RE = /\bhttps?:\/\/([^\s/?#<>"')]+)([^\s<>"')]*)/gi;
