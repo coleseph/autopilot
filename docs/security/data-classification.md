@@ -17,12 +17,13 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-80 tables, 861 columns: 5 S3, 58 S2, 515 S1, 283 S0.
+81 tables, 868 columns: 5 S3, 58 S2, 522 S1, 283 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`onboarding_steps`](#onboarding_steps) | Identity | user | yes | S1 | T-208 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -143,6 +144,20 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### onboarding_steps
+
+Owner **user** · RLS **yes** · item T-208 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `step` | S1 |  | closed enum of onboarding steps |
+| `outcome` | S1 |  | done \| skipped |
+| `completed_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

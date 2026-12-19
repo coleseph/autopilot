@@ -19,6 +19,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'selfId.status': {},
   'selfId.get': { params: { intentKey: 'eeo_gender' } },
   'selfId.put': { params: { intentKey: 'eeo_gender' }, body: { choices: ['decline'] } },
+  'onboarding.get': {},
+  'onboarding.recordStep': { params: { step: 'titles' }, body: { outcome: 'done' } },
   'experience.importsCreate': { body: { fileId: R1 } },
   'experience.importsGet': { params: { importId: R1 } },
   'experience.get': {},
