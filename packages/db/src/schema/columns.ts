@@ -12,9 +12,9 @@
 import { sql } from 'drizzle-orm';
 import { customType, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-declare const ciphertextBrand: unique symbol;
-/** Encrypted bytes produced by packages/crypto. Not constructible from a string. */
-export type Ciphertext = Uint8Array & { readonly [ciphertextBrand]: true };
+import type { Ciphertext, WrappedKey } from '@autopilot/crypto';
+
+export type { Ciphertext, WrappedKey };
 
 declare const hmacBrand: unique symbol;
 /** Keyed hash bytes (HMAC-SHA-256 with the server pepper). */
@@ -32,12 +32,15 @@ const bytea = <T extends Uint8Array>() =>
     fromDriver: (value) => new Uint8Array(value) as T,
   });
 
-/** An `enc_*` column (flags E or K). The name must start with `enc_` or be `wrapped_dek`. */
+/** An `enc_*` column (flags E or K), written only with packages/crypto output. */
 export function ciphertext(name: string) {
-  if (!name.startsWith('enc_') && name !== 'wrapped_dek') {
-    throw new Error(`ciphertext column ${name} must be named enc_*`);
-  }
+  if (!name.startsWith('enc_')) throw new Error(`ciphertext column ${name} must be named enc_*`);
   return bytea<Ciphertext>()(name);
+}
+
+/** users.wrapped_dek: the user's DEK wrapped by KMS (flag K). */
+export function wrappedKey(name: 'wrapped_dek') {
+  return bytea<WrappedKey>()(name);
 }
 
 /** A keyed-hash column (flag H). */

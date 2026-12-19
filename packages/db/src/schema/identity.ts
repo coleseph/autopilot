@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
+import { TZ, hmac, pk, timestamps, wrappedKey } from './columns.js';
 
 /** users (user, T-101). Retention: until the user deletes it or the account (crypto-shred, D-16). Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values. */
 export const users = pgTable(
@@ -25,7 +25,7 @@ export const users = pgTable(
     displayName: text('display_name'), // S2 N
     legalName: text('legal_name'), // S2 N
     phone: text('phone'), // S2 N
-    wrappedDek: ciphertext('wrapped_dek'), // S2 K
+    wrappedDek: wrappedKey('wrapped_dek'), // S2 K
     dekVersion: integer('dek_version').default(1).notNull(), // S1
     plusTag: text('plus_tag').default('jobs').notNull(), // S1
     status: text('status').notNull().default('active'), // S1

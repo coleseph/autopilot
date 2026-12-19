@@ -1,11 +1,13 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
 export { createDataAccess, type DataAccess } from './access.js';
 export type { PoolOptions } from './client.js';
+export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
+export { createWrappedKeyStore } from './keys.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
 export * from './scopes.js';
 export * from './schema/index.js';
-export type { Ciphertext, Hmac } from './schema/columns.js';
+export type { Ciphertext, Hmac, WrappedKey } from './schema/columns.js';
 export {
   assertNotInDbTx,
   currentDbScope,
