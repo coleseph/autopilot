@@ -75,3 +75,12 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 ## Teardown
 
 Dev data stores are destroyed with the stack, except Postgres (final snapshot; deletion protection must be turned off first) and the two log buckets, whose objects stay under Object Lock until their retention ends. Prod retains every key, bucket and database; prod log objects are in compliance mode for 365 days and cannot be deleted by anyone, root included.
+
+## Break-glass database role (T-512 part 2c)
+
+`autopilot_breakglass` is a NOLOGIN, read-only group role created by migration 0030. It can `SELECT` only the columns whose classification comment is S0, S1 or S2 with no E, K, H or N flag, on every classified table, across all users (a `FOR SELECT USING (true)` policy per row-secured table). It has no write privilege, `default_transaction_read_only = on`, 60-second statement and idle-in-transaction timeouts, and `pgaudit.log = 'read,write,ddl,role'`.
+
+- The break-glass broker's IAM-authenticated login must be a member of this role and of nothing else. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_breakglass';` lists only that login.
+- `pgaudit` must be in `shared_preload_libraries` and `CREATE EXTENSION pgaudit` run, or the log setting does nothing.
+- A table created after the migration is invisible to the role until a later migration runs `SELECT app_breakglass_cover();` (idempotent). New user tables should call it in the same migration.
+- Writes are deliberately not available yet; a write request path needs its own design pass.
