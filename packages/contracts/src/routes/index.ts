@@ -1,3 +1,4 @@
+import { applicationsSnapshot } from './applications';
 import {
   authCallback,
   authDevicesList,
@@ -67,6 +68,7 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
+  'applications.snapshot': applicationsSnapshot,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,

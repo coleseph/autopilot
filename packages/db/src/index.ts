@@ -37,6 +37,7 @@ export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
 export * from './application-answers.js';
 export * from './enrichment.js';
 export * from './geo.js';
+export * from './snapshots.js';
 export * from './scopes.js';
 export * from './vector.js';
 export * from './schema/index.js';

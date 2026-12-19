@@ -11,6 +11,10 @@ export function createClient(opts: ClientOptions) {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
+    applications: {
+      snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
+        callRoute(routes['applications.snapshot'], a[0], opts),
+    },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>
         callRoute(routes['auth.callback'], a[0], opts),

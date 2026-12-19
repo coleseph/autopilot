@@ -14,6 +14,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'privacy.requestDeletion': { body: { confirm: 'DELETE' } },
   'privacy.cancelDeletion': {},
   'privacy.deletionStatus': {},
+  'applications.snapshot': { params: { applicationId: R1 } },
   'answers.list': {},
   'answers.put': { params: { intentKey: 'work_authorization_us' }, body: { value: 'yes' } },
   'selfId.status': {},

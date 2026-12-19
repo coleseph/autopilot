@@ -139,6 +139,7 @@ export const artifacts = pgTable(
   (t) => [
     index('artifacts_user_idx').on(t.userId),
     index('artifacts_application_idx').on(t.applicationId),
+    uniqueIndex('artifacts_application_kind_sha_key').on(t.applicationId, t.kind, t.contentSha256),
     check('artifacts_kind_ck', sql`${t.kind} in ('resume', 'cover_letter')`),
   ],
 );
