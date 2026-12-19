@@ -1,4 +1,5 @@
 import type { Audience } from '@autopilot/contracts';
+import type { GmailConnectService } from '@autopilot/inbox';
 import type { AuthServices } from './auth/services';
 import type { SetCookie } from './auth/cookies';
 import type { Config } from './config';
@@ -67,4 +68,6 @@ export interface AppDeps {
   profiles: ProfilesService;
   voice: VoiceService;
   preferences: PreferencesService;
+  /** Gmail triage, API side (T-504): consent, status, undo and disconnect requests, push intake. */
+  gmail: GmailConnectService;
 }

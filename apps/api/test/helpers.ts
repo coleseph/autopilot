@@ -1,4 +1,12 @@
-import { defineContract, strict, Id, type Profile, type RouteContract } from '@autopilot/contracts';
+import {
+  AppError,
+  defineContract,
+  strict,
+  Id,
+  type Profile,
+  type RouteContract,
+} from '@autopilot/contracts';
+import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
@@ -100,6 +108,25 @@ export const fakePreferences: PreferencesService = {
   put: () => Promise.resolve(EMPTY_PREFS),
 };
 
+/** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
+export const fakeGmail: GmailConnectService = {
+  status: () =>
+    Promise.resolve({
+      connected: false,
+      status: 'not_connected',
+      mode: null,
+      connectedAt: null,
+      lastSyncAt: null,
+    }),
+  startConnect: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  completeConnect: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  setMode: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  activity: () => Promise.resolve([]),
+  requestUndo: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  disconnect: () => Promise.resolve(),
+  handlePush: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -128,6 +155,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     profiles: fakeProfiles,
     voice: fakeVoice,
     preferences: fakePreferences,
+    gmail: fakeGmail,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

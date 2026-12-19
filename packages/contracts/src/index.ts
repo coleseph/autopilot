@@ -11,6 +11,7 @@ export * from './routes/openapi';
 export * from './routes/profiles';
 export * from './routes/voice';
 export * from './routes/preferences';
+export * from './routes/inbox';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

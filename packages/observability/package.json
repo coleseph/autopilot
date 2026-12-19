@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./alert-rules": "./src/alert-rules.ts"
+    "./alert-rules": "./src/alert-rules.ts",
+    "./testing": "./src/test-support.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

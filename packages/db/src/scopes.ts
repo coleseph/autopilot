@@ -39,6 +39,22 @@ export const SYSTEM_SCOPES = {
   },
   /** Board refresh and job storage (T-301). Global tables only; no user rows. */
   discovery: { subject: 'none', description: 'Refresh public job boards and store postings' },
+  /**
+   * Maps a Gmail Pub/Sub push (mailbox address only) to its user (T-504, TM-INB-06). Served by the
+   * app_gmail_mailbox_owner() SECURITY DEFINER function (migration 0014); no cross-user policy.
+   */
+  gmail_mailbox_lookup: {
+    subject: 'none',
+    description: 'Find which user owns a connected Gmail mailbox',
+  },
+  /**
+   * Lists connected mailboxes due a polling sync or a watch renewal (T-504). Served by the
+   * app_gmail_due_syncs() SECURITY DEFINER function (migration 0014), which returns user ids only.
+   */
+  gmail_scheduler: {
+    subject: 'none',
+    description: 'Find Gmail connections due a sync or watch renewal',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**

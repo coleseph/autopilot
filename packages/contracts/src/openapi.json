@@ -236,6 +236,386 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/inbox/gmail": {
+      "get": {
+        "operationId": "inbox.gmail_status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "inbox.gmail_disconnect",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "disconnecting": { "type": "boolean", "const": true } },
+                  "required": ["disconnecting"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/connect": {
+      "post": {
+        "operationId": "inbox.gmail_connect_start",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "url": { "type": "string", "format": "uri" } },
+                  "required": ["url"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/callback": {
+      "post": {
+        "operationId": "inbox.gmail_connect_complete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                  "state": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$" }
+                },
+                "required": ["code", "state"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/mode": {
+      "put": {
+        "operationId": "inbox.gmail_mode_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "mode": { "type": "string", "enum": ["dry_run", "active"] } },
+                "required": ["mode"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/activity": {
+      "get": {
+        "operationId": "inbox.gmail_activity",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "senderDomain": { "type": ["string", "null"] },
+                          "category": { "type": ["string", "null"] },
+                          "confidence": { "type": ["number", "null"] },
+                          "method": { "type": ["string", "null"] },
+                          "actionTaken": { "type": ["string", "null"] },
+                          "dryRun": { "type": "boolean" },
+                          "receivedAt": { "type": ["string", "null"] },
+                          "createdAt": { "type": "string" },
+                          "undoneAt": { "type": ["string", "null"] },
+                          "undoExpiresAt": { "type": ["string", "null"] }
+                        },
+                        "required": [
+                          "id",
+                          "senderDomain",
+                          "category",
+                          "confidence",
+                          "method",
+                          "actionTaken",
+                          "dryRun",
+                          "receivedAt",
+                          "createdAt",
+                          "undoneAt",
+                          "undoExpiresAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/activity/{eventId}/undo": {
+      "post": {
+        "operationId": "inbox.gmail_undo",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "queued": { "type": "boolean", "const": true } },
+                  "required": ["queued"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/webhooks/gmail": {
+      "post": {
+        "operationId": "inbox.gmail_push",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "properties": {
+                      "data": { "type": "string", "maxLength": 4096 },
+                      "messageId": { "type": "string", "maxLength": 200 }
+                    },
+                    "required": ["data", "messageId"],
+                    "additionalProperties": {}
+                  },
+                  "subscription": { "type": "string", "maxLength": 300 },
+                  "deliveryAttempt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["message", "subscription"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
     "/openapi.json": {
       "get": {
         "operationId": "meta.openapi",

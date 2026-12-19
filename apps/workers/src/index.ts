@@ -3,3 +3,4 @@ export * from './workflows/index.js';
 export * from './discovery/index.js';
 export * from './notify/index.js';
 export * from './registry/index.js';
+export * from './gmail/index.js';

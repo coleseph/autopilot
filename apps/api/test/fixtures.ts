@@ -36,8 +36,21 @@ export const fixtures: Record<string, RouteFixture> = {
   },
   'auth.devices_list': {},
   'auth.devices_revoke': { params: { pairingId: R1 } },
+  // Gmail routes run against fakeGmail (not configured): 404 is a pass once authz let them in.
+  'inbox.gmail_status': {},
+  'inbox.gmail_connect_start': { passStatus: 404 },
+  'inbox.gmail_connect_complete': { body: { code: 'c', state: 's' }, passStatus: 404 },
+  'inbox.gmail_mode_put': { body: { mode: 'active' }, passStatus: 404 },
+  'inbox.gmail_activity': {},
+  'inbox.gmail_undo': { params: { eventId: R1 }, passStatus: 404 },
+  'inbox.gmail_disconnect': {},
   // Public routes the matrix also calls; they only need inputs that pass validation.
   'auth.callback': { query: { code: 'c', state: 's' }, passStatus: 400 },
+  // The push token is verified by the handler, so a matrix caller gets 401.
+  'inbox.gmail_push': {
+    body: { message: { data: 'e30', messageId: '1' }, subscription: 's' },
+    passStatus: 401,
+  },
   'auth.extension_token': {
     body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43) },
     passStatus: 400,

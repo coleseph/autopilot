@@ -18,6 +18,16 @@ import {
 } from './auth';
 import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
+import {
+  gmailActivity,
+  gmailConnectComplete,
+  gmailConnectStart,
+  gmailDisconnect,
+  gmailModePut,
+  gmailPush,
+  gmailStatus,
+  gmailUndo,
+} from './inbox';
 import { openapiDoc } from './openapi';
 import {
   profilesArchive,
@@ -42,6 +52,14 @@ export const routes = {
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
+  'inbox.gmail_status': gmailStatus,
+  'inbox.gmail_connect_start': gmailConnectStart,
+  'inbox.gmail_connect_complete': gmailConnectComplete,
+  'inbox.gmail_mode_put': gmailModePut,
+  'inbox.gmail_activity': gmailActivity,
+  'inbox.gmail_undo': gmailUndo,
+  'inbox.gmail_disconnect': gmailDisconnect,
+  'inbox.gmail_push': gmailPush,
   'meta.openapi': openapiDoc,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
