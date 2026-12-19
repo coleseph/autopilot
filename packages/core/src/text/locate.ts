@@ -3,7 +3,7 @@
  * Exact match first, then a whitespace- and case-insensitive match. Returns the span in the
  * ORIGINAL text, or null when the quote is not there: a quote the model invented is dropped.
  */
-export interface Span {
+export interface TextSpan {
   readonly start: number;
   readonly end: number;
 }
@@ -29,7 +29,7 @@ function foldWithMap(text: string): { folded: string; map: number[] } {
   return { folded: chars.join(''), map };
 }
 
-export function locate(text: string, quote: string): Span | null {
+export function locate(text: string, quote: string): TextSpan | null {
   if (quote.trim().length === 0) return null;
   const exact = text.indexOf(quote);
   if (exact >= 0) return { start: exact, end: exact + quote.length };
