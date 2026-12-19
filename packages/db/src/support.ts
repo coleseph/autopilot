@@ -99,6 +99,13 @@ export interface SupportTx {
     userId: string,
     reason: RevokeReason,
   ): Promise<{ revoked: number; providerUserId: string | null }>;
+  /**
+   * T-508 support path: with the user's active grant for the account scope, clears the cards of
+   * their duplicate-card-blocked subscriptions for this account and unblocks them. Audited as
+   * support.billing.allow_card. Returns how many subscriptions were unblocked. Throws 42501
+   * without a grant, 23514 without a ticket reference.
+   */
+  allowBillingCard(userId: string, grantId: string, ticketRef: string): Promise<number>;
 }
 
 function wrap(tx: SupportDbTx): SupportTx {
@@ -138,6 +145,12 @@ function wrap(tx: SupportDbTx): SupportTx {
       );
       const row = res.rows[0];
       return { revoked: row?.revoked ?? 0, providerUserId: row?.provider_user_id ?? null };
+    },
+    async allowBillingCard(userId, grantId, ticketRef) {
+      const res = await tx.execute<{ n: number }>(
+        sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
+      );
+      return res.rows[0]?.n ?? 0;
     },
   };
 }

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-85 tables, 930 columns: 5 S3, 66 S2, 558 S1, 301 S0.
+86 tables, 938 columns: 5 S3, 67 S2, 561 S1, 305 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -94,6 +94,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`entitlements`](#entitlements) | Platform | user | yes | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`billing_customers`](#billing_customers) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`payment_fingerprints`](#payment_fingerprints) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`billing_card_exceptions`](#billing_card_exceptions) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S2 | T-508 | 90 days |
 | [`feature_flags`](#feature_flags) | Platform | global | no | S0 | T-111 | kept |
 | [`feature_flag_overrides`](#feature_flag_overrides) | Platform | user | yes | S1 | T-111 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -1509,6 +1510,21 @@ Owner **system** · RLS **no** · item T-508 · retention: until the user delete
 | `fingerprint_hmac` | S2 | H | HMAC of Stripe card.fingerprint under K_billing (AB-06) |
 | `key_version` | S0 |  |  |
 | `active` | S1 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### billing_card_exceptions
+
+Owner **system** · RLS **no** · item T-508 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  |  |
+| `fingerprint_hmac` | S2 | H | HMAC of a card support cleared for this account (AB-06 exception) |
+| `key_version` | S0 |  |  |
+| `ticket_ref` | S1 |  | support ticket reference |
+| `granted_by` | S1 |  | staff user id |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

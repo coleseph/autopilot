@@ -40,8 +40,11 @@ export const StripeSubscriptionIdSchema = z.string().regex(/^sub_[A-Za-z0-9]{1,6
 /** Stripe idempotency keys are at most 255 characters. */
 export const IdempotencyKeySchema = z.string().min(1).max(255);
 
-/** Current key version for `payment_fingerprints.key_version` (bump when K_billing rotates). */
-export const FINGERPRINT_KEY_VERSION = 1;
+/** One retained K_billing key. Rotation adds a higher version and keeps the old ones. */
+export interface FingerprintKey {
+  readonly version: number;
+  readonly key: Uint8Array;
+}
 
 /**
  * HMAC-SHA256(K_billing, card.fingerprint): what `payment_fingerprints` stores, so a database
@@ -53,4 +56,21 @@ export function fingerprintHmac(key: Uint8Array, cardFingerprint: string): Uint8
     throw new Error('card fingerprint has an unexpected length');
   }
   return createHmac('sha256', key).update(cardFingerprint, 'utf8').digest();
+}
+
+/**
+ * The card under every retained key, current (highest version) first: the first is stored, and
+ * every one is checked, so a rotation never lets a duplicate card through (watchdog, #169).
+ */
+export function fingerprintHashes(
+  keys: readonly FingerprintKey[],
+  cardFingerprint: string,
+): { hmac: Uint8Array; keyVersion: number }[] {
+  if (keys.length === 0 || keys.length > 8) throw new Error('between 1 and 8 K_billing keys');
+  if (new Set(keys.map((k) => k.version)).size !== keys.length) {
+    throw new Error('K_billing key versions must be distinct');
+  }
+  return [...keys]
+    .sort((a, b) => b.version - a.version)
+    .map((k) => ({ hmac: fingerprintHmac(k.key, cardFingerprint), keyVersion: k.version }));
 }
