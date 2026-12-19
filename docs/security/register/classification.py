@@ -390,11 +390,24 @@ table("usage_ledger", "Platform", "user", "T-508", "7 years (billing records)", 
     ("meter", "S1"), ("quantity", "S1"), ("period", "S1")))
 table("subscriptions", "Platform", "user", "T-508", "7 years (billing records)", U(
     ("stripe_customer_id", "S2"), ("stripe_subscription_id", "S2"), ("plan", "S1"), ("status", "S1"),
-    ("current_period_end", "S1")),
-    note="Card data never touches our systems (Stripe Checkout/Elements).")
+    ("current_period_end", "S1", "", "superseded by period_end (T-508); dropped in a contract step"),
+    ("price_lookup_key", "S1"), ("stripe_status", "S1"), ("cancel_at_period_end", "S1"),
+    ("period_end", "S1"), ("blocked_reason", "S1"), ("synced_at", "S1")),
+    note="Card data never touches our systems (Stripe Checkout/Elements). Written only by the billing worker (T-508).")
+table("entitlements", "Platform", "user", "T-508", KEEP, U(
+    ("plan_key", "S1"), ("catalog_version", "S1"), ("daily_cap", "S1"), ("weekly_cap", "S1"),
+    ("voice_minutes_month", "S1"), ("agent_drafts_week", "S1"), ("stripe_subscription_id", "S2"),
+    ("source", "S1"), ("computed_at", "S1")),
+    note="The only plan state the API reads; written only by the billing worker from Stripe state (TM-BIL-02).")
+table("billing_customers", "Platform", "system", "T-508", KEEP, G(
+    ("user_id", "S1"), ("stripe_customer_id", "S2", "", "maps a webhook's customer to its user")))
+table("payment_fingerprints", "Platform", "system", "T-508", KEEP, G(
+    ("user_id", "S1"), ("stripe_subscription_id", "S2"),
+    ("fingerprint_hmac", "S2", "H", "HMAC of Stripe card.fingerprint under K_billing (AB-06)"),
+    ("key_version", "S0"), ("active", "S1")))
 table("stripe_webhook_events", "Platform", "system", "T-508", "90 days", G(
     ("stripe_event_id", "S1", "", "idempotency key"), ("type", "S0"), ("payload_sha256", "S1"),
-    ("processed_at", "S0")))
+    ("processed_at", "S0"), ("stripe_created", "S0"), ("customer_id", "S2"), ("attempts", "S0")))
 table("feature_flags", "Platform", "global", "T-111", "kept", G(
     ("key", "S0"), ("description", "S0"), ("default_value", "S0"), ("rollout", "S0")))
 table("feature_flag_overrides", "Platform", "user", "T-111", KEEP, U(

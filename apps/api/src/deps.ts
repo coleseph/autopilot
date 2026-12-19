@@ -19,6 +19,7 @@ import type { InterviewsService } from './interviews/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
+import type { BillingService } from './billing/types';
 
 export interface Principal {
   userId: string;
@@ -95,6 +96,8 @@ export interface AppDeps {
   extension: ExtensionService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
+  /** Plan and limits view (T-508). */
+  billing: BillingService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
 }

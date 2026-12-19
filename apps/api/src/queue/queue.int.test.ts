@@ -95,6 +95,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
         `w_${n}`,
         `${n}@x.test`,
       ]);
+    // These users are on the paid plan (T-508), so profile caps and hard ceilings bind; the plan
+    // limit itself is tested in billing.int.test.ts.
+    for (const id of [A, B, C])
+      await q(
+        `INSERT INTO entitlements (user_id, plan_key, catalog_version, daily_cap, weekly_cap,
+                                   voice_minutes_month, agent_drafts_week, stripe_subscription_id, source)
+         VALUES ($1, 'pro', 1, 25, 100, 300, 20, $2, 'stripe')`,
+        [id, `sub_test_${id}`],
+      );
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),
@@ -138,6 +147,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     expect(out.remaining).toEqual({ day: 10, week: 100 });
     expect((await call(B, 'GET', `/v1/profiles/${p}/queue`)).statusCode).toBe(404);
     expect((await call(B, 'POST', `/v1/queue/${fresh}/accept`)).statusCode).toBe(404);
+  });
+
+  it('T-312: carries age, ghost risk and the posting’s own requirements', async () => {
+    const p = await profile(A, 'Extras', 10);
+    const m = await match(A, p, { fit: 90, ageDays: 4 });
+    const job = await one('SELECT job_id AS id FROM matches WHERE id = $1', [m]);
+    await tdb.pool.query(
+      "UPDATE jobs SET ghost_score = 0.75, ghost_reasons = ARRAY['age_90d'] WHERE id = $1",
+      [job],
+    );
+    await tdb.pool.query(
+      "INSERT INTO job_knockouts (job_id, kind, detail) VALUES ($1, 'clearance', 'Active TS'), ($1, 'no_sponsorship', NULL)",
+      [job],
+    );
+    const res = await call(A, 'GET', `/v1/profiles/${p}/queue`);
+    const item = res.json<ListOut>().items.find((i) => i.matchId === m);
+    expect(item).toMatchObject({
+      ageDays: 4,
+      ghostScore: 0.75,
+      ghostReasons: ['age_90d'],
+      knockouts: [
+        { kind: 'clearance', detail: 'Active TS' },
+        { kind: 'no_sponsorship', detail: null },
+      ],
+    });
   });
 
   it('AC 1: concurrent accepts never exceed the profile cap', async () => {

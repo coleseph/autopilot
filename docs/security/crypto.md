@@ -25,6 +25,8 @@ The data key and the credentials key are separate (TM-INB-01). A grant on one ne
 | Keyed hashes (H) | HMAC-SHA-256 with a server pepper | T-103/T-105/T-504 |
 | Ids for encrypted rows | UUID v7 generated in the app (`uuidv7()`) | The row id is part of the AAD, so it has to be known before the INSERT |
 
+No key is derived from a password: sign-in has no passwords, so no password hashing or password-based key derivation exists in the application. The only derivation is HKDF-SHA-256 from a user's DEK, with a per-purpose label, to key the HMAC digests (`UserKey.hmac`).
+
 Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg | key version (u16 BE) | body`. Algorithm and key version are carried for agility (S2).
 
 **Associated data** for E values = the 6-byte header, then `"autopilot/v1" NUL user_id NUL table NUL column NUL row_id`. For K values, the KMS encryption context is `{ user_id, table, column, row_id }`. A value copied to another row, column, table or user fails authentication (TM-KEY-01). Integration test: `packages/db/src/codecs/encrypted.int.test.ts`.
@@ -60,3 +62,5 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 | RDS storage and snapshots | AES-256 | RDS | Data CMK | T-006 |
 | TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |
 | Extension tokens | Random 256-bit, stored as HMAC | node:crypto | Pepper | T-103 |
+
+The application holds no asymmetric keys of its own. Signing and TLS keys live in AWS (ACM and KMS), and any asymmetric key added later must be generated in KMS, never in application code.

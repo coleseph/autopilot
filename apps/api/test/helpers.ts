@@ -28,6 +28,7 @@ import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
+import type { BillingService } from '../src/billing/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -287,6 +288,16 @@ export const fakeInterviews: InterviewsService = {
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
 };
 
+export const fakeBilling: BillingService = {
+  get: () =>
+    Promise.resolve({
+      plan: 'free' as const,
+      catalogVersion: 1,
+      entitlements: { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 20, agentDraftsWeek: 3 },
+      subscription: null,
+    }),
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -372,6 +383,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     interviews: fakeInterviews,
     extension: fakeExtension,
     queue: fakeQueue,
+    billing: fakeBilling,
     outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {

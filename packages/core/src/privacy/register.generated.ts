@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'd25e3389d91f94b09c5a837138723d4e3de3157f92496212ec5f2285dd560d90';
+export const REGISTER_HASH = '425bbee7d515110f56639fa057737b75ef1413d67d7fa0879a50a83e8cd3e2c7';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4481,6 +4481,36 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'price_lookup_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancel_at_period_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'period_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'blocked_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'synced_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4488,6 +4518,157 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'entitlements',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'plan_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'catalog_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'daily_cap',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'weekly_cap',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'voice_minutes_month',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'agent_drafts_week',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'computed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'billing_customers',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_customer_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'payment_fingerprints',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'active',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
         flags: '',
       },
     ],
@@ -4519,6 +4700,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'processed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stripe_created',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'customer_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'attempts',
         cls: 'S0',
         flags: '',
       },

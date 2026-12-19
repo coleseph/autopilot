@@ -14,6 +14,7 @@ import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './_
 
 export const DEFINER_GATES = [
   'app.auth_lookup',
+  'app.billing_lookup',
   'app.gmail_lookup',
   'app.support_user',
   'app.support_scope',
