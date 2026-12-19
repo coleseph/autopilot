@@ -1,7 +1,8 @@
 /**
  * Container entrypoint (T-409 section 5). Reads three environment values, runs one attempt,
  * reports, and exits. A hard watchdog ends the process after 10 minutes whatever the page does.
- * Exit code 0 means the attempt was reported (whatever its outcome); nonzero means it was not.
+ * Exit code 0 means the attempt was reported (whatever its outcome); nonzero means it was not
+ * (4: the final report did not land, so the orchestrator's stopped-task path decides).
  */
 import { currentDeployment } from '@autopilot/ats-core';
 import { ashby, greenhouse, lever } from '@autopilot/ats-adapters';
@@ -21,13 +22,13 @@ export async function main(env: Readonly<Record<string, string | undefined>>): P
   timer.unref();
   const browser = await launchBrowser({ deployment });
   try {
-    await runAttempt({
+    const { delivered } = await runAttempt({
       api,
       adapters: { greenhouse, lever, ashby },
       open: opener(browser, { deployment }),
       deployment,
     });
-    return 0;
+    return delivered ? 0 : 4;
   } finally {
     await browser.close().catch(() => undefined);
   }

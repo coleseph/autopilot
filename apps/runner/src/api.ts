@@ -34,7 +34,8 @@ export function createAttemptApi(opts: {
   readonly fetch?: typeof fetch;
 }): AttemptApi {
   const f = opts.fetch ?? fetch;
-  const base = opts.baseUrl.replace(/\/+$/, '');
+  let base = opts.baseUrl;
+  while (base.endsWith('/')) base = base.slice(0, -1);
   async function post(route: string, body: unknown): Promise<unknown> {
     const res = await f(`${base}/v1/internal/auto-attempt/${route}`, {
       method: 'POST',

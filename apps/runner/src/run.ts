@@ -81,8 +81,14 @@ const hostOf = (url: string): string | null => {
   }
 };
 
-/** Runs the attempt and reports exactly once. Never throws: a failure is reported as `failed`. */
-export async function runAttempt(deps: RunnerDeps): Promise<Result> {
+/** Runs the attempt and reports once. Never throws: a failure is reported as `failed`. */
+export interface Reported {
+  readonly result: Result;
+  /** False when the final POST failed: the process must then exit non-zero. */
+  readonly delivered: boolean;
+}
+
+export async function runAttempt(deps: RunnerDeps): Promise<Reported> {
   const held: { page: OpenedPage | null } = { page: null };
   let report: Result;
   try {
@@ -95,8 +101,11 @@ export async function runAttempt(deps: RunnerDeps): Promise<Result> {
   } finally {
     await held.page?.close().catch(() => undefined);
   }
-  await deps.api.result(report).catch(() => undefined);
-  return report;
+  const delivered = await deps.api.result(report).then(
+    () => true,
+    () => false,
+  );
+  return { result: report, delivered };
 }
 
 async function attempt(

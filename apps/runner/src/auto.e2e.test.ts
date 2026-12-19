@@ -122,7 +122,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     '%s: asks the click gate, submits in fixture mode, reports counts only',
     async (variant) => {
       const fake = fakeApi(await bundleFor(variant), { allowed: true, policyVersion: 'lane-v1' });
-      const out = await runAttempt({
+      const { result: out } = await runAttempt({
         api: fake.api,
         adapters,
         open: opener(browser, { deployment, logger: quiet }),
@@ -147,7 +147,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   it('a refused click gate means nothing is submitted', async () => {
     const before = server.store.list().length;
     const fake = fakeApi(await bundleFor('standard'), { allowed: false, reason: 'kill_switch' });
-    const out = await runAttempt({
+    const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
       open: opener(browser, { deployment, logger: quiet }),
@@ -168,7 +168,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
       policyVersion: 'lane-v1',
     });
     const c = counting(opener(browser, { deployment, logger: quiet }));
-    const out = await runAttempt({
+    const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
       open: c.open,
@@ -185,7 +185,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
       allowed: true,
       policyVersion: 'lane-v1',
     });
-    const out = await runAttempt({
+    const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
       open: opener(browser, { deployment, logger: quiet }),
@@ -199,7 +199,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   it('a bundle whose host disagrees with its URL is not trusted', async () => {
     const bundle = { ...(await bundleFor('standard')), targetHost: 'evil.example' };
     const fake = fakeApi(bundle, { allowed: true, policyVersion: 'lane-v1' });
-    const out = await runAttempt({
+    const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
       open: opener(browser, { deployment }),
@@ -211,7 +211,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
 
   it('a runner crash is reported as failed, once', async () => {
     const fake = fakeApi(await bundleFor('standard'), { allowed: true, policyVersion: 'lane-v1' });
-    const out = await runAttempt({
+    const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
       open: () => Promise.reject(new Error('browser died')),
@@ -231,5 +231,20 @@ describe('prod request pin', () => {
     expect(prodRequestAllowed('https://evil.example/', host)).toBe(false);
     expect(prodRequestAllowed('https://greenhouse.io.evil.example/', host)).toBe(false);
     expect(prodRequestAllowed('not a url', host)).toBe(false);
+  });
+});
+
+describe('report delivery', () => {
+  it('says so when the final report did not land', async () => {
+    const fake = fakeApi(await bundleFor('standard'), { allowed: true, policyVersion: 'lane-v1' });
+    const api = { ...fake.api, result: () => Promise.reject(new Error('down')) };
+    const { delivered } = await runAttempt({
+      api,
+      adapters,
+      open: opener(browser, { deployment, logger: quiet }),
+      deployment,
+      logger: quiet,
+    });
+    expect(delivered).toBe(false);
   });
 });
