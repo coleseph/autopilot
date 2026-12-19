@@ -1,0 +1,27 @@
+rules:
+  - id: autopilot.ats-submit-fetch
+    message: >-
+      Only packages/ats-adapters may request ATS submit endpoints (doc 05 section 5, T-008 real-employer guard).
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - packages/ats-adapters/**
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              fetch($URL, ...)
+          - pattern: |-
+              got($URL, ...)
+          - pattern: |-
+              got.$M($URL, ...)
+          - pattern: |-
+              undici.request($URL, ...)
+          - pattern: |-
+              axios.$M($URL, ...)
+          - pattern: |-
+              $PAGE.goto($URL, ...)
+          - pattern: |-
+              $PAGE.click($URL, ...)
+      - pattern-either:
+          - pattern-regex: (boards\.greenhouse\.io|job-boards\.greenhouse\.io|boards-api\.greenhouse\.io|jobs\.lever\.co|api\.lever\.co|jobs\.ashbyhq\.com|api\.ashbyhq\.com)[^'"`]*(apply|submit|application)

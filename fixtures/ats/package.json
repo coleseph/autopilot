@@ -15,7 +15,7 @@
     "test:e2e": "vitest run test/e2e"
   },
   "dependencies": {
-    "zod": "^3.24.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

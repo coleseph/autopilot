@@ -84,7 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
             applicationId: null,
             ats: 'greenhouse',
             rawText: 'What made you apply?',
-            normalizedText: i === 0 ? 'what made you apply' : `filler ${i}`,
+            normalizedText: i === 0 ? 'what made you apply' : `filler ${i} ${u.slice(0, 8)}`,
             intentId: whyId,
             confidence: null,
             method: 'user',
@@ -118,6 +118,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
     const q = {
       establishedBefore: new Date(Date.now() - 14 * 86_400_000),
       minObservations: 10,
+      minAccounts: 2,
       limit: 10,
     };
     const rows = await withSystemTx(db, sys, (tx) => listExemplarCandidates(tx, q));
@@ -127,12 +128,40 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
       normalizedText: 'what made you apply',
       establishedAccounts: 6,
     });
-    const other = await withSystemTx(
+    // One-off texts (a single account) are never surfaced, even with a floor of 1 requested.
+    const all = await withSystemTx(db, sys, (tx) =>
+      listExemplarCandidates(tx, { ...q, minAccounts: 1, limit: 100 }),
+    );
+    expect(all.every((r) => r.establishedAccounts >= 2)).toBe(true);
+    expect(all.some((r) => r.normalizedText.startsWith('filler'))).toBe(false);
+    // Outside the scope the function refuses.
+    const refused = await withSystemTx(
       db,
       { scope: 'outbox_drain', reason: 'policy', traceId: 't' },
       (tx) => listExemplarCandidates(tx, q),
+    ).catch((e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? String(e));
+    expect(refused).toMatch(/intent_catalog scope/);
+  });
+
+  it("the intent_catalog scope cannot read other users' observation rows (user_id, application_id)", async () => {
+    const rows = await withSystemTx(db, sys, (tx) =>
+      tx.execute('SELECT user_id, application_id FROM question_observations'),
     );
-    expect(other).toEqual([]);
+    expect(rows.rows).toEqual([]);
+  });
+
+  it('only the worker role may call the candidates function', async () => {
+    const c = await tdb.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL ROLE autopilot_app');
+      await expect(
+        c.query('SELECT * FROM app_intent_exemplar_candidates(now(), 1, 2, 10)'),
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
   });
 
   it('appending an exemplar writes the next version with the lexicon copied', async () => {

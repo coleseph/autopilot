@@ -77,6 +77,7 @@ export async function runConsensusPromotion(
       const candidates = await listExemplarCandidates(tx, {
         establishedBefore,
         minObservations: ESTABLISHED_MIN_OBSERVATIONS,
+        minAccounts: 2,
         limit: 200,
       });
       const out: ReviewOutcome[] = [];

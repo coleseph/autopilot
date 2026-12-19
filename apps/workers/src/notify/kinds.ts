@@ -1,0 +1,109 @@
+/**
+ * Notification kinds, channels and content (T-509).
+ *
+ * Content is built only from ids and enums (the outbox payloads carry nothing
+ * else), so an email or push body can never contain an S2/S3 value: there is
+ * no free text to leak. Bodies point at the app (`/applications/<id>`) instead of
+ * naming the company, role or any answer. T-005 S1.
+ */
+import type { ApplicationState, TransitionReason } from '@autopilot/contracts';
+
+export const CHANNELS = ['email', 'push'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+export const KINDS = ['needs_you', 'interview', 'status_change', 'digest'] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
+export const URGENT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['interview']);
+
+export const INTERVIEW_STATES: ReadonlySet<ApplicationState> = new Set<ApplicationState>([
+  'interview_requested',
+  'interviewing',
+]);
+
+/** States whose entry is worth a status notification (everything else is noise; see the digest). */
+export const NOTIFY_STATES: ReadonlySet<ApplicationState> = new Set<ApplicationState>([
+  'submitted',
+  'failed_final',
+  'acknowledged',
+  'assessment',
+  'rejected',
+  'offer',
+  'ghosted',
+]);
+
+const STATE_PHRASE: Partial<Record<ApplicationState, string>> = {
+  submitted: 'was submitted',
+  failed_final: 'could not be submitted',
+  acknowledged: 'was acknowledged by the employer',
+  assessment: 'has an assessment waiting',
+  interview_requested: 'has an interview request',
+  interviewing: 'moved to interviewing',
+  rejected: 'was closed by the employer',
+  offer: 'has an offer',
+  ghosted: 'has had no response for a while',
+};
+
+const REASON_PHRASE: Record<TransitionReason, string> = {
+  user_action: 'is waiting on you',
+  lane_policy: 'needs your review before it goes out',
+  captcha_or_login_wall: 'needs you to finish a verification or sign-in step on the employer site',
+  unmapped_required_field: 'has a form field Autopilot could not fill',
+  missing_answer: 'needs an answer from you',
+  knockout_question: 'has a screening question that needs your decision',
+  ats_error: 'hit an error on the employer site',
+  network_error: 'could not reach the employer site',
+  retries_exhausted: 'ran out of retries',
+  email_signal: 'has a new email that needs your attention',
+  no_response_timeout: 'is waiting on you',
+  job_closed: 'is for a job that was closed',
+};
+
+export interface NotificationContent {
+  readonly kind: Kind;
+  readonly title: string;
+  readonly body: string;
+  /** App-relative link, never an employer URL. */
+  readonly link: string;
+}
+
+export function needsYouContent(
+  applicationId: string,
+  reason: TransitionReason,
+): NotificationContent {
+  const phrase = REASON_PHRASE[reason];
+  return {
+    kind: 'needs_you',
+    title: 'An application needs you',
+    body: `An application ${phrase}. Open Autopilot to continue.`,
+    link: `/applications/${applicationId}`,
+  };
+}
+
+export function statusContent(
+  applicationId: string,
+  toState: ApplicationState,
+): NotificationContent {
+  const interview = INTERVIEW_STATES.has(toState);
+  const phrase = STATE_PHRASE[toState] ?? 'changed status';
+  return {
+    kind: interview ? 'interview' : 'status_change',
+    title: interview ? 'Interview update' : 'Application update',
+    body: `An application ${phrase}. Open Autopilot for details.`,
+    link: `/applications/${applicationId}`,
+  };
+}
+
+export function digestContent(counts: Readonly<Record<string, number>>): NotificationContent {
+  const lines = Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([state, n]) => `${state.replaceAll('_', ' ')}: ${String(n)}`);
+  return {
+    kind: 'digest',
+    title: 'Your daily Autopilot digest',
+    body: lines.length === 0 ? 'Nothing changed since your last digest.' : lines.join('\n'),
+    link: '/today',
+  };
+}

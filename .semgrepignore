@@ -1,0 +1,5 @@
+# Rule tests and seeded fixtures are scanned only by tools/ci/selftest-semgrep.sh.
+.semgrep/*.ts
+tools/ci/fixtures/
+node_modules/
+dist/

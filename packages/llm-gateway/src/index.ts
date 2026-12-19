@@ -31,5 +31,11 @@ export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } fr
 export { ROUTING_TABLE, type RouteName } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
+export {
+  GradeRubricOutput,
+  RubricCriterionId,
+  gradeRubric,
+  judgementMatchesRubric,
+} from './routes/grade-rubric.js';
 export type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 export { UNTRUSTED_NOTICE, createDelimiter } from './untrusted.js';

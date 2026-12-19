@@ -12,7 +12,7 @@ import type { Logger } from './logger.js';
 import { currentTraceId } from './tracing.js';
 
 const AuditEventSchema = z.object({
-  userId: z.string().uuid().nullable(),
+  userId: z.uuid().nullable(),
   actor: z.string().regex(ACTOR_PATTERN),
   action: z.enum(AUDIT_ACTIONS),
   target: z.object({ type: z.enum(AUDIT_TARGET_TYPES), id: z.string().min(1).max(128) }).optional(),

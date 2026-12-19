@@ -1,0 +1,7 @@
+name: autopilot-codeql
+queries:
+  - uses: security-extended
+paths-ignore:
+  - '**/dist'
+  - tools/ci/fixtures
+  - .semgrep/tests

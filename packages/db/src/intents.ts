@@ -4,7 +4,7 @@
  * caller opens the transaction: catalog writes and the review queue run in the intent_catalog
  * system scope; observations are written in the user's own transaction.
  */
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { intentLexicon, questionIntents, questionObservations } from './schema/index.js';
 import type { Tx } from './tx.js';
 
@@ -104,45 +104,33 @@ export interface CandidateQuery {
   readonly establishedBefore: Date;
   /** ...and it has at least this many observations (a throwaway account cannot vote). */
   readonly minObservations: number;
+  /** Texts fewer accounts assigned are not returned (the database floor is 2). */
+  readonly minAccounts: number;
   readonly limit: number;
 }
 
 /**
- * The review queue: texts users assigned to an intent themselves (method 'user'), grouped by
- * intent and normalized text, with the count of distinct established accounts behind each.
- * Needs the intent_catalog scope (policy question_observations_intent_review).
+ * The review queue: texts users assigned to an intent themselves (method 'user'), with the
+ * number of distinct established accounts behind each. Reads through the security-definer
+ * function app_intent_exemplar_candidates (migration 0007), which returns aggregates only and
+ * works only in the intent_catalog scope; workers cannot read other users' observation rows.
  */
 export async function listExemplarCandidates(
   tx: Tx,
   q: CandidateQuery,
 ): Promise<ExemplarCandidateRow[]> {
-  const o = questionObservations;
-  const established = tx.$with('established').as(
-    tx
-      .select({ userId: o.userId })
-      .from(o)
-      .groupBy(o.userId)
-      .having(
-        and(
-          sql`min(${o.createdAt}) < ${q.establishedBefore.toISOString()}::timestamptz`,
-          sql`count(*) >= ${q.minObservations}`,
-        ),
-      ),
+  const result = await tx.execute<{
+    intent_id: string;
+    normalized_text: string;
+    established_accounts: number;
+  }>(
+    sql`SELECT intent_id, normalized_text, established_accounts FROM app_intent_exemplar_candidates(${q.establishedBefore.toISOString()}::timestamptz, ${q.minObservations}, ${q.minAccounts}, ${q.limit})`,
   );
-  const rows = await tx
-    .with(established)
-    .select({
-      intentId: sql<string>`${o.intentId}`,
-      normalizedText: sql<string>`${o.normalizedText}`,
-      establishedAccounts: sql<number>`count(distinct ${o.userId})::int`,
-    })
-    .from(o)
-    .innerJoin(established, eq(established.userId, o.userId))
-    .where(and(eq(o.method, 'user'), isNotNull(o.intentId), isNotNull(o.normalizedText)))
-    .groupBy(o.intentId, o.normalizedText)
-    .orderBy(desc(sql`count(distinct ${o.userId})`))
-    .limit(q.limit);
-  return rows;
+  return result.rows.map((r) => ({
+    intentId: r.intent_id,
+    normalizedText: r.normalized_text,
+    establishedAccounts: r.established_accounts,
+  }));
 }
 
 /**

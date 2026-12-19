@@ -22,11 +22,11 @@ describe('routing table (ADR-0008)', () => {
     }
   });
 
-  it('runs Opus only for the weekly strategy narrative', () => {
+  it('runs Opus only for the weekly strategy narrative and the offline eval judge', () => {
     const opus = (Object.keys(ROUTING_TABLE) as RouteName[]).filter(
       (n) => ROUTING_TABLE[n].model === 'claude-opus-5-5',
     );
-    expect(opus).toEqual(['weeklyStrategyNarrative']);
+    expect(opus).toEqual(['weeklyStrategyNarrative', 'gradeRubric']);
   });
 
   it('prices calls in whole micro-dollars, rounding up', () => {

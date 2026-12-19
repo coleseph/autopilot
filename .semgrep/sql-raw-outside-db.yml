@@ -1,0 +1,17 @@
+rules:
+  - id: autopilot.sql-raw-outside-db
+    message: Raw SQL is only allowed in packages/db (TM-DB-05, TM-DB-04).
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - packages/db/**
+        - tools/ci/**
+        - '**/*.int.test.ts'
+    pattern-either:
+      - pattern: |-
+          sql.raw(...)
+      - pattern: |-
+          $POOL.query(...)
+      - pattern: |-
+          $CLIENT.unsafe(...)

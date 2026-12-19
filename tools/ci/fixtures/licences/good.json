@@ -1,0 +1,4 @@
+{
+  "MIT": [{ "name": "ok", "versions": ["1.0.0"] }],
+  "Apache-2.0": [{ "name": "ok2", "versions": ["1.0.0"] }]
+}
