@@ -9,7 +9,8 @@ import type { Tx } from './tx.js';
 
 export type PracticeMode = 'voice' | 'text';
 export type PracticeStatus = 'awaiting_answer' | 'transcribing' | 'scoring' | 'done' | 'failed';
-export type PracticeFailure = 'stt_failed' | 'too_short' | 'too_long' | 'no_speech' | 'score_unavailable';
+export type PracticeFailure =
+  'stt_failed' | 'too_short' | 'too_long' | 'no_speech' | 'score_unavailable';
 
 export interface NewSession {
   readonly questionKey: string;
@@ -24,12 +25,17 @@ export async function createPracticeSession(
   userId: string,
   s: NewSession,
 ): Promise<string> {
+  // Foreign keys ignore RLS, so the pack must be proven to be this user's own in the SQL.
+  const packId = s.prepPackId ?? null;
   const res = await tx.execute<{ id: string }>(sql`
     INSERT INTO practice_sessions (user_id, prep_pack_id, question_key, question_text, mode)
-    VALUES (${userId}, ${s.prepPackId ?? null}, ${s.questionKey}, ${s.questionText}, ${s.mode})
+    SELECT ${userId}::uuid, ${packId}::uuid, ${s.questionKey}, ${s.questionText}, ${s.mode}
+     WHERE ${packId}::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM prep_packs p
+                    WHERE p.id = ${packId}::uuid AND p.user_id = app_current_user_id())
     RETURNING id`);
   const id = res.rows[0]?.id;
-  if (id === undefined) throw new Error('practice session was not created');
+  if (id === undefined) throw new Error('practice session was not created (prep pack not owned)');
   return id;
 }
 
@@ -125,11 +131,16 @@ export async function acceptPracticeAnswer(
       sql`UPDATE practice_sessions SET transcript = ${answer.text}, status = 'scoring' WHERE id = ${id}`,
     );
   } else {
-    await tx.execute(sql`
+    // The file must be this user's own audio file; a foreign key alone would accept anyone's.
+    const upd = await tx.execute(sql`
       UPDATE practice_sessions
          SET audio_file_id = ${answer.fileId}, duration_ms = ${answer.durationMs},
              status = 'transcribing'
-       WHERE id = ${id}`);
+       WHERE id = ${id}
+         AND EXISTS (SELECT 1 FROM files f
+                      WHERE f.id = ${answer.fileId} AND f.user_id = app_current_user_id()
+                        AND f.purpose = 'audio')`);
+    if ((upd.rowCount ?? 0) === 0) return 'not_found';
   }
   return 'accepted';
 }
@@ -146,7 +157,8 @@ export async function findCachedJudgement(
 ): Promise<unknown> {
   const res = await tx.execute<{ judgement: unknown }>(sql`
     SELECT judgement FROM practice_sessions
-     WHERE score_key = ${scoreKey} AND rubric_version = ${rubricVersion}
+     WHERE user_id = app_current_user_id()
+       AND score_key = ${scoreKey} AND rubric_version = ${rubricVersion}
        AND judgement IS NOT NULL AND id <> ${exceptSessionId}
      ORDER BY created_at DESC LIMIT 1`);
   return res.rows[0]?.judgement ?? null;
@@ -226,6 +238,11 @@ export async function upsertSchedule(
     sessionId: string;
   },
 ): Promise<void> {
+  // last_session_id is a foreign key (ignores RLS): it must be one of this user's own sessions.
+  const own = await tx.execute(
+    sql`SELECT 1 FROM practice_sessions WHERE id = ${s.sessionId} AND user_id = app_current_user_id()`,
+  );
+  if (own.rows.length === 0) throw new Error('practice schedule session is not owned');
   await tx.execute(sql`
     INSERT INTO practice_schedule (user_id, question_key, box, due_at, last_score, last_session_id)
     VALUES (${userId}, ${s.questionKey}, ${s.box}, ${s.dueAt.toISOString()}, ${s.lastScore},

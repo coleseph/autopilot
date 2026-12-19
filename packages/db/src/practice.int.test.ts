@@ -84,6 +84,64 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 practice storage', () => {
     ).toBe('not_found');
   });
 
+  const file = async (user: string, purpose: string) =>
+    (
+      await tdb.pool.query<{ id: string }>(
+        `INSERT INTO files (user_id, purpose, object_key, sha256, scan_status)
+         VALUES ($1, $2, $3, 'x', 'clean') RETURNING id`,
+        [user, purpose, `k/${randomUUID()}`],
+      )
+    ).rows[0]?.id ?? '';
+
+  it('a voice answer accepts only the user’s own audio file', async () => {
+    const id = await start(b, 'voice');
+    const voice = (fileId: string) =>
+      withUserTx(db(), b, (tx) =>
+        acceptPracticeAnswer(tx, id, { kind: 'voice', fileId, durationMs: 5000 }),
+      );
+    expect(await voice(await file(a, 'audio'))).toBe('not_found');
+    expect(await voice(await file(b, 'resume'))).toBe('not_found');
+    expect((await withUserTx(db(), b, (tx) => getPracticeSession(tx, id)))?.status).toBe(
+      'awaiting_answer',
+    );
+    expect(await voice(await file(b, 'audio'))).toBe('accepted');
+  });
+
+  it('a session can only link the user’s own prep pack', async () => {
+    const pack = (
+      await tdb.pool.query<{ id: string }>(
+        `INSERT INTO prep_packs (user_id) VALUES ($1) RETURNING id`,
+        [a],
+      )
+    ).rows[0]?.id;
+    const make = (user: string) =>
+      withUserTx(db(), user, (tx) =>
+        createPracticeSession(tx, user, {
+          questionKey: Q,
+          questionText: 'Q?',
+          mode: 'text',
+          prepPackId: pack ?? null,
+        }),
+      );
+    await expect(make(b)).rejects.toThrow(/not owned/);
+    await expect(make(a)).resolves.toBeTruthy();
+  });
+
+  it('the schedule can only point at the user’s own session', async () => {
+    const theirs = await start(a);
+    await expect(
+      withUserTx(db(), b, (tx) =>
+        upsertSchedule(tx, b, {
+          questionKey: Q,
+          box: 1,
+          dueAt: new Date(),
+          lastScore: 1,
+          sessionId: theirs,
+        }),
+      ),
+    ).rejects.toThrow(/not owned/);
+  });
+
   it('the score cache returns this user’s own judgement and never another user’s', async () => {
     const id = await start(a);
     const judgement = { relevance: 'on_topic' };
@@ -186,7 +244,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 practice storage', () => {
   });
 
   it('system_checks: the app reads, the worker writes, the app cannot write', async () => {
-    const write = (role: string) =>
+    const write = (role: 'autopilot_app' | 'autopilot_worker' | 'autopilot_analytics') =>
       asRole(tdb.pool, role, a, async (c) => {
         try {
           await c.query(

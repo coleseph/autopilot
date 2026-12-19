@@ -41,7 +41,8 @@
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.",
     "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.",
     "G12: CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.",
-    "G12: CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names."
+    "G12: CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.",
+    "G12: CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on."
   ],
   "gates": {
     "G1": {
@@ -63,7 +64,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 9,
+      "blocking": 10,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
