@@ -151,6 +151,17 @@ table("answers", "Answers", "user", "T-206", KEEP, U(
     ("source", "S1", "", "user | pack | composed; risky intents must be user"),
     ("fact_ids", "S1"), ("confirmed_at", "S1")),
     note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("application_answers", "Answers", "user", "T-404", KEEP, U(
+    ("application_id", "S1"), ("field_signature", "S0", "", "hash of the form field; unique per application"),
+    ("intent_key", "S0", "", "null for unknown questions"),
+    ("decision", "S1", "", "stored | derive | compose_text | skip_optional | needs_you"),
+    ("status", "S1", "", "pending | ready | needs_you | superseded"),
+    ("answer_ref", "S1", "", "reference for stored answers (answers:<id>, override:<id>, account:<field>, pack:<id>); never an S3 value"),
+    ("value", "S2", "F", "derived or composed text only"),
+    ("fact_ids", "S1", "", "facts a composed or derived answer came from; required when a composed answer is ready"),
+    ("validator_report", "S1", "F", "provenance report: issue codes and paths only, never text"),
+    ("prompt_version", "S1")),
+    note="S3 values are never stored here; at submit time T-411 copies the resolved values into the encrypted snapshot.")
 table("question_observations", "Answers", "user", "T-205", "18 months, then aggregated", U(
     ("application_id", "S1"), ("ats", "S0"), ("raw_text", "S1", "UF", "employer-authored label, linked to the user"),
     ("normalized_text", "S1", "UF"), ("intent_id", "S0"), ("confidence", "S1"),
