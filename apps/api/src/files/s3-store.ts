@@ -17,6 +17,12 @@ export interface S3StoreOptions {
   buckets: Record<Bucket, string>;
 }
 
+/** `a=b&c=d` for x-amz-tagging; keys and values are URL-encoded. */
+const tagging = (tags: Readonly<Record<string, string>>): string =>
+  Object.entries(tags)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+
 const guardTtl = (s: number): number => {
   if (s < 1 || s > MAX_SIGNED_URL_SECONDS) throw new Error('signed URL lifetime out of range');
   return s;
@@ -25,19 +31,32 @@ const guardTtl = (s: number): number => {
 /** S3 adapter. Uploads go to the quarantine bucket; downloads are attachments from the files hostname (TM-FIL-03). */
 export function createS3Store({ client, downloadClient, buckets }: S3StoreOptions): ObjectStore {
   return {
-    async presignPut(bucket, key, { contentType, sizeBytes, ttlSeconds }) {
+    async presignPut(bucket, key, { contentType, sizeBytes, ttlSeconds, tags }) {
+      const tagHeader = tags && Object.keys(tags).length > 0 ? tagging(tags) : null;
       const cmd = new PutObjectCommand({
         Bucket: buckets[bucket],
         Key: key,
         ContentType: contentType,
         ContentLength: sizeBytes, // signed: the PUT must carry exactly the declared length
         ServerSideEncryption: 'aws:kms',
+        ...(tagHeader === null ? {} : { Tagging: tagHeader }),
       });
+      const signable = new Set(['content-type', 'content-length']);
+      if (tagHeader !== null) signable.add('x-amz-tagging');
       const url = await getSignedUrl(client, cmd, {
         expiresIn: guardTtl(ttlSeconds),
-        signableHeaders: new Set(['content-type', 'content-length']),
+        signableHeaders: signable,
+        // Keep the tag a signed header (not a query parameter) so the client cannot drop it.
+        ...(tagHeader === null ? {} : { unhoistableHeaders: new Set(['x-amz-tagging']) }),
       });
-      return { url, headers: { 'content-type': contentType, 'content-length': String(sizeBytes) } };
+      return {
+        url,
+        headers: {
+          'content-type': contentType,
+          'content-length': String(sizeBytes),
+          ...(tagHeader === null ? {} : { 'x-amz-tagging': tagHeader }),
+        },
+      };
     },
     presignGet(bucket, key, { filename, ttlSeconds }) {
       const cmd = new GetObjectCommand({
@@ -57,13 +76,15 @@ export function createS3Store({ client, downloadClient, buckets }: S3StoreOption
         throw err;
       }
     },
-    async put(bucket, key, bytes) {
+    async put(bucket, key, bytes, opts) {
+      const tags = opts?.tags;
       await client.send(
         new PutObjectCommand({
           Bucket: buckets[bucket],
           Key: key,
           Body: bytes,
           ServerSideEncryption: 'aws:kms',
+          ...(tags && Object.keys(tags).length > 0 ? { Tagging: tagging(tags) } : {}),
         }),
       );
     },
