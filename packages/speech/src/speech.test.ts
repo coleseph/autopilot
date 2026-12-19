@@ -109,6 +109,7 @@ describe('Transcribe adapter', () => {
       transcribe: s.transcribe as never,
       s3: s.s3 as never,
       outputBucket: 'clean-bucket',
+      kmsKeyId: 'alias/clean',
     });
     const jobId = newJobId();
     await adapter.start({ jobId, object, format: 'webm' });
@@ -118,6 +119,7 @@ describe('Transcribe adapter', () => {
     expect(start['TranscriptionJobName']).toBe(jobId);
     expect(start['OutputKey']).toBe(outputKeyFor(jobUuid(jobId) ?? ''));
     expect(start['LanguageCode']).toBe('en-US');
+    expect(start['OutputEncryptionKMSKeyId']).toBe('alias/clean');
     expect(start['Settings']).toEqual({ ShowSpeakerLabels: false });
   });
 
@@ -126,6 +128,7 @@ describe('Transcribe adapter', () => {
       transcribe: stubs().transcribe as never,
       s3: stubs().s3 as never,
       outputBucket: 'b',
+      kmsKeyId: 'alias/clean',
     });
     await expect(adapter.start({ jobId: 'user-123', object, format: 'webm' })).rejects.toThrow();
     expect(await adapter.poll('user-123')).toEqual({ failed: 'unknown_job' });

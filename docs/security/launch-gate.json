@@ -40,7 +40,7 @@
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.",
     "G12: CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.",
     "G12: CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.",
-    "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled: a PgauditSource over the RDS log group, a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark."
+    "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, bastion/SSM and the SCP."
   ],
   "gates": {
     "G1": {
