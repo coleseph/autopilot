@@ -2471,6 +2471,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             },
             {
               "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:autopilot-dev-*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudwatch.amazonaws.com",
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudWatchAlarmsToPublish",
+            },
+            {
+              "Action": [
                 "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
@@ -3691,6 +3711,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             },
             {
               "Action": "sns:Publish",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:autopilot-dev-*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "cloudwatch.amazonaws.com",
@@ -8363,6 +8391,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             },
             {
               "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:cloudwatch:us-east-1:222222222222:alarm:autopilot-prod-*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudwatch.amazonaws.com",
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudWatchAlarmsToPublish",
+            },
+            {
+              "Action": [
                 "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
@@ -9939,6 +9987,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             },
             {
               "Action": "sns:Publish",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:cloudwatch:us-east-1:222222222222:alarm:autopilot-prod-*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "cloudwatch.amazonaws.com",
