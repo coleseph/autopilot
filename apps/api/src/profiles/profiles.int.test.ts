@@ -18,6 +18,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import type { Principal } from '../deps';
+import { createTestAuth } from '../../test/auth-helpers';
 import { testConfig } from '../../test/helpers';
 import { createProfilesService } from './service';
 import { createVoiceService } from '../voice/service';
@@ -107,6 +108,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
           ping: () => Promise.resolve(),
         },
         profiles: createProfilesService(),
+        auth: createTestAuth().services,
         filesRepo,
         files: createFilesService({
           repo: filesRepo,
@@ -120,11 +122,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
             const user = h['x-test-user'];
             if (typeof user !== 'string') return Promise.resolve(null);
             const age = Number(h['x-test-auth-age'] ?? 0);
+            const authTime = Math.floor(Date.now() / 1000) - age;
             return Promise.resolve({
               userId: user,
               audience: 'web',
               csrfToken: CSRF,
-              authTime: Math.floor(Date.now() / 1000) - age,
+              authTime,
+              sid: 'sid-1',
+              idpUserId: `idp-${user}`,
+              stepUp: { at: authTime, method: 'passkey' },
             });
           },
         },

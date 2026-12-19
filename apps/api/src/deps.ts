@@ -1,4 +1,6 @@
 import type { Audience } from '@autopilot/contracts';
+import type { AuthServices } from './auth/services';
+import type { SetCookie } from './auth/cookies';
 import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
@@ -8,15 +10,32 @@ import type { VoiceService } from './voice/types';
 export interface Principal {
   userId: string;
   audience: Audience;
-  /** Double-submit CSRF token for web sessions (T-103). */
+  /** Double-submit CSRF token for web sessions, already verified against the session (T-103). */
   csrfToken?: string;
-  /** Seconds since epoch of the last strong authentication, for step-up (T-103). */
+  /** Seconds since epoch of the last active sign-in, for step-up (T-103). */
   authTime?: number;
+  /** Provider session id (web). */
+  sid?: string;
+  /** Provider user id. Read only by apps/api/src/auth; never log or return it. */
+  idpUserId?: string;
+  /** A fresh, session-bound step-up grant, if one was presented (T-103 section 6). */
+  stepUp?: { method: 'passkey' | 'totp'; at: number };
+  /** An identity link awaits confirmation: only /v1/auth/* routes are reachable. */
+  linkPending?: boolean;
+  /** Extension pairing and token ids (T-103). */
+  pairingId?: string;
+  tokenId?: string;
 }
 
-/** T-103 supplies the real resolver (WorkOS session cookie or extension token). T-108 ships a test resolver. */
+/**
+ * Resolves the caller from request headers (cookies or bearer). Cookie changes the
+ * resolution wants applied (rotation, clearing) are pushed onto `cookies`.
+ */
 export interface PrincipalResolver {
-  resolve(headers: Record<string, string | string[] | undefined>): Promise<Principal | null>;
+  resolve(
+    headers: Record<string, string | string[] | undefined>,
+    cookies?: SetCookie[],
+  ): Promise<Principal | null>;
 }
 
 /** Transaction handle; T-102 replaces this with the RLS-scoped `withUserTx` handle. */
@@ -41,6 +60,7 @@ export interface AppDeps {
   filesRepo: FilesRepo;
   config: Config;
   principals: PrincipalResolver;
+  auth: AuthServices;
   db: Database;
   logger: Logger;
   profiles: ProfilesService;

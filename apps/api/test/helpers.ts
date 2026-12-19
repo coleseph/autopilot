@@ -9,6 +9,7 @@ import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import type { VoiceService } from '../src/voice/types';
 import { defineRoute } from '../src/routing/defineRoute';
+import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
 
 export const USER_A = '018f0000-0000-7000-8000-00000000000a';
@@ -99,6 +100,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
       scanner: createEicarScanner(),
     }),
     config: testConfig(),
+    auth: createTestAuth().services,
     db: okDb,
     profiles: fakeProfiles,
     voice: fakeVoice,
@@ -113,6 +115,9 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
           audience,
           csrfToken: 'csrf-1',
           authTime: Math.floor(Date.now() / 1000),
+          sid: 'sid-1',
+          idpUserId: `idp-${user}`,
+          stepUp: { method: 'passkey' as const, at: Math.floor(Date.now() / 1000) },
         });
       },
     },

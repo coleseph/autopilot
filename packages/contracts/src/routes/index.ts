@@ -1,3 +1,21 @@
+import {
+  authCallback,
+  authDevicesList,
+  authDevicesRevoke,
+  authExtensionPair,
+  authExtensionRefresh,
+  authExtensionToken,
+  authLinkConfirm,
+  authLinkDecline,
+  authMe,
+  authSessionsList,
+  authSessionsRevoke,
+  authSessionsRevokeOthers,
+  authSignIn,
+  authSignOut,
+  authStepUpChallenge,
+  authStepUpVerify,
+} from './auth';
 import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
 import { openapiDoc } from './openapi';
@@ -39,6 +57,22 @@ export const routes = {
   'profiles.putOverride': profilesOverridesPut,
   'profiles.deleteOverride': profilesOverridesDelete,
   'profiles.resolved': profilesResolved,
+  'auth.sign_in': authSignIn,
+  'auth.callback': authCallback,
+  'auth.me': authMe,
+  'auth.sign_out': authSignOut,
+  'auth.sessions_list': authSessionsList,
+  'auth.sessions_revoke': authSessionsRevoke,
+  'auth.sessions_revoke_others': authSessionsRevokeOthers,
+  'auth.step_up_challenge': authStepUpChallenge,
+  'auth.step_up_verify': authStepUpVerify,
+  'auth.link_confirm': authLinkConfirm,
+  'auth.link_decline': authLinkDecline,
+  'auth.extension_pair': authExtensionPair,
+  'auth.extension_token': authExtensionToken,
+  'auth.extension_refresh': authExtensionRefresh,
+  'auth.devices_list': authDevicesList,
+  'auth.devices_revoke': authDevicesRevoke,
 } as const;
 
 export type RouteId = keyof typeof routes;

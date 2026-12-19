@@ -1,0 +1,135 @@
+/**
+ * Scripted AuthProvider for tests and local development (T-103 section 10).
+ * No test calls WorkOS: this implements the same interface with in-memory state.
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { AuthMethod } from '@autopilot/contracts';
+import type {
+  AuthProvider,
+  LoadedSession,
+  ProviderSession,
+  ProviderUser,
+  SignInResult,
+} from './types.js';
+
+export interface FakeSignIn {
+  readonly user: ProviderUser;
+  readonly authMethod: AuthMethod;
+  readonly linkedIdentity?: SignInResult['linkedIdentity'];
+}
+
+export class FakeProvider implements AuthProvider {
+  /** code -> scripted sign-in. */
+  readonly codes = new Map<string, FakeSignIn>();
+  readonly sessions = new Map<string, ProviderSession>();
+  /** sealed cookie value -> session id. */
+  private readonly sealed = new Map<string, string>();
+  readonly factors = new Map<string, { id: string }[]>();
+  /** challenge id -> valid code. */
+  readonly challenges = new Map<string, string>();
+  readonly revoked: string[] = [];
+  lastAuthorization: { state: string; maxAgeZero: boolean } | undefined;
+  /** Total challenge verification calls, for attempt-limit tests. */
+  verifyCalls = 0;
+  validTotpCode = '123456';
+  down = false;
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  script(code: string, signIn: FakeSignIn): void {
+    this.codes.set(code, signIn);
+  }
+
+  authorizationUrl(input: { state: string; redirectUri: string; maxAgeZero: boolean }): string {
+    this.lastAuthorization = { state: input.state, maxAgeZero: input.maxAgeZero };
+    const u = new URL('https://auth.example.test/authorize');
+    u.searchParams.set('state', input.state);
+    u.searchParams.set('redirect_uri', input.redirectUri);
+    if (input.maxAgeZero) u.searchParams.set('max_age', '0');
+    return u.href;
+  }
+
+  authenticateWithCode(
+    code: string,
+    client: { ip: string; userAgent: string },
+  ): Promise<SignInResult> {
+    if (this.down) return Promise.reject(new Error('provider unavailable'));
+    const scripted = this.codes.get(code);
+    if (!scripted) return Promise.reject(new Error('invalid code'));
+    this.codes.delete(code);
+    const nowS = Math.floor(this.now() / 1000);
+    const session: ProviderSession = {
+      sid: `sess_${randomUUID()}`,
+      providerUserId: scripted.user.id,
+      authTime: nowS,
+      authMethod: scripted.authMethod,
+      createdAt: nowS,
+      lastActiveAt: nowS,
+      ip: client.ip,
+      userAgent: client.userAgent,
+    };
+    this.sessions.set(session.sid, session);
+    const sealedSession = `sealed_${randomBytes(12).toString('hex')}`;
+    this.sealed.set(sealedSession, session.sid);
+    return Promise.resolve({
+      user: scripted.user,
+      session,
+      sealedSession,
+      ...(scripted.linkedIdentity ? { linkedIdentity: scripted.linkedIdentity } : {}),
+    });
+  }
+
+  /** Test hook: age a session as if it was created or last authenticated earlier. */
+  patchSession(sid: string, patch: Partial<ProviderSession>): void {
+    const s = this.sessions.get(sid);
+    if (s) this.sessions.set(sid, { ...s, ...patch });
+  }
+
+  private users = new Map<string, ProviderUser>();
+  registerUser(user: ProviderUser): void {
+    this.users.set(user.id, user);
+  }
+
+  loadSession(sealed: string): Promise<LoadedSession | null> {
+    if (this.down) return Promise.reject(new Error('provider unavailable'));
+    const sid = this.sealed.get(sealed);
+    const session = sid ? this.sessions.get(sid) : undefined;
+    if (!session || this.revoked.includes(session.sid)) return Promise.resolve(null);
+    const user =
+      this.users.get(session.providerUserId) ?? this.userFromScripts(session.providerUserId);
+    return Promise.resolve(user ? { user, session } : null);
+  }
+
+  private userFromScripts(id: string): ProviderUser | undefined {
+    for (const s of this.codes.values()) if (s.user.id === id) return s.user;
+    return undefined;
+  }
+
+  listSessions(providerUserId: string): Promise<ProviderSession[]> {
+    return Promise.resolve(
+      [...this.sessions.values()].filter(
+        (s) => s.providerUserId === providerUserId && !this.revoked.includes(s.sid),
+      ),
+    );
+  }
+
+  revokeSession(sid: string): Promise<void> {
+    this.revoked.push(sid);
+    return Promise.resolve();
+  }
+
+  listTotpFactors(providerUserId: string): Promise<{ id: string }[]> {
+    return Promise.resolve(this.factors.get(providerUserId) ?? []);
+  }
+
+  challenge(factorId: string): Promise<{ challengeId: string }> {
+    const challengeId = `chal_${factorId}_${randomBytes(6).toString('hex')}`;
+    this.challenges.set(challengeId, this.validTotpCode);
+    return Promise.resolve({ challengeId });
+  }
+
+  verifyChallenge(challengeId: string, code: string): Promise<boolean> {
+    this.verifyCalls++;
+    return Promise.resolve(this.challenges.get(challengeId) === code);
+  }
+}

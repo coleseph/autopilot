@@ -20,6 +20,27 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.putOverride': { params: OVERRIDE, body: { value: '150000' } },
   'profiles.deleteOverride': { params: OVERRIDE },
   'profiles.resolved': { params: P },
+  'auth.me': {},
+  'auth.sign_out': {},
+  'auth.sessions_list': {},
+  'auth.sessions_revoke': { params: { sessionId: R1 } },
+  'auth.sessions_revoke_others': {},
+  'auth.step_up_challenge': {},
+  'auth.step_up_verify': { body: { challengeId: 'c', code: '123456' }, passStatus: 400 },
+  'auth.link_confirm': {},
+  'auth.link_decline': {},
+  'auth.extension_pair': {
+    body: { codeChallenge: 'A'.repeat(43), deviceLabel: 'Test device' },
+  },
+  'auth.devices_list': {},
+  'auth.devices_revoke': { params: { pairingId: R1 } },
+  // Public routes the matrix also calls; they only need inputs that pass validation.
+  'auth.callback': { query: { code: 'c', state: 's' }, passStatus: 400 },
+  'auth.extension_token': {
+    body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43) },
+    passStatus: 400,
+  },
+  'auth.extension_refresh': { body: { refreshToken: 'ap_rt_' + 'y'.repeat(40) }, passStatus: 401 },
   'files.createUpload': {
     body: {
       purpose: 'resume',

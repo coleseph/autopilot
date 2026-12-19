@@ -1,0 +1,69 @@
+/** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
+import type { DeviceSummary } from '@autopilot/contracts';
+import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
+import type { AuditSink, AuthProvider, Clock, KvStore } from './types.js';
+
+export interface AuthSecrets {
+  /** Signs step-up grant cookies. */
+  readonly grantKey: string;
+  /** Binds CSRF tokens to a session id. */
+  readonly csrfKey: string;
+  /** Signs the context cookie and the sign-in state cookie. */
+  readonly contextKey: string;
+  /** HMAC pepper for refresh-token hashes (flag H). */
+  readonly refreshPepper: string;
+  /** HMAC key for per-account counters, so raw emails and ids never sit in the store. */
+  readonly counterKey: string;
+}
+
+export interface IdentityStore {
+  /** Our user id for a provider user, or null. */
+  findUserId(providerUserId: string): Promise<string | null>;
+  /** Creates the users row (our own UUID) when none exists. */
+  createUser(input: { providerUserId: string; email: string }): Promise<string>;
+  setLinkPending(userId: string, pending: boolean): Promise<void>;
+}
+
+export type RotateOutcome =
+  | {
+      readonly kind: 'ok';
+      readonly userId: string;
+      readonly pairingId: string;
+      readonly familyId: string;
+    }
+  | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
+  | { readonly kind: 'invalid' };
+
+export interface PairingStore {
+  create(input: {
+    userId: string;
+    deviceLabel: string;
+    tokenHash: Uint8Array;
+  }): Promise<{ pairingId: string; familyId: string }>;
+  rotate(input: {
+    userId: string;
+    presentedHash: Uint8Array;
+    nextHash: Uint8Array;
+  }): Promise<RotateOutcome>;
+  list(userId: string): Promise<DeviceSummary[]>;
+  revoke(userId: string, pairingId: string): Promise<boolean>;
+  isActive(userId: string, pairingId: string): Promise<boolean>;
+}
+
+export interface AuthServices {
+  readonly provider: AuthProvider;
+  readonly kv: KvStore;
+  readonly audit: AuditSink;
+  readonly identities: IdentityStore;
+  readonly pairings: PairingStore;
+  readonly secrets: AuthSecrets;
+  readonly signer: TokenSigner;
+  readonly verifierKeys: TokenVerifierKeys;
+  /** `iss` of extension access tokens. */
+  readonly issuer: string;
+  /** Where the provider sends the browser back (our /v1/auth/callback behind the web origin). */
+  readonly redirectUri: string;
+  readonly now: Clock;
+}
+
+export const EXTENSION_AUDIENCE = 'autopilot-extension';
