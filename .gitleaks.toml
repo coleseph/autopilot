@@ -10,8 +10,15 @@ regex = '''sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{32,}'''
 keywords = ["sk-ant-"]
 
 [allowlist]
-description = "Lockfile integrity hashes and seeded gate fixtures only. No blanket regex allowlists."
+description = "Lockfile integrity hashes, seeded gate fixtures and LLM replay fixture keys only. No blanket regex allowlists."
 paths = [
   '''pnpm-lock\.yaml$''',
   '''tools/ci/fixtures/''',
 ]
+# A replay fixture key (T-106) is the first 24 hex chars of a SHA-256 over the request, not a
+# credential. Only the exact fixtureKey line matches; the rest of every fixture is still scanned.
+regexTarget = "line"
+regexes = [
+  '''^\s*"fixtureKey": "[a-f0-9]{24}",$''',
+]
+

@@ -118,6 +118,9 @@ importers:
       '@dbos-inc/dbos-sdk':
         specifier: 5.9.0
         version: 5.9.0
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -222,9 +225,31 @@ importers:
         specifier: ^4.23.16
         version: 4.23.16
 
+  packages/evals:
+    dependencies:
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/inbox: {}
 
-  packages/intents: {}
+  packages/intents:
+    dependencies:
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
 
   packages/llm-gateway:
     dependencies:

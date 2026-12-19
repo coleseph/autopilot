@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "aadafa795129cec902e708b6",
+  "route": "classifyIntent",
+  "promptVersion": "classify-intent@47a0224e703d",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"intent\":\"email\",\"confidence\":0.9}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 380,
+      "outputTokens": 40,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
