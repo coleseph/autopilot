@@ -46,8 +46,10 @@ interface Cursor {
   readonly i: string;
 }
 
+/** The detail lists the latest 100 events and emails (T-727: no unbounded lists). */
+const DETAIL_LIST_CAP = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const STAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?(\+|-)\d\d(:\d\d)?$/;
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/;
 
 export function encodeCursor(updatedAtText: string, id: string): string {
   return Buffer.from(JSON.stringify({ u: updatedAtText, i: id }), 'utf8').toString('base64url');
@@ -95,7 +97,7 @@ function toRow(r: Raw): ApplicationListRow {
 
 const COLUMNS = sql`
   a.id, j.title, c.name AS company, p.name AS profile, a.state, a.lane,
-  a.updated_at::text AS updated_text, a.updated_at, m.score`;
+  to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score`;
 const JOINS = sql`
   FROM applications a
   LEFT JOIN jobs j ON j.id = a.job_id
@@ -191,8 +193,11 @@ export async function getApplicationDetail(
     to_state: string;
     actor: string;
   }>(sql`
-    SELECT created_at, from_state, to_state, actor FROM application_events
-     WHERE application_id = ${applicationId} AND user_id = ${userId}
+    SELECT created_at, from_state, to_state, actor FROM (
+      SELECT created_at, from_state, to_state, actor, id FROM application_events
+       WHERE application_id = ${applicationId} AND user_id = ${userId}
+       ORDER BY created_at DESC, (from_state IS NULL), id DESC
+       LIMIT ${DETAIL_LIST_CAP}) latest
      ORDER BY created_at, (from_state IS NOT NULL), id`);
   const emails = await tx.execute<{
     id: string;
@@ -201,7 +206,8 @@ export async function getApplicationDetail(
   }>(sql`
     SELECT id, category, received_at FROM email_events
      WHERE linked_application_id = ${applicationId} AND user_id = ${userId}
-     ORDER BY received_at DESC NULLS LAST, id`);
+     ORDER BY received_at DESC NULLS LAST, id
+     LIMIT ${DETAIL_LIST_CAP}`);
   return {
     ...toRow(row),
     strengthParts: strengthPartsOf(row.components),

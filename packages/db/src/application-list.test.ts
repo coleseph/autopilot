@@ -28,7 +28,7 @@ describe('application list helpers (T-707)', () => {
 
   it('round-trips a cursor and rejects anything else', () => {
     const id = '0190f000-0000-7000-8000-000000000001';
-    const stamp = '2026-12-01 00:00:00.123456+00';
+    const stamp = '2026-12-01T00:00:00.123456Z';
     expect(decodeCursor(encodeCursor(stamp, id))).toEqual({ u: stamp, i: id });
     for (const bad of [
       '',
