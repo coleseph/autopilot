@@ -22,10 +22,12 @@ import {
 } from '@autopilot/contracts';
 import { FillPlanSchema, type FillPlan } from '@autopilot/ats-core';
 import { z } from 'zod';
+import type { BuildTarget } from '../hosts.js';
 import type { ContentMessage, FileReply, FillSummary } from '../messages.js';
-import { MAX_FILE_BYTES, PageInfoReply } from '../messages.js';
+import { EmbedReport, MAX_FILE_BYTES, PageInfoReply } from '../messages.js';
 import type { AuthedApi } from './api.js';
 import type { StorageArea } from './chrome.js';
+import { checkEmbed, type EmbedReason } from './embed.js';
 import { NotPairedError } from './tokens.js';
 
 /** How long after a seen submit the next page may report the outcome. */
@@ -63,7 +65,13 @@ export interface FillDeps {
   readonly session: StorageArea;
   readonly local: StorageArea;
   /** chrome.tabs.sendMessage: asks the tab's content script, which answers with untrusted data. */
-  readonly sendToTab: (tabId: number, msg: unknown) => Promise<unknown>;
+  readonly sendToTab: (
+    tabId: number,
+    msg: unknown,
+    opts?: { readonly frameId: number; readonly documentId: string },
+  ) => Promise<unknown>;
+  /** The build target: decides whether a loopback embedder is allowed (fixtures, never prod). */
+  readonly target: BuildTarget;
   readonly now: () => number;
   /** Fetch for presigned resume downloads only. */
   readonly fetch: typeof fetch;
@@ -80,7 +88,29 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-const tabKey = (tabId: number) => `tab:${String(tabId)}`;
+/** Per frame: the top frame keeps the plain tab key, an embedded frame adds its frame id. */
+const tabKey = (tabId: number, frameId: number) =>
+  frameId === 0 ? `tab:${String(tabId)}` : `tab:${String(tabId)}:${String(frameId)}`;
+
+/**
+ * What the background decided about one embedded frame's current document (T-726 §2.3). The
+ * verdict is bound to `documentId`: a frame that navigates is a new document and is judged again.
+ */
+const FrameRecord = z.strictObject({
+  documentId: z.string().max(100),
+  ats: z.string().max(20),
+  /** The embedding page's hostname: display and policy only, never an authorization input. */
+  embedderHost: z.string().max(253).optional(),
+  verdict: z.union([z.literal('ok'), z.string().max(40)]),
+  /** Set by an explicit, rechecked "Fill this page"; a plan request after it is refused. */
+  allowFillUntil: z.number().int().optional(),
+});
+type FrameRecord = z.infer<typeof FrameRecord>;
+const frameKey = (tabId: number, frameId: number) => `frame:${String(tabId)}:${String(frameId)}`;
+const framesKey = (tabId: number) => `frames:${String(tabId)}`;
+/** How long after a successful recheck the frame may ask for its plan. */
+export const FILL_ALLOW_MS = 30_000;
+const MAX_FRAMES_PER_TAB = 20;
 
 function sameHost(a: string, b: string): boolean {
   try {
@@ -101,7 +131,25 @@ export interface ContentInput {
   readonly msg: ContentMessage;
   readonly tabId: number;
   readonly url: string;
+  /** 0 for the top frame. */
+  readonly frameId?: number;
+  readonly documentId?: string;
 }
+
+export interface FillTarget {
+  readonly frameId: number;
+  readonly ats: string;
+  /** Hostname of the embedding page; absent for the top frame. */
+  readonly host?: string;
+}
+
+export type FillStartReply =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason?: EmbedReason | 'failed';
+      readonly choose?: readonly FillTarget[];
+    };
 
 const OUTCOME_OF: Record<'confirmation' | 'validation_errors' | 'challenge', ExtensionOutcome> = {
   confirmation: 'submitted',
@@ -117,29 +165,149 @@ function errorOf(err: unknown): { error: FillError; state?: string } {
 }
 
 export function createFillController(deps: FillDeps) {
-  const readTab = async (tabId: number): Promise<TabState> => {
-    const raw = (await deps.session.get(tabKey(tabId)))[tabKey(tabId)];
-    const parsed = TabState.safeParse(raw ?? {});
+  const readTab = async (tabId: number, frameId = 0): Promise<TabState> => {
+    const k = tabKey(tabId, frameId);
+    const parsed = TabState.safeParse((await deps.session.get(k))[k] ?? {});
     return parsed.success ? parsed.data : {};
   };
-  const writeTab = (tabId: number, state: TabState) =>
-    deps.session.set({ [tabKey(tabId)]: TabState.parse(state) });
+  const writeTab = (tabId: number, frameId: number, state: TabState) =>
+    deps.session.set({ [tabKey(tabId, frameId)]: TabState.parse(state) });
+
+  const readFrame = async (tabId: number, frameId: number): Promise<FrameRecord | null> => {
+    const k = frameKey(tabId, frameId);
+    const parsed = FrameRecord.safeParse((await deps.session.get(k))[k]);
+    return parsed.success ? parsed.data : null;
+  };
+  const frameIds = async (tabId: number): Promise<number[]> => {
+    const raw = (await deps.session.get(framesKey(tabId)))[framesKey(tabId)];
+    const parsed = z.array(z.number().int().nonnegative()).max(MAX_FRAMES_PER_TAB).safeParse(raw);
+    return parsed.success ? parsed.data : [];
+  };
+  const writeFrame = async (tabId: number, frameId: number, rec: FrameRecord) => {
+    const ids = await frameIds(tabId);
+    const next = ids.includes(frameId) ? ids : [...ids, frameId].slice(-MAX_FRAMES_PER_TAB);
+    await deps.session.set({
+      [frameKey(tabId, frameId)]: FrameRecord.parse(rec),
+      [framesKey(tabId)]: next,
+    });
+  };
 
   const prefs = async (): Promise<Prefs> => {
     const parsed = Prefs.safeParse((await deps.local.get(PREFS_KEY))[PREFS_KEY]);
     return parsed.success ? parsed.data : DEFAULT_PREFS;
   };
 
-  const plan = async (tabId: number, url: string): Promise<PlanReply> => {
+  const startTop = async (tabId: number): Promise<FillStartReply> => {
+    try {
+      await deps.sendToTab(tabId, { type: 'fill.start' });
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  };
+
+  /** Judges an embedded frame's message: its verdict is bound to the sender's document. */
+  const gateFrame = async (
+    msg: ContentMessage,
+    tabId: number,
+    frameId: number,
+    documentId: string,
+  ): Promise<{ error: string } | null> => {
+    if (msg.type === 'page.ready') {
+      const verdict =
+        msg.embed === undefined
+          ? ({ ok: false, reason: 'hidden_embedder' } as const)
+          : checkEmbed(msg.embed, deps.target, false);
+      await writeFrame(tabId, frameId, {
+        documentId,
+        ats: msg.ats,
+        ...(verdict.ok ? { embedderHost: verdict.embedderHost } : {}),
+        verdict: verdict.ok ? 'ok' : verdict.reason,
+      });
+      return verdict.ok ? null : { error: 'embed_refused' };
+    }
+    const rec = await readFrame(tabId, frameId);
+    if (rec === null || rec.verdict !== 'ok') return { error: 'embed_refused' };
+    // The outcome of the user's own submit arrives from the frame's next document, before its
+    // page.ready; it still only posts after a trusted submit seen in this very frame (§2.5).
+    if (msg.type === 'outcome.detected') return null;
+    if (rec.documentId !== documentId) return { error: 'embed_refused' };
+    if (msg.type === 'plan.request' && (rec.allowFillUntil ?? 0) < deps.now()) {
+      return { error: 'embed_refused' };
+    }
+    return null;
+  };
+
+  /** Frames the user could fill now: the top frame (if it has a page) and every accepted embed. */
+  const eligible = async (tabId: number, ids: readonly number[]): Promise<FillTarget[]> => {
+    const out: FillTarget[] = [];
+    const top = await readTab(tabId, 0);
+    if (top.url !== undefined) out.push({ frameId: 0, ats: 'top' });
+    for (const id of ids) {
+      const rec = await readFrame(tabId, id);
+      if (rec?.verdict === 'ok' && rec.embedderHost !== undefined) {
+        out.push({ frameId: id, ats: rec.ats, host: rec.embedderHost });
+      }
+    }
+    return out;
+  };
+
+  const firstRefusal = async (
+    tabId: number,
+    ids: readonly number[],
+  ): Promise<EmbedReason | null> => {
+    for (const id of ids) {
+      const rec = await readFrame(tabId, id);
+      if (rec !== null && rec.verdict !== 'ok') return rec.verdict as EmbedReason;
+    }
+    return null;
+  };
+
+  const startFrame = async (tabId: number, frameId: number): Promise<FillStartReply> => {
+    const rec = await readFrame(tabId, frameId);
+    if (rec === null || rec.verdict !== 'ok') return { ok: false, reason: 'failed' };
+    const to = { frameId, documentId: rec.documentId };
+    let probe;
+    try {
+      probe = EmbedReport.safeParse(await deps.sendToTab(tabId, { type: 'embed.probe' }, to));
+    } catch {
+      return { ok: false, reason: 'failed' };
+    }
+    if (!probe.success) return { ok: false, reason: 'failed' };
+    const verdict = checkEmbed(probe.data, deps.target, true);
+    if (!verdict.ok) {
+      // Visibility changes with scrolling; every other refusal sticks to this document.
+      if (verdict.reason !== 'not_visible') {
+        await writeFrame(tabId, frameId, { ...rec, verdict: verdict.reason });
+      }
+      return { ok: false, reason: verdict.reason };
+    }
+    await writeFrame(tabId, frameId, {
+      ...rec,
+      embedderHost: verdict.embedderHost,
+      allowFillUntil: deps.now() + FILL_ALLOW_MS,
+    });
+    try {
+      await deps.sendToTab(tabId, { type: 'fill.start' }, to);
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: 'failed' };
+    }
+  };
+
+  const plan = async (tabId: number, frameId: number, url: string): Promise<PlanReply> => {
+    const embedder = frameId === 0 ? undefined : (await readFrame(tabId, frameId))?.embedderHost;
     let res;
     try {
-      res = await deps.api.call(extensionFillSession, { body: { url } });
+      res = await deps.api.call(extensionFillSession, {
+        body: embedder === undefined ? { url } : { url, embeddedIn: { host: embedder } },
+      });
     } catch (err) {
       return errorOf(err);
     }
     const parsed = FillPlanSchema.safeParse(res.plan);
     if (!parsed.success) return { error: 'failed' };
-    const prev = await readTab(tabId);
+    const prev = await readTab(tabId, frameId);
     const files = [
       ...new Set(parsed.data.ops.flatMap((op) => (op.kind === 'attach' ? [op.file.fileId] : []))),
     ].filter((id) => z.uuid().safeParse(id).success);
@@ -150,40 +318,45 @@ export function createFillController(deps: FillDeps) {
         ? { ...prev, url }
         : { applicationId: res.applicationId, url };
     delete next.files;
-    await writeTab(tabId, files.length > 0 ? { ...next, files: files.slice(0, 10) } : next);
+    await writeTab(
+      tabId,
+      frameId,
+      files.length > 0 ? { ...next, files: files.slice(0, 10) } : next,
+    );
     return { type: 'plan', applicationId: res.applicationId, plan: parsed.data };
   };
 
-  const recordFill = async (tabId: number, s: FillSummary) => {
-    const t = await readTab(tabId);
+  const recordFill = async (tabId: number, frameId: number, s: FillSummary) => {
+    const t = await readTab(tabId, frameId);
     if (t.applicationId === undefined) return { ok: false };
-    await writeTab(tabId, {
+    await writeTab(tabId, frameId, {
       ...t,
       summary: { filled: s.filled, needsYou: s.needsYou, issues: s.issues },
     });
     return { ok: true };
   };
 
-  const submitSeen = async (tabId: number) => {
-    const t = await readTab(tabId);
+  const submitSeen = async (tabId: number, frameId: number) => {
+    const t = await readTab(tabId, frameId);
     if (t.applicationId === undefined) return { ok: false };
-    await writeTab(tabId, { ...t, submitObservedAt: deps.now() });
+    await writeTab(tabId, frameId, { ...t, submitObservedAt: deps.now() });
     return { ok: true };
   };
 
   const outcome = async (
     tabId: number,
+    frameId: number,
     url: string,
     detected: 'confirmation' | 'validation_errors' | 'challenge' | 'none',
   ) => {
-    const t = await readTab(tabId);
+    const t = await readTab(tabId, frameId);
     const seen = t.submitObservedAt;
     if (t.applicationId === undefined || seen === undefined) return { posted: false };
     // Only the board the submit was seen on may report it (a confirmation-looking page on another
     // allowlisted host in the same tab must not mark this application submitted).
     if (t.url === undefined || !sameHost(t.url, url)) return { posted: false };
     if (deps.now() - seen > OUTCOME_WINDOW_MS) {
-      await writeTab(tabId, withoutSubmit(t));
+      await writeTab(tabId, frameId, withoutSubmit(t));
       return { posted: false };
     }
     if (detected === 'none') return { posted: false };
@@ -197,12 +370,17 @@ export function createFillController(deps: FillDeps) {
       return { posted: false, ...errorOf(err) };
     }
     // One seen submit reports once; a validation error waits for the user's next submit.
-    await writeTab(tabId, withoutSubmit(t));
+    await writeTab(tabId, frameId, withoutSubmit(t));
     return { posted: true };
   };
 
-  const file = async (tabId: number, url: string, fileId: string): Promise<FileReply> => {
-    const t = await readTab(tabId);
+  const file = async (
+    tabId: number,
+    frameId: number,
+    url: string,
+    fileId: string,
+  ): Promise<FileReply> => {
+    const t = await readTab(tabId, frameId);
     if (t.applicationId === undefined || t.files?.includes(fileId) !== true) {
       return { error: 'not_allowed' };
     }
@@ -244,34 +422,57 @@ export function createFillController(deps: FillDeps) {
 
   return {
     /** Content-script messages, already accepted by `acceptMessage`. */
-    async onContent({ msg, tabId, url }: ContentInput): Promise<unknown> {
+    async onContent({
+      msg,
+      tabId,
+      url,
+      frameId = 0,
+      documentId = '',
+    }: ContentInput): Promise<unknown> {
+      if (frameId !== 0) {
+        const refused = await gateFrame(msg, tabId, frameId, documentId);
+        if (refused !== null) return refused;
+      }
       switch (msg.type) {
         case 'page.ready': {
-          const t = await readTab(tabId);
-          await writeTab(tabId, { ...t, url });
-          return { fill: (await prefs()).autoFillOnOpen };
+          const t = await readTab(tabId, frameId);
+          await writeTab(tabId, frameId, { ...t, url });
+          // An embedded form always waits for the user's own "Fill this page" (T-726 §2.3.5).
+          return { fill: frameId === 0 && (await prefs()).autoFillOnOpen };
         }
         case 'plan.request':
-          return plan(tabId, url);
+          return plan(tabId, frameId, url);
         case 'fill.result':
-          return recordFill(tabId, msg.summary);
+          return recordFill(tabId, frameId, msg.summary);
         case 'submit.observed':
-          return submitSeen(tabId);
+          return submitSeen(tabId, frameId);
         case 'outcome.detected':
-          return outcome(tabId, url, msg.outcome);
+          return outcome(tabId, frameId, url, msg.outcome);
         case 'file.request':
-          return file(tabId, url, msg.fileId);
+          return file(tabId, frameId, url, msg.fileId);
       }
     },
 
-    /** The panel's "Fill this page": the content script then asks for the plan itself. */
-    async fill(tabId: number): Promise<{ ok: boolean }> {
-      try {
-        await deps.sendToTab(tabId, { type: 'fill.start' });
-        return { ok: true };
-      } catch {
-        return { ok: false };
+    /**
+     * The panel's "Fill this page": the content script then asks for the plan itself. A tab with
+     * embedded forms has one target at a time: one eligible frame is used, several are listed for
+     * the user to pick, and an embedded frame is rechecked here, not only at page.ready (§2.3.4).
+     */
+    async fill(tabId: number, wanted?: number): Promise<FillStartReply> {
+      const ids = await frameIds(tabId);
+      if (ids.length === 0 && wanted === undefined) return startTop(tabId);
+      const targets = await eligible(tabId, ids);
+      if (wanted !== undefined) {
+        if (!targets.some((t) => t.frameId === wanted)) return { ok: false, reason: 'failed' };
+        return wanted === 0 ? startTop(tabId) : startFrame(tabId, wanted);
       }
+      if (targets.length > 1) return { ok: false, choose: targets };
+      const only = targets[0];
+      if (only === undefined) {
+        const reason = await firstRefusal(tabId, ids);
+        return reason === null ? { ok: false } : { ok: false, reason };
+      }
+      return only.frameId === 0 ? startTop(tabId) : startFrame(tabId, only.frameId);
     },
 
     /** Saves the posting open in the tab: URL from the content script's sender, title asked. */

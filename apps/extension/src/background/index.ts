@@ -46,7 +46,8 @@ export function startBackground(
     api,
     session: chrome.storage.session,
     local: chrome.storage.local,
-    sendToTab: (tabId, msg) => chrome.tabs.sendMessage(tabId, msg),
+    sendToTab: (tabId, msg, opts) => chrome.tabs.sendMessage(tabId, msg, opts),
+    target: config.target,
     now: io.now ?? (() => Date.now()),
     fetch: io.fetch,
     filesOrigin: config.filesOrigin,
@@ -81,7 +82,7 @@ export function startBackground(
         await tokens.clear();
         return { paired: false };
       case 'panel.fill':
-        return fill.fill(a.msg.tabId);
+        return fill.fill(a.msg.tabId, a.msg.frameId);
       case 'panel.saveJob':
         return fill.saveJob(a.msg.tabId);
     }

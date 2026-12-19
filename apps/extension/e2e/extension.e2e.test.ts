@@ -104,6 +104,9 @@ let profileDir = '';
 let plan: FillPlan;
 const hits: Hit[] = [];
 let filesOrigin = '';
+let embedder: Server;
+let embedOrigin = '';
+let embedRaw = '';
 
 const waitFor = async (pred: () => boolean, what: string, ms = 20_000) => {
   const end = Date.now() + ms;
@@ -178,6 +181,34 @@ beforeAll(async () => {
   });
   api = a.server;
 
+  // The embedding site: a different origin (localhost) from the fixtures (127.0.0.1).
+  const e = await listen((req, _body, res) => {
+    const u = new URL(req.url ?? '/', 'http://x');
+    const frame = (src: string, attrs = '') =>
+      `<!doctype html><title>Careers</title><h1>Careers at Acme</h1><iframe src="${src}" width="900" height="1000" ${attrs}></iframe>`;
+    const ghUrl = `${fixtures.applyUrl('greenhouse', 'minimal')}?embed=1`;
+    const html = (body: string, extra: Record<string, string> = {}) => {
+      res.writeHead(200, { 'content-type': 'text/html', ...extra });
+      res.end(body);
+    };
+    if (u.pathname === '/embed') html(frame(ghUrl));
+    // A sandboxed embedder has an opaque origin, which Chrome lists as "null" in ancestorOrigins.
+    else if (u.pathname === '/hidden') {
+      html(frame(ghUrl), { 'content-security-policy': 'sandbox allow-scripts' });
+    } else if (u.pathname === '/invisible') html(frame(ghUrl, 'style="opacity:0"'));
+    else if (u.pathname === '/tiny')
+      html(frame(ghUrl).replace('width="900" height="1000"', 'width="50" height="50"'));
+    else if (u.pathname === '/nested') html(frame(`${embedOrigin}/embed`));
+    else if (u.pathname === '/plain') {
+      html('<!doctype html><title>Plain</title><form><input name="first_name" value=""></form>');
+    } else if (u.pathname === '/plain-embed') {
+      html(frame(`${embedRaw}/plain`));
+    } else res.writeHead(404).end();
+  });
+  embedder = e.server;
+  embedRaw = e.origin;
+  embedOrigin = e.origin.replace('127.0.0.1', 'localhost');
+
   extDir = mkdtempSync(join(tmpdir(), 'ext-e2e-'));
   await buildExtension({
     target: 'test',
@@ -214,7 +245,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await ctx.close();
-  await Promise.all([close(api), close(files), fixtures.close()]);
+  await Promise.all([close(api), close(files), close(embedder), fixtures.close()]);
   rmSync(extDir, { recursive: true, force: true });
   rmSync(profileDir, { recursive: true, force: true });
 });
@@ -286,6 +317,99 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     expect(sub?.outcome).toBe('accepted');
     expect(sub?.values.first_name).toBe('Ada');
     expect(sub?.files.resume?.size).toBe(RESUME.length);
+    await page.close();
+  });
+});
+
+/**
+ * Presses "Fill this page" for the active tab, as the side panel does. A real side panel cannot be
+ * opened headlessly, so the test build exposes the background's message handler to the test.
+ */
+const pressFill = (frameId?: number) =>
+  sw.evaluate(async (frame) => {
+    const g = globalThis as unknown as {
+      __autopilotTest: { handle(raw: object, sender: object): Promise<unknown> };
+      chrome: {
+        runtime: { id: string; getURL(p: string): string };
+        tabs: { query(q: object): Promise<{ id: number }[]> };
+      };
+    };
+    const [tab] = await g.chrome.tabs.query({ active: true });
+    return g.__autopilotTest.handle(
+      { type: 'panel.fill', tabId: tab?.id, ...(frame === undefined ? {} : { frameId: frame }) },
+      { id: g.chrome.runtime.id, url: g.chrome.runtime.getURL('sidepanel.html') },
+    );
+  }, frameId);
+
+describe('embedded application forms (T-726 AC 1, AC 2)', () => {
+  it('fills a Greenhouse form embedded on another origin after the user presses Fill, and never submits', async () => {
+    await setAutoFill(true); // auto-fill never applies to an embedded form
+    const page = await ctx.newPage();
+    await page.bringToFront();
+    await page.goto(`${embedOrigin}/embed`);
+    const frame = page.frameLocator('iframe');
+    await frame.locator('input[name="first_name"]').waitFor();
+    await page.waitForTimeout(1500);
+    // No auto-fill: the page loaded, the frame is ready, nothing was asked for.
+    expect(hitsOf(/fill-session/)).toEqual([]);
+    expect(await frame.locator('input[name="first_name"]').inputValue()).toBe('');
+
+    expect(await pressFill()).toEqual({ ok: true });
+    await waitFor(() => hitsOf(/\/resume\//).length > 0, 'resume download');
+    await expect
+      .poll(() => frame.locator('input[name="email"]').inputValue(), { timeout: 10_000 })
+      .toBe('ada@example.com');
+    expect(await frame.locator('input[name="first_name"]').inputValue()).toBe('Ada');
+    // The frame's own URL decided the application; the embedder is only display data.
+    const [session] = hitsOf(/fill-session/);
+    expect(session?.body).toEqual({
+      url: `${fixtures.applyUrl('greenhouse', 'minimal')}?embed=1`,
+      embeddedIn: { host: 'localhost' },
+    });
+    // AC 2: filled, not submitted. The embedding page was never touched.
+    await page.waitForTimeout(500);
+    expect(fixtures.store.list({ variantId: 'minimal' })).toEqual([]);
+    expect(await page.locator('h1').textContent()).toBe('Careers at Acme');
+
+    // The user presses Submit inside the frame: exactly one submission, and the outcome follows.
+    await frame.locator('form button[type="submit"], form input[type="submit"]').first().click();
+    await waitFor(() => hitsOf(/outcome/).length > 0, 'outcome');
+    expect(hitsOf(/outcome/)[0]?.body).toMatchObject({ outcome: 'submitted' });
+    expect(fixtures.store.list({ variantId: 'minimal' })).toHaveLength(1);
+    await page.close();
+  });
+
+  it.each([
+    ['a double-nested embed', '/nested', 'nested_frame'],
+    ['an embedder with an opaque origin (CSP sandbox)', '/hidden', 'hidden_embedder'],
+    ['a frame made invisible with opacity', '/invisible', 'not_visible'],
+    ['a 50-pixel frame', '/tiny', 'frame_too_small'],
+  ])('refuses %s and fills nothing', async (_n, path, reason) => {
+    const page = await ctx.newPage();
+    await page.bringToFront();
+    await page.goto(`${embedOrigin}${path}`);
+    const frame = page.frameLocator('iframe');
+    await frame
+      .locator('input[name="first_name"]')
+      .waitFor({ state: 'attached' })
+      .catch(() => undefined);
+    await page.waitForTimeout(1200);
+    expect(await pressFill()).toMatchObject({ ok: false, reason });
+    await page.waitForTimeout(500);
+    expect(hitsOf(/fill-session/)).toEqual([]);
+    expect(hitsOf(/\/resume\//)).toEqual([]);
+    await page.close();
+  });
+
+  it('never touches a frame that is not an adapter page', async () => {
+    await setAutoFill(true);
+    const page = await ctx.newPage();
+    await page.goto(`${embedOrigin}/plain-embed`);
+    const frame = page.frameLocator('iframe');
+    await frame.locator('input[name="first_name"]').waitFor();
+    await page.waitForTimeout(1500);
+    expect(hitsOf(/fill-session/)).toEqual([]);
+    expect(await frame.locator('input[name="first_name"]').inputValue()).toBe('');
     await page.close();
   });
 });

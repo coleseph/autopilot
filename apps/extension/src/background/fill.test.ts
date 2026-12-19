@@ -66,6 +66,7 @@ function setup(over: Partial<FillDeps> = {}, reply: (id: string) => unknown = ()
     session,
     local,
     sendToTab,
+    target: 'dev',
     now: () => clock,
     fetch: vi.fn<typeof fetch>(() => Promise.reject(new Error('no fetch'))),
     filesOrigin: FILES,

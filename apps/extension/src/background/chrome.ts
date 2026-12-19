@@ -7,6 +7,8 @@ export interface MessageSender {
   readonly id?: string;
   readonly url?: string;
   readonly frameId?: number;
+  /** Chrome 106+: identifies one document in a frame, so a navigated frame is a new target. */
+  readonly documentId?: string;
   readonly tab?: { readonly id?: number; readonly url?: string };
 }
 
@@ -42,7 +44,11 @@ export interface ChromeApi {
   };
   /** Only `sendMessage`, which needs no `tabs` permission. */
   readonly tabs: {
-    sendMessage(tabId: number, msg: unknown): Promise<unknown>;
+    sendMessage(
+      tabId: number,
+      msg: unknown,
+      opts?: { readonly frameId?: number; readonly documentId?: string },
+    ): Promise<unknown>;
   };
   readonly sidePanel?: {
     setPanelBehavior(opts: { openPanelOnActionClick: boolean }): Promise<void>;
