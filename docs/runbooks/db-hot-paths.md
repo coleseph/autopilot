@@ -15,7 +15,7 @@ The ranker (`rankQueue`) now works on the best 100 matches by fit, not 500. Stre
 
 ## Why not CREATE INDEX CONCURRENTLY
 
-The roadmap asked for `CONCURRENTLY`. The drizzle migrator runs every migration inside a transaction, and Postgres refuses `CREATE INDEX CONCURRENTLY` there. Migration 0044 uses plain `CREATE INDEX IF NOT EXISTS`, which is safe before launch because the tables are small. After launch, build any further index on a large table by hand with `CREATE INDEX CONCURRENTLY` outside the migrator, then record an `IF NOT EXISTS` migration so every environment converges.
+The roadmap asked for `CONCURRENTLY`. The drizzle migrator runs every migration inside a transaction, and Postgres refuses `CREATE INDEX CONCURRENTLY` there. Migration 0045 uses plain `CREATE INDEX IF NOT EXISTS`, which is safe before launch because the tables are small. After launch, build any further index on a large table by hand with `CREATE INDEX CONCURRENTLY` outside the migrator, then record an `IF NOT EXISTS` migration so every environment converges.
 
 ## Benchmark
 

@@ -745,6 +745,73 @@ describe('interview practice (T-602 part 4)', () => {
     await context.close();
   });
 
+  it('voice: consent first, the mic opens only on Start, replay, send, and Type instead stays (AC 4, AC 5)', async () => {
+    const context = await browser.newContext();
+    const prompts: string[] = [];
+    await context.exposeBinding('__micAsked', (_s, name: string) => void prompts.push(name));
+    await context.addInitScript(() => {
+      const stream = { getTracks: () => [{ stop: () => undefined }] };
+      const md = navigator.mediaDevices as MediaDevices | undefined;
+      if (md)
+        md.getUserMedia = () => {
+          (window as unknown as { __micAsked(n: string): unknown }).__micAsked('getUserMedia');
+          return Promise.resolve(stream as unknown as MediaStream);
+        };
+      class FakeRecorder {
+        static isTypeSupported = () => true;
+        state = 'inactive';
+        mimeType = 'audio/webm;codecs=opus';
+        stream = stream;
+        ondataavailable: ((e: { data: Blob }) => void) | null = null;
+        onstop: (() => void) | null = null;
+        start() {
+          this.state = 'recording';
+        }
+        stop() {
+          this.state = 'inactive';
+          this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3, 4])]) });
+          this.onstop?.();
+        }
+      }
+      (window as unknown as { MediaRecorder: unknown }).MediaRecorder = FakeRecorder;
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/interviews/practice`);
+    await page.getByRole('button', { name: 'Allow voice practice' }).waitFor();
+    expect(await page.locator('main').innerText()).toContain('deleted after transcription');
+    expect(await page.getByRole('button', { name: 'Answer out loud' }).count()).toBe(0);
+    expect(await axeAll(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Allow voice practice' }).click();
+    await page.waitForURL(/notice=voice_on/);
+    await page.getByRole('button', { name: 'Answer out loud' }).first().click();
+    await page.waitForURL(/\/interviews\/practice\/[0-9a-f-]{36}$/);
+    await page.getByRole('button', { name: 'Start recording' }).waitFor();
+    await page.waitForFunction(() => document.title !== '');
+    expect(prompts).toEqual([]);
+    expect(await page.getByRole('button', { name: 'Type instead' }).count()).toBe(1);
+    expect(await axeAll(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Start recording' }).click();
+    await page.getByRole('button', { name: 'Stop recording' }).waitFor();
+    expect(prompts).toEqual(['getUserMedia']);
+    await page.getByRole('button', { name: 'Stop recording' }).click();
+    await page.getByLabel('Your recording').waitFor();
+    expect(await axeAll(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Get feedback' }).click();
+    await page.waitForFunction(() => document.body.innerText.includes('Scoring your answer'));
+    await page.close();
+
+    // Type instead: a typed session for the same question, and the voice one is gone.
+    const other = await context.newPage();
+    await other.goto(`${base}/interviews/practice`);
+    await other.getByRole('button', { name: 'Answer out loud' }).nth(1).click();
+    await other.getByRole('button', { name: 'Type instead' }).click();
+    await other.getByLabel('Your answer').waitFor();
+    await other.close();
+    await context.close();
+  });
+
   it('an unknown session id shows not found', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/interviews/practice/018f0000-0000-7000-8000-00000000ffff`);
