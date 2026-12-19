@@ -9,7 +9,17 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['**/*.test.ts'],
-          exclude: [...exclude, '**/*.int.test.ts'],
+          exclude: [...exclude, '**/*.int.test.ts', 'fixtures/**/test/e2e/**'],
+        },
+      },
+      {
+        // Browser tests for the fake ATS fixtures (T-007). They need a Playwright browser, so CI
+        // runs them in the separate `fixtures-e2e` job.
+        test: {
+          name: 'e2e',
+          include: ['fixtures/**/test/e2e/**/*.test.ts'],
+          exclude,
+          testTimeout: 60_000,
         },
       },
       {
