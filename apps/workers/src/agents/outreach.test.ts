@@ -47,10 +47,14 @@ describe('createOutreachRunDeps', () => {
   it('caps the whole run at 30 requests across domains, robots.txt included', async () => {
     const t = notFound();
     const d = deps(t);
+    const pages: number[] = [];
     for (const domain of ['a.example', 'b.example', 'c.example', 'd.example', 'e.example']) {
-      await d.crawl(domain);
+      pages.push((await d.crawl(domain)).pagesRead);
     }
     expect(t.hosts).toHaveLength(MAX_FETCHES_PER_RUN);
+    // Each crawl reports the requests it made; once the budget is spent a crawl reads nothing.
+    expect(pages.reduce((a, b) => a + b, 0)).toBe(MAX_FETCHES_PER_RUN);
+    expect(pages.at(-1)).toBe(0);
     // A fresh value is a fresh run with a fresh budget.
     const t2 = notFound();
     await deps(t2).crawl('a.example');

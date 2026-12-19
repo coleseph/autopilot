@@ -15,6 +15,11 @@ export interface UserStart {
   readonly userId: string;
   /** The authenticated web session that asked for the run. */
   readonly sessionId: string;
+  /**
+   * The user request's outbox key. A second start with the same key (a workflow recovered after a
+   * crash mid-run) does not run again: it ends the first run as failed and is refused.
+   */
+  readonly requestKey?: string;
 }
 
 export interface StepContext {
@@ -41,8 +46,19 @@ export interface AgentPlan {
   readonly budget?: Partial<RunBudget>;
 }
 
+export interface CreatedRun {
+  readonly runId: string;
+  /** A run with this request key already existed; it was returned, not created. */
+  readonly existing: boolean;
+}
+
 export interface RunStore {
-  createRun(userId: string, agentType: AgentType, budget: RunBudget): Promise<string>;
+  createRun(
+    userId: string,
+    agentType: AgentType,
+    budget: RunBudget,
+    requestKey?: string,
+  ): Promise<CreatedRun>;
   createPendingAction(userId: string, runId: string, draft: DraftSpec): Promise<string>;
   endRun(
     userId: string,
@@ -116,7 +132,19 @@ export async function runAgent(
     return { runId: null, status: 'refused', actionIds: [], costMicros: 0, detail: 'kill_switch' };
   }
   const budget = effectiveBudget(plan);
-  const runId = await deps.store.createRun(start.userId, plan.agentType, budget);
+  const created = await deps.store.createRun(
+    start.userId,
+    plan.agentType,
+    budget,
+    start.requestKey,
+  );
+  const runId = created.runId;
+  if (created.existing) {
+    // The first start of this request was interrupted. Its drafts stay pending for the user;
+    // running again would draft to the same people twice. A no-op if that run already ended.
+    await deps.store.endRun(start.userId, runId, 'failed');
+    return { runId, status: 'refused', actionIds: [], costMicros: 0, detail: 'already_started' };
+  }
   const p: Progress = { cost: 0, actions: [] };
   const finish = async (
     status: Exclude<RunStatus, 'running'>,

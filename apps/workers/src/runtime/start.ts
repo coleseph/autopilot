@@ -96,6 +96,22 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
   };
 }
 
+/** Waits `ms`, or until `signal` aborts; the abort listener is removed either way (T-710 d). */
+function idle(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(t);
+      resolve();
+    };
+    const t = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /** Drains until `signal` aborts, pausing `idleMs` whenever a pass found nothing to do. */
 export async function runDrainLoop(
   worker: Pick<RunningWorker, 'drainOnce'>,
@@ -104,13 +120,6 @@ export async function runDrainLoop(
 ): Promise<void> {
   while (!signal.aborted) {
     const r = await worker.drainOnce();
-    if (r.delivered + r.failed === 0)
-      await new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, idleMs);
-        signal.addEventListener('abort', () => {
-          clearTimeout(t);
-          resolve();
-        });
-      });
+    if (r.delivered + r.failed === 0) await idle(idleMs, signal);
   }
 }

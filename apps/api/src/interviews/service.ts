@@ -37,8 +37,11 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
   return {
     owns: (tx, userId, itemId) => interviewItemOwned(db(tx), userId, itemId),
 
-    async list(tx, userId): Promise<InterviewItem[]> {
-      const rows = await listInterviewItems(db(tx), userId);
+    async list(tx, userId, page): Promise<InterviewItem[]> {
+      const rows = await listInterviewItems(db(tx), userId, {
+        limit: page.limit + 1,
+        offset: page.offset,
+      });
       return rows.map((r) => ({
         id: r.id,
         applicationId: r.applicationId,
