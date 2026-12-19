@@ -1,0 +1,103 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { COLUMNS, REGISTER_HASH } from './classification.generated.js';
+import { col, type ColumnKey } from './fields.js';
+import { createLogger } from './logger.js';
+import { redactFields, scrubString, unknownKeyCount, S1_TEXT } from './redact.js';
+import { captureLogs } from './test-support.js';
+
+const SENTINEL = 'SENTINEL-value-9f3a';
+const keys = Object.keys(COLUMNS) as ColumnKey[];
+
+describe('register-driven redaction (TM-OBS-01)', () => {
+  it('covers the whole register', () => {
+    expect(keys.length).toBeGreaterThan(700);
+  });
+
+  it.each(keys)('%s follows the policy', (key) => {
+    const { cls, flags } = COLUMNS[key];
+    const out = redactFields({ cols: [col(key, SENTINEL)] });
+    const json = JSON.stringify(out);
+    const dropped = cls === 'S3' || /[EKH]/.test(flags);
+    if (dropped) {
+      expect(json).not.toContain(key);
+      expect(json).not.toContain(SENTINEL);
+    } else if (cls === 'S2') {
+      expect(json).toContain('[REDACTED:S2]');
+      expect(json).not.toContain(SENTINEL);
+    } else if (cls === 'S1' && flags.includes('F')) {
+      expect(json).toContain(S1_TEXT);
+      expect(json).not.toContain(SENTINEL);
+    }
+  });
+
+  it('never emits a real-looking S3 value through any path (AC 2)', () => {
+    const log = captureLogs();
+    const logger = createLogger({
+      service: 'api',
+      env: 'test',
+      version: 'x',
+      destination: log.stream,
+    });
+    const dob = '1987-03-14';
+    logger.info('profile saved', {
+      cols: [col('users.email', 'jane@example.com'), col('answers.enc_value', dob)],
+      route: `born ${dob} ssn 123-45-6789`,
+    });
+    logger.error('failed', {
+      err: new Error('bad value 123-45-6789 for jane@example.com', {
+        cause: new Error('dob 1987-03-14 SSN 123-45-6789'),
+      }),
+    });
+    const raw = log.raw();
+    expect(raw).not.toContain('123-45-6789');
+    expect(raw).not.toContain('jane@example.com');
+    expect(raw).not.toContain('answers.enc_value');
+  });
+
+  it('drops unknown keys and binary values, and counts them', () => {
+    const before = unknownKeyCount();
+    const out = redactFields({
+      nope: 'x',
+      userId: 'u1',
+      cols: [{ column: 'no.such' as ColumnKey, value: 1 }],
+    } as never);
+    expect(out).toEqual({ userId: 'u1' });
+    expect(unknownKeyCount()).toBe(before + 2);
+    expect(redactFields({ route: { a: 1 } as never })).toEqual({ route: '[unsafe-value]' });
+  });
+
+  it('generated file matches the register', () => {
+    const script = fileURLToPath(
+      new URL('../../../tools/observability/gen-classification.mjs', import.meta.url),
+    );
+    expect(() => execFileSync('node', [script, '--check'], { stdio: 'pipe' })).not.toThrow();
+    expect(REGISTER_HASH).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('scrubString', () => {
+  it.each([
+    ['email', 'contact jane.doe+x@example.co.uk now', 'email'],
+    ['phone', 'call (415) 555-0132 today', 'phone'],
+    ['ssn', 'id 123-45-6789', 'ssn'],
+    ['dob', 'DOB: 1990-02-03', 'dob'],
+    ['jwt', 'tok eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk', 'jwt'],
+    ['bearer', 'Authorization: Bearer abcdef1234567890', 'bearer'],
+    ['aws', 'key AKIAIOSFODNN7EXAMPLE', 'aws-key'],
+    ['api key', 'sk-ant-api03-abcdefghijkl', 'api-key'],
+    ['secret', 'x ' + 'aB3'.repeat(15), 'secret'],
+  ])('masks %s', (_n, input, kind) => {
+    expect(scrubString(input)).toContain(`[SCRUBBED:${kind}]`);
+  });
+
+  it('keeps UUIDs and ISO timestamps', () => {
+    const s = 'id 3f2b8a52-9c1e-4d7a-8b3f-1a2b3c4d5e6f at 2026-12-19T01:00:00.000Z';
+    expect(scrubString(s)).toBe(s);
+  });
+
+  it('truncates long strings', () => {
+    expect(scrubString('a '.repeat(3000)).length).toBeLessThan(2100);
+  });
+});
