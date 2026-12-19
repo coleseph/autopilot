@@ -1,0 +1,167 @@
+/** T-204 preferences API against real Postgres 16. Skipped when DATABASE_URL is unset. */
+import { randomUUID } from 'node:crypto';
+import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDeps } from '../../test/helpers';
+import { buildApp } from '../app';
+import { createProfilesService } from '../profiles/service';
+import { createPreferencesService } from './service';
+
+const A = randomUUID();
+const B = randomUUID();
+
+describe.skipIf(DATABASE_URL === undefined)('T-204 preferences (real Postgres)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  let app: FastifyInstance;
+  let profileA = '';
+  let acme = '';
+  const call = (user: string, method: string, url: string, body?: object) =>
+    app.inject({
+      method: method as 'GET',
+      url,
+      headers: { 'x-test-user': user, 'x-csrf-token': 'csrf-1' },
+      ...(body ? { payload: body } : {}),
+    });
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    const url = new URL(DATABASE_URL ?? '');
+    url.pathname = `/${tdb.name}`;
+    data = createDataAccess({ connectionString: url.href });
+    for (const [id, n] of [
+      [A, 'a'],
+      [B, 'b'],
+    ] as const) {
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_${n}`,
+        `${n}@x.test`,
+      ]);
+    }
+    const c = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO companies (name, normalized_name) VALUES ('Acme, Inc.', 'acme') RETURNING id",
+    );
+    acme = c.rows[0]?.id ?? '';
+    app = await buildApp(
+      testDeps({
+        db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
+        profiles: createProfilesService(),
+        preferences: createPreferencesService(),
+        principals: {
+          resolve: (h) =>
+            Promise.resolve(
+              typeof h['x-test-user'] === 'string'
+                ? {
+                    userId: h['x-test-user'],
+                    audience: 'web',
+                    csrfToken: 'csrf-1',
+                    authTime: Math.floor(Date.now() / 1000),
+                  }
+                : null,
+            ),
+        },
+      }),
+    );
+    const p = await call(A, 'POST', '/v1/profiles', { name: 'Backend' });
+    expect(p.statusCode, p.body).toBe(200);
+    profileA = p.json<{ id: string }>().id;
+  });
+  afterAll(async () => {
+    await app.close();
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('returns defaults before anything is saved', async () => {
+    const res = await call(A, 'GET', `/v1/profiles/${profileA}/preferences`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      compFloor: null,
+      compCurrency: 'USD',
+      compBasis: 'base',
+      locations: [],
+      excludedCompanies: [],
+    });
+  });
+
+  it('validates and round-trips a full preference set (AC 1)', async () => {
+    const body = {
+      compFloor: 150000,
+      compTarget: 180000,
+      compCurrency: 'USD',
+      compBasis: 'total',
+      locations: [
+        { text: 'Austin, TX', radiusMiles: 40 },
+        { text: 'Remote' },
+        { text: 'Colorado' },
+      ],
+      workModes: ['remote', 'hybrid', 'remote'],
+      relocationOk: false,
+      companySizes: ['51-200', '201-1000'],
+      industries: ['fintech', 'devtools'],
+      visaSponsorshipNeeded: false,
+      startDate: '2027-02-01',
+    };
+    const put = await call(A, 'PUT', `/v1/profiles/${profileA}/preferences`, body);
+    expect(put.statusCode, put.body).toBe(200);
+    const got = (await call(A, 'GET', `/v1/profiles/${profileA}/preferences`)).json<
+      Record<string, unknown>
+    >();
+    expect(got).toMatchObject({
+      compFloor: 150000,
+      compTarget: 180000,
+      compBasis: 'total',
+      workModes: ['remote', 'hybrid'],
+      relocationOk: false,
+      companySizes: ['51-200', '201-1000'],
+      industries: ['fintech', 'devtools'],
+      visaSponsorshipNeeded: false,
+      startDate: '2027-02-01',
+    });
+    const locs = got['locations'] as {
+      text: string;
+      kind: string;
+      radiusMiles: number;
+      city: string | null;
+      resolved: boolean;
+    }[];
+    expect(locs.map((l) => [l.text, l.kind, l.radiusMiles])).toEqual([
+      ['Austin, TX', 'city', 40],
+      ['Remote', 'remote', 25],
+      ['Colorado', 'state', 25],
+    ]);
+  });
+
+  it('rejects a floor above the target, unknown places and bad shapes', async () => {
+    const url = `/v1/profiles/${profileA}/preferences`;
+    expect((await call(A, 'PUT', url, { compFloor: 200, compTarget: 100 })).statusCode).toBe(400);
+    expect((await call(A, 'PUT', url, { locations: [{ text: 'Paris, France' }] })).statusCode).toBe(
+      400,
+    );
+    expect((await call(A, 'PUT', url, { compBasis: 'weekly' })).statusCode).toBe(400);
+    expect((await call(A, 'PUT', url, { unknown: 1 })).statusCode).toBe(400);
+  });
+
+  it('excluded companies match by normalized name and id (AC 2)', async () => {
+    const url = `/v1/profiles/${profileA}/preferences`;
+    const res = await call(A, 'PUT', url, { excludedCompanyNames: ['ACME corp', 'Nowhere Ltd'] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      excludedCompanies: [{ id: acme, name: 'Acme, Inc.' }],
+      unresolvedCompanyNames: ['Nowhere Ltd'],
+    });
+    const byId = await call(A, 'PUT', url, { excludedCompanyIds: [acme, acme] });
+    expect(byId.json<{ excludedCompanies: unknown[] }>().excludedCompanies).toHaveLength(1);
+    const missing = await call(A, 'PUT', url, { excludedCompanyIds: [randomUUID()] });
+    expect(missing.statusCode).toBe(400);
+  });
+
+  it("another user cannot read or write a profile's preferences", async () => {
+    const url = `/v1/profiles/${profileA}/preferences`;
+    expect((await call(B, 'GET', url)).statusCode).toBe(404);
+    expect((await call(B, 'PUT', url, { compFloor: 1 })).statusCode).toBe(404);
+  });
+});
