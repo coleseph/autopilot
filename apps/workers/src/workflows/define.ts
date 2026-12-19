@@ -47,8 +47,11 @@ export function defineWorkflow<S extends z.ZodObject>(
   body: (input: z.infer<S>) => Promise<unknown>,
 ): WorkflowDefinition<z.infer<S>> {
   if (!WORKFLOW_NAME.test(name)) throw new Error(`invalid workflow name ${name}`);
-  if (registrationGuard !== null && !registrationGuard(name))
-    throw new WorkflowNotAllowedError(name);
+  if (registrationGuard === null) {
+    // Fail closed in production: a module that defines a workflow before startWorker set the
+    // role's guard (for example at import time) must stop the boot, not register unguarded.
+    if (process.env['NODE_ENV'] === 'production') throw new WorkflowNotAllowedError(name);
+  } else if (!registrationGuard(name)) throw new WorkflowNotAllowedError(name);
   const envelopeSchema = z
     .object({ input: schema.strict(), trace: TraceCarrierPayloadSchema.optional() })
     .strict();

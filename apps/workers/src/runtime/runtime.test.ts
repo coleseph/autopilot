@@ -128,6 +128,17 @@ describe('startWorker (ADR-0026)', () => {
     });
   });
 
+  it('in production, defining a workflow before the role guard is set fails closed', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      expect(() => defineWorkflow('test.unguarded', z.object({}), () => Promise.resolve())).toThrow(
+        WorkflowNotAllowedError,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('the drain loop stops on abort and idles between empty passes', async () => {
     const stop = new AbortController();
     let n = 0;
