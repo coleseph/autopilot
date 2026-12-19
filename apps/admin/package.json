@@ -11,12 +11,16 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
+    "@autopilot/config": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/observability": "workspace:*",
+    "@aws-sdk/client-lambda": "^3.1194.0",
     "@fastify/formbody": "^8.0.2",
     "@fastify/rate-limit": "^11.3.0",
     "@simplewebauthn/server": "^14.2.1",
+    "drizzle-orm": "0.45.4",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   }
