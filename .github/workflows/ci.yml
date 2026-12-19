@@ -64,6 +64,9 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       - run: pnpm lint
+        env:
+          # Type-aware ESLint over the whole monorepo exceeds Node's default heap (~2 GB).
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm format:check
       - run: pnpm boundaries
   unit:
