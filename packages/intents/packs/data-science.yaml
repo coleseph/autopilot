@@ -1,0 +1,113 @@
+family: data-science
+title: 'Data Science and Analytics'
+research_notes: >-
+  Screeners focus on SQL and statistics depth, experimentation and BI tools. Years-per-tool numeric fields are common.
+questions:
+  - id: data-science-01
+    text: 'How many years of experience do you have with Python?'
+    intent: years_experience_skill
+    topic: 'Python'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Python'
+  - id: data-science-02
+    text: 'How many years of experience do you have with R?'
+    intent: years_experience_skill
+    topic: 'R'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with R'
+  - id: data-science-03
+    text: 'How many years of experience do you have with SQL?'
+    intent: years_experience_skill
+    topic: 'SQL'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with SQL'
+  - id: data-science-04
+    text: 'How many years of experience do you have with statistics?'
+    intent: years_experience_skill
+    topic: 'statistics'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with statistics'
+  - id: data-science-05
+    text: 'How many years of experience do you have with A/B testing?'
+    intent: years_experience_skill
+    topic: 'A/B testing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with A/B testing'
+  - id: data-science-06
+    text: 'How many years of experience do you have with Tableau?'
+    intent: years_experience_skill
+    topic: 'Tableau'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Tableau'
+  - id: data-science-07
+    text: 'Do you have experience with machine learning?'
+    intent: has_skill_experience
+    topic: 'machine learning'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with machine learning?'
+  - id: data-science-08
+    text: 'Do you have experience with data visualization?'
+    intent: has_skill_experience
+    topic: 'data visualization'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with data visualization?'
+  - id: data-science-09
+    text: 'Do you have experience with Excel?'
+    intent: has_skill_experience
+    topic: 'Excel'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Excel?'
+  - id: data-science-10
+    text: 'Do you have experience with dbt?'
+    intent: has_skill_experience
+    topic: 'dbt'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with dbt?'
+  - id: data-science-11
+    text: 'Have you worked with Python in a production environment?'
+    intent: has_skill_experience
+    topic: 'Python'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: data-science-12
+    text: 'Describe a project where you used R'
+    intent: describe_project
+    topic: 'R'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving R'
+  - id: data-science-13
+    text: 'Do you hold any certifications, for example a data analytics certification such as Google Data Analytics?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: data-science-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'
