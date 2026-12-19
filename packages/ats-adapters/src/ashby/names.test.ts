@@ -16,6 +16,11 @@ describe('ashbySectionOf', () => {
     'Date of birth',
     'Have you ever had a criminal conviction?',
     'I consent to share my gender for EEO reporting',
+    'What is your national origin?',
+    'Religion',
+    'Marital status',
+    'Have you served in the armed forces?',
+    'Have you ever been convicted of a felony?',
   ])('%s is S3 (demographic)', (label) => {
     expect(section(label)).toBe('demographic');
   });
