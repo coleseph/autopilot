@@ -24,6 +24,6 @@ export const ashbySpec = {
 
 export const ashby: AtsAdapter = createAdapter(ashbySpec);
 
-export { detectAshby } from './detect.js';
+export { detectAshby, ASHBY_HOSTS } from './detect.js';
 export { parseAshbyForm } from './dom.js';
 export { ASHBY_SYSTEM_FIELDS, ashbySectionOf } from './names.js';

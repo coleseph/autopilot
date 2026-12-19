@@ -28,6 +28,11 @@ export interface ApprovalFacts {
   };
   readonly session: { readonly id: string; readonly authTime: Date };
   readonly killed: boolean;
+  /**
+   * The recipient opted out (global suppression list, T-604 section 7). Checked again here because
+   * an opt-out may arrive while a draft waits.
+   */
+  readonly suppressed: boolean;
   /** Approvals this user already made in this session. */
   readonly approvalsInSession: number;
   /** Actions of this agent type the user approved or executed in the last 7 days. */
@@ -38,6 +43,7 @@ export interface ApprovalFacts {
 
 export type ApprovalDenial =
   | 'kill_switch'
+  | 'suppressed'
   | 'not_pending'
   | 'run_not_active'
   | 'expired'
@@ -50,6 +56,7 @@ export type ApprovalDecision = { ok: true } | { ok: false; reason: ApprovalDenia
 export function decideApproval(f: ApprovalFacts): ApprovalDecision {
   const deny = (reason: ApprovalDenial): ApprovalDecision => ({ ok: false, reason });
   if (f.killed) return deny('kill_switch');
+  if (f.suppressed) return deny('suppressed');
   if (f.action.status !== 'pending_approval') return deny('not_pending');
   if (f.action.runStatus !== 'running' && f.action.runStatus !== 'completed') {
     return deny('run_not_active');

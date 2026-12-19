@@ -14,6 +14,7 @@ import {
   markActionExecuted,
   markActionRejected,
   type DataAccess,
+  type Tx,
 } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import {
@@ -31,6 +32,12 @@ import { ENABLED_CHANNELS, type AgentType, type Channel } from './types.js';
 export interface AgentServiceDeps {
   readonly db: DataAccess;
   readonly killSwitch: KillSwitch;
+  /**
+   * Has this recipient opted out? Called inside the approval transaction with the draft's target
+   * address (T-604: `createContactSuppression`). Left out, nothing is treated as suppressed, so
+   * every deployment that sends to recipients must set it (wired with the outreach API).
+   */
+  readonly recipientSuppressed?: (tx: Tx, email: string) => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -109,10 +116,15 @@ export async function approveAction(
       target: action.target,
       cooldownStart: cooldownStart(now),
     });
+    const suppressed =
+      action.target !== null && deps.recipientSuppressed
+        ? await deps.recipientSuppressed(tx, action.target)
+        : false;
     const decision = decideApproval({
       now,
       session,
       killed,
+      suppressed,
       ...counts,
       action: {
         status: action.status as never,

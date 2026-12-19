@@ -24,7 +24,7 @@ export const greenhouseSpec = {
 
 export const greenhouse: AtsAdapter = createAdapter(greenhouseSpec);
 
-export { detectGreenhouse } from './detect.js';
+export { detectGreenhouse, GREENHOUSE_HOSTS } from './detect.js';
 export { fetchGreenhouseSchema, greenhouseApiToSchema, GreenhouseJobSchema } from './api.js';
 export { parseGreenhouseForm } from './dom.js';
 export { SYSTEM_FIELDS } from './names.js';
