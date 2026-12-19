@@ -5,14 +5,33 @@
  * function-level SET (its own set_config(..., true) still opens its gate inside the call).
  *
  * Add a gate here in the migration that introduces it; the catalog check then fails until every
- * definer function pins it.
+ * definer function pins it. (This folds in T-512's support-gate catalog check.)
  */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
-export const DEFINER_GATES = ['app.auth_lookup', 'app.gmail_lookup'] as const;
+export const DEFINER_GATES = [
+  'app.auth_lookup',
+  'app.gmail_lookup',
+  'app.support_user',
+  'app.support_scope',
+  'app.support_check',
+] as const;
+
+/**
+ * Functions that own a gate set it on purpose and so cannot pin it: the support functions (T-512)
+ * leave app.support_user and app.support_scope set for the rest of the transaction.
+ */
+const SUPPORT_GATES: readonly string[] = [
+  'app.support_user',
+  'app.support_scope',
+  'app.support_check',
+];
+export function gatesOwnedBy(fn: string): readonly string[] {
+  return /^(support_|app_support_authorize\()/.test(fn) ? SUPPORT_GATES : [];
+}
 
 describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => {
   let db: TestDatabase;
@@ -47,9 +66,11 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
         WHERE n.nspname = 'public' AND p.prosecdef
           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
     );
-    expect(res.rows.length).toBeGreaterThanOrEqual(5);
+    expect(res.rows.length).toBeGreaterThanOrEqual(13);
     const missing = res.rows.flatMap((r) =>
-      DEFINER_GATES.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),
+      DEFINER_GATES.filter(
+        (g) => !gatesOwnedBy(r.fn).includes(g) && !(r.config ?? []).includes(`${g}=`),
+      ).map((g) => `${r.fn}: ${g}`),
     );
     expect(missing).toEqual([]);
   });

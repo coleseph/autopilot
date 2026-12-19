@@ -3,6 +3,7 @@ import { createBannedGrader } from './graders/banned.js';
 import { injectionGrader } from './graders/injection.js';
 import { createMatchGrader, matchScore } from './graders/match.js';
 import { checkFactIds, createProvenanceGrader } from './graders/provenance.js';
+import { createRolesGrader, roleAccuracy } from './graders/roles.js';
 import {
   calibrate,
   createRubricGrader,
@@ -165,5 +166,48 @@ describe('rubric', () => {
     expect(bad.ok).toBe(false);
     expect(bad.worstDiff).toBe(3);
     expect((await calibrate('r', judge(4), ex.slice(0, 5))).ok).toBe(false);
+  });
+});
+
+describe('roles (parseResume role accuracy)', () => {
+  const role = (employer: string | null, title: string, year: number, month: number | null) => ({
+    employer,
+    title,
+    start: { year, month },
+  });
+  const expected = [
+    role('Northwind Example Co.', 'Senior Engineer', 2022, 4),
+    role('Northwind Example Co.', 'Engineer', 2019, null),
+  ];
+
+  it('matches on normalized employer and title plus start year and given month', () => {
+    const actual = [
+      role('northwind example co', 'SENIOR ENGINEER', 2022, 4),
+      role('Northwind Example Co.', 'Engineer', 2019, 6),
+    ];
+    expect(roleAccuracy(actual, expected)).toBe(1);
+    expect(
+      roleAccuracy([role('Northwind Example Co.', 'Senior Engineer', 2022, 5)], expected),
+    ).toBe(0);
+    expect(roleAccuracy([], [])).toBe(1);
+    expect(roleAccuracy([expected[0] as never], [])).toBe(0);
+  });
+
+  it('counts each output role once', () => {
+    const twice = [expected[0], expected[0]] as never[];
+    expect(roleAccuracy(twice, [expected[0], expected[0]] as never[])).toBe(1);
+    expect(roleAccuracy([expected[0] as never], [expected[0], expected[0]] as never[])).toBe(0.5);
+  });
+
+  it('grades a case and fails below the threshold', () => {
+    const g = createRolesGrader();
+    expect(g.grade(ctx(ok({ roles: expected }), { expected: { roles: expected } }))).toMatchObject({
+      score: 1,
+      pass: true,
+    });
+    expect(
+      g.grade(ctx(ok({ roles: expected.slice(0, 1) }), { expected: { roles: expected } })),
+    ).toMatchObject({ score: 0.5, pass: false, codes: ['role_mismatch'] });
+    expect(g.grade(ctx(ok({}), { expected: { roles: expected } })).codes).toEqual(['no_roles']);
   });
 });

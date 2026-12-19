@@ -95,6 +95,15 @@ describe('upload policy', () => {
         sizeBytes: 6 * 1024 * 1024,
       }),
     ).rejects.toMatchObject({ code: 'invalid_request' });
+    // T-203 section 4.1: the extractor Lambda takes the file in its 6 MB payload, so resumes cap at 4 MiB.
+    await expect(
+      svc.requestUpload(USER_A, {
+        ...base,
+        filename: 'cv.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 4 * 1024 * 1024 + 1,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_request' });
   });
 
   it('SVG or HTML bytes hidden behind a text extension are rejected', async () => {

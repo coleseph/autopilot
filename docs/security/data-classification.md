@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-73 tables, 768 columns: 5 S3, 54 S2, 500 S1, 209 S0.
+76 tables, 822 columns: 5 S3, 54 S2, 503 S1, 260 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -48,6 +48,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
+| [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
+| [`geo_places`](#geo_places) | Discovery | global | no | S0 | T-306 | versioned; GeoNames cities15000 (CC BY 4.0) |
+| [`job_enrichments`](#job_enrichments) | Discovery | global | no | S0 | T-306 | unreferenced rows deleted after 90 days (T-307 sweep) |
 | [`job_raw`](#job_raw) | Discovery | global | no | S0 | T-301 | 90 days |
 | [`job_requirements`](#job_requirements) | Discovery | global | no | S0 | T-306 | with the job |
 | [`job_knockouts`](#job_knockouts) | Discovery | global | no | S0 | T-306 | with the job |
@@ -616,6 +619,71 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `ghost_score` | S0 |  |  |
 | `dedupe_fingerprint` | S0 |  |  |
 | `form_schema_id` | S0 |  |  |
+| `normalized_title` | S0 | U | derived from the posting title |
+| `title_match_score` | S0 |  |  |
+| `seniority_source` | S0 |  |  |
+| `comp_period` | S0 |  |  |
+| `comp_source` | S0 |  |  |
+| `description_hash` | S0 |  |  |
+| `enrich_status` | S0 |  |  |
+| `enrich_attempts` | S0 |  |  |
+| `enriched_hash` | S0 |  |  |
+| `enriched_at` | S0 |  |  |
+| `enrich_claimed_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_locations
+
+Owner **global** · RLS **no** · item T-306 · retention: with the job
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `raw` | S0 | U |  |
+| `city` | S0 |  |  |
+| `region` | S0 |  |  |
+| `country` | S0 |  |  |
+| `geo_place_id` | S0 |  |  |
+| `lat` | S0 |  |  |
+| `lon` | S0 |  |  |
+| `kind` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### geo_places
+
+Owner **global** · RLS **no** · item T-306 · retention: versioned; GeoNames cities15000 (CC BY 4.0)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `name` | S0 |  |  |
+| `ascii_name` | S0 |  |  |
+| `region` | S0 |  |  |
+| `country` | S0 |  |  |
+| `lat` | S0 |  |  |
+| `lon` | S0 |  |  |
+| `population` | S0 |  |  |
+| `alt_names` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_enrichments
+
+Owner **global** · RLS **no** · item T-306 · retention: unreferenced rows deleted after 90 days (T-307 sweep)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `content_hash` | S0 |  |  |
+| `enrichment_version` | S0 |  |  |
+| `requirements` | S0 | U | model output derived from untrusted posting text |
+| `knockouts` | S0 | U | model output derived from untrusted posting text |
+| `model_seniority` | S0 |  |  |
+| `prompt_versions` | S0 |  |  |
+| `cost_usd_micros` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -648,6 +716,9 @@ Owner **global** · RLS **no** · item T-306 · retention: with the job
 | `importance` | S0 |  |  |
 | `route` | S0 |  |  |
 | `prompt_version` | S0 |  |  |
+| `required` | S0 |  |  |
+| `years` | S0 |  |  |
+| `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -659,9 +730,13 @@ Owner **global** · RLS **no** · item T-306 · retention: with the job
 |---|---|---|---|
 | `id` | S0 |  | uuid v7 |
 | `job_id` | S0 |  |  |
-| `kind` | S0 |  | citizenship \| clearance \| licence \| on_site \| other |
+| `kind` | S0 |  | citizenship \| clearance \| licence \| on_site \| no_sponsorship \| other |
 | `text` | S0 | U |  |
 | `confidence` | S0 |  |  |
+| `quote_start` | S0 |  |  |
+| `quote_end` | S0 |  |  |
+| `detail` | S0 | U |  |
+| `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1221,6 +1296,7 @@ Owner **system** · RLS **no** · item T-210 · retention: 3 years (proof of del
 | `scheduled_for` | S0 |  |  |
 | `completed_at` | S0 |  |  |
 | `status` | S0 |  |  |
+| `proof` | S1 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1430,6 +1506,8 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `user_id` | S1 |  | RLS key |
 | `staff_user_id` | S1 |  |  |
 | `scope` | S1 |  | never includes S3 tables |
+| `scopes` | S1 |  |  |
+| `ticket_ref` | S1 |  |  |
 | `reason` | S1 | F |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |

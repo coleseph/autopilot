@@ -7,6 +7,10 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    answers: {
+      list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
+      put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
+    },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>
         callRoute(routes['auth.callback'], a[0], opts),
@@ -80,6 +84,14 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['preferences.put']>) =>
         callRoute(routes['preferences.put'], a[0], opts),
     },
+    privacy: {
+      cancelDeletion: (...a: ArgsTuple<R['privacy.cancelDeletion']>) =>
+        callRoute(routes['privacy.cancelDeletion'], a[0], opts),
+      deletionStatus: (...a: ArgsTuple<R['privacy.deletionStatus']>) =>
+        callRoute(routes['privacy.deletionStatus'], a[0], opts),
+      requestDeletion: (...a: ArgsTuple<R['privacy.requestDeletion']>) =>
+        callRoute(routes['privacy.requestDeletion'], a[0], opts),
+    },
     profiles: {
       archive: (...a: ArgsTuple<R['profiles.archive']>) =>
         callRoute(routes['profiles.archive'], a[0], opts),
@@ -101,6 +113,22 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['profiles.resolved'], a[0], opts),
       update: (...a: ArgsTuple<R['profiles.update']>) =>
         callRoute(routes['profiles.update'], a[0], opts),
+    },
+    selfId: {
+      get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
+      status: (...a: ArgsTuple<R['selfId.status']>) =>
+        callRoute(routes['selfId.status'], a[0], opts),
+    },
+    support: {
+      activity: (...a: ArgsTuple<R['support.activity']>) =>
+        callRoute(routes['support.activity'], a[0], opts),
+      grants_create: (...a: ArgsTuple<R['support.grants_create']>) =>
+        callRoute(routes['support.grants_create'], a[0], opts),
+      grants_list: (...a: ArgsTuple<R['support.grants_list']>) =>
+        callRoute(routes['support.grants_list'], a[0], opts),
+      grants_revoke: (...a: ArgsTuple<R['support.grants_revoke']>) =>
+        callRoute(routes['support.grants_revoke'], a[0], opts),
     },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>

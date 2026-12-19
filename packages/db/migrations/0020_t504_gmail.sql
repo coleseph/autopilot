@@ -24,6 +24,7 @@ CREATE OR REPLACE FUNCTION app_gmail_connection_count() RETURNS integer
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
 AS $$
 DECLARE
   v_count integer;
@@ -38,6 +39,7 @@ CREATE OR REPLACE FUNCTION app_gmail_mailbox_owner(p_email text) RETURNS uuid
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
 AS $$
 DECLARE
   v_user uuid;
@@ -61,6 +63,7 @@ CREATE OR REPLACE FUNCTION app_gmail_due_syncs(p_stale_seconds integer, p_limit 
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
 AS $$
 BEGIN
   PERFORM set_config('app.gmail_lookup', 'on', true);
@@ -79,7 +82,17 @@ $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app_gmail_due_syncs(integer, integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_gmail_due_syncs(integer, integer) TO autopilot_worker;
 --> statement-breakpoint
--- Retrofit the gate pins onto the definer functions from earlier migrations (0007, 0010).
+-- Retrofit the gate pins onto the definer functions from earlier migrations (0007, 0010, 0016).
+-- The support functions (0016) own the support gates and set them on purpose, so they pin only the
+-- lookup gates here.
 ALTER FUNCTION app_auth_user_id(text) VOLATILE SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
 ALTER FUNCTION app_intent_exemplar_candidates(timestamptz, integer, integer, integer)
-  SET app.gmail_lookup = '' SET app.auth_lookup = '';
+  SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION app_support_authorize(uuid, uuid, text) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_read_account(uuid, uuid) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_read_applications_summary(uuid, uuid) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_read_inbox_summary(uuid, uuid) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_read_agent_activity(uuid, uuid) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_read_profile_structure(uuid, uuid) SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_list_grants() SET app.gmail_lookup = '' SET app.auth_lookup = '';--> statement-breakpoint
+ALTER FUNCTION support_revoke_sessions(uuid, text) SET app.gmail_lookup = '' SET app.auth_lookup = '';

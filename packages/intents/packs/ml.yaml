@@ -1,0 +1,113 @@
+family: ml
+title: 'Machine Learning and AI'
+research_notes: >-
+  Expect years-with-framework questions, publications or research links, and deployment experience. Many forms ask for a Google Scholar or GitHub link.
+questions:
+  - id: ml-01
+    text: 'How many years of experience do you have with PyTorch?'
+    intent: years_experience_skill
+    topic: 'PyTorch'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with PyTorch'
+  - id: ml-02
+    text: 'How many years of experience do you have with TensorFlow?'
+    intent: years_experience_skill
+    topic: 'TensorFlow'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with TensorFlow'
+  - id: ml-03
+    text: 'How many years of experience do you have with Python?'
+    intent: years_experience_skill
+    topic: 'Python'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Python'
+  - id: ml-04
+    text: 'How many years of experience do you have with machine learning?'
+    intent: years_experience_skill
+    topic: 'machine learning'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with machine learning'
+  - id: ml-05
+    text: 'How many years of experience do you have with natural language processing?'
+    intent: years_experience_skill
+    topic: 'natural language processing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with natural language processing'
+  - id: ml-06
+    text: 'How many years of experience do you have with computer vision?'
+    intent: years_experience_skill
+    topic: 'computer vision'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with computer vision'
+  - id: ml-07
+    text: 'Do you have experience with MLOps?'
+    intent: has_skill_experience
+    topic: 'MLOps'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with MLOps?'
+  - id: ml-08
+    text: 'Do you have experience with SQL?'
+    intent: has_skill_experience
+    topic: 'SQL'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with SQL?'
+  - id: ml-09
+    text: 'Do you have experience with Spark?'
+    intent: has_skill_experience
+    topic: 'Spark'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Spark?'
+  - id: ml-10
+    text: 'Do you have experience with large language models?'
+    intent: has_skill_experience
+    topic: 'large language models'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with large language models?'
+  - id: ml-11
+    text: 'Have you worked with PyTorch in a production environment?'
+    intent: has_skill_experience
+    topic: 'PyTorch'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: ml-12
+    text: 'Describe a project where you used TensorFlow'
+    intent: describe_project
+    topic: 'TensorFlow'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving TensorFlow'
+  - id: ml-13
+    text: 'Do you hold any certifications, for example a machine learning certification such as TensorFlow Developer?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: ml-14
+    text: 'Link to your GitHub profile'
+    intent: github_url
+    answer_type: url
+    help: 'Your public code profile link, if you have one.'
+    variants:
+      - 'GitHub URL'

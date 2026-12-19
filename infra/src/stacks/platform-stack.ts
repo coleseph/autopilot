@@ -9,6 +9,7 @@ import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
+import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -77,6 +78,13 @@ export class PlatformStack extends Stack {
     for (const sg of Object.values(this.compute.securityGroups)) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
+
+    const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
+      config,
+      vpc,
+      logKey: this.keys.telemetry,
+    });
+    resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
     this.edge = new Edge(this, 'Edge', {
       config,

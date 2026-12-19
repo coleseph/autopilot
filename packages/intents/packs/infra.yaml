@@ -1,0 +1,113 @@
+family: infra
+title: 'Infrastructure, DevOps and SRE'
+research_notes: >-
+  Screeners ask for years with Kubernetes, Terraform and a cloud provider, and often on-call experience.
+questions:
+  - id: infra-01
+    text: 'How many years of experience do you have with Kubernetes?'
+    intent: years_experience_skill
+    topic: 'Kubernetes'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Kubernetes'
+  - id: infra-02
+    text: 'How many years of experience do you have with Terraform?'
+    intent: years_experience_skill
+    topic: 'Terraform'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Terraform'
+  - id: infra-03
+    text: 'How many years of experience do you have with AWS?'
+    intent: years_experience_skill
+    topic: 'AWS'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with AWS'
+  - id: infra-04
+    text: 'How many years of experience do you have with Linux?'
+    intent: years_experience_skill
+    topic: 'Linux'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Linux'
+  - id: infra-05
+    text: 'How many years of experience do you have with Docker?'
+    intent: years_experience_skill
+    topic: 'Docker'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Docker'
+  - id: infra-06
+    text: 'How many years of experience do you have with CI/CD?'
+    intent: years_experience_skill
+    topic: 'CI/CD'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with CI/CD'
+  - id: infra-07
+    text: 'Do you have experience with Prometheus?'
+    intent: has_skill_experience
+    topic: 'Prometheus'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Prometheus?'
+  - id: infra-08
+    text: 'Do you have experience with Python?'
+    intent: has_skill_experience
+    topic: 'Python'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Python?'
+  - id: infra-09
+    text: 'Do you have experience with Ansible?'
+    intent: has_skill_experience
+    topic: 'Ansible'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Ansible?'
+  - id: infra-10
+    text: 'Do you have experience with incident response?'
+    intent: has_skill_experience
+    topic: 'incident response'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with incident response?'
+  - id: infra-11
+    text: 'Have you worked with Kubernetes in a production environment?'
+    intent: has_skill_experience
+    topic: 'Kubernetes'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: infra-12
+    text: 'Describe a project where you used Terraform'
+    intent: describe_project
+    topic: 'Terraform'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving Terraform'
+  - id: infra-13
+    text: 'Do you hold any certifications, for example a cloud or Kubernetes certification such as CKA?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: infra-14
+    text: 'Link to your GitHub profile'
+    intent: github_url
+    answer_type: url
+    help: 'Your public code profile link, if you have one.'
+    variants:
+      - 'GitHub URL'

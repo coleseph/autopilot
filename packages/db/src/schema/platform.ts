@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -42,9 +43,17 @@ export const deletionRequests = pgTable(
     scheduledFor: text('scheduled_for'), // S0
     completedAt: timestamp('completed_at', TZ), // S0
     status: text('status').notNull(), // S0
+    /** Proof of deletion (T-210 design 3.3): hook names and times, object count, consent summary. */
+    proof: jsonb('proof'), // S1
     ...timestamps(),
   },
-  (t) => [index('deletion_requests_status_idx').on(t.status, t.scheduledFor)],
+  (t) => [
+    index('deletion_requests_status_idx').on(t.status, t.scheduledFor),
+    check(
+      'deletion_requests_status_ck',
+      sql`${t.status} in ('scheduled', 'cancelled', 'running', 'completed', 'failed')`,
+    ),
+  ],
 );
 
 /** audit_events (user, T-105). user_id is NULL only for system-actor events without a subject user (T-102). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
@@ -234,7 +243,10 @@ export const staffUsers = pgTable(
     disabledAt: timestamp('disabled_at', TZ), // S0
     ...timestamps(),
   },
-  () => [],
+  (t) => [
+    uniqueIndex('staff_users_auth_subject_key').on(t.authSubject),
+    check('staff_users_role_ck', sql`${t.role} in ('support', 'admin')`),
+  ],
 );
 
 /** support_access_grants (user, T-512). Retention: 3 years. */
@@ -246,7 +258,11 @@ export const supportAccessGrants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     staffUserId: uuid('staff_user_id').references(() => staffUsers.id), // S1
+    /** Legacy single scope (T-101); superseded by `scopes`, dropped in a later contract migration. */
     scope: text('scope'), // S1
+    /** T-512: closed list of support scopes this grant allows (packages/contracts SUPPORT_SCOPES). */
+    scopes: text('scopes').array(), // S1
+    ticketRef: text('ticket_ref'), // S1
     reason: text('reason'), // S1 F
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1

@@ -276,7 +276,7 @@ describe('session through the API (T-103)', () => {
 
   it('sign-in redirects to the provider URL the API returned', async () => {
     const res = await fetch(`${webBase}/auth/login`, { redirect: 'manual' });
-    expect(res.status).toBe(307);
+    expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('https://auth.example.test/authorize?x=1');
   });
 

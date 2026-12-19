@@ -15,8 +15,11 @@ import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
 import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
+import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
+import type { AnswersService } from '../src/answers/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -77,6 +80,24 @@ export const fakeProfiles: ProfilesService = {
 };
 
 const EMPTY_VOICE = { styleFeatures: null, userBannedPhrases: [], globalBannedPhrases: [] };
+const FAKE_GRANT = {
+  id: R1,
+  scopes: ['account' as const],
+  ticketRef: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  expiresAt: '2026-12-01T01:00:00.000Z',
+  revokedAt: null,
+};
+
+/** Static support service for route-level tests (the matrix); the real one is exercised in support.int.test.ts. */
+export const fakeSupport: SupportService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(FAKE_GRANT),
+  list: () => Promise.resolve([FAKE_GRANT]),
+  revoke: () => Promise.resolve(FAKE_GRANT),
+  activity: () => Promise.resolve({ items: [], nextBefore: null }),
+};
+
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
 export const fakeVoice: VoiceService = {
   get: () => Promise.resolve(EMPTY_VOICE),
@@ -127,6 +148,32 @@ export const fakeGmail: GmailConnectService = {
   handlePush: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
 };
 
+const NO_DELETION = { status: 'none' as const, requestedAt: null, scheduledFor: null };
+/** Static privacy service for route-level tests; the real one is exercised in privacy.int.test.ts. */
+export const fakePrivacy: PrivacyService = {
+  requestDeletion: () => Promise.resolve(NO_DELETION),
+  cancelDeletion: () => Promise.resolve(NO_DELETION),
+  deletionStatus: () => Promise.resolve(NO_DELETION),
+};
+
+/** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */
+export const fakeAnswers: AnswersService = {
+  list: () => Promise.resolve([]),
+  put: (_tx, _u, intentKey, value) =>
+    Promise.resolve({
+      intentKey,
+      label: 'Fake',
+      answerType: 'text',
+      value,
+      source: 'user',
+      confirmedAt: null,
+    }),
+  selfIdStatus: () => Promise.resolve({ questions: [], complete: false }),
+  selfIdGet: () => Promise.resolve(['decline']),
+  selfIdPut: () => Promise.resolve(),
+  selfIdComplete: () => Promise.resolve(false),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -153,9 +200,12 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     auth: createTestAuth().services,
     db: okDb,
     profiles: fakeProfiles,
+    privacy: fakePrivacy,
+    support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
     gmail: fakeGmail,
+    answers: fakeAnswers,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

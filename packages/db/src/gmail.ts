@@ -1,7 +1,7 @@
 /**
  * Gmail integration storage (T-504). Rows hold ids, categories and ciphertext only: no subject,
  * body or sender address is ever written (TM-INB-02). Cross-user questions go through the
- * SECURITY DEFINER functions in migration 0014 and return a count or user ids, never rows.
+ * SECURITY DEFINER functions in migration 0020 and return a count or user ids, never rows.
  */
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Ciphertext } from '@autopilot/crypto';

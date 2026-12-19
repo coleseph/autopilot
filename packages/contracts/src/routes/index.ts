@@ -30,6 +30,12 @@ import {
 } from './inbox';
 import { openapiDoc } from './openapi';
 import {
+  supportActivity,
+  supportGrantsCreate,
+  supportGrantsList,
+  supportGrantsRevoke,
+} from './support';
+import {
   profilesArchive,
   profilesCreate,
   profilesDuplicate,
@@ -42,6 +48,8 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
+import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
+import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -63,6 +71,14 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
+  'privacy.requestDeletion': privacyDeletionRequest,
+  'privacy.cancelDeletion': privacyDeletionCancel,
+  'privacy.deletionStatus': privacyDeletionStatus,
+  'answers.list': answersList,
+  'answers.put': answersPut,
+  'selfId.status': selfIdStatus,
+  'selfId.get': selfIdGet,
+  'selfId.put': selfIdPut,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,
@@ -94,6 +110,10 @@ export const routes = {
   'auth.extension_refresh': authExtensionRefresh,
   'auth.devices_list': authDevicesList,
   'auth.devices_revoke': authDevicesRevoke,
+  'support.grants_create': supportGrantsCreate,
+  'support.grants_list': supportGrantsList,
+  'support.grants_revoke': supportGrantsRevoke,
+  'support.activity': supportActivity,
 } as const;
 
 export type RouteId = keyof typeof routes;

@@ -1,5 +1,5 @@
 {
-  "id": "1a4573b5-76a2-437d-b5bc-ba06afc51e0a",
+  "id": "882c66ed-406f-4d35-9739-5fb7045917bc",
   "prevId": "681e4aa8-4a33-40b6-8b89-b32a78121d5c",
   "version": "7",
   "dialect": "postgresql",
@@ -5920,24 +5920,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "history_cursor": {
-          "name": "history_cursor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_sync_at": {
-          "name": "last_sync_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_push_at": {
-          "name": "last_push_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "watch_expires_at": {
           "name": "watch_expires_at",
           "type": "timestamp with time zone",
@@ -5992,36 +5974,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "gmail_connections_user_key": {
-          "name": "gmail_connections_user_key",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gmail_connections_mailbox_key": {
-          "name": "gmail_connections_mailbox_key",
-          "columns": [
-            {
-              "expression": "lower(\"email\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6042,10 +5994,6 @@
         "gmail_connections_mode_ck": {
           "name": "gmail_connections_mode_ck",
           "value": "\"gmail_connections\".\"mode\" in ('dry_run', 'active')"
-        },
-        "gmail_connections_cursor_ck": {
-          "name": "gmail_connections_cursor_ck",
-          "value": "\"gmail_connections\".\"history_cursor\" ~ '^[0-9]{1,20}$'"
         }
       },
       "isRLSEnabled": false
@@ -8486,12 +8434,33 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "staff_users_auth_subject_key": {
+          "name": "staff_users_auth_subject_key",
+          "columns": [
+            {
+              "expression": "auth_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "staff_users_role_ck": {
+          "name": "staff_users_role_ck",
+          "value": "\"staff_users\".\"role\" in ('support', 'admin')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.stripe_webhook_events": {
@@ -8689,6 +8658,18 @@
         },
         "scope": {
           "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ticket_ref": {
+          "name": "ticket_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": false

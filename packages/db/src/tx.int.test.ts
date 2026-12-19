@@ -208,7 +208,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
     it('deletion requests: the scheduler sees every user, account_deletion only its own user', async () => {
       for (const u of [a, b]) {
         await tdb.pool.query(
-          "INSERT INTO deletion_requests (user_id, status) VALUES ($1, 'pending')",
+          "INSERT INTO deletion_requests (user_id, status) VALUES ($1, 'scheduled')",
           [u],
         );
       }
@@ -221,7 +221,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
       const other = await withSystemTx(db, { scope: 'gmail_sync', userId: a, ...base }, count);
       expect(other.rows).toEqual([]);
       const write = withSystemTx(db, { scope: 'account_deletion', userId: a, ...base }, (tx) =>
-        tx.execute(sql`UPDATE deletion_requests SET status = 'done' WHERE user_id = ${b}`),
+        tx.execute(sql`UPDATE deletion_requests SET status = 'completed' WHERE user_id = ${b}`),
       );
       expect((await write).rowCount).toBe(0);
     });

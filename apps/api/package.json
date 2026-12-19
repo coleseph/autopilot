@@ -17,6 +17,7 @@
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/inbox": "workspace:*",
+    "@autopilot/observability": "workspace:*",
     "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@fastify/cors": "^11.4.3",
