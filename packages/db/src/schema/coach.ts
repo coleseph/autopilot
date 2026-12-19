@@ -111,9 +111,95 @@ export const practiceSessions = pgTable(
     transcript: text('transcript'), // S2 F
     rubricScores: jsonb('rubric_scores'), // S1
     feedback: text('feedback'), // S1 F
+    mode: text('mode'), // S1
+    status: text('status').notNull().default('awaiting_answer'), // S1
+    questionKey: text('question_key'), // S1
+    questionText: text('question_text'), // S1 F
+    durationMs: integer('duration_ms'), // S1
+    metrics: jsonb('metrics'), // S1
+    judgement: jsonb('judgement'), // S2 F
+    scoreKey: text('score_key'), // S0
+    rubricVersion: integer('rubric_version'), // S0
+    sttProvider: text('stt_provider'), // S0
+    sttJobId: uuid('stt_job_id'), // S1
+    failure: text('failure'), // S1
     ...timestamps(),
   },
-  (t) => [index('practice_sessions_user_idx').on(t.userId)],
+  (t) => [
+    index('practice_sessions_user_idx').on(t.userId),
+    index('practice_sessions_score_key_idx').on(t.userId, t.scoreKey, t.rubricVersion),
+    uniqueIndex('practice_sessions_audio_file_key')
+      .on(t.audioFileId)
+      .where(sql`${t.audioFileId} IS NOT NULL`),
+    check('practice_sessions_mode_ck', sql`${t.mode} IS NULL OR ${t.mode} IN ('voice', 'text')`),
+    check(
+      'practice_sessions_status_ck',
+      sql`${t.status} IN ('awaiting_answer', 'transcribing', 'scoring', 'done', 'failed')`,
+    ),
+    check(
+      'practice_sessions_failure_ck',
+      sql`${t.failure} IS NULL OR ${t.failure} IN ('stt_failed', 'too_short', 'no_speech', 'score_unavailable')`,
+    ),
+    check(
+      'practice_sessions_question_key_ck',
+      sql`${t.questionKey} IS NULL OR ${t.questionKey} ~ '^(pack|req|common):[A-Za-z0-9_-]{1,64}$'`,
+    ),
+    check(
+      'practice_sessions_question_text_ck',
+      sql`${t.questionText} IS NULL OR char_length(${t.questionText}) <= 400`,
+    ),
+    check(
+      'practice_sessions_duration_ck',
+      sql`${t.durationMs} IS NULL OR ${t.durationMs} BETWEEN 0 AND 180000`,
+    ),
+  ],
+);
+
+/** practice_schedule (user, T-602). Leitner box per question. Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const practiceSchedule = pgTable(
+  'practice_schedule',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    questionKey: text('question_key').notNull(), // S1
+    box: integer('box').notNull(), // S1
+    dueAt: timestamp('due_at', TZ).notNull(), // S1
+    lastScore: integer('last_score').notNull(), // S1
+    lastSessionId: uuid('last_session_id').references(() => practiceSessions.id, {
+      onDelete: 'set null',
+    }), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('practice_schedule_user_question_key').on(t.userId, t.questionKey),
+    index('practice_schedule_due_idx').on(t.userId, t.dueAt),
+    check('practice_schedule_box_ck', sql`${t.box} BETWEEN 1 AND 5`),
+    check('practice_schedule_score_ck', sql`${t.lastScore} BETWEEN 0 AND 100`),
+    check(
+      'practice_schedule_question_key_ck',
+      sql`${t.questionKey} ~ '^(pack|req|common):[A-Za-z0-9_-]{1,64}$'`,
+    ),
+  ],
+);
+
+/** system_checks (global, T-602). Worker-written health facts the feature flags read (the AI opt-out check). */
+export const systemChecks = pgTable(
+  'system_checks',
+  {
+    name: text('name').primaryKey(), // S0
+    ok: boolean('ok').notNull(), // S0
+    checkedAt: timestamp('checked_at', TZ).notNull(), // S0
+    detailCode: text('detail_code'), // S0
+  },
+  (t) => [
+    check('system_checks_name_ck', sql`${t.name} ~ '^[a-z][a-z0-9_]{0,63}$'`),
+    check(
+      'system_checks_detail_ck',
+      sql`${t.detailCode} IS NULL OR ${t.detailCode} ~ '^[a-z][a-z0-9_]{0,63}$'`,
+    ),
+  ],
 );
 
 /** agent_runs (user, T-607). Retention: 1 year. */
