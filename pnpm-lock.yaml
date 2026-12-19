@@ -227,7 +227,17 @@ importers:
 
   packages/inbox: {}
 
-  packages/intents: {}
+  packages/intents:
+    dependencies:
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
 
   packages/llm-gateway:
     dependencies:

@@ -1,0 +1,1000 @@
+{"id": "q0000", "split": "dev", "question": "I certify that the information provided in this application is true and complete. (optional)", "company": "Vandelay Industries", "label": "accuracy_attestation"}
+{"id": "q0001", "split": "dev", "question": "ADDITIONAL INFORMATION*", "company": "Umbrella Labs", "label": "additional_information"}
+{"id": "q0002", "split": "dev", "question": "Street Address", "company": "Umbrella Labs", "label": "address"}
+{"id": "q0003", "split": "dev", "question": "Are you at least 18 years of age? (Required)", "company": "Hooli", "label": "age_18_or_over"}
+{"id": "q0004", "split": "dev", "question": "DID YOU USE AI TOOLS TO COMPLETE THIS APPLICATION? (required)", "company": "Globex", "label": "ai_use_attestation"}
+{"id": "q0005", "split": "dev", "question": "Are you willing to undergo a background check? (required)", "company": "Acme", "label": "background_check_consent"}
+{"id": "q0006", "split": "dev", "question": "List any relevant certifications (required)", "company": "Northwind", "label": "certifications"}
+{"id": "q0007", "split": "dev", "question": "Cover Letter (Required)", "company": "Globex", "label": "cover_letter_template"}
+{"id": "q0008", "split": "dev", "question": "Have you ever been convicted of a felony?", "company": "Vandelay Industries", "label": "criminal_history"}
+{"id": "q0009", "split": "dev", "question": "Current Company", "company": "Northwind", "label": "current_employer"}
+{"id": "q0010", "split": "dev", "question": "Location*", "company": "Umbrella Labs", "label": "current_location"}
+{"id": "q0011", "split": "dev", "question": "What is your current salary?", "company": "Stark Analytics", "label": "current_salary"}
+{"id": "q0012", "split": "dev", "question": "Current title  ", "company": "Hooli", "label": "current_title"}
+{"id": "q0013", "split": "dev", "question": "Are you currently employed?*", "company": "Hooli", "label": "currently_employed"}
+{"id": "q0014", "split": "dev", "question": "date of birth*", "company": "Northwind", "label": "date_of_birth"}
+{"id": "q0015", "split": "dev", "question": "Tell us about a project you are proud of. (Required)", "company": "Acme", "label": "describe_project"}
+{"id": "q0016", "split": "dev", "question": "Disability Status", "company": "Hooli", "label": "disability_status"}
+{"id": "q0017", "split": "dev", "question": "Do you have a valid driver's license?*", "company": "Vandelay Industries", "label": "drivers_license"}
+{"id": "q0018", "split": "dev", "question": "Are you willing to take a pre-employment drug test? (Required)", "company": "Umbrella Labs", "label": "drug_test_consent"}
+{"id": "q0019", "split": "dev", "question": "Highest level of education (required)", "company": "Northwind", "label": "education_degree"}
+{"id": "q0020", "split": "dev", "question": "Discipline", "company": "Umbrella Labs", "label": "education_field"}
+{"id": "q0021", "split": "dev", "question": "School*", "company": "Initech", "label": "education_school"}
+{"id": "q0022", "split": "dev", "question": "Gender*", "company": "Acme", "label": "eeo_gender"}
+{"id": "q0023", "split": "dev", "question": "Are you Hispanic/Latino?  ", "company": "Globex", "label": "eeo_hispanic_latino"}
+{"id": "q0024", "split": "dev", "question": "Race", "company": "Northwind", "label": "eeo_race"}
+{"id": "q0025", "split": "dev", "question": "What is your sexual orientation?*", "company": "Initech", "label": "eeo_sexual_orientation"}
+{"id": "q0026", "split": "dev", "question": "do you identify as transgender?*", "company": "Stark Analytics", "label": "eeo_transgender"}
+{"id": "q0027", "split": "dev", "question": "Email", "company": "Vandelay Industries", "label": "email"}
+{"id": "q0028", "split": "dev", "question": "ARE YOU A U.S. PERSON AS DEFINED BY EXPORT CONTROL REGULATIONS (ITAR/EAR)? (optional)", "company": "Globex", "label": "export_control"}
+{"id": "q0029", "split": "dev", "question": "First Name (required)", "company": "Northwind", "label": "first_name"}
+{"id": "q0030", "split": "dev", "question": "May we keep your information on file for future opportunities?", "company": "Acme", "label": "future_opportunities_consent"}
+{"id": "q0031", "split": "dev", "question": "GitHub  ", "company": "Vandelay Industries", "label": "github_url"}
+{"id": "q0032", "split": "dev", "question": "Social Security Number (Required)", "company": "Northwind", "label": "government_id"}
+{"id": "q0033", "split": "dev", "question": "GPA (required)", "company": "Globex", "label": "gpa"}
+{"id": "q0034", "split": "dev", "question": "Graduation date (optional)", "company": "Stark Analytics", "label": "graduation_date"}
+{"id": "q0035", "split": "dev", "question": "do you have experience with data pipelines? (optional)", "company": "Umbrella Labs", "label": "has_skill_experience"}
+{"id": "q0036", "split": "dev", "question": "how did you hear about us?  ", "company": "Northwind", "label": "how_did_you_hear"}
+{"id": "q0037", "split": "dev", "question": "Do you require any accommodations for the interview process? (required)", "company": "Umbrella Labs", "label": "interview_accommodation"}
+{"id": "q0038", "split": "dev", "question": "What languages do you speak?", "company": "Acme", "label": "languages_spoken"}
+{"id": "q0039", "split": "dev", "question": "Last Name *", "company": "Initech", "label": "last_name"}
+{"id": "q0040", "split": "dev", "question": "Name", "company": "Umbrella Labs", "label": "legal_name"}
+{"id": "q0041", "split": "dev", "question": "LINKEDIN PROFILE", "company": "Umbrella Labs", "label": "linkedin_url"}
+{"id": "q0042", "split": "dev", "question": "Are you currently subject to a non-compete agreement?*", "company": "Stark Analytics", "label": "non_compete"}
+{"id": "q0043", "split": "dev", "question": "what is your notice period?*", "company": "Vandelay Industries", "label": "notice_period"}
+{"id": "q0044", "split": "dev", "question": "Are you able to work from our office three days a week?", "company": "Stark Analytics", "label": "onsite_commitment"}
+{"id": "q0045", "split": "dev", "question": "Phone", "company": "Initech", "label": "phone"}
+{"id": "q0046", "split": "dev", "question": "Website (optional)", "company": "Vandelay Industries", "label": "portfolio_url"}
+{"id": "q0047", "split": "dev", "question": "Which office location do you prefer? (Required)", "company": "Vandelay Industries", "label": "preferred_location"}
+{"id": "q0048", "split": "dev", "question": "Preferred First Name", "company": "Acme", "label": "preferred_name"}
+{"id": "q0049", "split": "dev", "question": "Have you previously applied to Northwind? (optional)", "company": "Northwind", "label": "previously_applied"}
+{"id": "q0050", "split": "dev", "question": "Have you ever worked for Hooli before? (Required)", "company": "Hooli", "label": "previously_employed_here"}
+{"id": "q0051", "split": "dev", "question": "i acknowledge that i have read the applicant privacy notice  ", "company": "Umbrella Labs", "label": "privacy_consent"}
+{"id": "q0052", "split": "dev", "question": "Pronouns", "company": "Acme", "label": "pronouns"}
+{"id": "q0053", "split": "dev", "question": "WHO REFERRED YOU? (required)", "company": "Umbrella Labs", "label": "referral_name"}
+{"id": "q0054", "split": "dev", "question": "Do you have any relatives currently employed by Northwind?*", "company": "Northwind", "label": "relatives_at_company"}
+{"id": "q0055", "split": "dev", "question": "Are you willing to relocate?", "company": "Globex", "label": "relocation_willingness"}
+{"id": "q0056", "split": "dev", "question": "ARE YOU LOOKING FOR REMOTE, HYBRID OR ONSITE WORK? *", "company": "Acme", "label": "remote_preference"}
+{"id": "q0057", "split": "dev", "question": "Resume/CV (Required)", "company": "Northwind", "label": "resume"}
+{"id": "q0058", "split": "dev", "question": "What are your salary expectations?  ", "company": "Stark Analytics", "label": "salary_expectation"}
+{"id": "q0059", "split": "dev", "question": "do you currently hold an active security clearance? (Required)", "company": "Initech", "label": "security_clearance"}
+{"id": "q0060", "split": "dev", "question": "Do you consent to receive text messages about your application? (required)", "company": "Stark Analytics", "label": "sms_consent"}
+{"id": "q0061", "split": "dev", "question": "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)?", "company": "Vandelay Industries", "label": "sponsorship_required"}
+{"id": "q0062", "split": "dev", "question": "when can you start?", "company": "Globex", "label": "start_date"}
+{"id": "q0063", "split": "dev", "question": "are you willing to travel up to 25% of the time? *", "company": "Acme", "label": "travel_willingness"}
+{"id": "q0064", "split": "dev", "question": "Veteran Status", "company": "Stark Analytics", "label": "veteran_status"}
+{"id": "q0065", "split": "dev", "question": "Why do you want to work at Umbrella Labs? *", "company": "Umbrella Labs", "label": "why_this_role"}
+{"id": "q0066", "split": "dev", "question": "Are you legally authorized to work in the United States without the need for employer sponsorship, now or in the future? (required)", "company": "Initech", "label": "work_auth_no_sponsorship"}
+{"id": "q0067", "split": "dev", "question": "Are you legally authorized to work in the United States?", "company": "Globex", "label": "work_authorization"}
+{"id": "q0068", "split": "dev", "question": "How many years of professional experience do you have? (Required)", "company": "Acme", "label": "years_experience"}
+{"id": "q0069", "split": "dev", "question": "How many years of experience do you have with PostgreSQL?", "company": "Stark Analytics", "label": "years_experience_skill"}
+{"id": "q0070", "split": "dev", "question": "I hereby certify that all statements made in this application are true, correct and complete (required)", "company": "Umbrella Labs", "label": "accuracy_attestation"}
+{"id": "q0071", "split": "dev", "question": "Is there anything else you would like us to know?", "company": "Vandelay Industries", "label": "additional_information"}
+{"id": "q0072", "split": "dev", "question": "Home address (Required)", "company": "Acme", "label": "address"}
+{"id": "q0073", "split": "dev", "question": "Are you 18 years or older?*", "company": "Hooli", "label": "age_18_or_over"}
+{"id": "q0074", "split": "dev", "question": "I confirm I have read and agree to Initech's AI usage policy for candidates (Required)", "company": "Initech", "label": "ai_use_attestation"}
+{"id": "q0075", "split": "dev", "question": "Do you consent to a background check if offered the position?*", "company": "Umbrella Labs", "label": "background_check_consent"}
+{"id": "q0076", "split": "dev", "question": "Do you hold any professional certifications? *", "company": "Umbrella Labs", "label": "certifications"}
+{"id": "q0077", "split": "dev", "question": "Upload a cover letter (optional)", "company": "Umbrella Labs", "label": "cover_letter_template"}
+{"id": "q0078", "split": "dev", "question": "Do you have a criminal record?*", "company": "Globex", "label": "criminal_history"}
+{"id": "q0079", "split": "dev", "question": "Current employer", "company": "Northwind", "label": "current_employer"}
+{"id": "q0080", "split": "dev", "question": "Current Location", "company": "Acme", "label": "current_location"}
+{"id": "q0081", "split": "dev", "question": "Current base compensation *", "company": "Hooli", "label": "current_salary"}
+{"id": "q0082", "split": "dev", "question": "Current job title", "company": "Northwind", "label": "current_title"}
+{"id": "q0083", "split": "dev", "question": "Are you presently working?  ", "company": "Northwind", "label": "currently_employed"}
+{"id": "q0084", "split": "dev", "question": "Birthdate*", "company": "Initech", "label": "date_of_birth"}
+{"id": "q0085", "split": "dev", "question": "describe a technically challenging project you worked on. (required)", "company": "Initech", "label": "describe_project"}
+{"id": "q0086", "split": "dev", "question": "Do you have a disability (or previously had one)? (optional)", "company": "Stark Analytics", "label": "disability_status"}
+{"id": "q0087", "split": "dev", "question": "Do you hold a current driver's license? (optional)", "company": "Northwind", "label": "drivers_license"}
+{"id": "q0088", "split": "dev", "question": "will you submit to a drug screen?", "company": "Initech", "label": "drug_test_consent"}
+{"id": "q0089", "split": "dev", "question": "Degree", "company": "Acme", "label": "education_degree"}
+{"id": "q0090", "split": "dev", "question": "Major  ", "company": "Northwind", "label": "education_field"}
+{"id": "q0091", "split": "dev", "question": "University (Required)", "company": "Initech", "label": "education_school"}
+{"id": "q0092", "split": "dev", "question": "What is your gender? *", "company": "Vandelay Industries", "label": "eeo_gender"}
+{"id": "q0093", "split": "dev", "question": "Do you identify as Hispanic or Latino?", "company": "Northwind", "label": "eeo_hispanic_latino"}
+{"id": "q0094", "split": "dev", "question": "Please identify your race *", "company": "Hooli", "label": "eeo_race"}
+{"id": "q0095", "split": "dev", "question": "how would you describe your sexual orientation?", "company": "Stark Analytics", "label": "eeo_sexual_orientation"}
+{"id": "q0096", "split": "dev", "question": "Do you identify as transgender or as a person of trans experience? *", "company": "Acme", "label": "eeo_transgender"}
+{"id": "q0097", "split": "dev", "question": "email address", "company": "Vandelay Industries", "label": "email"}
+{"id": "q0098", "split": "dev", "question": "This position requires access to export-controlled information. Are you a US person? *", "company": "Globex", "label": "export_control"}
+{"id": "q0099", "split": "dev", "question": "Legal First Name (optional)", "company": "Acme", "label": "first_name"}
+{"id": "q0100", "split": "dev", "question": "Would you like to be considered for other roles at Acme?", "company": "Acme", "label": "future_opportunities_consent"}
+{"id": "q0101", "split": "dev", "question": "GitHub URL", "company": "Acme", "label": "github_url"}
+{"id": "q0102", "split": "dev", "question": "SSN (last 4 digits)*", "company": "Hooli", "label": "government_id"}
+{"id": "q0103", "split": "dev", "question": "What was your cumulative GPA?", "company": "Initech", "label": "gpa"}
+{"id": "q0104", "split": "dev", "question": "Expected graduation year", "company": "Acme", "label": "graduation_date"}
+{"id": "q0105", "split": "dev", "question": "Have you worked with Kubernetes in a production environment?", "company": "Umbrella Labs", "label": "has_skill_experience"}
+{"id": "q0106", "split": "dev", "question": "How did you hear about this job? *", "company": "Stark Analytics", "label": "how_did_you_hear"}
+{"id": "q0107", "split": "dev", "question": "Will you need any accommodations during interviews?", "company": "Vandelay Industries", "label": "interview_accommodation"}
+{"id": "q0108", "split": "dev", "question": "Language proficiency", "company": "Umbrella Labs", "label": "languages_spoken"}
+{"id": "q0109", "split": "dev", "question": "Legal Last Name (required)", "company": "Acme", "label": "last_name"}
+{"id": "q0110", "split": "dev", "question": "Full Name", "company": "Hooli", "label": "legal_name"}
+{"id": "q0111", "split": "dev", "question": "LinkedIn URL (required)", "company": "Stark Analytics", "label": "linkedin_url"}
+{"id": "q0112", "split": "dev", "question": "Do you have any non-compete or non-solicitation agreements that would restrict you? (optional)", "company": "Northwind", "label": "non_compete"}
+{"id": "q0113", "split": "dev", "question": "How much notice do you need to give your current employer? (optional)", "company": "Acme", "label": "notice_period"}
+{"id": "q0114", "split": "dev", "question": "this role is onsite. are you able to commute to the office? *", "company": "Initech", "label": "onsite_commitment"}
+{"id": "q0115", "split": "dev", "question": "Phone Number (optional)", "company": "Initech", "label": "phone"}
+{"id": "q0116", "split": "dev", "question": "PORTFOLIO (required)", "company": "Initech", "label": "portfolio_url"}
+{"id": "q0117", "split": "dev", "question": "Preferred location (optional)", "company": "Umbrella Labs", "label": "preferred_location"}
+{"id": "q0118", "split": "dev", "question": "Preferred name", "company": "Globex", "label": "preferred_name"}
+{"id": "q0119", "split": "dev", "question": "Have you applied to Vandelay Industries before? (optional)", "company": "Vandelay Industries", "label": "previously_applied"}
+{"id": "q0120", "split": "dev", "question": "Have you previously been employed by Initech?", "company": "Initech", "label": "previously_employed_here"}
+{"id": "q0121", "split": "dev", "question": "Do you consent to the processing of your personal data for recruitment purposes? (required)", "company": "Northwind", "label": "privacy_consent"}
+{"id": "q0122", "split": "dev", "question": "What are your pronouns? (optional)", "company": "Acme", "label": "pronouns"}
+{"id": "q0123", "split": "dev", "question": "were you referred by a current employee? if so, please provide their name. (Required)", "company": "Acme", "label": "referral_name"}
+{"id": "q0124", "split": "dev", "question": "ARE YOU RELATED TO ANYONE WHO CURRENTLY WORKS AT STARK ANALYTICS?", "company": "Stark Analytics", "label": "relatives_at_company"}
+{"id": "q0125", "split": "dev", "question": "Would you be open to relocating for this role?", "company": "Hooli", "label": "relocation_willingness"}
+{"id": "q0126", "split": "dev", "question": "Do you prefer remote or hybrid?*", "company": "Umbrella Labs", "label": "remote_preference"}
+{"id": "q0127", "split": "dev", "question": "Resume", "company": "Umbrella Labs", "label": "resume"}
+{"id": "q0128", "split": "dev", "question": "Desired salary (required)", "company": "Northwind", "label": "salary_expectation"}
+{"id": "q0129", "split": "dev", "question": "What is your current clearance level?  ", "company": "Vandelay Industries", "label": "security_clearance"}
+{"id": "q0130", "split": "dev", "question": "I agree to receive SMS updates from Hooli  ", "company": "Hooli", "label": "sms_consent"}
+{"id": "q0131", "split": "dev", "question": "Do you require visa sponsorship?", "company": "Vandelay Industries", "label": "sponsorship_required"}
+{"id": "q0132", "split": "dev", "question": "earliest start date", "company": "Vandelay Industries", "label": "start_date"}
+{"id": "q0133", "split": "dev", "question": "Are you comfortable with business travel? (Required)", "company": "Globex", "label": "travel_willingness"}
+{"id": "q0134", "split": "dev", "question": "Are you a protected veteran? *", "company": "Initech", "label": "veteran_status"}
+{"id": "q0135", "split": "dev", "question": "why are you interested in this role?", "company": "Umbrella Labs", "label": "why_this_role"}
+{"id": "q0136", "split": "dev", "question": "Are you eligible to work in the US without requiring visa sponsorship?  ", "company": "Initech", "label": "work_auth_no_sponsorship"}
+{"id": "q0137", "split": "dev", "question": "Are you currently eligible to work in the US? (required)", "company": "Northwind", "label": "work_authorization"}
+{"id": "q0138", "split": "dev", "question": "Total years of experience (Required)", "company": "Acme", "label": "years_experience"}
+{"id": "q0139", "split": "dev", "question": "Years of experience in Go *", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0140", "split": "dev", "question": "I understand that misrepresentation or omission of facts may result in rejection*", "company": "Globex", "label": "accuracy_attestation"}
+{"id": "q0141", "split": "dev", "question": "anything else you'd like to share with the hiring team? (Required)", "company": "Vandelay Industries", "label": "additional_information"}
+{"id": "q0142", "split": "dev", "question": "Mailing address *", "company": "Umbrella Labs", "label": "address"}
+{"id": "q0143", "split": "dev", "question": "are you over the age of 18? (optional)", "company": "Stark Analytics", "label": "age_18_or_over"}
+{"id": "q0144", "split": "dev", "question": "Was AI used to write your responses to this application? (optional)", "company": "Globex", "label": "ai_use_attestation"}
+{"id": "q0145", "split": "dev", "question": "Would you be willing to complete a pre-employment background screening?", "company": "Vandelay Industries", "label": "background_check_consent"}
+{"id": "q0146", "split": "dev", "question": "Certifications", "company": "Acme", "label": "certifications"}
+{"id": "q0147", "split": "dev", "question": "Cover letter (optional) *", "company": "Vandelay Industries", "label": "cover_letter_template"}
+{"id": "q0148", "split": "dev", "question": "HAVE YOU BEEN CONVICTED OF A CRIME IN THE LAST SEVEN YEARS? *", "company": "Acme", "label": "criminal_history"}
+{"id": "q0149", "split": "dev", "question": "most recent employer", "company": "Northwind", "label": "current_employer"}
+{"id": "q0150", "split": "dev", "question": "Where are you currently based?", "company": "Northwind", "label": "current_location"}
+{"id": "q0151", "split": "dev", "question": "What is your most recent base salary? *", "company": "Globex", "label": "current_salary"}
+{"id": "q0152", "split": "dev", "question": "Most recent job title *", "company": "Stark Analytics", "label": "current_title"}
+{"id": "q0153", "split": "dev", "question": "Are you currently employed? (required)", "company": "Initech", "label": "currently_employed"}
+{"id": "q0154", "split": "dev", "question": "What is your date of birth?", "company": "Initech", "label": "date_of_birth"}
+{"id": "q0155", "split": "dev", "question": "Walk us through a recent project you led. *", "company": "Vandelay Industries", "label": "describe_project"}
+{"id": "q0156", "split": "dev", "question": "Voluntary self-identification of disability (optional)", "company": "Hooli", "label": "disability_status"}
+{"id": "q0157", "split": "dev", "question": "Do you have a valid driver's license? (Required)", "company": "Vandelay Industries", "label": "drivers_license"}
+{"id": "q0158", "split": "dev", "question": "Are you willing to take a pre-employment drug test? (Required)", "company": "Globex", "label": "drug_test_consent"}
+{"id": "q0159", "split": "dev", "question": "What is the highest degree you have completed? (required)", "company": "Globex", "label": "education_degree"}
+{"id": "q0160", "split": "dev", "question": "Field of study *", "company": "Umbrella Labs", "label": "education_field"}
+{"id": "q0161", "split": "dev", "question": "which university did you attend? (optional)", "company": "Initech", "label": "education_school"}
+{"id": "q0162", "split": "dev", "question": "GENDER IDENTITY (optional)", "company": "Stark Analytics", "label": "eeo_gender"}
+{"id": "q0163", "split": "dev", "question": "hispanic or latino?*", "company": "Hooli", "label": "eeo_hispanic_latino"}
+{"id": "q0164", "split": "dev", "question": "Race/Ethnicity", "company": "Acme", "label": "eeo_race"}
+{"id": "q0165", "split": "dev", "question": "Sexual orientation (optional)", "company": "Globex", "label": "eeo_sexual_orientation"}
+{"id": "q0166", "split": "dev", "question": "Do you identify as transgender?*", "company": "Hooli", "label": "eeo_transgender"}
+{"id": "q0167", "split": "dev", "question": "Personal email address", "company": "Northwind", "label": "email"}
+{"id": "q0168", "split": "dev", "question": "ARE YOU A U.S. CITIZEN, PERMANENT RESIDENT, OR PROTECTED INDIVIDUAL UNDER ITAR?  ", "company": "Vandelay Industries", "label": "export_control"}
+{"id": "q0169", "split": "dev", "question": "First name (as it appears on official documents)*", "company": "Northwind", "label": "first_name"}
+{"id": "q0170", "split": "dev", "question": "I would like to be contacted about future job openings (optional)", "company": "Stark Analytics", "label": "future_opportunities_consent"}
+{"id": "q0171", "split": "dev", "question": "Github profile (Required)", "company": "Globex", "label": "github_url"}
+{"id": "q0172", "split": "dev", "question": "National ID number (required)", "company": "Acme", "label": "government_id"}
+{"id": "q0173", "split": "dev", "question": "Undergraduate GPA (optional)", "company": "Hooli", "label": "gpa"}
+{"id": "q0174", "split": "dev", "question": "When did you graduate? (optional)", "company": "Umbrella Labs", "label": "graduation_date"}
+{"id": "q0175", "split": "dev", "question": "Do you have professional experience using Salesforce?  ", "company": "Vandelay Industries", "label": "has_skill_experience"}
+{"id": "q0176", "split": "dev", "question": "How did you learn about this opportunity? (Required)", "company": "Stark Analytics", "label": "how_did_you_hear"}
+{"id": "q0177", "split": "dev", "question": "Please let us know if you need an accommodation to participate in the hiring process  ", "company": "Stark Analytics", "label": "interview_accommodation"}
+{"id": "q0178", "split": "dev", "question": "Do you speak Spanish fluently? (Required)", "company": "Stark Analytics", "label": "languages_spoken"}
+{"id": "q0179", "split": "dev", "question": "Surname (optional)", "company": "Vandelay Industries", "label": "last_name"}
+{"id": "q0180", "split": "dev", "question": "Full legal name (optional)", "company": "Vandelay Industries", "label": "legal_name"}
+{"id": "q0181", "split": "dev", "question": "Linkedin", "company": "Hooli", "label": "linkedin_url"}
+{"id": "q0182", "split": "dev", "question": "are you bound by any restrictive covenants? (required)", "company": "Hooli", "label": "non_compete"}
+{"id": "q0183", "split": "dev", "question": "notice period (weeks)*", "company": "Stark Analytics", "label": "notice_period"}
+{"id": "q0184", "split": "dev", "question": "are you able to work on-site in our new york office?", "company": "Hooli", "label": "onsite_commitment"}
+{"id": "q0185", "split": "dev", "question": "Mobile phone number  ", "company": "Initech", "label": "phone"}
+{"id": "q0186", "split": "dev", "question": "Personal Website*", "company": "Globex", "label": "portfolio_url"}
+{"id": "q0187", "split": "dev", "question": "WHICH OF OUR OFFICES WOULD YOU LIKE TO WORK FROM? (required)", "company": "Umbrella Labs", "label": "preferred_location"}
+{"id": "q0188", "split": "dev", "question": "what name would you like us to call you?", "company": "Umbrella Labs", "label": "preferred_name"}
+{"id": "q0189", "split": "dev", "question": "Have you previously applied to Umbrella Labs?", "company": "Umbrella Labs", "label": "previously_applied"}
+{"id": "q0190", "split": "dev", "question": "are you a former employee of initech? (required)", "company": "Initech", "label": "previously_employed_here"}
+{"id": "q0191", "split": "dev", "question": "I have read and agree to the candidate privacy policy", "company": "Initech", "label": "privacy_consent"}
+{"id": "q0192", "split": "dev", "question": "Please share your pronouns (optional)*", "company": "Stark Analytics", "label": "pronouns"}
+{"id": "q0193", "split": "dev", "question": "Referral name", "company": "Northwind", "label": "referral_name"}
+{"id": "q0194", "split": "dev", "question": "Do you have family members working at Northwind? (optional)", "company": "Northwind", "label": "relatives_at_company"}
+{"id": "q0195", "split": "dev", "question": "ARE YOU OPEN TO RELOCATION TO SAN FRANCISCO? (required)", "company": "Initech", "label": "relocation_willingness"}
+{"id": "q0196", "split": "dev", "question": "work arrangement preference  ", "company": "Umbrella Labs", "label": "remote_preference"}
+{"id": "q0197", "split": "dev", "question": "upload your resume", "company": "Initech", "label": "resume"}
+{"id": "q0198", "split": "dev", "question": "What is your expected base salary?*", "company": "Acme", "label": "salary_expectation"}
+{"id": "q0199", "split": "dev", "question": "Do you have an active TS/SCI clearance?", "company": "Globex", "label": "security_clearance"}
+{"id": "q0200", "split": "dev", "question": "Can we text you about interview scheduling?", "company": "Umbrella Labs", "label": "sms_consent"}
+{"id": "q0201", "split": "dev", "question": "will you require the company to sponsor a work visa now or in the future? *", "company": "Globex", "label": "sponsorship_required"}
+{"id": "q0202", "split": "dev", "question": "When would you be available to start?", "company": "Hooli", "label": "start_date"}
+{"id": "q0203", "split": "dev", "question": "This role requires travel up to 50%. Are you able to travel?*", "company": "Stark Analytics", "label": "travel_willingness"}
+{"id": "q0204", "split": "dev", "question": "Have you served in the military?  ", "company": "Northwind", "label": "veteran_status"}
+{"id": "q0205", "split": "dev", "question": "what excites you about joining hooli? (optional)", "company": "Hooli", "label": "why_this_role"}
+{"id": "q0206", "split": "dev", "question": "Are you able to work in the U.S. without sponsorship? (Required)", "company": "Stark Analytics", "label": "work_auth_no_sponsorship"}
+{"id": "q0207", "split": "dev", "question": "Do you have the legal right to work in the country where this job is located? (optional)", "company": "Acme", "label": "work_authorization"}
+{"id": "q0208", "split": "dev", "question": "Years of relevant work experience", "company": "Globex", "label": "years_experience"}
+{"id": "q0209", "split": "dev", "question": "How many years have you worked with Terraform? (optional)", "company": "Hooli", "label": "years_experience_skill"}
+{"id": "q0210", "split": "dev", "question": "I certify that the information provided in this application is true and complete.", "company": "Stark Analytics", "label": "accuracy_attestation"}
+{"id": "q0211", "split": "dev", "question": "Additional Information  ", "company": "Initech", "label": "additional_information"}
+{"id": "q0212", "split": "dev", "question": "Address Line 1 (required)", "company": "Acme", "label": "address"}
+{"id": "q0213", "split": "dev", "question": "Are you at least 18 years of age? (optional)", "company": "Hooli", "label": "age_18_or_over"}
+{"id": "q0214", "split": "dev", "question": "Did you use AI tools to complete this application? (Required)", "company": "Umbrella Labs", "label": "ai_use_attestation"}
+{"id": "q0215", "split": "dev", "question": "Are you willing to undergo a background check? (Required)", "company": "Northwind", "label": "background_check_consent"}
+{"id": "q0216", "split": "dev", "question": "List any relevant certifications*", "company": "Globex", "label": "certifications"}
+{"id": "q0217", "split": "dev", "question": "Cover Letter*", "company": "Umbrella Labs", "label": "cover_letter_template"}
+{"id": "q0218", "split": "dev", "question": "Have you ever been convicted of a felony? (required)", "company": "Hooli", "label": "criminal_history"}
+{"id": "q0219", "split": "dev", "question": "Where do you currently work? (Required)", "company": "Vandelay Industries", "label": "current_employer"}
+{"id": "q0220", "split": "dev", "question": "City (optional)", "company": "Vandelay Industries", "label": "current_location"}
+{"id": "q0221", "split": "dev", "question": "What is your current salary?*", "company": "Initech", "label": "current_salary"}
+{"id": "q0222", "split": "dev", "question": "What is your current role?  ", "company": "Initech", "label": "current_title"}
+{"id": "q0223", "split": "dev", "question": "Are you presently working? (Required)", "company": "Hooli", "label": "currently_employed"}
+{"id": "q0224", "split": "dev", "question": "Date of Birth (Required)", "company": "Vandelay Industries", "label": "date_of_birth"}
+{"id": "q0225", "split": "dev", "question": "Tell us about a project you are proud of.", "company": "Stark Analytics", "label": "describe_project"}
+{"id": "q0226", "split": "dev", "question": "Disability Status  ", "company": "Northwind", "label": "disability_status"}
+{"id": "q0227", "split": "dev", "question": "do you hold a current driver's license? (Required)", "company": "Stark Analytics", "label": "drivers_license"}
+{"id": "q0228", "split": "dev", "question": "Will you submit to a drug screen? (Required)", "company": "Initech", "label": "drug_test_consent"}
+{"id": "q0229", "split": "dev", "question": "Education level  ", "company": "Umbrella Labs", "label": "education_degree"}
+{"id": "q0230", "split": "dev", "question": "What did you study? (optional)", "company": "Stark Analytics", "label": "education_field"}
+{"id": "q0231", "split": "dev", "question": "School name (optional)", "company": "Northwind", "label": "education_school"}
+{"id": "q0232", "split": "dev", "question": "Please select your gender (optional)", "company": "Globex", "label": "eeo_gender"}
+{"id": "q0233", "split": "dev", "question": "are you hispanic/latino? (Required)", "company": "Hooli", "label": "eeo_hispanic_latino"}
+{"id": "q0234", "split": "dev", "question": "What is your racial/ethnic background? (required)", "company": "Stark Analytics", "label": "eeo_race"}
+{"id": "q0235", "split": "dev", "question": "What is your sexual orientation? (required)", "company": "Northwind", "label": "eeo_sexual_orientation"}
+{"id": "q0236", "split": "dev", "question": "Do you identify as transgender or as a person of trans experience? *", "company": "Stark Analytics", "label": "eeo_transgender"}
+{"id": "q0237", "split": "dev", "question": "Preferred email (optional)", "company": "Stark Analytics", "label": "email"}
+{"id": "q0238", "split": "dev", "question": "Are you a U.S. person as defined by export control regulations (ITAR/EAR)? (optional)", "company": "Umbrella Labs", "label": "export_control"}
+{"id": "q0239", "split": "dev", "question": "Given name", "company": "Hooli", "label": "first_name"}
+{"id": "q0240", "split": "dev", "question": "May we keep your information on file for future opportunities? (required)", "company": "Northwind", "label": "future_opportunities_consent"}
+{"id": "q0241", "split": "dev", "question": "Link to your GitHub  ", "company": "Northwind", "label": "github_url"}
+{"id": "q0242", "split": "dev", "question": "Passport number", "company": "Acme", "label": "government_id"}
+{"id": "q0243", "split": "dev", "question": "GPA (Required)", "company": "Initech", "label": "gpa"}
+{"id": "q0244", "split": "dev", "question": "Graduation date*", "company": "Northwind", "label": "graduation_date"}
+{"id": "q0245", "split": "dev", "question": "Have you used PostgreSQL before?", "company": "Globex", "label": "has_skill_experience"}
+{"id": "q0246", "split": "dev", "question": "Where did you hear about this position?*", "company": "Hooli", "label": "how_did_you_hear"}
+{"id": "q0247", "split": "dev", "question": "Do you require any accommodations for the interview process? (required)", "company": "Umbrella Labs", "label": "interview_accommodation"}
+{"id": "q0248", "split": "dev", "question": "SPOKEN LANGUAGES *", "company": "Hooli", "label": "languages_spoken"}
+{"id": "q0249", "split": "dev", "question": "Family name *", "company": "Globex", "label": "last_name"}
+{"id": "q0250", "split": "dev", "question": "Your name", "company": "Vandelay Industries", "label": "legal_name"}
+{"id": "q0251", "split": "dev", "question": "Link to your LinkedIn profile", "company": "Northwind", "label": "linkedin_url"}
+{"id": "q0252", "split": "dev", "question": "Are you currently subject to a non-compete agreement? (required)", "company": "Umbrella Labs", "label": "non_compete"}
+{"id": "q0253", "split": "dev", "question": "What is your notice period?  ", "company": "Umbrella Labs", "label": "notice_period"}
+{"id": "q0254", "split": "dev", "question": "Can you come into the office 4 days per week?", "company": "Stark Analytics", "label": "onsite_commitment"}
+{"id": "q0255", "split": "dev", "question": "cell phone number  ", "company": "Globex", "label": "phone"}
+{"id": "q0256", "split": "dev", "question": "Other website (Required)", "company": "Hooli", "label": "portfolio_url"}
+{"id": "q0257", "split": "dev", "question": "Office location preference", "company": "Stark Analytics", "label": "preferred_location"}
+{"id": "q0258", "split": "dev", "question": "nickname (if different) (Required)", "company": "Globex", "label": "preferred_name"}
+{"id": "q0259", "split": "dev", "question": "Have you applied to Umbrella Labs before?*", "company": "Umbrella Labs", "label": "previously_applied"}
+{"id": "q0260", "split": "dev", "question": "Have you ever worked for Stark Analytics before?*", "company": "Stark Analytics", "label": "previously_employed_here"}
+{"id": "q0261", "split": "dev", "question": "i acknowledge that i have read the applicant privacy notice (required)", "company": "Vandelay Industries", "label": "privacy_consent"}
+{"id": "q0262", "split": "dev", "question": "pronouns *", "company": "Hooli", "label": "pronouns"}
+{"id": "q0263", "split": "dev", "question": "NAME OF THE EMPLOYEE WHO REFERRED YOU (required)", "company": "Umbrella Labs", "label": "referral_name"}
+{"id": "q0264", "split": "dev", "question": "Do you have any relatives currently employed by Initech?", "company": "Initech", "label": "relatives_at_company"}
+{"id": "q0265", "split": "dev", "question": "If not local, would you be willing to relocate?  ", "company": "Northwind", "label": "relocation_willingness"}
+{"id": "q0266", "split": "dev", "question": "are you looking for remote, hybrid or onsite work? (Required)", "company": "Vandelay Industries", "label": "remote_preference"}
+{"id": "q0267", "split": "dev", "question": "CV (optional)", "company": "Acme", "label": "resume"}
+{"id": "q0268", "split": "dev", "question": "What are your compensation expectations for this role?*", "company": "Initech", "label": "salary_expectation"}
+{"id": "q0269", "split": "dev", "question": "Do you currently hold an active security clearance? (required)", "company": "Umbrella Labs", "label": "security_clearance"}
+{"id": "q0270", "split": "dev", "question": "Do you consent to receive text messages about your application?", "company": "Acme", "label": "sms_consent"}
+{"id": "q0271", "split": "dev", "question": "Would you need immigration sponsorship to work for us?  ", "company": "Hooli", "label": "sponsorship_required"}
+{"id": "q0272", "split": "dev", "question": "What is your desired start date? (Required)", "company": "Hooli", "label": "start_date"}
+{"id": "q0273", "split": "dev", "question": "Are you willing to travel up to 25% of the time?  ", "company": "Initech", "label": "travel_willingness"}
+{"id": "q0274", "split": "dev", "question": "Please select your veteran status (required)", "company": "Vandelay Industries", "label": "veteran_status"}
+{"id": "q0275", "split": "dev", "question": "why initech? (Required)", "company": "Initech", "label": "why_this_role"}
+{"id": "q0276", "split": "dev", "question": "Are you legally authorized to work in the United States without the need for employer sponsorship, now or in the future?", "company": "Northwind", "label": "work_auth_no_sponsorship"}
+{"id": "q0277", "split": "dev", "question": "Are you authorized to work in the country for which you are applying?", "company": "Umbrella Labs", "label": "work_authorization"}
+{"id": "q0278", "split": "dev", "question": "How long have you been working professionally? (optional)", "company": "Hooli", "label": "years_experience"}
+{"id": "q0279", "split": "dev", "question": "How many years of hands-on experience do you have using Go? (optional)", "company": "Initech", "label": "years_experience_skill"}
+{"id": "q0280", "split": "dev", "question": "I hereby certify that all statements made in this application are true, correct and complete  ", "company": "Hooli", "label": "accuracy_attestation"}
+{"id": "q0281", "split": "dev", "question": "Is there anything else you would like us to know? *", "company": "Vandelay Industries", "label": "additional_information"}
+{"id": "q0282", "split": "dev", "question": "street address", "company": "Globex", "label": "address"}
+{"id": "q0283", "split": "dev", "question": "Are you 18 years or older? (Required)", "company": "Hooli", "label": "age_18_or_over"}
+{"id": "q0284", "split": "dev", "question": "I confirm I have read and agree to Acme's AI usage policy for candidates  ", "company": "Acme", "label": "ai_use_attestation"}
+{"id": "q0285", "split": "dev", "question": "Do you consent to a background check if offered the position?*", "company": "Acme", "label": "background_check_consent"}
+{"id": "q0286", "split": "dev", "question": "Do you hold any professional certifications?", "company": "Acme", "label": "certifications"}
+{"id": "q0287", "split": "dev", "question": "Upload a cover letter (required)", "company": "Hooli", "label": "cover_letter_template"}
+{"id": "q0288", "split": "dev", "question": "do you have a criminal record? (Required)", "company": "Umbrella Labs", "label": "criminal_history"}
+{"id": "q0289", "split": "dev", "question": "current company *", "company": "Acme", "label": "current_employer"}
+{"id": "q0290", "split": "dev", "question": "Location (City)  ", "company": "Acme", "label": "current_location"}
+{"id": "q0291", "split": "dev", "question": "Current base compensation  ", "company": "Acme", "label": "current_salary"}
+{"id": "q0292", "split": "dev", "question": "Current title  ", "company": "Stark Analytics", "label": "current_title"}
+{"id": "q0293", "split": "dev", "question": "Are you currently employed? (optional)", "company": "Stark Analytics", "label": "currently_employed"}
+{"id": "q0294", "split": "dev", "question": "Birthdate  ", "company": "Vandelay Industries", "label": "date_of_birth"}
+{"id": "q0295", "split": "dev", "question": "Describe a technically challenging project you worked on.", "company": "Umbrella Labs", "label": "describe_project"}
+{"id": "q0296", "split": "dev", "question": "do you have a disability (or previously had one)? (optional)", "company": "Acme", "label": "disability_status"}
+{"id": "q0297", "split": "dev", "question": "Do you have a valid driver's license?", "company": "Initech", "label": "drivers_license"}
+{"id": "q0298", "split": "dev", "question": "Are you willing to take a pre-employment drug test? *", "company": "Hooli", "label": "drug_test_consent"}
+{"id": "q0299", "split": "dev", "question": "Highest level of education  ", "company": "Umbrella Labs", "label": "education_degree"}
+{"id": "q0300", "split": "dev", "question": "Discipline*", "company": "Acme", "label": "education_field"}
+{"id": "q0301", "split": "dev", "question": "School", "company": "Stark Analytics", "label": "education_school"}
+{"id": "q0302", "split": "dev", "question": "Gender", "company": "Vandelay Industries", "label": "eeo_gender"}
+{"id": "q0303", "split": "dev", "question": "Do you identify as Hispanic or Latino?  ", "company": "Acme", "label": "eeo_hispanic_latino"}
+{"id": "q0304", "split": "dev", "question": "Race  ", "company": "Hooli", "label": "eeo_race"}
+{"id": "q0305", "split": "dev", "question": "how would you describe your sexual orientation? (required)", "company": "Hooli", "label": "eeo_sexual_orientation"}
+{"id": "q0306", "split": "dev", "question": "Do you identify as transgender? *", "company": "Initech", "label": "eeo_transgender"}
+{"id": "q0307", "split": "dev", "question": "Email (Required)", "company": "Hooli", "label": "email"}
+{"id": "q0308", "split": "dev", "question": "This position requires access to export-controlled information. Are you a US person?  ", "company": "Northwind", "label": "export_control"}
+{"id": "q0309", "split": "dev", "question": "First Name *", "company": "Hooli", "label": "first_name"}
+{"id": "q0310", "split": "dev", "question": "Would you like to be considered for other roles at Vandelay Industries? (Required)", "company": "Vandelay Industries", "label": "future_opportunities_consent"}
+{"id": "q0311", "split": "dev", "question": "GitHub", "company": "Northwind", "label": "github_url"}
+{"id": "q0312", "split": "dev", "question": "Social Security Number *", "company": "Hooli", "label": "government_id"}
+{"id": "q0313", "split": "dev", "question": "What was your cumulative GPA?", "company": "Hooli", "label": "gpa"}
+{"id": "q0314", "split": "dev", "question": "Expected graduation year (optional)", "company": "Acme", "label": "graduation_date"}
+{"id": "q0315", "split": "dev", "question": "do you have experience with go? (optional)", "company": "Globex", "label": "has_skill_experience"}
+{"id": "q0316", "split": "dev", "question": "Source (optional)", "company": "Globex", "label": "how_did_you_hear"}
+{"id": "q0317", "split": "dev", "question": "Will you need any accommodations during interviews? *", "company": "Northwind", "label": "interview_accommodation"}
+{"id": "q0318", "split": "dev", "question": "What languages do you speak? (required)", "company": "Acme", "label": "languages_spoken"}
+{"id": "q0319", "split": "dev", "question": "Last Name (required)", "company": "Stark Analytics", "label": "last_name"}
+{"id": "q0320", "split": "dev", "question": "Name", "company": "Umbrella Labs", "label": "legal_name"}
+{"id": "q0321", "split": "dev", "question": "LinkedIn Profile*", "company": "Stark Analytics", "label": "linkedin_url"}
+{"id": "q0322", "split": "dev", "question": "do you have any non-compete or non-solicitation agreements that would restrict you? *", "company": "Umbrella Labs", "label": "non_compete"}
+{"id": "q0323", "split": "dev", "question": "how much notice do you need to give your current employer?*", "company": "Northwind", "label": "notice_period"}
+{"id": "q0324", "split": "dev", "question": "Are you able to work from our office three days a week?", "company": "Umbrella Labs", "label": "onsite_commitment"}
+{"id": "q0325", "split": "dev", "question": "Phone (Required)", "company": "Vandelay Industries", "label": "phone"}
+{"id": "q0326", "split": "dev", "question": "Portfolio URL", "company": "Stark Analytics", "label": "portfolio_url"}
+{"id": "q0327", "split": "dev", "question": "Which office location do you prefer? *", "company": "Hooli", "label": "preferred_location"}
+{"id": "q0328", "split": "dev", "question": "Preferred First Name *", "company": "Hooli", "label": "preferred_name"}
+{"id": "q0329", "split": "dev", "question": "Have you previously applied to Hooli? (optional)", "company": "Hooli", "label": "previously_applied"}
+{"id": "q0330", "split": "dev", "question": "Have you previously been employed by Initech? *", "company": "Initech", "label": "previously_employed_here"}
+{"id": "q0331", "split": "dev", "question": "Do you consent to the processing of your personal data for recruitment purposes? (required)", "company": "Umbrella Labs", "label": "privacy_consent"}
+{"id": "q0332", "split": "dev", "question": "What are your pronouns? (required)", "company": "Initech", "label": "pronouns"}
+{"id": "q0333", "split": "dev", "question": "Who referred you? (Required)", "company": "Umbrella Labs", "label": "referral_name"}
+{"id": "q0334", "split": "dev", "question": "Are you related to anyone who currently works at Initech? (optional)", "company": "Initech", "label": "relatives_at_company"}
+{"id": "q0335", "split": "dev", "question": "Are you willing to relocate? (optional)", "company": "Globex", "label": "relocation_willingness"}
+{"id": "q0336", "split": "dev", "question": "DO YOU PREFER REMOTE OR HYBRID?*", "company": "Initech", "label": "remote_preference"}
+{"id": "q0337", "split": "dev", "question": "RESUME/CV  ", "company": "Hooli", "label": "resume"}
+{"id": "q0338", "split": "dev", "question": "Salary requirements *", "company": "Initech", "label": "salary_expectation"}
+{"id": "q0339", "split": "dev", "question": "What is your current clearance level? (required)", "company": "Northwind", "label": "security_clearance"}
+{"id": "q0340", "split": "dev", "question": "I agree to receive SMS updates from Stark Analytics*", "company": "Stark Analytics", "label": "sms_consent"}
+{"id": "q0341", "split": "dev", "question": "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)?*", "company": "Vandelay Industries", "label": "sponsorship_required"}
+{"id": "q0342", "split": "dev", "question": "Start date availability", "company": "Globex", "label": "start_date"}
+{"id": "q0343", "split": "dev", "question": "Are you comfortable with business travel? (optional)", "company": "Hooli", "label": "travel_willingness"}
+{"id": "q0344", "split": "dev", "question": "Veteran Status*", "company": "Umbrella Labs", "label": "veteran_status"}
+{"id": "q0345", "split": "dev", "question": "What interests you about this position?", "company": "Hooli", "label": "why_this_role"}
+{"id": "q0346", "split": "dev", "question": "Are you eligible to work in the US without requiring visa sponsorship?  ", "company": "Northwind", "label": "work_auth_no_sponsorship"}
+{"id": "q0347", "split": "dev", "question": "Are you legally authorized to work in the United States? (required)", "company": "Globex", "label": "work_authorization"}
+{"id": "q0348", "split": "dev", "question": "How many years of professional experience do you have? *", "company": "Northwind", "label": "years_experience"}
+{"id": "q0349", "split": "dev", "question": "How many years of experience do you have with Kubernetes?  ", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0350", "split": "dev", "question": "I understand that misrepresentation or omission of facts may result in rejection*", "company": "Hooli", "label": "accuracy_attestation"}
+{"id": "q0351", "split": "dev", "question": "Anything else you'd like to share with the hiring team?", "company": "Umbrella Labs", "label": "additional_information"}
+{"id": "q0352", "split": "dev", "question": "Home address *", "company": "Umbrella Labs", "label": "address"}
+{"id": "q0353", "split": "dev", "question": "Are you over the age of 18? *", "company": "Vandelay Industries", "label": "age_18_or_over"}
+{"id": "q0354", "split": "dev", "question": "was ai used to write your responses to this application?*", "company": "Vandelay Industries", "label": "ai_use_attestation"}
+{"id": "q0355", "split": "dev", "question": "would you be willing to complete a pre-employment background screening?  ", "company": "Vandelay Industries", "label": "background_check_consent"}
+{"id": "q0356", "split": "dev", "question": "certifications*", "company": "Umbrella Labs", "label": "certifications"}
+{"id": "q0357", "split": "dev", "question": "Cover letter (optional)", "company": "Stark Analytics", "label": "cover_letter_template"}
+{"id": "q0358", "split": "dev", "question": "Have you been convicted of a crime in the last seven years? (optional)", "company": "Globex", "label": "criminal_history"}
+{"id": "q0359", "split": "dev", "question": "Current employer (required)", "company": "Vandelay Industries", "label": "current_employer"}
+{"id": "q0360", "split": "dev", "question": "What city and state do you currently live in?", "company": "Stark Analytics", "label": "current_location"}
+{"id": "q0361", "split": "dev", "question": "WHAT IS YOUR MOST RECENT BASE SALARY? *", "company": "Initech", "label": "current_salary"}
+{"id": "q0362", "split": "dev", "question": "Current job title (required)", "company": "Umbrella Labs", "label": "current_title"}
+{"id": "q0363", "split": "dev", "question": "Are you presently working? *", "company": "Acme", "label": "currently_employed"}
+{"id": "q0364", "split": "dev", "question": "What is your date of birth? (optional)", "company": "Vandelay Industries", "label": "date_of_birth"}
+{"id": "q0365", "split": "dev", "question": "walk us through a recent project you led. *", "company": "Acme", "label": "describe_project"}
+{"id": "q0366", "split": "dev", "question": "Voluntary self-identification of disability (optional)", "company": "Umbrella Labs", "label": "disability_status"}
+{"id": "q0367", "split": "dev", "question": "DO YOU HOLD A CURRENT DRIVER'S LICENSE? (Required)", "company": "Vandelay Industries", "label": "drivers_license"}
+{"id": "q0368", "split": "dev", "question": "Will you submit to a drug screen?  ", "company": "Northwind", "label": "drug_test_consent"}
+{"id": "q0369", "split": "dev", "question": "Degree", "company": "Stark Analytics", "label": "education_degree"}
+{"id": "q0370", "split": "dev", "question": "Major  ", "company": "Acme", "label": "education_field"}
+{"id": "q0371", "split": "dev", "question": "University", "company": "Globex", "label": "education_school"}
+{"id": "q0372", "split": "dev", "question": "What is your gender? *", "company": "Acme", "label": "eeo_gender"}
+{"id": "q0373", "split": "dev", "question": "hispanic or latino? (required)", "company": "Umbrella Labs", "label": "eeo_hispanic_latino"}
+{"id": "q0374", "split": "dev", "question": "Please identify your race*", "company": "Umbrella Labs", "label": "eeo_race"}
+{"id": "q0375", "split": "dev", "question": "Sexual orientation  ", "company": "Acme", "label": "eeo_sexual_orientation"}
+{"id": "q0376", "split": "dev", "question": "Do you identify as transgender or as a person of trans experience?*", "company": "Umbrella Labs", "label": "eeo_transgender"}
+{"id": "q0377", "split": "dev", "question": "Email Address", "company": "Initech", "label": "email"}
+{"id": "q0378", "split": "dev", "question": "Are you a U.S. citizen, permanent resident, or protected individual under ITAR? *", "company": "Initech", "label": "export_control"}
+{"id": "q0379", "split": "dev", "question": "legal first name  ", "company": "Northwind", "label": "first_name"}
+{"id": "q0380", "split": "dev", "question": "I would like to be contacted about future job openings (required)", "company": "Initech", "label": "future_opportunities_consent"}
+{"id": "q0381", "split": "dev", "question": "GitHub URL *", "company": "Stark Analytics", "label": "github_url"}
+{"id": "q0382", "split": "dev", "question": "SSN (last 4 digits)", "company": "Northwind", "label": "government_id"}
+{"id": "q0383", "split": "dev", "question": "Undergraduate GPA", "company": "Umbrella Labs", "label": "gpa"}
+{"id": "q0384", "split": "dev", "question": "when did you graduate? (Required)", "company": "Hooli", "label": "graduation_date"}
+{"id": "q0385", "split": "dev", "question": "Have you worked with AWS in a production environment?", "company": "Hooli", "label": "has_skill_experience"}
+{"id": "q0386", "split": "dev", "question": "How did you hear about us? (required)", "company": "Vandelay Industries", "label": "how_did_you_hear"}
+{"id": "q0387", "split": "dev", "question": "Please let us know if you need an accommodation to participate in the hiring process*", "company": "Northwind", "label": "interview_accommodation"}
+{"id": "q0388", "split": "dev", "question": "Language proficiency", "company": "Acme", "label": "languages_spoken"}
+{"id": "q0389", "split": "dev", "question": "Legal Last Name  ", "company": "Initech", "label": "last_name"}
+{"id": "q0390", "split": "dev", "question": "Full Name (optional)", "company": "Globex", "label": "legal_name"}
+{"id": "q0391", "split": "dev", "question": "linkedin url", "company": "Acme", "label": "linkedin_url"}
+{"id": "q0392", "split": "dev", "question": "Are you bound by any restrictive covenants? (optional)", "company": "Hooli", "label": "non_compete"}
+{"id": "q0393", "split": "dev", "question": "Notice period (weeks)*", "company": "Umbrella Labs", "label": "notice_period"}
+{"id": "q0394", "split": "dev", "question": "this role is onsite. are you able to commute to the office?", "company": "Northwind", "label": "onsite_commitment"}
+{"id": "q0395", "split": "dev", "question": "Phone Number", "company": "Vandelay Industries", "label": "phone"}
+{"id": "q0396", "split": "dev", "question": "Website (Required)", "company": "Hooli", "label": "portfolio_url"}
+{"id": "q0397", "split": "dev", "question": "Preferred location", "company": "Acme", "label": "preferred_location"}
+{"id": "q0398", "split": "dev", "question": "preferred name (optional)", "company": "Stark Analytics", "label": "preferred_name"}
+{"id": "q0399", "split": "dev", "question": "Have you applied to Stark Analytics before?", "company": "Stark Analytics", "label": "previously_applied"}
+{"id": "q0400", "split": "dev", "question": "Are you a former employee of Umbrella Labs?  ", "company": "Umbrella Labs", "label": "previously_employed_here"}
+{"id": "q0401", "split": "dev", "question": "I have read and agree to the candidate privacy policy*", "company": "Initech", "label": "privacy_consent"}
+{"id": "q0402", "split": "dev", "question": "Please share your pronouns (optional) *", "company": "Acme", "label": "pronouns"}
+{"id": "q0403", "split": "dev", "question": "Were you referred by a current employee? If so, please provide their name.", "company": "Northwind", "label": "referral_name"}
+{"id": "q0404", "split": "dev", "question": "Do you have family members working at Northwind? (Required)", "company": "Northwind", "label": "relatives_at_company"}
+{"id": "q0405", "split": "dev", "question": "would you be open to relocating for this role?*", "company": "Hooli", "label": "relocation_willingness"}
+{"id": "q0406", "split": "dev", "question": "Work arrangement preference*", "company": "Initech", "label": "remote_preference"}
+{"id": "q0407", "split": "dev", "question": "Resume*", "company": "Umbrella Labs", "label": "resume"}
+{"id": "q0408", "split": "dev", "question": "What is your desired compensation range? (required)", "company": "Initech", "label": "salary_expectation"}
+{"id": "q0409", "split": "dev", "question": "Do you have an active TS/SCI clearance?  ", "company": "Initech", "label": "security_clearance"}
+{"id": "q0410", "split": "dev", "question": "Can we text you about interview scheduling?  ", "company": "Umbrella Labs", "label": "sms_consent"}
+{"id": "q0411", "split": "dev", "question": "Do you require visa sponsorship? (optional)", "company": "Northwind", "label": "sponsorship_required"}
+{"id": "q0412", "split": "dev", "question": "When can you start?  ", "company": "Umbrella Labs", "label": "start_date"}
+{"id": "q0413", "split": "dev", "question": "this role requires travel up to 50%. are you able to travel? (optional)", "company": "Vandelay Industries", "label": "travel_willingness"}
+{"id": "q0414", "split": "dev", "question": "Are you a protected veteran? (Required)", "company": "Hooli", "label": "veteran_status"}
+{"id": "q0415", "split": "dev", "question": "Why do you want to work at Umbrella Labs?", "company": "Umbrella Labs", "label": "why_this_role"}
+{"id": "q0416", "split": "dev", "question": "Are you able to work in the U.S. without sponsorship? *", "company": "Acme", "label": "work_auth_no_sponsorship"}
+{"id": "q0417", "split": "dev", "question": "Are you currently eligible to work in the US? *", "company": "Hooli", "label": "work_authorization"}
+{"id": "q0418", "split": "dev", "question": "Total years of experience (required)", "company": "Hooli", "label": "years_experience"}
+{"id": "q0419", "split": "dev", "question": "Years of experience in Terraform (optional)", "company": "Stark Analytics", "label": "years_experience_skill"}
+{"id": "q0420", "split": "dev", "question": "I certify that the information provided in this application is true and complete.", "company": "Acme", "label": "accuracy_attestation"}
+{"id": "q0421", "split": "dev", "question": "Additional Information", "company": "Hooli", "label": "additional_information"}
+{"id": "q0422", "split": "dev", "question": "Mailing address", "company": "Hooli", "label": "address"}
+{"id": "q0423", "split": "dev", "question": "are you at least 18 years of age? *", "company": "Hooli", "label": "age_18_or_over"}
+{"id": "q0424", "split": "dev", "question": "did you use ai tools to complete this application? (required)", "company": "Vandelay Industries", "label": "ai_use_attestation"}
+{"id": "q0425", "split": "dev", "question": "are you willing to undergo a background check?*", "company": "Initech", "label": "background_check_consent"}
+{"id": "q0426", "split": "dev", "question": "List any relevant certifications*", "company": "Hooli", "label": "certifications"}
+{"id": "q0427", "split": "dev", "question": "COVER LETTER *", "company": "Globex", "label": "cover_letter_template"}
+{"id": "q0428", "split": "dev", "question": "Have you ever been convicted of a felony?", "company": "Vandelay Industries", "label": "criminal_history"}
+{"id": "q0429", "split": "dev", "question": "Most recent employer *", "company": "Globex", "label": "current_employer"}
+{"id": "q0430", "split": "dev", "question": "Location (Required)", "company": "Northwind", "label": "current_location"}
+{"id": "q0431", "split": "dev", "question": "What is your current salary?", "company": "Vandelay Industries", "label": "current_salary"}
+{"id": "q0432", "split": "dev", "question": "most recent job title (Required)", "company": "Hooli", "label": "current_title"}
+{"id": "q0433", "split": "dev", "question": "Are you currently employed? (optional)", "company": "Vandelay Industries", "label": "currently_employed"}
+{"id": "q0434", "split": "dev", "question": "Date of Birth", "company": "Stark Analytics", "label": "date_of_birth"}
+{"id": "q0435", "split": "dev", "question": "tell us about a project you are proud of. *", "company": "Umbrella Labs", "label": "describe_project"}
+{"id": "q0436", "split": "dev", "question": "Disability Status (optional)", "company": "Hooli", "label": "disability_status"}
+{"id": "q0437", "split": "dev", "question": "Do you have a valid driver's license?*", "company": "Globex", "label": "drivers_license"}
+{"id": "q0438", "split": "dev", "question": "Are you willing to take a pre-employment drug test?", "company": "Hooli", "label": "drug_test_consent"}
+{"id": "q0439", "split": "dev", "question": "What is the highest degree you have completed? *", "company": "Initech", "label": "education_degree"}
+{"id": "q0440", "split": "dev", "question": "Field of study (Required)", "company": "Hooli", "label": "education_field"}
+{"id": "q0441", "split": "dev", "question": "Which university did you attend? (required)", "company": "Globex", "label": "education_school"}
+{"id": "q0442", "split": "dev", "question": "Gender identity  ", "company": "Initech", "label": "eeo_gender"}
+{"id": "q0443", "split": "dev", "question": "Are you Hispanic/Latino? (Required)", "company": "Vandelay Industries", "label": "eeo_hispanic_latino"}
+{"id": "q0444", "split": "dev", "question": "Race/Ethnicity (optional)", "company": "Hooli", "label": "eeo_race"}
+{"id": "q0445", "split": "dev", "question": "What is your sexual orientation? (optional)", "company": "Stark Analytics", "label": "eeo_sexual_orientation"}
+{"id": "q0446", "split": "dev", "question": "Do you identify as transgender? (optional)", "company": "Initech", "label": "eeo_transgender"}
+{"id": "q0447", "split": "dev", "question": "Personal email address *", "company": "Initech", "label": "email"}
+{"id": "q0448", "split": "dev", "question": "Are you a U.S. person as defined by export control regulations (ITAR/EAR)?", "company": "Initech", "label": "export_control"}
+{"id": "q0449", "split": "dev", "question": "First name (as it appears on official documents)", "company": "Initech", "label": "first_name"}
+{"id": "q0450", "split": "dev", "question": "May we keep your information on file for future opportunities?", "company": "Hooli", "label": "future_opportunities_consent"}
+{"id": "q0451", "split": "dev", "question": "Github profile *", "company": "Stark Analytics", "label": "github_url"}
+{"id": "q0452", "split": "dev", "question": "National ID number", "company": "Northwind", "label": "government_id"}
+{"id": "q0453", "split": "dev", "question": "GPA (optional)", "company": "Acme", "label": "gpa"}
+{"id": "q0454", "split": "dev", "question": "Graduation date (optional)", "company": "Umbrella Labs", "label": "graduation_date"}
+{"id": "q0455", "split": "dev", "question": "Do you have professional experience using React? (optional)", "company": "Vandelay Industries", "label": "has_skill_experience"}
+{"id": "q0456", "split": "dev", "question": "How did you hear about this job?", "company": "Northwind", "label": "how_did_you_hear"}
+{"id": "q0457", "split": "dev", "question": "do you require any accommodations for the interview process?", "company": "Stark Analytics", "label": "interview_accommodation"}
+{"id": "q0458", "split": "dev", "question": "Do you speak Spanish fluently? (optional)", "company": "Northwind", "label": "languages_spoken"}
+{"id": "q0459", "split": "dev", "question": "Surname (Required)", "company": "Northwind", "label": "last_name"}
+{"id": "q0460", "split": "dev", "question": "Full legal name (Required)", "company": "Vandelay Industries", "label": "legal_name"}
+{"id": "q0461", "split": "dev", "question": "Linkedin", "company": "Initech", "label": "linkedin_url"}
+{"id": "q0462", "split": "dev", "question": "Are you currently subject to a non-compete agreement? (Required)", "company": "Stark Analytics", "label": "non_compete"}
+{"id": "q0463", "split": "dev", "question": "What is your notice period? (optional)", "company": "Umbrella Labs", "label": "notice_period"}
+{"id": "q0464", "split": "dev", "question": "Are you able to work on-site in our New York office? (required)", "company": "Acme", "label": "onsite_commitment"}
+{"id": "q0465", "split": "dev", "question": "Mobile phone number (optional)", "company": "Stark Analytics", "label": "phone"}
+{"id": "q0466", "split": "dev", "question": "Portfolio", "company": "Hooli", "label": "portfolio_url"}
+{"id": "q0467", "split": "dev", "question": "Which of our offices would you like to work from? *", "company": "Northwind", "label": "preferred_location"}
+{"id": "q0468", "split": "dev", "question": "What name would you like us to call you? *", "company": "Stark Analytics", "label": "preferred_name"}
+{"id": "q0469", "split": "dev", "question": "Have you previously applied to Acme? (optional)", "company": "Acme", "label": "previously_applied"}
+{"id": "q0470", "split": "dev", "question": "Have you ever worked for Stark Analytics before? (optional)", "company": "Stark Analytics", "label": "previously_employed_here"}
+{"id": "q0471", "split": "dev", "question": "I acknowledge that I have read the Applicant Privacy Notice *", "company": "Vandelay Industries", "label": "privacy_consent"}
+{"id": "q0472", "split": "dev", "question": "Pronouns*", "company": "Umbrella Labs", "label": "pronouns"}
+{"id": "q0473", "split": "dev", "question": "REFERRAL NAME  ", "company": "Stark Analytics", "label": "referral_name"}
+{"id": "q0474", "split": "dev", "question": "Do you have any relatives currently employed by Vandelay Industries? (Required)", "company": "Vandelay Industries", "label": "relatives_at_company"}
+{"id": "q0475", "split": "dev", "question": "Are you open to relocation to San Francisco? *", "company": "Stark Analytics", "label": "relocation_willingness"}
+{"id": "q0476", "split": "dev", "question": "Are you looking for remote, hybrid or onsite work?", "company": "Hooli", "label": "remote_preference"}
+{"id": "q0477", "split": "dev", "question": "Upload your resume", "company": "Initech", "label": "resume"}
+{"id": "q0478", "split": "dev", "question": "What are your salary expectations? (optional)", "company": "Stark Analytics", "label": "salary_expectation"}
+{"id": "q0479", "split": "dev", "question": "Do you currently hold an active security clearance? (Required)", "company": "Stark Analytics", "label": "security_clearance"}
+{"id": "q0480", "split": "dev", "question": "Do you consent to receive text messages about your application?*", "company": "Stark Analytics", "label": "sms_consent"}
+{"id": "q0481", "split": "dev", "question": "Will you require the company to sponsor a work visa now or in the future?", "company": "Stark Analytics", "label": "sponsorship_required"}
+{"id": "q0482", "split": "dev", "question": "Earliest start date *", "company": "Acme", "label": "start_date"}
+{"id": "q0483", "split": "dev", "question": "Are you willing to travel up to 25% of the time? (Required)", "company": "Acme", "label": "travel_willingness"}
+{"id": "q0484", "split": "dev", "question": "Have you served in the military? (required)", "company": "Vandelay Industries", "label": "veteran_status"}
+{"id": "q0485", "split": "dev", "question": "Why are you interested in this role? (Required)", "company": "Hooli", "label": "why_this_role"}
+{"id": "q0486", "split": "dev", "question": "Are you legally authorized to work in the United States without the need for employer sponsorship, now or in the future? *", "company": "Initech", "label": "work_auth_no_sponsorship"}
+{"id": "q0487", "split": "dev", "question": "Do you have the legal right to work in the country where this job is located? *", "company": "Initech", "label": "work_authorization"}
+{"id": "q0488", "split": "dev", "question": "Years of relevant work experience (optional)", "company": "Vandelay Industries", "label": "years_experience"}
+{"id": "q0489", "split": "dev", "question": "How many years have you worked with Go?  ", "company": "Hooli", "label": "years_experience_skill"}
+{"id": "q0490", "split": "dev", "question": "i hereby certify that all statements made in this application are true, correct and complete", "company": "Northwind", "label": "accuracy_attestation"}
+{"id": "q0491", "split": "dev", "question": "IS THERE ANYTHING ELSE YOU WOULD LIKE US TO KNOW?", "company": "Globex", "label": "additional_information"}
+{"id": "q0492", "split": "dev", "question": "Address Line 1 (Required)", "company": "Globex", "label": "address"}
+{"id": "q0493", "split": "dev", "question": "Are you 18 years or older?", "company": "Stark Analytics", "label": "age_18_or_over"}
+{"id": "q0494", "split": "dev", "question": "I confirm I have read and agree to Vandelay Industries's AI usage policy for candidates (Required)", "company": "Vandelay Industries", "label": "ai_use_attestation"}
+{"id": "q0495", "split": "dev", "question": "do you consent to a background check if offered the position? (required)", "company": "Acme", "label": "background_check_consent"}
+{"id": "q0496", "split": "dev", "question": "Do you hold any professional certifications? (optional)", "company": "Initech", "label": "certifications"}
+{"id": "q0497", "split": "dev", "question": "upload a cover letter (optional)", "company": "Stark Analytics", "label": "cover_letter_template"}
+{"id": "q0498", "split": "dev", "question": "Do you have a criminal record?  ", "company": "Hooli", "label": "criminal_history"}
+{"id": "q0499", "split": "dev", "question": "Where do you currently work?  ", "company": "Acme", "label": "current_employer"}
+{"id": "q0500", "split": "dev", "question": "Current Location", "company": "Initech", "label": "current_location"}
+{"id": "q0501", "split": "dev", "question": "Current base compensation", "company": "Northwind", "label": "current_salary"}
+{"id": "q0502", "split": "dev", "question": "WHAT IS YOUR CURRENT ROLE?  ", "company": "Hooli", "label": "current_title"}
+{"id": "q0503", "split": "dev", "question": "Are you presently working?  ", "company": "Initech", "label": "currently_employed"}
+{"id": "q0504", "split": "dev", "question": "Birthdate (required)", "company": "Initech", "label": "date_of_birth"}
+{"id": "q0505", "split": "dev", "question": "Describe a technically challenging project you worked on. (required)", "company": "Umbrella Labs", "label": "describe_project"}
+{"id": "q0506", "split": "dev", "question": "Do you have a disability (or previously had one)?", "company": "Acme", "label": "disability_status"}
+{"id": "q0507", "split": "dev", "question": "Do you hold a current driver's license? *", "company": "Globex", "label": "drivers_license"}
+{"id": "q0508", "split": "dev", "question": "Will you submit to a drug screen?*", "company": "Initech", "label": "drug_test_consent"}
+{"id": "q0509", "split": "dev", "question": "education level", "company": "Acme", "label": "education_degree"}
+{"id": "q0510", "split": "dev", "question": "What did you study?", "company": "Vandelay Industries", "label": "education_field"}
+{"id": "q0511", "split": "dev", "question": "School name (Required)", "company": "Hooli", "label": "education_school"}
+{"id": "q0512", "split": "dev", "question": "please select your gender", "company": "Stark Analytics", "label": "eeo_gender"}
+{"id": "q0513", "split": "dev", "question": "Do you identify as Hispanic or Latino?", "company": "Umbrella Labs", "label": "eeo_hispanic_latino"}
+{"id": "q0514", "split": "dev", "question": "What is your racial/ethnic background? (optional)", "company": "Acme", "label": "eeo_race"}
+{"id": "q0515", "split": "dev", "question": "HOW WOULD YOU DESCRIBE YOUR SEXUAL ORIENTATION?", "company": "Northwind", "label": "eeo_sexual_orientation"}
+{"id": "q0516", "split": "dev", "question": "do you identify as transgender or as a person of trans experience?*", "company": "Initech", "label": "eeo_transgender"}
+{"id": "q0517", "split": "dev", "question": "Preferred email *", "company": "Globex", "label": "email"}
+{"id": "q0518", "split": "dev", "question": "This position requires access to export-controlled information. Are you a US person?", "company": "Globex", "label": "export_control"}
+{"id": "q0519", "split": "dev", "question": "Given name (required)", "company": "Stark Analytics", "label": "first_name"}
+{"id": "q0520", "split": "dev", "question": "Would you like to be considered for other roles at Hooli?", "company": "Hooli", "label": "future_opportunities_consent"}
+{"id": "q0521", "split": "dev", "question": "Link to your GitHub (Required)", "company": "Hooli", "label": "github_url"}
+{"id": "q0522", "split": "dev", "question": "Passport number", "company": "Globex", "label": "government_id"}
+{"id": "q0523", "split": "dev", "question": "What was your cumulative GPA?", "company": "Northwind", "label": "gpa"}
+{"id": "q0524", "split": "dev", "question": "Expected graduation year", "company": "Vandelay Industries", "label": "graduation_date"}
+{"id": "q0525", "split": "dev", "question": "Have you used SQL before?  ", "company": "Vandelay Industries", "label": "has_skill_experience"}
+{"id": "q0526", "split": "dev", "question": "How did you learn about this opportunity? (required)", "company": "Stark Analytics", "label": "how_did_you_hear"}
+{"id": "q0527", "split": "dev", "question": "Will you need any accommodations during interviews?  ", "company": "Stark Analytics", "label": "interview_accommodation"}
+{"id": "q0528", "split": "dev", "question": "Spoken languages*", "company": "Acme", "label": "languages_spoken"}
+{"id": "q0529", "split": "dev", "question": "family name *", "company": "Acme", "label": "last_name"}
+{"id": "q0530", "split": "dev", "question": "Your name  ", "company": "Vandelay Industries", "label": "legal_name"}
+{"id": "q0531", "split": "dev", "question": "Link to your LinkedIn profile (optional)", "company": "Vandelay Industries", "label": "linkedin_url"}
+{"id": "q0532", "split": "dev", "question": "Do you have any non-compete or non-solicitation agreements that would restrict you?", "company": "Northwind", "label": "non_compete"}
+{"id": "q0533", "split": "dev", "question": "how much notice do you need to give your current employer?", "company": "Initech", "label": "notice_period"}
+{"id": "q0534", "split": "dev", "question": "Can you come into the office 4 days per week?  ", "company": "Globex", "label": "onsite_commitment"}
+{"id": "q0535", "split": "dev", "question": "Cell phone number (optional)", "company": "Vandelay Industries", "label": "phone"}
+{"id": "q0536", "split": "dev", "question": "personal website", "company": "Northwind", "label": "portfolio_url"}
+{"id": "q0537", "split": "dev", "question": "Office location preference  ", "company": "Northwind", "label": "preferred_location"}
+{"id": "q0538", "split": "dev", "question": "nickname (if different) (Required)", "company": "Acme", "label": "preferred_name"}
+{"id": "q0539", "split": "dev", "question": "Have you applied to Hooli before? *", "company": "Hooli", "label": "previously_applied"}
+{"id": "q0540", "split": "dev", "question": "Have you previously been employed by Acme?  ", "company": "Acme", "label": "previously_employed_here"}
+{"id": "q0541", "split": "dev", "question": "Do you consent to the processing of your personal data for recruitment purposes? (Required)", "company": "Vandelay Industries", "label": "privacy_consent"}
+{"id": "q0542", "split": "dev", "question": "what are your pronouns?", "company": "Initech", "label": "pronouns"}
+{"id": "q0543", "split": "dev", "question": "name of the employee who referred you  ", "company": "Vandelay Industries", "label": "referral_name"}
+{"id": "q0544", "split": "dev", "question": "Are you related to anyone who currently works at Hooli?", "company": "Hooli", "label": "relatives_at_company"}
+{"id": "q0545", "split": "dev", "question": "if not local, would you be willing to relocate?*", "company": "Initech", "label": "relocation_willingness"}
+{"id": "q0546", "split": "dev", "question": "Do you prefer remote or hybrid? (Required)", "company": "Northwind", "label": "remote_preference"}
+{"id": "q0547", "split": "dev", "question": "CV", "company": "Acme", "label": "resume"}
+{"id": "q0548", "split": "dev", "question": "Desired salary (Required)", "company": "Northwind", "label": "salary_expectation"}
+{"id": "q0549", "split": "dev", "question": "What is your current clearance level? *", "company": "Globex", "label": "security_clearance"}
+{"id": "q0550", "split": "dev", "question": "I AGREE TO RECEIVE SMS UPDATES FROM NORTHWIND (Required)", "company": "Northwind", "label": "sms_consent"}
+{"id": "q0551", "split": "dev", "question": "Would you need immigration sponsorship to work for us? (optional)", "company": "Northwind", "label": "sponsorship_required"}
+{"id": "q0552", "split": "dev", "question": "WHEN WOULD YOU BE AVAILABLE TO START?  ", "company": "Initech", "label": "start_date"}
+{"id": "q0553", "split": "dev", "question": "Are you comfortable with business travel?  ", "company": "Stark Analytics", "label": "travel_willingness"}
+{"id": "q0554", "split": "dev", "question": "Please select your veteran status (Required)", "company": "Vandelay Industries", "label": "veteran_status"}
+{"id": "q0555", "split": "dev", "question": "What excites you about joining Stark Analytics?*", "company": "Stark Analytics", "label": "why_this_role"}
+{"id": "q0556", "split": "dev", "question": "Are you eligible to work in the US without requiring visa sponsorship? (required)", "company": "Initech", "label": "work_auth_no_sponsorship"}
+{"id": "q0557", "split": "dev", "question": "Are you authorized to work in the country for which you are applying? (optional)", "company": "Northwind", "label": "work_authorization"}
+{"id": "q0558", "split": "dev", "question": "How long have you been working professionally? *", "company": "Acme", "label": "years_experience"}
+{"id": "q0559", "split": "dev", "question": "How many years of hands-on experience do you have using Salesforce?  ", "company": "Hooli", "label": "years_experience_skill"}
+{"id": "q0560", "split": "dev", "question": "I understand that misrepresentation or omission of facts may result in rejection (required)", "company": "Umbrella Labs", "label": "accuracy_attestation"}
+{"id": "q0561", "split": "dev", "question": "Anything else you'd like to share with the hiring team?*", "company": "Umbrella Labs", "label": "additional_information"}
+{"id": "q0562", "split": "dev", "question": "Street Address  ", "company": "Acme", "label": "address"}
+{"id": "q0563", "split": "dev", "question": "Are you over the age of 18?", "company": "Umbrella Labs", "label": "age_18_or_over"}
+{"id": "q0564", "split": "dev", "question": "Was AI used to write your responses to this application?", "company": "Vandelay Industries", "label": "ai_use_attestation"}
+{"id": "q0565", "split": "dev", "question": "Would you be willing to complete a pre-employment background screening? (Required)", "company": "Hooli", "label": "background_check_consent"}
+{"id": "q0566", "split": "dev", "question": "Certifications  ", "company": "Acme", "label": "certifications"}
+{"id": "q0567", "split": "dev", "question": "Cover letter (optional)", "company": "Initech", "label": "cover_letter_template"}
+{"id": "q0568", "split": "dev", "question": "Have you been convicted of a crime in the last seven years? (required)", "company": "Initech", "label": "criminal_history"}
+{"id": "q0569", "split": "dev", "question": "Current Company", "company": "Stark Analytics", "label": "current_employer"}
+{"id": "q0570", "split": "dev", "question": "WHERE ARE YOU CURRENTLY BASED? (required)", "company": "Globex", "label": "current_location"}
+{"id": "q0571", "split": "dev", "question": "what is your most recent base salary?", "company": "Vandelay Industries", "label": "current_salary"}
+{"id": "q0572", "split": "dev", "question": "Current title (optional)", "company": "Vandelay Industries", "label": "current_title"}
+{"id": "q0573", "split": "dev", "question": "Are you currently employed? *", "company": "Umbrella Labs", "label": "currently_employed"}
+{"id": "q0574", "split": "dev", "question": "what is your date of birth?", "company": "Acme", "label": "date_of_birth"}
+{"id": "q0575", "split": "dev", "question": "walk us through a recent project you led. *", "company": "Globex", "label": "describe_project"}
+{"id": "q0576", "split": "dev", "question": "Voluntary self-identification of disability", "company": "Vandelay Industries", "label": "disability_status"}
+{"id": "q0577", "split": "dev", "question": "Do you have a valid driver's license?*", "company": "Acme", "label": "drivers_license"}
+{"id": "q0578", "split": "dev", "question": "Are you willing to take a pre-employment drug test?", "company": "Hooli", "label": "drug_test_consent"}
+{"id": "q0579", "split": "dev", "question": "Highest level of education (Required)", "company": "Globex", "label": "education_degree"}
+{"id": "q0580", "split": "dev", "question": "discipline (required)", "company": "Northwind", "label": "education_field"}
+{"id": "q0581", "split": "dev", "question": "School", "company": "Umbrella Labs", "label": "education_school"}
+{"id": "q0582", "split": "dev", "question": "gender *", "company": "Acme", "label": "eeo_gender"}
+{"id": "q0583", "split": "dev", "question": "Hispanic or Latino? (optional)", "company": "Globex", "label": "eeo_hispanic_latino"}
+{"id": "q0584", "split": "dev", "question": "Race (Required)", "company": "Vandelay Industries", "label": "eeo_race"}
+{"id": "q0585", "split": "dev", "question": "Sexual orientation (optional)", "company": "Stark Analytics", "label": "eeo_sexual_orientation"}
+{"id": "q0586", "split": "dev", "question": "do you identify as transgender?  ", "company": "Umbrella Labs", "label": "eeo_transgender"}
+{"id": "q0587", "split": "dev", "question": "email (required)", "company": "Acme", "label": "email"}
+{"id": "q0588", "split": "dev", "question": "Are you a U.S. citizen, permanent resident, or protected individual under ITAR?*", "company": "Acme", "label": "export_control"}
+{"id": "q0589", "split": "dev", "question": "First Name (required)", "company": "Globex", "label": "first_name"}
+{"id": "q0590", "split": "dev", "question": "I would like to be contacted about future job openings (Required)", "company": "Initech", "label": "future_opportunities_consent"}
+{"id": "q0591", "split": "dev", "question": "GitHub (Required)", "company": "Acme", "label": "github_url"}
+{"id": "q0592", "split": "dev", "question": "Social Security Number (Required)", "company": "Hooli", "label": "government_id"}
+{"id": "q0593", "split": "dev", "question": "Undergraduate GPA (required)", "company": "Stark Analytics", "label": "gpa"}
+{"id": "q0594", "split": "dev", "question": "when did you graduate? (Required)", "company": "Vandelay Industries", "label": "graduation_date"}
+{"id": "q0595", "split": "dev", "question": "Do you have experience with Kubernetes? (optional)", "company": "Acme", "label": "has_skill_experience"}
+{"id": "q0596", "split": "dev", "question": "Where did you hear about this position? (Required)", "company": "Acme", "label": "how_did_you_hear"}
+{"id": "q0597", "split": "dev", "question": "Please let us know if you need an accommodation to participate in the hiring process (optional)", "company": "Vandelay Industries", "label": "interview_accommodation"}
+{"id": "q0598", "split": "dev", "question": "What languages do you speak?*", "company": "Hooli", "label": "languages_spoken"}
+{"id": "q0599", "split": "dev", "question": "Last Name", "company": "Stark Analytics", "label": "last_name"}
+{"id": "q0600", "split": "dev", "question": "Name (required)", "company": "Hooli", "label": "legal_name"}
+{"id": "q0601", "split": "dev", "question": "LinkedIn Profile*", "company": "Acme", "label": "linkedin_url"}
+{"id": "q0602", "split": "dev", "question": "Are you bound by any restrictive covenants?", "company": "Northwind", "label": "non_compete"}
+{"id": "q0603", "split": "dev", "question": "Notice period (weeks) (required)", "company": "Vandelay Industries", "label": "notice_period"}
+{"id": "q0604", "split": "dev", "question": "Are you able to work from our office three days a week?", "company": "Acme", "label": "onsite_commitment"}
+{"id": "q0605", "split": "dev", "question": "Phone", "company": "Umbrella Labs", "label": "phone"}
+{"id": "q0606", "split": "dev", "question": "Other website", "company": "Vandelay Industries", "label": "portfolio_url"}
+{"id": "q0607", "split": "dev", "question": "Which office location do you prefer?  ", "company": "Initech", "label": "preferred_location"}
+{"id": "q0608", "split": "dev", "question": "Preferred First Name", "company": "Northwind", "label": "preferred_name"}
+{"id": "q0609", "split": "dev", "question": "Have you previously applied to Vandelay Industries?", "company": "Vandelay Industries", "label": "previously_applied"}
+{"id": "q0610", "split": "dev", "question": "Are you a former employee of Stark Analytics? (Required)", "company": "Stark Analytics", "label": "previously_employed_here"}
+{"id": "q0611", "split": "dev", "question": "i have read and agree to the candidate privacy policy*", "company": "Vandelay Industries", "label": "privacy_consent"}
+{"id": "q0612", "split": "dev", "question": "please share your pronouns (optional) (required)", "company": "Umbrella Labs", "label": "pronouns"}
+{"id": "q0613", "split": "dev", "question": "Who referred you? (optional)", "company": "Northwind", "label": "referral_name"}
+{"id": "q0614", "split": "dev", "question": "Do you have family members working at Hooli? (optional)", "company": "Hooli", "label": "relatives_at_company"}
+{"id": "q0615", "split": "dev", "question": "are you willing to relocate? (optional)", "company": "Globex", "label": "relocation_willingness"}
+{"id": "q0616", "split": "dev", "question": "Work arrangement preference", "company": "Initech", "label": "remote_preference"}
+{"id": "q0617", "split": "dev", "question": "Resume/CV (optional)", "company": "Initech", "label": "resume"}
+{"id": "q0618", "split": "dev", "question": "what is your expected base salary? (Required)", "company": "Globex", "label": "salary_expectation"}
+{"id": "q0619", "split": "dev", "question": "DO YOU HAVE AN ACTIVE TS/SCI CLEARANCE? (Required)", "company": "Stark Analytics", "label": "security_clearance"}
+{"id": "q0620", "split": "dev", "question": "Can we text you about interview scheduling? (optional)", "company": "Umbrella Labs", "label": "sms_consent"}
+{"id": "q0621", "split": "dev", "question": "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)?*", "company": "Acme", "label": "sponsorship_required"}
+{"id": "q0622", "split": "dev", "question": "WHAT IS YOUR DESIRED START DATE? (Required)", "company": "Hooli", "label": "start_date"}
+{"id": "q0623", "split": "dev", "question": "This role requires travel up to 50%. Are you able to travel?", "company": "Northwind", "label": "travel_willingness"}
+{"id": "q0624", "split": "dev", "question": "Veteran Status (optional)", "company": "Acme", "label": "veteran_status"}
+{"id": "q0625", "split": "dev", "question": "Why Umbrella Labs? (optional)", "company": "Umbrella Labs", "label": "why_this_role"}
+{"id": "q0626", "split": "dev", "question": "Are you able to work in the U.S. without sponsorship?  ", "company": "Acme", "label": "work_auth_no_sponsorship"}
+{"id": "q0627", "split": "dev", "question": "Are you legally authorized to work in the United States?", "company": "Umbrella Labs", "label": "work_authorization"}
+{"id": "q0628", "split": "dev", "question": "HOW MANY YEARS OF PROFESSIONAL EXPERIENCE DO YOU HAVE? (optional)", "company": "Northwind", "label": "years_experience"}
+{"id": "q0629", "split": "dev", "question": "How many years of experience do you have with PostgreSQL?", "company": "Initech", "label": "years_experience_skill"}
+{"id": "q0630", "split": "dev", "question": "I certify that the information provided in this application is true and complete. *", "company": "Northwind", "label": "accuracy_attestation"}
+{"id": "q0631", "split": "dev", "question": "Additional Information", "company": "Umbrella Labs", "label": "additional_information"}
+{"id": "q0632", "split": "dev", "question": "Home address *", "company": "Initech", "label": "address"}
+{"id": "q0633", "split": "dev", "question": "Are you at least 18 years of age? *", "company": "Stark Analytics", "label": "age_18_or_over"}
+{"id": "q0634", "split": "dev", "question": "Did you use AI tools to complete this application?  ", "company": "Umbrella Labs", "label": "ai_use_attestation"}
+{"id": "q0635", "split": "dev", "question": "Are you willing to undergo a background check? (optional)", "company": "Umbrella Labs", "label": "background_check_consent"}
+{"id": "q0636", "split": "dev", "question": "List any relevant certifications", "company": "Stark Analytics", "label": "certifications"}
+{"id": "q0637", "split": "dev", "question": "COVER LETTER (required)", "company": "Initech", "label": "cover_letter_template"}
+{"id": "q0638", "split": "dev", "question": "Have you ever been convicted of a felony? (optional)", "company": "Acme", "label": "criminal_history"}
+{"id": "q0639", "split": "dev", "question": "current employer", "company": "Hooli", "label": "current_employer"}
+{"id": "q0640", "split": "dev", "question": "City", "company": "Hooli", "label": "current_location"}
+{"id": "q0641", "split": "dev", "question": "What is your current salary? *", "company": "Globex", "label": "current_salary"}
+{"id": "q0642", "split": "dev", "question": "current job title  ", "company": "Hooli", "label": "current_title"}
+{"id": "q0643", "split": "dev", "question": "Are you presently working?*", "company": "Acme", "label": "currently_employed"}
+{"id": "q0644", "split": "dev", "question": "Date of Birth (required)", "company": "Stark Analytics", "label": "date_of_birth"}
+{"id": "q0645", "split": "dev", "question": "Tell us about a project you are proud of. (required)", "company": "Globex", "label": "describe_project"}
+{"id": "q0646", "split": "dev", "question": "Disability Status  ", "company": "Umbrella Labs", "label": "disability_status"}
+{"id": "q0647", "split": "dev", "question": "Do you hold a current driver's license?  ", "company": "Northwind", "label": "drivers_license"}
+{"id": "q0648", "split": "dev", "question": "Will you submit to a drug screen?*", "company": "Northwind", "label": "drug_test_consent"}
+{"id": "q0649", "split": "dev", "question": "Degree", "company": "Globex", "label": "education_degree"}
+{"id": "q0650", "split": "dev", "question": "major", "company": "Initech", "label": "education_field"}
+{"id": "q0651", "split": "dev", "question": "University  ", "company": "Umbrella Labs", "label": "education_school"}
+{"id": "q0652", "split": "dev", "question": "What is your gender? (optional)", "company": "Initech", "label": "eeo_gender"}
+{"id": "q0653", "split": "dev", "question": "Are you Hispanic/Latino?  ", "company": "Umbrella Labs", "label": "eeo_hispanic_latino"}
+{"id": "q0654", "split": "dev", "question": "PLEASE IDENTIFY YOUR RACE", "company": "Vandelay Industries", "label": "eeo_race"}
+{"id": "q0655", "split": "dev", "question": "What is your sexual orientation? *", "company": "Acme", "label": "eeo_sexual_orientation"}
+{"id": "q0656", "split": "dev", "question": "Do you identify as transgender or as a person of trans experience?*", "company": "Vandelay Industries", "label": "eeo_transgender"}
+{"id": "q0657", "split": "dev", "question": "email address (Required)", "company": "Northwind", "label": "email"}
+{"id": "q0658", "split": "dev", "question": "Are you a U.S. person as defined by export control regulations (ITAR/EAR)? (required)", "company": "Stark Analytics", "label": "export_control"}
+{"id": "q0659", "split": "dev", "question": "LEGAL FIRST NAME *", "company": "Initech", "label": "first_name"}
+{"id": "q0660", "split": "dev", "question": "May we keep your information on file for future opportunities?", "company": "Stark Analytics", "label": "future_opportunities_consent"}
+{"id": "q0661", "split": "dev", "question": "GitHub URL (required)", "company": "Stark Analytics", "label": "github_url"}
+{"id": "q0662", "split": "dev", "question": "SSN (last 4 digits) (Required)", "company": "Initech", "label": "government_id"}
+{"id": "q0663", "split": "dev", "question": "GPA*", "company": "Initech", "label": "gpa"}
+{"id": "q0664", "split": "dev", "question": "graduation date", "company": "Acme", "label": "graduation_date"}
+{"id": "q0665", "split": "dev", "question": "have you worked with postgresql in a production environment?", "company": "Umbrella Labs", "label": "has_skill_experience"}
+{"id": "q0666", "split": "dev", "question": "Source  ", "company": "Acme", "label": "how_did_you_hear"}
+{"id": "q0667", "split": "dev", "question": "Do you require any accommodations for the interview process?", "company": "Acme", "label": "interview_accommodation"}
+{"id": "q0668", "split": "dev", "question": "Language proficiency *", "company": "Stark Analytics", "label": "languages_spoken"}
+{"id": "q0669", "split": "dev", "question": "Legal Last Name*", "company": "Acme", "label": "last_name"}
+{"id": "q0670", "split": "dev", "question": "FULL NAME", "company": "Hooli", "label": "legal_name"}
+{"id": "q0671", "split": "dev", "question": "LinkedIn URL (optional)", "company": "Hooli", "label": "linkedin_url"}
+{"id": "q0672", "split": "dev", "question": "Are you currently subject to a non-compete agreement? (Required)", "company": "Acme", "label": "non_compete"}
+{"id": "q0673", "split": "dev", "question": "What is your notice period?", "company": "Vandelay Industries", "label": "notice_period"}
+{"id": "q0674", "split": "dev", "question": "This role is onsite. Are you able to commute to the office?", "company": "Northwind", "label": "onsite_commitment"}
+{"id": "q0675", "split": "dev", "question": "Phone Number  ", "company": "Stark Analytics", "label": "phone"}
+{"id": "q0676", "split": "dev", "question": "Portfolio URL*", "company": "Vandelay Industries", "label": "portfolio_url"}
+{"id": "q0677", "split": "dev", "question": "Preferred location (optional)", "company": "Acme", "label": "preferred_location"}
+{"id": "q0678", "split": "dev", "question": "Preferred name", "company": "Acme", "label": "preferred_name"}
+{"id": "q0679", "split": "dev", "question": "Have you applied to Hooli before?", "company": "Hooli", "label": "previously_applied"}
+{"id": "q0680", "split": "dev", "question": "have you ever worked for stark analytics before?", "company": "Stark Analytics", "label": "previously_employed_here"}
+{"id": "q0681", "split": "dev", "question": "I acknowledge that I have read the Applicant Privacy Notice", "company": "Initech", "label": "privacy_consent"}
+{"id": "q0682", "split": "dev", "question": "Pronouns", "company": "Northwind", "label": "pronouns"}
+{"id": "q0683", "split": "dev", "question": "were you referred by a current employee? if so, please provide their name.", "company": "Initech", "label": "referral_name"}
+{"id": "q0684", "split": "dev", "question": "do you have any relatives currently employed by initech? (optional)", "company": "Initech", "label": "relatives_at_company"}
+{"id": "q0685", "split": "dev", "question": "Would you be open to relocating for this role? *", "company": "Acme", "label": "relocation_willingness"}
+{"id": "q0686", "split": "dev", "question": "Are you looking for remote, hybrid or onsite work?", "company": "Stark Analytics", "label": "remote_preference"}
+{"id": "q0687", "split": "dev", "question": "Resume", "company": "Vandelay Industries", "label": "resume"}
+{"id": "q0688", "split": "dev", "question": "what are your compensation expectations for this role? (Required)", "company": "Vandelay Industries", "label": "salary_expectation"}
+{"id": "q0689", "split": "dev", "question": "Do you currently hold an active security clearance?  ", "company": "Northwind", "label": "security_clearance"}
+{"id": "q0690", "split": "dev", "question": "Do you consent to receive text messages about your application? (optional)", "company": "Vandelay Industries", "label": "sms_consent"}
+{"id": "q0691", "split": "dev", "question": "Do you require visa sponsorship? *", "company": "Initech", "label": "sponsorship_required"}
+{"id": "q0692", "split": "dev", "question": "Start date availability  ", "company": "Northwind", "label": "start_date"}
+{"id": "q0693", "split": "dev", "question": "Are you willing to travel up to 25% of the time? (Required)", "company": "Initech", "label": "travel_willingness"}
+{"id": "q0694", "split": "dev", "question": "Are you a protected veteran? *", "company": "Umbrella Labs", "label": "veteran_status"}
+{"id": "q0695", "split": "dev", "question": "What interests you about this position?", "company": "Initech", "label": "why_this_role"}
+{"id": "q0696", "split": "dev", "question": "Are you legally authorized to work in the United States without the need for employer sponsorship, now or in the future? (required)", "company": "Vandelay Industries", "label": "work_auth_no_sponsorship"}
+{"id": "q0697", "split": "dev", "question": "Are you currently eligible to work in the US?*", "company": "Acme", "label": "work_authorization"}
+{"id": "q0698", "split": "dev", "question": "Total years of experience (required)", "company": "Hooli", "label": "years_experience"}
+{"id": "q0699", "split": "dev", "question": "Years of experience in Python", "company": "Globex", "label": "years_experience_skill"}
+{"id": "q0700", "split": "dev", "question": "I hereby certify that all statements made in this application are true, correct and complete", "company": "Hooli", "label": "accuracy_attestation"}
+{"id": "q0701", "split": "dev", "question": "Is there anything else you would like us to know? *", "company": "Initech", "label": "additional_information"}
+{"id": "q0702", "split": "dev", "question": "Mailing address", "company": "Stark Analytics", "label": "address"}
+{"id": "q0703", "split": "dev", "question": "Are you 18 years or older? (Required)", "company": "Stark Analytics", "label": "age_18_or_over"}
+{"id": "q0704", "split": "dev", "question": "I confirm I have read and agree to Northwind's AI usage policy for candidates", "company": "Northwind", "label": "ai_use_attestation"}
+{"id": "q0705", "split": "dev", "question": "Do you consent to a background check if offered the position?", "company": "Vandelay Industries", "label": "background_check_consent"}
+{"id": "q0706", "split": "dev", "question": "do you hold any professional certifications? (Required)", "company": "Northwind", "label": "certifications"}
+{"id": "q0707", "split": "dev", "question": "Upload a cover letter (Required)", "company": "Initech", "label": "cover_letter_template"}
+{"id": "q0708", "split": "dev", "question": "Do you have a criminal record? (required)", "company": "Initech", "label": "criminal_history"}
+{"id": "q0709", "split": "dev", "question": "Most recent employer", "company": "Hooli", "label": "current_employer"}
+{"id": "q0710", "split": "dev", "question": "Location (City)*", "company": "Stark Analytics", "label": "current_location"}
+{"id": "q0711", "split": "dev", "question": "Current base compensation (required)", "company": "Globex", "label": "current_salary"}
+{"id": "q0712", "split": "dev", "question": "Most recent job title", "company": "Acme", "label": "current_title"}
+{"id": "q0713", "split": "dev", "question": "What is your favorite data structure and why? *", "company": "Northwind", "label": "unknown"}
+{"id": "q0714", "split": "dev", "question": "Describe a time you disagreed with a manager. (Required)", "company": "Northwind", "label": "unknown"}
+{"id": "q0715", "split": "dev", "question": "what's your approach to code review? (required)", "company": "Northwind", "label": "unknown"}
+{"id": "q0716", "split": "dev", "question": "Which team are you most interested in? (Required)", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0717", "split": "dev", "question": "Are you authorized to operate a forklift?  ", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0718", "split": "dev", "question": "Are you certified to operate heavy machinery?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0719", "split": "dev", "question": "What programming languages are you most proficient in? (Required)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0720", "split": "dev", "question": "how do you stay current with industry trends?  ", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0721", "split": "dev", "question": "What is your management style? *", "company": "Hooli", "label": "unknown"}
+{"id": "q0722", "split": "dev", "question": "Describe your ideal work environment.", "company": "Northwind", "label": "unknown"}
+{"id": "q0723", "split": "dev", "question": "What would your last manager say about you?", "company": "Acme", "label": "unknown"}
+{"id": "q0724", "split": "dev", "question": "Please describe your on-call experience. (required)", "company": "Initech", "label": "unknown"}
+{"id": "q0725", "split": "dev", "question": "What's the most interesting bug you've fixed? (required)", "company": "Hooli", "label": "unknown"}
+{"id": "q0726", "split": "dev", "question": "How would you design a URL shortener? (optional)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0727", "split": "dev", "question": "what are you looking for in your next role?", "company": "Northwind", "label": "unknown"}
+{"id": "q0728", "split": "dev", "question": "What is one thing you would improve about our product?", "company": "Acme", "label": "unknown"}
+{"id": "q0729", "split": "dev", "question": "Please complete this short assessment*", "company": "Initech", "label": "unknown"}
+{"id": "q0730", "split": "dev", "question": "Are you comfortable with the posted salary range of $150,000 to $180,000? (optional)", "company": "Initech", "label": "unknown"}
+{"id": "q0731", "split": "dev", "question": "Are you legally authorized to work in the US, and will you require sponsorship?  ", "company": "Initech", "label": "unknown"}
+{"id": "q0732", "split": "dev", "question": "What is your gender and race?", "company": "Globex", "label": "unknown"}
+{"id": "q0733", "split": "dev", "question": "How many direct reports have you managed?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0734", "split": "dev", "question": "What time zone are you in? (required)", "company": "Hooli", "label": "unknown"}
+{"id": "q0735", "split": "dev", "question": "What is your t-shirt size? (optional)", "company": "Northwind", "label": "unknown"}
+{"id": "q0736", "split": "dev", "question": "do you have a home office setup? (Required)", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0737", "split": "dev", "question": "What motivates you? (Required)", "company": "Hooli", "label": "unknown"}
+{"id": "q0738", "split": "dev", "question": "What are your strengths and weaknesses?", "company": "Northwind", "label": "unknown"}
+{"id": "q0739", "split": "dev", "question": "Have you read our engineering blog? *", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0740", "split": "dev", "question": "Which of these values resonates most with you?", "company": "Globex", "label": "unknown"}
+{"id": "q0741", "split": "dev", "question": "What is the size of the largest team you have led?*", "company": "Hooli", "label": "unknown"}
+{"id": "q0742", "split": "dev", "question": "Tell us a fun fact about yourself. *", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0743", "split": "dev", "question": "What are your career goals for the next five years? *", "company": "Hooli", "label": "unknown"}
+{"id": "q0744", "split": "dev", "question": "Describe a situation where you had to learn something quickly.", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0745", "split": "dev", "question": "what do you know about our customers?", "company": "Hooli", "label": "unknown"}
+{"id": "q0746", "split": "dev", "question": "How do you prioritize competing deadlines?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0747", "split": "dev", "question": "Rate your proficiency in Excel from 1-5 *", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0748", "split": "dev", "question": "Which shift do you prefer? (Required)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0749", "split": "dev", "question": "Are you available to work weekends?  ", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0750", "split": "dev", "question": "Can you lift 50 pounds? *", "company": "Initech", "label": "unknown"}
+{"id": "q0751", "split": "dev", "question": "What questions do you have for us?  ", "company": "Initech", "label": "unknown"}
+{"id": "q0752", "split": "dev", "question": "do you have experience leading a remote team, and how many people? (Required)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0753", "split": "dev", "question": "What is your favorite data structure and why?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0754", "split": "dev", "question": "describe a time you disagreed with a manager. (optional)", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0755", "split": "dev", "question": "What's your approach to code review? (required)", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0756", "split": "dev", "question": "Which team are you most interested in?", "company": "Initech", "label": "unknown"}
+{"id": "q0757", "split": "dev", "question": "are you authorized to operate a forklift? (optional)", "company": "Northwind", "label": "unknown"}
+{"id": "q0758", "split": "dev", "question": "Are you certified to operate heavy machinery?", "company": "Hooli", "label": "unknown"}
+{"id": "q0759", "split": "dev", "question": "What programming languages are you most proficient in?", "company": "Northwind", "label": "unknown"}
+{"id": "q0760", "split": "dev", "question": "how do you stay current with industry trends?", "company": "Hooli", "label": "unknown"}
+{"id": "q0761", "split": "dev", "question": "what is your management style?", "company": "Globex", "label": "unknown"}
+{"id": "q0762", "split": "dev", "question": "describe your ideal work environment.  ", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0763", "split": "dev", "question": "what would your last manager say about you?", "company": "Initech", "label": "unknown"}
+{"id": "q0764", "split": "dev", "question": "Please describe your on-call experience.", "company": "Northwind", "label": "unknown"}
+{"id": "q0765", "split": "dev", "question": "What's the most interesting bug you've fixed?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0766", "split": "dev", "question": "How would you design a URL shortener?  ", "company": "Hooli", "label": "unknown"}
+{"id": "q0767", "split": "dev", "question": "What are you looking for in your next role?  ", "company": "Hooli", "label": "unknown"}
+{"id": "q0768", "split": "dev", "question": "What is one thing you would improve about our product?", "company": "Initech", "label": "unknown"}
+{"id": "q0769", "split": "dev", "question": "Please complete this short assessment *", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0770", "split": "dev", "question": "Are you comfortable with the posted salary range of $150,000 to $180,000? *", "company": "Initech", "label": "unknown"}
+{"id": "q0771", "split": "dev", "question": "Are you legally authorized to work in the US, and will you require sponsorship?  ", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0772", "split": "dev", "question": "What is your gender and race? *", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0773", "split": "dev", "question": "how many direct reports have you managed?", "company": "Acme", "label": "unknown"}
+{"id": "q0774", "split": "dev", "question": "What time zone are you in? (Required)", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0775", "split": "dev", "question": "What is your t-shirt size? *", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0776", "split": "dev", "question": "Do you have a home office setup? *", "company": "Hooli", "label": "unknown"}
+{"id": "q0777", "split": "dev", "question": "What motivates you?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0778", "split": "dev", "question": "What are your strengths and weaknesses?  ", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0779", "split": "dev", "question": "Have you read our engineering blog?  ", "company": "Globex", "label": "unknown"}
+{"id": "q0780", "split": "dev", "question": "Which of these values resonates most with you? (optional)", "company": "Globex", "label": "unknown"}
+{"id": "q0781", "split": "dev", "question": "What is the size of the largest team you have led?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0782", "split": "dev", "question": "Tell us a fun fact about yourself. (Required)", "company": "Northwind", "label": "unknown"}
+{"id": "q0783", "split": "dev", "question": "what are your career goals for the next five years?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0784", "split": "dev", "question": "DESCRIBE A SITUATION WHERE YOU HAD TO LEARN SOMETHING QUICKLY. (required)", "company": "Acme", "label": "unknown"}
+{"id": "q0785", "split": "dev", "question": "What do you know about our customers? (optional)", "company": "Globex", "label": "unknown"}
+{"id": "q0786", "split": "dev", "question": "How do you prioritize competing deadlines? *", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0787", "split": "dev", "question": "Rate your proficiency in Excel from 1-5 *", "company": "Acme", "label": "unknown"}
+{"id": "q0788", "split": "dev", "question": "Which shift do you prefer? (optional)", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0789", "split": "dev", "question": "Are you available to work weekends?", "company": "Hooli", "label": "unknown"}
+{"id": "q0790", "split": "dev", "question": "Can you lift 50 pounds? (Required)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0791", "split": "dev", "question": "WHAT QUESTIONS DO YOU HAVE FOR US?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0792", "split": "dev", "question": "do you have experience leading a remote team, and how many people? *", "company": "Northwind", "label": "unknown"}
+{"id": "q0793", "split": "dev", "question": "What is your favorite data structure and why? (Required)", "company": "Northwind", "label": "unknown"}
+{"id": "q0794", "split": "dev", "question": "Describe a time you disagreed with a manager.", "company": "Northwind", "label": "unknown"}
+{"id": "q0795", "split": "dev", "question": "What's your approach to code review?*", "company": "Initech", "label": "unknown"}
+{"id": "q0796", "split": "dev", "question": "Which team are you most interested in?", "company": "Hooli", "label": "unknown"}
+{"id": "q0797", "split": "dev", "question": "Are you authorized to operate a forklift?", "company": "Initech", "label": "unknown"}
+{"id": "q0798", "split": "dev", "question": "Are you certified to operate heavy machinery?  ", "company": "Hooli", "label": "unknown"}
+{"id": "q0799", "split": "dev", "question": "What programming languages are you most proficient in? (required)", "company": "Hooli", "label": "unknown"}
+{"id": "q0800", "split": "dev", "question": "How do you stay current with industry trends?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0801", "split": "dev", "question": "What is your management style?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0802", "split": "dev", "question": "Describe your ideal work environment.", "company": "Initech", "label": "unknown"}
+{"id": "q0803", "split": "dev", "question": "What would your last manager say about you? (optional)", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0804", "split": "dev", "question": "Please describe your on-call experience.*", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0805", "split": "dev", "question": "What's the most interesting bug you've fixed? (required)", "company": "Hooli", "label": "unknown"}
+{"id": "q0806", "split": "dev", "question": "How would you design a URL shortener?", "company": "Initech", "label": "unknown"}
+{"id": "q0807", "split": "dev", "question": "What are you looking for in your next role?*", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0808", "split": "dev", "question": "What is one thing you would improve about our product? *", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0809", "split": "dev", "question": "Please complete this short assessment  ", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0810", "split": "dev", "question": "are you comfortable with the posted salary range of $150,000 to $180,000?  ", "company": "Initech", "label": "unknown"}
+{"id": "q0811", "split": "dev", "question": "are you legally authorized to work in the us, and will you require sponsorship? (Required)", "company": "Initech", "label": "unknown"}
+{"id": "q0812", "split": "dev", "question": "What is your gender and race?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0813", "split": "heldout", "question": "Legal first name (as on your passport)", "company": "Hooli", "label": "first_name"}
+{"id": "q0814", "split": "heldout", "question": "First", "company": "Hooli", "label": "unknown"}
+{"id": "q0815", "split": "heldout", "question": "Family / last name", "company": "Stark Analytics", "label": "last_name"}
+{"id": "q0816", "split": "heldout", "question": "Last name (legal)", "company": "Acme", "label": "last_name"}
+{"id": "q0817", "split": "heldout", "question": "Your full name", "company": "Stark Analytics", "label": "legal_name"}
+{"id": "q0818", "split": "heldout", "question": "Candidate name", "company": "Globex", "label": "legal_name"}
+{"id": "q0819", "split": "heldout", "question": "Name you go by, if different from your legal name", "company": "Northwind", "label": "preferred_name"}
+{"id": "q0820", "split": "heldout", "question": "Preferred name (optional)", "company": "Vandelay Industries", "label": "preferred_name"}
+{"id": "q0821", "split": "heldout", "question": "Which pronouns do you use?", "company": "Vandelay Industries", "label": "pronouns"}
+{"id": "q0822", "split": "heldout", "question": "E-mail", "company": "Globex", "label": "email"}
+{"id": "q0823", "split": "heldout", "question": "Email address we can reach you at", "company": "Vandelay Industries", "label": "email"}
+{"id": "q0824", "split": "heldout", "question": "Best phone number to reach you", "company": "Northwind", "label": "phone"}
+{"id": "q0825", "split": "heldout", "question": "Telephone", "company": "Northwind", "label": "phone"}
+{"id": "q0826", "split": "heldout", "question": "Mobile", "company": "Initech", "label": "phone"}
+{"id": "q0827", "split": "heldout", "question": "Your current residential address", "company": "Vandelay Industries", "label": "address"}
+{"id": "q0828", "split": "heldout", "question": "Address", "company": "Initech", "label": "address"}
+{"id": "q0829", "split": "heldout", "question": "Current city and country of residence", "company": "Initech", "label": "current_location"}
+{"id": "q0830", "split": "heldout", "question": "In which city do you currently reside?", "company": "Acme", "label": "current_location"}
+{"id": "q0831", "split": "heldout", "question": "Where are you located?", "company": "Hooli", "label": "current_location"}
+{"id": "q0832", "split": "heldout", "question": "Current location (city, state)", "company": "Northwind", "label": "current_location"}
+{"id": "q0833", "split": "heldout", "question": "LinkedIn profile URL", "company": "Umbrella Labs", "label": "linkedin_url"}
+{"id": "q0834", "split": "heldout", "question": "Please share your LinkedIn", "company": "Globex", "label": "linkedin_url"}
+{"id": "q0835", "split": "heldout", "question": "GitHub username or profile link", "company": "Umbrella Labs", "label": "github_url"}
+{"id": "q0836", "split": "heldout", "question": "Personal website / portfolio", "company": "Hooli", "label": "portfolio_url"}
+{"id": "q0837", "split": "heldout", "question": "Portfolio link", "company": "Acme", "label": "portfolio_url"}
+{"id": "q0838", "split": "heldout", "question": "Attach your resume", "company": "Umbrella Labs", "label": "resume"}
+{"id": "q0839", "split": "heldout", "question": "R\u00e9sum\u00e9", "company": "Northwind", "label": "resume"}
+{"id": "q0840", "split": "heldout", "question": "Please attach a CV", "company": "Hooli", "label": "resume"}
+{"id": "q0841", "split": "heldout", "question": "Cover letter (PDF)", "company": "Initech", "label": "cover_letter_template"}
+{"id": "q0842", "split": "heldout", "question": "Do you have authorization to work in the United States?", "company": "Stark Analytics", "label": "work_authorization"}
+{"id": "q0843", "split": "heldout", "question": "Are you legally permitted to work in Canada?", "company": "Vandelay Industries", "label": "work_authorization"}
+{"id": "q0844", "split": "heldout", "question": "Are you currently authorized to work in the UK?", "company": "Umbrella Labs", "label": "work_authorization"}
+{"id": "q0845", "split": "heldout", "question": "Do you have the right to work in Germany?", "company": "Umbrella Labs", "label": "work_authorization"}
+{"id": "q0846", "split": "heldout", "question": "Will you, now or in the future, require visa sponsorship to work for us?", "company": "Globex", "label": "sponsorship_required"}
+{"id": "q0847", "split": "heldout", "question": "Do you need H-1B sponsorship?", "company": "Stark Analytics", "label": "sponsorship_required"}
+{"id": "q0848", "split": "heldout", "question": "Will you require employer sponsorship (e.g., H-1B, TN, O-1)?", "company": "Acme", "label": "sponsorship_required"}
+{"id": "q0849", "split": "heldout", "question": "Do you currently require or will you in the future require immigration sponsorship?", "company": "Hooli", "label": "sponsorship_required"}
+{"id": "q0850", "split": "heldout", "question": "Are you authorized to work in the US without sponsorship now and in the future?", "company": "Umbrella Labs", "label": "work_auth_no_sponsorship"}
+{"id": "q0851", "split": "heldout", "question": "Can you work in the United States without visa sponsorship?", "company": "Vandelay Industries", "label": "work_auth_no_sponsorship"}
+{"id": "q0852", "split": "heldout", "question": "Are you 18 or older?", "company": "Vandelay Industries", "label": "age_18_or_over"}
+{"id": "q0853", "split": "heldout", "question": "Please confirm you are at least 18 years old", "company": "Stark Analytics", "label": "age_18_or_over"}
+{"id": "q0854", "split": "heldout", "question": "Birthday", "company": "Stark Analytics", "label": "date_of_birth"}
+{"id": "q0855", "split": "heldout", "question": "DOB", "company": "Globex", "label": "date_of_birth"}
+{"id": "q0856", "split": "heldout", "question": "Last four digits of your SSN", "company": "Northwind", "label": "government_id"}
+{"id": "q0857", "split": "heldout", "question": "Social security #", "company": "Initech", "label": "government_id"}
+{"id": "q0858", "split": "heldout", "question": "Have you ever been convicted of a criminal offense?", "company": "Umbrella Labs", "label": "criminal_history"}
+{"id": "q0859", "split": "heldout", "question": "Have you ever pleaded guilty or no contest to a crime?", "company": "Globex", "label": "criminal_history"}
+{"id": "q0860", "split": "heldout", "question": "Do you have any felony convictions?", "company": "Vandelay Industries", "label": "criminal_history"}
+{"id": "q0861", "split": "heldout", "question": "Do you possess an active Secret or Top Secret clearance?", "company": "Vandelay Industries", "label": "security_clearance"}
+{"id": "q0862", "split": "heldout", "question": "Clearance level", "company": "Umbrella Labs", "label": "security_clearance"}
+{"id": "q0863", "split": "heldout", "question": "Are you a US Person under ITAR?", "company": "Acme", "label": "export_control"}
+{"id": "q0864", "split": "heldout", "question": "Are you willing to submit to a background check?", "company": "Acme", "label": "background_check_consent"}
+{"id": "q0865", "split": "heldout", "question": "This offer is contingent on a background check. Do you agree?", "company": "Umbrella Labs", "label": "background_check_consent"}
+{"id": "q0866", "split": "heldout", "question": "Are you willing to complete a drug screening?", "company": "Stark Analytics", "label": "drug_test_consent"}
+{"id": "q0867", "split": "heldout", "question": "Are you subject to any non-compete or non-solicit agreements?", "company": "Hooli", "label": "non_compete"}
+{"id": "q0868", "split": "heldout", "question": "Do you have a valid drivers license?", "company": "Vandelay Industries", "label": "drivers_license"}
+{"id": "q0869", "split": "heldout", "question": "Gender (optional)", "company": "Initech", "label": "eeo_gender"}
+{"id": "q0870", "split": "heldout", "question": "How do you identify your gender?", "company": "Initech", "label": "eeo_gender"}
+{"id": "q0871", "split": "heldout", "question": "I identify my gender as", "company": "Initech", "label": "eeo_gender"}
+{"id": "q0872", "split": "heldout", "question": "Do you identify as trans?", "company": "Hooli", "label": "eeo_transgender"}
+{"id": "q0873", "split": "heldout", "question": "Sexual orientation (optional)", "company": "Vandelay Industries", "label": "eeo_sexual_orientation"}
+{"id": "q0874", "split": "heldout", "question": "Do you identify as LGBTQ+?", "company": "Acme", "label": "eeo_sexual_orientation"}
+{"id": "q0875", "split": "heldout", "question": "Race (please select all that apply)", "company": "Acme", "label": "eeo_race"}
+{"id": "q0876", "split": "heldout", "question": "Ethnicity", "company": "Vandelay Industries", "label": "eeo_race"}
+{"id": "q0877", "split": "heldout", "question": "Which best describes your racial or ethnic background?", "company": "Umbrella Labs", "label": "eeo_race"}
+{"id": "q0878", "split": "heldout", "question": "Hispanic / Latinx", "company": "Northwind", "label": "eeo_hispanic_latino"}
+{"id": "q0879", "split": "heldout", "question": "Are you of Hispanic, Latino, or Spanish origin?", "company": "Hooli", "label": "eeo_hispanic_latino"}
+{"id": "q0880", "split": "heldout", "question": "Protected veteran status", "company": "Acme", "label": "veteran_status"}
+{"id": "q0881", "split": "heldout", "question": "Are you a veteran?", "company": "Vandelay Industries", "label": "veteran_status"}
+{"id": "q0882", "split": "heldout", "question": "Have you ever served in the U.S. Armed Forces?", "company": "Vandelay Industries", "label": "veteran_status"}
+{"id": "q0883", "split": "heldout", "question": "Do you have a disability?", "company": "Stark Analytics", "label": "disability_status"}
+{"id": "q0884", "split": "heldout", "question": "Please indicate whether you have a disability", "company": "Initech", "label": "disability_status"}
+{"id": "q0885", "split": "heldout", "question": "Would you like to request a reasonable accommodation?", "company": "Umbrella Labs", "label": "interview_accommodation"}
+{"id": "q0886", "split": "heldout", "question": "Is there anything we can do to make the interview process more accessible for you?", "company": "Northwind", "label": "unknown"}
+{"id": "q0887", "split": "heldout", "question": "What is your desired annual salary?", "company": "Initech", "label": "salary_expectation"}
+{"id": "q0888", "split": "heldout", "question": "Expected compensation (USD)", "company": "Hooli", "label": "salary_expectation"}
+{"id": "q0889", "split": "heldout", "question": "What base salary are you targeting?", "company": "Acme", "label": "salary_expectation"}
+{"id": "q0890", "split": "heldout", "question": "Salary expectations for this role", "company": "Globex", "label": "salary_expectation"}
+{"id": "q0891", "split": "heldout", "question": "What are your pay expectations?", "company": "Umbrella Labs", "label": "salary_expectation"}
+{"id": "q0892", "split": "heldout", "question": "Minimum acceptable salary", "company": "Hooli", "label": "salary_expectation"}
+{"id": "q0893", "split": "heldout", "question": "Current compensation (base + bonus)", "company": "Initech", "label": "current_salary"}
+{"id": "q0894", "split": "heldout", "question": "What is your current base pay?", "company": "Hooli", "label": "current_salary"}
+{"id": "q0895", "split": "heldout", "question": "Are you open to relocation?", "company": "Acme", "label": "relocation_willingness"}
+{"id": "q0896", "split": "heldout", "question": "Would you consider relocating to Austin, TX?", "company": "Globex", "label": "relocation_willingness"}
+{"id": "q0897", "split": "heldout", "question": "Would you relocate for this position?", "company": "Globex", "label": "relocation_willingness"}
+{"id": "q0898", "split": "heldout", "question": "Which location are you applying for?", "company": "Acme", "label": "preferred_location"}
+{"id": "q0899", "split": "heldout", "question": "Preferred office", "company": "Vandelay Industries", "label": "preferred_location"}
+{"id": "q0900", "split": "heldout", "question": "Which hub would you prefer to be based in?", "company": "Globex", "label": "preferred_location"}
+{"id": "q0901", "split": "heldout", "question": "Do you prefer to work remotely, hybrid, or in-office?", "company": "Initech", "label": "remote_preference"}
+{"id": "q0902", "split": "heldout", "question": "Remote or in office preference", "company": "Umbrella Labs", "label": "remote_preference"}
+{"id": "q0903", "split": "heldout", "question": "What is your earliest available start date?", "company": "Initech", "label": "start_date"}
+{"id": "q0904", "split": "heldout", "question": "When are you available to begin?", "company": "Northwind", "label": "start_date"}
+{"id": "q0905", "split": "heldout", "question": "Availability to start", "company": "Acme", "label": "start_date"}
+{"id": "q0906", "split": "heldout", "question": "How soon could you start?", "company": "Acme", "label": "start_date"}
+{"id": "q0907", "split": "heldout", "question": "What is your current notice period?", "company": "Umbrella Labs", "label": "notice_period"}
+{"id": "q0908", "split": "heldout", "question": "Notice period", "company": "Hooli", "label": "notice_period"}
+{"id": "q0909", "split": "heldout", "question": "Are you willing to travel?", "company": "Umbrella Labs", "label": "travel_willingness"}
+{"id": "q0910", "split": "heldout", "question": "Up to 30% travel is required. Is that OK?", "company": "Acme", "label": "travel_willingness"}
+{"id": "q0911", "split": "heldout", "question": "How did you find out about this role?", "company": "Northwind", "label": "how_did_you_hear"}
+{"id": "q0912", "split": "heldout", "question": "How did you hear about this opportunity?", "company": "Globex", "label": "how_did_you_hear"}
+{"id": "q0913", "split": "heldout", "question": "Where did you find this job posting?", "company": "Globex", "label": "how_did_you_hear"}
+{"id": "q0914", "split": "heldout", "question": "Have you worked at Umbrella Labs in the past?", "company": "Umbrella Labs", "label": "previously_employed_here"}
+{"id": "q0915", "split": "heldout", "question": "Have you ever been employed by Stark Analytics or any of its subsidiaries?", "company": "Stark Analytics", "label": "previously_employed_here"}
+{"id": "q0916", "split": "heldout", "question": "Have you applied for a position at Umbrella Labs within the last 12 months?", "company": "Umbrella Labs", "label": "previously_applied"}
+{"id": "q0917", "split": "heldout", "question": "If you were referred, who referred you?", "company": "Initech", "label": "referral_name"}
+{"id": "q0918", "split": "heldout", "question": "Employee referral (name)", "company": "Vandelay Industries", "label": "referral_name"}
+{"id": "q0919", "split": "heldout", "question": "Are any of your relatives employed at Initech?", "company": "Initech", "label": "relatives_at_company"}
+{"id": "q0920", "split": "heldout", "question": "This is a hybrid role requiring 3 days per week in the office. Can you commit to that?", "company": "Globex", "label": "onsite_commitment"}
+{"id": "q0921", "split": "heldout", "question": "Are you able to work in person at our Seattle office?", "company": "Northwind", "label": "onsite_commitment"}
+{"id": "q0922", "split": "heldout", "question": "How many years of work experience do you have?", "company": "Stark Analytics", "label": "years_experience"}
+{"id": "q0923", "split": "heldout", "question": "Years of experience", "company": "Northwind", "label": "years_experience"}
+{"id": "q0924", "split": "heldout", "question": "How many years of experience do you have building distributed systems?", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0925", "split": "heldout", "question": "How many years have you used Python professionally?", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0926", "split": "heldout", "question": "Years of experience with React", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0927", "split": "heldout", "question": "How many years of experience do you have managing engineers?", "company": "Vandelay Industries", "label": "years_experience_skill"}
+{"id": "q0928", "split": "heldout", "question": "Do you have experience working with Snowflake?", "company": "Umbrella Labs", "label": "has_skill_experience"}
+{"id": "q0929", "split": "heldout", "question": "Have you built production systems on GCP?", "company": "Vandelay Industries", "label": "has_skill_experience"}
+{"id": "q0930", "split": "heldout", "question": "Do you have any experience in B2B SaaS sales?", "company": "Globex", "label": "has_skill_experience"}
+{"id": "q0931", "split": "heldout", "question": "Have you ever managed a team?", "company": "Stark Analytics", "label": "has_skill_experience"}
+{"id": "q0932", "split": "heldout", "question": "Highest degree obtained", "company": "Northwind", "label": "education_degree"}
+{"id": "q0933", "split": "heldout", "question": "What is your highest level of education completed?", "company": "Acme", "label": "education_degree"}
+{"id": "q0934", "split": "heldout", "question": "College / University", "company": "Umbrella Labs", "label": "education_school"}
+{"id": "q0935", "split": "heldout", "question": "Name of university", "company": "Northwind", "label": "education_school"}
+{"id": "q0936", "split": "heldout", "question": "Area of study", "company": "Stark Analytics", "label": "education_field"}
+{"id": "q0937", "split": "heldout", "question": "What was your major?", "company": "Acme", "label": "education_field"}
+{"id": "q0938", "split": "heldout", "question": "Graduation year", "company": "Umbrella Labs", "label": "graduation_date"}
+{"id": "q0939", "split": "heldout", "question": "Expected graduation date", "company": "Acme", "label": "graduation_date"}
+{"id": "q0940", "split": "heldout", "question": "Cumulative GPA", "company": "Umbrella Labs", "label": "gpa"}
+{"id": "q0941", "split": "heldout", "question": "Current or most recent company", "company": "Northwind", "label": "current_employer"}
+{"id": "q0942", "split": "heldout", "question": "Who is your current employer?", "company": "Vandelay Industries", "label": "current_employer"}
+{"id": "q0943", "split": "heldout", "question": "Current position", "company": "Northwind", "label": "current_title"}
+{"id": "q0944", "split": "heldout", "question": "What is your current job title?", "company": "Hooli", "label": "current_title"}
+{"id": "q0945", "split": "heldout", "question": "Are you currently working?", "company": "Vandelay Industries", "label": "currently_employed"}
+{"id": "q0946", "split": "heldout", "question": "Which languages are you fluent in?", "company": "Globex", "label": "languages_spoken"}
+{"id": "q0947", "split": "heldout", "question": "Do you speak German?", "company": "Hooli", "label": "languages_spoken"}
+{"id": "q0948", "split": "heldout", "question": "Please list any licenses or certifications you hold", "company": "Initech", "label": "certifications"}
+{"id": "q0949", "split": "heldout", "question": "Do you have your PMP certification?", "company": "Umbrella Labs", "label": "certifications"}
+{"id": "q0950", "split": "heldout", "question": "Why are you interested in joining Northwind?", "company": "Northwind", "label": "why_this_role"}
+{"id": "q0951", "split": "heldout", "question": "What draws you to this role?", "company": "Vandelay Industries", "label": "why_this_role"}
+{"id": "q0952", "split": "heldout", "question": "Why do you want this job?", "company": "Hooli", "label": "why_this_role"}
+{"id": "q0953", "split": "heldout", "question": "Why are you applying to Hooli?", "company": "Hooli", "label": "why_this_role"}
+{"id": "q0954", "split": "heldout", "question": "In a few sentences, why are you interested in this position?", "company": "Globex", "label": "why_this_role"}
+{"id": "q0955", "split": "heldout", "question": "Anything else you want us to know?", "company": "Initech", "label": "additional_information"}
+{"id": "q0956", "split": "heldout", "question": "Additional comments", "company": "Vandelay Industries", "label": "additional_information"}
+{"id": "q0957", "split": "heldout", "question": "Describe a project you're most proud of", "company": "Northwind", "label": "describe_project"}
+{"id": "q0958", "split": "heldout", "question": "Share a project that best shows your skills", "company": "Vandelay Industries", "label": "describe_project"}
+{"id": "q0959", "split": "heldout", "question": "Did you use ChatGPT or other AI tools to help write this application?", "company": "Vandelay Industries", "label": "ai_use_attestation"}
+{"id": "q0960", "split": "heldout", "question": "I acknowledge the AI policy for applicants", "company": "Northwind", "label": "ai_use_attestation"}
+{"id": "q0961", "split": "heldout", "question": "I attest that the information I have provided is accurate and complete", "company": "Hooli", "label": "accuracy_attestation"}
+{"id": "q0962", "split": "heldout", "question": "By submitting, I certify that my answers are true", "company": "Umbrella Labs", "label": "accuracy_attestation"}
+{"id": "q0963", "split": "heldout", "question": "I have read the privacy statement", "company": "Initech", "label": "privacy_consent"}
+{"id": "q0964", "split": "heldout", "question": "I consent to Hooli processing my personal data", "company": "Hooli", "label": "privacy_consent"}
+{"id": "q0965", "split": "heldout", "question": "GDPR consent", "company": "Umbrella Labs", "label": "privacy_consent"}
+{"id": "q0966", "split": "heldout", "question": "Opt in to SMS notifications", "company": "Vandelay Industries", "label": "sms_consent"}
+{"id": "q0967", "split": "heldout", "question": "I agree to receive text messages regarding my application", "company": "Hooli", "label": "sms_consent"}
+{"id": "q0968", "split": "heldout", "question": "Can we contact you about future openings?", "company": "Globex", "label": "future_opportunities_consent"}
+{"id": "q0969", "split": "heldout", "question": "Please keep my resume on file for future roles", "company": "Northwind", "label": "future_opportunities_consent"}
+{"id": "q0970", "split": "heldout", "question": "Are you authorized to drive company vehicles?", "company": "Initech", "label": "unknown"}
+{"id": "q0971", "split": "heldout", "question": "Are you comfortable working in a fast-paced startup?", "company": "Northwind", "label": "unknown"}
+{"id": "q0972", "split": "heldout", "question": "What does your ideal team look like?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0973", "split": "heldout", "question": "Describe your experience with race conditions in concurrent code", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0974", "split": "heldout", "question": "What's a technology you're excited about?", "company": "Acme", "label": "unknown"}
+{"id": "q0975", "split": "heldout", "question": "Please explain any gaps in your employment history", "company": "Northwind", "label": "unknown"}
+{"id": "q0976", "split": "heldout", "question": "What would you build in your first 90 days?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0977", "split": "heldout", "question": "Do you have experience with AI tools such as Copilot?", "company": "Northwind", "label": "has_skill_experience"}
+{"id": "q0978", "split": "heldout", "question": "Which AI tools do you use day to day?", "company": "Stark Analytics", "label": "unknown"}
+{"id": "q0979", "split": "heldout", "question": "What compensation structure motivates you most: base, bonus or equity?", "company": "Northwind", "label": "unknown"}
+{"id": "q0980", "split": "heldout", "question": "How do you handle disagreements on a team?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0981", "split": "heldout", "question": "Is there a time zone you prefer to work in?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0982", "split": "heldout", "question": "What is your preferred interview time?", "company": "Globex", "label": "unknown"}
+{"id": "q0983", "split": "heldout", "question": "Are you available for a 30 minute call next week?", "company": "Initech", "label": "unknown"}
+{"id": "q0984", "split": "heldout", "question": "What do you think about our latest product launch?", "company": "Northwind", "label": "unknown"}
+{"id": "q0985", "split": "heldout", "question": "Describe your leadership philosophy", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0986", "split": "heldout", "question": "Do you have a passport?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0987", "split": "heldout", "question": "How many hours per week can you commit?", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0988", "split": "heldout", "question": "Are you interested in a part-time or full-time role?", "company": "Hooli", "label": "unknown"}
+{"id": "q0989", "split": "heldout", "question": "Which programming language do you use most?", "company": "Hooli", "label": "unknown"}
+{"id": "q0990", "split": "heldout", "question": "Tell us about yourself", "company": "Hooli", "label": "unknown"}
+{"id": "q0991", "split": "heldout", "question": "What are your hobbies?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0992", "split": "heldout", "question": "Upload a writing sample", "company": "Northwind", "label": "unknown"}
+{"id": "q0993", "split": "heldout", "question": "Please link to a code sample", "company": "Vandelay Industries", "label": "unknown"}
+{"id": "q0994", "split": "heldout", "question": "What is your expected graduation date and degree?", "company": "Hooli", "label": "unknown"}
+{"id": "q0995", "split": "heldout", "question": "Are you legally able to work in the EU and do you need relocation support?", "company": "Acme", "label": "unknown"}
+{"id": "q0996", "split": "heldout", "question": "How many employees did your last company have?", "company": "Hooli", "label": "unknown"}
+{"id": "q0997", "split": "heldout", "question": "Do you agree to our code of conduct?", "company": "Acme", "label": "unknown"}
+{"id": "q0998", "split": "heldout", "question": "What would you change about your current job?", "company": "Umbrella Labs", "label": "unknown"}
+{"id": "q0999", "split": "heldout", "question": "Are you comfortable being on call one week per month?", "company": "Acme", "label": "unknown"}
