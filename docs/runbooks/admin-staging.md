@@ -39,7 +39,7 @@ Console sessions are sealed cookies, so they cannot be revoked one by one. Each 
 
 ## FIDO metadata checks (T-512 follow-up)
 
-At startup the console loads the signed FIDO Metadata Service BLOB and puts the WebAuthn library in strict mode. If the load fails the app does not start, so the admin service needs outbound HTTPS to `mds3.fidoalliance.org`. From then on, registering a key:
+At startup the console loads the signed FIDO Metadata Service BLOB and puts the WebAuthn library in strict mode. If the load fails the app does not start, so the admin service's egress must allow `mds3.fidoalliance.org` and the certificate revocation (CRL) hosts the library fetches while checking chains, or the app will not start. From then on, registering a key:
 
 - is refused when its AAGUID has no metadata statement;
 - is refused when its attestation certificate chain does not end at that statement's roots, or when the statement's status reports show a compromise;
