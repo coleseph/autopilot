@@ -1,20 +1,26 @@
 {
-  "_comment": "Counsel review record for G4 (docs/design/T-510.md section 2). Each document's counselReviewedOn stays null until counsel has signed off; cole fills it in. Shape is checked by docs/security/tools/check.py (S6).",
+  "_comment": "Counsel review record for G4 (docs/design/T-510.md section 2), read by docs/security/tools/launch_gate.py. Each counselReviewedOn stays null until counsel has signed off; cole fills it in. Shape is checked by docs/security/tools/check.py (S6).",
   "policyVersion": null,
-  "documents": [
-    {
-      "id": "privacy-policy",
+  "documents": {
+    "privacy-policy": {
       "path": "docs/legal/privacy-policy.md",
       "counselReviewedOn": null,
       "reviewer": null
     },
-    { "id": "terms-of-service", "path": null, "counselReviewedOn": null, "reviewer": null },
-    { "id": "us-state-privacy-notices", "path": null, "counselReviewedOn": null, "reviewer": null },
-    {
-      "id": "subprocessors",
+    "terms-of-service": {
+      "path": null,
+      "counselReviewedOn": null,
+      "reviewer": null
+    },
+    "state-privacy-notices": {
+      "path": null,
+      "counselReviewedOn": null,
+      "reviewer": null
+    },
+    "subprocessors": {
       "path": "docs/legal/subprocessors.md",
       "counselReviewedOn": null,
       "reviewer": null
     }
-  ]
+  }
 }

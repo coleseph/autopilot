@@ -10,8 +10,9 @@
     "G2: Stripe: report not filed",
     "G2: Sentry: report not filed",
     "G3: pen-test report not filed",
-    "G4: docs/legal/review.json missing",
-    "G5: docs/legal/subprocessors.md missing",
+    "G4: privacy-policy: not reviewed by counsel",
+    "G4: terms-of-service: not reviewed by counsel",
+    "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
     "G8: 89 threat(s) or abuse case(s) not re-reviewed",
@@ -79,15 +80,15 @@
       "title": "External penetration test"
     },
     "G4": {
-      "blocking": 1,
+      "blocking": 3,
       "excepted": false,
       "ok": false,
       "title": "Legal review by counsel"
     },
     "G5": {
-      "blocking": 1,
+      "blocking": 0,
       "excepted": false,
-      "ok": false,
+      "ok": true,
       "title": "Subprocessor list published"
     },
     "G6": {

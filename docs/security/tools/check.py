@@ -212,23 +212,24 @@ if rv is not None:
         err("S6: review.json has unknown keys")
     if rv.get("policyVersion") is not None and not isinstance(rv["policyVersion"], str):
         err("S6: policyVersion must be a string or null")
-    need = {"privacy-policy", "terms-of-service", "us-state-privacy-notices", "subprocessors"}
-    got = {x.get("id") for x in rv.get("documents", [])}
-    if got != need:
-        err(f"S6: review.json documents must be exactly {sorted(need)}")
-    for x in rv.get("documents", []):
-        if set(x) != {"id", "path", "counselReviewedOn", "reviewer"}:
-            err(f"S6: {x.get('id')}: keys must be id, path, counselReviewedOn, reviewer")
+    docs = rv.get("documents")
+    need = {"privacy-policy", "terms-of-service", "state-privacy-notices", "subprocessors"}
+    if not isinstance(docs, dict) or set(docs) != need:
+        err(f"S6: review.json documents must be an object with exactly the keys {sorted(need)}")
+        docs = {}
+    for name, x in docs.items():
+        if not isinstance(x, dict) or set(x) != {"path", "counselReviewedOn", "reviewer"}:
+            err(f"S6: {name}: keys must be path, counselReviewedOn, reviewer")
             continue
         if x["path"] is not None and not (secdocs.REPO / x["path"]).exists():
-            err(f"S6: {x['id']}: path {x['path']} does not exist")
+            err(f"S6: {name}: path {x['path']} does not exist")
         on = x["counselReviewedOn"]
         if on is not None:
             if not (isinstance(on, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", on)):
-                err(f"S6: {x['id']}: counselReviewedOn must be an ISO date or null")
+                err(f"S6: {name}: counselReviewedOn must be an ISO date or null")
             if not x["reviewer"]:
-                err(f"S6: {x['id']}: a reviewed document needs a reviewer")
-            if on is not None and rv.get("policyVersion") is None and x["id"] == "privacy-policy":
+                err(f"S6: {name}: a reviewed document needs a reviewer")
+            if name == "privacy-policy" and rv.get("policyVersion") is None:
                 err("S6: a reviewed privacy policy needs policyVersion set")
 
 # generated docs up to date
