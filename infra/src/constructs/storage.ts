@@ -5,6 +5,13 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { RETENTION, type EnvConfig } from '../config.js';
 
+/** Tag on every practice-audio object (T-602 design section 3); the lifecycle rules key on it. */
+export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
+/** Where Transcribe writes job output in the clean bucket (`stt/<uuid>.json`, packages/speech). */
+export const STT_OUTPUT_PREFIX = 'stt/';
+/** Practice audio keys in both T-109 buckets (packages/speech, apps/workers practice). */
+export const AUDIO_OBJECTS = 'users/*/audio/*';
+
 export interface StorageProps {
   readonly envName: string;
   readonly logLock: EnvConfig['logLock'];
@@ -25,8 +32,19 @@ export class Storage extends Construct {
   public readonly albLogs: s3.Bucket;
   /** CloudTrail: SSE-KMS with Object Lock (see Audit). */
   public readonly logArchive: s3.Bucket;
-  /** Resumes, generated documents and submitted-application snapshots; kept until the user deletes them. */
+  /**
+   * Resumes, generated documents and submitted-application snapshots; kept until the user deletes
+   * them. This is T-109's `clean` bucket: scanned uploads land here. Practice audio
+   * (`users/<u>/audio/<f>`, tagged `retention=24h`) and Transcribe output (`stt/`) also pass
+   * through it and expire within a day (T-602).
+   */
   public readonly documents: s3.Bucket;
+  /**
+   * T-109's `quarantine` bucket: every upload lands here first, through a 5-minute signed PUT, and
+   * waits for the malware scan. An infected file stays here for review and is never served. Audio
+   * uploads carry `retention=24h` and expire within a day (T-602).
+   */
+  public readonly quarantine: s3.Bucket;
   /** Browser traces and screenshots; 30 days. */
   public readonly traces: s3.Bucket;
   /** Interview-practice audio; deleted within 24 hours. */
@@ -184,8 +202,23 @@ export class Storage extends Construct {
 
     // Deleted documents linger only as noncurrent versions, gone well inside
     // the 30-day deletion promise; crypto-shredding (T-104) covers backups.
+    // T-602: practice audio and its Transcribe output never outlive a day (S2). The sweeper deletes
+    // within 24 h; these rules are the backstop (S3 expires on day boundaries, so up to ~48 h).
+    const audioTagRule: s3.LifecycleRule = {
+      id: 'expire-practice-audio-24h',
+      tagFilters: { [AUDIO_RETENTION_TAG.key]: AUDIO_RETENTION_TAG.value },
+      expiration: Duration.days(1),
+      noncurrentVersionExpiration: Duration.days(1),
+    };
     this.documents = kmsBucket('Documents', 'documents', [
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
+      audioTagRule,
+      {
+        id: 'expire-transcribe-output',
+        prefix: STT_OUTPUT_PREFIX,
+        expiration: Duration.days(1),
+        noncurrentVersionExpiration: Duration.days(1),
+      },
       // Unsealed export copies behind a 10-minute download link (T-210 part 6): gone within a day.
       {
         id: 'expire-export-downloads',
@@ -193,6 +226,12 @@ export class Storage extends Construct {
         expiration: Duration.days(1),
         noncurrentVersionExpiration: Duration.days(1),
       },
+    ]);
+    this.quarantine = kmsBucket('Quarantine', 'quarantine', [
+      // Clean files are copied to `documents` after the scan; whatever is left here is either
+      // pending, infected (kept for review) or a deleted version.
+      { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
+      audioTagRule,
     ]);
     this.traces = kmsBucket('Traces', 'traces', [
       {
