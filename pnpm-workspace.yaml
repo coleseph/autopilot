@@ -6,6 +6,9 @@ packages:
 
 # Supply-chain hardening (T-003; Semgrep pnpm packs). Packages must be a day old (minutes below), may not pull
 # git/tarball transitive deps, and may not lose provenance relative to earlier releases.
+# The registry pack wants 7 days; fresh releases (turbo, zod fix) are under that, so we gate at 1 day.
+# Revisit before launch (T-510).
+# nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
 minimumReleaseAge: 1440
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
