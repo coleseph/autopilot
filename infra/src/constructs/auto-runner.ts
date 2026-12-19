@@ -18,12 +18,20 @@ export interface AutoRunnerProps {
   readonly accessLogs: s3.IBucket;
   /** The attempt API's private endpoint the runner reports to (inside the VPC). */
   readonly attemptApiUrl: string;
+  /**
+   * True only when the runner's egress is isolated to the attempt API and the vendor domains
+   * (part 3b). Prod refuses to build the runner without it.
+   */
+  readonly egressIsolated?: boolean;
   /** Image tag pushed by the deploy pipeline (pulled by digest in prod, T-409 section 5). */
   readonly imageTag?: string;
 }
 
 /** The hand-off object prefix; the launcher writes one `<attemptId>.env` per attempt. */
 export const HANDOFF_PREFIX = 'attempts/';
+
+/** Tag every runner task carries; the launcher may only stop tasks that have it. */
+export const RUNNER_TAG = { key: 'autopilot:role', value: 'auto-runner' } as const;
 
 /**
  * The Auto lane runner task (T-409 design section 5, part 3a). One Fargate task per attempt:
@@ -49,6 +57,11 @@ export class AutoRunner extends Construct {
 
   constructor(scope: Construct, id: string, props: AutoRunnerProps) {
     super(scope, id);
+    if (props.config.name === 'prod' && props.egressIsolated !== true) {
+      throw new Error(
+        'The Auto runner cannot be deployed to prod until its egress is isolated (T-409 part 3b).',
+      );
+    }
     const { account, region } = Stack.of(this);
     const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
 
@@ -146,6 +159,19 @@ export class AutoRunner extends Construct {
       }),
     );
 
+    // Only the execution role may read a live token: a broad S3 read on an ops or admin role is
+    // not enough (identity policies alone would allow it).
+    this.handoff.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'OnlyRunnerExecutionRoleReadsAttemptEnvFiles',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:GetObject', 's3:GetObjectVersion'],
+        resources: [this.handoff.arnForObjects(`${HANDOFF_PREFIX}*`)],
+        conditions: { ArnNotEquals: { 'aws:PrincipalArn': this.executionRole.roleArn } },
+      }),
+    );
+
     const repositoryUri = `${account}.dkr.ecr.${region}.amazonaws.com/autopilot/auto-runner`;
     this.family = `autopilot-${props.config.name}-auto-runner`;
     this.taskDefinition = new ecs.CfnTaskDefinition(this, 'Task', {
@@ -161,6 +187,7 @@ export class AutoRunner extends Construct {
       containerDefinitions: [
         {
           name: 'runner',
+          // TODO(T-702): the deploy pipeline pins this by digest (T-409 section 5).
           image: `${repositoryUri}:${props.imageTag ?? 'bootstrap'}`,
           essential: true,
           user: '10001:10001',
@@ -201,13 +228,33 @@ export class AutoRunner extends Construct {
         sid: 'RunAutoRunner',
         actions: ['ecs:RunTask'],
         resources: [`arn:aws:ecs:${region}:${account}:task-definition/${this.family}:*`],
-        conditions: { ArnEquals: { 'ecs:cluster': cluster.clusterArn } },
+        conditions: {
+          ArnEquals: { 'ecs:cluster': cluster.clusterArn },
+          StringEquals: { [`aws:RequestTag/${RUNNER_TAG.key}`]: RUNNER_TAG.value },
+        },
+      }),
+    );
+    principal.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'TagRunnerTasksAtLaunch',
+        actions: ['ecs:TagResource'],
+        resources: [`arn:aws:ecs:${region}:${account}:task/${cluster.clusterName}/*`],
+        conditions: { StringEquals: { 'ecs:CreateAction': 'RunTask' } },
+      }),
+    );
+    principal.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'StopAutoRunner',
+        actions: ['ecs:StopTask'],
+        resources: [`arn:aws:ecs:${region}:${account}:task/${cluster.clusterName}/*`],
+        // Only runner tasks: the general workers (which parse hostile input) cannot stop the API.
+        conditions: { StringEquals: { [`aws:ResourceTag/${RUNNER_TAG.key}`]: RUNNER_TAG.value } },
       }),
     );
     principal.addToPrincipalPolicy(
       new iam.PolicyStatement({
         sid: 'WatchAutoRunner',
-        actions: ['ecs:StopTask', 'ecs:DescribeTasks'],
+        actions: ['ecs:DescribeTasks'],
         resources: [`arn:aws:ecs:${region}:${account}:task/${cluster.clusterName}/*`],
       }),
     );

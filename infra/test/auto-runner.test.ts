@@ -96,6 +96,8 @@ describe('auto runner hand-off', () => {
       [
         'RunAutoRunner',
         'WatchAutoRunner',
+        'StopAutoRunner',
+        'TagRunnerTasksAtLaunch',
         'PassRunnerExecutionRole',
         'HandOffAttemptEnvFile',
         'EncryptAttemptEnvFile',
@@ -106,6 +108,8 @@ describe('auto runner hand-off', () => {
       'HandOffAttemptEnvFile',
       'PassRunnerExecutionRole',
       'RunAutoRunner',
+      'StopAutoRunner',
+      'TagRunnerTasksAtLaunch',
       'WatchAutoRunner',
     ]);
     const handoff = statements.find((s) => s.Sid === 'HandOffAttemptEnvFile');
@@ -128,7 +132,41 @@ describe('auto runner hand-off', () => {
   });
 });
 
+describe('auto runner launcher limits', () => {
+  const launcher = statementsFor('WorkersTaskRole');
+  it('starts only tagged tasks and stops only tasks carrying the runner tag', () => {
+    const run = launcher.find((s) => s.Sid === 'RunAutoRunner');
+    expect(JSON.stringify(run?.Condition)).toMatch(/aws:RequestTag\/autopilot:role/u);
+    const stop = launcher.find((s) => s.Sid === 'StopAutoRunner');
+    expect(JSON.stringify(stop?.Condition)).toMatch(/aws:ResourceTag\/autopilot:role/u);
+    expect(asArray(stop?.Action)).toEqual(['ecs:StopTask']);
+  });
+});
+
+describe('auto runner hand-off bucket policy', () => {
+  it('denies reading attempt env files to everyone but the execution role', () => {
+    const policy = all.find(
+      ([id, r]) => r.Type === 'AWS::S3::BucketPolicy' && id.startsWith('AutoRunnerHandoff'),
+    )?.[1];
+    const statements = asArray(
+      (policy?.Properties?.PolicyDocument as { Statement: (Statement & { Principal?: unknown })[] })
+        .Statement,
+    );
+    const deny = statements.find((s) => s.Sid === 'OnlyRunnerExecutionRoleReadsAttemptEnvFiles');
+    expect(deny?.Effect).toBe('Deny');
+    expect(asArray(deny?.Action)).toEqual(['s3:GetObject', 's3:GetObjectVersion']);
+    expect(JSON.stringify(deny?.Condition)).toMatch(/ArnNotEquals/u);
+    expect(JSON.stringify(deny?.Condition)).toMatch(/aws:PrincipalArn/u);
+  });
+});
+
 describe('auto runner is opt-in', () => {
+  it('refuses to build for prod until egress is isolated (part 3b)', () => {
+    expect(() =>
+      build({ ...TEST_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
+    ).toThrow(/egress is isolated/u);
+  });
+
   it('is not deployed without its private attempt API URL', () => {
     const plain = build();
     const names = resources(plain.stacks.dev.platform).map(([id]) => id);
