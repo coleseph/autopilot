@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 9 |
+| G12 | Review carry-overs closed | blocking | 10 |
 
 ## Open items
 
@@ -92,3 +92,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
 - CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.
 - CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.
+- CO-14: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job is scheduled: a PgauditSource over the RDS log group, a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark.

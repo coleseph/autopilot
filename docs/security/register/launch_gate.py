@@ -444,4 +444,8 @@ CARRYOVERS = [
     {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
                 "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
+    {"id": "CO-14", "sourcePr": 192, "status": "open", "fixPr": None,
+     "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
+                "admin service) until the review job is scheduled: a PgauditSource over the RDS log group, "
+                "a schedule that reviews every issued request within 24 h, and the broker reviewedAt mark."},
 ]
