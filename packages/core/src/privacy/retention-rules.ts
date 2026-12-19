@@ -318,6 +318,19 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'practice_schedule',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'system_checks',
+    register: 'overwritten by each check',
+    rule: {
+      kind: 'keep',
+      reason: 'one row per check, overwritten in place; holds no personal data',
+    },
+  },
+  {
     table: 'agent_runs',
     register: '1 year',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
