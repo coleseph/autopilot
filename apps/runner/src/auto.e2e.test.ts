@@ -6,76 +6,19 @@
  * off the pinned host is blocked in a prod-shaped context.
  */
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
-import { type BrowserDriver, type FormSchema } from '@autopilot/ats-core';
-import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import { type BrowserDriver } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { contextFor, PDF_BYTES, S3_VALUES, TYPED_VALUES } from '@autopilot/ats-adapters/testing';
-import type { AttemptApi, IntentDecision } from './api.js';
+import { S3_VALUES, TYPED_VALUES } from '@autopilot/ats-adapters/testing';
 import { opener, prodRequestAllowed } from './browser.js';
 import { runAttempt, type OpenedPage } from './run.js';
+import { bundleFor, fakeApi } from './soak/fixture-bundle.js';
 
 const deployment = { env: 'test', isProd: false, reasons: ['e2e'] } as const;
 const quiet = { info: () => undefined, warn: () => undefined };
 let server: FixtureServer;
 let browser: Browser;
-
-const http = async (url: string) => {
-  const res = await fetch(url);
-  return { status: res.status, json: res.status === 200 ? ((await res.json()) as unknown) : null };
-};
-
-async function bundleFor(variant: string, qs = ''): Promise<AutoBundle> {
-  const url = server.applyUrl('greenhouse', variant);
-  const match = greenhouse.detect(new URL(url));
-  const schema = (await greenhouse.fetchSchema(match as never, http)) as FormSchema;
-  const plan = greenhouse.plan(schema, contextFor(schema));
-  const files = plan.ops.flatMap((op) =>
-    op.kind === 'attach'
-      ? [
-          {
-            ref: op.signature,
-            name: op.file.name,
-            mimeType: op.file.mimeType,
-            contentBase64: Buffer.from(PDF_BYTES).toString('base64'),
-          },
-        ]
-      : [],
-  );
-  const applyUrl = url + qs;
-  return {
-    attemptId: '01a29056-4fd9-71e7-93c9-bf0b9ef80c77',
-    applicationId: '01a29056-4fc9-7437-af0a-45c8c0514497',
-    ats: 'greenhouse',
-    applyUrl,
-    targetHost: new URL(applyUrl).host,
-    traceId: 'trace-e2e',
-    plan: plan as unknown as Record<string, unknown>,
-    files,
-  };
-}
-
-function fakeApi(bundle: AutoBundle, intent: IntentDecision) {
-  const log: string[] = [];
-  let reported: AutoAttemptResultBody | null = null;
-  const api: AttemptApi = {
-    bundle: () => {
-      log.push('bundle');
-      return Promise.resolve(bundle);
-    },
-    submitIntent: () => {
-      log.push('intent');
-      return Promise.resolve(intent);
-    },
-    result: (body) => {
-      log.push('result');
-      reported = body;
-      return Promise.resolve();
-    },
-  };
-  return { api, log, reported: () => reported };
-}
 
 /** Counts every call that could change the page. */
 function counting(open: ReturnType<typeof opener>) {
@@ -121,7 +64,10 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   it.each(['minimal', 'standard', 'file-upload', 'multi-page'])(
     '%s: asks the click gate, submits in fixture mode, reports counts only',
     async (variant) => {
-      const fake = fakeApi(await bundleFor(variant), { allowed: true, policyVersion: 'lane-v1' });
+      const fake = fakeApi(await bundleFor(server, variant), {
+        allowed: true,
+        policyVersion: 'lane-v1',
+      });
       const { result: out } = await runAttempt({
         api: fake.api,
         adapters,
@@ -146,7 +92,10 @@ describe('T-409 runner (fixture, ENV=test)', () => {
 
   it('a refused click gate means nothing is submitted', async () => {
     const before = server.store.list().length;
-    const fake = fakeApi(await bundleFor('standard'), { allowed: false, reason: 'kill_switch' });
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: false,
+      reason: 'kill_switch',
+    });
     const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
@@ -163,7 +112,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     ['challenge-login', ''],
     ['standard', '?challenge=captcha'],
   ])('%s%s: zero page actions and no click gate request', async (variant, qs) => {
-    const fake = fakeApi(await bundleFor(variant, qs), {
+    const fake = fakeApi(await bundleFor(server, variant, qs), {
       allowed: true,
       policyVersion: 'lane-v1',
     });
@@ -181,7 +130,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   });
 
   it('a challenge after the click is reported as a challenge, never typed into', async () => {
-    const fake = fakeApi(await bundleFor('challenge-email-code'), {
+    const fake = fakeApi(await bundleFor(server, 'challenge-email-code'), {
       allowed: true,
       policyVersion: 'lane-v1',
     });
@@ -197,7 +146,7 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   });
 
   it('a bundle whose host disagrees with its URL is not trusted', async () => {
-    const bundle = { ...(await bundleFor('standard')), targetHost: 'evil.example' };
+    const bundle = { ...(await bundleFor(server, 'standard')), targetHost: 'evil.example' };
     const fake = fakeApi(bundle, { allowed: true, policyVersion: 'lane-v1' });
     const { result: out } = await runAttempt({
       api: fake.api,
@@ -210,7 +159,10 @@ describe('T-409 runner (fixture, ENV=test)', () => {
   });
 
   it('a runner crash is reported as failed, once', async () => {
-    const fake = fakeApi(await bundleFor('standard'), { allowed: true, policyVersion: 'lane-v1' });
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
     const { result: out } = await runAttempt({
       api: fake.api,
       adapters,
@@ -236,7 +188,10 @@ describe('prod request pin', () => {
 
 describe('report delivery', () => {
   it('says so when the final report did not land', async () => {
-    const fake = fakeApi(await bundleFor('standard'), { allowed: true, policyVersion: 'lane-v1' });
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
     const api = { ...fake.api, result: () => Promise.reject(new Error('down')) };
     const { delivered } = await runAttempt({
       api,
