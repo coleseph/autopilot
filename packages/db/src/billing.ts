@@ -465,3 +465,31 @@ export async function markUsage(
            meter_sent_at = CASE WHEN ${state} = 'sent' THEN ${at.toISOString()}::timestamptz END
      WHERE user_id = ${userId} AND meter_state = 'pending' AND id IN (${list})`);
 }
+
+/**
+ * A re-submit of an application whose usage Stripe already has, after an undo flagged that usage
+ * for a manual credit: the submit is real again, so the open credit is cancelled (audited) and
+ * support does not refund it. Returns true when a credit was cancelled.
+ */
+export async function cancelOpenUsageCredit(
+  tx: Tx,
+  a: { userId: string; applicationId: string; actor: string; traceId: string | null },
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    SELECT ${a.userId}, ${a.actor}, 'billing.usage_credit_cancelled', 'application',
+           ${a.applicationId}, 'policy', ${a.traceId}
+     WHERE EXISTS (
+       SELECT 1 FROM usage_ledger
+        WHERE user_id = ${a.userId} AND meter = 'applications_submitted'
+          AND source_id = ${a.applicationId} AND meter_state = 'sent')
+       AND (SELECT count(*) FROM audit_events
+             WHERE user_id = ${a.userId} AND target_type = 'application'
+               AND target_id = ${a.applicationId}
+               AND action = 'billing.usage_credit_needed')
+         > (SELECT count(*) FROM audit_events
+             WHERE user_id = ${a.userId} AND target_type = 'application'
+               AND target_id = ${a.applicationId}
+               AND action = 'billing.usage_credit_cancelled')`);
+  return (res.rowCount ?? 0) > 0;
+}

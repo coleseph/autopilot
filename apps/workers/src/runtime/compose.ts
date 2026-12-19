@@ -17,12 +17,16 @@ import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
 import {
   privacyExportHandlers,
+  scheduleDueDeletions,
+  type AccountDeletionInput,
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
+import { runRetentionPurge } from '../retention/index.js';
 import { practiceHandler, type PracticeInput } from '../practice/index.js';
 import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
+import { DAY_MS, HOUR_MS, type ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -54,7 +58,10 @@ export interface WorkerWiring {
     readonly billingSync?: Def<BillingSyncInput>;
     readonly dataExport?: Def<DataExportInput>;
     readonly exportDownloadCleanup?: Def<ExportDownloadCleanupInput>;
+    readonly accountDeletion?: Def<AccountDeletionInput>;
   };
+  /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
+  readonly retentionPurge?: boolean;
   readonly notify?: NotifyDeps;
   readonly gmail?: GmailWorker;
 }
@@ -89,5 +96,26 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       : {}),
     ...(w.notify ? notifyHandlers(w.notify) : {}),
     ...(w.gmail ? gmailHandlers(w.gmail) : {}),
+  };
+}
+
+/**
+ * Every scheduled job this process can run (CO-13). Pass through `jobsForRole` before running:
+ * all of them belong to the privacy role, so the general service refuses them at boot.
+ */
+export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
+  const deletion = w.workflows?.accountDeletion;
+  return {
+    ...(deletion
+      ? {
+          'privacy.deletion_scheduler': {
+            everyMs: HOUR_MS,
+            run: () => scheduleDueDeletions(w.data, deletion),
+          },
+        }
+      : {}),
+    ...(w.retentionPurge === true
+      ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      : {}),
   };
 }

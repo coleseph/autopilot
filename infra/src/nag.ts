@@ -38,12 +38,28 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: 'Public load balancer: TCP 443 from the internet is its purpose; WAF is attached.',
   },
   {
-    path: 'Compute/ExecutionRole',
+    path: 'Compute/ApiExecutionRole',
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
       res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/ApiLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/WorkersExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/WorkersLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/PrivacyWorkersExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
       res(`${c.arnOf('Compute/PrivacyWorkersLogs')}:*`),
     ],
     reason: RESOURCE_SCOPED,
@@ -102,6 +118,11 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   {
     path: 'Breakglass/BrokerRole',
     ids: (c) => [res(`${c.arnOf('Breakglass/BrokerLogs')}:*`)],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Breakglass/ReviewerRole',
+    ids: (c) => [res(`${c.arnOf('Breakglass/ReviewerLogs')}:*`)],
     reason: RESOURCE_SCOPED,
   },
   {
