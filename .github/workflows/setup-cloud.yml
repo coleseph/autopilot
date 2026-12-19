@@ -1,0 +1,25 @@
+# T-004: proves scripts/setup-cloud.sh works from scratch and `pnpm verify` passes afterwards.
+# T-003 owns the full CI pipeline and will fold this in; actions are pinned by commit SHA.
+name: setup-cloud
+on:
+  pull_request:
+    paths: ['scripts/**', 'package.json', 'pnpm-lock.yaml', '.github/workflows/setup-cloud.yml']
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  setup-from-scratch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: bash scripts/setup-cloud.sh
+      - run: pnpm verify
+      - name: Database is reachable and pgvector loads
+        run: psql "$(scripts/dev-db.sh url)" -tAc "select extname from pg_extension where extname='vector'" | grep -qx vector
