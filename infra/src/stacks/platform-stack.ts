@@ -2,6 +2,7 @@ import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
+import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
@@ -37,8 +38,16 @@ export class PlatformStack extends Stack {
 
     this.storage = new Storage(this, 'Storage', {
       envName: config.name,
+      logLock: config.logLock,
       objectKey: this.keys.objects,
+      logKey: this.keys.telemetry,
       retainData,
+    });
+    new Audit(this, 'Audit', {
+      envName: config.name,
+      logArchive: this.storage.logArchive,
+      key: this.keys.telemetry,
+      dataBuckets: [this.storage.documents, this.storage.traces, this.storage.practiceAudio],
     });
     const secrets = new AppSecrets(this, 'Secrets', {
       envName: config.name,
@@ -59,6 +68,7 @@ export class PlatformStack extends Stack {
       keys: this.keys,
       buckets: this.storage,
       appSecrets: secrets.secrets,
+      logBuckets: [this.storage.accessLogs, this.storage.albLogs, this.storage.logArchive],
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
     });
     this.database.allowFrom(this.compute.securityGroups.api, 'Postgres from API tasks');
@@ -70,7 +80,7 @@ export class PlatformStack extends Stack {
     this.edge = new Edge(this, 'Edge', {
       config,
       vpc,
-      accessLogs: this.storage.accessLogs,
+      accessLogs: this.storage.albLogs,
       logKey: this.keys.telemetry,
     });
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');

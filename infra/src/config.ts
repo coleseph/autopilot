@@ -28,6 +28,8 @@ export interface EnvConfig {
   readonly certificateArn: string | undefined;
   /** Optional email for budget alarms (confirmed by the recipient). */
   readonly alertEmail: string | undefined;
+  /** Object Lock on log buckets: governance in dev (admins can lift it), compliance in prod. */
+  readonly logLock: { readonly mode: 'governance' | 'compliance'; readonly days: number };
   /** Retain stateful resources on stack deletion. */
   readonly retainData: boolean;
 }
@@ -73,6 +75,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
         deletionProtection: true,
       },
       monthlyBudgetUsd: 1000,
+      logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
   }
@@ -90,6 +93,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       deletionProtection: true,
     },
     monthlyBudgetUsd: 150,
+    logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };
 }

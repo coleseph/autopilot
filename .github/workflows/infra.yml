@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CDK_DISABLE_CLI_TELEMETRY: 'true'
+
 concurrency:
   group: infra-${{ github.ref }}
   cancel-in-progress: false

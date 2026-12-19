@@ -24,6 +24,8 @@ export interface ComputeProps {
     readonly practiceAudio: s3.IBucket;
   };
   readonly appSecrets: Record<string, secretsmanager.ISecret>;
+  /** Buckets that hold logs; app roles get an explicit deny on tampering. */
+  readonly logBuckets: s3.IBucket[];
   readonly dbInstanceResourceId: string;
 }
 
@@ -121,10 +123,6 @@ export class Compute extends Construct {
     const { keys, buckets } = props;
     const { account, region } = Stack.of(this);
     const objectRw = ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:DeleteObject'];
-    const kmsUse = new iam.PolicyStatement({
-      actions: ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey'],
-      resources: [keys.objects.keyArn, keys.data.keyArn],
-    });
     const dbConnect = new iam.PolicyStatement({
       sid: 'RdsIamAuth',
       actions: ['rds-db:connect'],
@@ -145,15 +143,27 @@ export class Compute extends Construct {
         resources: [buckets.documents.arnForObjects('*'), buckets.practiceAudio.arnForObjects('*')],
       }),
     );
-    api.addToPolicy(kmsUse);
+    api.addToPolicy(this.s3KeyUse(keys.objects, [buckets.documents, buckets.practiceAudio]));
+    // Per-user envelope keys (T-104): direct use of the data key, only with a
+    // user_id encryption context. T-104 must pass { user_id } on every call.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EnvelopeKeysPerUser',
+        actions: ['kms:Encrypt', 'kms:Decrypt', 'kms:GenerateDataKey'],
+        resources: [keys.data.keyArn],
+        conditions: { Null: { 'kms:EncryptionContext:user_id': 'false' } },
+      }),
+    );
     api.addToPolicy(
       new iam.PolicyStatement({
         sid: 'Transcribe',
         actions: ['transcribe:StartTranscriptionJob', 'transcribe:GetTranscriptionJob'],
+        // Transcribe job actions do not support resource-level permissions.
         resources: ['*'],
       }),
     );
 
+    // Workers get the objects key only, and only through S3 for their buckets.
     const workers = this.mkTaskRole(
       'Workers',
       assumedBy,
@@ -172,8 +182,55 @@ export class Compute extends Construct {
         resources: [buckets.documents.arnForObjects('*')],
       }),
     );
-    workers.addToPolicy(kmsUse);
+    workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+
+    for (const role of [api, workers]) role.addToPolicy(this.denyLogTampering(props));
     return { api, workers };
+  }
+
+  /**
+   * KMS for S3 SSE only (T-005 S2): the key can be used only by S3 on this
+   * role's behalf, and only for objects in the listed buckets.
+   */
+  private s3KeyUse(key: kms.IKey, bucketsUsed: s3.IBucket[]): iam.PolicyStatement {
+    return new iam.PolicyStatement({
+      actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+      resources: [key.keyArn],
+      conditions: {
+        StringEquals: { 'kms:ViaService': `s3.${Stack.of(this).region}.amazonaws.com` },
+        // With S3 Bucket Keys the context is the bucket ARN.
+        StringLike: { 'kms:EncryptionContext:aws:s3:arn': bucketsUsed.map((b) => b.bucketArn) },
+      },
+    });
+  }
+
+  /** App roles can never delete or reconfigure logs (T-005 S4, TM-OBS-02). */
+  private denyLogTampering(props: ComputeProps): iam.PolicyStatement {
+    const { account, region } = Stack.of(this);
+    const logBuckets = props.logBuckets;
+    return new iam.PolicyStatement({
+      sid: 'DenyLogTampering',
+      effect: iam.Effect.DENY,
+      actions: [
+        's3:DeleteObject*',
+        's3:PutBucket*',
+        's3:PutLifecycleConfiguration',
+        's3:PutObjectRetention',
+        's3:PutObjectLegalHold',
+        's3:BypassGovernanceRetention',
+        'logs:Delete*',
+        'logs:PutRetentionPolicy',
+        'cloudtrail:StopLogging',
+        'cloudtrail:DeleteTrail',
+        'cloudtrail:UpdateTrail',
+        'cloudtrail:PutEventSelectors',
+      ],
+      resources: [
+        ...logBuckets.flatMap((b) => [b.bucketArn, b.arnForObjects('*')]),
+        `arn:aws:logs:${region}:${account}:log-group:*`,
+        `arn:aws:cloudtrail:${region}:${account}:trail/*`,
+      ],
+    });
   }
 
   private createSecurityGroups(vpc: ec2.IVpc): Record<ServiceName, ec2.SecurityGroup> {
@@ -182,6 +239,8 @@ export class Compute extends Construct {
     const api = mkSg('Api', 'API tasks: ingress from the load balancer only');
     const workers = mkSg('Workers', 'Workers: no ingress');
     // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages).
+    // TODO(T-409): per-service egress allowlists and crawler egress through a
+    // proxy / AWS Network Firewall (T-005 S3); security groups cannot filter by domain.
     for (const sg of [api, workers])
       sg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS egress');
     return { api, workers };

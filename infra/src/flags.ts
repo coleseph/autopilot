@@ -12,8 +12,6 @@ export const FEATURE_FLAGS: Record<string, boolean> = {
   '@aws-cdk/aws-kms:aliasNameRef': true,
   '@aws-cdk/aws-kms:applyImportedAliasPermissionsToPrincipal': true,
   '@aws-cdk/aws-rds:auroraClusterChangeScopeOfInstanceParameterGroupWithEachParameters': true,
-  '@aws-cdk/aws-ecs:enableImdsBlockingDeprecatedFeature': false,
-  '@aws-cdk/aws-ecs:disableEcsImdsBlocking': true,
   '@aws-cdk/aws-elasticloadbalancingv2:albDualstackWithoutPublicIpv4SecurityGroupRulesDefault': true,
   '@aws-cdk/aws-iam:oidcRejectUnauthorizedConnections': true,
 };

@@ -2,11 +2,13 @@ import { Duration, RemovalPolicy } from 'aws-cdk-lib';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { RETENTION } from '../config.js';
+import { RETENTION, type EnvConfig } from '../config.js';
 
 export interface StorageProps {
   readonly envName: string;
+  readonly logLock: EnvConfig['logLock'];
   readonly objectKey: kms.IKey;
+  readonly logKey: kms.IKey;
   readonly retainData: boolean;
 }
 
@@ -16,8 +18,12 @@ export interface StorageProps {
  * expire noncurrent versions, or versioning would keep "deleted" data forever.
  */
 export class Storage extends Construct {
-  /** S3 server access logs and ALB access logs (SSE-S3: neither supports SSE-KMS targets). */
+  /** S3 server access logs (SSE-S3; a server-access-log target cannot use SSE-KMS or default Object Lock). */
   public readonly accessLogs: s3.Bucket;
+  /** ALB access logs: SSE-S3 (ALB cannot write SSE-KMS) with Object Lock. */
+  public readonly albLogs: s3.Bucket;
+  /** CloudTrail: SSE-KMS with Object Lock (see Audit). */
+  public readonly logArchive: s3.Bucket;
   /** Resumes, generated documents and submitted-application snapshots; kept until the user deletes them. */
   public readonly documents: s3.Bucket;
   /** Browser traces and screenshots; 30 days. */
@@ -56,6 +62,37 @@ export class Storage extends Construct {
           noncurrentVersionExpiration: Duration.days(1),
         },
       ],
+    });
+
+    // Log integrity (T-005 S4, TM-OBS-02): locked buckets, so nobody (app
+    // roles included) can delete or overwrite a log version before it ages out.
+    const lock = props.logLock;
+    const objectLockDefaultRetention =
+      lock.mode === 'compliance'
+        ? s3.ObjectLockRetention.compliance(Duration.days(lock.days))
+        : s3.ObjectLockRetention.governance(Duration.days(lock.days));
+    const lockedExpiry: s3.LifecycleRule = {
+      id: 'expire-after-lock',
+      expiration: Duration.days(lock.days + 1),
+      noncurrentVersionExpiration: Duration.days(lock.days + 1),
+    };
+    this.albLogs = new s3.Bucket(this, 'AlbLogs', {
+      ...common,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      objectLockDefaultRetention,
+      serverAccessLogsBucket: this.accessLogs,
+      serverAccessLogsPrefix: 'alb-logs/',
+      lifecycleRules: [abortUploads, lockedExpiry],
+    });
+    this.logArchive = new s3.Bucket(this, 'LogArchive', {
+      ...common,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: props.logKey,
+      bucketKeyEnabled: true,
+      objectLockDefaultRetention,
+      serverAccessLogsBucket: this.accessLogs,
+      serverAccessLogsPrefix: 'log-archive/',
+      lifecycleRules: [abortUploads, lockedExpiry],
     });
 
     const kmsBucket = (name: string, prefix: string, rules: s3.LifecycleRule[]): s3.Bucket =>

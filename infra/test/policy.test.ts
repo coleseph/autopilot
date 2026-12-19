@@ -1,4 +1,4 @@
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
@@ -102,7 +102,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(4);
+    expect(Object.keys(buckets)).toHaveLength(6);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -114,7 +114,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(4);
+    expect(policies).toHaveLength(6);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -122,7 +122,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(3);
+    expect(kms).toHaveLength(4);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -195,6 +195,93 @@ describe('data stores', () => {
   });
 });
 
+describe('T-005 security acceptance', () => {
+  const prod = Template.fromStack(built.stacks.prod.platform);
+  const dev = Template.fromStack(built.stacks.dev.platform);
+  type Doc = {
+    Statement: (Statement & {
+      Condition?: Record<string, Record<string, unknown>>;
+      Sid?: string;
+    })[];
+  };
+  const policyOf = (t: Template, rolePrefix: string): Doc['Statement'] => {
+    const entries = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith(`Compute${rolePrefix}TaskRoleDefaultPolicy`),
+    );
+    expect(entries).toHaveLength(1);
+    return (entries[0]![1] as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument
+      .Statement;
+  };
+
+  it('S4: a multi-region, validated, encrypted trail writes to an Object Lock bucket', () => {
+    prod.hasResourceProperties('AWS::CloudTrail::Trail', {
+      IsMultiRegionTrail: true,
+      EnableLogFileValidation: true,
+      IncludeGlobalServiceEvents: true,
+      KMSKeyId: Match.anyValue(),
+      EventSelectors: Match.arrayWith([{ IncludeManagementEvents: true, ReadWriteType: 'All' }]),
+    });
+    const locked = Object.values(prod.findResources('AWS::S3::Bucket')).filter(
+      (b) =>
+        (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled ===
+        true,
+    );
+    expect(locked).toHaveLength(2);
+    for (const b of locked) {
+      expect(
+        (b as { Properties: { ObjectLockConfiguration: unknown } }).Properties
+          .ObjectLockConfiguration,
+      ).toEqual({
+        ObjectLockEnabled: 'Enabled',
+        Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: 365 } },
+      });
+    }
+    dev.hasResourceProperties('AWS::S3::Bucket', {
+      ObjectLockConfiguration: { Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } } },
+    });
+  });
+
+  it.each(['Api', 'Workers'])(
+    'S4: %s task role is denied deleting or reconfiguring logs',
+    (role) => {
+      const deny = policyOf(prod, role).find((st) => st.Sid === 'DenyLogTampering');
+      expect(deny?.Effect).toBe('Deny');
+      expect(asArray(deny?.Action)).toEqual(
+        expect.arrayContaining([
+          's3:DeleteObject*',
+          's3:PutBucket*',
+          's3:PutLifecycleConfiguration',
+          'logs:Delete*',
+        ]),
+      );
+    },
+  );
+
+  it.each(['Api', 'Workers'])(
+    'S2: %s uses the objects key only through S3, for its own buckets',
+    (role) => {
+      const kmsStatements = policyOf(prod, role).filter(
+        (st) => st.Effect === 'Allow' && asArray(st.Action).some((a) => a.startsWith('kms:')),
+      );
+      for (const st of kmsStatements) {
+        const c = st.Condition ?? {};
+        const scoped =
+          c.StringEquals?.['kms:ViaService'] !== undefined &&
+          c.StringLike?.['kms:EncryptionContext:aws:s3:arn'] !== undefined;
+        const perUser = c.Null?.['kms:EncryptionContext:user_id'] === 'false';
+        expect(scoped || perUser, JSON.stringify(st)).toBe(true);
+      }
+    },
+  );
+
+  it('S2: only the API can use the data (envelope) key, and only with a user_id context', () => {
+    const dataKeyRef = /KeysData/;
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(dataKeyRef);
+    const envelope = policyOf(prod, 'Api').find((st) => st.Sid === 'EnvelopeKeysPerUser');
+    expect(envelope?.Condition).toEqual({ Null: { 'kms:EncryptionContext:user_id': 'false' } });
+  });
+});
+
 describe('edge and cost', () => {
   const platform = Template.fromStack(built.stacks.dev.platform);
 
@@ -230,7 +317,7 @@ describe('AC1: CI deploys through GitHub OIDC with no long-lived keys', () => {
               Condition: {
                 StringEquals: {
                   'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                  'token.actions.githubusercontent.com:sub': `repo:coleseph/autopilot:environment:${env}`,
+                  'token.actions.githubusercontent.com:sub': `repo:coleseph/autopilot:environment:${env}:ref:refs/heads/main`,
                 },
               },
             },

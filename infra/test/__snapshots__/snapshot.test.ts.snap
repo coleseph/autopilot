@@ -20,7 +20,7 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:dev",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:dev:ref:refs/heads/main",
                 },
               },
               "Effect": "Allow",
@@ -174,6 +174,97 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
   },
   "Resources": {
+    "AuditTrail90B6CA04": {
+      "DependsOn": [
+        "StorageLogArchivePolicy8AEB746B",
+      ],
+      "Properties": {
+        "EnableLogFileValidation": true,
+        "EventSelectors": [
+          {
+            "IncludeManagementEvents": true,
+            "ReadWriteType": "All",
+          },
+          {
+            "DataResources": [
+              {
+                "Type": "AWS::S3::Object",
+                "Values": [
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageDocumentsCD3FCE94",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageTraces5D09ED83",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StoragePracticeAudioB4080234",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                ],
+              },
+            ],
+            "IncludeManagementEvents": false,
+            "ReadWriteType": "All",
+          },
+        ],
+        "IncludeGlobalServiceEvents": true,
+        "IsLogging": true,
+        "IsMultiRegionTrail": true,
+        "KMSKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "S3BucketName": {
+          "Ref": "StorageLogArchive3DBDF59D",
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "TrailName": "autopilot-dev",
+      },
+      "Type": "AWS::CloudTrail::Trail",
+    },
     "AutopilotdevplatformDatabasePostgresSecretB7A0C4323fdaad7efa858a3daf9490cf0a702aeb": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -535,24 +626,56 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             {
               "Action": [
                 "kms:Decrypt",
-                "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StoragePracticeAudioB4080234",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
               "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::GetAtt": [
-                    "KeysDataA2F7C5E6",
-                    "Arn",
-                  ],
-                },
-                {
-                  "Fn::GetAtt": [
-                    "KeysObjectsE671E940",
-                    "Arn",
-                  ],
-                },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysPerUser",
             },
             {
               "Action": [
@@ -562,6 +685,88 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Effect": "Allow",
               "Resource": "*",
               "Sid": "Transcribe",
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
+                "arn:aws:logs:us-east-1:111111111111:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
             },
           ],
           "Version": "2012-10-17",
@@ -957,24 +1162,118 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             {
               "Action": [
                 "kms:Decrypt",
-                "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageTraces5D09ED83",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
               "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
               "Resource": [
+                "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
+                "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
                   "Fn::GetAtt": [
-                    "KeysDataA2F7C5E6",
+                    "StorageAccessLogs96FB524C",
                     "Arn",
                   ],
                 },
                 {
                   "Fn::GetAtt": [
-                    "KeysObjectsE671E940",
+                    "StorageAlbLogs52CE7A78",
                     "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
                   ],
                 },
               ],
+              "Sid": "DenyLogTampering",
             },
           ],
           "Version": "2012-10-17",
@@ -1562,7 +1861,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "NetworkVpcpublicSubnet1RouteTableAssociation203B743E",
         "NetworkVpcpublicSubnet2DefaultRouteF6C22611",
         "NetworkVpcpublicSubnet2RouteTableAssociationA4B52C34",
-        "StorageAccessLogsPolicyB327A790",
+        "StorageAlbLogsPolicy7FB21891",
       ],
       "Properties": {
         "LoadBalancerAttributes": [
@@ -1585,7 +1884,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Key": "access_logs.s3.bucket",
             "Value": {
-              "Ref": "StorageAccessLogs96FB524C",
+              "Ref": "StorageAlbLogs52CE7A78",
             },
           },
           {
@@ -2169,6 +2468,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Resource": "*",
               "Sid": "AllowBudgetsToPublishAlarms",
+            },
+            {
+              "Action": [
+                "kms:DescribeKey",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": "arn:aws:cloudtrail:us-east-1:111111111111:trail/autopilot-dev",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:cloudtrail:arn": "arn:aws:cloudtrail:*:111111111111:trail/*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudTrailEncrypt",
             },
           ],
           "Version": "2012-10-17",
@@ -3576,6 +3895,74 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageAlbLogs52CE7A78",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/alb-logs/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "StorageLogArchive3DBDF59D",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/log-archive/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -3672,6 +4059,164 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
             },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAlbLogs52CE7A78": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 31,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 31,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "alb-logs/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 30,
+              "Mode": "GOVERNANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageAlbLogsPolicy7FB21891": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageAlbLogs52CE7A78",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
             {
               "Action": "s3:PutObject",
               "Effect": "Allow",
@@ -3695,7 +4240,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   [
                     {
                       "Fn::GetAtt": [
-                        "StorageAccessLogs96FB524C",
+                        "StorageAlbLogs52CE7A78",
                         "Arn",
                       ],
                     },
@@ -3721,7 +4266,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   [
                     {
                       "Fn::GetAtt": [
-                        "StorageAccessLogs96FB524C",
+                        "StorageAlbLogs52CE7A78",
                         "Arn",
                       ],
                     },
@@ -3738,7 +4283,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Resource": {
                 "Fn::GetAtt": [
-                  "StorageAccessLogs96FB524C",
+                  "StorageAlbLogs52CE7A78",
                   "Arn",
                 ],
               },
@@ -3901,6 +4446,210 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 },
               ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageLogArchive3DBDF59D": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysTelemetry16EF4CBE",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 31,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 31,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "log-archive/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 30,
+              "Mode": "GOVERNANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageLogArchivePolicy8AEB746B": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageLogArchive3DBDF59D",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:GetBucketAcl",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageLogArchive3DBDF59D",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringEquals": {
+                  "s3:x-amz-acl": "bucket-owner-full-control",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageLogArchive3DBDF59D",
+                        "Arn",
+                      ],
+                    },
+                    "/AWSLogs/111111111111/*",
+                  ],
+                ],
+              },
             },
           ],
           "Version": "2012-10-17",
@@ -4280,7 +5029,7 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:prod",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:prod:ref:refs/heads/main",
                 },
               },
               "Effect": "Allow",
@@ -4434,6 +5183,97 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
   },
   "Resources": {
+    "AuditTrail90B6CA04": {
+      "DependsOn": [
+        "StorageLogArchivePolicy8AEB746B",
+      ],
+      "Properties": {
+        "EnableLogFileValidation": true,
+        "EventSelectors": [
+          {
+            "IncludeManagementEvents": true,
+            "ReadWriteType": "All",
+          },
+          {
+            "DataResources": [
+              {
+                "Type": "AWS::S3::Object",
+                "Values": [
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageDocumentsCD3FCE94",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageTraces5D09ED83",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StoragePracticeAudioB4080234",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                ],
+              },
+            ],
+            "IncludeManagementEvents": false,
+            "ReadWriteType": "All",
+          },
+        ],
+        "IncludeGlobalServiceEvents": true,
+        "IsLogging": true,
+        "IsMultiRegionTrail": true,
+        "KMSKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "S3BucketName": {
+          "Ref": "StorageLogArchive3DBDF59D",
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "TrailName": "autopilot-prod",
+      },
+      "Type": "AWS::CloudTrail::Trail",
+    },
     "AutopilotprodplatformDatabasePostgresSecret830C42CB3fdaad7efa858a3daf9490cf0a702aeb": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -4795,24 +5635,56 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             {
               "Action": [
                 "kms:Decrypt",
-                "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StoragePracticeAudioB4080234",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
               "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::GetAtt": [
-                    "KeysDataA2F7C5E6",
-                    "Arn",
-                  ],
-                },
-                {
-                  "Fn::GetAtt": [
-                    "KeysObjectsE671E940",
-                    "Arn",
-                  ],
-                },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysPerUser",
             },
             {
               "Action": [
@@ -4822,6 +5694,88 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Effect": "Allow",
               "Resource": "*",
               "Sid": "Transcribe",
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:222222222222:trail/*",
+                "arn:aws:logs:us-east-1:222222222222:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
             },
           ],
           "Version": "2012-10-17",
@@ -5217,24 +6171,118 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             {
               "Action": [
                 "kms:Decrypt",
-                "kms:DescribeKey",
                 "kms:GenerateDataKey",
               ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageTraces5D09ED83",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
               "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
               "Resource": [
+                "arn:aws:cloudtrail:us-east-1:222222222222:trail/*",
+                "arn:aws:logs:us-east-1:222222222222:log-group:*",
                 {
                   "Fn::GetAtt": [
-                    "KeysDataA2F7C5E6",
+                    "StorageAccessLogs96FB524C",
                     "Arn",
                   ],
                 },
                 {
                   "Fn::GetAtt": [
-                    "KeysObjectsE671E940",
+                    "StorageAlbLogs52CE7A78",
                     "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
                   ],
                 },
               ],
+              "Sid": "DenyLogTampering",
             },
           ],
           "Version": "2012-10-17",
@@ -5833,7 +6881,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "NetworkVpcpublicSubnet2RouteTableAssociationA4B52C34",
         "NetworkVpcpublicSubnet3DefaultRouteB75369CF",
         "NetworkVpcpublicSubnet3RouteTableAssociation70793AFA",
-        "StorageAccessLogsPolicyB327A790",
+        "StorageAlbLogsPolicy7FB21891",
       ],
       "Properties": {
         "LoadBalancerAttributes": [
@@ -5856,7 +6904,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Key": "access_logs.s3.bucket",
             "Value": {
-              "Ref": "StorageAccessLogs96FB524C",
+              "Ref": "StorageAlbLogs52CE7A78",
             },
           },
           {
@@ -6407,6 +7455,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
               "Resource": "*",
               "Sid": "AllowBudgetsToPublishAlarms",
+            },
+            {
+              "Action": [
+                "kms:DescribeKey",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": "arn:aws:cloudtrail:us-east-1:222222222222:trail/autopilot-prod",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:cloudtrail:arn": "arn:aws:cloudtrail:*:222222222222:trail/*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudTrailEncrypt",
             },
           ],
           "Version": "2012-10-17",
@@ -8170,6 +9238,74 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageAlbLogs52CE7A78",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/alb-logs/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "StorageLogArchive3DBDF59D",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/log-archive/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -8266,6 +9402,164 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
             },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAlbLogs52CE7A78": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 366,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 366,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "alb-logs/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 365,
+              "Mode": "COMPLIANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageAlbLogsPolicy7FB21891": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageAlbLogs52CE7A78",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
             {
               "Action": "s3:PutObject",
               "Effect": "Allow",
@@ -8289,7 +9583,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   [
                     {
                       "Fn::GetAtt": [
-                        "StorageAccessLogs96FB524C",
+                        "StorageAlbLogs52CE7A78",
                         "Arn",
                       ],
                     },
@@ -8315,7 +9609,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   [
                     {
                       "Fn::GetAtt": [
-                        "StorageAccessLogs96FB524C",
+                        "StorageAlbLogs52CE7A78",
                         "Arn",
                       ],
                     },
@@ -8332,7 +9626,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
               "Resource": {
                 "Fn::GetAtt": [
-                  "StorageAccessLogs96FB524C",
+                  "StorageAlbLogs52CE7A78",
                   "Arn",
                 ],
               },
@@ -8495,6 +9789,210 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 },
               ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageLogArchive3DBDF59D": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysTelemetry16EF4CBE",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 366,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 366,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "log-archive/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 365,
+              "Mode": "COMPLIANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageLogArchivePolicy8AEB746B": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageLogArchive3DBDF59D",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:GetBucketAcl",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageLogArchive3DBDF59D",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringEquals": {
+                  "s3:x-amz-acl": "bucket-owner-full-control",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageLogArchive3DBDF59D",
+                        "Arn",
+                      ],
+                    },
+                    "/AWSLogs/222222222222/*",
+                  ],
+                ],
+              },
             },
           ],
           "Version": "2012-10-17",

@@ -10,6 +10,11 @@ export interface CiStackProps extends StackProps {
 }
 
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
+
+/** OIDC `sub` for a deploy job in `environment` running on refs/heads/main. */
+export function deploySubject(environment: string): string {
+  return `repo:${GITHUB_REPO}:environment:${environment}:ref:refs/heads/main`;
+}
 /** Default CDK bootstrap qualifier. */
 const CDK_QUALIFIER = 'hnb659fds';
 
@@ -46,7 +51,10 @@ export class CiStack extends Stack {
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${GITHUB_REPO}:environment:${config.name}`,
+          // T-005 S5: only the protected environment, and only from main. Needs
+          // the repo's OIDC subject template set to [repo, context, ref]
+          // (docs/runbooks/infra.md); the default subject cannot match.
+          [`${GITHUB_OIDC_HOST}:sub`]: deploySubject(config.name),
         },
       }),
     });

@@ -20,7 +20,19 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
    If the account already has a GitHub OIDC provider, pass `-c devOidcProviderArn=<arn>`.
 
-3. **GitHub settings** (repo → Settings → Environments → `dev`): add variables `AWS_DEV_ACCOUNT_ID` and optionally `AWS_DEV_CERTIFICATE_ARN` and `AWS_DEV_ALERT_EMAIL`. No secrets are needed. For `prod`, add required reviewers to the environment.
+3. **GitHub settings.** These are what make the deploy role trust only `main` and a protected environment (T-005 S5):
+
+   - Set the repo's OIDC subject template so tokens carry the ref (once per repo):
+
+     ```sh
+     gh api -X PUT repos/coleseph/autopilot/actions/oidc/customization/sub \
+       -F use_default=false -f 'include_claim_keys[]=repo' -f 'include_claim_keys[]=context' -f 'include_claim_keys[]=ref'
+     ```
+
+     Tokens then read `repo:coleseph/autopilot:environment:dev:ref:refs/heads/main`, which is exactly what the role trusts.
+
+   - Settings → Environments → `dev` and `prod`: **Deployment branches and tags → Selected branches → `main` only**. For `prod`, also add required reviewers.
+   - Environment `dev` variables: `AWS_DEV_ACCOUNT_ID`, optionally `AWS_DEV_CERTIFICATE_ARN` and `AWS_DEV_ALERT_EMAIL`. No secrets are needed.
 
 4. **Set secret values** (created as random placeholders by the platform stack):
 
@@ -37,4 +49,4 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
 ## Teardown
 
-Dev data stores are destroyed with the stack, except Postgres (final snapshot; deletion protection must be turned off first). Prod retains every key, bucket and database.
+Dev data stores are destroyed with the stack, except Postgres (final snapshot; deletion protection must be turned off first) and the two log buckets, whose objects stay under Object Lock until their retention ends. Prod retains every key, bucket and database; prod log objects are in compliance mode for 365 days and cannot be deleted by anyone, root included.
