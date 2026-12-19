@@ -6,6 +6,7 @@
 import {
   resolveAllSettings,
   type Autonomy,
+  type EffectiveSettings,
   type JobLaneContext,
   type ProfileLaneContext,
 } from '@autopilot/core';
@@ -29,13 +30,12 @@ export interface LaneContext {
 const asAutonomy = (v: string | null): Autonomy | null =>
   v === 'manual' || v === 'one_tap' || v === 'auto' ? v : null;
 
-export async function loadLaneContext(
+/** A profile's effective settings (profile, then user default, then system default); null if gone. */
+export async function loadProfileSettings(
   tx: Tx,
   userId: string,
   profileId: string,
-  jobIds: readonly string[],
-  opts: LaneContextOptions,
-): Promise<LaneContext | null> {
+): Promise<{ settings: EffectiveSettings; ownAutonomy: Autonomy | null } | null> {
   const prof = await tx.execute<{
     autonomy: string | null;
     daily_cap: number | null;
@@ -58,6 +58,19 @@ export async function loadLaneContext(
     },
     { defaultAutonomy: asAutonomy(p.default_autonomy) },
   );
+  return { settings, ownAutonomy: asAutonomy(p.autonomy) };
+}
+
+export async function loadLaneContext(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  jobIds: readonly string[],
+  opts: LaneContextOptions,
+): Promise<LaneContext | null> {
+  const loaded = await loadProfileSettings(tx, userId, profileId);
+  if (loaded === null) return null;
+  const { settings } = loaded;
   // "Today" is the UTC day; the Auto cap is a ceiling, so an early reset is never more permissive
   // than the profile's own daily cap allows.
   const dayStart = new Date(Math.floor(opts.now.getTime() / DAY_MS) * DAY_MS);
@@ -98,7 +111,7 @@ export async function loadLaneContext(
   return {
     profile: {
       settings,
-      autoConfirmedOnProfile: asAutonomy(p.autonomy) === 'auto',
+      autoConfirmedOnProfile: loaded.ownAutonomy === 'auto',
       autoSubmittedToday: auto.rows[0]?.n ?? 0,
       autoAvailable: opts.autoAvailable,
     },

@@ -1,0 +1,151 @@
+/**
+ * Ranked queue service (T-311). Listing is read-only. Accepting runs, in one transaction under the
+ * per-user cap lock: ownership and state checks, the fit-threshold floor, the cross-profile
+ * company cooldown (the single T-202 guard), the cap decision over reservations (hard ceilings,
+ * profile caps, per-board daily limit), then the insert and the `queue` transition. Concurrent
+ * accepts therefore cannot exceed a cap (AC 1, AB-01).
+ */
+import { AppError } from '@autopilot/contracts';
+import {
+  capAllowance,
+  capDecision,
+  effectiveThreshold,
+  LIMITS_VERSION,
+  rankQueue,
+} from '@autopilot/core';
+import {
+  applicationForMatch,
+  loadProfileSettings,
+  loadQueueCandidates,
+  loadQueueMatch,
+  loadReservationUsage,
+  lockUserCaps,
+  matchExists,
+  reserveQueuedApplication,
+  skipMatch,
+  type Tx,
+} from '@autopilot/db';
+import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { assertCompanyCooldown } from '../profiles/usage';
+import type { UserTx } from '../deps';
+import type { QueueService, Window } from './types';
+
+const db = (tx: UserTx): Tx => tx as Tx;
+
+const CAP_MESSAGE = {
+  daily_cap: 'Today’s application limit is reached for this profile or your account',
+  weekly_cap: 'This week’s application limit is reached for this profile or your account',
+  board_daily_limit: 'You have reached today’s limit for this job board',
+} as const;
+
+type Clock = () => Date;
+
+async function remaining(tx: Tx, userId: string, profileId: string, caps: Window, now: Clock) {
+  const usage = await loadReservationUsage(tx, userId, profileId, null, now());
+  const left = capAllowance(
+    { dailyCap: caps.day, weeklyCap: caps.week },
+    usage.profile,
+    usage.user,
+  );
+  return { day: left.day, week: left.week };
+}
+
+async function listQueue(t: Tx, userId: string, profileId: string, limit: number, now: Clock) {
+  const loaded = await loadProfileSettings(t, userId, profileId);
+  if (loaded === null) throw new AppError('not_found', 'Not found');
+  const { settings } = loaded;
+  const candidates = await loadQueueCandidates(t, userId, profileId, now());
+  const ranked = rankQueue(candidates, { fitThreshold: settings.fitThreshold, limit });
+  const byMatch = new Map(candidates.map((c) => [c.matchId, c]));
+  return {
+    items: ranked.items.map((i) => {
+      const row = byMatch.get(i.matchId);
+      return {
+        matchId: i.matchId,
+        jobId: i.jobId,
+        title: row?.title ?? '',
+        company: row?.company ?? null,
+        fit: i.fit,
+        strength: { score: i.strength.score, factors: { ...i.strength.factors } },
+        lane: i.lane ?? 'manual',
+        laneReasons: [...(row?.laneReasons ?? [])],
+      };
+    }),
+    remaining: await remaining(
+      t,
+      userId,
+      profileId,
+      { day: settings.dailyCap, week: settings.weeklyCap },
+      now,
+    ),
+    held: ranked.held.map((h) => ({ ...h })),
+  };
+}
+
+export function createQueueService(opts: { now?: () => Date } = {}): QueueService {
+  const now = opts.now ?? (() => new Date());
+
+  return {
+    ownsProfile: async (tx, userId, profileId) =>
+      (await loadProfileSettings(db(tx), userId, profileId)) !== null,
+    ownsMatch: (tx, userId, matchId) => matchExists(db(tx), userId, matchId),
+
+    list: (tx, userId, profileId, limit) => listQueue(db(tx), userId, profileId, limit, now),
+
+    async accept(tx, userId, matchId) {
+      const t = db(tx);
+      await lockUserCaps(t, userId);
+      const match = await loadQueueMatch(t, userId, matchId);
+      if (match === null) throw new AppError('not_found', 'Not found');
+      const loaded = await loadProfileSettings(t, userId, match.profileId);
+      if (loaded === null) throw new AppError('not_found', 'Not found');
+      const { settings } = loaded;
+      const caps = { day: settings.dailyCap, week: settings.weeklyCap };
+
+      const existing = await applicationForMatch(t, userId, matchId);
+      if (existing !== null)
+        return {
+          applicationId: existing.id,
+          lane: existing.lane ?? 'manual',
+          created: false,
+          remaining: await remaining(t, userId, match.profileId, caps, now),
+        };
+
+      if (match.status !== 'scored' || match.fit === null || match.jobClosed)
+        throw new AppError('conflict', 'This job is no longer in your queue');
+      if (match.fit < effectiveThreshold(settings.fitThreshold))
+        throw new AppError('conflict', 'This job is below your fit threshold');
+      // The lane on a match is provisional (T-310 match stage, never Auto); the draft stage
+      // classifies again with the form, and SubmitGate again at submit time.
+      const lane = match.lane ?? 'manual';
+
+      await assertCompanyCooldown(
+        t,
+        userId,
+        { companyId: match.companyId, companyName: match.companyName },
+        now(),
+      );
+      const usage = await loadReservationUsage(t, userId, match.profileId, match.boardId, now());
+      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage);
+      if (!decision.ok)
+        throw new AppError('rate_limited', CAP_MESSAGE[decision.reason], [
+          { path: 'cap', code: `${decision.reason}@limits-v${String(LIMITS_VERSION)}` },
+        ]);
+
+      const traceId = currentTraceId() ?? null;
+      const carrier = injectCarrier();
+      const applicationId = await reserveQueuedApplication(t, {
+        userId,
+        match,
+        lane,
+        trace: { traceId, ...(carrier ? { carrier } : {}) },
+      });
+      return { applicationId, lane, created: true, remaining: decision.remaining };
+    },
+
+    async skip(tx, userId, matchId, reason) {
+      const ok = await skipMatch(db(tx), userId, matchId, reason);
+      if (!ok) throw new AppError('conflict', 'This job is no longer in your queue');
+    },
+  };
+}

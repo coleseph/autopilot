@@ -25,6 +25,7 @@ import {
   fakeAnswers,
   fakeExperience,
   fakeNeedsYou,
+  fakeQueue,
   fakeOnboarding,
   fakeGmail,
   fakePrivacy,
@@ -137,6 +138,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         experience: fakeExperience,
         applications: createApplicationsService(),
         needsYou: fakeNeedsYou,
+        queue: fakeQueue,
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {

@@ -1,0 +1,267 @@
+/**
+ * Ranked-queue persistence (T-311). Reads run in the caller's user transaction (RLS); every query
+ * still names the user. `reserveQueuedApplication` must be called after `lockUserCaps` in the same
+ * transaction, so the count and the insert are serialized per user (AB-01, AC 1).
+ */
+import {
+  COOLDOWN_COUNTED_STATES,
+  COUNTED_ONLY_IF_SUBMITTED,
+  companyKeyFrom,
+  type CapUsage,
+  type QueueCandidate,
+} from '@autopilot/core';
+import { LaneSchema, type Lane, type QueueSkipReason } from '@autopilot/contracts';
+import { sql } from 'drizzle-orm';
+import { applyTransition, type TraceRef } from './applications.js';
+import type { Tx } from './tx.js';
+
+const DAY_MS = 86_400_000;
+
+export interface QueueCandidateRow extends QueueCandidate {
+  readonly title: string;
+  readonly company: string | null;
+  readonly laneReasons: readonly string[];
+}
+
+const counted = sql.join(
+  COOLDOWN_COUNTED_STATES.map((s) => sql`${s}`),
+  sql`, `,
+);
+const onlyIfSubmitted = sql.join(
+  COUNTED_ONLY_IF_SUBMITTED.map((s) => sql`${s}`),
+  sql`, `,
+);
+/** An application that holds a cap slot, as of its anchor (submitted_at, else created_at). */
+const reserving = sql`a.state IN (${counted})
+  AND NOT (a.state IN (${onlyIfSubmitted}) AND a.submitted_at IS NULL)`;
+
+/** Serializes every cap decision for one user (docs/design/T-202.md section 5). */
+export async function lockUserCaps(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`cap:${userId}`}, 0))`);
+}
+
+/**
+ * A profile's queue candidates: scored matches on open jobs with no application yet for that job
+ * (any profile), with the company's cooldown state. At most `max` rows, best fit first.
+ */
+export async function loadQueueCandidates(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  now: Date,
+  max = 500,
+): Promise<QueueCandidateRow[]> {
+  const since = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const res = await tx.execute<{
+    match_id: string;
+    job_id: string;
+    title: string;
+    company_id: string | null;
+    company: string | null;
+    score: number;
+    posted: string | null;
+    lane: string | null;
+    lane_reasons: string[] | null;
+    cooling: boolean;
+  }>(sql`
+    WITH recent AS (
+      SELECT DISTINCT coalesce(j.company_id::text, 'name:' || lower(coalesce(c.name, ''))) AS k
+      FROM applications a
+      JOIN jobs j ON j.id = a.job_id
+      LEFT JOIN companies c ON c.id = j.company_id
+      WHERE a.user_id = ${userId} AND ${reserving}
+        AND coalesce(a.submitted_at, a.created_at) >= ${since}
+    )
+    SELECT m.id AS match_id, m.job_id, j.title, j.company_id, c.name AS company, m.score,
+           coalesce(j.posted_at, j.first_seen_at)::text AS posted, m.lane, m.lane_reasons,
+           (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling
+    FROM matches m
+    JOIN jobs j ON j.id = m.job_id
+    LEFT JOIN companies c ON c.id = j.company_id
+    WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND m.status = 'scored'
+      AND m.score IS NOT NULL AND j.closed_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM applications a2
+                      WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
+    ORDER BY m.score DESC, m.job_id
+    LIMIT ${max}`);
+  return res.rows.map((r) => ({
+    matchId: r.match_id,
+    jobId: r.job_id,
+    title: r.title,
+    company: r.company,
+    companyKey: companyKeyFrom(r.company_id, r.company),
+    fit: r.score,
+    daysSincePosting:
+      r.posted === null
+        ? null
+        : Math.max(0, Math.floor((now.getTime() - new Date(r.posted).getTime()) / DAY_MS)),
+    lane: r.lane === null ? null : LaneSchema.parse(r.lane),
+    laneReasons: r.lane_reasons ?? [],
+    companyCoolingDown: r.cooling,
+  }));
+}
+
+/** Reservations in the rolling day and week: the user's (all profiles), the profile's, the board's. */
+export async function loadReservationUsage(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  boardId: string | null,
+  now: Date,
+): Promise<CapUsage> {
+  const day = new Date(now.getTime() - DAY_MS).toISOString();
+  const week = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const res = await tx.execute<{
+    u_day: number;
+    u_week: number;
+    p_day: number;
+    p_week: number;
+    b_day: number;
+  }>(sql`
+    SELECT
+      count(*) FILTER (WHERE t >= ${day})::int AS u_day,
+      count(*)::int AS u_week,
+      count(*) FILTER (WHERE t >= ${day} AND profile_id = ${profileId})::int AS p_day,
+      count(*) FILTER (WHERE profile_id = ${profileId})::int AS p_week,
+      count(*) FILTER (WHERE t >= ${day} AND ${boardId}::uuid IS NOT NULL
+                         AND board_id = ${boardId}::uuid)::int AS b_day
+    FROM (
+      SELECT a.profile_id, j.board_id, coalesce(a.submitted_at, a.created_at) AS t
+      FROM applications a
+      LEFT JOIN jobs j ON j.id = a.job_id
+      WHERE a.user_id = ${userId} AND ${reserving}
+    ) r
+    WHERE t >= ${week}`);
+  const r = res.rows[0];
+  return {
+    user: { day: r?.u_day ?? 0, week: r?.u_week ?? 0 },
+    profile: { day: r?.p_day ?? 0, week: r?.p_week ?? 0 },
+    boardDay: r?.b_day ?? 0,
+  };
+}
+
+export interface QueueMatch {
+  readonly matchId: string;
+  readonly profileId: string;
+  readonly jobId: string;
+  readonly status: string;
+  readonly fit: number | null;
+  readonly lane: Lane | null;
+  readonly companyId: string | null;
+  readonly companyName: string | null;
+  readonly boardId: string | null;
+  readonly ats: string | null;
+  readonly jobClosed: boolean;
+  readonly profileArchived: boolean;
+}
+
+export async function loadQueueMatch(
+  tx: Tx,
+  userId: string,
+  matchId: string,
+): Promise<QueueMatch | null> {
+  const res = await tx.execute<{
+    profile_id: string;
+    job_id: string;
+    status: string;
+    score: number | null;
+    lane: string | null;
+    company_id: string | null;
+    company: string | null;
+    board_id: string | null;
+    ats: string | null;
+    closed: boolean;
+    archived: boolean;
+  }>(sql`
+    SELECT m.profile_id, m.job_id, m.status, m.score, m.lane, j.company_id, c.name AS company,
+           j.board_id, cb.ats, j.closed_at IS NOT NULL AS closed, p.archived_at IS NOT NULL AS archived
+    FROM matches m
+    JOIN jobs j ON j.id = m.job_id
+    JOIN profiles p ON p.id = m.profile_id
+    LEFT JOIN companies c ON c.id = j.company_id
+    LEFT JOIN company_boards cb ON cb.id = j.board_id
+    WHERE m.id = ${matchId} AND m.user_id = ${userId}`);
+  const r = res.rows[0];
+  if (r === undefined) return null;
+  return {
+    matchId,
+    profileId: r.profile_id,
+    jobId: r.job_id,
+    status: r.status,
+    fit: r.score,
+    lane: r.lane === null ? null : LaneSchema.parse(r.lane),
+    companyId: r.company_id,
+    companyName: r.company,
+    boardId: r.board_id,
+    ats: r.ats,
+    jobClosed: r.closed,
+    profileArchived: r.archived,
+  };
+}
+
+export async function matchExists(tx: Tx, userId: string, matchId: string): Promise<boolean> {
+  const res = await tx.execute(
+    sql`SELECT 1 FROM matches WHERE id = ${matchId} AND user_id = ${userId}`,
+  );
+  return res.rows.length > 0;
+}
+
+/** The application already reserved for this match, if any (accept is idempotent). */
+export async function applicationForMatch(
+  tx: Tx,
+  userId: string,
+  matchId: string,
+): Promise<{ id: string; lane: Lane | null } | null> {
+  const res = await tx.execute<{ id: string; lane: string | null }>(sql`
+    SELECT id, lane FROM applications
+    WHERE user_id = ${userId} AND idempotency_key = ${`queue:${matchId}`}`);
+  const r = res.rows[0];
+  return r === undefined
+    ? null
+    : { id: r.id, lane: r.lane === null ? null : LaneSchema.parse(r.lane) };
+}
+
+/**
+ * Creates the application in `matched` and moves it to `queued` through the state machine, which
+ * enqueues the draft workflow. Caller holds `lockUserCaps` and has checked caps and the cooldown.
+ */
+export async function reserveQueuedApplication(
+  tx: Tx,
+  input: {
+    readonly userId: string;
+    readonly match: QueueMatch;
+    readonly lane: Lane;
+    readonly trace: TraceRef;
+  },
+): Promise<string> {
+  const { userId, match } = input;
+  const res = await tx.execute<{ id: string }>(sql`
+    INSERT INTO applications (user_id, profile_id, job_id, match_id, state, lane, ats, idempotency_key)
+    VALUES (${userId}, ${match.profileId}, ${match.jobId}, ${match.matchId}, 'matched', ${input.lane},
+            ${match.ats ?? 'unknown'}, ${`queue:${match.matchId}`})
+    RETURNING id`);
+  const id = res.rows[0]?.id;
+  if (id === undefined) throw new Error('applications insert returned no row');
+  await applyTransition(tx, {
+    applicationId: id,
+    event: 'queue',
+    actor: `user:${userId}`,
+    reason: 'user_action',
+    trace: input.trace,
+  });
+  return id;
+}
+
+/** Records a skip with a closed reason code (kept for tuning); the match leaves the queue. */
+export async function skipMatch(
+  tx: Tx,
+  userId: string,
+  matchId: string,
+  reason: QueueSkipReason,
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    UPDATE matches SET status = 'skipped', skip_reason = ${reason}, updated_at = now()
+    WHERE id = ${matchId} AND user_id = ${userId} AND status = 'scored'
+    RETURNING id`);
+  return res.rows.length > 0;
+}
