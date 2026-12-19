@@ -9,6 +9,9 @@ import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 
+/** Listener rule priority of the internal-route block; no service rule may use 1. */
+export const INTERNAL_BLOCK_PRIORITY = 1;
+
 export interface EdgeProps {
   readonly config: EnvConfig;
   readonly vpc: ec2.IVpc;
@@ -61,6 +64,18 @@ export class Edge extends Construct {
         defaultAction: elbv2.ListenerAction.fixedResponse(503, {
           contentType: 'text/plain',
           messageBody: 'Service not deployed',
+        }),
+      });
+      // The attempt API for the Auto runner (T-409) is internal only: the one-time attempt token
+      // is its credential, so it must never be reachable from the internet. This rule wins over
+      // every service rule added later (priority 1), whatever the host or the target group.
+      new elbv2.ApplicationListenerRule(this, 'BlockInternalRoutes', {
+        listener: this.listener,
+        priority: INTERNAL_BLOCK_PRIORITY,
+        conditions: [elbv2.ListenerCondition.pathPatterns(['/v1/internal/*'])],
+        action: elbv2.ListenerAction.fixedResponse(404, {
+          contentType: 'text/plain',
+          messageBody: 'Not found',
         }),
       });
     }
