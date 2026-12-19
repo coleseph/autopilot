@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createCloudWatchPgauditSource,
+  createLambdaReviewBroker,
   runBreakglassReviews,
   type DueReview,
   type ReviewBroker,
@@ -94,5 +95,40 @@ describe('CloudWatch pgaudit source', () => {
     expect((await empty.fetch({ from: new Date(1), to: new Date(2) })).coveredUntil).toEqual(
       new Date(0),
     );
+  });
+});
+
+describe('Lambda review broker port', () => {
+  const row = {
+    id: 'a',
+    incidentId: 'INC-1042',
+    requesterId: 'r',
+    windowFrom: 1,
+    windowTo: 2,
+    overdue: false,
+  };
+  it('parses the due list strictly and fails on an error or a malformed answer', async () => {
+    const good = createLambdaReviewBroker(() => Promise.resolve({ ok: true, value: [row] }));
+    expect(await good.dueReviews()).toEqual([row]);
+    const refused = createLambdaReviewBroker(() =>
+      Promise.resolve({ ok: false, reason: 'invalid' }),
+    );
+    await expect(refused.dueReviews()).rejects.toThrow();
+    const bad = createLambdaReviewBroker(() =>
+      Promise.resolve({ ok: true, value: [{ ...row, windowFrom: 'x' }] }),
+    );
+    await expect(bad.dueReviews()).rejects.toThrow();
+  });
+  it('treats an already reviewed mark as done and any other refusal as a failure', async () => {
+    const sent: unknown[] = [];
+    const reply = (reason: string | null) =>
+      createLambdaReviewBroker((p) => {
+        sent.push(p);
+        return Promise.resolve(reason === null ? { ok: true, value: null } : { ok: false, reason });
+      });
+    await reply(null).markReviewed('a');
+    await reply('already_reviewed').markReviewed('a');
+    await expect(reply('not_ended').markReviewed('a')).rejects.toThrow('not_ended');
+    expect(sent[0]).toEqual({ op: 'mark_reviewed', id: 'a' });
   });
 });

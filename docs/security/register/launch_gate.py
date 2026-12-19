@@ -484,7 +484,7 @@ CARRYOVERS = [
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark "
-                "and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, "
-                "bastion/SSM and the SCP."},
+                "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
+                "hourly privacy.breakglass_review job and its IAM. Left: the privacy worker's AWS clients, the "
+                "heartbeat alarm, bastion/SSM and the SCP."},
 ]

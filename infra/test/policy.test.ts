@@ -491,6 +491,27 @@ describe('T-005 security acceptance', () => {
       expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/s3:ListBucket/u);
   });
 
+  it('T-512 CO-15: only the privacy workers read the database audit log and invoke the review function', () => {
+    const read = policyOf(prod, 'PrivacyWorkers').find((st) => st.Sid === 'ReadDatabaseAuditLog');
+    expect(asArray(read?.Action).sort()).toEqual([
+      'logs:DescribeLogStreams',
+      'logs:FilterLogEvents',
+    ]);
+    expect(JSON.stringify(read?.Resource)).toMatch(
+      /log-group:\/aws\/rds\/instance\/.*\/postgresql:\*/u,
+    );
+    const invoke = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'InvokeBreakglassReviewer',
+    );
+    expect(asArray(invoke?.Action)).toEqual(['lambda:InvokeFunction']);
+    expect(JSON.stringify(invoke?.Resource)).toContain('BreakglassReviewer');
+    expect(JSON.stringify(invoke?.Resource)).not.toContain('BreakglassBroker');
+    for (const role of ['Api', 'Workers'])
+      expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(
+        /ReadDatabaseAuditLog|InvokeBreakglass/u,
+      );
+  });
+
   it('T-602: practice audio and Transcribe output expire within a day on both T-109 buckets', () => {
     const rulesOf = (prefix: string): Record<string, unknown>[] => {
       const found = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
