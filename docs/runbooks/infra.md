@@ -83,3 +83,12 @@ When the API and worker entrypoints are composed:
 ## Teardown
 
 Dev data stores are destroyed with the stack, except Postgres (final snapshot; deletion protection must be turned off first) and the two log buckets, whose objects stay under Object Lock until their retention ends. Prod retains every key, bucket and database; prod log objects are in compliance mode for 365 days and cannot be deleted by anyone, root included.
+
+## Break-glass database role (T-512 part 2c)
+
+`autopilot_breakglass` is a NOLOGIN, read-only group role created by migration 0031, and `autopilot_breakglass_login` is its only member and the login the broker hands out. Postgres applies role settings only to sessions that log in as that role, so the read-only default, the timeouts and the pgaudit setting live on the login, not the group. It can `SELECT` only the columns whose classification comment is S0, S1 or S2 with no E, K, H or N flag, on every classified table, across all users (a `FOR SELECT USING (true)` policy per row-secured table). It has no write privilege. The login has `default_transaction_read_only = on`, 60-second statement and idle-in-transaction timeouts, and `pgaudit.log = 'read,write,ddl,role'`.
+
+- Infra grants `rds_iam` to `autopilot_breakglass_login` (no password) and the broker's IAM policy connects as that user. Nothing else may be a member of the group. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_breakglass';` lists only that login.
+- `pgaudit` must be in `shared_preload_libraries` and `CREATE EXTENSION pgaudit` run, or the log setting does nothing.
+- A table created after the migration is invisible to the role until a later migration runs `SELECT app_breakglass_cover();` (idempotent). New user tables should call it in the same migration.
+- Writes are deliberately not available yet; a write request path needs its own design pass.
