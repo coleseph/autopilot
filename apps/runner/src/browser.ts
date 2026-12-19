@@ -59,6 +59,9 @@ export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
 }
 
 export function opener(browser: Browser, opts: BrowserOpts) {
+  // The shim injects a global into the employer's page; prod promises stock Chromium.
+  if (opts.serializationShim === true && opts.deployment.isProd)
+    throw new Error('serializationShim is not allowed in prod');
   return async (url: string, targetHost: string): Promise<OpenedPage> => {
     const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: 'block' });
     if (opts.deployment.isProd) {

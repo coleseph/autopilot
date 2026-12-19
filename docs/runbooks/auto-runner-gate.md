@@ -21,3 +21,8 @@ The watchdog (Opus) reviews the runner, launcher and gate code and records the d
 ## Opening to others
 
 Only when `gate.ts check` passes: record `openedForOthersOn`, then widen the `auto_runner` flag. The per-user kill switch and global kill switch stay available at all times (CO-8).
+
+## Notes
+
+- `fixtureSoak.commit` must be the commit that is then deployed. Re-soak after any runner or adapter change.
+- The JSON file is evidence, not enforcement. TODO(T-409): when `autoAvailable` for users other than the owner is built, it must read an ops DB flag (for example `auto.open_to_all`, written through `app_set_global_flag` and added to its allowlist then), set only after `gate.ts check` passes.

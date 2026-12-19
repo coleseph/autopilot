@@ -202,4 +202,9 @@ describe('report delivery', () => {
     });
     expect(delivered).toBe(false);
   });
+
+  it('refuses the serialization shim in prod', () => {
+    const prod = { env: 'prod', isProd: true, reasons: [] } as const;
+    expect(() => opener(browser, { deployment: prod, serializationShim: true })).toThrow(/prod/);
+  });
 });
