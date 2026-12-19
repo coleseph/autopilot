@@ -16,11 +16,16 @@ export interface PoolOptions {
 }
 
 export function createPool(options: PoolOptions): pg.Pool {
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString: options.connectionString,
     max: options.max ?? 10,
     application_name: options.applicationName ?? 'autopilot',
   });
+  // An idle client can be terminated by the server (failover, restart, DROP DATABASE ... FORCE,
+  // idle timeout). pg emits that on the pool, and an unhandled 'error' event crashes the process.
+  // The pool already discards the broken client and opens a new one on demand, so nothing to do.
+  pool.on('error', () => undefined);
+  return pool;
 }
 
 export function createDatabase(pool: pg.Pool): Database {
