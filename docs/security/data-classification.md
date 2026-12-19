@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-73 tables, 765 columns: 5 S3, 54 S2, 497 S1, 209 S0.
+73 tables, 768 columns: 5 S3, 54 S2, 500 S1, 209 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -888,7 +888,10 @@ Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
 | `enc_refresh_token` | S2 | KN | dedicated KMS key; only the gmail worker role can decrypt |
 | `enc_access_token` | S2 | KN |  |
 | `scopes` | S1 |  |  |
-| `history_id` | S1 |  |  |
+| `history_id` | S1 |  | unused; superseded by history_cursor |
+| `history_cursor` | S1 |  | Gmail history id (decimal string) of the last synced change |
+| `last_sync_at` | S1 |  |  |
+| `last_push_at` | S1 |  |  |
 | `watch_expires_at` | S1 |  |  |
 | `mode` | S1 |  | dry_run \| active |
 | `status` | S1 |  |  |
