@@ -26,6 +26,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
+import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
@@ -286,6 +287,21 @@ export const fakeInterviews: InterviewsService = {
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
 };
 
+/** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
+export const fakeExtension: ExtensionService = {
+  fillSession: () =>
+    Promise.resolve({
+      applicationId: R1,
+      ats: 'greenhouse',
+      lane: 'one_tap',
+      state: 'awaiting_review',
+      plan: { version: 1, ats: 'greenhouse', ops: [], needsYou: [], skipped: [], complete: true },
+    }),
+  outcome: () => Promise.resolve({ state: 'submitted', changed: true }),
+  ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  saveJob: () => Promise.resolve({ id: R2, created: true }),
+};
+
 export const fakeQueue: QueueService = {
   ownsProfile: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
@@ -354,6 +370,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
     interviews: fakeInterviews,
+    extension: fakeExtension,
     queue: fakeQueue,
     outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },

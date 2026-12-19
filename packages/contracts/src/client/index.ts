@@ -12,6 +12,8 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
+        callRoute(routes['applications.outcome'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
@@ -78,6 +80,10 @@ export function createClient(opts: ClientOptions) {
       itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
         callRoute(routes['experience.itemUpdate'], a[0], opts),
     },
+    extension: {
+      fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
+        callRoute(routes['extension.fill_session'], a[0], opts),
+    },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
         callRoute(routes['files.complete'], a[0], opts),
@@ -117,6 +123,9 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['interviews.schedule'], a[0], opts),
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
         callRoute(routes['interviews.thankYou'], a[0], opts),
+    },
+    jobs: {
+      save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
     },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>

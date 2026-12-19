@@ -17,6 +17,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { InterviewsService } from './interviews/types';
 import type { NeedsYouService } from './needs-you/types';
+import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 
 export interface Principal {
@@ -90,6 +91,8 @@ export interface AppDeps {
   needsYou: NeedsYouService;
   /** Interview action queue (T-506). */
   interviews: InterviewsService;
+  /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */
+  extension: ExtensionService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
