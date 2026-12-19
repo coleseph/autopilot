@@ -6,4 +6,5 @@ export * from './retention/index.js';
 export * from './registry/index.js';
 export * from './enrich/index.js';
 export * from './privacy/index.js';
+export * from './resume/index.js';
 export * from './tailor/index.js';
