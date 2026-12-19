@@ -9,5 +9,6 @@ export {
   SkipLink,
   Skeleton,
   VisuallyHidden,
+  type BadgeTone,
   type ButtonProps,
 } from './components.js';
