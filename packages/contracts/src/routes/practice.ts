@@ -33,6 +33,8 @@ export const PracticeFailure = z.enum([
 ]);
 export const PRACTICE_TEXT_MAX = 4000;
 export const PRACTICE_TEXT_MIN_WORDS = 15;
+/** Longest spoken answer, claimed by the client or measured from the transcript (T-602). */
+export const PRACTICE_VOICE_MAX_MS = 180_000;
 
 const Dimensions = z.object({
   star: z.number().nullable(),
@@ -87,7 +89,7 @@ export const practiceAnswer = defineContract({
   body: strict({
     text: z.string().max(PRACTICE_TEXT_MAX).optional(),
     fileId: Id.optional(),
-    durationMs: z.int().min(1).max(180_000).optional(),
+    durationMs: z.int().min(1).max(PRACTICE_VOICE_MAX_MS).optional(),
   }).superRefine((b, ctx) => {
     const typed = b.text !== undefined;
     const spoken = b.fileId !== undefined && b.durationMs !== undefined;
