@@ -73,7 +73,9 @@ export class UserKey {
     const iv = buf.subarray(HEADER_BYTES, HEADER_BYTES + IV_BYTES);
     const tag = buf.subarray(buf.length - TAG_BYTES);
     try {
-      const decipher = createDecipheriv('aes-256-gcm', this.material(), iv);
+      const decipher = createDecipheriv('aes-256-gcm', this.material(), iv, {
+        authTagLength: TAG_BYTES,
+      });
       decipher.setAAD(aadFor(buf.subarray(0, HEADER_BYTES), ref));
       decipher.setAuthTag(tag);
       const body = buf.subarray(HEADER_BYTES + IV_BYTES, buf.length - TAG_BYTES);

@@ -1,0 +1,30 @@
+rules:
+  - id: autopilot.banned-packages
+    message: CAPTCHA-solver and stealth packages are banned (project brief hard rule, AB-08).
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              import $X from '$MOD'
+          - pattern: |-
+              import {...} from '$MOD'
+          - pattern: |-
+              import * as $X from '$MOD'
+          - pattern: |-
+              import '$MOD'
+          - pattern: |-
+              export * from '$MOD'
+          - pattern: |-
+              export * as $X from '$MOD'
+          - pattern: |-
+              export {...} from '$MOD'
+          - pattern: |-
+              require('$MOD')
+          - pattern: |-
+              await import('$MOD')
+          - pattern: |-
+              import('$MOD')
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(puppeteer-extra-plugin-stealth|playwright-extra|puppeteer-extra-plugin-recaptcha|2captcha|@2captcha/.*|anti-captcha|capsolver.*|capmonster.*|undetected-.*)$

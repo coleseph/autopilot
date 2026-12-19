@@ -1,0 +1,28 @@
+rules:
+  - id: autopilot.insecure-random-token
+    message: Math.random() is not a CSPRNG. Use node:crypto randomBytes/randomUUID for tokens, secrets, nonces, codes and salts.
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - patterns:
+          - pattern: |-
+              Math.random()
+          - pattern-inside: |
+              function $F(...) { ... }
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i).*(token|secret|nonce|otp|code|key|salt).*
+      - patterns:
+          - pattern: |-
+              Math.random()
+          - pattern-inside: |
+              const $F = (...) => { ... }
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i).*(token|secret|nonce|otp|code|key|salt).*
+      - patterns:
+          - pattern: |-
+              const $V = <... Math.random() ...>
+          - metavariable-regex:
+              metavariable: $V
+              regex: (?i).*(token|secret|nonce|otp|code|key|salt).*

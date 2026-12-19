@@ -1,0 +1,11 @@
+rules:
+  - id: autopilot.insecure-random-in-security-paths
+    message: Math.random() is banned in crypto and auth code.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      include:
+        - packages/crypto/**
+        - apps/api/src/auth/**
+    pattern: |-
+      Math.random()

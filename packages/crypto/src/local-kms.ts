@@ -64,7 +64,7 @@ export class LocalKms implements KeyManagementService {
     const iv = buf.subarray(1 + idLen, 13 + idLen);
     const rest = buf.subarray(13 + idLen);
     try {
-      const decipher = createDecipheriv('aes-256-gcm', material, iv);
+      const decipher = createDecipheriv('aes-256-gcm', material, iv, { authTagLength: 16 });
       decipher.setAAD(canonical(context));
       decipher.setAuthTag(rest.subarray(rest.length - 16));
       return Promise.resolve(

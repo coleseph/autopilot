@@ -1,0 +1,35 @@
+rules:
+  - id: autopilot.model-sdk-outside-gateway
+    message: >-
+      Model SDKs may only be imported inside packages/llm-gateway (doc 05 section 5, E-7).
+      Call models through @autopilot/llm-gateway.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - packages/llm-gateway/**
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              import $X from '$MOD'
+          - pattern: |-
+              import {...} from '$MOD'
+          - pattern: |-
+              import * as $X from '$MOD'
+          - pattern: |-
+              import '$MOD'
+          - pattern: |-
+              export * from '$MOD'
+          - pattern: |-
+              export * as $X from '$MOD'
+          - pattern: |-
+              export {...} from '$MOD'
+          - pattern: |-
+              require('$MOD')
+          - pattern: |-
+              await import('$MOD')
+          - pattern: |-
+              import('$MOD')
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(@anthropic-ai/.*|openai|openai/.*|@aws-sdk/client-bedrock-runtime|voyageai|voyageai/.*)$

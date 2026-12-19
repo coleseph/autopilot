@@ -1,0 +1,19 @@
+name: tools
+description: Install pinned CI tool binaries with checksum verification (versions in tools/ci/versions.env).
+inputs:
+  tools:
+    description: Space-separated tool names (gitleaks osv-scanner syft actionlint semgrep zizmor).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        mkdir -p "$HOME/.ci-bin"
+        # shellcheck disable=SC2086
+        bash tools/ci/install-tools.sh "$HOME/.ci-bin" $TOOLS
+        # Constant path under $HOME, no attacker-controlled data reaches the file.
+        echo "$HOME/.ci-bin" >> "$GITHUB_PATH"

@@ -1,1 +1,13 @@
 * @coleseph
+
+# Security-sensitive paths (T-003, doc 05 section 5). All owned by cole for now.
+/packages/db/ @coleseph
+/packages/crypto/ @coleseph
+/packages/llm-gateway/ @coleseph
+/packages/core/src/policy/ @coleseph
+/packages/core/src/state-machine/ @coleseph
+/apps/extension/ @coleseph
+/infra/ @coleseph
+/.github/ @coleseph
+/.semgrep/ @coleseph
+/.gitleaks.toml @coleseph

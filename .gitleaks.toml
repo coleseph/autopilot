@@ -1,0 +1,17 @@
+title = "autopilot gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key (also covers admin keys)"
+regex = '''sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{32,}'''
+keywords = ["sk-ant-"]
+
+[allowlist]
+description = "Lockfile integrity hashes and seeded gate fixtures only. No blanket regex allowlists."
+paths = [
+  '''pnpm-lock\.yaml$''',
+  '''tools/ci/fixtures/''',
+]

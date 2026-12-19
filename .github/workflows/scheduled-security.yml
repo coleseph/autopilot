@@ -1,0 +1,42 @@
+name: scheduled-security
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  osv-main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 pypi.org:443 files.pythonhosted.org:443 api.osv.dev:443 osv-vulnerabilities.storage.googleapis.com:443
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/tools
+        with:
+          tools: osv-scanner
+      - name: Scan main against the SLA
+        id: sla
+        run: |
+          osv-scanner scan source --lockfile pnpm-lock.yaml --config osv-scanner.toml --format json --output osv-report.json || true
+          if node --experimental-strip-types tools/ci/osv-sla.ts osv-report.json; then echo "breach=false" >> "$GITHUB_OUTPUT"; else echo "breach=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Open or update one issue per breach
+        if: steps.sla.outputs.breach == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Dependency advisory past SLA ($(date -u +%F))"
+          existing="$(gh issue list --label security --state open --search "Dependency advisory past SLA in:title" --json number --jq '.[0].number // empty')"
+          body="osv-scanner found advisories past the remediation SLA (critical 7 days, high 30 days). See the workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --label security --body "$body"; fi
