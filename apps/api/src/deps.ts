@@ -1,5 +1,6 @@
 import type { Audience } from '@autopilot/contracts';
 import type { Config } from './config';
+import type { ProfilesService } from './profiles/types';
 
 export interface Principal {
   userId: string;
@@ -36,4 +37,5 @@ export interface AppDeps {
   principals: PrincipalResolver;
   db: Database;
   logger: Logger;
+  profiles: ProfilesService;
 }

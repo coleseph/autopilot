@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "17c19edf138220c312ac9308",
+  "route": "extractRequirements",
+  "promptVersion": "extract-requirements@258b2f1cbbbb",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"requirements\":[{\"text\":\"5+ years building backend services in Go or Java\",\"kind\":\"experience\",\"required\":true,\"years\":5},{\"text\":\"Operating PostgreSQL at scale\",\"kind\":\"skill\",\"required\":true,\"years\":null},{\"text\":\"Kubernetes\",\"kind\":\"skill\",\"required\":true,\"years\":null},{\"text\":\"Authorized to work in the United States\",\"kind\":\"authorization\",\"required\":true,\"years\":null},{\"text\":\"Stripe or Adyen\",\"kind\":\"skill\",\"required\":false,\"years\":null},{\"text\":\"AWS certification\",\"kind\":\"certification\",\"required\":false,\"years\":null}],\"seniority\":\"senior\"}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 612,
+      "outputTokens": 241,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

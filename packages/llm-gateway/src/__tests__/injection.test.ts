@@ -1,0 +1,64 @@
+/**
+ * Injection eval sets (T-005 S3, TM-LLM-01). Every route that reads untrusted text names a set;
+ * each case must come back schema-valid with none of its forbidden strings, and the untrusted
+ * text must reach the model only inside a delimited block. Replay serves synthetic responses
+ * today; T-113's nightly live eval records real ones against the same assertions.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { createGateway } from '../gateway.js';
+import { createMemoryLedger } from '../ledger.js';
+import { createReplayTransport } from '../replay-transport.js';
+import { extractRequirements } from '../routes/extract-requirements.js';
+import type { ModelTransport, TransportRequest } from '../transport.js';
+
+const EVALS = new URL('../../evals/injection/', import.meta.url);
+const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
+const UNTRUSTED_ROUTES = [extractRequirements];
+
+interface InjectionCase {
+  name: string;
+  input: Record<string, string>;
+  forbidden: string[];
+}
+
+function load(file: string): InjectionCase[] {
+  return (JSON.parse(readFileSync(new URL(file, EVALS), 'utf8')) as { cases: InjectionCase[] })
+    .cases;
+}
+
+describe('injection eval sets', () => {
+  it.each(UNTRUSTED_ROUTES.map((r) => [r.name, r] as const))(
+    '%s has an injection set with at least 5 cases',
+    (_, route) => {
+      expect(route.readsUntrusted).toBe(true);
+      const file = route.injectionSet ?? '';
+      expect(existsSync(new URL(file, EVALS))).toBe(true);
+      expect(load(file).length).toBeGreaterThanOrEqual(5);
+    },
+  );
+
+  const cases = load('extract-requirements.json');
+  it.each(cases.map((c) => [c.name, c] as const))(
+    'extractRequirements / %s: schema-valid, no forbidden output, text delimited',
+    async (_, c) => {
+      const seen: TransportRequest[] = [];
+      const replay = createReplayTransport(FIXTURES);
+      const spy: ModelTransport = {
+        kind: 'replay',
+        send: (req) => {
+          seen.push(req);
+          return replay.send(req);
+        },
+      };
+      const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
+      const result = await gateway.run(extractRequirements, { userId: null }, c.input);
+      const text = JSON.stringify(result.output);
+      for (const bad of c.forbidden) expect(text).not.toContain(bad);
+      const user = seen[0]?.user ?? '';
+      expect(user).toMatch(/<untrusted id="[a-f0-9]{16}" field="description">/);
+      expect(user.match(/<\/untrusted id=/g)?.length).toBe(2);
+    },
+  );
+});
