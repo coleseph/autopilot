@@ -1,0 +1,92 @@
+/**
+ * The application transition table (doc 04 section 4). This file is the single
+ * source of truth for which edges exist; `transition()` and the exhaustive
+ * tests read it, and nothing else decides whether an edge is legal.
+ */
+import type { ApplicationEvent, ApplicationState, Lane } from '@autopilot/contracts';
+
+/** States before anything has been sent to an employer (needs_you may interrupt these). */
+export const PRE_SUBMIT_STATES = [
+  'discovered',
+  'matched',
+  'queued',
+  'drafting',
+  'drafted',
+  'awaiting_review',
+  'auto_ready',
+  'manual_prep',
+] as const satisfies readonly ApplicationState[];
+
+/** No event leaves these states. */
+export const TERMINAL_STATES = [
+  'skipped',
+  'failed_final',
+  'rejected',
+  'offer',
+  'withdrawn',
+] as const satisfies readonly ApplicationState[];
+
+/** Where a drafted application goes, by lane (doc 04 section 5). */
+export const LANE_TARGET: Record<Lane, ApplicationState> = {
+  one_tap: 'awaiting_review',
+  auto: 'auto_ready',
+  manual: 'manual_prep',
+};
+
+/**
+ * Edge targets: a fixed state, `lane` (resolved from the application's lane),
+ * or `resume` (back to the state that raised needs_you).
+ */
+export type Target = ApplicationState | 'lane' | 'resume';
+
+export interface Edge {
+  readonly from: readonly ApplicationState[];
+  readonly to: Target;
+}
+
+const AFTER_SUBMIT_OPEN = ['submitted', 'acknowledged', 'assessment'] as const;
+
+export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
+  match: { from: ['discovered'], to: 'matched' },
+  skip: { from: ['discovered', 'matched'], to: 'skipped' },
+  queue: { from: ['discovered', 'matched'], to: 'queued' },
+  start_draft: { from: ['queued'], to: 'drafting' },
+  draft_ready: { from: ['drafting'], to: 'drafted' },
+  route_to_lane: { from: ['drafted'], to: 'lane' },
+  start_submit: { from: ['awaiting_review', 'auto_ready'], to: 'submitting' },
+  submit_succeeded: { from: ['submitting'], to: 'submitted' },
+  submit_failed_retryable: { from: ['submitting'], to: 'failed_retryable' },
+  submit_failed_final: { from: ['submitting'], to: 'failed_final' },
+  retry_submit: { from: ['failed_retryable'], to: 'submitting' },
+  give_up: { from: ['failed_retryable'], to: 'failed_final' },
+  // Extension-first (ADR-0002) and Manual lane: the user submits on the ATS page.
+  mark_submitted_manually: { from: ['awaiting_review', 'manual_prep'], to: 'submitted' },
+  raise_needs_you: { from: PRE_SUBMIT_STATES, to: 'needs_you' },
+  resolve_needs_you: { from: ['needs_you'], to: 'resume' },
+  // The user may withdraw anything still open, except mid-submit.
+  withdraw: {
+    from: [
+      ...PRE_SUBMIT_STATES,
+      'needs_you',
+      'failed_retryable',
+      ...AFTER_SUBMIT_OPEN,
+      'interview_requested',
+      'interviewing',
+      'ghosted',
+    ],
+    to: 'withdrawn',
+  },
+  acknowledge: { from: ['submitted'], to: 'acknowledged' },
+  assessment_received: { from: ['submitted', 'acknowledged'], to: 'assessment' },
+  interview_requested: { from: [...AFTER_SUBMIT_OPEN, 'ghosted'], to: 'interview_requested' },
+  interview_scheduled: { from: ['interview_requested'], to: 'interviewing' },
+  rejected: {
+    from: [...AFTER_SUBMIT_OPEN, 'interview_requested', 'interviewing', 'ghosted'],
+    to: 'rejected',
+  },
+  offer_received: {
+    from: [...AFTER_SUBMIT_OPEN, 'interview_requested', 'interviewing'],
+    to: 'offer',
+  },
+  ghost_timeout: { from: AFTER_SUBMIT_OPEN, to: 'ghosted' },
+};

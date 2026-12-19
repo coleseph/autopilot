@@ -13,6 +13,8 @@
     "seed:titles": "tsx src/seed/titles/cli.ts"
   },
   "dependencies": {
+    "@autopilot/contracts": "workspace:*",
+    "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"

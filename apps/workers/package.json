@@ -11,6 +11,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@autopilot/ats-core": "workspace:*"
+    "@autopilot/ats-core": "workspace:*",
+    "@autopilot/contracts": "workspace:*",
+    "@autopilot/core": "workspace:*",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/observability": "workspace:*",
+    "@dbos-inc/dbos-sdk": "5.9.0",
+    "zod": "^4.6.7"
   }
 }

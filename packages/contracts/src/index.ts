@@ -13,3 +13,4 @@ export const routeTable = Object.values(routes);
 export { default as openApiDocument } from './openapi.json';
 export { createClient, type Client } from './client/index';
 export * from './audit';
+export * from './applications';
