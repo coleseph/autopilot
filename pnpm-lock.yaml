@@ -112,6 +112,9 @@ importers:
       '@autopilot/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@autopilot/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db

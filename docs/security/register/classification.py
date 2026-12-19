@@ -308,7 +308,7 @@ table("export_jobs", "Platform", "user", "T-210", "archive 7 days, row 1 year", 
     ("expires_at", "S1")))
 table("deletion_requests", "Platform", "system", "T-210", "3 years (proof of deletion)", G(
     ("user_id", "S1", "", "dangling after deletion; no other PII kept"), ("requested_at", "S0"),
-    ("scheduled_for", "S0"), ("completed_at", "S0"), ("status", "S0")))
+    ("scheduled_for", "S0"), ("completed_at", "S0"), ("status", "S0"), ("proof", "S1")))
 table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows deleted with the user except deletion proof", U(
     ("actor", "S1"), ("action", "S1"), ("target_type", "S1"), ("target_id", "S1"), ("reason", "S1", "F"),
     ("trace_id", "S1"), ("ip_hash", "S2", "H")),

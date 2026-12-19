@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e7651e8c28bc708ec371d56be5fb42c09fba536642d7efba216e5a03b0b0c4a9';
+export const REGISTER_HASH = 'ea5978a7502e53953eaf4756501ac60c507a7369a3cb97d9ddb9537b675aa8db';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -170,6 +170,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'deletion_requests.completed_at': { cls: 'S0', flags: '' },
   'deletion_requests.created_at': { cls: 'S0', flags: '' },
   'deletion_requests.id': { cls: 'S0', flags: '' },
+  'deletion_requests.proof': { cls: 'S1', flags: '' },
   'deletion_requests.requested_at': { cls: 'S0', flags: '' },
   'deletion_requests.scheduled_for': { cls: 'S0', flags: '' },
   'deletion_requests.status': { cls: 'S0', flags: '' },
