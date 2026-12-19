@@ -20,6 +20,7 @@ import {
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
 import { AutoRunner } from '../constructs/auto-runner.js';
+import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
@@ -116,6 +117,13 @@ export class PlatformStack extends Stack {
 
     // The Auto lane runner (T-409 part 3a). Deployed only once its private attempt API URL is set.
     if (config.autoRunnerApiUrl !== undefined) {
+      // 3b-2a: the isolated runner VPC. The runner task moves into it with the PrivateLink
+      // attempt API in 3b-2b; until then `egressIsolated` stays unset and prod refuses the runner.
+      new RunnerNetwork(this, 'RunnerNetwork', {
+        config,
+        logKey: this.keys.telemetry,
+        cidr: config.name === 'prod' ? '10.31.0.0/23' : '10.30.0.0/23',
+      });
       const runner = new AutoRunner(this, 'AutoRunner', {
         config,
         vpc,
