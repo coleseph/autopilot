@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '70226ff2d603f24554444c791d4685e5c39bc230b4ffa4cd5f70bdd6e96ca522';
+export const REGISTER_HASH = 'bc84f747c9e03eb78ac018dbc55afe2b86099d095af68f7a18a42ccd6db63f41';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -43,6 +43,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'answers.updated_at': { cls: 'S1', flags: '' },
   'answers.user_id': { cls: 'S1', flags: '' },
   'answers.value': { cls: 'S2', flags: '' },
+  'application_answers.answer_ref': { cls: 'S1', flags: '' },
+  'application_answers.application_id': { cls: 'S1', flags: '' },
+  'application_answers.created_at': { cls: 'S1', flags: '' },
+  'application_answers.decision': { cls: 'S1', flags: '' },
+  'application_answers.fact_ids': { cls: 'S1', flags: '' },
+  'application_answers.field_signature': { cls: 'S0', flags: '' },
+  'application_answers.id': { cls: 'S1', flags: '' },
+  'application_answers.intent_key': { cls: 'S0', flags: '' },
+  'application_answers.prompt_version': { cls: 'S1', flags: '' },
+  'application_answers.status': { cls: 'S1', flags: '' },
+  'application_answers.updated_at': { cls: 'S1', flags: '' },
+  'application_answers.user_id': { cls: 'S1', flags: '' },
+  'application_answers.validator_report': { cls: 'S1', flags: 'F' },
+  'application_answers.value': { cls: 'S2', flags: 'F' },
   'application_events.actor': { cls: 'S1', flags: '' },
   'application_events.application_id': { cls: 'S1', flags: '' },
   'application_events.created_at': { cls: 'S1', flags: '' },
@@ -321,8 +335,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'gmail_connections.enc_access_token': { cls: 'S2', flags: 'KN' },
   'gmail_connections.enc_refresh_token': { cls: 'S2', flags: 'KN' },
   'gmail_connections.google_sub': { cls: 'S2', flags: 'N' },
+  'gmail_connections.history_cursor': { cls: 'S1', flags: '' },
   'gmail_connections.history_id': { cls: 'S1', flags: '' },
   'gmail_connections.id': { cls: 'S1', flags: '' },
+  'gmail_connections.last_push_at': { cls: 'S1', flags: '' },
+  'gmail_connections.last_sync_at': { cls: 'S1', flags: '' },
   'gmail_connections.mode': { cls: 'S1', flags: '' },
   'gmail_connections.revoked_at': { cls: 'S1', flags: '' },
   'gmail_connections.scopes': { cls: 'S1', flags: '' },

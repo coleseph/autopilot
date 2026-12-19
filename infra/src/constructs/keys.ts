@@ -22,6 +22,12 @@ export class Keys extends Construct {
   public readonly secrets: kms.Key;
   /** CloudWatch Logs, SNS alarm topics. */
   public readonly telemetry: kms.Key;
+  /**
+   * Third-party OAuth credentials (Gmail refresh tokens, T-504), used directly by KMS with a
+   * per-row encryption context. Separate from the data key so a grant on user DEKs never opens
+   * mailbox access (TM-INB-01): the API may only encrypt, the workers may decrypt.
+   */
+  public readonly credentials: kms.Key;
 
   constructor(scope: Construct, id: string, props: KeysProps) {
     super(scope, id);
@@ -39,6 +45,7 @@ export class Keys extends Construct {
     this.objects = make('Objects', 'S3 object encryption');
     this.secrets = make('Secrets', 'Secrets Manager values');
     this.telemetry = make('Telemetry', 'CloudWatch Logs and alarm topics');
+    this.credentials = make('Credentials', 'third-party OAuth tokens (Gmail)');
 
     const { region, account } = Stack.of(this);
     this.telemetry.addToResourcePolicy(

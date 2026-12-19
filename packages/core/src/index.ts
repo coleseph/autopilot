@@ -9,3 +9,4 @@ export * from './answers/index.js';
 export * from './experience/index.js';
 export * from './provenance/index.js';
 export * from './onboarding/index.js';
+export * from './scoring/index.js';

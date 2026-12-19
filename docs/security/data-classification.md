@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-77 tables, 826 columns: 5 S3, 54 S2, 507 S1, 260 S0.
+78 tables, 843 columns: 5 S3, 55 S2, 521 S1, 262 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -40,6 +40,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
 | [`answers`](#answers) | Answers | user | yes | S3 | T-206 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_answers`](#application_answers) | Answers | user | yes | S2 | T-404 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_observations`](#question_observations) | Answers | user | yes | S1 | T-205 | 18 months, then aggregated |
 | [`title_catalog`](#title_catalog) | Catalog | global | no | S0 | T-201 | versioned |
 | [`title_families`](#title_families) | Catalog | global | no | S0 | T-201 | versioned |
@@ -465,6 +466,29 @@ Viewing or changing an S3 answer writes an audit event (T-206).
 | `source` | S1 |  | user \| pack \| composed; risky intents must be user |
 | `fact_ids` | S1 |  |  |
 | `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_answers
+
+Owner **user** · RLS **yes** · item T-404 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+S3 values are never stored here; at submit time T-411 copies the resolved values into the encrypted snapshot.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `field_signature` | S0 |  | hash of the form field; unique per application |
+| `intent_key` | S0 |  | null for unknown questions |
+| `decision` | S1 |  | stored \| derive \| compose_text \| skip_optional \| needs_you |
+| `status` | S1 |  | pending \| ready \| needs_you \| superseded |
+| `answer_ref` | S1 |  | reference for stored answers (answers:<id>, override:<id>, account:<field>, pack:<id>); never an S3 value |
+| `value` | S2 | F | derived or composed text only |
+| `fact_ids` | S1 |  | facts a composed or derived answer came from; required when a composed answer is ready |
+| `validator_report` | S1 | F | provenance report: issue codes and paths only, never text |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -978,7 +1002,10 @@ Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
 | `enc_refresh_token` | S2 | KN | dedicated KMS key; only the gmail worker role can decrypt |
 | `enc_access_token` | S2 | KN |  |
 | `scopes` | S1 |  |  |
-| `history_id` | S1 |  |  |
+| `history_id` | S1 |  | unused; superseded by history_cursor |
+| `history_cursor` | S1 |  | Gmail history id (decimal string) of the last synced change |
+| `last_sync_at` | S1 |  |  |
+| `last_push_at` | S1 |  |  |
 | `watch_expires_at` | S1 |  |  |
 | `mode` | S1 |  | dry_run \| active |
 | `status` | S1 |  |  |

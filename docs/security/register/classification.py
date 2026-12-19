@@ -154,6 +154,17 @@ table("answers", "Answers", "user", "T-206", KEEP, U(
     ("source", "S1", "", "user | pack | composed; risky intents must be user"),
     ("fact_ids", "S1"), ("confirmed_at", "S1")),
     note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("application_answers", "Answers", "user", "T-404", KEEP, U(
+    ("application_id", "S1"), ("field_signature", "S0", "", "hash of the form field; unique per application"),
+    ("intent_key", "S0", "", "null for unknown questions"),
+    ("decision", "S1", "", "stored | derive | compose_text | skip_optional | needs_you"),
+    ("status", "S1", "", "pending | ready | needs_you | superseded"),
+    ("answer_ref", "S1", "", "reference for stored answers (answers:<id>, override:<id>, account:<field>, pack:<id>); never an S3 value"),
+    ("value", "S2", "F", "derived or composed text only"),
+    ("fact_ids", "S1", "", "facts a composed or derived answer came from; required when a composed answer is ready"),
+    ("validator_report", "S1", "F", "provenance report: issue codes and paths only, never text"),
+    ("prompt_version", "S1")),
+    note="S3 values are never stored here; at submit time T-411 copies the resolved values into the encrypted snapshot.")
 table("question_observations", "Answers", "user", "T-205", "18 months, then aggregated", U(
     ("application_id", "S1"), ("ats", "S0"), ("raw_text", "S1", "UF", "employer-authored label, linked to the user"),
     ("normalized_text", "S1", "UF"), ("intent_id", "S0"), ("confidence", "S1"),
@@ -271,7 +282,9 @@ table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecyc
 table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(
     ("google_sub", "S2", "N"), ("email", "S2", "N"),
     ("enc_refresh_token", "S2", "KN", "dedicated KMS key; only the gmail worker role can decrypt"),
-    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1"), ("watch_expires_at", "S1"),
+    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1", "", "unused; superseded by history_cursor"),
+    ("history_cursor", "S1", "", "Gmail history id (decimal string) of the last synced change"),
+    ("last_sync_at", "S1"), ("last_push_at", "S1"), ("watch_expires_at", "S1"),
     ("mode", "S1", "", "dry_run | active"), ("status", "S1"), ("revoked_at", "S1")))
 table("email_rules", "Inbox", "user", "T-501", KEEP, U(
     ("kind", "S1"), ("query", "S2", "", "contains the user's plus address"), ("label", "S1"),

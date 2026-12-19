@@ -8,6 +8,7 @@ import { registerProfileRoutes } from '../profiles/routes';
 import { registerSupportRoutes } from '../support/routes';
 import { registerPreferenceRoutes } from '../preferences/routes';
 import { registerVoiceRoutes } from '../voice/routes';
+import { registerInboxRoutes } from '../inbox/routes';
 import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
 import { registerExperienceRoutes } from '../experience/routes';
@@ -24,6 +25,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerPrivacyRoutes(app);
   registerOnboardingRoutes(app);
   registerPreferenceRoutes(app);
+  registerInboxRoutes(app);
   registerAnswerRoutes(app);
   registerExperienceRoutes(app);
 }

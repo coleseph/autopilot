@@ -1,7 +1,7 @@
 /** T-107 S1 (TM-DB-06): outbox payloads are ids and enums only, by construction. */
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { OUTBOX_PAYLOADS, TraceCarrierPayloadSchema } from './applications';
+import { DecimalIdSchema, OUTBOX_PAYLOADS, TraceCarrierPayloadSchema } from './applications';
 
 function kind(schema: z.ZodType): string {
   const def = (
@@ -9,6 +9,7 @@ function kind(schema: z.ZodType): string {
   ).def;
   if (def.type === 'optional' && def.innerType) return kind(def.innerType);
   if (schema === TraceCarrierPayloadSchema) return 'trace';
+  if (schema === DecimalIdSchema) return 'number';
   if (def.type === 'string') return def.format === 'uuid' ? 'uuid' : 'free-string';
   return def.type; // enum, number, ...
 }

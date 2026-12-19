@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '56e372f6856bdb344ed454f0e370309a3ed394cbd735093f8bca419467101872';
+export const REGISTER_HASH = '8db6b9d9fdd04fbe4c6fc96d5317b761a2f4159abc298e6479a3346f20b25ef0';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1220,6 +1220,83 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'application_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'field_signature',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'decision',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'validator_report',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'prompt_version',
         cls: 'S1',
         flags: '',
       },
@@ -2934,6 +3011,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'history_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'history_cursor',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_sync_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_push_at',
         cls: 'S1',
         flags: '',
       },

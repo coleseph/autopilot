@@ -24,6 +24,7 @@ import {
   fakeAnswers,
   fakeExperience,
   fakeOnboarding,
+  fakeGmail,
   fakePrivacy,
   testConfig,
 } from '../../test/helpers';
@@ -129,6 +130,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         }),
         voice: createVoiceService(),
         preferences: createPreferencesService(),
+        gmail: fakeGmail,
         answers: fakeAnswers,
         experience: fakeExperience,
         logger: { error: () => undefined, info: () => undefined },

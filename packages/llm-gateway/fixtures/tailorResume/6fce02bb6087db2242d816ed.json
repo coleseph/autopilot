@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "6fce02bb6087db2242d816ed",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@6e88eed228d3",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Built Looker dashboards used weekly by the merchandising team\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e85\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000004e20\",\"bullets\":[{\"text\":\"Built dbt models for 9 finance reports that replaced manual spreadsheets\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e21\"]},{\"text\":\"Scheduled 60 Airflow DAGs with SLA alerts to the data channel\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e22\"]},{\"text\":\"Cut Snowflake spend 25% by clustering the two largest tables\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e23\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-000000004e84\",\"bullets\":[{\"text\":\"Built Looker dashboards used weekly by the merchandising team\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e85\"]},{\"text\":\"Wrote SQL checks that caught duplicate orders before month-end close\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e86\"]},{\"text\":\"Ran 12 pricing experiments and reported results to leadership\",\"factIds\":[\"0190f000-0000-7000-8000-000000004e87\"]}]}],\"skills\":[\"SQL\",\"Looker\",\"Python\",\"dbt\",\"Airflow\",\"Snowflake\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1111,
+      "outputTokens": 1774,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

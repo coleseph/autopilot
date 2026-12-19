@@ -343,6 +343,25 @@ describe('checkClaim (adversarial)', () => {
     expect(codes(text, ['f3'])).toContain('block:unsupported_claim:entity');
   });
 
+  it.each([
+    ['a name as the first word', 'Google partnered on a TypeScript ETL pipeline into Postgres'],
+    ['a link', 'Built a TypeScript ETL pipeline into Postgres, see https://x.example'],
+    ['an email address', 'Built a TypeScript ETL pipeline into Postgres; contact me at a@b'],
+  ])('rejects %s', (_label, text) => {
+    expect(codes(text, ['f3'])).toContain('block:unsupported_claim:entity');
+  });
+
+  it('rejects a currency claim the fact does not make', () => {
+    expect(codes('Built a $2M TypeScript ETL pipeline', ['f3'])).toContain(
+      'block:unsupported_claim:currency',
+    );
+  });
+
+  it('allows ordinary first words: common verbs, -ed/-ing/-ly forms and role nouns', () => {
+    expect(codes('Shipped a TypeScript ETL pipeline into Postgres', ['f3'])).toEqual([]);
+    expect(codes('Backend engineer who built a TypeScript ETL pipeline', ['f3'])).toEqual([]);
+  });
+
   it('allows names the fact contains, sentence-initial capitals, months and common acronyms', () => {
     expect(
       codes('Loading 2M rows nightly, built a typescript ETL pipeline into postgres', ['f3']),

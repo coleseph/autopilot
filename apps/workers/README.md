@@ -31,3 +31,14 @@ redelivery never send twice. `flushDeferred` releases messages held by quiet hou
 injected; the SES and web-push adapters, the push-target loader (decrypts the auth secret with the
 user's key) and the cross-user scheduler that calls `flushDeferred` and `sendDigest` are wired at
 deploy time.
+
+## Resume tailoring (T-401)
+
+`src/tailor` exports `tailorResumeForJob({ data, gateway }, { userId, jobId })`, the step the application workflow calls before T-402 renders the resume:
+
+1. It loads inputs in the user's transaction (`loadTailoringInputs`): citable facts only (verified and not never-use), roles, skills, voice, and the posting with its latest enrichment.
+2. Outside any transaction, it derives posting terms, selects facts and calls `tailorResume` once.
+3. `assembleTailoredResume` copies headers from stored roles and keeps only what the provenance validator accepts. A role whose bullets all fail falls back to its facts' own words.
+4. A missing job, no citable facts, a refusal, the budget or a gateway error returns `needs_you` with a reason. The step never returns an unvalidated document.
+
+Spans carry ids, counts and the prompt version, never text. The test is `tailor.int.test.ts`.

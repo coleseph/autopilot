@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { EXTERNAL_BEARER_PATHS } from '@autopilot/contracts';
 import { serializeCookie, type SetCookie } from './auth/cookies';
 import type { AppDeps } from './deps';
 import { registerErrorHandling } from './plugins/error-handler';
@@ -74,6 +75,11 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
   // Principal first so the rate limiter can key by user (T-103 supplies the real resolver).
   app.addHook('onRequest', async (req) => {
     req.pendingCookies = [];
+    // Webhooks carry a third party's bearer token, verified by their handler, not a session.
+    if ((EXTERNAL_BEARER_PATHS as readonly string[]).includes(req.routeOptions.url ?? '')) {
+      req.principal = null;
+      return;
+    }
     req.principal = await app.autopilot.principals.resolve(req.headers, req.pendingCookies);
   });
   app.addHook('onSend', (req, reply, payload, done) => {
