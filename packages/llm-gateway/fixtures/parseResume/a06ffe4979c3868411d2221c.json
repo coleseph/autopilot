@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "a06ffe4979c3868411d2221c",
+  "route": "parseResume",
+  "promptVersion": "parse-resume@6883bf5507eb",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"roles\":[{\"kind\":\"role\",\"employer\":\"Contoso Robotics\",\"title\":\"Data Analyst\",\"location\":\"Chicago, IL\",\"employmentType\":null,\"start\":{\"year\":2023,\"month\":9},\"end\":\"present\",\"headerQuote\":\"Data Analyst, Contoso Robotics | Chicago, IL | 09/2023 - Present\",\"facts\":[{\"text\":\"Documented metric definitions for finance and product.\",\"quote\":\"Documented metric definitions for finance and product\",\"metric\":null,\"tools\":[]},{\"text\":\"Ran 12 pricing experiments and reported results to leadership.\",\"quote\":\"Ran 12 pricing experiments and reported results to leadership\",\"metric\":{\"value\":12,\"unit\":\"experiments\"},\"tools\":[]},{\"text\":\"Wrote SQL models that replaced 40 manual spreadsheet reports.\",\"quote\":\"Wrote SQL models that replaced 40 manual spreadsheet reports\",\"metric\":{\"value\":40,\"unit\":\"reports\"},\"tools\":[\"SQL\"]}]},{\"kind\":\"role\",\"employer\":\"Tailspin Logistics\",\"title\":\"Data Analyst\",\"location\":\"Raleigh, NC\",\"employmentType\":null,\"start\":{\"year\":2022,\"month\":4},\"end\":{\"year\":2023,\"month\":8},\"headerQuote\":\"Data Analyst, Tailspin Logistics | Raleigh, NC | 04/2022 - 08/2023\",\"facts\":[{\"text\":\"Documented metric definitions for finance and product.\",\"quote\":\"Documented metric definitions for finance and product\",\"metric\":null,\"tools\":[]},{\"text\":\"Ran 12 pricing experiments and reported results to leadership.\",\"quote\":\"Ran 12 pricing experiments and reported results to leadership\",\"metric\":{\"value\":12,\"unit\":\"experiments\"},\"tools\":[]},{\"text\":\"Wrote SQL models that replaced 40 manual spreadsheet reports.\",\"quote\":\"Wrote SQL models that replaced 40 manual spreadsheet reports\",\"metric\":{\"value\":40,\"unit\":\"reports\"},\"tools\":[\"SQL\"]}]},{\"kind\":\"volunteer\",\"employer\":\"Example Literacy Project\",\"title\":\"Volunteer Tutor\",\"location\":null,\"employmentType\":null,\"start\":{\"year\":2021,\"month\":2},\"end\":\"present\",\"headerQuote\":\"Volunteer Tutor, Example Literacy Project | 02/2021 - Present\",\"facts\":[{\"text\":\"Tutored 6 adult learners in reading each week.\",\"quote\":\"Tutored 6 adult learners in reading each week\",\"metric\":{\"value\":6,\"unit\":\"learners\"},\"tools\":[]}]},{\"kind\":\"education\",\"employer\":\"Lakeside Example College\",\"title\":\"B.S. Information Systems\",\"location\":null,\"employmentType\":null,\"start\":{\"year\":2017,\"month\":9},\"end\":{\"year\":2021,\"month\":5},\"headerQuote\":\"B.S. Information Systems, Lakeside Example College | 09/2017 - 05/2021\",\"facts\":[]}],\"projects\":[],\"skills\":[{\"name\":\"SQL\",\"quote\":\"SQL, Python, Looker, dbt, Excel\"},{\"name\":\"Python\",\"quote\":\"SQL, Python, Looker, dbt, Excel\"},{\"name\":\"Looker\",\"quote\":\"SQL, Python, Looker, dbt, Excel\"},{\"name\":\"dbt\",\"quote\":\"SQL, Python, Looker, dbt, Excel\"},{\"name\":\"Excel\",\"quote\":\"SQL, Python, Looker, dbt, Excel\"}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1417,
+      "outputTokens": 670,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

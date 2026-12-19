@@ -1,0 +1,113 @@
+family: qa
+title: 'Quality and Test Engineering'
+research_notes: >-
+  Screeners ask for years per automation framework and whether the candidate has built a framework from scratch.
+questions:
+  - id: qa-01
+    text: 'How many years of experience do you have with test automation?'
+    intent: years_experience_skill
+    topic: 'test automation'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with test automation'
+  - id: qa-02
+    text: 'How many years of experience do you have with Selenium?'
+    intent: years_experience_skill
+    topic: 'Selenium'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Selenium'
+  - id: qa-03
+    text: 'How many years of experience do you have with Cypress?'
+    intent: years_experience_skill
+    topic: 'Cypress'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Cypress'
+  - id: qa-04
+    text: 'How many years of experience do you have with Playwright?'
+    intent: years_experience_skill
+    topic: 'Playwright'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Playwright'
+  - id: qa-05
+    text: 'How many years of experience do you have with Python?'
+    intent: years_experience_skill
+    topic: 'Python'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Python'
+  - id: qa-06
+    text: 'How many years of experience do you have with Java?'
+    intent: years_experience_skill
+    topic: 'Java'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Java'
+  - id: qa-07
+    text: 'Do you have experience with API testing?'
+    intent: has_skill_experience
+    topic: 'API testing'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with API testing?'
+  - id: qa-08
+    text: 'Do you have experience with performance testing?'
+    intent: has_skill_experience
+    topic: 'performance testing'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with performance testing?'
+  - id: qa-09
+    text: 'Do you have experience with CI/CD?'
+    intent: has_skill_experience
+    topic: 'CI/CD'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with CI/CD?'
+  - id: qa-10
+    text: 'Do you have experience with SQL?'
+    intent: has_skill_experience
+    topic: 'SQL'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with SQL?'
+  - id: qa-11
+    text: 'Have you worked with test automation in a production environment?'
+    intent: has_skill_experience
+    topic: 'test automation'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: qa-12
+    text: 'Describe a project where you used Selenium'
+    intent: describe_project
+    topic: 'Selenium'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving Selenium'
+  - id: qa-13
+    text: 'Do you hold any certifications, for example a testing certification such as ISTQB?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: qa-14
+    text: 'Link to your GitHub profile'
+    intent: github_url
+    answer_type: url
+    help: 'Your public code profile link, if you have one.'
+    variants:
+      - 'GitHub URL'

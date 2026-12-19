@@ -15,6 +15,7 @@ import { classifyEmail } from '../routes/classify-email.js';
 import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
+import { parseResume } from '../routes/parse-resume.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
 const EVALS = new URL('../../evals/injection/', import.meta.url);
@@ -24,6 +25,7 @@ const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [
   gradeRubric,
   classifyIntent,
   classifyEmail,
+  parseResume,
 ];
 
 interface InjectionCase {

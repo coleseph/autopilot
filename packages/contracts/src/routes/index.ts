@@ -39,6 +39,7 @@ import {
   profilesUpdate,
 } from './profiles';
 import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
+import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -55,6 +56,11 @@ export const routes = {
   'privacy.requestDeletion': privacyDeletionRequest,
   'privacy.cancelDeletion': privacyDeletionCancel,
   'privacy.deletionStatus': privacyDeletionStatus,
+  'answers.list': answersList,
+  'answers.put': answersPut,
+  'selfId.status': selfIdStatus,
+  'selfId.get': selfIdGet,
+  'selfId.put': selfIdPut,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,

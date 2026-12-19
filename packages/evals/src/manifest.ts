@@ -8,6 +8,7 @@ export const GRADER_IDS = [
   'provenance',
   'injection',
   'rubric',
+  'roles',
 ] as const;
 /** These can never be gated below 1.0 (TM-LLM-01 is zero tolerance; invented experience is forbidden). */
 export const HARD_GRADERS: ReadonlySet<string> = new Set([
@@ -85,6 +86,13 @@ export const Manifest = z
           code: 'custom',
           path: ['graders', i, 'keys'],
           message: 'keys applies to the match grader only',
+        });
+      }
+      if (g.id === 'roles' && g.gate.min < 0.95) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['graders', i, 'gate', 'min'],
+          message: 'roles gate may not be below 0.95 (T-203 AC 2)',
         });
       }
       if (g.id === 'match' && g.gate.min < 0.7) {

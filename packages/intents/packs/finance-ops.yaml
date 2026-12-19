@@ -1,0 +1,113 @@
+family: finance-ops
+title: 'Finance and Business Operations'
+research_notes: >-
+  Screeners ask for years of financial modeling, ERP tools and CPA or CFA status.
+questions:
+  - id: finance-ops-01
+    text: 'How many years of experience do you have with financial modeling?'
+    intent: years_experience_skill
+    topic: 'financial modeling'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with financial modeling'
+  - id: finance-ops-02
+    text: 'How many years of experience do you have with FP&A?'
+    intent: years_experience_skill
+    topic: 'FP&A'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with FP&A'
+  - id: finance-ops-03
+    text: 'How many years of experience do you have with Excel?'
+    intent: years_experience_skill
+    topic: 'Excel'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Excel'
+  - id: finance-ops-04
+    text: 'How many years of experience do you have with NetSuite?'
+    intent: years_experience_skill
+    topic: 'NetSuite'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with NetSuite'
+  - id: finance-ops-05
+    text: 'How many years of experience do you have with SQL?'
+    intent: years_experience_skill
+    topic: 'SQL'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with SQL'
+  - id: finance-ops-06
+    text: 'How many years of experience do you have with budgeting?'
+    intent: years_experience_skill
+    topic: 'budgeting'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with budgeting'
+  - id: finance-ops-07
+    text: 'Do you have experience with forecasting?'
+    intent: has_skill_experience
+    topic: 'forecasting'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with forecasting?'
+  - id: finance-ops-08
+    text: 'Do you have experience with accounting?'
+    intent: has_skill_experience
+    topic: 'accounting'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with accounting?'
+  - id: finance-ops-09
+    text: 'Do you have experience with Tableau?'
+    intent: has_skill_experience
+    topic: 'Tableau'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Tableau?'
+  - id: finance-ops-10
+    text: 'Do you have experience with business operations?'
+    intent: has_skill_experience
+    topic: 'business operations'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with business operations?'
+  - id: finance-ops-11
+    text: 'Have you worked with financial modeling in a production environment?'
+    intent: has_skill_experience
+    topic: 'financial modeling'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: finance-ops-12
+    text: 'Describe a project where you used FP&A'
+    intent: describe_project
+    topic: 'FP&A'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving FP&A'
+  - id: finance-ops-13
+    text: 'Do you hold any certifications, for example a finance certification such as CPA or CFA?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: finance-ops-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'
