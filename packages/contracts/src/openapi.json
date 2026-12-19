@@ -156,6 +156,392 @@
         }
       }
     },
+    "/v1/applications": {
+      "get": {
+        "operationId": "applications.list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "discovered",
+                "matched",
+                "skipped",
+                "queued",
+                "drafting",
+                "drafted",
+                "awaiting_review",
+                "auto_ready",
+                "manual_prep",
+                "needs_you",
+                "submitting",
+                "submitted",
+                "failed_retryable",
+                "failed_final",
+                "acknowledged",
+                "assessment",
+                "interview_requested",
+                "interviewing",
+                "rejected",
+                "offer",
+                "ghosted",
+                "withdrawn"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "company": { "type": "string" },
+                          "profile": { "type": "string" },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "discovered",
+                              "matched",
+                              "skipped",
+                              "queued",
+                              "drafting",
+                              "drafted",
+                              "awaiting_review",
+                              "auto_ready",
+                              "manual_prep",
+                              "needs_you",
+                              "submitting",
+                              "submitted",
+                              "failed_retryable",
+                              "failed_final",
+                              "acknowledged",
+                              "assessment",
+                              "interview_requested",
+                              "interviewing",
+                              "rejected",
+                              "offer",
+                              "ghosted",
+                              "withdrawn"
+                            ]
+                          },
+                          "lane": {
+                            "anyOf": [
+                              { "type": "string", "enum": ["auto", "one_tap", "manual"] },
+                              { "type": "null" }
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "strength": {
+                            "anyOf": [
+                              { "type": "integer", "minimum": 0, "maximum": 100 },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "company",
+                          "profile",
+                          "state",
+                          "lane",
+                          "updatedAt",
+                          "strength"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": { "type": ["string", "null"] },
+                    "total": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["items", "nextCursor", "total"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/applications/{applicationId}": {
+      "get": {
+        "operationId": "applications.detail",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": { "type": "string" },
+                    "company": { "type": "string" },
+                    "profile": { "type": "string" },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "discovered",
+                        "matched",
+                        "skipped",
+                        "queued",
+                        "drafting",
+                        "drafted",
+                        "awaiting_review",
+                        "auto_ready",
+                        "manual_prep",
+                        "needs_you",
+                        "submitting",
+                        "submitted",
+                        "failed_retryable",
+                        "failed_final",
+                        "acknowledged",
+                        "assessment",
+                        "interview_requested",
+                        "interviewing",
+                        "rejected",
+                        "offer",
+                        "ghosted",
+                        "withdrawn"
+                      ]
+                    },
+                    "lane": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["auto", "one_tap", "manual"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "strength": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 100 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "strengthParts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "requirementCoverage",
+                              "seniorityFit",
+                              "compFit",
+                              "locationFit",
+                              "recency",
+                              "rerank"
+                            ]
+                          },
+                          "score": { "type": "integer", "minimum": 0, "maximum": 100 }
+                        },
+                        "required": ["key", "score"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "timeline": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "fromState": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "discovered",
+                                  "matched",
+                                  "skipped",
+                                  "queued",
+                                  "drafting",
+                                  "drafted",
+                                  "awaiting_review",
+                                  "auto_ready",
+                                  "manual_prep",
+                                  "needs_you",
+                                  "submitting",
+                                  "submitted",
+                                  "failed_retryable",
+                                  "failed_final",
+                                  "acknowledged",
+                                  "assessment",
+                                  "interview_requested",
+                                  "interviewing",
+                                  "rejected",
+                                  "offer",
+                                  "ghosted",
+                                  "withdrawn"
+                                ]
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "toState": {
+                            "type": "string",
+                            "enum": [
+                              "discovered",
+                              "matched",
+                              "skipped",
+                              "queued",
+                              "drafting",
+                              "drafted",
+                              "awaiting_review",
+                              "auto_ready",
+                              "manual_prep",
+                              "needs_you",
+                              "submitting",
+                              "submitted",
+                              "failed_retryable",
+                              "failed_final",
+                              "acknowledged",
+                              "assessment",
+                              "interview_requested",
+                              "interviewing",
+                              "rejected",
+                              "offer",
+                              "ghosted",
+                              "withdrawn"
+                            ]
+                          },
+                          "actor": { "type": "string", "enum": ["user", "agent", "system"] }
+                        },
+                        "required": ["at", "fromState", "toState", "actor"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "emails": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "category": { "type": ["string", "null"] },
+                          "receivedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": ["id", "category", "receivedAt"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "company",
+                    "profile",
+                    "state",
+                    "lane",
+                    "updatedAt",
+                    "strength",
+                    "strengthParts",
+                    "timeline",
+                    "emails"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "application",
+          "idParam": "applicationId"
+        }
+      }
+    },
     "/v1/applications/{applicationId}/answers/prepare": {
       "post": {
         "operationId": "applications.prepare_answers",

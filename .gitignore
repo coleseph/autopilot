@@ -13,3 +13,4 @@ next-env.d.ts
 .next
 .next-*
 .pytest_cache
+.drizzle-probe-*

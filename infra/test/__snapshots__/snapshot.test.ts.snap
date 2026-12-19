@@ -4470,6 +4470,45 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::ElasticLoadBalancingV2::Listener",
     },
+    "EdgeBlockInternalRoutes235CE5FE": {
+      "Properties": {
+        "Actions": [
+          {
+            "FixedResponseConfig": {
+              "ContentType": "text/plain",
+              "MessageBody": "Not found",
+              "StatusCode": "404",
+            },
+            "Type": "fixed-response",
+          },
+        ],
+        "Conditions": [
+          {
+            "Field": "path-pattern",
+            "PathPatternConfig": {
+              "Values": [
+                "/v1/internal/*",
+              ],
+            },
+          },
+        ],
+        "ListenerArn": {
+          "Ref": "EdgeAlbHttps549ABF6F",
+        },
+        "Priority": 1,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+    },
     "EdgeSg021F5283": {
       "Properties": {
         "GroupDescription": "Public load balancer: HTTPS 443 from the internet",

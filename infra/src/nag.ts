@@ -14,6 +14,7 @@ interface Ack {
 interface Ctx {
   readonly account: string;
   readonly region: string;
+  readonly envName: string;
   /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
   readonly arnOf: (path: string) => string;
 }
@@ -90,6 +91,42 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
     ],
     reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Compute/WorkersTaskRole',
+    ids: (c) => {
+      // The Auto runner launcher grants exist only where the runner is deployed (T-409 part 3a).
+      try {
+        return [
+          res(
+            `arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-auto-runner:*`,
+          ),
+          res(`arn:aws:ecs:${c.region}:${c.account}:task/<ComputeCluster4F8E5F81>/*`),
+          res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+        ];
+      } catch {
+        return [];
+      }
+    },
+    reason:
+      'The launcher may start only the runner task definition family, stop and describe tasks of this ' +
+      'cluster, and write or delete per-attempt env files under attempts/ in the hand-off bucket (never read them).',
+  },
+  {
+    path: 'AutoRunner/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('AutoRunner/Logs')}:*`),
+      res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'AutoRunner/Task',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'Only ENV and the private attempt API URL are set, neither a secret. The per-attempt token is never ' +
+      'in the task definition or in RunTask overrides: it arrives as an env file the execution role reads.',
   },
   {
     path: 'Compute/PrivacyWorkersTaskRole',
@@ -210,6 +247,7 @@ export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,
     region: Token.isUnresolved(stack.region) ? '<AWS::Region>' : stack.region,
+    envName,
     arnOf: (path) => {
       const node = stack.node.findChild(path.split('/')[0] ?? '');
       const target = path
