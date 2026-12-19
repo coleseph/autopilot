@@ -20,6 +20,7 @@
 | [08](./08_IMPLEMENTATION_ROADMAP.md) | Roadmap | waves W0–W6, item blocks with model/size/depends/acceptance/tests/files |
 | [09](./09_MODEL_EXECUTION_PLAN.md) | Model execution plan | Opus 5.5 vs Sonnet 5.5 per item, review checkpoints, token budget rules |
 | [10](./10_SESSION_DISPATCH.md) | Session dispatch | parallel rounds, collision groups, per-item protocol, paste-ready session prompt |
+| [11](./11_RUNNER_HIT_LISTS.md) | Runner hit lists | nine-runner parallel execution: per-runner ordered task lists, runner protocol, merge rule, watchdog routine, start prompts |
 | items.json, tools/ | Machine-readable items | `tools/items.py` is the source of truth for docs 08–10; edit it and run `python3 tools/gen.py` to regenerate |
 
 ## ID conventions

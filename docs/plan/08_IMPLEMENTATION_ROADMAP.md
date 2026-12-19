@@ -164,11 +164,12 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** Drift test | Negative isolation tests for every table
 - **Files likely affected:** `packages/db/src/tx.ts`, `packages/db/test/rls-drift.test.ts`
 - **Why this model:** A missed scope is a silent cross-user leak.
+- **Unblocks:** T-103, T-104, T-202
 
 ### T-103 — Authentication, sessions and step-up MFA
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** S (Security)
-- **Depends on:** T-101, T-108
+- **Depends on:** T-101, T-102, T-108
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/api/auth`
 - **Delivers:** Integration with WorkOS AuthKit (ADR-0006; only apps/api/auth imports its SDK; our users keyed by our own UUID): passkeys, email magic link, Google sign-in, MFA required at environment level, no SMS factor; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).
@@ -181,7 +182,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 ### T-104 — Field-level encryption and key management
 
 - **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
-- **Depends on:** T-101, T-006
+- **Depends on:** T-101, T-102, T-006
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/crypto`
 - **Delivers:** Per-user DEK wrapped by KMS, AES-256-GCM helpers with row-id associated data, typed `Encrypted<T>` column codec, key caching with TTL, rotation procedure, crypto-shred on deletion, S3 object key namespacing and signed-URL service with ownership check.
@@ -327,7 +328,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 ### T-202 — Profiles (personas) with inheritance
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
-- **Depends on:** T-101, T-108
+- **Depends on:** T-101, T-102, T-108
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/api/profiles`
 - **Delivers:** Profiles API and model per D-12: titles, seniority, resume variants, targets, autonomy, caps, answer overrides; a single resolver `resolveForProfile(user, profile, key)` implementing inheritance; duplicate-profile; cross-profile company dedupe rule.

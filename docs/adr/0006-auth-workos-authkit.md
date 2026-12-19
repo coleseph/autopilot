@@ -11,15 +11,15 @@ We need passkeys, email magic link, Google sign-in, MFA, and step-up for sensiti
 
 Checked 2026-12-18/19 against vendor pages:
 
-| | WorkOS AuthKit | Clerk |
-|---|---|---|
-| Price | Free to 1M MAU; then $2,500 per extra 1M | Free plan has no passkeys or MFA; Pro $25/mo ($20 annual), 50k MRU included, then $0.02 down to $0.012 per MRU |
-| Passkeys, MFA, magic auth, social login | Included free | Pro only |
-| Step-up | `auth_time` claim plus `max_age` re-auth (RFC 9470); can't demand a specific factor per request | `reverification` with `strict_mfa` levels; first-class React hooks |
-| Bot protection | Radar: 1,000 checks free, then $100 per 50k | 10k checks free, then $0.002 each; advanced only on Business |
-| Custom auth domain | $99/mo | Included |
-| Hosting / subprocessors | AWS, United States (published list: AWS, Cloudflare, Datadog, Postmark, SendGrid, Twilio for MFA SMS, Sentry and analytics vendors) | List only in their trust portal; not checked in detail |
-| Standards | OIDC, RFC 9470 | Proprietary session model with SDKs |
+|                                         | WorkOS AuthKit                                                                                                                      | Clerk                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Price                                   | Free to 1M MAU; then $2,500 per extra 1M                                                                                            | Free plan has no passkeys or MFA; Pro $25/mo ($20 annual), 50k MRU included, then $0.02 down to $0.012 per MRU |
+| Passkeys, MFA, magic auth, social login | Included free                                                                                                                       | Pro only                                                                                                       |
+| Step-up                                 | `auth_time` claim plus `max_age` re-auth (RFC 9470); can't demand a specific factor per request                                     | `reverification` with `strict_mfa` levels; first-class React hooks                                             |
+| Bot protection                          | Radar: 1,000 checks free, then $100 per 50k                                                                                         | 10k checks free, then $0.002 each; advanced only on Business                                                   |
+| Custom auth domain                      | $99/mo                                                                                                                              | Included                                                                                                       |
+| Hosting / subprocessors                 | AWS, United States (published list: AWS, Cloudflare, Datadog, Postmark, SendGrid, Twilio for MFA SMS, Sentry and analytics vendors) | List only in their trust portal; not checked in detail                                                         |
+| Standards                               | OIDC, RFC 9470                                                                                                                      | Proprietary session model with SDKs                                                                            |
 
 Sources: workos.com/pricing, workos.com/docs/authkit/reauthentication, trust.workos.com/subprocessors, clerk.com/pricing, clerk.com/docs/guides/secure/reverification.
 

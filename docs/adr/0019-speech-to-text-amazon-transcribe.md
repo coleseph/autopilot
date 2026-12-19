@@ -11,14 +11,14 @@ Voice practice (ADR-0017) needs transcription of interview-style answers of one 
 
 Checked 2026-12-18/19:
 
-| | Amazon Transcribe | Deepgram Nova-3 | AssemblyAI |
-|---|---|---|---|
-| Streaming price | $0.01/min (AWS US East example); batch $0.006/min; 60 free min/month for 12 months | $0.0077/min pay-as-you-go (vendor blog) | Async about $0.006/min; streaming is billed per session (not compared here) |
-| Accuracy | No current public WER from AWS; independent reviews rank it behind Deepgram | 5.26% batch WER (vendor-reported) | 10.7% WER (in Deepgram's comparison) |
-| Training on audio | On by default; off for the whole AWS Organization via an AI services opt-out policy | On unless each request sends `mip_opt_out=true` | Certain files may be used after PII redaction; account-level opt-out |
-| Retention when opted out | Streaming audio isn't stored by us; service use governed by the opt-out | Kept only as long as needed to process | Streaming has zero retention of audio and transcripts |
-| New subprocessor | No (AWS already is one) | Yes | Yes |
-| Network path | IAM-authenticated, in our AWS account and region | Public API key over the internet | Public API key over the internet |
+|                          | Amazon Transcribe                                                                   | Deepgram Nova-3                                 | AssemblyAI                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| Streaming price          | $0.01/min (AWS US East example); batch $0.006/min; 60 free min/month for 12 months  | $0.0077/min pay-as-you-go (vendor blog)         | Async about $0.006/min; streaming is billed per session (not compared here) |
+| Accuracy                 | No current public WER from AWS; independent reviews rank it behind Deepgram         | 5.26% batch WER (vendor-reported)               | 10.7% WER (in Deepgram's comparison)                                        |
+| Training on audio        | On by default; off for the whole AWS Organization via an AI services opt-out policy | On unless each request sends `mip_opt_out=true` | Certain files may be used after PII redaction; account-level opt-out        |
+| Retention when opted out | Streaming audio isn't stored by us; service use governed by the opt-out             | Kept only as long as needed to process          | Streaming has zero retention of audio and transcripts                       |
+| New subprocessor         | No (AWS already is one)                                                             | Yes                                             | Yes                                                                         |
+| Network path             | IAM-authenticated, in our AWS account and region                                    | Public API key over the internet                | Public API key over the internet                                            |
 
 Sources: aws.amazon.com/transcribe/pricing, docs.aws.amazon.com/transcribe/latest/dg/opt-out.html, developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program, deepgram.com/blog/best-speech-to-text-apis-2026, assemblyai.com/docs/data-retention-and-model-training.
 
