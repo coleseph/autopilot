@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1797649384710,
-      "tag": "0010_t203_resume_imports",
+      "when": 1797649901707,
+      "tag": "0010_auth_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797650557939,
+      "tag": "0011_t203_resume_imports",
       "breakpoints": true
     }
   ]

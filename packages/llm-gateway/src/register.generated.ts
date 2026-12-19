@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b89624bdaae8a85608aeedefe5b6cc3dee49d74a7649674b47b84073cb73c6af';
+export const REGISTER_HASH = '1e81d97cdb49bf85c0fce13c4daefd264cf5bc7a6129585132cc0c67d430d490';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -252,10 +252,12 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'extension_pairings.device_label': { cls: 'S2', flags: '' },
   'extension_pairings.expires_at': { cls: 'S1', flags: '' },
   'extension_pairings.id': { cls: 'S1', flags: '' },
+  'extension_pairings.pairing_id': { cls: 'S1', flags: '' },
   'extension_pairings.refresh_family_id': { cls: 'S1', flags: '' },
   'extension_pairings.revoked_at': { cls: 'S1', flags: '' },
   'extension_pairings.token_hash': { cls: 'S2', flags: 'H' },
   'extension_pairings.updated_at': { cls: 'S1', flags: '' },
+  'extension_pairings.used_at': { cls: 'S1', flags: '' },
   'extension_pairings.user_id': { cls: 'S1', flags: '' },
   'feature_flag_overrides.created_at': { cls: 'S1', flags: '' },
   'feature_flag_overrides.flag_key': { cls: 'S0', flags: '' },
@@ -752,6 +754,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_settings.timezone': { cls: 'S1', flags: '' },
   'user_settings.updated_at': { cls: 'S1', flags: '' },
   'user_settings.user_id': { cls: 'S1', flags: '' },
+  'users.auth_link_pending': { cls: 'S1', flags: '' },
   'users.created_at': { cls: 'S1', flags: '' },
   'users.dek_version': { cls: 'S1', flags: '' },
   'users.deleted_at': { cls: 'S1', flags: '' },

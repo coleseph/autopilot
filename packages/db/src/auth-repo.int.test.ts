@@ -1,0 +1,146 @@
+/** T-103 integration tests for the refresh-token repository (real Postgres). */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createPairing,
+  keyedHash,
+  listDevices,
+  REFRESH_GRACE_MS,
+  revokePairing,
+  rotateRefreshToken,
+} from './auth-repo.js';
+import { createDatabase, type Database } from './client.js';
+import { findUserIdByWorkosId } from './auth-repo.js';
+import { withSystemTx, withUserTx } from './tx.js';
+import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+
+const DAY = 86_400_000;
+const h = (s: string) => keyedHash('test-pepper-0123456789abcdef', s);
+
+describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository', () => {
+  let tdb: TestDatabase;
+  let db: Database;
+  const a = randomUUID();
+  const b = randomUUID();
+  // created_at defaults to the database clock, so the test clock starts at real time.
+  const t0 = new Date();
+  const at = (ms: number) => new Date(t0.getTime() + ms);
+  const lim = { idleMs: 7 * DAY, absoluteMs: 30 * DAY };
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    db = createDatabase(tdb.pool);
+    for (const [id, n] of [
+      [a, 'a'],
+      [b, 'b'],
+    ] as const) {
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_${n}`,
+        `${n}@x.test`,
+      ]);
+    }
+  });
+  afterAll(async () => {
+    await tdb.drop();
+  });
+
+  const pair = (user: string, tag: string) =>
+    withUserTx(db, user, (tx) =>
+      createPairing(tx, {
+        userId: user,
+        deviceLabel: 'Chrome on Linux',
+        tokenHash: h(tag),
+        now: t0,
+        absoluteMs: lim.absoluteMs,
+      }),
+    );
+  const rotate = (user: string, from: string, to: string, now: Date) =>
+    withUserTx(db, user, (tx) =>
+      rotateRefreshToken(tx, { presentedHash: h(from), nextHash: h(to), now, ...lim }),
+    );
+
+  it('rotates once, then a late replay revokes the whole family', async () => {
+    const ref = await pair(a, 'a1');
+    expect((await rotate(a, 'a1', 'a2', at(1000))).kind).toBe('ok');
+    const reuse = await rotate(a, 'a1', 'a3', at(REFRESH_GRACE_MS + 5000));
+    expect(reuse).toMatchObject({ kind: 'reuse', pairingId: ref.pairingId });
+    expect((await rotate(a, 'a2', 'a4', at(REFRESH_GRACE_MS + 6000))).kind).toBe('invalid');
+  });
+
+  it('a replay inside the grace window issues a sibling and keeps the family alive', async () => {
+    await pair(a, 'g1');
+    expect((await rotate(a, 'g1', 'g2', at(1000))).kind).toBe('ok');
+    expect((await rotate(a, 'g1', 'g3', at(2000))).kind).toBe('ok');
+    expect((await rotate(a, 'g3', 'g4', at(3000))).kind).toBe('ok');
+  });
+
+  it('unknown tokens and expired ones are invalid', async () => {
+    expect((await rotate(a, 'nope', 'x', at(0))).kind).toBe('invalid');
+    await pair(a, 'e1');
+    expect((await rotate(a, 'e1', 'e2', at(8 * DAY))).kind).toBe('invalid');
+  });
+
+  it('lists and revokes only the caller’s devices; RLS hides other users', async () => {
+    const ref = await pair(b, 'b1');
+    const mine = await withUserTx(db, b, (tx) => listDevices(tx, at(1000)));
+    expect(mine.map((d) => d.pairingId)).toEqual([ref.pairingId]);
+    expect(await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)))).toBe(
+      false,
+    );
+    expect(await withUserTx(db, b, (tx) => revokePairing(tx, b, ref.pairingId, at(2000)))).toBe(
+      true,
+    );
+    expect(await withUserTx(db, b, (tx) => listDevices(tx, at(3000)))).toEqual([]);
+    expect((await rotate(b, 'b1', 'b2', at(4000))).kind).toBe('invalid');
+  });
+
+  it('stores only the keyed hash', async () => {
+    const r = await tdb.pool.query<{ token_hash: Buffer }>(
+      'SELECT token_hash FROM extension_pairings',
+    );
+    expect(r.rows.length).toBeGreaterThan(0);
+    for (const row of r.rows) expect(row.token_hash).toHaveLength(32);
+  });
+
+  it('app_auth_user_id returns only the id for one provider id, to the worker only', async () => {
+    const id = await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+      const r = await c.query<{ id: string | null }>('SELECT app_auth_user_id($1) AS id', ['w_a']);
+      return r.rows[0]?.id;
+    });
+    expect(id).toBe(a);
+    const none = await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+      const r = await c.query<{ id: string | null }>('SELECT app_auth_user_id($1) AS id', [
+        'w_nobody',
+      ]);
+      return r.rows[0]?.id;
+    });
+    expect(none).toBeNull();
+    // The worker still cannot read other users' rows directly.
+    const rows = await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+      const r = await c.query('SELECT id FROM users');
+      return r.rowCount;
+    });
+    expect(rows).toBe(0);
+    // The request role has no EXECUTE privilege.
+    const denied = await asRole(tdb.pool, 'autopilot_app', null, async (c) => {
+      await c.query('SAVEPOINT p');
+      try {
+        await c.query("SELECT app_auth_user_id('w_a')");
+        return null;
+      } catch (e) {
+        return (e as { code?: string }).code;
+      }
+    });
+    expect(denied).toBe('42501');
+  });
+
+  it('findUserIdByWorkosId resolves through the function', async () => {
+    const found = await withSystemTx(
+      db,
+      { scope: 'auth_identity', reason: 'test', traceId: 'trace-1' },
+      (tx) => findUserIdByWorkosId(tx, 'w_a'),
+    );
+    expect(found).toBe(a);
+  });
+});

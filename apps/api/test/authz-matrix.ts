@@ -9,6 +9,8 @@ export interface RouteFixture {
   params?: Record<string, string>; // for owner routes: params that point at resource r1 (owned by USER_A)
   query?: Record<string, string>;
   body?: unknown;
+  /** Status the handler returns once authorization passes, when the fixture input is rejected by business rules. */
+  passStatus?: number;
 }
 
 /** Expected outcome computed from the policy, never written by hand (T-108 section 7). */
@@ -63,7 +65,9 @@ export async function runMatrix(
       });
       const want = expected(c.auth, caller);
       const ok =
-        want === 'ok' ? res.statusCode >= 200 && res.statusCode < 300 : res.statusCode === want;
+        want === 'ok'
+          ? (res.statusCode >= 200 && res.statusCode < 300) || res.statusCode === fx.passStatus
+          : res.statusCode === want;
       if (!ok) failures.push(`${c.id} as ${caller}: expected ${want}, got ${res.statusCode}`);
     }
   }

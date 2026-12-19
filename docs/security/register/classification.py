@@ -59,6 +59,7 @@ table("users", "Identity", "user", "T-101", KEEP, [
     ("dek_version", "S1"),
     ("plus_tag", "S1", "", "default 'jobs' (D-04b)"),
     ("status", "S1", "", "active | disabled | pending_deletion"),
+    ("auth_link_pending", "S1", "", "true while an identity link awaits user confirmation (T-103 S4)"),
     ("deleted_at", "S1"),
     ("created_at", "S1"), ("updated_at", "S1")],
     note="Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.")
@@ -68,6 +69,8 @@ table("user_settings", "Identity", "user", "T-101", KEEP, U(
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
+    ("pairing_id", "S1", "", "groups every refresh-token row of one paired device"),
+    ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
     ("device_label", "S2"), ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),

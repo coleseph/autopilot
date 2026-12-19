@@ -9,7 +9,7 @@ description = "Anthropic API key (also covers admin keys)"
 regex = '''sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{32,}'''
 keywords = ["sk-ant-"]
 
-[allowlist]
+[[allowlists]]
 description = "Lockfile integrity hashes, seeded gate fixtures and LLM replay fixture keys only. No blanket regex allowlists."
 paths = [
   '''pnpm-lock\.yaml$''',
@@ -22,3 +22,25 @@ regexes = [
   '''^\s*"fixtureKey": "[a-f0-9]{24}",$''',
 ]
 
+# Scoped allowlists (T-003 follow-up). Rule-level entries extend the default rules and each names
+# one path or commit; none is a blanket regex.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "CDK asset hashes (S3Key sha256 .zip names) in infra snapshots are content hashes, not secrets"
+paths = ['''infra/test/__snapshots__/snapshot\.test\.ts\.snap$''']
+regexTarget = "line"
+regexes = ['''"S3Key": "[a-f0-9]{64}\.zip",?''']
+condition = "AND"
+[[rules.allowlists]]
+description = "History only: fake test credential in a removed auth test helper"
+commits = ["d9442e913b5f8e2bcb413ca6f7dfaa8f97322fe4"]
+
+[[rules]]
+id = "jwt"
+[[rules.allowlists]]
+description = "History only: fake JWT literal in the redaction test, since replaced by a runtime-built value"
+commits = [
+  "50ef1e5d01deae844196cae9773ef00ad756aa2f",
+  "4d74f64ca932c5abce3bcbcdb7dca61774e98276",
+]
