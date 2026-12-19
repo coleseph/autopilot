@@ -95,6 +95,26 @@ export class Edge extends Construct {
       defaultAction: { allow: {} },
       visibilityConfig: metric(`autopilot-${envName}-alb`),
       rules: [
+        // Belt and braces with the listener rule (T-409): the attempt API is never public. Decode
+        // and normalise first so `%2F`, `..` and case tricks cannot slip past the prefix match.
+        {
+          name: 'BlockInternalPaths',
+          priority: 5,
+          action: { block: {} },
+          statement: {
+            byteMatchStatement: {
+              searchString: '/v1/internal/',
+              fieldToMatch: { uriPath: {} },
+              positionalConstraint: 'CONTAINS',
+              textTransformations: [
+                { priority: 0, type: 'URL_DECODE' },
+                { priority: 1, type: 'LOWERCASE' },
+                { priority: 2, type: 'NORMALIZE_PATH' },
+              ],
+            },
+          },
+          visibilityConfig: metric('BlockInternalPaths'),
+        },
         managedRule('AWSManagedRulesAmazonIpReputationList', 0),
         managedRule('AWSManagedRulesCommonRuleSet', 1),
         managedRule('AWSManagedRulesKnownBadInputsRuleSet', 2),

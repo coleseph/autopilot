@@ -23,6 +23,8 @@ export interface AutoRunnerProps {
    * (part 3b). Prod refuses to build the runner without it.
    */
   readonly egressIsolated?: boolean;
+  /** Use this security group for the tasks (the runner VPC's 443-only group) instead of a new one. */
+  readonly securityGroup?: ec2.SecurityGroup;
   /** Image tag pushed by the deploy pipeline (pulled by digest in prod, T-409 section 5). */
   readonly imageTag?: string;
 }
@@ -95,12 +97,16 @@ export class AutoRunner extends Construct {
       ],
     });
 
-    this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
-      vpc: props.vpc,
-      description: 'Auto runner: no ingress; HTTPS out only (narrowed by part 3b)',
-      allowAllOutbound: false,
-    });
-    this.securityGroup.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS out');
+    if (props.securityGroup === undefined) {
+      this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
+        vpc: props.vpc,
+        description: 'Auto runner: no ingress; HTTPS out only',
+        allowAllOutbound: false,
+      });
+      this.securityGroup.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS out');
+    } else {
+      this.securityGroup = props.securityGroup;
+    }
 
     const ecsTasks = new iam.ServicePrincipal('ecs-tasks.amazonaws.com', {
       conditions: {
