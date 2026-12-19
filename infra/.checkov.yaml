@@ -1,0 +1,22 @@
+# Checkov policy scan of the synthesized CloudFormation (infra/cdk.out).
+# Every skip carries its reason; cdk-nag (AwsSolutions) runs as well at synth.
+framework:
+  - cloudformation
+compact: true
+quiet: true
+skip-download: true
+skip-check:
+  # CKV_AWS_115/116/117: concurrency, DLQ and VPC for Lambda. The only Lambdas are
+  # CDK's own deploy-time helpers (restrict-default-SG, log retention); they run
+  # once per deploy, touch no user data, and are not reachable from outside.
+  - CKV_AWS_115
+  - CKV_AWS_116
+  - CKV_AWS_117
+  # CKV_AWS_18: the access-log bucket is the logging target; it cannot log to itself.
+  - CKV_AWS_18
+  # CKV_AWS_111: CDK log-retention helper needs logs:PutRetentionPolicy on log
+  # groups RDS creates at runtime (also acknowledged in src/nag.ts).
+  - CKV_AWS_111
+  # CKV_AWS_157: dev Postgres is single-AZ for cost; prod Multi-AZ is asserted in
+  # test/policy.test.ts.
+  - CKV_AWS_157

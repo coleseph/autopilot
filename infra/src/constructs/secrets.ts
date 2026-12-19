@@ -1,0 +1,44 @@
+import { RemovalPolicy } from 'aws-cdk-lib';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { Construct } from 'constructs';
+
+/** Third-party credentials the runtime needs. Values are set out of band (docs/runbooks/infra.md). */
+export const APP_SECRET_NAMES = [
+  'anthropic-api-key',
+  'voyage-api-key',
+  'workos-api-key',
+  'google-oauth-client',
+] as const;
+export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
+
+export interface AppSecretsProps {
+  readonly envName: string;
+  readonly key: kms.IKey;
+  readonly retainData: boolean;
+}
+
+/**
+ * Placeholder secrets, created with a random value and KMS-encrypted. Nothing
+ * secret is ever committed or passed through CDK context.
+ */
+export class AppSecrets extends Construct {
+  public readonly secrets: Record<AppSecretName, secretsmanager.Secret>;
+
+  constructor(scope: Construct, id: string, props: AppSecretsProps) {
+    super(scope, id);
+    const entries = APP_SECRET_NAMES.map(
+      (name) =>
+        [
+          name,
+          new secretsmanager.Secret(this, name, {
+            secretName: `autopilot/${props.envName}/${name}`,
+            description: `Autopilot ${props.envName}: ${name} (set out of band)`,
+            encryptionKey: props.key,
+            removalPolicy: props.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+          }),
+        ] as const,
+    );
+    this.secrets = Object.fromEntries(entries) as Record<AppSecretName, secretsmanager.Secret>;
+  }
+}
