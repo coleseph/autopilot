@@ -11,3 +11,4 @@ export * from './embed/index.js';
 export * from './resume/index.js';
 export * from './answers/index.js';
 export * from './tailor/index.js';
+export * from './render/index.js';

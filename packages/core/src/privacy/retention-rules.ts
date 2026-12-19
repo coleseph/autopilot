@@ -438,6 +438,29 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'employment + 1 year, removed by hand', manual: true },
   },
   {
+    table: 'staff_security_keys',
+    register: 'employment + 1 year',
+    rule: { kind: 'keep', reason: 'employment + 1 year, removed by hand', manual: true },
+  },
+  {
+    table: 'staff_enrolments',
+    register: '30 days after expiry',
+    rule: {
+      kind: 'keep',
+      reason: 'a handful of rows, cleared by hand 30 days after expiry',
+      manual: true,
+    },
+  },
+  {
+    table: 'staff_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only audit trail, reviewed by hand after 3 years',
+      manual: true,
+    },
+  },
+  {
     table: 'support_access_grants',
     register: '3 years',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
