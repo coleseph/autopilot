@@ -140,6 +140,11 @@ export class PlatformStack extends Stack {
         retainData,
       });
       attemptApi.allowTo(this.compute.securityGroups.api, 8080);
+      runnerNetwork.runnerSg.addEgressRule(
+        attemptApi.endpointSg,
+        ec2.Port.tcp(443),
+        'Attempt API endpoint (PrivateLink)',
+      );
       const runner = new AutoRunner(this, 'AutoRunner', {
         config,
         vpc: runnerNetwork.vpc,
@@ -148,6 +153,7 @@ export class PlatformStack extends Stack {
         logKey: this.keys.telemetry,
         accessLogs: this.storage.accessLogs,
         attemptApiUrl: config.autoRunnerApiUrl,
+        securityGroup: runnerNetwork.runnerSg,
       });
       runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
     }

@@ -33,19 +33,21 @@ describe('runner network', () => {
     for (const r of runnerDefaults) {
       expect(r.DestinationCidrBlock).toBe('0.0.0.0/0');
       expect(r.VpcEndpointId).toBeDefined();
+      // Looked up per AZ from DescribeFirewall, never by list position.
+      expect(JSON.stringify(r.VpcEndpointId)).toContain('EndpointOf');
       expect(r.GatewayId).toBeUndefined();
       expect(r.NatGatewayId).toBeUndefined();
     }
     expect(routes.some((r) => JSON.stringify(r).includes('10.10.'))).toBe(false);
   });
 
-  it('allows exactly the shared domain list on SNI and Host, default drop and alert', () => {
+  it('allows exactly the shared domain list on SNI, default drop and alert', () => {
     const groups = byType('AWS::NetworkFirewall::RuleGroup').map(props);
     const list = groups
       .map((g) => g.RuleGroup.RulesSource.RulesSourceList)
       .find((l) => l !== undefined);
     expect(list.GeneratedRulesType).toBe('ALLOWLIST');
-    expect(list.TargetTypes).toEqual(['TLS_SNI', 'HTTP_HOST']);
+    expect(list.TargetTypes).toEqual(['TLS_SNI']);
     expect(list.Targets).toEqual(AUTO_EGRESS_DOMAINS.map((d) => `.${d}`));
     const policy = props(byType('AWS::NetworkFirewall::FirewallPolicy')[0]).FirewallPolicy;
     expect(policy.StatefulDefaultActions).toEqual([
@@ -80,6 +82,44 @@ describe('runner network', () => {
       'DISABLED',
     );
     expect(byType('AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation')).toHaveLength(1);
+  });
+});
+
+describe('egress guard', () => {
+  it('drops non-TCP and non-443 traffic before anything can allow it', () => {
+    const policy = props(byType('AWS::NetworkFirewall::FirewallPolicy')[0]).FirewallPolicy;
+    const refs = [...policy.StatefulRuleGroupReferences].sort(
+      (a: any, b: any) => a.Priority - b.Priority,
+    );
+    const groups = byType('AWS::NetworkFirewall::RuleGroup').map(props);
+    const guard = groups.find((g) =>
+      String(g.RuleGroup.RulesSource.RulesString).includes('sid:10'),
+    );
+    expect(guard).toBeDefined();
+    const text: string = guard?.RuleGroup.RulesSource.RulesString;
+    for (const rule of [
+      'drop udp',
+      'drop icmp',
+      'drop tcp $HOME_NET any -> any !443',
+      'ip_proto:!TCP',
+    ])
+      expect(text).toContain(rule);
+    expect(refs[0].Priority).toBe(0);
+    expect(JSON.stringify(refs[0].ResourceArn)).toContain('EgressGuard');
+  });
+
+  it('gives the runner SG only 443 out', () => {
+    const sg = byType('AWS::EC2::SecurityGroup')
+      .map(props)
+      .find((g) => JSON.stringify(g).includes('Auto runner tasks'));
+    expect(sg?.SecurityGroupIngress).toBeUndefined();
+    const egress = [...(sg?.SecurityGroupEgress ?? [])];
+    expect(egress.length).toBeGreaterThan(0);
+    for (const e of egress) {
+      expect(e.FromPort).toBe(443);
+      expect(e.ToPort).toBe(443);
+      expect(e.IpProtocol).toBe('tcp');
+    }
   });
 });
 

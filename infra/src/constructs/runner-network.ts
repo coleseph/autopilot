@@ -1,6 +1,8 @@
-import { Duration, Fn, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as cr from 'aws-cdk-lib/custom-resources';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as nfw from 'aws-cdk-lib/aws-networkfirewall';
@@ -11,6 +13,14 @@ import type { EnvConfig } from '../config.js';
 
 /** Drops per 5 minutes above which the alarm fires (a healthy runner makes none). */
 export const FIREWALL_DROP_BASELINE_PER_5M = 5;
+
+/** Stateful rules that must come first: nothing but TCP to 443 leaves the runner VPC. */
+export const EGRESS_GUARD_RULES = [
+  'drop udp $HOME_NET any -> any any (msg:"no udp"; sid:10; rev:1;)',
+  'drop icmp $HOME_NET any -> any any (msg:"no icmp"; sid:11; rev:1;)',
+  'drop tcp $HOME_NET any -> any !443 (msg:"tcp only to 443"; sid:12; rev:1;)',
+  'drop ip $HOME_NET any -> any any (msg:"no non-tcp ip"; ip_proto:!TCP; sid:13; rev:1;)',
+].join('\n');
 
 export interface RunnerNetworkProps {
   readonly config: EnvConfig;
@@ -62,6 +72,8 @@ export class RunnerNetwork extends Construct {
   public readonly vpc: ec2.Vpc;
   public readonly firewall: nfw.CfnFirewall;
   public readonly endpointSg: ec2.SecurityGroup;
+  /** The runner task security group: 443 out only (firewall-forced) and to the endpoint SG. */
+  public readonly runnerSg: ec2.SecurityGroup;
   public readonly allowedDomains: readonly string[];
   /** Fires when the firewall drops more than the baseline in 5 minutes; platform adds the action. */
   public dropAlarm!: cw.Alarm;
@@ -93,6 +105,13 @@ export class RunnerNetwork extends Construct {
       allowAllOutbound: false,
     });
     this.endpointSg.addIngressRule(ec2.Peer.ipv4(props.cidr), ec2.Port.tcp(443), 'HTTPS in VPC');
+    this.runnerSg = new ec2.SecurityGroup(this, 'RunnerSg', {
+      vpc: this.vpc,
+      description: 'Auto runner tasks: no ingress; HTTPS out only (through the firewall)',
+      allowAllOutbound: false,
+    });
+    this.runnerSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS via the firewall');
+    this.runnerSg.addEgressRule(this.endpointSg, ec2.Port.tcp(443), 'AWS endpoints in the VPC');
     const endpoints: Record<string, ec2.InterfaceVpcEndpointAwsService> = {
       Logs: ec2.InterfaceVpcEndpointAwsService.CLOUDWATCH_LOGS,
       EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,
@@ -133,14 +152,26 @@ export class RunnerNetwork extends Construct {
         rulesSource: {
           rulesSourceList: {
             generatedRulesType: 'ALLOWLIST',
-            targetTypes: ['TLS_SNI', 'HTTP_HOST'],
+            targetTypes: ['TLS_SNI'],
             targets: firewallTargets(AUTO_EGRESS_DOMAINS),
           },
         },
         statefulRuleOptions: { ruleOrder: 'STRICT_ORDER' },
       },
     });
-    // Strict-order engines drop only established flows by default, so the handshake needs a rule.
+    // Priority 0: strict order drops only ESTABLISHED flows by default, so the first packet of a
+    // UDP flow, ICMP or any non-TCP protocol (QUIC, a datagram to a public resolver) would pass.
+    // Drop everything that is not TCP to 443 before anything else can allow it.
+    const egressGuard = new nfw.CfnRuleGroup(this, 'EgressGuard', {
+      ruleGroupName: `${props.config.name}-auto-runner-guard`,
+      type: 'STATEFUL',
+      capacity: 20,
+      ruleGroup: {
+        rulesSource: { rulesString: EGRESS_GUARD_RULES },
+        statefulRuleOptions: { ruleOrder: 'STRICT_ORDER' },
+      },
+    });
+    // The handshake needs a rule too, because only established flows are dropped by default.
     const handshake = new nfw.CfnRuleGroup(this, 'Handshake', {
       ruleGroupName: `${props.config.name}-auto-runner-handshake`,
       type: 'STATEFUL',
@@ -161,6 +192,7 @@ export class RunnerNetwork extends Construct {
         statefulDefaultActions: ['aws:drop_established', 'aws:alert_established'],
         statefulEngineOptions: { ruleOrder: 'STRICT_ORDER' },
         statefulRuleGroupReferences: [
+          { resourceArn: egressGuard.attrRuleGroupArn, priority: 0 },
           { resourceArn: handshake.attrRuleGroupArn, priority: 1 },
           { resourceArn: domains.attrRuleGroupArn, priority: 2 },
         ],
@@ -225,17 +257,32 @@ export class RunnerNetwork extends Construct {
   }
 
   /**
-   * Per AZ: runner -> firewall endpoint; NAT-side return traffic -> firewall endpoint. The firewall
-   * subnets already default-route to the NAT. `attrEndpointIds` is a list of `<az>:<vpce-id>` in
-   * subnet-mapping order; if AWS ever returned another order the routes would point at the wrong
-   * AZ's endpoint and runner traffic would be dropped, which fails closed (no other route exists).
+   * Per AZ: runner -> firewall endpoint of THAT AZ; NAT-side return traffic -> the same endpoint.
+   * The firewall subnets already default-route to the NAT. `attrEndpointIds` carries no documented
+   * AZ order, so the endpoint of each AZ is read from `DescribeFirewall` `SyncStates[az]`.
    */
   private routeThroughFirewall(): void {
     const runnerSubnets = this.vpc.selectSubnets({ subnetGroupName: 'runner' }).subnets;
     const publicSubnets = this.vpc.selectSubnets({ subnetGroupName: 'public' }).subnets;
     runnerSubnets.forEach((runner, i) => {
       const pub = publicSubnets[i] as ec2.ISubnet;
-      const vpce = Fn.select(1, Fn.split(':', Fn.select(i, this.firewall.attrEndpointIds)));
+      const az = runner.availabilityZone;
+      const lookup = new cr.AwsCustomResource(this, `EndpointOf${i}`, {
+        onUpdate: {
+          service: 'NetworkFirewall',
+          action: 'describeFirewall',
+          parameters: { FirewallArn: this.firewall.ref },
+          physicalResourceId: cr.PhysicalResourceId.of(`${this.firewall.ref}/${az}`),
+        },
+        policy: cr.AwsCustomResourcePolicy.fromStatements([
+          new iam.PolicyStatement({
+            actions: ['network-firewall:DescribeFirewall'],
+            resources: [this.firewall.ref],
+          }),
+        ]),
+        installLatestAwsSdk: false,
+      });
+      const vpce = lookup.getResponseField(`FirewallStatus.SyncStates.${az}.Attachment.EndpointId`);
       new ec2.CfnRoute(this, `RunnerDefault${i}`, {
         routeTableId: runner.routeTable.routeTableId,
         destinationCidrBlock: '0.0.0.0/0',

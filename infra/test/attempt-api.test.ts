@@ -45,8 +45,8 @@ describe('attempt API private path', () => {
   });
 
   it('puts the runner task security group in the runner VPC', () => {
-    const sgs = ofType('AWS::EC2::SecurityGroup', 'AutoRunnerSg');
-    expect(JSON.stringify(sgs[0]?.VpcId)).toContain('RunnerNetwork');
+    const sgs = ofType('AWS::EC2::SecurityGroup', 'RunnerNetworkRunnerSg');
+    expect(JSON.stringify(sgs[0]?.VpcId)).toContain('RunnerNetworkVpc');
   });
 
   it('refuses to build without the internal certificate', () => {

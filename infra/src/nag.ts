@@ -121,6 +121,17 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'AWS679f53fac002430cb0da5b7982bd2287',
+    ids: () => [
+      `${IAM4}[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]`,
+      'AwsSolutions::AwsSolutions-L1',
+    ],
+    reason:
+      'The CDK AwsCustomResource singleton (RunnerNetwork reads each AZ firewall endpoint id). It runs only at ' +
+      'deploy time, its policy is limited to network-firewall:DescribeFirewall on one firewall, and its ' +
+      'runtime is managed by the CDK version this repo pins.',
+  },
+  {
     path: 'AttemptApi/Nlb',
     ids: () => ['AwsSolutions::AwsSolutions-ELB2'],
     reason:

@@ -65,14 +65,19 @@ describe('auto runner task definition', () => {
     expect(JSON.stringify(props)).not.toMatch(/ATTEMPT_TOKEN/u);
   });
 
-  it('runs in a security group with HTTPS egress only and no ingress', () => {
+  it('runs in the runner VPC security group: 443 out only, no ingress', () => {
     const sg = all.find(
-      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('AutoRunnerSg'),
+      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('RunnerNetworkRunnerSg'),
     )?.[1];
-    const egress = asArray(
+    const inline = asArray(
       sg?.Properties?.SecurityGroupEgress as { FromPort?: number; ToPort?: number }[],
     );
-    expect(egress).toEqual([expect.objectContaining({ FromPort: 443, ToPort: 443 })]);
+    const extra = all
+      .filter(([, r]) => r.Type === 'AWS::EC2::SecurityGroupEgress')
+      .map(([, r]) => r.Properties as { FromPort?: number; ToPort?: number; GroupId?: unknown })
+      .filter((p) => JSON.stringify(p.GroupId).includes('RunnerNetworkRunnerSg'));
+    expect(inline.length + extra.length).toBeGreaterThan(0);
+    for (const e of [...inline, ...extra]) expect(e).toMatchObject({ FromPort: 443, ToPort: 443 });
     expect(sg?.Properties?.SecurityGroupIngress).toBeUndefined();
   });
 });
