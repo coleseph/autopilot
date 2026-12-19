@@ -61,3 +61,13 @@ export {
   type DueBoard,
   type JobSourceDef,
 } from './discovery.js';
+export {
+  boardHealthCounts,
+  countCompaniesAddedBy,
+  recordHealthProbe,
+  RETIRE_AFTER_ERRORS,
+  RETIRE_AFTER_GONE,
+  upsertBoards,
+  type BoardUpsert,
+  type ProbeOutcome,
+} from './registry.js';
