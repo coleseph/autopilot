@@ -20,3 +20,14 @@ Call `installEgressGuard({ extraAllowedHosts })` at worker start-up before any I
 - `drainOutboxOnce(data, handlers)`: leases outbox rows (scope `outbox_drain`) and hands each to its topic handler; `startsWorkflow(topic, wf, toInput)` starts a workflow whose id is the outbox key, so redelivery never runs twice.
 
 Tests: `workflows.int.test.ts` kills a worker (SIGKILL) inside a step after its effect committed, restarts it, and checks the run completes with one event per edge and one effect, then scans the `dbos` tables for S2/S3 values; `engine.int.test.ts` covers dispatch dedupe, the ghost timer and needs_you.
+
+## Notifications (T-509)
+
+`src/notify` turns the outbox topics `notify.needs_you` and `notify.status_change` into email and
+web-push messages. Bodies are built from ids and enums only (no S2/S3 values), headers reject
+CR/LF, and delivery is claim-first on `notifications(user_id, dedupe_key)` so retries and outbox
+redelivery never send twice. `flushDeferred` releases messages held by quiet hours and
+`sendDigest` sends the per-user daily digest. Transports (`EmailSender`, `PushSender`) are
+injected; the SES and web-push adapters, the push-target loader (decrypts the auth secret with the
+user's key) and the cross-user scheduler that calls `flushDeferred` and `sendDigest` are wired at
+deploy time.

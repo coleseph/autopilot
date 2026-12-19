@@ -1,0 +1,77 @@
+/**
+ * Delivery transports (T-509). The worker depends only on these interfaces; the SES and
+ * web-push adapters are wired at deploy time (T-006), so tests and dev never reach a provider.
+ */
+import { assertAddress, assertBodyClean, assertHeaderSafe } from './safety.js';
+
+export interface EmailMessage {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+  /** Stable per logical notification; a transport that supports idempotency should pass it on. */
+  readonly idempotencyKey: string;
+}
+
+export interface PushTarget {
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly authSecret: string;
+}
+
+export interface PushMessage {
+  readonly title: string;
+  readonly body: string;
+  readonly link: string;
+  readonly idempotencyKey: string;
+}
+
+export interface EmailSender {
+  send(message: EmailMessage): Promise<void>;
+}
+export interface PushSender {
+  send(target: PushTarget, message: PushMessage): Promise<void>;
+}
+
+/** Validates every message before it reaches a provider adapter. */
+export function guardedEmail(inner: EmailSender): EmailSender {
+  return {
+    send: async (m) => {
+      assertAddress(m.to);
+      assertHeaderSafe('subject', m.subject);
+      assertBodyClean(m.text);
+      await inner.send(m);
+    },
+  };
+}
+
+export function guardedPush(inner: PushSender): PushSender {
+  return {
+    send: async (t, m) => {
+      assertHeaderSafe('title', m.title);
+      assertBodyClean(m.body);
+      await inner.send(t, m);
+    },
+  };
+}
+
+/** Records messages instead of sending them (tests, local dev). */
+export class MemoryEmailSender implements EmailSender {
+  readonly sent: EmailMessage[] = [];
+  failNext = 0;
+  send(message: EmailMessage): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext -= 1;
+      return Promise.reject(new Error('transport unavailable'));
+    }
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+}
+
+export class MemoryPushSender implements PushSender {
+  readonly sent: { target: PushTarget; message: PushMessage }[] = [];
+  send(target: PushTarget, message: PushMessage): Promise<void> {
+    this.sent.push({ target, message });
+    return Promise.resolve();
+  }
+}
