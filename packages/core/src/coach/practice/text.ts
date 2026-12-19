@@ -6,14 +6,21 @@
 
 /** Lower case, NFKC, punctuation to spaces, one space between tokens. */
 export function normalizeText(s: string): string {
-  return s
+  const spaced = s
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .replace(/[^\p{L}\p{N}']+/gu, ' ')
-    .replace(/(^|\s)'+|'+(?=\s|$)/g, '$1')
-    .trim()
-    .replace(/\s+/g, ' ');
+    .replace(/[^\p{L}\p{N}']+/gu, ' ');
+  // Strip apostrophes at token edges one token at a time (no backtracking regex on user text).
+  const out: string[] = [];
+  for (const raw of spaced.split(' ')) {
+    let start = 0;
+    let end = raw.length;
+    while (start < end && raw[start] === "'") start += 1;
+    while (end > start && raw[end - 1] === "'") end -= 1;
+    if (end > start) out.push(raw.slice(start, end));
+  }
+  return out.join(' ');
 }
 
 /** Shortest quote that counts as evidence (normalised characters). */
