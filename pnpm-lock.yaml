@@ -273,6 +273,9 @@ importers:
       '@autopilot/config':
         specifier: workspace:*
         version: link:../config
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
