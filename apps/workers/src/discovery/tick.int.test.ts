@@ -110,7 +110,7 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
     const second = await runDiscovery(data, registry, runtime);
     expect(second).toMatchObject({ boards: 1, notModified: 1, jobs: 0 });
   });
-  it('closes jobs a refresh no longer lists, but never on an empty refresh (T-307)', async () => {
+  it('closes jobs only after two complete listings without them, and never on an empty refresh (T-307, T-706)', async () => {
     const make = (
       list: { id: string; title: string }[],
     ): ReturnType<typeof createDiscoveryRuntime> =>
@@ -141,6 +141,12 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
       { id: '8', title: 'Data Engineer' },
     ]);
     expect(await open()).toEqual(['Data Engineer', 'Platform Engineer']);
+    // T-706: one absence never closes; a second, six hours later, does.
+    await rerun([{ id: '7', title: 'Platform Engineer' }]);
+    expect(await open()).toEqual(['Data Engineer', 'Platform Engineer']);
+    await tdb.pool.query(
+      "UPDATE jobs SET first_missing_at = first_missing_at - interval '7 hours' WHERE first_missing_at IS NOT NULL",
+    );
     await rerun([{ id: '7', title: 'Platform Engineer' }]);
     expect(await open()).toEqual(['Platform Engineer']);
     await rerun([]);

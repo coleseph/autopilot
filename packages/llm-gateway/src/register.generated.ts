@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd2f6eb7fd865fdff7c99ef12d0323a64ea8443c02fe45a6bdaced2f8adb2cc67';
+export const REGISTER_HASH = '6c97c69503782e693d9026ea66fea3aa9d70b35d0a99f59c3a1329098204132d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -180,6 +180,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.health': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
   'company_boards.last_checked_at': { cls: 'S0', flags: '' },
+  'company_boards.listing_held_at': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
@@ -513,6 +514,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.enriched_at': { cls: 'S0', flags: '' },
   'jobs.enriched_hash': { cls: 'S0', flags: '' },
   'jobs.external_id': { cls: 'S0', flags: '' },
+  'jobs.first_missing_at': { cls: 'S0', flags: '' },
   'jobs.first_seen_at': { cls: 'S0', flags: '' },
   'jobs.form_schema_id': { cls: 'S0', flags: '' },
   'jobs.ghost_reasons': { cls: 'S0', flags: '' },
@@ -520,6 +522,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.id': { cls: 'S0', flags: '' },
   'jobs.last_seen_at': { cls: 'S0', flags: '' },
   'jobs.location': { cls: 'S0', flags: 'U' },
+  'jobs.missing_count': { cls: 'S0', flags: '' },
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },

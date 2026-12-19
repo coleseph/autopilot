@@ -190,7 +190,8 @@ table("companies", "Discovery", "global", "T-304", "kept; retired flag", G(
 table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("company_id", "S0"), ("ats", "S0"), ("slug", "S0"), ("url", "S0"), ("health", "S0"),
     ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
-    ("discovered_via", "S0")))
+    ("discovered_via", "S0"),
+    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs")))
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -200,6 +201,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("location", "S0", "U"), ("remote_type", "S0"), ("comp_min", "S0"), ("comp_max", "S0"),
     ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
     ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
+    ("missing_count", "S0", "", "consecutive complete listings without the job"), ("first_missing_at", "S0"),
     ("content_hash", "S0"), ("version", "S0"), ("terms_flags", "S0"), ("ghost_score", "S0"),
     ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0"),
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
