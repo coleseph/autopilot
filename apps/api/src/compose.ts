@@ -10,44 +10,28 @@
 import { randomBytes } from 'node:crypto';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createFlagKillSwitch, type ContactKey } from '@autopilot/agents';
-import { createStripeAdapter } from '@autopilot/billing';
 import {
   createFlagEvaluator,
   createInMemoryFlagStore,
-  freshChecksGuard,
-  VOICE_PRACTICE_CHECKS,
-  withFlagGuards,
   type FlagDefinition,
-  type FlagEvaluator,
 } from '@autopilot/config';
-import {
-  AwsKms,
-  CredentialCipher,
-  LocalKms,
-  UserKeyring,
-  type KeyManagementService,
-} from '@autopilot/crypto';
-import {
-  createDataAccess,
-  createWrappedKeyStore,
-  readSystemCheck,
-  type DataAccessHandle,
-} from '@autopilot/db';
-import {
-  createGmailApi,
-  createGmailConnectService,
-  createGoogleJwks,
-  createGoogleOAuth,
-  type Fetch,
-  type GmailConnectService,
-} from '@autopilot/inbox';
-import { loadInterviewPacks } from '@autopilot/intents';
+import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
+import { createDataAccess, createWrappedKeyStore, type DataAccessHandle } from '@autopilot/db';
+import { type Fetch } from '@autopilot/inbox';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
 import { createApplicationsService } from './applications/service.js';
+import {
+  buildAutoAttempt,
+  buildBilling,
+  buildGmail,
+  buildPractice,
+  CompositionError,
+} from './compose-integrations.js';
+
 import {
   createDbAuditSink,
   createDbIdentityStore,
@@ -60,9 +44,6 @@ import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
 import type { AuthProvider, KvStore } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
-import { createBillingService } from './billing/service.js';
-import type { BillingService } from './billing/types.js';
-import { createStripeWebhook } from './billing/webhook.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
 import type { AppDeps, Database, Logger } from './deps.js';
 import { createExperienceService } from './experience/service.js';
@@ -78,13 +59,14 @@ import { createInterviewsService } from './interviews/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
 import { createOutreachService } from './outreach/service.js';
-import { createPracticeService } from './practice/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
+
+export { CompositionError };
 
 /** Network clients a test may replace; production builds them from the config. */
 export interface ApiClients {
@@ -105,6 +87,7 @@ export interface ComposedApi {
 /** T-111 flag definitions until feature_flags is read from the database: gated features stay off. */
 export const DEFAULT_FLAGS: readonly FlagDefinition[] = [
   { key: 'voice_practice', defaultValue: false },
+  { key: 'auto_runner', defaultValue: false },
 ];
 
 /** Adapts the redacting JSON logger (T-105) to the API's (fields, message) port. */
@@ -125,16 +108,8 @@ export function apiLogger(log: ObsLogger): Logger {
 }
 type Emit = (msg: string, fields?: LogFields) => void;
 
-/** A wiring problem with a fixed, value-free message, safe to print at boot. */
-export class CompositionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'CompositionError';
-  }
-}
-
 /** Shared inputs of the builders below. */
-interface Ctx {
+export interface Ctx {
   readonly cfg: BootConfig;
   readonly clients: ApiClients;
   readonly data: DataAccessHandle;
@@ -146,7 +121,7 @@ interface Ctx {
   readonly fallbacks: string[];
 }
 
-function localOnly(ctx: Ctx, what: string, tag: string): void {
+export function localOnly(ctx: Ctx, what: string, tag: string): void {
   if (!isLocal(ctx.cfg.ENV)) throw new CompositionError(`${what} is for dev and test only`);
   ctx.fallbacks.push(tag);
 }
@@ -163,7 +138,7 @@ function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): Ide
   };
 }
 
-interface Keys {
+export interface Keys {
   readonly kms: KeyManagementService;
   readonly keyring: UserKeyring;
   readonly credentialsKeyId: string | undefined;
@@ -282,73 +257,6 @@ function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
-/** T-504: consent and push intake. The API can seal a Gmail token, never open one. */
-function buildGmail(ctx: Ctx, keys: Keys, kv: KvStore): GmailConnectService {
-  const { cfg } = ctx;
-  if (!groupEnabled(cfg, 'gmail')) return unconfiguredGmail;
-  if (keys.credentialsKeyId === undefined)
-    throw new CompositionError('KMS_CREDENTIALS_KEY_ID is required');
-  const sealer = new CredentialCipher(keys.kms, keys.credentialsKeyId);
-  return createGmailConnectService({
-    data: ctx.data,
-    oauth: createGoogleOAuth(ctx.fetch, {
-      clientId: cfg.GOOGLE_OAUTH_CLIENT_ID ?? '',
-      clientSecret: cfg.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
-      redirectUri: cfg.GMAIL_REDIRECT_URI ?? '',
-    }),
-    gmail: createGmailApi(ctx.fetch),
-    sealer: { encrypt: (ref, value) => sealer.encrypt(ref, value) },
-    states: {
-      put: (key, value, ttlSeconds) => kv.set(key, value, ttlSeconds),
-      take: (key) => kv.take(key),
-    },
-    push: {
-      audience: cfg.GMAIL_PUSH_AUDIENCE ?? '',
-      serviceAccountEmail: cfg.GMAIL_PUSH_SERVICE_ACCOUNT ?? '',
-      subscription: cfg.GMAIL_PUSH_SUBSCRIPTION ?? '',
-    },
-    jwks: createGoogleJwks(ctx.fetch),
-    logger: ctx.obs,
-  });
-}
-
-/** T-508: Stripe when configured; otherwise checkout and portal answer 503 and webhooks 404. */
-function buildBilling(ctx: Ctx): BillingService {
-  const { cfg, data, logger } = ctx;
-  if (!groupEnabled(cfg, 'stripe')) return createBillingService();
-  return createBillingService({
-    webhook: createStripeWebhook({
-      data,
-      secrets: cfg.STRIPE_WEBHOOK_SECRETS ?? [],
-      livemode: cfg.ENV === 'prod',
-      logger,
-    }),
-    checkout: {
-      data,
-      stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' }),
-      webOrigin: cfg.WEB_ORIGIN,
-      logger,
-    },
-  });
-}
-
-/** T-602: practice questions and the guarded voice flag (off unless both checks are fresh). */
-function buildPractice(ctx: Ctx, flags: FlagEvaluator) {
-  const common = loadInterviewPacks().find((p) => p.family === '_common');
-  if (common === undefined) throw new CompositionError('interview packs: _common is missing');
-  const voiceEnabled = (userId: string) =>
-    withFlagGuards(flags, {
-      voice_practice: freshChecksGuard(
-        (name) => ctx.data.withUserTx(userId, (tx) => readSystemCheck(tx, name)),
-        VOICE_PRACTICE_CHECKS,
-      ),
-    }).isEnabled('voice_practice', userId);
-  return createPracticeService({
-    common: common.questions.map((q) => ({ id: q.id, text: q.text })),
-    voiceEnabled,
-  });
-}
-
 function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const obs = createLogger({
     service: 'api',
@@ -377,12 +285,13 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   };
 }
 
+/** Builds every API service. TODO(T-702): privacy revokeSessions needs a user to WorkOS id lookup. */
 export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedApi {
   const ctx = context(cfg, clients);
-  const { data, logger } = ctx;
+  const { data, logger, obs } = ctx;
   const db: Database = { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => data.ping() };
   const keys = buildKeys(ctx);
-  const keyring = keys.keyring;
+  const { keyring } = keys;
   const kv = new MemoryKv();
   const auth = buildAuth(ctx, keyring, kv);
   const { store, scanner } = buildStorage(ctx);
@@ -390,8 +299,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   const files = createFilesService({ repo: filesRepo, store, scanner });
   const contactKeys = buildContactKeys(ctx);
   const flagStore = createInMemoryFlagStore([...DEFAULT_FLAGS]);
+  const flags = createFlagEvaluator(flagStore);
   const gmail = buildGmail(ctx, keys, kv);
-  const answers = createAnswersService({ db, keys: keyring, logger: ctx.obs });
+  const answers = createAnswersService({ db, keys: keyring, logger: obs });
 
   const deps: AppDeps = {
     config: httpConfig(cfg),
@@ -399,10 +309,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     db,
     auth,
     principals: createPrincipalResolver(auth),
-    files,
-    filesRepo,
-    answers,
-    experience: createExperienceService({ db, keys: keyring, logger: ctx.obs }),
+    ...{ files, filesRepo, answers },
+    experience: createExperienceService({ db, keys: keyring, logger: obs }),
     profiles: createProfilesService(),
     preferences: createPreferencesService(),
     support: createSupportService(),
@@ -412,7 +320,6 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     onboarding: createOnboardingService({ answers }),
-    // TODO(T-702): wire revokeSessions once IdentityStore can map a user to its WorkOS id.
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     agents: createAgentsApiService({
@@ -420,7 +327,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       killSwitch: createFlagKillSwitch(flagStore),
       recipientSuppressed: createContactSuppression(contactKeys),
     }),
-    practice: buildPractice(ctx, createFlagEvaluator(flagStore)),
+    practice: buildPractice(ctx, flags),
     extension: createExtensionService({
       db,
       keys: keyring,
@@ -428,6 +335,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    autoAttempt: buildAutoAttempt(ctx, { db, keyring, filesRepo, store, files, flags }),
     billing: buildBilling(ctx),
     gmail,
   };
