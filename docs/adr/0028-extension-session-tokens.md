@@ -30,7 +30,7 @@ Option 1.
 - Cost to the user: one click and a passkey touch after each browser start.
 - The web device list shows one entry per browser, and the previous refresh family is dead at once instead of idling for 7 days.
 - `storage.local` still never holds a token, code, verifier or plan value; a test pins the key set.
-- The install id lets the server link a user's own pairings of one browser. It is S1, not granted to the analytics role, and not a lookup key for anything else.
+- The install id lets the server link a user's own pairings of one browser. It is S1 (readable by the analytics role like the table's other S1 columns) and not a lookup key for anything else.
 
 ## Unblocks
 
