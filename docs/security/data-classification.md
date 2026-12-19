@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-81 tables, 876 columns: 5 S3, 58 S2, 525 S1, 288 S0.
+81 tables, 882 columns: 5 S3, 59 S2, 527 S1, 291 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1264,10 +1264,14 @@ Data about people who are not users: minimised, never shared across users, no bu
 | `company_id` | S0 |  |  |
 | `name` | S2 | N | third-party personal data |
 | `role_title` | S1 | F |  |
-| `email` | S2 | N |  |
+| `email` | S2 | N | null when the person has no published address |
+| `email_hash` | S2 | H |  |
+| `job_id` | S0 |  |  |
+| `role_bucket` | S1 |  |  |
+| `last_used_at` | S1 |  |  |
 | `source_url` | S0 |  |  |
-| `source` | S1 |  | user \| company_page \| github_org |
-| `suppressed` | S1 |  | opt-out honoured for every user |
+| `source` | S1 |  | user \| company_page (GitHub is not a source) |
+| `suppressed` | S1 |  | this user's own mark; the global list is read through app_contact_is_suppressed |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1279,6 +1283,8 @@ Owner **system** · RLS **no** · item T-604 · retention: kept indefinitely (op
 |---|---|---|---|
 | `id` | S0 |  | uuid v7 |
 | `email_hash` | S2 | H | anyone who opted out is never drafted to again, by any user |
+| `source` | S0 |  | recipient_link \| recipient_reply \| user_marked \| admin |
+| `key_version` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
