@@ -232,6 +232,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                       ],
                     ],
                   },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageDeletionLedgerCAA56F7C",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
                 ],
               },
             ],
@@ -1181,6 +1195,25 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
             },
             {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerPut",
+            },
+            {
               "Action": [
                 "kms:Decrypt",
                 "kms:GenerateDataKey",
@@ -1200,6 +1233,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
                         "Arn",
                       ],
                     },
@@ -5235,6 +5274,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageDeletionLedgerCAA56F7C",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -5559,6 +5632,171 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageDeletionLedgerCAA56F7C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 41,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 41,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "deletion-ledger/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 40,
+              "Mode": "GOVERNANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageDeletionLedgerPolicyC067F88E": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageDeletionLedgerCAA56F7C",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDeletionLedgerCAA56F7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDeletionLedgerCAA56F7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDeletionLedgerCAA56F7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDeletionLedgerCAA56F7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
             },
           ],
           "Version": "2012-10-17",
@@ -6089,6 +6327,126 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::S3::BucketPolicy",
     },
+    "StorageRestoreOperatorRoleC1A27DF0": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "Bool": {
+                  "aws:MultiFactorAuthPresent": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Restore runbook: read the deletion ledger (list and get only). MFA required.",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "StorageRestoreOperatorRoleDefaultPolicy65131646": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "deletion-ledger/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDeletionLedgerCAA56F7C",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeletionLedgerList",
+            },
+            {
+              "Action": "s3:GetObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerGet",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": {
+                    "Fn::GetAtt": [
+                      "StorageDeletionLedgerCAA56F7C",
+                      "Arn",
+                    ],
+                  },
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeletionLedgerDecrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "StorageRestoreOperatorRoleDefaultPolicy65131646",
+        "Roles": [
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
     "StorageTraces5D09ED83": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -6506,6 +6864,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                         {
                           "Fn::GetAtt": [
                             "StoragePracticeAudioB4080234",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageDeletionLedgerCAA56F7C",
                             "Arn",
                           ],
                         },
@@ -7462,6 +7834,25 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
             },
             {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerPut",
+            },
+            {
               "Action": [
                 "kms:Decrypt",
                 "kms:GenerateDataKey",
@@ -7481,6 +7872,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
                         "Arn",
                       ],
                     },
@@ -11855,6 +12252,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageDeletionLedgerCAA56F7C",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -12179,6 +12610,171 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageDeletionLedgerCAA56F7C": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 41,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 41,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "deletion-ledger/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 40,
+              "Mode": "COMPLIANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageDeletionLedgerPolicyC067F88E": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageDeletionLedgerCAA56F7C",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDeletionLedgerCAA56F7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDeletionLedgerCAA56F7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDeletionLedgerCAA56F7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDeletionLedgerCAA56F7C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
             },
           ],
           "Version": "2012-10-17",
@@ -12708,6 +13304,126 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageRestoreOperatorRoleC1A27DF0": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "Bool": {
+                  "aws:MultiFactorAuthPresent": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Restore runbook: read the deletion ledger (list and get only). MFA required.",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "StorageRestoreOperatorRoleDefaultPolicy65131646": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "deletion-ledger/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDeletionLedgerCAA56F7C",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeletionLedgerList",
+            },
+            {
+              "Action": "s3:GetObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerGet",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": {
+                    "Fn::GetAtt": [
+                      "StorageDeletionLedgerCAA56F7C",
+                      "Arn",
+                    ],
+                  },
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeletionLedgerDecrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "StorageRestoreOperatorRoleDefaultPolicy65131646",
+        "Roles": [
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "StorageTraces5D09ED83": {
       "DeletionPolicy": "Retain",

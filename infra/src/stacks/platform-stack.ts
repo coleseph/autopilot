@@ -49,7 +49,12 @@ export class PlatformStack extends Stack {
       envName: config.name,
       logArchive: this.storage.logArchive,
       key: this.keys.telemetry,
-      dataBuckets: [this.storage.documents, this.storage.traces, this.storage.practiceAudio],
+      dataBuckets: [
+        this.storage.documents,
+        this.storage.traces,
+        this.storage.practiceAudio,
+        this.storage.deletionLedger,
+      ],
     });
     const secrets = new AppSecrets(this, 'Secrets', {
       envName: config.name,
