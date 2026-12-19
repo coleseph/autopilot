@@ -1,11 +1,12 @@
 # Security baseline (T-005)
 
-| File                                             | What it is                                                                                                                                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [threat-model.md](threat-model.md)               | Assets, data flows, 11 trust boundaries, external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
-| [data-classification.md](data-classification.md) | Every planned table and column with its class (S0–S3), handling flags, owner, RLS and retention                                                                                    |
-| [asvs-map.md](asvs-map.md)                       | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason                                                                               |
-| [abuse-cases.md](abuse-cases.md)                 | Product misuse (mass applying, spam outreach, scraping misuse and more), each with controls and owning items                                                                       |
+| File | What it is |
+|---|---|
+| [threat-model.md](threat-model.md) | Assets, data flows, 11 trust boundaries, external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
+| [data-classification.md](data-classification.md) | Every planned table and column with its class (S0–S3), handling flags, owner, RLS and retention |
+| [asvs-map.md](asvs-map.md) | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason |
+| [casa/](casa/README.md) | Google OAuth restricted-scope verification and CASA evidence pack for Gmail (T-513) |
+| [abuse-cases.md](abuse-cases.md) | Product misuse (mass applying, spam outreach, scraping misuse and more), each with controls and owning items |
 
 The source of truth is the Python register in `register/`; the markdown above is generated from it.
 

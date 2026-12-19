@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "dc8fb03250388b2fae3b5bfc",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@6e88eed228d3",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Moved 30 services onto Kubernetes with Terraform-managed clusters\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c351\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-00000000c350\",\"bullets\":[{\"text\":\"Moved 30 services onto Kubernetes with Terraform-managed clusters\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c351\"]},{\"text\":\"Added Prometheus alerts that cut mean time to detect from 20 to 4 minutes\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c352\"]},{\"text\":\"Wrote the incident review template adopted across engineering\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c353\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-00000000c3b4\",\"bullets\":[{\"text\":\"Automated server patching with Bash scripts across 200 hosts\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c3b5\"]},{\"text\":\"Ran the move of the billing database to AWS RDS\",\"factIds\":[\"0190f000-0000-7000-8000-00000000c3b6\"]}]}],\"skills\":[\"Terraform\",\"Kubernetes\",\"AWS\",\"Prometheus\",\"Bash\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1077,
+      "outputTokens": 1740,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

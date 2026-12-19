@@ -687,6 +687,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "Transcribe",
             },
             {
+              "Action": "kms:Encrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenSealOnly",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -1192,6 +1213,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -2213,6 +2255,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCredentials92347FCD": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: third-party OAuth tokens (Gmail)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysCredentialsAliasDD2FD462": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/credentials",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCredentials92347FCD",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysDataA2F7C5E6": {
       "DeletionPolicy": "Delete",
@@ -6869,6 +6968,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "Transcribe",
             },
             {
+              "Action": "kms:Encrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenSealOnly",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -7374,6 +7494,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -8373,6 +8514,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCredentials92347FCD": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: third-party OAuth tokens (Gmail)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysCredentialsAliasDD2FD462": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/credentials",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCredentials92347FCD",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysDataA2F7C5E6": {
       "DeletionPolicy": "Retain",

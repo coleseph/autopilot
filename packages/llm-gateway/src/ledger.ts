@@ -5,6 +5,9 @@
  */
 import type { Effort, ModelId } from './models.js';
 
+/** Embedding calls share the ledger; their model is not a chat model and they have no effort. */
+export type LedgerModel = ModelId | 'voyage-4-lite';
+
 export type LedgerOutcome =
   | 'ok'
   | 'cache_hit'
@@ -19,8 +22,8 @@ export type LedgerOutcome =
 export interface LedgerRow {
   readonly userId: string | null;
   readonly route: string;
-  readonly model: ModelId;
-  readonly effort: Effort;
+  readonly model: LedgerModel;
+  readonly effort: Effort | 'none';
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsdMicros: number;

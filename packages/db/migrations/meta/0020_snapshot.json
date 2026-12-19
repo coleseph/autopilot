@@ -2031,43 +2031,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'user'"
-        },
-        "source_import_id": {
-          "name": "source_import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "span_start": {
-          "name": "span_start",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "span_end": {
-          "name": "span_end",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "text_hash": {
-          "name": "text_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_edited_at": {
-          "name": "user_edited_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2129,33 +2092,6 @@
           "concurrently": false,
           "method": "hnsw",
           "with": {}
-        },
-        "experience_facts_dedupe_idx": {
-          "name": "experience_facts_dedupe_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "experience_item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "text_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2176,30 +2112,12 @@
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "experience_facts_source_import_id_resume_imports_id_fk": {
-          "name": "experience_facts_source_import_id_resume_imports_id_fk",
-          "tableFrom": "experience_facts",
-          "tableTo": "resume_imports",
-          "columnsFrom": ["source_import_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "experience_facts_origin_ck": {
-          "name": "experience_facts_origin_ck",
-          "value": "\"experience_facts\".\"origin\" in ('resume', 'user')"
-        },
-        "experience_facts_resume_span_ck": {
-          "name": "experience_facts_resume_span_ck",
-          "value": "\"experience_facts\".\"origin\" <> 'resume' or (\"experience_facts\".\"source_import_id\" is not null and \"experience_facts\".\"span_start\" is not null and \"experience_facts\".\"span_end\" is not null and \"experience_facts\".\"span_start\" >= 0 and \"experience_facts\".\"span_end\" > \"experience_facts\".\"span_start\")"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.experience_items": {
@@ -2261,63 +2179,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'role'"
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'user'"
-        },
-        "source_import_id": {
-          "name": "source_import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "header_start": {
-          "name": "header_start",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "header_end": {
-          "name": "header_end",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "match_key": {
-          "name": "match_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "start_precision": {
-          "name": "start_precision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "end_precision": {
-          "name": "end_precision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_current": {
-          "name": "is_current",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2348,27 +2209,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "experience_items_user_match_idx": {
-          "name": "experience_items_user_match_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "match_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2389,38 +2229,12 @@
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "experience_items_source_import_id_resume_imports_id_fk": {
-          "name": "experience_items_source_import_id_resume_imports_id_fk",
-          "tableFrom": "experience_items",
-          "tableTo": "resume_imports",
-          "columnsFrom": ["source_import_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "experience_items_kind_ck": {
-          "name": "experience_items_kind_ck",
-          "value": "\"experience_items\".\"kind\" in ('role', 'education', 'volunteer')"
-        },
-        "experience_items_origin_ck": {
-          "name": "experience_items_origin_ck",
-          "value": "\"experience_items\".\"origin\" in ('resume', 'user')"
-        },
-        "experience_items_header_span_ck": {
-          "name": "experience_items_header_span_ck",
-          "value": "(\"experience_items\".\"header_start\" is null and \"experience_items\".\"header_end\" is null) or (\"experience_items\".\"header_start\" is not null and \"experience_items\".\"header_end\" is not null and \"experience_items\".\"header_start\" >= 0 and \"experience_items\".\"header_end\" > \"experience_items\".\"header_start\")"
-        },
-        "experience_items_precision_ck": {
-          "name": "experience_items_precision_ck",
-          "value": "coalesce(\"experience_items\".\"start_precision\", 'year') in ('year', 'month') and coalesce(\"experience_items\".\"end_precision\", 'year') in ('year', 'month')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.projects": {
@@ -2471,12 +2285,6 @@
           "notNull": true,
           "default": false
         },
-        "source_import_id": {
-          "name": "source_import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2517,15 +2325,6 @@
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "projects_source_import_id_resume_imports_id_fk": {
-          "name": "projects_source_import_id_resume_imports_id_fk",
-          "tableFrom": "projects",
-          "tableTo": "resume_imports",
-          "columnsFrom": ["source_import_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2576,12 +2375,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "source_import_id": {
-          "name": "source_import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2612,27 +2405,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "skills_user_name_key": {
-          "name": "skills_user_name_key",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2643,15 +2415,6 @@
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "skills_source_import_id_resume_imports_id_fk": {
-          "name": "skills_source_import_id_resume_imports_id_fk",
-          "tableFrom": "skills",
-          "tableTo": "resume_imports",
-          "columnsFrom": ["source_import_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -8085,12 +7848,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "proof": {
-          "name": "proof",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8133,12 +7890,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "deletion_requests_status_ck": {
-          "name": "deletion_requests_status_ck",
-          "value": "\"deletion_requests\".\"status\" in ('scheduled', 'cancelled', 'running', 'completed', 'failed')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.export_jobs": {
@@ -8901,33 +8653,12 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "staff_users_auth_subject_key": {
-          "name": "staff_users_auth_subject_key",
-          "columns": [
-            {
-              "expression": "auth_subject",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "staff_users_role_ck": {
-          "name": "staff_users_role_ck",
-          "value": "\"staff_users\".\"role\" in ('support', 'admin')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.stripe_webhook_events": {
@@ -9125,18 +8856,6 @@
         },
         "scope": {
           "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "scopes": {
-          "name": "scopes",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ticket_ref": {
-          "name": "ticket_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": false

@@ -34,9 +34,11 @@ export {
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
+export * from './application-answers.js';
 export * from './enrichment.js';
 export * from './geo.js';
 export * from './scopes.js';
+export * from './vector.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
 export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
@@ -119,4 +121,5 @@ export {
   type UndoTarget,
 } from './gmail.js';
 export * from './experience.js';
+export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';

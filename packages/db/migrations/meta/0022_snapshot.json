@@ -1,5 +1,5 @@
 {
-  "id": "7c848617-7119-4d95-97e5-c9244b7b092b",
+  "id": "9b1a73dd-f31f-40b8-81cb-01c110c7a107",
   "prevId": "7c34f544-6859-4fe7-8290-1e58d5a139b4",
   "version": "7",
   "dialect": "postgresql",
@@ -3059,6 +3059,180 @@
         "answers_source_ck": {
           "name": "answers_source_ck",
           "value": "\"answers\".\"source\" in ('user', 'pack', 'composed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.application_answers": {
+      "name": "application_answers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_signature": {
+          "name": "field_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intent_key": {
+          "name": "intent_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "answer_ref": {
+          "name": "answer_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fact_ids": {
+          "name": "fact_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "validator_report": {
+          "name": "validator_report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "application_answers_field_key": {
+          "name": "application_answers_field_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "field_signature",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "application_answers_user_idx": {
+          "name": "application_answers_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "application_answers_user_id_users_id_fk": {
+          "name": "application_answers_user_id_users_id_fk",
+          "tableFrom": "application_answers",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "application_answers_application_id_applications_id_fk": {
+          "name": "application_answers_application_id_applications_id_fk",
+          "tableFrom": "application_answers",
+          "tableTo": "applications",
+          "columnsFrom": ["application_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "application_answers_decision_ck": {
+          "name": "application_answers_decision_ck",
+          "value": "\"application_answers\".\"decision\" in ('stored', 'derive', 'compose_text', 'skip_optional', 'needs_you')"
+        },
+        "application_answers_status_ck": {
+          "name": "application_answers_status_ck",
+          "value": "\"application_answers\".\"status\" in ('pending', 'ready', 'needs_you', 'superseded')"
+        },
+        "application_answers_one_value_ck": {
+          "name": "application_answers_one_value_ck",
+          "value": "num_nonnulls(\"application_answers\".\"answer_ref\", \"application_answers\".\"value\") <= 1"
+        },
+        "application_answers_composed_facts_ck": {
+          "name": "application_answers_composed_facts_ck",
+          "value": "\"application_answers\".\"decision\" <> 'compose_text' or \"application_answers\".\"status\" <> 'ready' or coalesce(cardinality(\"application_answers\".\"fact_ids\"), 0) >= 1"
         }
       },
       "isRLSEnabled": false
