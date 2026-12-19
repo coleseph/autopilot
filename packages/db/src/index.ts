@@ -49,3 +49,15 @@ export {
   OUTBOX_MAX_ATTEMPTS,
   type OutboxMessage,
 } from './outbox.js';
+export {
+  BOARD_BACKOFF_MAX_SECONDS,
+  BOARD_REFRESH_SECONDS,
+  claimDueBoards,
+  ensureJobSources,
+  recordBoardCheck,
+  upsertDiscoveredJobs,
+  type BoardCheck,
+  type DiscoveredJob,
+  type DueBoard,
+  type JobSourceDef,
+} from './discovery.js';

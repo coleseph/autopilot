@@ -13,6 +13,7 @@ import {
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  TEST_TERMS_FLAGS,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -94,8 +95,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
     companyId = c.rows[0]?.id ?? '';
     for (let i = 0; i < 2; i++) {
       const j = await tdb.pool.query<{ id: string }>(
-        'INSERT INTO jobs (title, company_id) VALUES ($1, $2) RETURNING id',
-        [`Job ${i}`, companyId],
+        'INSERT INTO jobs (title, company_id, terms_flags) VALUES ($1, $2, $3::jsonb) RETURNING id',
+        [`Job ${i}`, companyId, JSON.stringify(TEST_TERMS_FLAGS)],
       );
       jobIds.push(j.rows[0]?.id ?? '');
     }
