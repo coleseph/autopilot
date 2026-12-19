@@ -38,6 +38,8 @@ export const AUDIT_ACTIONS = [
   'guard.real_employer.block',
   'rls.violation',
   'validation.rejected_bypass',
+  'resume.import',
+  'resume.name_mismatch',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -81,6 +83,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'guard.real_employer.block': 'T-008',
   'rls.violation': 'T-101',
   'validation.rejected_bypass': 'T-108',
+  'resume.import': 'T-203',
+  'resume.name_mismatch': 'T-203',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -98,6 +102,7 @@ export const AUDIT_TARGET_TYPES = [
   'support_grant',
   'route',
   'system_scope',
+  'resume_import',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import type { Principal } from '../deps';
 import { createTestAuth } from '../../test/auth-helpers';
-import { fakeAnswers, testConfig } from '../../test/helpers';
+import { fakeAnswers, fakeExperience, testConfig } from '../../test/helpers';
 import { createProfilesService } from './service';
 import { createSupportService } from '../support/service';
 import { createVoiceService } from '../voice/service';
@@ -122,6 +122,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         voice: createVoiceService(),
         preferences: createPreferencesService(),
         answers: fakeAnswers,
+        experience: fakeExperience,
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {

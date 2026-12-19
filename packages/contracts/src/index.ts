@@ -7,6 +7,7 @@ export * from './routes/index';
 export * from './routes/auth';
 export * from './routes/health';
 export * from './routes/files';
+export * from './routes/experience';
 export * from './routes/openapi';
 export * from './routes/profiles';
 export * from './routes/support';

@@ -88,3 +88,4 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
+export * from './experience.js';
