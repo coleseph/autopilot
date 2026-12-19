@@ -4,9 +4,8 @@ import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { testConfig } from '../../test/helpers';
+import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
-import { fakeProfiles } from '../../test/helpers';
 import { createVoiceService } from './service';
 
 const A = randomUUID();
@@ -44,26 +43,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-209 voice profile (real Postgres)
         `${n}@x.test`,
       ]);
     }
-    app = await buildApp({
-      config: testConfig(),
-      db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
-      profiles: fakeProfiles,
-      voice,
-      logger: { error: () => undefined, info: () => undefined },
-      principals: {
-        resolve: (h) =>
-          Promise.resolve(
-            typeof h['x-test-user'] === 'string'
-              ? {
-                  userId: h['x-test-user'],
-                  audience: 'web',
-                  csrfToken: 'csrf-1',
-                  authTime: Math.floor(Date.now() / 1000),
-                }
-              : null,
-          ),
-      },
-    });
+    app = await buildApp(
+      testDeps({
+        db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
+        voice,
+        principals: {
+          resolve: (h) =>
+            Promise.resolve(
+              typeof h['x-test-user'] === 'string'
+                ? {
+                    userId: h['x-test-user'],
+                    audience: 'web',
+                    csrfToken: 'csrf-1',
+                    authTime: Math.floor(Date.now() / 1000),
+                  }
+                : null,
+            ),
+        },
+      }),
+    );
   });
   afterAll(async () => {
     await app.close();
