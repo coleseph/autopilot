@@ -10,6 +10,8 @@ const HOSTS: Readonly<Record<string, string>> = {
   'boards.eu.greenhouse.io': 'https://boards-api.eu.greenhouse.io',
   'job-boards.eu.greenhouse.io': 'https://boards-api.eu.greenhouse.io',
 };
+/** Hostnames a Greenhouse application page can be served from (the extension's host permissions). */
+export const GREENHOUSE_HOSTS: readonly string[] = Object.freeze(Object.keys(HOSTS));
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
 const JOB_ID = /^[0-9]{1,20}$/;
 

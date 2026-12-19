@@ -110,4 +110,40 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
     const second = await runDiscovery(data, registry, runtime);
     expect(second).toMatchObject({ boards: 1, notModified: 1, jobs: 0 });
   });
+  it('closes jobs a refresh no longer lists, but never on an empty refresh (T-307)', async () => {
+    const make = (
+      list: { id: string; title: string }[],
+    ): ReturnType<typeof createDiscoveryRuntime> =>
+      createDiscoveryRuntime({
+        userAgent: 'AutopilotBot/0.1 (+https://autopilot.example/bot)',
+        transport: () =>
+          Promise.resolve({
+            status: 200,
+            headers: { etag: `"c${String(list.length)}${list[0]?.id ?? 'x'}"` },
+            body: Readable.from([Buffer.from(JSON.stringify(list))]),
+          }),
+        resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+      });
+    const registry = new ConnectorRegistry([connector]);
+    const open = async (): Promise<string[]> =>
+      (
+        await tdb.pool.query<{ title: string }>(
+          'SELECT title FROM jobs WHERE closed_at IS NULL ORDER BY title',
+        )
+      ).rows.map((r) => r.title);
+    const rerun = async (list: { id: string; title: string }[]): Promise<void> => {
+      await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL, etag = NULL');
+      await runDiscovery(data, registry, make(list));
+    };
+
+    await rerun([
+      { id: '7', title: 'Platform Engineer' },
+      { id: '8', title: 'Data Engineer' },
+    ]);
+    expect(await open()).toEqual(['Data Engineer', 'Platform Engineer']);
+    await rerun([{ id: '7', title: 'Platform Engineer' }]);
+    expect(await open()).toEqual(['Platform Engineer']);
+    await rerun([]);
+    expect(await open()).toEqual(['Platform Engineer']);
+  });
 });

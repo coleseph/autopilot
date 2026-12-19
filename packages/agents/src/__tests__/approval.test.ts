@@ -14,6 +14,7 @@ const base: ApprovalFacts = {
   },
   session: { id: 's1', authTime: new Date(now.getTime() - 60_000) },
   killed: false,
+  suppressed: false,
   approvalsInSession: 0,
   approvedThisWeek: 0,
   recipientContactedRecently: false,
@@ -22,12 +23,20 @@ const with_ = (over: Partial<ApprovalFacts>, action: Partial<ApprovalFacts['acti
   decideApproval({ ...base, ...over, action: { ...base.action, ...action } });
 
 describe('approval guard', () => {
+  it('checks the kill switch before suppression, and suppression before anything else', () => {
+    expect(with_({ killed: true, suppressed: true })).toEqual({ ok: false, reason: 'kill_switch' });
+    expect(
+      with_({ suppressed: true, recipientContactedRecently: true, approvedThisWeek: 99 }),
+    ).toEqual({ ok: false, reason: 'suppressed' });
+  });
+
   it('approves a fresh pending action', () => {
     expect(with_({})).toEqual({ ok: true });
   });
 
   it.each([
     ['kill_switch', { killed: true }, {}],
+    ['suppressed', { suppressed: true }, {}],
     ['not_pending', {}, { status: 'approved' as const }],
     ['not_pending', {}, { status: 'executed' as const }],
     ['run_not_active', {}, { runStatus: 'killed' }],
