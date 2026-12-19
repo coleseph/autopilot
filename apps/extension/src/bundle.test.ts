@@ -78,6 +78,10 @@ describe('built bundles (T-408 §8)', () => {
     }
   });
 
+  it('T-726: the test-only panel hook is not in the shipped background', () => {
+    expect(files['background.js']).not.toContain('__autopilotTestPanel');
+  });
+
   it('the prod build target and origins are fixed at build time', () => {
     expect(files['background.js']).toContain('"https://api.autopilot.example"');
     expect(files['background.js']).not.toContain('__AUTOPILOT_BUILD_TARGET__');

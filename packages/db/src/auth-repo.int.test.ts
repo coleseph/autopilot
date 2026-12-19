@@ -55,10 +55,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
         absoluteMs: lim.absoluteMs,
       }),
     );
+  const pairFrom = (user: string, tag: string, installationId: string) =>
+    withUserTx(db, user, (tx) =>
+      createPairing(tx, {
+        userId: user,
+        deviceLabel: 'Chrome on Linux',
+        installationId,
+        tokenHash: h(tag),
+        now: t0,
+        absoluteMs: lim.absoluteMs,
+      }),
+    );
   const rotate = (user: string, from: string, to: string, now: Date) =>
     withUserTx(db, user, (tx) =>
       rotateRefreshToken(tx, { presentedHash: h(from), nextHash: h(to), now, ...lim }),
     );
+
+  it("T-726: a pairing from the same install replaces the user's older one, never another user's", async () => {
+    const install = randomUUID();
+    const first = await pairFrom(a, 'i1', install);
+    expect(first.replaced).toEqual([]);
+    const theirs = await pairFrom(b, 'i2', install);
+    expect(theirs.replaced).toEqual([]);
+    expect((await rotate(a, 'i1', 'i1b', at(1000))).kind).toBe('ok');
+    const second = await pairFrom(a, 'i3', install);
+    expect(second.replaced).toEqual([first.pairingId]);
+    // The old family is dead, including the rotated successor; the other user's pairing lives.
+    expect((await rotate(a, 'i1b', 'i1c', at(2000))).kind).toBe('invalid');
+    expect((await rotate(b, 'i2', 'i2b', at(2000))).kind).toBe('ok');
+    expect((await rotate(a, 'i3', 'i3b', at(2000))).kind).toBe('ok');
+    // Leave no live pairings behind for the tests that list devices.
+    await withUserTx(db, b, (tx) => revokePairing(tx, b, theirs.pairingId, at(3000)));
+    await withUserTx(db, a, (tx) => revokePairing(tx, a, second.pairingId, at(3000)));
+  });
 
   it('rotates once, then a late replay revokes the whole family', async () => {
     const ref = await pair(a, 'a1');

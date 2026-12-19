@@ -32,8 +32,13 @@ export function exchangeCode(
   deps: ApiDeps,
   code: string,
   codeVerifier: string,
+  installationId?: string,
 ): Promise<TokenPair> {
-  return callRoute(authExtensionToken, { body: { code, codeVerifier } }, opts(deps));
+  return callRoute(
+    authExtensionToken,
+    { body: { code, codeVerifier, ...(installationId === undefined ? {} : { installationId }) } },
+    opts(deps),
+  );
 }
 
 /** Refresh for the token store: maps a refused refresh to RefreshRejectedError. */
@@ -76,7 +81,7 @@ export function createAuthedApi(deps: ApiDeps, tokens: TokenStore): AuthedApi {
         return await once(contract, a, true);
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          await tokens.clear();
+          await tokens.revoke();
           throw new NotPairedError();
         }
         throw err;

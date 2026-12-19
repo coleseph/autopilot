@@ -62,6 +62,7 @@ describe('background wiring (T-408 part 1)', () => {
     expect(await bg.handle({ type: 'panel.state' }, panelSender())).toEqual({
       paired: false,
       prefs: { autoFillOnOpen: false },
+      pairing: { state: 'never_paired' },
     });
     expect(await bg.handle({ type: 'pair.start' }, panelSender())).toEqual({ ok: true });
     expect(await bg.handle({ type: 'panel.state' }, panelSender())).toMatchObject({ paired: true });
@@ -131,8 +132,85 @@ describe('background wiring (T-408 part 1)', () => {
     const respond = vi.fn();
     expect(listeners[0]?.({ type: 'panel.state' }, panelSender(), respond)).toBe(true);
     await vi.waitFor(() => {
-      expect(respond).toHaveBeenCalledWith({ paired: false, prefs: { autoFillOnOpen: false } });
+      expect(respond).toHaveBeenCalledWith({
+        paired: false,
+        prefs: { autoFillOnOpen: false },
+        pairing: { state: 'never_paired' },
+      });
     });
     expect(EXT_ID).toHaveLength(32);
+  });
+
+  describe('pairing across browser restarts (T-726 §3, D-24)', () => {
+    const pairUrls: URL[] = [];
+    const exchanged: unknown[] = [];
+    const launch = ({ url }: { url: string }) => {
+      const u = new URL(url);
+      pairUrls.push(u);
+      return Promise.resolve(
+        `${u.searchParams.get('redirect_uri')}?code=${'c'.repeat(32)}&state=${u.searchParams.get('state')}`,
+      );
+    };
+    const fetch = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      exchanged.push(JSON.parse(typeof init?.body === 'string' ? init.body : 'null'));
+      return Promise.resolve(jsonResponse(200, tokens(1)));
+    });
+    const state = async (bg: ReturnType<typeof startBackground>) =>
+      ((await bg.handle({ type: 'panel.state' }, panelSender())) as { pairing: { state: string } })
+        .pairing.state;
+
+    it('a restart empties storage.session only: the panel says the session ended, one click reconnects with the same install id', async () => {
+      pairUrls.length = 0;
+      exchanged.length = 0;
+      const first = fakeChrome(launch);
+      const bg1 = startBackground(first.chrome, config, { fetch, crypto: testCrypto });
+      expect(await state(bg1)).toBe('never_paired');
+      await bg1.handle({ type: 'pair.start' }, panelSender());
+      expect(pairUrls[0]?.searchParams.has('prompt')).toBe(false);
+      expect(await state(bg1)).toBe('paired');
+
+      // Restart: a new worker, the same storage.local, an empty storage.session.
+      const second = fakeChrome(launch);
+      for (const [k, v] of first.local.data) second.local.data.set(k, v);
+      const bg2 = startBackground(second.chrome, config, { fetch, crypto: testCrypto });
+      expect(await state(bg2)).toBe('session_ended');
+      expect(await bg2.tokens.isPaired()).toBe(false);
+      await bg2.handle({ type: 'pair.start' }, panelSender());
+      expect(pairUrls[1]?.searchParams.get('prompt')).toBe('reconnect');
+      expect(await state(bg2)).toBe('paired');
+
+      const ids = exchanged.map((b) => (b as { installationId: string }).installationId);
+      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[1]).toBe(ids[0]);
+      // storage.local never holds a token, code, verifier or plan value.
+      const allowed = new Set<string>([
+        'deviceLabel',
+        'installationId',
+        'lastUnpairReason',
+        'pairedBefore',
+      ]);
+      for (const k of second.local.data.keys()) expect(allowed.has(k), k).toBe(true);
+      const dump = JSON.stringify([...second.local.data]);
+      expect(dump).not.toContain('r'.repeat(40));
+      expect(dump).not.toContain('c'.repeat(32));
+    });
+
+    it('a refused refresh shows revoked; Disconnect shows the plain connect state', async () => {
+      const refused = vi.fn(() => Promise.resolve(jsonResponse(401, errorBody('unauthenticated'))));
+      const a = fakeChrome(launch);
+      const bgA = startBackground(a.chrome, config, { fetch: refused, crypto: testCrypto });
+      await bgA.tokens.save(tokens(1));
+      await bgA.tokens.accessToken({ forceRefresh: true }).catch(() => undefined);
+      expect(await state(bgA)).toBe('revoked');
+      await bgA.handle({ type: 'pair.start' }, panelSender()).catch(() => undefined);
+
+      const b = fakeChrome(launch);
+      const bgB = startBackground(b.chrome, config, { fetch, crypto: testCrypto });
+      await bgB.handle({ type: 'pair.start' }, panelSender());
+      await bgB.handle({ type: 'pair.disconnect' }, panelSender());
+      expect(await state(bgB)).toBe('never_paired');
+      await bgB.handle({ type: 'pair.start' }, panelSender());
+      expect(await state(bgB)).toBe('paired');
+    });
   });
 });
