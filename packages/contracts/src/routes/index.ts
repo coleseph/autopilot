@@ -16,7 +16,18 @@ import {
   authStepUpChallenge,
   authStepUpVerify,
 } from './auth';
-import { experienceImportsCreate, experienceImportsGet } from './experience';
+import {
+  experienceFactCreate,
+  experienceFactDelete,
+  experienceFactSource,
+  experienceFactUpdate,
+  experienceGet,
+  experienceImportsCreate,
+  experienceImportsGet,
+  experienceItemCreate,
+  experienceItemDelete,
+  experienceItemUpdate,
+} from './experience';
 import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
 import { openapiDoc } from './openapi';
@@ -48,6 +59,14 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 export const routes = {
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
+  'experience.get': experienceGet,
+  'experience.factSource': experienceFactSource,
+  'experience.factUpdate': experienceFactUpdate,
+  'experience.factDelete': experienceFactDelete,
+  'experience.factCreate': experienceFactCreate,
+  'experience.itemCreate': experienceItemCreate,
+  'experience.itemUpdate': experienceItemUpdate,
+  'experience.itemDelete': experienceItemDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.download': filesDownload,

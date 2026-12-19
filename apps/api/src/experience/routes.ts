@@ -1,4 +1,16 @@
-import { AppError, experienceImportsCreate, experienceImportsGet } from '@autopilot/contracts';
+import {
+  AppError,
+  experienceFactCreate,
+  experienceFactDelete,
+  experienceFactSource,
+  experienceFactUpdate,
+  experienceGet,
+  experienceImportsCreate,
+  experienceImportsGet,
+  experienceItemCreate,
+  experienceItemDelete,
+  experienceItemUpdate,
+} from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -13,6 +25,8 @@ export function registerExperienceRoutes(app: FastifyInstance): void {
   const svc = app.autopilot.experience;
   const tx = (c: { tx: UserTx | null }): UserTx => need(c.tx, 'transaction');
   const uid = (c: { principal: Principal | null }): string => need(c.principal, 'principal').userId;
+  const ownsFact = (t: UserTx, p: Principal, id: string) => svc.ownsFact(t, p.userId, id);
+  const ownsItem = (t: UserTx, p: Principal, id: string) => svc.ownsItem(t, p.userId, id);
 
   defineRoute(app, experienceImportsCreate, {
     handler: (c) => svc.createImport(tx(c), uid(c), c.body.fileId),
@@ -20,5 +34,38 @@ export function registerExperienceRoutes(app: FastifyInstance): void {
   defineRoute(app, experienceImportsGet, {
     ownership: (t, p, id) => svc.ownsImport(t, p.userId, id),
     handler: (c) => svc.getImport(tx(c), uid(c), c.params.importId),
+  });
+  defineRoute(app, experienceGet, { handler: (c) => svc.bank(tx(c), uid(c)) });
+  defineRoute(app, experienceFactSource, {
+    ownership: ownsFact,
+    handler: (c) => svc.factSource(uid(c), c.params.factId),
+  });
+  defineRoute(app, experienceFactUpdate, {
+    ownership: ownsFact,
+    handler: (c) => svc.updateFact(tx(c), uid(c), c.params.factId, c.body),
+  });
+  defineRoute(app, experienceFactDelete, {
+    ownership: ownsFact,
+    handler: async (c) => {
+      await svc.deleteFact(tx(c), uid(c), c.params.factId);
+      return { deleted: true as const };
+    },
+  });
+  defineRoute(app, experienceFactCreate, {
+    handler: (c) => svc.createFact(tx(c), uid(c), c.body),
+  });
+  defineRoute(app, experienceItemCreate, {
+    handler: (c) => svc.createItem(tx(c), uid(c), c.body),
+  });
+  defineRoute(app, experienceItemUpdate, {
+    ownership: ownsItem,
+    handler: (c) => svc.updateItem(tx(c), uid(c), c.params.itemId, c.body),
+  });
+  defineRoute(app, experienceItemDelete, {
+    ownership: ownsItem,
+    handler: async (c) => {
+      await svc.deleteItem(tx(c), uid(c), c.params.itemId);
+      return { deleted: true as const };
+    },
   });
 }

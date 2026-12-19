@@ -41,6 +41,7 @@ export const AUDIT_ACTIONS = [
   'validation.rejected_bypass',
   'resume.import',
   'resume.name_mismatch',
+  'resume.source_view',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -87,6 +88,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'validation.rejected_bypass': 'T-108',
   'resume.import': 'T-203',
   'resume.name_mismatch': 'T-203',
+  'resume.source_view': 'T-203',
 };
 
 export const AUDIT_TARGET_TYPES = [
