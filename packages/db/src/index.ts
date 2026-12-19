@@ -44,6 +44,7 @@ export * from './geo.js';
 export * from './insights.js';
 export * from './auto-attempts.js';
 export * from './snapshots.js';
+export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';

@@ -46,6 +46,7 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/v1/webhooks/gmail',
   '/v1/optout',
   '/v1/webhooks/stripe',
+  '/v1/internal/auto-attempt/*',
 ] as const;
 
 /**
@@ -53,7 +54,13 @@ export const PUBLIC_PATH_ALLOWLIST = [
  * token). The session resolver skips them and the handler receives the raw Authorization header;
  * no other route ever sees it.
  */
-export const EXTERNAL_BEARER_PATHS = ['/v1/webhooks/gmail'] as const;
+export const EXTERNAL_BEARER_PATHS = [
+  '/v1/webhooks/gmail',
+  // The Auto runner's one-time attempt token (T-409): `Authorization: Attempt <token>`.
+  '/v1/internal/auto-attempt/bundle',
+  '/v1/internal/auto-attempt/submit-intent',
+  '/v1/internal/auto-attempt/result',
+] as const;
 
 /**
  * Public paths whose callers sign the exact request bytes (Stripe, T-508). The body is not parsed:
