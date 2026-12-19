@@ -402,7 +402,7 @@ describe('security event logging (ASVS V16.3)', () => {
       payload: { name: 'a' },
     });
     expect(bad.statusCode).toBe(403); // web POST without the CSRF token
-    const denied = warnings.filter((w) => w['event'] === 'security_denied');
+    const denied = warnings.filter((w) => w['event'] === 'authz.denied');
     expect(denied).toHaveLength(2);
     expect(denied[0]).toMatchObject({ code: 'unauthenticated', route: '/v1/widgets/:widgetId' });
     expect(denied[0]).not.toHaveProperty('userId');
@@ -410,6 +410,35 @@ describe('security event logging (ASVS V16.3)', () => {
     expect(String(denied[1]?.['traceId'])).toMatch(/^[0-9a-f]{32}$/);
     // The route pattern is logged, never the raw URL with its ids.
     expect(JSON.stringify(denied)).not.toContain(R1);
+  });
+
+  it('T-510: test for ASVS V16.3.2 an ownership failure is logged as ownership_denied while the 404 stays identical', async () => {
+    const app = await testApp();
+    const OTHER = '00000000-0000-4000-8000-0000000000ff';
+    warnings.length = 0;
+    const foreign = await app.inject({ url: `/v1/widgets/${R1}`, headers: as(USER_B) });
+    const missing = await app.inject({ url: `/v1/widgets/${OTHER}`, headers: as(USER_B) });
+    expect(foreign.statusCode).toBe(404);
+    expect(missing.statusCode).toBe(404);
+    const strip = (b: string) => b.replace(/"traceId":"[0-9a-f]+"/, '');
+    expect(strip(foreign.body)).toBe(strip(missing.body));
+    // The ownership hook cannot tell a foreign resource from a missing one, so both are logged.
+    const denied = warnings.filter((w) => w['code'] === 'ownership_denied');
+    expect(denied).toHaveLength(2);
+    expect(denied[0]).toMatchObject({
+      event: 'authz.denied',
+      route: '/v1/widgets/:widgetId',
+      resourceKind: expect.any(String) as string,
+      userId: USER_B,
+      audience: 'web',
+    });
+    expect(JSON.stringify(denied)).not.toContain(R1);
+    // An owner reading their own resource logs nothing.
+    warnings.length = 0;
+    expect((await app.inject({ url: `/v1/widgets/${R1}`, headers: as(USER_A) })).statusCode).toBe(
+      200,
+    );
+    expect(warnings).toHaveLength(0);
   });
 
   it('T-510: test for ASVS V16.3.3 input validation bypass attempts are logged without their content', async () => {
@@ -423,7 +452,7 @@ describe('security event logging (ASVS V16.3)', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ event: 'security_denied', code: 'invalid_request' });
+    expect(warnings[0]).toMatchObject({ event: 'control.bypass_attempt', code: 'invalid_request' });
     expect(JSON.stringify(warnings)).not.toContain('SECRET');
   });
 

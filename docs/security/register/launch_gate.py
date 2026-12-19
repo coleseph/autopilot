@@ -174,7 +174,10 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V16.3.2": [
+      # V16.3.2-4: denials are log-only by design. The `authz-denial-spike` alarm reads the `authz.denied`
+    # log line, so a scan cannot flood audit_events; the catalog action of that name is not emitted.
+    "V16.3.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.2 an ownership failure is logged as ownership_denied while the 404 stays identical"},
         {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.2 a failed authorization is logged with route, actor and trace id"},
     ],
     "V16.3.3": [
