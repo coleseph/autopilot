@@ -1,0 +1,244 @@
+/**
+ * SSRF-safe fetcher for discovery (T-301 S1/S2, TM-DSC-01, TM-DSC-03, AB-04).
+ *
+ * - URL policy and DNS answers checked before every hop (net-policy.ts); the
+ *   transport connects only to the checked address.
+ * - Redirects are followed by hand, at most 3, each hop checked again.
+ * - One deadline covers the whole fetch including redirects.
+ * - Size caps on wire bytes and on decoded bytes, enforced while streaming, so a
+ *   decompression bomb stops at the cap instead of filling memory.
+ * - Conditional requests (ETag / If-Modified-Since); 304 returns no body.
+ * - An honest User-Agent naming a contact page (TM-DSC-04).
+ */
+import { lookup } from 'node:dns/promises';
+import { Transform, type Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import {
+  assertFetchableUrl,
+  FetchPolicyError,
+  resolvePublic,
+  type ResolvedAddress,
+  type Resolver,
+} from './net-policy.js';
+import type { Transport } from './transport.js';
+
+export interface FetchLimits {
+  /** Max decoded body bytes. */
+  readonly maxBytes: number;
+  /** Max bytes on the wire (before decompression). */
+  readonly maxWireBytes: number;
+  /** Deadline for the whole fetch, redirects included. */
+  readonly timeoutMs: number;
+  readonly maxRedirects: number;
+}
+
+export const DEFAULT_LIMITS: FetchLimits = {
+  maxBytes: 5 * 1024 * 1024,
+  maxWireBytes: 5 * 1024 * 1024,
+  timeoutMs: 15_000,
+  maxRedirects: 3,
+};
+
+export interface FetchRequest {
+  readonly url: string;
+  readonly etag?: string;
+  readonly lastModified?: string;
+  readonly accept?: string;
+}
+
+export interface FetchResult {
+  readonly status: number;
+  /** Final URL after redirects. */
+  readonly url: string;
+  readonly notModified: boolean;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: Buffer;
+  readonly etag?: string;
+  readonly lastModified?: string;
+  /** URLs of the redirect hops followed, in order. */
+  readonly redirects: readonly string[];
+}
+
+export type Fetcher = (req: FetchRequest, signal?: AbortSignal) => Promise<FetchResult>;
+
+export interface SafeFetcherOptions {
+  readonly transport: Transport;
+  /** e.g. `AutopilotBot/1.0 (+https://example.com/bot)`; must name a contact page. */
+  readonly userAgent: string;
+  readonly resolve?: Resolver;
+  readonly limits?: Partial<FetchLimits>;
+}
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const USER_AGENT = /^[A-Za-z][A-Za-z0-9-]*\/[0-9][0-9A-Za-z.-]* \(\+https:\/\/[^\s)]+\)$/;
+
+/** Resolver backed by the system resolver, returning every answer. */
+export const systemResolver: Resolver = async (hostname) =>
+  (await lookup(hostname, { all: true, order: 'verbatim' })).map((a) => ({
+    address: a.address,
+    family: a.family === 6 ? 6 : 4,
+  }));
+
+function decoderFor(encoding: string | undefined): Transform | undefined {
+  const e = (encoding ?? 'identity').trim().toLowerCase();
+  if (e === '' || e === 'identity') return undefined;
+  if (e === 'gzip' || e === 'x-gzip') return createGunzip();
+  if (e === 'deflate') return createInflate();
+  if (e === 'br') return createBrotliDecompress();
+  throw new FetchPolicyError('unsupported_encoding', `content-encoding ${e} is not supported`);
+}
+
+function wireCounter(max: number): Transform {
+  let seen = 0;
+  return new Transform({
+    transform(chunk: Buffer, _enc, done) {
+      seen += chunk.length;
+      if (seen > max) {
+        done(
+          new FetchPolicyError('response_too_large', `response exceeds ${String(max)} wire bytes`),
+        );
+      } else done(null, chunk);
+    },
+  });
+}
+
+async function readCapped(
+  body: Readable,
+  encoding: string | undefined,
+  limits: FetchLimits,
+  signal: AbortSignal,
+): Promise<Buffer> {
+  const decoder = decoderFor(encoding);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  // pipeline() may surface the teardown AbortError instead of the sink's error; keep ours.
+  let refused: FetchPolicyError | undefined;
+  const sink = async (source: AsyncIterable<Buffer>): Promise<void> => {
+    for await (const chunk of source) {
+      size += chunk.length;
+      if (size > limits.maxBytes) {
+        refused = new FetchPolicyError(
+          'response_too_large',
+          `response exceeds ${String(limits.maxBytes)} bytes`,
+        );
+        throw refused;
+      }
+      chunks.push(chunk);
+    }
+  };
+  try {
+    if (decoder) await pipeline(body, wireCounter(limits.maxWireBytes), decoder, sink, { signal });
+    else await pipeline(body, wireCounter(limits.maxWireBytes), sink, { signal });
+  } catch (err) {
+    throw refused ?? err;
+  }
+  return Buffer.concat(chunks, size);
+}
+
+type Hop =
+  | { readonly kind: 'redirect'; readonly to: URL }
+  | {
+      readonly kind: 'done';
+      readonly status: number;
+      readonly headers: Record<string, string>;
+      readonly body: Buffer;
+    };
+
+interface HopContext {
+  readonly options: SafeFetcherOptions;
+  readonly limits: FetchLimits;
+  readonly resolve: Resolver;
+  readonly signal: AbortSignal;
+}
+
+/** One request to a checked URL; redirects are reported, not followed. */
+async function fetchHop(
+  ctx: HopContext,
+  url: URL,
+  req: FetchRequest,
+  first: boolean,
+): Promise<Hop> {
+  const address: ResolvedAddress = await resolvePublic(url.hostname, ctx.resolve);
+  const headers: Record<string, string> = {
+    'user-agent': ctx.options.userAgent,
+    accept: req.accept ?? 'application/json, text/html;q=0.9, */*;q=0.1',
+    'accept-encoding': 'gzip, br, deflate',
+  };
+  // Conditional headers apply to the URL the caller asked for only.
+  if (first && req.etag !== undefined) headers['if-none-match'] = req.etag;
+  if (first && req.lastModified !== undefined) headers['if-modified-since'] = req.lastModified;
+  const res = await ctx.options.transport({ url, address, headers, signal: ctx.signal });
+
+  if (REDIRECTS.has(res.status)) {
+    res.body.destroy();
+    const location = res.headers['location'];
+    if (location === undefined) {
+      throw new FetchPolicyError('redirect_without_location', 'redirect without Location');
+    }
+    return { kind: 'redirect', to: new URL(location, url) };
+  }
+  const declared = Number(res.headers['content-length']);
+  if (Number.isFinite(declared) && declared > ctx.limits.maxWireBytes) {
+    res.body.destroy();
+    throw new FetchPolicyError(
+      'response_too_large',
+      `content-length ${String(declared)} exceeds the cap`,
+    );
+  }
+  if (res.status === 304) {
+    res.body.destroy();
+    return { kind: 'done', status: 304, headers: res.headers, body: Buffer.alloc(0) };
+  }
+  const body = await readCapped(res.body, res.headers['content-encoding'], ctx.limits, ctx.signal);
+  return { kind: 'done', status: res.status, headers: res.headers, body };
+}
+
+export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
+  if (!USER_AGENT.test(options.userAgent)) {
+    throw new Error('userAgent must look like "Name/1.0 (+https://contact-page)"');
+  }
+  const limits: FetchLimits = { ...DEFAULT_LIMITS, ...options.limits };
+  const resolve = options.resolve ?? systemResolver;
+
+  return async (req, outer) => {
+    const deadline = AbortSignal.timeout(limits.timeoutMs);
+    const signal = outer ? AbortSignal.any([outer, deadline]) : deadline;
+    const ctx: HopContext = { options, limits, resolve, signal };
+    const redirects: string[] = [];
+    let url = assertFetchableUrl(req.url);
+    try {
+      for (;;) {
+        const hop = await fetchHop(ctx, url, req, redirects.length === 0);
+        if (hop.kind === 'redirect') {
+          if (redirects.length >= limits.maxRedirects) {
+            throw new FetchPolicyError(
+              'too_many_redirects',
+              `more than ${String(limits.maxRedirects)} redirects`,
+            );
+          }
+          url = assertFetchableUrl(hop.to);
+          redirects.push(url.href);
+          continue;
+        }
+        const etag = hop.headers['etag'];
+        const lastModified = hop.headers['last-modified'];
+        return {
+          status: hop.status,
+          url: url.href,
+          notModified: hop.status === 304,
+          headers: hop.headers,
+          body: hop.body,
+          ...(etag === undefined ? {} : { etag }),
+          ...(lastModified === undefined ? {} : { lastModified }),
+          redirects,
+        };
+      }
+    } catch (err) {
+      if (deadline.aborted && !(err instanceof FetchPolicyError)) {
+        throw new FetchPolicyError('timeout', `fetch exceeded ${String(limits.timeoutMs)} ms`);
+      }
+      throw err;
+    }
+  };
+}

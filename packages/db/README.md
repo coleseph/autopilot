@@ -47,3 +47,9 @@ Idempotent (upsert on `title_catalog_title_source_key`). Titles are folded with 
 - Migration 0006: `applications_state_guard` rejects any state change unless `app.state_transition` names that row (set only by `applyTransition`), and new rows must start in discovered, matched or queued; the deferred `applications_state_event` trigger rejects, at commit, a state change without its matching `application_events` row.
 - Outbox (`src/outbox.ts`): `enqueueOutbox` validates payloads against `OUTBOX_PAYLOADS` (ids and enums only) and dedupes on the key; `claimOutbox` leases rows for 5 minutes with `SKIP LOCKED`, sends invalid rows to `dead`; `markOutboxFailed` backs off 30 s doubling to 1 h, dead after 8 attempts.
 - `@autopilot/db/testing` exports the throwaway-database helper for other packages' integration tests.
+- `seedApplication(pool, { userId, state, ... })` in `@autopilot/db/testing` creates an application already in a given state for tests (the triggers refuse direct inserts in non-initial states).
+
+## Discovery (T-301)
+
+- Migration 0008: `job_sources.terms_flags` and `jobs.terms_flags` are NOT NULL and must be objects with the `TermsFlagsSchema` keys. Tests that insert jobs use `TEST_TERMS_FLAGS` from `@autopilot/db/testing`.
+- `src/discovery.ts`, all under `withSystemTx` scope `discovery` (global tables only): `ensureJobSources` upserts sources with validated flags; `claimDueBoards` leases due boards with `SKIP LOCKED` (hourly, doubling per failure up to a week); `recordBoardCheck` stores health, failure count and ETag; `upsertDiscoveredJobs` writes jobs on `(source_id, external_id)` with the source's flags. T-306 adds dedupe, hashing and versions.

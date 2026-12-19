@@ -1,7 +1,7 @@
 /**
  * Repository for agent runs, actions and drafts (T-607). Every function runs in the user's own
  * transaction (withUserTx), so RLS scopes it to that user. The agent_actions trigger (migration
- * 0008) is the backstop: actions start pending_approval, need a running run of the same user,
+ * 0009) is the backstop: actions start pending_approval, need a running run of the same user,
  * and reach executed only through approved.
  */
 import { randomUUID } from 'node:crypto';

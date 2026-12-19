@@ -27,7 +27,7 @@ and sends every message themselves.
 - `executeAction` hands an approved draft to the user's client as a `mailto:` link or text to copy
   and marks it executed. `gmail_send` and `linkedin_share` are refused until their own consent
   and items land.
-- Migration 0008 enforces the lifecycle in Postgres: new actions are pending with no approval
+- Migration 0009 enforces the lifecycle in Postgres: new actions are pending with no approval
   fields, identity fields never change, and `executed` is reachable only from `approved`, so a
   direct UPDATE cannot skip approval.
 

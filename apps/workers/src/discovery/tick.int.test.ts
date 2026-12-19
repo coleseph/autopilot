@@ -1,0 +1,113 @@
+/**
+ * T-301 end to end on real Postgres: one discovery tick claims a board, fetches it
+ * through the SSRF-safe stack (fake transport), stores jobs with terms flags (AC 3)
+ * and records the board's ETag; the next tick sends it and stores nothing new.
+ */
+import { Readable } from 'node:stream';
+import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  ConnectorRegistry,
+  createDiscoveryRuntime,
+  type SourceConnector,
+  type Transport,
+} from '@autopilot/sources';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runDiscovery } from './tick.js';
+
+const connector: SourceConnector = {
+  ats: 'fixture',
+  mode: 'api',
+  source: {
+    key: 'fixture_ats',
+    name: 'Fixture ATS',
+    licenceNote: 'Synthetic test source.',
+    terms: {
+      v: 1,
+      source: 'fixture_ats',
+      access: 'public_api',
+      automatedApply: 'allowed',
+      attributionRequired: false,
+      rawRetentionDays: 90,
+      reviewedAt: '2026-12-19',
+    },
+  },
+  async list(board, client, signal) {
+    const res = await client.fetch(
+      {
+        url: `https://board.fixture-ats.test/api/${board.slug}/jobs`,
+        ...(board.etag === null ? {} : { etag: board.etag }),
+      },
+      signal,
+    );
+    if (res.notModified) return { notModified: true, postings: [] };
+    const jobs = JSON.parse(res.body.toString()) as { id: string; title: string }[];
+    return {
+      notModified: false,
+      postings: jobs.map((j) => ({
+        externalId: j.id,
+        url: `https://board.fixture-ats.test/${board.slug}/jobs/${j.id}`,
+        payload: j,
+      })),
+      ...(res.etag === undefined ? {} : { etag: res.etag }),
+    };
+  },
+  normalize(p) {
+    const j = p.payload as { id: string; title: string };
+    return { externalId: j.id, canonicalUrl: p.url, title: j.title };
+  },
+};
+
+const transport: Transport = (req) =>
+  Promise.resolve(
+    req.headers['if-none-match'] === '"r1"'
+      ? { status: 304, headers: { etag: '"r1"' }, body: Readable.from([]) }
+      : {
+          status: 200,
+          headers: { etag: '"r1"' },
+          body: Readable.from([
+            Buffer.from(JSON.stringify([{ id: '7', title: 'Platform Engineer' }])),
+          ]),
+        },
+  );
+
+describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    data = createDataAccess({
+      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
+      max: 4,
+    });
+    await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('fixture', 'acme')");
+  });
+  afterAll(async () => {
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('stores jobs with terms flags, then honours the ETag', async () => {
+    const runtime = createDiscoveryRuntime({
+      userAgent: 'AutopilotBot/0.1 (+https://autopilot.example/bot)',
+      transport,
+      resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+    });
+    const registry = new ConnectorRegistry([connector]);
+    const first = await runDiscovery(data, registry, runtime);
+    expect(first).toMatchObject({ boards: 1, ok: 1, jobs: 1 });
+    const jobs = await tdb.pool.query<{ title: string; source: string }>(
+      "SELECT title, terms_flags->>'source' AS source FROM jobs",
+    );
+    expect(jobs.rows).toEqual([{ title: 'Platform Engineer', source: 'fixture_ats' }]);
+    const board = await tdb.pool.query<{ etag: string; health: string }>(
+      'SELECT etag, health FROM company_boards',
+    );
+    expect(board.rows[0]).toEqual({ etag: '"r1"', health: 'ok' });
+
+    await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL');
+    const second = await runDiscovery(data, registry, runtime);
+    expect(second).toMatchObject({ boards: 1, notModified: 1, jobs: 0 });
+  });
+});
