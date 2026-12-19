@@ -9,5 +9,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/contracts": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

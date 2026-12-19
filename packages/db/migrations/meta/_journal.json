@@ -47,7 +47,7 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1797650000000,
+      "when": 1797645000000,
       "tag": "0006_application_state_machine",
       "breakpoints": true
     },
@@ -56,6 +56,13 @@
       "version": "7",
       "when": 1797645926537,
       "tag": "0007_t205_intent_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797647502549,
+      "tag": "0008_t301_terms_flags",
       "breakpoints": true
     }
   ]
