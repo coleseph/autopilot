@@ -138,8 +138,15 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1797665916617,
-      "tag": "0023_t411_snapshots",
+      "when": 1797665937458,
+      "tag": "0023_t208_onboarding_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797666566765,
+      "tag": "0024_t411_snapshots",
       "breakpoints": true
     }
   ]

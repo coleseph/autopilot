@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7e31a00e8e37e22b0aab3eb619193b7e3073a304fe9421ca8c5f89ec8d256c9c';
+export const REGISTER_HASH = '53b8ea7fd11af26e1625d32e6990a54867048d8116ee471443c66ef0cce870e1';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -522,6 +522,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'notifications.sent_at': { cls: 'S1', flags: '' },
   'notifications.updated_at': { cls: 'S1', flags: '' },
   'notifications.user_id': { cls: 'S1', flags: '' },
+  'onboarding_steps.completed_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.created_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.id': { cls: 'S1', flags: '' },
+  'onboarding_steps.outcome': { cls: 'S1', flags: '' },
+  'onboarding_steps.step': { cls: 'S1', flags: '' },
+  'onboarding_steps.updated_at': { cls: 'S1', flags: '' },
+  'onboarding_steps.user_id': { cls: 'S1', flags: '' },
   'outbound_drafts.action_id': { cls: 'S1', flags: '' },
   'outbound_drafts.body': { cls: 'S1', flags: 'F' },
   'outbound_drafts.channel': { cls: 'S1', flags: '' },

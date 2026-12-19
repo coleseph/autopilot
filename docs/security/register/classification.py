@@ -66,6 +66,9 @@ table("users", "Identity", "user", "T-101", KEEP, [
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
     ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
     ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA")))
+table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
+    ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
+    ("completed_at", "S1")))
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),

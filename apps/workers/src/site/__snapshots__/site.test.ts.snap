@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`rendering > renders the clean theme (snapshot) 1`] = `
+"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;self&#39;; img-src &#39;none&#39;; script-src &#39;none&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;; frame-ancestors &#39;none&#39;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Ada Lovelace</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Ada Lovelace</h1>
+<p class="headline">Backend engineer</p>
+<nav><ul><li><a href="https://github.com/ada" rel="noopener noreferrer nofollow ugc">GitHub</a></li></ul></nav>
+<p>I build reliable systems.</p>
+<h2>Experience</h2>
+<section><h3>Backend Engineer</h3><p class="meta">Acme · Mar 2021 to Present</p><ul><li>Cut p95 latency by 40%</li></ul></section>
+<h2>Projects</h2>
+<section><h3><a href="https://github.com/ada/tool" rel="noopener noreferrer nofollow ugc">Open Tool</a></h3><p>A CLI</p></section>
+<footer>Made with Autopilot · <a href="https://autopilot.example/report" rel="noopener noreferrer nofollow ugc">Report abuse</a></footer>
+</main>
+</body>
+</html>
+"
+`;
+
+exports[`rendering > renders the clean theme (snapshot) 2`] = `
+":root{--bg:#ffffff;--fg:#1a1a1a;--muted:#5f6368;--link:#0b57d0;--font:system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 var(--font);color:var(--fg);background:var(--bg)}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2rem;margin:0 0 .25rem}
+h2{font-size:1.1rem;text-transform:uppercase;letter-spacing:.06em;margin:2.5rem 0 .75rem;color:var(--muted)}
+h3{font-size:1.05rem;margin:0}
+.headline{color:var(--muted);margin:0 0 1rem}
+.meta{color:var(--muted);font-size:.9rem;margin:0 0 .5rem}
+ul{padding-left:1.1rem;margin:.25rem 0 1.25rem}
+a{color:var(--link)}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:1rem}
+footer{margin-top:3rem;font-size:.85rem;color:var(--muted)}
+"
+`;
+
+exports[`rendering > renders the dark theme (snapshot) 1`] = `
+"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;self&#39;; img-src &#39;none&#39;; script-src &#39;none&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;; frame-ancestors &#39;none&#39;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Ada Lovelace</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Ada Lovelace</h1>
+<p class="headline">Backend engineer</p>
+<nav><ul><li><a href="https://github.com/ada" rel="noopener noreferrer nofollow ugc">GitHub</a></li></ul></nav>
+<p>I build reliable systems.</p>
+<h2>Experience</h2>
+<section><h3>Backend Engineer</h3><p class="meta">Acme · Mar 2021 to Present</p><ul><li>Cut p95 latency by 40%</li></ul></section>
+<h2>Projects</h2>
+<section><h3><a href="https://github.com/ada/tool" rel="noopener noreferrer nofollow ugc">Open Tool</a></h3><p>A CLI</p></section>
+<footer>Made with Autopilot · <a href="https://autopilot.example/report" rel="noopener noreferrer nofollow ugc">Report abuse</a></footer>
+</main>
+</body>
+</html>
+"
+`;
+
+exports[`rendering > renders the dark theme (snapshot) 2`] = `
+":root{--bg:#14161a;--fg:#e8eaed;--muted:#9aa0a6;--link:#8ab4f8;--font:system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 var(--font);color:var(--fg);background:var(--bg)}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2rem;margin:0 0 .25rem}
+h2{font-size:1.1rem;text-transform:uppercase;letter-spacing:.06em;margin:2.5rem 0 .75rem;color:var(--muted)}
+h3{font-size:1.05rem;margin:0}
+.headline{color:var(--muted);margin:0 0 1rem}
+.meta{color:var(--muted);font-size:.9rem;margin:0 0 .5rem}
+ul{padding-left:1.1rem;margin:.25rem 0 1.25rem}
+a{color:var(--link)}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:1rem}
+footer{margin-top:3rem;font-size:.85rem;color:var(--muted)}
+"
+`;
+
+exports[`rendering > renders the serif theme (snapshot) 1`] = `
+"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;self&#39;; img-src &#39;none&#39;; script-src &#39;none&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;; frame-ancestors &#39;none&#39;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Ada Lovelace</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Ada Lovelace</h1>
+<p class="headline">Backend engineer</p>
+<nav><ul><li><a href="https://github.com/ada" rel="noopener noreferrer nofollow ugc">GitHub</a></li></ul></nav>
+<p>I build reliable systems.</p>
+<h2>Experience</h2>
+<section><h3>Backend Engineer</h3><p class="meta">Acme · Mar 2021 to Present</p><ul><li>Cut p95 latency by 40%</li></ul></section>
+<h2>Projects</h2>
+<section><h3><a href="https://github.com/ada/tool" rel="noopener noreferrer nofollow ugc">Open Tool</a></h3><p>A CLI</p></section>
+<footer>Made with Autopilot · <a href="https://autopilot.example/report" rel="noopener noreferrer nofollow ugc">Report abuse</a></footer>
+</main>
+</body>
+</html>
+"
+`;
+
+exports[`rendering > renders the serif theme (snapshot) 2`] = `
+":root{--bg:#fbf8f1;--fg:#2b2a27;--muted:#6b665c;--link:#7a3e00;--font:Georgia,Times New Roman,serif}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 var(--font);color:var(--fg);background:var(--bg)}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2rem;margin:0 0 .25rem}
+h2{font-size:1.1rem;text-transform:uppercase;letter-spacing:.06em;margin:2.5rem 0 .75rem;color:var(--muted)}
+h3{font-size:1.05rem;margin:0}
+.headline{color:var(--muted);margin:0 0 1rem}
+.meta{color:var(--muted);font-size:.9rem;margin:0 0 .5rem}
+ul{padding-left:1.1rem;margin:.25rem 0 1.25rem}
+a{color:var(--link)}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:1rem}
+footer{margin-top:3rem;font-size:.85rem;color:var(--muted)}
+"
+`;
