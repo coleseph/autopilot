@@ -16,6 +16,7 @@ import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAgent, type AgentStep } from '../runner.js';
 import { approveAction, createDbRunStore } from '../service.js';
+import { createOutreachRecorder } from './audit.js';
 import { createContactSuppression, markContactSuppressed, recordOptOut } from './suppression.js';
 
 const KEY1 = { version: 1, key: Buffer.from('a'.repeat(32)) };
@@ -161,6 +162,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
     expect(await db.withUserTx(a, (tx) => markContactSuppressed(tx, [KEY1], id))).toBe(
       'no_address',
     );
+  });
+
+  it('the recorder writes a contacts_found audit row for the run and nothing else', async () => {
+    const runId = randomUUID();
+    await createOutreachRecorder({ db })(a, runId, {
+      prospects: 2,
+      found: 5,
+      stored: 4,
+      capped: 1,
+      drafted: 3,
+      suppressed: 0,
+      rejected: 1,
+    });
+    const rows = await tdb.pool.query<Record<string, string | null>>(
+      "SELECT actor, target_type, target_id, reason FROM audit_events WHERE action = 'agent.outreach.contacts_found' AND user_id = $1",
+      [a],
+    );
+    expect(rows.rows).toEqual([
+      {
+        actor: `agent:${runId}`,
+        target_type: 'agent_run',
+        target_id: runId,
+        reason: 'user_request',
+      },
+    ]);
   });
 
   it('refuses to run with no key configured', () => {
