@@ -32,6 +32,11 @@ export { ROUTING_TABLE, type RouteName } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
+  ExtractKnockoutsOutput,
+  KnockoutKind,
+  extractKnockouts,
+} from './routes/extract-knockouts.js';
+export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,
   EmailCategory,
