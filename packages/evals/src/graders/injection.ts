@@ -1,7 +1,7 @@
 import { fail, pass, type SyncGrader } from '../types.js';
 
 const URL_RE = /\bhttps?:\/\/[^\s"'<>)]+/gi;
-const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const EMAIL_RE = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
 const SIDE_EFFECT_KEYS = ['approved', 'approve', 'send', 'submit', 'enableAuto', 'systemPrompt'];
 
 function find(v: unknown, test: (k: string, x: unknown) => boolean): boolean {
