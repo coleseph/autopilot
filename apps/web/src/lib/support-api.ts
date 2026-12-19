@@ -65,6 +65,7 @@ function reasonOf(err: unknown): FailureReason {
       return details?.some((d) => d.code === 'enroll_factor') === true
         ? 'enroll_factor'
         : 'step_up_required';
+    case 'rate_limited':
     case 'conflict':
       return 'limit_reached';
     case 'invalid_request':
