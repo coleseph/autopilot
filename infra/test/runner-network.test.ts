@@ -67,7 +67,7 @@ describe('runner network', () => {
 
   it('DNS Firewall allows the list, ends in block-all NODATA and fails closed', () => {
     const lists = byType('AWS::Route53Resolver::FirewallDomainList').map(props);
-    const allow = lists.find((l) => l.Domains.includes('greenhouse.io'));
+    const allow = lists.find((l) => l.Domains.length > 1);
     const block = lists.find((l) => l.Domains.length === 1 && l.Domains[0] === '*');
     for (const d of AUTO_VENDOR_DOMAINS) {
       expect(allow?.Domains).toContain(d);
