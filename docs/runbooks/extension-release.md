@@ -31,9 +31,9 @@ developer machine can upload a build.
 2. Actions, `extension-release`, Run workflow on `main`, with the version (dotted integers, higher
    than the store's current version).
 3. The `build` job builds the prod target, runs the extension tests on it, checks the built
-   manifest and attests the zip's provenance. The zip is kept as the `extension-zip` artifact for
+   manifest and zips it. The `attest` job then attests the zip's provenance. The zip is kept as the `extension-zip` artifact for
    30 days.
-4. Approve the `upload` job. It verifies the attestation, uploads, waits for the upload to finish
+4. Approve the `upload` job. It verifies the attestation (signed by this workflow on `main`), uploads, waits for the upload to finish
    and submits for review with `STAGED_PUBLISH` (warnings block it).
 5. After the store approves, press Publish in the dashboard. Staged builds do not go live by
    themselves.

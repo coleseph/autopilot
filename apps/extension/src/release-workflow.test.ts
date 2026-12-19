@@ -10,7 +10,7 @@ const yml = readFileSync(
   new URL('../../../.github/workflows/extension-release.yml', import.meta.url),
   'utf8',
 );
-const [, build = '', upload = ''] = yml.split(/^ {2}(?:build|upload):$/m);
+const [, build = '', attest = '', upload = ''] = yml.split(/^ {2}(?:build|attest|upload):$/m);
 
 describe('extension release workflow (T-408 §10)', () => {
   it('runs on manual dispatch only, from main', () => {
@@ -18,6 +18,7 @@ describe('extension release workflow (T-408 §10)', () => {
     expect(on).toContain('workflow_dispatch:');
     expect(on).not.toMatch(/push:|pull_request|schedule:|workflow_run/);
     expect(build).toContain("if: github.ref == 'refs/heads/main'");
+    expect(attest).toContain("if: github.ref == 'refs/heads/main'");
     expect(upload).toContain("if: github.ref == 'refs/heads/main'");
     expect(yml).toMatch(/^permissions: \{\}$/m);
   });
@@ -32,9 +33,20 @@ describe('extension release workflow (T-408 §10)', () => {
   it('builds prod, tests what it built, attests, and verifies before upload', () => {
     expect(build).toContain('--target prod');
     expect(build).toContain('vitest run --project unit apps/extension');
-    expect(build).toContain('actions/attest-build-provenance@');
+    // The OIDC token lives only in the attest job, which runs no project code.
+    expect(build).not.toContain('id-token');
+    expect(attest).toContain('actions/attest-build-provenance@');
+    expect(attest).toContain('id-token: write');
+    expect(attest).not.toMatch(/pnpm|checkout|run:/);
     expect(upload).toContain('gh attestation verify');
+    expect(upload).toContain('--signer-workflow "$REPO/.github/workflows/extension-release.yml"');
+    expect(upload).toContain('--source-ref refs/heads/main');
     expect(upload.indexOf('gh attestation verify')).toBeLessThan(upload.indexOf(':upload'));
+  });
+
+  it('fails closed on the upload state', () => {
+    expect(upload).not.toContain('// "SUCCEEDED"');
+    expect(upload).toContain('[ "$state" = "SUCCEEDED" ] || { echo');
   });
 
   it('stages the publish and blocks on warnings', () => {
