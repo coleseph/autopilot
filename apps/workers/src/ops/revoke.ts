@@ -1,9 +1,9 @@
 /**
  * Operator CLI for the bulk revocation floors (T-510 CO-8 part 3). Usage:
  *
- *   DATABASE_URL=<ops connection> pnpm ops:revoke sessions|pairings --before now|<ISO time> --staff <uuid>
- *   DATABASE_URL=<ops connection> pnpm ops:revoke sessions|pairings --clear --staff <uuid>
- *   DATABASE_URL=<ops connection> pnpm ops:revoke status
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:revoke sessions|pairings --before now|<ISO time> --staff <uuid>
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:revoke sessions|pairings --clear --staff <uuid>
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:revoke status
  *
  * `sessions --before now` signs out every web session whose last sign-in is earlier; `pairings
  * --before now` kills every extension pairing created earlier. Each runs one `ops_switch` system
@@ -13,10 +13,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  createDataAccess,
+  createOpsDataAccess,
   getNotBeforeFloors,
   setNotBefore,
-  type DataAccess,
+  type OpsDataAccess,
   type NotBeforeFloors,
   type NotBeforeKey,
 } from '@autopilot/db';
@@ -63,30 +63,27 @@ export function parseRevokeArgs(argv: readonly string[], now: Date = new Date())
 }
 
 export async function runRevokeCommand(
-  data: DataAccess,
+  data: OpsDataAccess,
   cmd: RevokeCommand,
 ): Promise<NotBeforeFloors> {
   const traceId = `ops-revoke:${randomUUID()}`;
-  return data.withSystemTx(
-    { scope: 'ops_switch', reason: 'incident bulk revocation floor', traceId },
-    async (tx) => {
-      if (cmd.kind === 'set')
-        await setNotBefore(tx, {
-          key: cmd.key,
-          at: cmd.at,
-          actor: `support:${cmd.staffId}`,
-          traceId,
-        });
-      return getNotBeforeFloors(tx);
-    },
-  );
+  return data.withOpsTx({ reason: 'incident bulk revocation floor', traceId }, async (tx) => {
+    if (cmd.kind === 'set')
+      await setNotBefore(tx, {
+        key: cmd.key,
+        at: cmd.at,
+        actor: `support:${cmd.staffId}`,
+        traceId,
+      });
+    return getNotBeforeFloors(tx);
+  });
 }
 
 async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
   if (url === undefined || url === '') throw new Error('DATABASE_URL is required');
   const cmd = parseRevokeArgs(process.argv.slice(2));
-  const data = createDataAccess({ connectionString: url, max: 1 });
+  const data = createOpsDataAccess({ connectionString: url, max: 1 });
   try {
     const f = await runRevokeCommand(data, cmd);
     process.stdout.write(`sessions.not_before\t${f.sessions?.toISOString() ?? 'none'}\n`);

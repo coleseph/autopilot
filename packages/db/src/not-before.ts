@@ -7,12 +7,12 @@
  * - `pairings.not_before`: every extension pairing created earlier is dead (refresh refused, access
  *   tokens issued earlier refused), so every device must pair again.
  *
- * No user row is touched. Only an operator sets a floor, under the `ops_switch` scope, with an
- * `ops.switch` audit row in the same transaction. A malformed stored value throws, so readers
+ * No user row is touched. Only an operator sets a floor (`withOpsTx`, through the definer writer
+ * `app_set_global_flag`), with an `ops.switch` audit row in the same statement. A malformed stored value throws, so readers
  * fail closed (they keep their last known floor).
  */
 import { sql } from 'drizzle-orm';
-import { auditEvents } from './schema/index.js';
+import { setGlobalFlag } from './switches.js';
 import type { Tx } from './tx.js';
 
 export const NOT_BEFORE_KEYS = ['sessions.not_before', 'pairings.not_before'] as const;
@@ -54,27 +54,12 @@ export interface NotBeforeChange {
   readonly traceId: string;
 }
 
-/** Sets or clears a floor and audits it. Run inside `withSystemTx({ scope: 'ops_switch' })`. */
+/** Sets or clears a floor; `app_set_global_flag` audits it. Run inside `withOpsTx`. */
 export async function setNotBefore(tx: Tx, change: NotBeforeChange): Promise<void> {
   if (!(NOT_BEFORE_KEYS as readonly string[]).includes(change.key))
     throw new Error('unknown not-before floor');
-  if (!/^support:[0-9a-f-]{36}$/.test(change.actor))
-    throw new Error('actor must be support:<uuid>');
   if (change.at !== null && Number.isNaN(change.at.getTime()))
     throw new Error('invalid floor time');
   const iso = change.at === null ? null : change.at.toISOString();
-  const value = JSON.stringify(iso);
-  await tx.execute(sql`
-    INSERT INTO feature_flags (key, description, default_value)
-    VALUES (${change.key}, 'Bulk revocation floor (T-510 CO-8)', ${value}::jsonb)
-    ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`);
-  await tx.insert(auditEvents).values({
-    userId: null,
-    actor: change.actor,
-    action: 'ops.switch',
-    targetType: 'system_scope',
-    targetId: `${change.key}=${iso ?? 'none'}`,
-    reason: 'incident',
-    traceId: change.traceId,
-  });
+  await setGlobalFlag(tx, change.key, iso, change.actor, change.traceId);
 }
