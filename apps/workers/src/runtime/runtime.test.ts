@@ -26,6 +26,7 @@ const full: WorkerWiring = {
     resumeImport: def('resume.import'),
     matchProfile: def('match.profile'),
     prepareAnswers: def('application.prepare_answers'),
+    prepPack: def('coach.prep_pack'),
     ghostTimer: def('application.ghost_timer'),
     billingSync: def('billing.sync'),
     dataExport: def('privacy.export'),
@@ -67,6 +68,7 @@ describe('worker composition (ADR-0026)', () => {
     expect(privacy).toEqual([...PRIVACY_TOPICS].sort());
     for (const t of PRIVACY_TOPICS) expect(general).not.toContain(t);
     expect(general).toContain('workflow.prepare_answers');
+    expect(general).toContain('workflow.prep_pack');
   });
 });
 
