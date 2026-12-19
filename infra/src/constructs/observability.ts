@@ -1,0 +1,259 @@
+import { Duration } from 'aws-cdk-lib';
+import * as cw from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
+import { Construct } from 'constructs';
+import {
+  ERROR_RATE_THRESHOLD,
+  LLM_BUDGET_SHARE,
+  METRIC_EVENTS,
+  QUEUE_STUCK_SECONDS,
+  SECURITY_ALERTS,
+  metricFilterPattern,
+} from '@autopilot/observability/alert-rules';
+import type { EnvConfig } from '../config.js';
+
+export interface ObservabilityProps {
+  readonly config: EnvConfig;
+  readonly key: kms.IKey;
+  readonly logGroups: readonly logs.ILogGroup[];
+  readonly loadBalancer: elbv2.IApplicationLoadBalancer;
+}
+
+const NS = {
+  security: 'Autopilot/Security',
+  llm: 'Autopilot/LLM',
+  workers: 'Autopilot/Workers',
+  app: 'Autopilot/App',
+  funnel: 'Autopilot/Funnel',
+} as const;
+
+/**
+ * Metrics from the structured logs (packages/observability), dashboards and alarms (T-112).
+ * Security alerts come from SECURITY_ALERTS so the code, the tests and the infra share one list.
+ */
+export class Observability extends Construct {
+  public readonly topic: sns.Topic;
+  public readonly dashboard: cw.Dashboard;
+
+  constructor(scope: Construct, id: string, props: ObservabilityProps) {
+    super(scope, id);
+    const { config } = props;
+    this.topic = new sns.Topic(this, 'AlarmTopic', {
+      displayName: `Autopilot ${config.name} alarms`,
+      masterKey: props.key,
+      enforceSSL: true,
+    });
+    this.topic.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowCloudWatchAlarmsPublish',
+        principals: [new iam.ServicePrincipal('cloudwatch.amazonaws.com')],
+        actions: ['sns:Publish'],
+        resources: [this.topic.topicArn],
+      }),
+    );
+    if (config.alertEmail !== undefined) {
+      this.topic.addSubscription(new subs.EmailSubscription(config.alertEmail));
+    }
+    const action = new cwActions.SnsAction(this.topic);
+
+    const alarm = (
+      alarmId: string,
+      metric: cw.IMetric,
+      p: {
+        threshold: number;
+        periods?: number;
+        description: string;
+        operator?: cw.ComparisonOperator;
+      },
+    ): cw.Alarm => {
+      const a = new cw.Alarm(this, alarmId, {
+        alarmName: `autopilot-${config.name}-${alarmId}`,
+        alarmDescription: p.description,
+        metric,
+        threshold: p.threshold,
+        evaluationPeriods: p.periods ?? 1,
+        comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+      });
+      a.addAlarmAction(action);
+      return a;
+    };
+
+    // Metric filters on every app log group; JSON lines come from createLogger().
+    const filter = (
+      name: string,
+      pattern: string,
+      namespace: string,
+      metricName: string,
+      extra: { metricValue?: string; dimensions?: Record<string, string> } = {},
+    ): void => {
+      props.logGroups.forEach((group, i) => {
+        new logs.CfnMetricFilter(this, `${name}${i}`, {
+          logGroupName: group.logGroupName,
+          filterPattern: pattern,
+          metricTransformations: [
+            {
+              metricNamespace: namespace,
+              metricName,
+              metricValue: extra.metricValue ?? '1',
+              ...(extra.dimensions
+                ? {
+                    dimensions: Object.entries(extra.dimensions).map(([key, value]) => ({
+                      key,
+                      value,
+                    })),
+                  }
+                : {}),
+              unit: 'None',
+            },
+          ],
+        });
+      });
+    };
+
+    // Security alerts (T-005 S1).
+    const securityAlarms: cw.Alarm[] = [];
+    for (const rule of SECURITY_ALERTS) {
+      const metricName = rule.id;
+      filter(`Sec${rule.id}`, metricFilterPattern(rule.event), NS.security, metricName);
+      securityAlarms.push(
+        alarm(
+          rule.id,
+          new cw.Metric({
+            namespace: NS.security,
+            metricName,
+            statistic: 'Sum',
+            period: Duration.minutes(rule.periodMinutes),
+          }),
+          { threshold: rule.threshold, description: `${rule.description} (${rule.source})` },
+        ),
+      );
+    }
+
+    // Errors, LLM cost, queue age, funnel.
+    filter('Errors', '{ $.level = "error" }', NS.app, 'Errors');
+    filter('LlmCost', metricFilterPattern(METRIC_EVENTS.llmCall), NS.llm, 'CostUsd', {
+      metricValue: '$.costUsd',
+      dimensions: { Route: '$.route' },
+    });
+    filter('LlmCostTotal', metricFilterPattern(METRIC_EVENTS.llmCall), NS.llm, 'CostUsdTotal', {
+      metricValue: '$.costUsd',
+    });
+    filter(
+      'QueueAge',
+      metricFilterPattern(METRIC_EVENTS.queueDepth),
+      NS.workers,
+      'OldestAgeSeconds',
+      {
+        metricValue: '$.ageSeconds',
+      },
+    );
+    filter('QueueDepth', metricFilterPattern(METRIC_EVENTS.queueDepth), NS.workers, 'Depth', {
+      metricValue: '$.queueDepth',
+    });
+    filter('Funnel', metricFilterPattern(METRIC_EVENTS.transition), NS.funnel, 'Transitions', {
+      dimensions: { ToState: '$.toState' },
+    });
+
+    const errors = new cw.Metric({
+      namespace: NS.app,
+      metricName: 'Errors',
+      statistic: 'Sum',
+      period: Duration.minutes(5),
+    });
+    alarm('error-rate', errors, {
+      threshold: ERROR_RATE_THRESHOLD,
+      description: 'Application error rate is high',
+    });
+
+    const alb5xx = props.loadBalancer.metrics.httpCodeElb(elbv2Code5xx(), {
+      period: Duration.minutes(5),
+      statistic: 'Sum',
+    });
+    alarm('alb-5xx', alb5xx, { threshold: 10, description: 'Load balancer is returning 5xx' });
+
+    const queueAge = new cw.Metric({
+      namespace: NS.workers,
+      metricName: 'OldestAgeSeconds',
+      statistic: 'Maximum',
+      period: Duration.minutes(5),
+    });
+    alarm('queue-stuck', queueAge, {
+      threshold: QUEUE_STUCK_SECONDS,
+      periods: 2,
+      description: 'The oldest queued job has waited too long (queue stuck)',
+    });
+
+    // LLM budget burn: more than the share of the monthly budget in one day means a runaway.
+    const dailyLlmBudget = (config.monthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;
+    const llmDaily = new cw.Metric({
+      namespace: NS.llm,
+      metricName: 'CostUsdTotal',
+      statistic: 'Sum',
+      period: Duration.hours(24),
+    });
+    alarm('llm-budget-burn', llmDaily, {
+      threshold: dailyLlmBudget * 2,
+      description: `LLM spend exceeded twice its daily budget share ($${dailyLlmBudget.toFixed(2)}/day)`,
+    });
+
+    const latency = props.loadBalancer.metrics.targetResponseTime({
+      period: Duration.minutes(5),
+      statistic: 'p95',
+    });
+    this.dashboard = new cw.Dashboard(this, 'Dashboard', {
+      dashboardName: `autopilot-${config.name}`,
+    });
+    this.dashboard.addWidgets(
+      new cw.GraphWidget({ title: 'API latency p95 (s)', left: [latency], width: 8 }),
+      new cw.GraphWidget({
+        title: 'Worker queue depth and oldest age (s)',
+        left: [new cw.Metric({ namespace: NS.workers, metricName: 'Depth', statistic: 'Maximum' })],
+        right: [queueAge],
+        width: 8,
+      }),
+      new cw.GraphWidget({ title: 'Errors and 5xx', left: [errors, alb5xx], width: 8 }),
+    );
+    this.dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'LLM cost per route (USD per day)',
+        left: [
+          new cw.MathExpression({
+            expression: `SEARCH('{${NS.llm},Route} MetricName="CostUsd"', 'Sum', 86400)`,
+            label: '',
+            period: Duration.days(1),
+          }),
+        ],
+        width: 12,
+      }),
+      new cw.GraphWidget({
+        title: 'Application funnel (transitions by state)',
+        left: [
+          new cw.MathExpression({
+            expression: `SEARCH('{${NS.funnel},ToState} MetricName="Transitions"', 'Sum', 3600)`,
+            label: '',
+            period: Duration.hours(1),
+          }),
+        ],
+        width: 12,
+      }),
+    );
+    this.dashboard.addWidgets(
+      new cw.AlarmStatusWidget({
+        title: 'Security and platform alarms',
+        alarms: securityAlarms,
+        width: 24,
+      }),
+    );
+  }
+}
+
+function elbv2Code5xx(): elbv2.HttpCodeElb {
+  return elbv2.HttpCodeElb.ELB_5XX_COUNT;
+}

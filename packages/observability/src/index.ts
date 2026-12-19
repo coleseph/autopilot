@@ -13,3 +13,9 @@ export {
   withSpan,
   type TraceCarrier,
 } from './tracing.js';
+export {
+  createTraceExporter,
+  scrubSentryEvent,
+  sentryOptions,
+  type OtlpOptions,
+} from './exporters.js';

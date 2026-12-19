@@ -24,6 +24,9 @@ export const SAFE_KEYS = [
   'outcome',
   'queue',
   'component',
+  'costUsd',
+  'queueDepth',
+  'ageSeconds',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 
