@@ -1,0 +1,204 @@
+/**
+ * Checks one generated claim against the facts it cites (T-401). Deterministic and pure: a claim
+ * passes only when every number, posting term and assertion of scope in it is backed by a cited
+ * fact. Fact and claim text never appear in an issue's detail (they are S1/S2 user data).
+ */
+import { contentWords, numbersIn, toolInQuotes } from '../experience/faithfulness.js';
+import { normalizeLoose } from '../experience/normalize.js';
+import { findBannedPhrases } from '../voice/banned.js';
+import type { CitableFact, Claim, ProvenanceIssue, VoiceRules } from './types.js';
+
+export const MAX_CLAIM_CHARS = 400;
+
+/**
+ * Words that assert scope, authority or an outcome. Each group must be backed by a word of the same
+ * group in a cited fact: "led a team" over a fact that says "worked on a team" is a new claim.
+ * Matching is on lowercased whole words, by exact form or prefix.
+ */
+const CLAIM_GROUPS: readonly {
+  key: string;
+  exact?: readonly string[];
+  prefix?: readonly string[];
+}[] = [
+  { key: 'lead', exact: ['lead', 'leads', 'leading', 'led', 'leader', 'leaders', 'leadership'] },
+  { key: 'manage', prefix: ['manag'] },
+  { key: 'mentor', prefix: ['mentor', 'coach'] },
+  { key: 'supervise', prefix: ['supervis'] },
+  { key: 'direct', exact: ['directed', 'directing', 'director', 'directors'] },
+  { key: 'head', exact: ['headed', 'head of'] },
+  { key: 'hire', exact: ['hire', 'hired', 'hires', 'hiring', 'recruited', 'recruiting'] },
+  { key: 'found', exact: ['founded', 'founder', 'co-founded', 'cofounded', 'co-founder'] },
+  { key: 'own', exact: ['owned', 'owner', 'owning', 'ownership'] },
+  { key: 'architect', prefix: ['architect'] },
+  { key: 'promote', exact: ['promoted', 'promotion', 'promotions'] },
+  { key: 'award', prefix: ['award'] },
+  { key: 'patent', prefix: ['patent'] },
+  { key: 'publish', prefix: ['publish', 'published'] },
+  { key: 'certify', prefix: ['certif'] },
+  { key: 'revenue', prefix: ['revenue', 'profit'] },
+  { key: 'budget', prefix: ['budget'] },
+];
+
+/**
+ * Rephrasing words a tailored claim may use without a fact saying them. Kept short on purpose:
+ * anything that adds scope or an outcome belongs in CLAIM_GROUPS, not here.
+ */
+const NEUTRAL = new Set(
+  contentWords(
+    'built create created develop developed design designed implement implemented deliver delivered work worked use used using including through enabling helping supporting resulting responsible',
+  ),
+);
+
+/** Lowercased word tokens of `s`, hyphenated words kept whole, plus two-word sequences. */
+function wordTokens(s: string): Set<string> {
+  const words = normalizeLoose(s)
+    .split(/[^\p{L}\p{N}-]+/u)
+    .filter((w) => w !== '');
+  const out = new Set(words);
+  for (let i = 0; i + 1 < words.length; i++) out.add(`${words[i] ?? ''} ${words[i + 1] ?? ''}`);
+  return out;
+}
+
+function claimGroupsIn(s: string): Set<string> {
+  const tokens = wordTokens(s);
+  const hits = new Set<string>();
+  for (const g of CLAIM_GROUPS) {
+    for (const t of tokens) {
+      if (g.exact?.includes(t) || g.prefix?.some((p) => t.startsWith(p))) {
+        hits.add(g.key);
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
+/**
+ * "one" is too common in ordinary prose ("one of the first") to count as a claimed number; every
+ * other written-out number does count. Digits always count.
+ */
+function claimedNumbers(text: string): number[] {
+  return numbersIn(text.replace(/(?<![\p{L}\p{N}])one(?![\p{L}\p{N}])/giu, ''));
+}
+
+export interface ClaimCheckOptions {
+  /** Where this claim sits in the document, used as the issue path. */
+  readonly path: string;
+  /** When set, every cited fact must belong to this experience item (a bullet under a role). */
+  readonly itemId?: string;
+  readonly postingTerms: readonly string[];
+  readonly bannedPhrases: readonly string[];
+  readonly voice?: VoiceRules | null;
+}
+
+type Add = (
+  code: ProvenanceIssue['code'],
+  severity: ProvenanceIssue['severity'],
+  detail?: string,
+) => void;
+
+/** Resolves citations. Returns the cited facts that exist (and belong to `itemId` when set). */
+function resolveCitations(
+  claim: Claim,
+  facts: ReadonlyMap<string, CitableFact>,
+  itemId: string | undefined,
+  add: Add,
+): CitableFact[] {
+  const cited: CitableFact[] = [];
+  for (const id of new Set(claim.factIds)) {
+    const f = facts.get(id);
+    if (f === undefined) {
+      add('unknown_fact', 'block', id);
+      continue;
+    }
+    if (itemId !== undefined && f.itemId !== itemId) add('cross_role_citation', 'block', id);
+    cited.push(f);
+  }
+  if (claim.factIds.length === 0) add('uncited', 'block');
+  return cited;
+}
+
+/** Every value in the claim must appear in a cited fact or its stored metric. */
+function checkNumbers(
+  text: string,
+  cited: readonly CitableFact[],
+  supportText: string,
+  add: Add,
+): void {
+  const known = [
+    ...numbersIn(supportText),
+    ...cited.flatMap((f) =>
+      f.metricValue === null || f.metricValue === undefined ? [] : [f.metricValue],
+    ),
+  ];
+  for (const n of new Set(claimedNumbers(text))) {
+    if (!known.some((k) => Math.abs(k - n) < 1e-9)) add('invented_number', 'block', String(n));
+  }
+}
+
+/** Posting terms only where a cited fact supports them (no keyword stuffing). */
+function checkTerms(text: string, supportText: string, terms: readonly string[], add: Add): void {
+  for (const term of terms) {
+    if (toolInQuotes(term, [text]) && !toolInQuotes(term, [supportText])) {
+      add('unsupported_term', 'block', normalizeLoose(term));
+    }
+  }
+}
+
+/** Scope words need a same-kind word in a cited fact; other content words may drift only a little. */
+function checkWording(text: string, supportText: string, add: Add): void {
+  const backed = claimGroupsIn(supportText);
+  for (const g of claimGroupsIn(text)) if (!backed.has(g)) add('unsupported_claim', 'block', g);
+
+  const supportWords = new Set(contentWords(supportText));
+  const words = new Set(contentWords(text));
+  const extra = [...words].filter((w) => !supportWords.has(w) && !NEUTRAL.has(w)).length;
+  const ratio = words.size === 0 ? 0 : extra / words.size;
+  if (extra > 6 && ratio > 0.5) add('claim_drift', 'block', String(extra));
+  else if (extra > 3 && ratio > 0.3) add('claim_drift', 'warn', String(extra));
+}
+
+function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): void {
+  if (!v) return;
+  if (v.avoidEmDash && text.includes('\u2014')) add('voice', 'warn', 'em_dash');
+  if (v.avoidExclamation && text.includes('!')) add('voice', 'warn', 'exclamation');
+  if (v.avoidFirstPerson && /(?<![\p{L}])(?:i|my|me)(?![\p{L}])/iu.test(text)) {
+    add('voice', 'warn', 'first_person');
+  }
+}
+
+/** All issues for one claim. Empty means the claim is fully supported. */
+export function checkClaim(
+  claim: Claim,
+  facts: ReadonlyMap<string, CitableFact>,
+  opts: ClaimCheckOptions,
+): ProvenanceIssue[] {
+  const issues: ProvenanceIssue[] = [];
+  const add: Add = (code, severity, detail) => {
+    issues.push(
+      detail === undefined
+        ? { code, severity, path: opts.path }
+        : { code, severity, path: opts.path, detail },
+    );
+  };
+  const text = claim.text.trim();
+  if (text === '') {
+    add('empty', 'block');
+    return issues;
+  }
+  if (text.length > MAX_CLAIM_CHARS) add('too_long', 'block', String(text.length));
+
+  const cited = resolveCitations(claim, facts, opts.itemId, add);
+  // With nothing cited, every remaining check would fail for the same reason.
+  if (cited.length === 0) return issues;
+
+  const supportText = [...cited.map((f) => f.text), ...cited.flatMap((f) => f.tools ?? [])].join(
+    '\n',
+  );
+  checkNumbers(text, cited, supportText, add);
+  checkTerms(text, supportText, opts.postingTerms, add);
+  checkWording(text, supportText, add);
+  for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
+  checkVoice(text, opts.voice, add);
+  return issues;
+}
