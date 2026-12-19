@@ -321,8 +321,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     ).toBe(403);
     expect((await audit('staff.key.clone_suspected')).length).toBe(1);
     expect((await call('GET', '/')).statusCode).toBe(303);
-    // With its only key retired the admin must be re-enrolled.
-    expect((await call('POST', '/mfa/assert/options', { csrf: csrf2 })).statusCode).toBe(409);
+    // The retirement ended every session of the admin (the session epoch moved on) ...
+    expect((await call('POST', '/mfa/assert/options', { csrf: csrf2 })).statusCode).toBe(401);
+    // ... and with its only key retired the admin must be re-enrolled.
+    await signInThroughSso('admin');
+    const csrf3 = await csrfFromMfa();
+    expect((await call('POST', '/mfa/assert/options', { csrf: csrf3 })).statusCode).toBe(409);
   });
 
   it('lets an admin add staff, issue an enrolment code once, and disable; support staff cannot', async () => {
