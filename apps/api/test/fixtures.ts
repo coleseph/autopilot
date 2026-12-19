@@ -66,6 +66,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.get': { params: P },
   'billing.get': {},
   'billing.stripe_webhook': { passStatus: 400 },
+  'billing.checkout': { body: { product: 'pro_monthly' } },
+  'billing.portal': {},
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },
