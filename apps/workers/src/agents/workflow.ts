@@ -9,6 +9,7 @@
  * general role, because the outreach crawl reads hostile pages (ADR-0026).
  */
 import {
+  createDbKillSwitch,
   createDbRunStore,
   outreachPlan,
   runAgent,
@@ -35,7 +36,8 @@ export type AgentRunInput = z.infer<typeof AgentRunInput>;
 
 export interface AgentRunDeps {
   readonly data: DataAccess;
-  readonly killSwitch: KillSwitch;
+  /** Defaults to the global switches in `feature_flags` (T-510 CO-8), read as the user. */
+  readonly killSwitchFor?: (userId: string) => KillSwitch;
   /** Everything the outreach deps need except the data access, which is shared. */
   readonly outreach: Omit<OutreachRunConfig, 'data' | 'now'>;
   readonly now?: () => Date;
@@ -59,6 +61,9 @@ export async function runAgentRequest(
   if (now().getTime() - input.requestedAtMs > AGENT_RUN_MAX_AGE_MS) {
     return { status: 'stale' };
   }
+  const killSwitch = (deps.killSwitchFor ?? ((u) => createDbKillSwitch(deps.data, u)))(
+    input.userId,
+  );
   // A fresh deps value per run: its crawl budget belongs to this run only.
   const plan = outreachPlan({}, createOutreachRunDeps({ ...deps.outreach, data: deps.data, now }));
   const out = await runAgent(
@@ -71,8 +76,8 @@ export async function runAgentRequest(
       requestKey: agentRunKey(input.userId, input.agentType, new Date(input.requestedAtMs)),
     },
     {
-      store: createDbRunStore({ db: deps.data, killSwitch: deps.killSwitch, now }),
-      killSwitch: deps.killSwitch,
+      store: createDbRunStore({ db: deps.data, killSwitch, now }),
+      killSwitch,
       now,
     },
   );

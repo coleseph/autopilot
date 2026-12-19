@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "seed:titles": "tsx src/seed/titles/cli.ts",
-    "seed:geo": "tsx src/seed/geo/cli.ts"
+    "seed:geo": "tsx src/seed/geo/cli.ts",
+    "bench": "tsx src/bench/hot-paths.ts"
   },
   "dependencies": {
     "@autopilot/contracts": "workspace:*",

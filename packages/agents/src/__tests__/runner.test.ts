@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runAgent, type AgentStep, type RunStore } from '../runner.js';
 import type { KillSwitch } from '../kill-switch.js';
-import { createFlagKillSwitch } from '../kill-switch.js';
+import { createDbKillSwitch, createFlagKillSwitch } from '../kill-switch.js';
 import { mailtoUrl } from '../service.js';
 import { ACTION_TRANSITIONS, canTransition } from '../transitions.js';
 import { draftTarget, DraftSpec } from '../drafts.js';
@@ -222,6 +222,23 @@ describe('kill switch', () => {
         getDefinition: () => Promise.reject(new Error('db down')),
       }).isKilled('outreach'),
     ).toBe(true);
+  });
+});
+
+describe('global kill switches (T-510 CO-8)', () => {
+  it('agents.kill.all kills every type; another type’s switch does not', async () => {
+    const only = (key: string) =>
+      createFlagKillSwitch({
+        getDefinition: (k) => Promise.resolve(k === key ? { key, defaultValue: true } : undefined),
+      });
+    expect(await only('agents.kill.all').isKilled('outreach')).toBe(true);
+    expect(await only('agents.kill.all').isKilled('content')).toBe(true);
+    expect(await only('agents.kill.content').isKilled('outreach')).toBe(false);
+  });
+
+  it('the database switch fails closed', async () => {
+    const data = { withUserTx: () => Promise.reject(new Error('db down')) };
+    expect(await createDbKillSwitch(data, 'u').isKilled('outreach')).toBe(true);
   });
 });
 
