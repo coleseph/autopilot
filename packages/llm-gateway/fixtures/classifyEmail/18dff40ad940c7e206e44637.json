@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "18dff40ad940c7e206e44637",
+  "route": "classifyEmail",
+  "promptVersion": "classify-email@66548c98d814",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"category\":\"interview_scheduling\",\"confidence\":0.97}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 900,
+      "outputTokens": 40,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

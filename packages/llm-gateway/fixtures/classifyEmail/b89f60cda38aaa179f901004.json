@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "b89f60cda38aaa179f901004",
+  "route": "classifyEmail",
+  "promptVersion": "classify-email@66548c98d814",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"category\":\"assessment_action\",\"confidence\":0.95}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 900,
+      "outputTokens": 40,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

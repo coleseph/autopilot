@@ -30,6 +30,11 @@ const GraderRef = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9-]*$/)
     .optional(),
+  /** match only: grade these top-level output keys and ignore the rest (e.g. a confidence). */
+  keys: z
+    .array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/))
+    .min(1)
+    .optional(),
   gate: Gate,
 });
 
@@ -73,6 +78,13 @@ export const Manifest = z
           code: 'custom',
           path: ['graders', i, 'rubric'],
           message: 'rubric grader needs a rubric name',
+        });
+      }
+      if (g.keys !== undefined && g.id !== 'match') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['graders', i, 'keys'],
+          message: 'keys applies to the match grader only',
         });
       }
       if (g.id === 'match' && g.gate.min < 0.7) {

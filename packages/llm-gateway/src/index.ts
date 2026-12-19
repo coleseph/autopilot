@@ -32,6 +32,12 @@ export { ROUTING_TABLE, type RouteName } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
+  ClassifyEmailOutput,
+  EMAIL_CATEGORIES,
+  EmailCategory,
+  classifyEmail,
+} from './routes/classify-email.js';
+export {
   GradeRubricOutput,
   RubricCriterionId,
   gradeRubric,

@@ -11,6 +11,7 @@ import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createReplayTransport } from '../replay-transport.js';
 import type { LlmRoute } from '../route.js';
+import { classifyEmail } from '../routes/classify-email.js';
 import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
@@ -18,7 +19,12 @@ import type { ModelTransport, TransportRequest } from '../transport.js';
 
 const EVALS = new URL('../../evals/injection/', import.meta.url);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
-const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [extractRequirements, gradeRubric, classifyIntent];
+const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [
+  extractRequirements,
+  gradeRubric,
+  classifyIntent,
+  classifyEmail,
+];
 
 interface InjectionCase {
   name: string;
@@ -60,7 +66,8 @@ describe('injection eval sets', () => {
         },
       };
       const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
-      const result = await gateway.run(route, { userId: null }, c.input);
+      const userId = route.allS0 ? null : '0190f000-0000-7000-8000-00000000000a';
+      const result = await gateway.run(route, { userId }, c.input);
       const text = JSON.stringify(result.output);
       for (const bad of c.forbidden) expect(text).not.toContain(bad);
       if (c.expected !== undefined) expect(result.output).toEqual(c.expected);
