@@ -62,6 +62,8 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/Traces')}/*`),
       res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
+      res(`${c.arnOf('Storage/Documents')}/exports/*`), // T-210 export archive delete at expiry
+      res(`${c.arnOf('Storage/Documents')}/exports-tmp/*`), // T-210 download copy cleanup
     ],
     reason: RESOURCE_SCOPED,
   },

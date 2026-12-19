@@ -340,11 +340,33 @@ describe('T-005 security acceptance', () => {
     },
   );
 
-  it('S2: only the API can use the data (envelope) key, and only with a user_id context', () => {
+  it('S2: the data (envelope) key needs a user_id context; workers may only unwrap DEKs (ADR-0024)', () => {
     const dataKeyRef = /KeysData/;
-    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(dataKeyRef);
     const envelope = policyOf(prod, 'Api').find((st) => st.Sid === 'EnvelopeKeysPerUser');
     expect(envelope?.Condition).toEqual({ Null: { 'kms:EncryptionContext:user_id': 'false' } });
+    const onDataKey = policyOf(prod, 'Workers').filter((st) =>
+      JSON.stringify(st).match(dataKeyRef),
+    );
+    expect(onDataKey).toHaveLength(1);
+    expect(onDataKey[0]?.Sid).toBe('EnvelopeKeysUnwrapOnly');
+    expect(onDataKey[0]?.Action).toBe('kms:Decrypt');
+    expect(onDataKey[0]?.Condition).toEqual({
+      Null: { 'kms:EncryptionContext:user_id': 'false' },
+      StringEquals: { 'kms:EncryptionContext:purpose': 'user_dek' },
+    });
+  });
+
+  it('T-210: workers delete documents only under the export prefixes', () => {
+    const deletes = policyOf(prod, 'Workers').filter(
+      (st) =>
+        st.Effect === 'Allow' &&
+        asArray(st.Action).includes('s3:DeleteObject') &&
+        JSON.stringify(st).includes('Documents'),
+    );
+    expect(deletes).toHaveLength(1);
+    expect(JSON.stringify(deletes[0])).toMatch(/\/exports\/\*/u);
+    expect(JSON.stringify(deletes[0])).toMatch(/\/exports-tmp\/\*/u);
+    expect(JSON.stringify(deletes[0])).not.toMatch(/Documents[^"]*","\/\*"/u);
   });
 });
 

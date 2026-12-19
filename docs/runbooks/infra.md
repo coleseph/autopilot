@@ -67,6 +67,14 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
   `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_support' AND m.rolname <> 'autopilot_support_login';`
 - The first admin has no seed or default account. Create the row and one enrolment code through break-glass database access, then enrol the first hardware key; every later staff member is created and enrolled by an admin in the console.
 
+## Data export wiring (T-210)
+
+When the API and worker entrypoints are composed:
+
+- API: pass `exports: { keys: <UserKeyring>, store: createS3Store({...}) }` to `createPrivacyService`. Without it, the download route answers `internal`. The `clean` bucket is the documents bucket.
+- Workers: register `registerDataExport(deps)` and `registerExportDownloadCleanup(deps)` with `store: createS3ExportStore({ client, bucket: <documents bucket> })`, then add `privacyExportHandlers({...})` and `notifyHandlers(...)` (which serves `notify.export_ready`) to `drainOutboxOnce`.
+- IAM (ADR-0024): workers may only `kms:Decrypt` user DEKs and delete under `exports/` and `exports-tmp/`.
+
 ## Deploys
 
 - `main` deploys **dev** automatically after the scan job passes (`.github/workflows/infra.yml`), once `AWS_DEV_ACCOUNT_ID` is set. Until then the deploy job is skipped.
