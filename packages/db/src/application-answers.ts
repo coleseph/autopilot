@@ -1,0 +1,75 @@
+/**
+ * application_answers repository (T-404 section 5). Call inside withUserTx (RLS) or, from a worker
+ * that has no user session, withSystemTx. S3 values are never written here, only references.
+ */
+import { sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export type AnswerDecision = 'stored' | 'derive' | 'compose_text' | 'skip_optional' | 'needs_you';
+export type AnswerStatus = 'pending' | 'ready' | 'needs_you' | 'superseded';
+
+export interface ApplicationAnswerRow {
+  readonly userId: string;
+  readonly applicationId: string;
+  readonly fieldSignature: string;
+  readonly intentKey: string | null;
+  readonly decision: AnswerDecision;
+  readonly status: AnswerStatus;
+  /** Reference for a stored answer; never an S3 value. Exclusive with `value`. */
+  readonly answerRef: string | null;
+  /** Derived or composed text only. */
+  readonly value: string | null;
+  readonly factIds: readonly string[];
+  /** Issue codes and paths only, never text. */
+  readonly validatorReport: unknown;
+  readonly promptVersion: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** One row per (application, field): a re-run replaces the earlier decision. */
+export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): Promise<void> {
+  if (!row.factIds.every((id) => UUID.test(id))) throw new Error('fact ids must be uuids');
+  const factIds = row.factIds.length === 0 ? null : `{${row.factIds.join(',')}}`;
+  await tx.execute(sql`
+    INSERT INTO application_answers
+      (user_id, application_id, field_signature, intent_key, decision, status, answer_ref, value,
+       fact_ids, validator_report, prompt_version)
+    VALUES (${row.userId}, ${row.applicationId}, ${row.fieldSignature}, ${row.intentKey},
+            ${row.decision}, ${row.status}, ${row.answerRef}, ${row.value},
+            ${factIds}::uuid[], ${JSON.stringify(row.validatorReport)}::jsonb, ${row.promptVersion})
+    ON CONFLICT (application_id, field_signature) DO UPDATE SET
+      intent_key = EXCLUDED.intent_key, decision = EXCLUDED.decision, status = EXCLUDED.status,
+      answer_ref = EXCLUDED.answer_ref, value = EXCLUDED.value, fact_ids = EXCLUDED.fact_ids,
+      validator_report = EXCLUDED.validator_report, prompt_version = EXCLUDED.prompt_version`);
+}
+
+export interface ReadyAnswer {
+  readonly fieldSignature: string;
+  readonly decision: AnswerDecision;
+  readonly answerRef: string | null;
+  readonly value: string | null;
+  readonly factIds: readonly string[];
+}
+
+/** What the fill-plan builder reads: rows that are ready to fill. */
+export async function loadReadyAnswers(tx: Tx, applicationId: string): Promise<ReadyAnswer[]> {
+  const res = await tx.execute<{
+    field_signature: string;
+    decision: AnswerDecision;
+    answer_ref: string | null;
+    value: string | null;
+    fact_ids: string[] | null;
+  }>(sql`
+    SELECT field_signature, decision, answer_ref, value, fact_ids
+      FROM application_answers
+     WHERE application_id = ${applicationId} AND status = 'ready'
+     ORDER BY field_signature`);
+  return res.rows.map((r) => ({
+    fieldSignature: r.field_signature,
+    decision: r.decision,
+    answerRef: r.answer_ref,
+    value: r.value,
+    factIds: r.fact_ids ?? [],
+  }));
+}

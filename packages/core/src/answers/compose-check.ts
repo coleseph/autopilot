@@ -42,6 +42,8 @@ export type ComposeFailure = 'no_experience' | 'too_long' | 'declined';
 export interface ComposeResult {
   readonly ok: boolean;
   readonly failure: ComposeFailure | null;
+  /** Sentences that passed on their own, before the balance and length rules (for a suggestion). */
+  readonly passing: readonly ComposedSentence[];
   /** The passing sentences, in order, that fit the limit. */
   readonly sentences: readonly ComposedSentence[];
   readonly text: string;
@@ -101,6 +103,7 @@ export function checkComposedAnswer(
     failure: ComposeFailure,
     issues: ProvenanceIssue[] = [],
     dropped: string[] = [],
+    passing: readonly ComposedSentence[] = [],
   ): ComposeResult => ({
     ok: false,
     failure,
@@ -109,6 +112,7 @@ export function checkComposedAnswer(
     factIds: [],
     issues,
     dropped,
+    passing,
   });
   if (declined) return empty('declined');
 
@@ -143,6 +147,7 @@ export function checkComposedAnswer(
     else kept.push(s);
   });
 
+  const passing = kept.slice();
   const experience = (xs: readonly ComposedSentence[]): number =>
     xs.filter((s) => s.kind === 'experience').length;
   // Context sentences may be at most half of the answer: drop trailing ones until that holds.
@@ -167,10 +172,20 @@ export function checkComposedAnswer(
       sentences.length > 0 && !fitted && dropped.includes('length') ? 'too_long' : 'no_experience',
       issues,
       dropped,
+      passing,
     );
 
   const factIds = [
     ...new Set(kept.filter((s) => s.kind === 'experience').flatMap((s) => s.factIds)),
   ];
-  return { ok: true, failure: null, sentences: kept, text: join(kept), factIds, issues, dropped };
+  return {
+    ok: true,
+    failure: null,
+    sentences: kept,
+    text: join(kept),
+    factIds,
+    issues,
+    dropped,
+    passing,
+  };
 }

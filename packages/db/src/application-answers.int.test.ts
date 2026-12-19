@@ -5,6 +5,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDatabase } from './client.js';
+import { loadReadyAnswers, saveApplicationAnswer } from './application-answers.js';
+import { withUserTx } from './tx.js';
 import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
 async function state(pool: TestDatabase['pool'], text: string, values: unknown[] = []) {
@@ -125,5 +128,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
       app2,
     ]);
     expect(r.rowCount).toBe(0);
+  });
+
+  it('repository: save replaces the earlier decision and only ready rows load', async () => {
+    const db = createDatabase(tdb.pool);
+    const app = await newApp();
+    const f = randomUUID();
+    const base = {
+      userId: a,
+      applicationId: app,
+      fieldSignature: 'why',
+      intentKey: 'why_this_role',
+      answerRef: null,
+      validatorReport: { issues: [] },
+      promptVersion: 'v1',
+    } as const;
+    await withUserTx(db, a, async (tx) => {
+      await saveApplicationAnswer(tx, {
+        ...base,
+        decision: 'compose_text',
+        status: 'pending',
+        value: null,
+        factIds: [],
+      });
+      expect(await loadReadyAnswers(tx, app)).toEqual([]);
+      await saveApplicationAnswer(tx, {
+        ...base,
+        decision: 'compose_text',
+        status: 'ready',
+        value: 'I cut latency.',
+        factIds: [f],
+      });
+      expect(await loadReadyAnswers(tx, app)).toEqual([
+        {
+          fieldSignature: 'why',
+          decision: 'compose_text',
+          answerRef: null,
+          value: 'I cut latency.',
+          factIds: [f],
+        },
+      ]);
+    });
   });
 });
