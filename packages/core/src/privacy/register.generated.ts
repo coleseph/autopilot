@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'c2fe7bc88c9dabe2d3c8f72e3f3b1439e7dda38548cb006ffec619416e140baf';
+export const REGISTER_HASH = '3af891d653422251f99a170ca920e8fa51e805654086f0ca8ff5f73d485f39b4';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -621,6 +621,51 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'P',
       },
       {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'origin',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'header_start',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'header_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'match_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'start_precision',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'end_precision',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'is_current',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -698,6 +743,36 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'F',
       },
       {
+        name: 'origin',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'span_start',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'span_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_hash',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -750,6 +825,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -793,6 +873,88 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'resume_imports',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'file_id',
+        cls: 'S2',
+        flags: 'P',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'error_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'extractor_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_sha256',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_extracted_text',
+        cls: 'S2',
+        flags: 'EFU',
+      },
+      {
+        name: 'text_length',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name_check',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stats',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'prompt_version',
         cls: 'S1',
         flags: '',
       },
