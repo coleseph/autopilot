@@ -1,0 +1,64 @@
+# 05 — Security model
+
+Target: **OWASP ASVS 5.0 Level 2** for web, API and extension, verified before public launch (T-510). Security is enforced in the database, the API and CI, not by convention.
+
+## 1. What we protect (data classification)
+
+| Class | Examples | Rules |
+|---|---|---|
+| **S3 – special category** | EEO race/ethnicity/gender, disability, veteran status, criminal history, date of birth, government IDs (never collected unless a form requires; then pause) | field-level encryption with the user's data key; never sent to an LLM (`never_llm`); never logged; decrypted only inside the fill-plan builder at the moment of filling |
+| **S2 – sensitive PII** | resume files, contact details, work authorization, salary, email metadata, OAuth tokens | encrypted at rest (KMS); access only via RLS-scoped queries; redacted in logs; tokens encrypted with a separate key |
+| **S1 – user content** | experience facts, answers, tailored resumes, preferences | RLS; encrypted at rest at storage level |
+| **S0 – public** | job postings, company boards, title catalog | integrity matters (provenance), not secrecy |
+
+## 2. Threat model (STRIDE summary; full model in T-005)
+
+| Threat | Where | Control |
+|---|---|---|
+| Cross-user data access | API, workers | Postgres RLS on every user table, request-scoped transaction setting `app.user_id`, app DB role without BYPASSRLS, drift test that fails CI if a user table lacks a policy (T-102) |
+| Account takeover | auth | passkeys, MFA for sensitive actions, session rotation, rate limits, breached-password check if passwords exist, device/session list with revoke |
+| Prompt injection from job text or emails | gateway | untrusted text delimited; routes reading it have no tools and schema-only output; no route triggers side effects; output validators (provenance, number checks) |
+| Fabricated claims submitted to employers | tailoring | provenance validator blocks any bullet without fact IDs or with numbers not in facts; human review in One-tap |
+| Submitting to a real employer from tests/dev | workers, extension | real-employer guard (T-008): non-prod egress allowlist, Playwright route interception, adapter `submit` refuses unless `ENV=prod` and the gate passes |
+| Bot-detection evasion / captcha solving | auto runner | forbidden by policy and code: challenge detectors abort; no solving services; no stealth plugins; real UA |
+| Malicious uploads | resume upload | type sniffing, size limits, parsing in a sandboxed worker with no network, malware scan, PDFs re-rendered never served raw to other users |
+| Extension abuse | extension | MV3, no remote code, minimal host permissions (named ATS hosts + activeTab), short-lived tokens bound to the extension, message validation between content script and background, CSP |
+| SSRF via user URLs | resolver, crawler | URL allowlist by scheme/port, DNS resolution checks against private ranges, egress through a proxy |
+| Secrets leakage | repo, CI | gitleaks pre-commit and CI, GitHub OIDC to cloud (no long-lived keys), Secrets Manager, no secrets in env files committed |
+| Supply chain | deps, CI | lockfile, `pnpm audit`/osv-scanner, Dependabot/Renovate with review, pinned actions by SHA, SBOM per build, provenance attestations |
+| Insider/support access | admin | no standing access to user data; break-glass with user consent + audit (T-512) |
+| Email misfiling hides an interview | inbox | conservative thresholds, interview/assessment never archived, dry run, undo, verification codes never touched |
+| Abuse of agents (spam outreach) | agents | per-action approval, weekly caps, kill switch, CAN-SPAM-aware drafts |
+
+## 3. Encryption and keys
+
+- KMS customer-managed key per environment; per-user **data encryption key** (DEK) generated on signup, stored wrapped in `users.wrapped_dek`.
+- S3-class fields encrypted with AES-256-GCM using the user's DEK, with the row id as associated data (prevents swapping ciphertexts between rows).
+- Resumes and generated PDFs in S3 with SSE-KMS plus object keys namespaced by user id; access only through short-lived signed URLs issued after an ownership check.
+- Deletion = delete rows + delete objects + destroy the wrapped DEK (crypto-shred for backups).
+- TLS 1.2+ everywhere; HSTS; DB connections require TLS.
+
+## 4. Application security controls (ASVS-aligned)
+
+- **Validation:** Zod at every boundary (HTTP, queue messages, extension messages, LLM outputs); body size limits; strict content types.
+- **AuthZ:** every route declares its resource and the ownership check; default deny; tested by an authorization matrix test generated from the route table.
+- **Sessions/CSRF:** SameSite=Lax/Strict cookies, CSRF tokens for state-changing requests from the web; extension uses bearer tokens with audience restriction.
+- **Headers:** strict CSP (nonces), frame-ancestors none, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.
+- **Rate limiting:** per IP and per user on auth, uploads, LLM-backed routes.
+- **Logging:** structured logs with a redaction layer keyed on the data classification; no S2/S3 values in logs or traces; audit events for every sensitive action (view of S3 answers, export, delete, enabling Auto, agent approvals).
+- **Errors:** typed error model; no stack traces to clients.
+
+## 5. CI security gates (T-003)
+
+Required on every PR: typecheck, lint (incl. security lint rules), unit + integration tests, RLS drift test, authorization matrix test, gitleaks, Semgrep (OWASP + custom rules: no direct model SDK import outside gateway, no `applications.state` writes outside state machine, no `fetch` to ATS submit hosts outside adapters), CodeQL, osv-scanner, licence check, SBOM generation. Branch protection: required checks, one approving review, no force-push to main, CODEOWNERS on `packages/db`, `packages/crypto`, `packages/llm-gateway`, `packages/core/policy`, `apps/extension`, `infra`.
+
+## 6. Privacy and compliance
+
+- Consent records versioned (`consents`); purpose-limited processing; data export and deletion self-serve (T-210).
+- Subprocessor list (cloud, Anthropic, Voyage, Stripe, auth provider, error tracking) published before launch.
+- Legal review before charging (brief §5): ToS, privacy policy, state privacy laws, ATS terms review, aggregator licences.
+- Gmail: Phase 3 requires Google OAuth verification and CASA; design server-side handling so the CASA scope is narrow (only the inbox worker touches Gmail data, no bodies stored).
+
+## 7. Security ownership in the plan
+
+Opus 5.5 owns: T-005 threat model, T-008 real-employer guard, T-101/T-102 schema and RLS, T-104 encryption, T-106 gateway, T-107 state machine, T-310 lane policy, T-405 adapter framework, T-409 auto runner, T-502 classifier safety, T-504 Gmail OAuth, T-510 launch gate, T-607 agent guardrails. Any Sonnet item touching `packages/db`, `packages/crypto`, `packages/llm-gateway`, `packages/core/policy`, `packages/core/state-machine`, `apps/extension/background` or `infra` gets an Opus review before merge (doc 09).

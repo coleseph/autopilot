@@ -1,0 +1,1012 @@
+# 08 — Implementation roadmap
+
+Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).
+
+**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.
+
+## Summary
+
+| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |
+|---|---|---|---|---|---|---|
+| W0 — Foundations and guardrails | 8 | 4 | 1 | 3 | 2 / 5 / 1 / 0 | 6 / 2 |
+| W1 — Platform primitives | 13 | 5 | 4 | 4 | 2 / 7 / 4 / 0 | 6 / 5 |
+| W2 — Profile, onboarding and answers | 10 | 1 | 3 | 6 | 1 / 6 / 3 / 0 | 2 / 7 |
+| W3 — Discovery and matching | 12 | 3 | 1 | 8 | 1 / 9 / 2 / 0 | 5 / 5 |
+| W4 — Tailoring and applying | 12 | 3 | 2 | 7 | 0 / 8 / 3 / 1 | 4 / 7 |
+| W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 / 9 / 4 / 0 | 4 / 4 |
+| W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
+| **Total** | **75** | **21** | **18** | **36** | 6 / 49 / 19 / 1 | 28 / 32 |
+
+## Wave gates
+
+- **W0 — Foundations and guardrails:** Repo, CI security gates, cloud session setup, fixtures and the real-employer guard exist; ADRs accepted. Nothing else merges until T-002, T-003 and T-008 are in.
+- **W1 — Platform primitives:** A request can authenticate, read and write its own data only (RLS proven), encrypt S3-class fields, call a model only through the gateway with budgets and replay, and move an application through the state machine durably.
+- **W2 — Profile, onboarding and answers:** A new user can finish onboarding: titles, profile, resume → facts, standard and title-pack answers, targets.
+- **W3 — Discovery and matching:** Jobs flow in from public boards, are enriched once, matched with explained scores, and sorted into lanes with reasons.
+- **W4 — Tailoring and applying:** A One-tap application can be tailored with provenance, reviewed, filled by the extension on a fixture and on cole's own real application, submitted by the user, and snapshotted. Auto runner exists but stays off.
+- **W5 — Inbox, tracking, insights, billing and launch gate:** Inbox Phase 1 works, statuses update, insights show, billing and caps enforced; launch gate T-510 passed → public beta.
+- **W6 — Interview coach and agents:** Interview coach and agents live behind approvals.
+
+**Critical path** (size-weighted): T-005 → T-101 → T-105 → T-107 → T-301 → T-302 → T-306 → T-401 → T-402 → T-411 → T-505 → T-506 → T-601 → T-602.
+
+
+---
+
+# W0 — Foundations and guardrails
+
+### T-001 — Lock decisions into ADRs
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** D-21
+- **Hot files / collision group:** `docs/adr`
+- **Delivers:** One ADR per answered decision in doc 03 (context, options, decision, consequences, what it unblocks), an ADR index, and updates to docs 04/05 where a decision differs from the recommendation. Includes the auth-provider pick (D-05) after a current pricing and data-processing check.
+- **Acceptance criteria:** (1) Every decision cole answered has an ADR with status Accepted (2) Any decision answered differently from the recommendation has its downstream item blocks amended (3) ADR index lists each ADR with the items it unblocks
+- **Tests:** Docs lint: every ADR has the required headings
+- **Files likely affected:** `docs/adr/*.md`, `docs/plan/*.md`
+- **Why this model:** Cross-cutting architecture choices with wide blast radius; one coherent reasoning pass.
+
+### T-002 — Monorepo scaffold and repo rules
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `root config`
+- **Delivers:** pnpm + Turborepo workspace with the layout in doc 04 §2 (empty packages with READMEs), TypeScript strict project references, ESLint (typescript-eslint strict, no-floating-promises, import boundaries), Prettier, Vitest, dependency-cruiser rules from doc 04 §2, CLAUDE.md from doc 06 §7, this plan copied to docs/plan, PR template with acceptance-criteria checklist, CODEOWNERS.
+- **Acceptance criteria:** (1) `pnpm verify` runs typecheck, lint, unit tests and boundary checks and passes on the empty skeleton (2) A deliberate cross-boundary import fails dependency-cruiser (3) CLAUDE.md and docs/plan present
+- **Tests:** Boundary-rule self-test fixture
+- **Files likely affected:** `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `.eslintrc.cjs`, `.dependency-cruiser.cjs`, `CLAUDE.md`, `docs/plan/*`, `.github/pull_request_template.md`, `CODEOWNERS`
+- **Why this model:** Well-specified scaffolding with known tools; low ambiguity.
+- **Unblocks:** T-003, T-004, T-006, T-008, T-101, T-108
+
+### T-003 — CI pipeline and security gates
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-002
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `.github/workflows`
+- **Delivers:** GitHub Actions: install with frozen lockfile, typecheck, lint, unit, integration (Postgres 16 + pgvector service), gitleaks, Semgrep (OWASP rules + custom chokepoint rules from doc 05 §5), CodeQL, osv-scanner, licence allowlist, SBOM (syft) artifact; actions pinned by SHA; egress blocked during tests except registries; branch protection documented as a runbook (applied by cole).
+- **Acceptance criteria:** (1) A PR adding a fake AWS key fails gitleaks (2) A PR importing @anthropic-ai/sdk outside packages/llm-gateway fails Semgrep (3) Integration job runs against a real Postgres (4) All actions pinned by commit SHA
+- **Tests:** Seeded violation fixtures for each custom Semgrep rule
+- **Files likely affected:** `.github/workflows/*.yml`, `.semgrep/*.yml`, `docs/runbooks/branch-protection.md`
+- **Why this model:** Opus designs the gate set and custom rules (security-sensitive); Sonnet writes the workflow YAML.
+
+### T-004 — Cloud session environment and setup script
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-002
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `scripts/setup`
+- **Delivers:** A setup script for Claude Code cloud sessions and CI: Node LTS, pnpm, Postgres 16 with pgvector started locally, Playwright browsers, seed data; `pnpm dev:db` and `pnpm verify` documented; no dependency on the laptop.
+- **Acceptance criteria:** (1) A fresh cloud session runs the script and `pnpm verify` passes in under 10 minutes (2) Integration tests find Postgres without Docker
+- **Tests:** CI job that runs the setup script from scratch
+- **Files likely affected:** `scripts/setup-cloud.sh`, `docs/runbooks/dev-environment.md`
+- **Why this model:** Bounded tooling work.
+
+### T-005 — Threat model and security requirements baseline
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `docs/security`
+- **Delivers:** STRIDE threat model per component and trust boundary (doc 05 §2 expanded), data classification register mapping every planned column to S0–S3, ASVS 5.0 L2 requirement list mapped to roadmap items, abuse cases (spam outreach, mass applying, scraping misuse), and security acceptance criteria appended to affected item blocks.
+- **Acceptance criteria:** (1) Every planned table column has a class (2) Every ASVS L2 requirement maps to an item or is marked N/A with a reason (3) Abuse cases each have a control and an owning item
+- **Tests:** n/a (document); reviewed by cole
+- **Files likely affected:** `docs/security/threat-model.md`, `docs/security/data-classification.md`, `docs/security/asvs-map.md`
+- **Why this model:** Security architecture; errors here are silent and wide.
+- **Unblocks:** T-101, T-513
+
+### T-006 — Infrastructure as code skeleton
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-002
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `infra`
+- **Delivers:** Dev and prod environments in IaC per D-01: VPC with private subnets, RDS Postgres 16 (TLS required, encrypted, backups, PITR), S3 buckets (SSE-KMS, block public access, versioning, lifecycle for traces), KMS keys, Secrets Manager, ECS cluster with least-privilege task roles, GitHub OIDC deploy role, WAF on public endpoints, budget alarms.
+- **Acceptance criteria:** (1) `infra` deploys dev from CI via OIDC with no long-lived keys (2) No security group allows 0.0.0.0/0 except the load balancer on 443 (3) IAM policy review: no wildcard actions on data services (4) Checkov/tfsec (or cdk-nag) passes
+- **Tests:** IaC policy scan in CI | Synth snapshot tests
+- **Files likely affected:** `infra/**`
+- **Why this model:** Cloud security posture and IAM; blast radius is every environment.
+- **Unblocks:** T-104, T-112, T-409, T-513
+
+### T-007 — Fake ATS fixture sites
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `fixtures/ats`
+- **Delivers:** Local fixture servers mimicking Greenhouse, Lever and Ashby hosted forms and their public JSON APIs: standard fields, custom questions of every type, EEOC and demographic blocks, GDPR consent, file upload, client-side validation errors, multi-page flow, and simulated challenges (invisible-captcha badge, email-code step, login wall) toggled by query flags. Every submission is recorded for assertions.
+- **Acceptance criteria:** (1) Each fixture renders 10+ form variants from JSON definitions (2) Challenge variants are detectable by DOM markers that mirror the real sites (3) Fixture API responses match the documented real API shapes
+- **Tests:** Fixture self-tests with Playwright
+- **Files likely affected:** `fixtures/ats/**`
+- **Why this model:** Bounded, well-specified test infrastructure.
+- **Unblocks:** T-405
+
+### T-008 — Real-employer submission guard
+
+- **Model:** Opus 5.5 · **Size:** S · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-002
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/ats-core/guard`
+- **Delivers:** Defence in depth so nothing outside prod can submit to a real employer: an egress allowlist for workers in non-prod, Playwright route interception that only allows fixture hosts in tests, a `SubmitGate` primitive that refuses unless ENV=prod and the lane policy passes, and an extension build flag that disables submit-assist in dev builds.
+- **Acceptance criteria:** (1) A test that points the runner at a real Greenhouse URL in CI is blocked and logged (2) SubmitGate refuses in dev/staging regardless of inputs (3) Guard cannot be disabled by an env var alone in non-prod
+- **Tests:** Unit tests for SubmitGate truth table | Integration test proving egress block
+- **Files likely affected:** `packages/ats-core/src/guard/*`, `apps/workers/src/net/egress.ts`
+- **Why this model:** A miss is a real-world harm (a fake application to a real employer); Opus.
+- **Unblocks:** T-405
+
+
+---
+
+# W1 — Platform primitives
+
+### T-101 — Core data model, migrations and RLS policies
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-002, T-005
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/schema`
+- **Delivers:** Drizzle schema split per domain (doc 04 §3), expand/contract migration policy, RLS enabled with a user_id policy on every user-owned table, app DB role without BYPASSRLS, a separate migrator role, `enc_` columns typed as ciphertext, append-only enforcement (trigger) on application_events and audit_events, indexes for hot paths.
+- **Acceptance criteria:** (1) Every user-owned table has RLS enabled and forced (2) Attempt to UPDATE/DELETE application_events fails (3) Migrations run forward from empty and are idempotent in CI (4) Schema matches doc 04 §3 or the ADR that changed it
+- **Tests:** Integration: cross-user read/write attempts return zero rows / fail | Migration up from empty in CI
+- **Files likely affected:** `packages/db/src/schema/*.ts`, `packages/db/migrations/*`, `packages/db/src/rls/*.sql`
+- **Why this model:** Schema and isolation are the invariant carriers for everything else.
+- **Unblocks:** T-102, T-103, T-104, T-105, T-106, T-107, T-111, T-201, T-202, T-205, T-301
+
+### T-102 — Request-scoped tenant isolation harness and drift test
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-101
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/tx`
+- **Delivers:** `withUserTx(userId, fn)` that opens a transaction and sets app.user_id; system-actor transactions for workers with explicit, audited scope; a drift test that fails CI when a table with user_id lacks a policy; a lint rule forbidding raw pool queries outside the db package.
+- **Acceptance criteria:** (1) Drift test fails on a table added without a policy (2) Workers cannot query user data without naming the user (3) No third-party I/O is performed inside withUserTx (lint + review)
+- **Tests:** Drift test | Negative isolation tests for every table
+- **Files likely affected:** `packages/db/src/tx.ts`, `packages/db/test/rls-drift.test.ts`
+- **Why this model:** A missed scope is a silent cross-user leak.
+
+### T-103 — Authentication, sessions and step-up MFA
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-101, T-108
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/auth`
+- **Delivers:** Integration with the chosen provider: passkeys, email magic link, Google sign-in; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).
+- **Acceptance criteria:** (1) Sensitive actions demand fresh MFA (2) Sessions list and revoke work (3) Extension token cannot call web-only routes (4) ASVS V6/V7 items for L2 checked
+- **Tests:** Integration auth flow tests | Authorization matrix covers every route
+- **Files likely affected:** `apps/api/src/auth/*`, `apps/web/app/(auth)/*`, `packages/contracts/src/auth.ts`
+- **Why this model:** Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.
+- **Unblocks:** T-208, T-408, T-504, T-508, T-512
+
+### T-104 — Field-level encryption and key management
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-101, T-006
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/crypto`
+- **Delivers:** Per-user DEK wrapped by KMS, AES-256-GCM helpers with row-id associated data, typed `Encrypted<T>` column codec, key caching with TTL, rotation procedure, crypto-shred on deletion, S3 object key namespacing and signed-URL service with ownership check.
+- **Acceptance criteria:** (1) S3-class answers are ciphertext in the DB (2) Swapping ciphertext between rows fails to decrypt (3) Deleting a user destroys the DEK and later reads fail (4) Local KMS emulator used in tests
+- **Tests:** Unit crypto tests incl. tamper cases | Integration test for crypto-shred
+- **Files likely affected:** `packages/crypto/src/*`, `packages/db/src/codecs/encrypted.ts`
+- **Why this model:** Cryptography and key handling; correctness is silent.
+- **Unblocks:** T-109, T-206, T-210, T-504
+
+### T-105 — Audit log, tracing and redacting logger
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-101
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/observability`
+- **Delivers:** OpenTelemetry setup for API, workers and gateway; trace ids propagated through queues and into application_events, llm_calls and audit_events; structured logger with classification-driven redaction; `audit(actor, action, target, reason)` writer.
+- **Acceptance criteria:** (1) One application's trace links API request, worker steps and LLM calls (2) A log line containing an S3 value is redacted (test) (3) Every sensitive action in doc 05 §4 emits an audit event
+- **Tests:** Redaction unit tests | Trace propagation integration test
+- **Files likely affected:** `packages/observability/src/*`
+- **Why this model:** Opus sets the event and redaction model; Sonnet implements.
+- **Unblocks:** T-106, T-107, T-112, T-210, T-512
+
+### T-106 — LLM gateway
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-101, T-105
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/llm-gateway`
+- **Delivers:** Doc 04 §8 in full: route registry with Zod output schemas, prompt files with content hashes, routing table by route (Sonnet 5.5 and Opus 5.5 only, per D-08) with effort and max tokens, Anthropic SDK with structured outputs, refusal handling and fallbacks, prompt caching, response cache for deterministic routes, per-user and per-route budgets (fail closed), `never_llm` field guard, ledger rows, record/replay/live modes (replay default in CI), untrusted-text delimiting helper.
+- **Acceptance criteria:** (1) No other package can import the model SDK (Semgrep) (2) Over-budget call throws a typed error and writes a ledger row (3) Replay mode serves fixtures deterministically; live mode requires an explicit flag (4) Passing an S3-class field is rejected
+- **Tests:** Unit tests per gateway concern | Golden replay test for a sample route
+- **Files likely affected:** `packages/llm-gateway/src/*`, `packages/llm-gateway/prompts/*`
+- **Why this model:** Cost, safety and testability chokepoint for every AI feature.
+- **Unblocks:** T-113, T-203, T-205, T-209, T-306, T-308, T-502, T-607
+
+### T-107 — Application state machine and durable workflows
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-101, T-105
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/state-machine`
+- **Delivers:** Typed state machine (doc 04 §4) with `transition(app, event, actor)` validating edges, writing application_events and enqueuing outbox side effects in one transaction; workflow engine per D-06 with idempotency keys, retries with backoff, human waits (needs_you), timeouts (ghosted), and a DB trigger rejecting direct state writes.
+- **Acceptance criteria:** (1) Invalid transitions throw and are tested exhaustively (2) Direct UPDATE of applications.state fails (3) A worker crash mid-step resumes without duplicate side effects
+- **Tests:** Exhaustive transition table tests | Crash-resume integration test
+- **Files likely affected:** `packages/core/src/state-machine/*`, `apps/workers/src/workflows/*`, `packages/db/src/outbox.ts`
+- **Why this model:** Durable engine and invariant carrier.
+- **Unblocks:** T-301, T-405, T-410, T-411, T-509, T-607
+
+### T-108 — API service skeleton and typed client
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-002
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/core`
+- **Delivers:** Fastify app with Zod type provider, OpenAPI generation, typed client package for web and extension, error model, request ids, body limits, rate limiting, security headers, default-deny route registration that requires an ownership check declaration, health and readiness endpoints.
+- **Acceptance criteria:** (1) A route without an authz declaration fails to register (2) OpenAPI and client regenerate in CI with no diff (3) Oversized bodies rejected
+- **Tests:** Contract tests | Authorization matrix generator
+- **Files likely affected:** `apps/api/src/*`, `packages/contracts/src/*`
+- **Why this model:** Opus defines the route/authz contract; Sonnet builds it.
+- **Unblocks:** T-103, T-109, T-110, T-202
+
+### T-109 — File storage service with malware scanning
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-104, T-108
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/files`
+- **Delivers:** Signed upload URLs with size and type limits, magic-byte sniffing, malware scan before a file becomes usable, quarantine bucket, signed download URLs after ownership check, lifecycle rules for traces.
+- **Acceptance criteria:** (1) EICAR test file is quarantined (2) Mismatched extension/content type rejected (3) Another user's object cannot be fetched
+- **Tests:** Integration tests with the local S3 emulator
+- **Files likely affected:** `apps/api/src/files/*`, `apps/workers/src/scan/*`
+- **Why this model:** Bounded service; Opus review because it touches crypto/storage boundaries.
+- **Unblocks:** T-203, T-602
+
+### T-110 — Web app shell and design system
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-108
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/layout`
+- **Delivers:** Next.js App Router shell with the doc 07 §2 navigation, auth-guarded layout, design tokens and core components (Radix/shadcn based) in packages/ui, empty/loading/error states, strict CSP with nonces, WCAG 2.2 AA checks.
+- **Acceptance criteria:** (1) axe checks pass on every shell page (2) CSP has no unsafe-inline (3) Navigation matches doc 07 §2
+- **Tests:** Playwright smoke + axe | Component tests
+- **Files likely affected:** `apps/web/app/**`, `packages/ui/src/**`
+- **Why this model:** Isolated UI work.
+- **Unblocks:** T-312, T-412, T-505
+
+### T-111 — Typed config and feature flags
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** T-101
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/config`
+- **Delivers:** Zod-validated environment config loaded once at startup, feature_flags table with per-user overrides, flag checks usable from API, workers and web.
+- **Acceptance criteria:** (1) Startup fails on a missing required variable (2) Flags evaluate per user
+- **Tests:** Unit tests
+- **Files likely affected:** `packages/config/src/*`
+- **Why this model:** Bounded utility.
+
+### T-112 — Observability wiring, dashboards and alerts
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** T-105, T-006
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `infra/observability`
+- **Delivers:** Exporters to the chosen backend, Sentry for web/API/workers/extension, dashboards (API latency, worker queue depth, LLM cost per route and per user, application funnel), alerts (error rate, budget burn, queue stuck).
+- **Acceptance criteria:** (1) LLM cost per route visible daily (2) Alert fires in a staged failure test
+- **Tests:** Smoke test emits a trace visible in the backend
+- **Files likely affected:** `infra/observability/*`, `packages/observability/src/exporters.ts`
+- **Why this model:** Configuration work.
+
+### T-113 — LLM evaluation harness
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-106
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `evals`
+- **Delivers:** Offline eval runner over datasets in /fixtures/evals, graders (schema, provenance, banned phrases, rubric via model), score history, cost caps, nightly job on live models, PR job in replay mode; threshold gates per route.
+- **Acceptance criteria:** (1) Each LLM route has a dataset and a passing threshold (2) A prompt change that lowers a score below threshold fails the nightly gate
+- **Tests:** Harness self-tests
+- **Files likely affected:** `packages/evals/src/*`, `fixtures/evals/**`
+- **Why this model:** Opus designs graders and thresholds; Sonnet implements runner.
+- **Unblocks:** T-502
+
+
+---
+
+# W2 — Profile, onboarding and answers
+
+### T-201 — Pre-seeded title catalog
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-101
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/seed/titles`
+- **Delivers:** Import O*NET 31.1 job_titles (54,295) and reported titles with attribution, curated modern overlay for the launch market (D-14), title families, seniority vocabulary and IC/manager tracks, synonyms, pg_trgm search with ranking, attribution page.
+- **Acceptance criteria:** (1) Search for 'staff ml eng' returns Staff Machine Learning Engineer first (2) Every title maps to a title family (3) O*NET attribution displayed per licence
+- **Tests:** Search relevance test set (50 queries)
+- **Files likely affected:** `packages/db/seed/titles/*`, `apps/api/src/catalog/*`
+- **Why this model:** Data import and search; bounded.
+- **Unblocks:** T-207, T-208, T-306
+
+### T-202 — Profiles (personas) with inheritance
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-101, T-108
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/profiles`
+- **Delivers:** Profiles API and model per D-12: titles, seniority, resume variants, targets, autonomy, caps, answer overrides; a single resolver `resolveForProfile(user, profile, key)` implementing inheritance; duplicate-profile; cross-profile company dedupe rule.
+- **Acceptance criteria:** (1) Resolver precedence tested for every answer intent class (2) Same company not applied to from two profiles within 7 days
+- **Tests:** Unit tests for resolver | API integration tests
+- **Files likely affected:** `packages/core/src/profiles/*`, `apps/api/src/profiles/*`
+- **Why this model:** Inheritance rules are a design call; implementation is CRUD.
+- **Unblocks:** T-204, T-208, T-309, T-404, T-501
+
+### T-203 — Resume ingestion into experience facts
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-106, T-109
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/resume`
+- **Delivers:** Sandboxed extraction (PDF text via pdf.js, DOCX via mammoth) with no network, `parseResume` gateway route producing roles and atomic facts with source spans, dedupe, user review UI data, never-use flags, re-import merges without duplicating.
+- **Acceptance criteria:** (1) Every fact has a source span into the original text (2) Golden set of 30 resumes parses with ≥ 95% role accuracy (3) Parsing worker has no network egress
+- **Tests:** Golden replay tests | Sandbox egress test
+- **Files likely affected:** `apps/workers/src/resume/*`, `packages/llm-gateway/prompts/parseResume.md`, `apps/api/src/experience/*`
+- **Why this model:** Opus designs the fact schema and provenance; Sonnet builds the pipeline.
+- **Unblocks:** T-208, T-401, T-605
+
+### T-204 — Targets and preferences
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-202
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/preferences`
+- **Delivers:** Preferences per profile: comp floor/target with currency and base vs total, locations with radius, remote/hybrid/on-site, relocation, company size, industries, excluded companies, visa needs, start date, caps; geocoding of locations.
+- **Acceptance criteria:** (1) Preferences validate and round-trip (2) Excluded companies match by normalized company id
+- **Tests:** API tests | Unit tests for location parsing
+- **Files likely affected:** `apps/api/src/preferences/*`, `packages/contracts/src/preferences.ts`
+- **Why this model:** Well-specified CRUD.
+- **Unblocks:** T-208, T-309
+
+### T-205 — Question Intent Library
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-101, T-106
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/intents`
+- **Delivers:** Canonical intent taxonomy (doc 04 §7) with risk class, answer type, inheritance rule and exemplars; lexicon; matcher pipeline (lexicon → embeddings → Sonnet 5.5 at low effort → unknown) with thresholds; observation logging; review queue for new exemplars; seed from Greenhouse questions payloads of 500 real postings (public data).
+- **Acceptance criteria:** (1) ≥ 97% accuracy and 0 risky-intent false matches on a 1,000-question labelled set (2) Risky intents only resolve to stored user answers (3) Unknown questions produce needs-you items
+- **Tests:** Labelled evaluation set in CI (replay)
+- **Files likely affected:** `packages/intents/src/*`, `fixtures/evals/intents/*`
+- **Why this model:** The heart of answer reuse; a wrong match puts a false answer on a real application.
+- **Unblocks:** T-206, T-207, T-310, T-404
+
+### T-206 — Universal answer bank (standard questions)
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-205, T-104
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/answers`
+- **Delivers:** Screens and API for the standard questions in doc 07 §1 step 4, voluntary self-ID screen where each answer must be chosen (no pre-selected default; 'I don't wish to answer' offered) with explanations, encryption of S3-class answers, audit on view/change.
+- **Acceptance criteria:** (1) EEO/veteran/disability stored encrypted; onboarding cannot complete until each is answered (decline allowed); no option pre-selected (2) Every answer maps to an intent
+- **Tests:** Playwright flow | Encryption integration test
+- **Files likely affected:** `apps/web/app/answers/*`, `apps/api/src/answers/*`
+- **Why this model:** UI + CRUD; Opus review for encrypted fields.
+- **Unblocks:** T-208
+
+### T-207 — Title-family question packs
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-205, T-201
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/intents/packs`
+- **Delivers:** Question packs for the top 40 title families in the launch market (10–20 questions each), mapped to intents, with answer types and help text; research notes on common screener questions per family.
+- **Acceptance criteria:** (1) Each pack question maps to an intent with an exemplar (2) Packs cover ≥ 80% of non-standard questions seen in the T-205 seed set for those families
+- **Tests:** Coverage report test
+- **Files likely affected:** `packages/intents/packs/*.yaml`
+- **Why this model:** Content plus mapping, bounded.
+- **Unblocks:** T-208
+
+### T-208 — Onboarding flow
+
+- **Model:** Sonnet 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-201, T-202, T-203, T-204, T-206, T-207, T-103
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/onboarding`
+- **Delivers:** Resumable stepper per doc 07 §1 (titles → profile → resume → fact review → standard questions → title pack → targets → autonomy → inbox setup → extension → first results) with progress saving and analytics events.
+- **Acceptance criteria:** (1) A new user completes onboarding in under 15 minutes on the happy path (usability check) (2) Leaving and returning resumes at the same step
+- **Tests:** Playwright end-to-end onboarding
+- **Files likely affected:** `apps/web/app/onboarding/**`
+- **Why this model:** UI composition of finished services.
+
+### T-209 — Voice profile and banned phrases
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Depends on:** T-106
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/voice`
+- **Delivers:** Optional writing samples, extracted style features, user-editable banned phrase list on top of the global list.
+- **Acceptance criteria:** (1) Voice features stored and used by tailoring prompts
+- **Tests:** Unit tests
+- **Files likely affected:** `apps/api/src/voice/*`
+- **Why this model:** Small bounded feature.
+- **Unblocks:** T-401
+
+### T-210 — Data export and account deletion
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-104, T-105
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/privacy`
+- **Delivers:** Self-serve export (JSON + files) and deletion with step-up MFA, 30-day deletion workflow with crypto-shred, retention jobs per D-16, consent records.
+- **Acceptance criteria:** (1) Export contains every user-owned table (2) After deletion no row or object for the user remains and backups are unreadable (DEK destroyed)
+- **Tests:** Integration: full lifecycle
+- **Files likely affected:** `apps/api/src/privacy/*`, `apps/workers/src/retention/*`
+- **Why this model:** Opus designs completeness and shredding; Sonnet implements.
+- **Unblocks:** T-510
+
+
+---
+
+# W3 — Discovery and matching
+
+### T-301 — Source connector framework and URL resolver
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-107, T-101
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/core`
+- **Delivers:** Connector interface (list/fetch/normalize), per-source terms flags stored on jobs, politeness (per-host concurrency, backoff, ETag/If-Modified-Since, robots.txt for crawls), SSRF-safe fetcher, scheduler, and a resolver that maps any job URL (incl. saved LinkedIn URLs, without fetching LinkedIn) to a canonical ATS posting.
+- **Acceptance criteria:** (1) Fetcher refuses private IP ranges and non-https (2) Per-host rate never exceeded under load test (3) Terms flags present on every job row
+- **Tests:** Recorded-HTTP (HAR) tests | SSRF negative tests
+- **Files likely affected:** `packages/sources/src/core/*`
+- **Why this model:** Network-facing, legal-terms-carrying framework.
+- **Unblocks:** T-302, T-303, T-304, T-305
+
+### T-302 — Greenhouse, Lever and Ashby board connectors
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-301
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/ats`
+- **Delivers:** Connectors per doc 02 R-1 including Greenhouse questions=true and pay_transparency, Lever JSON/HTML quirk, Ashby compensation; FormSchema capture where the API offers it.
+- **Acceptance criteria:** (1) HAR-replayed boards normalize with all fields (2) Greenhouse form questions stored as FormSchema
+- **Tests:** HAR replay tests per ATS
+- **Files likely affected:** `packages/sources/src/ats/{greenhouse,lever,ashby}.ts`
+- **Why this model:** Bounded against a framework.
+- **Unblocks:** T-306
+
+### T-303 — SmartRecruiters, Recruitee and Workable connectors
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Depends on:** T-301
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/ats`
+- **Delivers:** Connectors with the pagination and error quirks in doc 02 R-1.
+- **Acceptance criteria:** (1) HAR replay tests pass (2) Unknown-company responses handled
+- **Tests:** HAR replay tests
+- **Files likely affected:** `packages/sources/src/ats/{smartrecruiters,recruitee,workable}.ts`
+- **Why this model:** Bounded.
+
+### T-304 — Company registry, seeding and board health
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-301
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/registry`
+- **Delivers:** Import the CC BY ATS directory (attribution), JSON-LD JobPosting crawler that discovers boards from company career pages, user-added companies, board health checks and retirement.
+- **Acceptance criteria:** (1) ≥ 9,000 boards seeded with health status (2) Crawler respects robots.txt and rate limits
+- **Tests:** HAR tests for crawler
+- **Files likely affected:** `packages/sources/src/registry/*`
+- **Why this model:** Bounded data work.
+
+### T-305 — Aggregator connectors (licence-gated)
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Depends on:** T-301
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/aggregators`
+- **Delivers:** HN Who's Hiring (Algolia), The Muse, Arbeitnow at launch; USAJOBS and Adzuna behind flags until licence checks pass; attribution rendering per terms.
+- **Acceptance criteria:** (1) Each connector honours its terms flags (attribution, call limits) (2) Flagged sources off by default
+- **Tests:** HAR replay tests
+- **Files likely affected:** `packages/sources/src/aggregators/*`
+- **Why this model:** Bounded.
+
+### T-306 — Job normalization and enrichment
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-302, T-106, T-201
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/enrich`
+- **Delivers:** Common job schema; title → catalog mapping; seniority inference; location parsing and geocoding; remote type; salary normalization; requirements and knockout extraction via Sonnet 5.5 low-effort routes, cached once per job content hash and shared across users.
+- **Acceptance criteria:** (1) Enrichment runs once per job version (cache hit on re-run) (2) Knockout extraction recall ≥ 95% on labelled set (citizenship, clearance, licence, on-site)
+- **Tests:** Golden replay tests | Labelled eval set
+- **Files likely affected:** `apps/workers/src/enrich/*`, `packages/llm-gateway/prompts/extract*.md`
+- **Why this model:** Opus designs schemas and evals; Sonnet implements.
+- **Unblocks:** T-307, T-308, T-401
+
+### T-307 — Dedupe, freshness and ghost-job heuristics
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-306
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/dedupe`
+- **Delivers:** Fingerprinting (company + normalized title + location + description simhash), repost detection, closed detection on refresh, ghost-risk score.
+- **Acceptance criteria:** (1) Duplicate rate on a labelled set ≤ 2% false merges (2) Closed jobs leave queues within one refresh
+- **Tests:** Unit + labelled set
+- **Files likely affected:** `apps/workers/src/dedupe/*`
+- **Why this model:** Bounded algorithms.
+
+### T-308 — Embeddings and vector index
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-106, T-306
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/vector`
+- **Delivers:** Embedding route through the gateway (D-09), batch embedding of jobs and facts, pgvector HNSW indexes, re-embed on content change.
+- **Acceptance criteria:** (1) Vector recall query p95 < 50 ms on 500k jobs (benchmark)
+- **Tests:** Benchmark test
+- **Files likely affected:** `apps/workers/src/embed/*`, `packages/db/src/vector.ts`
+- **Why this model:** Bounded.
+- **Unblocks:** T-309
+
+### T-309 — Fit scoring and application strength
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-308, T-202, T-204
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/scoring`
+- **Delivers:** Doc 04 §10: hard filters, knockouts, vector recall, feature scores, Sonnet 5.5 low-effort rerank of the top 20 only with written reason, calibrated 0–100, versioned weights; application-strength formula; explanations stored per match.
+- **Acceptance criteria:** (1) Every score has stored components and a reason (2) Knockouts always zero the score (3) Calibration: on a labelled set, users' 'good fit' labels correlate ≥ 0.6 with score
+- **Tests:** Unit tests per component | Labelled ranking eval
+- **Files likely affected:** `packages/core/src/scoring/*`, `apps/workers/src/match/*`
+- **Why this model:** Core product judgment with explainability; Opus.
+- **Unblocks:** T-310, T-604
+
+### T-310 — Lane policy engine (Auto / One-tap / Manual)
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-205, T-309
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/policy`
+- **Delivers:** Pure `classify()` per doc 04 §5 with user-visible reasons and policy version; re-evaluated at submit time by SubmitGate.
+- **Acceptance criteria:** (1) Exhaustive table tests over every rule (2) Auto lane impossible when any risky intent lacks a confirmed answer (3) Policy version stored on every match
+- **Tests:** Property-based tests
+- **Files likely affected:** `packages/core/src/policy/*`
+- **Why this model:** Decides what is submitted without a human; Opus.
+- **Unblocks:** T-311, T-409
+
+### T-311 — Ranked queue and caps
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-310
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/queue`
+- **Delivers:** Per-profile queue ordered by strength, daily/weekly caps enforced server-side, per-company diversity limit, skip reasons captured for tuning.
+- **Acceptance criteria:** (1) Caps cannot be exceeded by concurrent requests (test) (2) Queue API p95 < 300 ms
+- **Tests:** Concurrency test | API tests
+- **Files likely affected:** `apps/api/src/queue/*`
+- **Why this model:** Bounded; review because it gates submissions.
+- **Unblocks:** T-312, T-508
+
+### T-312 — Jobs feed UI with lanes
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-311, T-110
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/jobs`
+- **Delivers:** Doc 07 Jobs section: per-profile feed with Auto/One-tap/Manual tabs, fit and reasons, knockouts, ghost badge, save/skip with reason.
+- **Acceptance criteria:** (1) axe passes (2) Lane reasons visible on every card
+- **Tests:** Playwright
+- **Files likely affected:** `apps/web/app/jobs/**`
+- **Why this model:** UI.
+
+
+---
+
+# W4 — Tailoring and applying
+
+### T-401 — Tailoring pipeline with provenance validator
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-203, T-209, T-306
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/provenance`
+- **Delivers:** Fact selection, `tailorResume` route (Sonnet 5.5), bullets with fact_ids, provenance validator (claims and numbers must exist in cited facts), banned phrases, date/title consistency, voice check, no keyword stuffing rule (posting terms only where a fact supports them).
+- **Acceptance criteria:** (1) Golden set: 0 unsupported claims, 0 invented numbers (2) Validator rejects a planted fabricated bullet (3) Cost per tailoring < $0.05 in replay accounting
+- **Tests:** Golden tests | Validator unit tests incl. adversarial cases
+- **Files likely affected:** `packages/core/src/provenance/*`, `apps/workers/src/tailor/*`
+- **Why this model:** The honesty guarantee; Opus.
+- **Unblocks:** T-402, T-403, T-404, T-412, T-601
+
+### T-402 — Resume renderer (PDF and DOCX)
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-401
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/render`
+- **Delivers:** Single-column, text-based PDF and DOCX templates; content hash per artifact; round-trip parse test.
+- **Acceptance criteria:** (1) Text extracted from our PDF matches source within tolerance (2) No tables or images in output
+- **Tests:** Round-trip tests
+- **Files likely affected:** `apps/workers/src/render/*`
+- **Why this model:** Bounded.
+- **Unblocks:** T-411
+
+### T-403 — Cover letters
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** T-401
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/cover`
+- **Delivers:** Optional cover letters from facts and cited company facts, template approval on first use, provenance validation.
+- **Acceptance criteria:** (1) First letter per profile requires approval (2) Unsupported claims rejected
+- **Tests:** Golden tests
+- **Files likely affected:** `apps/workers/src/cover/*`
+- **Why this model:** Bounded on top of T-401; review for provenance use.
+
+### T-404 — Form answer resolution and free-text answers
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-205, T-401, T-202
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/answers`
+- **Delivers:** Resolver per doc 04 §7 (override → user → pack → compose from facts → needs-you), `answerFreeText` route with provenance and length limits, risky intents never composed.
+- **Acceptance criteria:** (1) Risky intents never reach the compose step (test) (2) Composed answers carry fact ids
+- **Tests:** Unit + golden
+- **Files likely affected:** `packages/core/src/answers/*`
+- **Why this model:** Opus defines resolution rules; Sonnet implements.
+- **Unblocks:** T-405, T-410, T-412
+
+### T-405 — ATS adapter framework and Greenhouse adapter
+
+- **Model:** Opus 5.5 · **Size:** XL · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-007, T-008, T-404, T-107
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/ats-core`
+- **Delivers:** Doc 04 §6: adapter interface, FormSchema, pure FillPlan, BrowserDriver abstraction (extension and Playwright), challenge detectors, SubmitGate integration, field signature cache, traces and screenshots; full Greenhouse adapter (API-first schema, DOM fallback).
+- **Acceptance criteria:** (1) All Greenhouse fixture variants fill correctly (2) Any challenge variant aborts to needs-you without interacting (3) Same FillPlan executes in both drivers
+- **Tests:** Fixture e2e for each variant | Pure plan unit tests
+- **Files likely affected:** `packages/ats-core/src/*`, `packages/ats-adapters/src/greenhouse/*`
+- **Why this model:** Framework every adapter and runtime depends on; safety-critical.
+- **Unblocks:** T-406, T-407, T-408, T-409
+
+### T-406 — Lever adapter
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-405
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/ats-adapters/lever`
+- **Delivers:** Lever adapter against the framework.
+- **Acceptance criteria:** (1) All Lever fixture variants pass
+- **Tests:** Fixture e2e
+- **Files likely affected:** `packages/ats-adapters/src/lever/*`
+- **Why this model:** Pattern established by T-405.
+
+### T-407 — Ashby adapter
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-405
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/ats-adapters/ashby`
+- **Delivers:** Ashby adapter against the framework.
+- **Acceptance criteria:** (1) All Ashby fixture variants pass
+- **Tests:** Fixture e2e
+- **Files likely affected:** `packages/ats-adapters/src/ashby/*`
+- **Why this model:** Pattern established by T-405.
+
+### T-408 — Browser extension (fill, review, user submits, save job)
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-405, T-103
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/extension`
+- **Delivers:** MV3 extension (WXT): pairing, side panel, content scripts per supported ATS using the shared FillPlan, highlight of filled and missing fields, submission capture after the user clicks the site's Submit, outcome report, 'Save job' (URL + title only) on other sites; minimal permissions; no remote code.
+- **Acceptance criteria:** (1) Extension never clicks submit in One-tap (2) Permissions limited to named ATS hosts + activeTab (3) Store-policy checklist passes (4) Dev builds cannot assist submission (T-008)
+- **Tests:** Playwright with unpacked extension against fixtures
+- **Files likely affected:** `apps/extension/**`
+- **Why this model:** Opus designs the trust model; Sonnet builds.
+- **Unblocks:** T-510
+
+### T-409 — Auto lane cloud runner (off by default)
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-405, T-310, T-006
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/auto-runner`
+- **Delivers:** Isolated Playwright container per attempt, egress allowlist, no captcha services or stealth plugins, re-check of lane policy at submit, stop-on-challenge, per-user and per-board rate limits, traces; behind a flag with a go-live gate (100 fixture runs + 20 supervised real runs by cole on his own applications).
+- **Acceptance criteria:** (1) Challenge variants always abort (2) Runner cannot submit outside prod (T-008) (3) Flag off by default for every user
+- **Tests:** Fixture e2e | Chaos tests (container kill mid-fill)
+- **Files likely affected:** `apps/workers/src/auto-runner/*`, `infra/runner/*`
+- **Why this model:** Unattended submission on a user's behalf; Opus.
+
+### T-410 — Needs-you queue
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-404, T-107
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/today`
+- **Delivers:** Items with reason and context, suggested answers with provenance, save-to-bank or use-once, resolution resumes the workflow.
+- **Acceptance criteria:** (1) Resolving an item resumes the paused application (2) Saved answers create intent observations
+- **Tests:** Playwright + integration
+- **Files likely affected:** `apps/web/app/today/*`, `apps/api/src/needs-you/*`
+- **Why this model:** UI + CRUD.
+
+### T-411 — Application snapshots and artifact history
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-107, T-402
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/applications`
+- **Delivers:** Immutable snapshot of exactly what was submitted (resume hash, answers, cover letter, form schema version), viewable per application.
+- **Acceptance criteria:** (1) Snapshots are immutable (DB constraint) (2) Every submitted application has one
+- **Tests:** Integration tests
+- **Files likely affected:** `apps/api/src/applications/*`
+- **Why this model:** Bounded; review because it touches artifacts and events.
+- **Unblocks:** T-505, T-507
+
+### T-412 — Review and approve screen
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-401, T-404, T-110
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/review`
+- **Delivers:** Doc 07 §3 review screen with provenance hovers, edits that re-run validation, approve to One-tap / open in extension.
+- **Acceptance criteria:** (1) Edited bullets re-validated (2) axe passes
+- **Tests:** Playwright
+- **Files likely affected:** `apps/web/app/review/**`
+- **Why this model:** UI.
+
+
+---
+
+# W5 — Inbox, tracking, insights, billing and launch gate
+
+### T-501 — Plus-address and Gmail filter generator (fallback for users who decline Gmail access)
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** I (Inbox & insights)
+- **Depends on:** T-202
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/inbox/filters`
+- **Delivers:** Pure generator of mailFilters.xml from the user's plus address, maintained ATS sender-domain list and rejection phrase lexicon; setup guide; downloadable file.
+- **Acceptance criteria:** (1) Generated XML imports in Gmail (manual check by cole) and validates against schema (2) Interview/assessment phrases never appear in the skip-inbox filter
+- **Tests:** Snapshot + schema tests
+- **Files likely affected:** `packages/inbox/src/filters/*`, `apps/web/app/inbox/*`
+- **Why this model:** Pure, well-specified.
+- **Unblocks:** T-503
+
+### T-502 — Email classifier and evaluation set
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** I (Inbox & insights)
+- **Depends on:** T-106, T-113
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/inbox/classifier`
+- **Delivers:** Categories (rejection, interview/scheduling, assessment/action, recruiter outreach, auto-ack, verification code, other); rules first, Sonnet 5.5 low-effort route only when rules can't decide; thresholds tuned so interview/assessment false-negatives ≈ 0; labelled set built from synthetic and consented samples; no bodies stored.
+- **Acceptance criteria:** (1) 0 interview/assessment emails classified as rejection/auto-ack on the eval set (2) Verification codes never actioned (3) Low confidence leaves mail untouched
+- **Tests:** Eval gate in CI (replay)
+- **Files likely affected:** `packages/inbox/src/classifier/*`, `fixtures/evals/email/*`
+- **Why this model:** Costly error class (burying an interview); Opus.
+- **Unblocks:** T-503, T-504, T-506, T-507
+
+### T-503 — User-owned Apps Script triage (deferred; only if OAuth approval stalls)
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** LOW · **Lane:** I (Inbox & insights)
+- **Depends on:** T-502, T-501
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/apps-script`
+- **Delivers:** Template script installed into the user's own account; timer every 10 minutes; label/archive only; dry run; undo log in a user-owned sheet; optional consented classifier calls with minimized, redacted payload and signed requests; verification of how Google treats the unverified warning and per-copy user cap.
+- **Acceptance criteria:** (1) Script never deletes or trashes (2) Undo restores every action (3) Payload contains no addresses or phone numbers (test)
+- **Tests:** clasp-based unit tests with Gmail service mocks | Payload redaction tests
+- **Files likely affected:** `apps/apps-script/**`, `apps/api/src/inbox/*`
+- **Why this model:** Opus designs consent and data flow; Sonnet implements.
+
+### T-504 — Gmail OAuth (gmail.modify) integration from day one
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** I (Inbox & insights)
+- **Depends on:** T-502, T-104, T-103
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/gmail`
+- **Delivers:** Per D-04 (cole chose full Gmail access now): Google OAuth with incremental consent for gmail.modify only, tokens encrypted with a separate KMS key, Gmail push (Pub/Sub watch) with history-based sync and polling fallback, server-side classification via T-502 storing no bodies, label/archive only with undo, dry-run mode, verification codes never touched, interview/assessment mail never leaves the inbox, user-visible activity log, revoke and purge on disconnect; capped at 100 users while unverified.
+- **Acceptance criteria:** (1) Tokens encrypted with a separate key (2) No email body persisted anywhere, including logs and traces (test) (3) Disconnect revokes the token and purges derived data (4) Unverified-app cap of 100 users enforced
+- **Tests:** Integration with Gmail API mocks | Redaction and no-body persistence tests
+- **Files likely affected:** `apps/workers/src/gmail/*`, `apps/api/src/inbox/*`
+- **Why this model:** Restricted-scope data handling under an external audit; Opus.
+- **Unblocks:** T-513, T-506, T-510
+
+### T-513 — Google OAuth verification and CASA assessment
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-504, T-005, T-006
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `docs/security/casa`
+- **Delivers:** Brand and domain verification, privacy policy with Google API Limited Use disclosure, scope justification and demo video, CASA assurance-level evidence pack (DAST/SAST scans, policies, data-flow diagrams), lab engagement and remediation, annual revalidation runbook.
+- **Acceptance criteria:** (1) Google approves the restricted scope for production (2) Letter of Validation from an authorized lab on file (3) Revalidation reminder scheduled 11 months out
+- **Tests:** n/a (external process); scan artifacts stored
+- **Files likely affected:** `docs/security/casa/*`, `docs/legal/privacy-policy.md`
+- **Why this model:** External security audit and policy commitments; Opus.
+- **Unblocks:** T-510
+
+### T-505 — Applications pipeline dashboard
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-411, T-110
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/applications`
+- **Delivers:** Board and table views by state and profile, timeline per application, linked emails, strength breakdown.
+- **Acceptance criteria:** (1) Every state in doc 04 §4 represented (2) axe passes
+- **Tests:** Playwright
+- **Files likely affected:** `apps/web/app/applications/**`
+- **Why this model:** UI.
+- **Unblocks:** T-506, T-511
+
+### T-506 — Interview action queue
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** I (Inbox & insights)
+- **Depends on:** T-502, T-504, T-505
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/interviews`
+- **Delivers:** Interview-request events create queue items with extracted scheduling links (Calendly, GoodTime, Greenhouse scheduling) and deadlines; reminders.
+- **Acceptance criteria:** (1) Scheduling links extracted on the labelled set ≥ 95%
+- **Tests:** Unit + Playwright
+- **Files likely affected:** `apps/web/app/interviews/*`, `apps/api/src/interviews/*`
+- **Why this model:** Bounded.
+- **Unblocks:** T-601, T-603
+
+### T-507 — Outcome analytics and strategy recommendations
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl · **Size:** L · **Priority:** HIGH · **Lane:** I (Inbox & insights)
+- **Depends on:** T-411, T-502
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/insights`
+- **Delivers:** outcome_facts pipeline, beta-binomial rates with credible intervals, deterministic recommendation rules with apply buttons, weekly narrative constrained to computed numbers (validator).
+- **Acceptance criteria:** (1) No recommendation shown with fewer than the minimum sample (2) Narrative numbers all appear in stats payload (validator test)
+- **Tests:** Unit tests for statistics | Golden narrative tests
+- **Files likely affected:** `packages/core/src/insights/*`, `apps/web/app/insights/**`
+- **Why this model:** Opus designs the statistics and rule set; Sonnet builds.
+- **Unblocks:** T-511
+
+### T-508 — Billing, plans and usage metering
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-103, T-311
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/billing`
+- **Delivers:** Stripe subscriptions and Meters, entitlements, server-side caps tied to plan, verified idempotent webhooks, COGS report from the LLM ledger to set pricing.
+- **Acceptance criteria:** (1) Webhook signature verified; replay is idempotent (2) Entitlements enforced server-side
+- **Tests:** Stripe test-mode integration tests
+- **Files likely affected:** `apps/api/src/billing/*`
+- **Why this model:** Money and entitlements; Opus design.
+- **Unblocks:** T-510
+
+### T-509 — Notifications
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** T-107
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/notify`
+- **Delivers:** Email and web-push digests, needs-you alerts, interview alerts, all via the outbox; user preferences and quiet hours.
+- **Acceptance criteria:** (1) No duplicate notifications under retries
+- **Tests:** Integration
+- **Files likely affected:** `apps/workers/src/notify/*`
+- **Why this model:** Bounded.
+
+### T-510 — Launch security and compliance gate
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-408, T-504, T-513, T-508, T-210
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `docs/security`
+- **Delivers:** ASVS L2 verification against T-005's map, external penetration test, privacy policy and ToS through legal review, subprocessor list, incident response runbook, backup restore drill, ATS and aggregator terms review sign-off.
+- **Acceptance criteria:** (1) All ASVS L2 items pass or have accepted exceptions signed by cole (2) Pen-test highs and criticals fixed (3) Restore drill under RTO
+- **Tests:** n/a (gate)
+- **Files likely affected:** `docs/security/launch-gate.md`
+- **Why this model:** Go/no-go judgment; Opus.
+
+### T-511 — Today (home) action dashboard
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-505, T-507
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/today`
+- **Delivers:** Doc 07 Today: needs-you, One-tap ready, interviews to schedule, follow-ups due, insight card.
+- **Acceptance criteria:** (1) Empty, loading and error states designed (2) axe passes
+- **Tests:** Playwright
+- **Files likely affected:** `apps/web/app/(home)/**`
+- **Why this model:** UI.
+
+### T-512 — Support console with consented, audited access
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Depends on:** T-103, T-105
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/admin`
+- **Delivers:** Admin app with no standing access to user data; user-granted time-boxed support access; every view audited; break-glass procedure.
+- **Acceptance criteria:** (1) Support cannot view S3-class data at all (2) All access audited and visible to the user
+- **Tests:** Authorization tests
+- **Files likely affected:** `apps/admin/**`
+- **Why this model:** Insider-access control; Opus design.
+
+
+---
+
+# W6 — Interview coach and agents
+
+### T-601 — Interview prep pack
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Depends on:** T-506, T-401
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/coach`
+- **Delivers:** On interview_requested: likely questions (title pack + posting competencies + stage), STAR story bank built from facts with provenance and mapped to questions, gaps to prepare, questions to ask, time-boxed company brief with cited sources.
+- **Acceptance criteria:** (1) Every story cites facts (2) Brief cites a source for every company claim
+- **Tests:** Golden tests
+- **Files likely affected:** `apps/workers/src/coach/*`, `apps/web/app/interviews/coach/**`
+- **Why this model:** Opus designs the pack and story mapping; Sonnet builds.
+- **Unblocks:** T-602
+
+### T-602 — Voice practice mode with STAR feedback
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Depends on:** T-601, T-109
+- **Blocked by decisions:** D-21
+- **Hot files / collision group:** `apps/web/coach`
+- **Delivers:** Per D-19 (voice from the start): browser microphone capture, streaming or chunked speech-to-text via the provider chosen in D-21 through a gateway-style adapter, transcript → rubric feedback (STAR completeness, specificity, measurable result, length/pace, filler words, relevance), replay of the user's answer, spaced repetition of weak questions, text practice as a fallback. Audio is S2: uploaded over signed URLs, transcribed, then deleted within 24 hours; transcripts kept until the user deletes them; explicit mic consent.
+- **Acceptance criteria:** (1) Audio deleted within 24 hours (test with clock control) (2) Rubric scores stable across replays of the same transcript (3) Works without voice (text fallback) (4) Mic permission requested only on the practice screen
+- **Tests:** Golden transcript→feedback tests | Retention job integration test | Playwright with fake media stream
+- **Files likely affected:** `apps/web/app/interviews/practice/**`, `packages/core/src/coach/*`, `apps/workers/src/stt/*`
+- **Why this model:** Opus designs the audio data flow, retention and rubric; Sonnet builds capture and UI.
+
+### T-607 — Agent runner and guardrails
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** C (Coach & agents)
+- **Depends on:** T-107, T-106
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents`
+- **Delivers:** Doc 04 §13: plan → steps, every external effect is a pending action needing per-action approval, budgets, caps, kill switch, audit; verification of gmail.send scope tier and LinkedIn share API availability.
+- **Acceptance criteria:** (1) No agent action executes without approval (test) (2) Kill switch halts in-flight runs
+- **Tests:** Unit + integration
+- **Files likely affected:** `packages/agents/src/*`
+- **Why this model:** Autonomous actions on a user's behalf; Opus.
+- **Unblocks:** T-603, T-604, T-605, T-606
+
+### T-603 — Follow-up agent
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Depends on:** T-607, T-506
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/followup`
+- **Delivers:** Timed thank-you and follow-up drafts after interviews and silent applications; send via mailto/copy, Gmail send later.
+- **Acceptance criteria:** (1) Drafts cite the interview and facts; nothing sends without approval
+- **Tests:** Golden
+- **Files likely affected:** `packages/agents/src/followup/*`
+- **Why this model:** Bounded on the runner.
+
+### T-604 — Outreach agent for top prospects
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Depends on:** T-607, T-309
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/outreach`
+- **Delivers:** For top-strength jobs: identify contact roles from public company pages, GitHub orgs and user-supplied contacts (no LinkedIn scraping), draft personal notes with provenance, weekly caps, CAN-SPAM-aware content.
+- **Acceptance criteria:** (1) No LinkedIn host fetched (egress test) (2) Weekly cap enforced
+- **Tests:** HAR + golden
+- **Files likely affected:** `packages/agents/src/outreach/*`
+- **Why this model:** Opus designs sourcing and anti-spam rules; Sonnet builds.
+
+### T-605 — Portfolio / personal site generator
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** LOW · **Lane:** C (Coach & agents)
+- **Depends on:** T-607, T-203
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/site`
+- **Delivers:** Static site from facts and projects with themes, hosted on our CDN subdomain or exported to the user's GitHub Pages; link usable in applications.
+- **Acceptance criteria:** (1) Only facts the user marks public appear
+- **Tests:** Snapshot tests
+- **Files likely affected:** `apps/workers/src/site/*`
+- **Why this model:** Bounded.
+
+### T-606 — Content agent (LinkedIn and blog drafts)
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** LOW · **Lane:** C (Coach & agents)
+- **Depends on:** T-607
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/content`
+- **Delivers:** Post drafts from projects and wins; publish through LinkedIn's official member-share API if confirmed available, else copy; blog export to the portfolio site.
+- **Acceptance criteria:** (1) No publication without approval (2) Uses only official APIs
+- **Tests:** Golden
+- **Files likely affected:** `packages/agents/src/content/*`
+- **Why this model:** Bounded.

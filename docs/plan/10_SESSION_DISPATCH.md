@@ -1,0 +1,282 @@
+# 10 — Session dispatch
+
+Computed from the dependency graph in doc 08. Nothing has landed yet, so the dispatch is given as **rounds**: every item in a round can run in parallel cloud sessions once every item in earlier rounds that it depends on has merged. Items also wait for any open decision they name (doc 03).
+
+## 0. Before round 1
+
+All product and platform decisions were answered on 2026-12-19 (doc 03); only D-21 (speech-to-text provider) remains and T-001 settles it. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).
+
+## 1. Rounds
+
+| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
+|---|---|---|---|---|---|
+| 1 | T-001, T-002, T-005, T-007 | 2 | 0 | 2 | D-21 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108 | 3 | 2 | 1 | — |
+| 3 | T-102, T-103, T-104, T-105, T-110, T-111, T-201, T-202 | 2 | 3 | 3 | — |
+| 4 | T-106, T-107, T-109, T-112, T-204, T-210, T-501, T-512 | 2 | 2 | 4 | — |
+| 5 | T-113, T-203, T-205, T-209, T-301, T-509, T-607 | 3 | 2 | 2 | — |
+| 6 | T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-605, T-606 | 1 | 0 | 8 | — |
+| 7 | T-208, T-306, T-503, T-504 | 1 | 2 | 1 | — |
+| 8 | T-307, T-308, T-401, T-513 | 2 | 0 | 2 | — |
+| 9 | T-309, T-402, T-403, T-404 | 1 | 1 | 2 | — |
+| 10 | T-310, T-405, T-410, T-411, T-412, T-604 | 2 | 1 | 3 | — |
+| 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507 | 1 | 2 | 4 | — |
+| 12 | T-312, T-506, T-508, T-511 | 0 | 1 | 3 | — |
+| 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
+| 14 | T-602 | 0 | 1 | 0 | D-21 |
+
+Peak parallelism is round 6 with 9 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+
+## 2. Round detail
+
+
+### Round 1
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-001 | Lock decisions into ADRs | Opus 5.5 | M | — | `docs/adr` | D-21 |
+| T-002 | Monorepo scaffold and repo rules | Sonnet 5.5 | M | — | `root config` | — |
+| T-005 | Threat model and security requirements baseline | Opus 5.5 | M | — | `docs/security` | — |
+| T-007 | Fake ATS fixture sites | Sonnet 5.5 | M | — | `fixtures/ats` | — |
+
+### Round 2
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-003 | CI pipeline and security gates | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-002 | `.github/workflows` | — |
+| T-004 | Cloud session environment and setup script | Sonnet 5.5 | S | T-002 | `scripts/setup` | — |
+| T-006 | Infrastructure as code skeleton | Opus 5.5 | L | T-002 | `infra` | — |
+| T-008 | Real-employer submission guard | Opus 5.5 | S | T-002 | `packages/ats-core/guard` | — |
+| T-101 | Core data model, migrations and RLS policies | Opus 5.5 | L | T-002, T-005 | `packages/db/schema` | — |
+| T-108 | API service skeleton and typed client | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-002 | `apps/api/core` | — |
+
+### Round 3
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-102 | Request-scoped tenant isolation harness and drift test | Opus 5.5 | M | T-101 | `packages/db/tx` | — |
+| T-103 | Authentication, sessions and step-up MFA | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-101, T-108 | `apps/api/auth` | — |
+| T-104 | Field-level encryption and key management | Opus 5.5 | M | T-101, T-006 | `packages/crypto` | — |
+| T-105 | Audit log, tracing and redacting logger | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101 | `packages/observability` | — |
+| T-110 | Web app shell and design system | Sonnet 5.5 | M | T-108 | `apps/web/layout` | — |
+| T-111 | Typed config and feature flags | Sonnet 5.5 | S | T-101 | `packages/config` | — |
+| T-201 | Pre-seeded title catalog | Sonnet 5.5 | M | T-101 | `packages/db/seed/titles` | — |
+| T-202 | Profiles (personas) with inheritance | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101, T-108 | `apps/api/profiles` | — |
+
+### Round 4
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-106 | LLM gateway | Opus 5.5 | L | T-101, T-105 | `packages/llm-gateway` | — |
+| T-107 | Application state machine and durable workflows | Opus 5.5 | L | T-101, T-105 | `packages/core/state-machine` | — |
+| T-109 | File storage service with malware scanning | Sonnet 5.5 (Opus review) | M | T-104, T-108 | `apps/api/files` | — |
+| T-112 | Observability wiring, dashboards and alerts | Sonnet 5.5 | S | T-105, T-006 | `infra/observability` | — |
+| T-204 | Targets and preferences | Sonnet 5.5 | M | T-202 | `apps/api/preferences` | — |
+| T-210 | Data export and account deletion | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-104, T-105 | `apps/api/privacy` | — |
+| T-501 | Plus-address and Gmail filter generator (fallback for users who decline Gmail access) | Sonnet 5.5 | M | T-202 | `packages/inbox/filters` | — |
+| T-512 | Support console with consented, audited access | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-105 | `apps/admin` | — |
+
+### Round 5
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-113 | LLM evaluation harness | Opus 5.5 design → Sonnet 5.5 impl | M | T-106 | `evals` | — |
+| T-203 | Resume ingestion into experience facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-106, T-109 | `apps/workers/resume` | — |
+| T-205 | Question Intent Library | Opus 5.5 | L | T-101, T-106 | `packages/intents` | — |
+| T-209 | Voice profile and banned phrases | Sonnet 5.5 | S | T-106 | `apps/api/voice` | — |
+| T-301 | Source connector framework and URL resolver | Opus 5.5 | M | T-107, T-101 | `packages/sources/core` | — |
+| T-509 | Notifications | Sonnet 5.5 | M | T-107 | `apps/workers/notify` | — |
+| T-607 | Agent runner and guardrails | Opus 5.5 | M | T-107, T-106 | `packages/agents` | — |
+
+### Round 6
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-206 | Universal answer bank (standard questions) | Sonnet 5.5 (Opus review) | M | T-205, T-104 | `apps/web/answers` | — |
+| T-207 | Title-family question packs | Sonnet 5.5 | M | T-205, T-201 | `packages/intents/packs` | — |
+| T-302 | Greenhouse, Lever and Ashby board connectors | Sonnet 5.5 | M | T-301 | `packages/sources/ats` | — |
+| T-303 | SmartRecruiters, Recruitee and Workable connectors | Sonnet 5.5 | M | T-301 | `packages/sources/ats` | — |
+| T-304 | Company registry, seeding and board health | Sonnet 5.5 | M | T-301 | `packages/sources/registry` | — |
+| T-305 | Aggregator connectors (licence-gated) | Sonnet 5.5 | M | T-301 | `packages/sources/aggregators` | — |
+| T-502 | Email classifier and evaluation set | Opus 5.5 | L | T-106, T-113 | `packages/inbox/classifier` | — |
+| T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
+| T-606 | Content agent (LinkedIn and blog drafts) | Sonnet 5.5 | M | T-607 | `packages/agents/content` | — |
+
+### Round 7
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-208 | Onboarding flow | Sonnet 5.5 | L | T-201, T-202, T-203, T-204, T-206, T-207, T-103 | `apps/web/onboarding` | — |
+| T-306 | Job normalization and enrichment | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-302, T-106, T-201 | `apps/workers/enrich` | — |
+| T-503 | User-owned Apps Script triage (deferred; only if OAuth approval stalls) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-502, T-501 | `apps/apps-script` | — |
+| T-504 | Gmail OAuth (gmail.modify) integration from day one | Opus 5.5 | L | T-502, T-104, T-103 | `apps/workers/gmail` | — |
+
+### Round 8
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-307 | Dedupe, freshness and ghost-job heuristics | Sonnet 5.5 | M | T-306 | `apps/workers/dedupe` | — |
+| T-308 | Embeddings and vector index | Sonnet 5.5 | S | T-106, T-306 | `packages/db/vector` | — |
+| T-401 | Tailoring pipeline with provenance validator | Opus 5.5 | L | T-203, T-209, T-306 | `packages/core/provenance` | — |
+| T-513 | Google OAuth verification and CASA assessment | Opus 5.5 | M | T-504, T-005, T-006 | `docs/security/casa` | — |
+
+### Round 9
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-309 | Fit scoring and application strength | Opus 5.5 | L | T-308, T-202, T-204 | `packages/core/scoring` | — |
+| T-402 | Resume renderer (PDF and DOCX) | Sonnet 5.5 | M | T-401 | `apps/workers/render` | — |
+| T-403 | Cover letters | Sonnet 5.5 (Opus review) | M | T-401 | `apps/workers/cover` | — |
+| T-404 | Form answer resolution and free-text answers | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-205, T-401, T-202 | `packages/core/answers` | — |
+
+### Round 10
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-310 | Lane policy engine (Auto / One-tap / Manual) | Opus 5.5 | M | T-205, T-309 | `packages/core/policy` | — |
+| T-405 | ATS adapter framework and Greenhouse adapter | Opus 5.5 | XL | T-007, T-008, T-404, T-107 | `packages/ats-core` | — |
+| T-410 | Needs-you queue | Sonnet 5.5 | M | T-404, T-107 | `apps/web/today` | — |
+| T-411 | Application snapshots and artifact history | Sonnet 5.5 (Opus review) | M | T-107, T-402 | `apps/api/applications` | — |
+| T-412 | Review and approve screen | Sonnet 5.5 | M | T-401, T-404, T-110 | `apps/web/review` | — |
+| T-604 | Outreach agent for top prospects | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-607, T-309 | `packages/agents/outreach` | — |
+
+### Round 11
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-311 | Ranked queue and caps | Sonnet 5.5 (Opus review) | M | T-310 | `apps/api/queue` | — |
+| T-406 | Lever adapter | Sonnet 5.5 (Opus review) | M | T-405 | `packages/ats-adapters/lever` | — |
+| T-407 | Ashby adapter | Sonnet 5.5 (Opus review) | M | T-405 | `packages/ats-adapters/ashby` | — |
+| T-408 | Browser extension (fill, review, user submits, save job) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-405, T-103 | `apps/extension` | — |
+| T-409 | Auto lane cloud runner (off by default) | Opus 5.5 | L | T-405, T-310, T-006 | `apps/workers/auto-runner` | — |
+| T-505 | Applications pipeline dashboard | Sonnet 5.5 | M | T-411, T-110 | `apps/web/applications` | — |
+| T-507 | Outcome analytics and strategy recommendations | Opus 5.5 design → Sonnet 5.5 impl | L | T-411, T-502 | `packages/core/insights` | — |
+
+### Round 12
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-312 | Jobs feed UI with lanes | Sonnet 5.5 | M | T-311, T-110 | `apps/web/jobs` | — |
+| T-506 | Interview action queue | Sonnet 5.5 | M | T-502, T-504, T-505 | `apps/web/interviews` | — |
+| T-508 | Billing, plans and usage metering | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-311 | `apps/api/billing` | — |
+| T-511 | Today (home) action dashboard | Sonnet 5.5 | M | T-505, T-507 | `apps/web/today` | — |
+
+### Round 13
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-510 | Launch security and compliance gate | Opus 5.5 | M | T-408, T-504, T-513, T-508, T-210 | `docs/security` | — |
+| T-601 | Interview prep pack | Opus 5.5 design → Sonnet 5.5 impl | L | T-506, T-401 | `apps/workers/coach` | — |
+| T-603 | Follow-up agent | Sonnet 5.5 | M | T-607, T-506 | `packages/agents/followup` | — |
+
+### Round 14
+
+| ID | Title | Model | Size | Depends on | Collision group | Decisions |
+|---|---|---|---|---|---|---|
+| T-602 | Voice practice mode with STAR feedback | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-601, T-109 | `apps/web/coach` | D-21 |
+
+## 3. Collision groups (serialize merges)
+
+Items that touch the same hot area must not edit it concurrently. Two sessions in the same group coordinate by merge order (lower ID first unless a dependency says otherwise).
+
+| Hot area | Items |
+|---|---|
+| `.github/workflows` | T-003 |
+| `apps/admin` | T-512 |
+| `apps/api/applications` | T-411 |
+| `apps/api/auth` | T-103 |
+| `apps/api/billing` | T-508 |
+| `apps/api/core` | T-108 |
+| `apps/api/files` | T-109 |
+| `apps/api/preferences` | T-204 |
+| `apps/api/privacy` | T-210 |
+| `apps/api/profiles` | T-202 |
+| `apps/api/queue` | T-311 |
+| `apps/api/voice` | T-209 |
+| `apps/apps-script` | T-503 |
+| `apps/extension` | T-408 |
+| `apps/web/answers` | T-206 |
+| `apps/web/applications` | T-505 |
+| `apps/web/coach` | T-602 |
+| `apps/web/interviews` | T-506 |
+| `apps/web/jobs` | T-312 |
+| `apps/web/layout` | T-110 |
+| `apps/web/onboarding` | T-208 |
+| `apps/web/review` | T-412 |
+| `apps/web/today` | T-410, T-511 |
+| `apps/workers/auto-runner` | T-409 |
+| `apps/workers/coach` | T-601 |
+| `apps/workers/cover` | T-403 |
+| `apps/workers/dedupe` | T-307 |
+| `apps/workers/enrich` | T-306 |
+| `apps/workers/gmail` | T-504 |
+| `apps/workers/notify` | T-509 |
+| `apps/workers/render` | T-402 |
+| `apps/workers/resume` | T-203 |
+| `apps/workers/site` | T-605 |
+| `docs/adr` | T-001 |
+| `docs/security` | T-005, T-510 |
+| `docs/security/casa` | T-513 |
+| `evals` | T-113 |
+| `fixtures/ats` | T-007 |
+| `infra` | T-006 |
+| `infra/observability` | T-112 |
+| `packages/agents` | T-607 |
+| `packages/agents/content` | T-606 |
+| `packages/agents/followup` | T-603 |
+| `packages/agents/outreach` | T-604 |
+| `packages/ats-adapters/ashby` | T-407 |
+| `packages/ats-adapters/lever` | T-406 |
+| `packages/ats-core` | T-405 |
+| `packages/ats-core/guard` | T-008 |
+| `packages/config` | T-111 |
+| `packages/core/answers` | T-404 |
+| `packages/core/insights` | T-507 |
+| `packages/core/policy` | T-310 |
+| `packages/core/provenance` | T-401 |
+| `packages/core/scoring` | T-309 |
+| `packages/core/state-machine` | T-107 |
+| `packages/crypto` | T-104 |
+| `packages/db/schema` | T-101 |
+| `packages/db/seed/titles` | T-201 |
+| `packages/db/tx` | T-102 |
+| `packages/db/vector` | T-308 |
+| `packages/inbox/classifier` | T-502 |
+| `packages/inbox/filters` | T-501 |
+| `packages/intents` | T-205 |
+| `packages/intents/packs` | T-207 |
+| `packages/llm-gateway` | T-106 |
+| `packages/observability` | T-105 |
+| `packages/sources/aggregators` | T-305 |
+| `packages/sources/ats` | T-302, T-303 |
+| `packages/sources/core` | T-301 |
+| `packages/sources/registry` | T-304 |
+| `root config` | T-002 |
+| `scripts/setup` | T-004 |
+
+Shared-schema rule: every item that adds tables does so in its own schema module file and its own migration; migrations are timestamped; a session rebases and regenerates its migration if another landed first. Any item touching `packages/db` announces its migration in the PR title.
+
+## 4. Per-item working protocol
+
+1. Pick an item whose round is open, whose dependencies are merged (check `git log`), whose decisions have ADRs, and that no open PR already holds.
+2. State the item and why before writing code.
+3. Read: CLAUDE.md → item block → cited ADRs/design artifact → files it names.
+4. For design→impl items: if `docs/design/T-xxx.md` is missing, you are the Opus design session; write it and stop. If it exists, implement against it.
+5. Write tests from the acceptance criteria first, then code.
+6. Run the package's tests and `pnpm verify`; open a PR titled `T-xxx: <title>` with the acceptance checklist ticked.
+7. If the item touches an invariant carrier (doc 09 §3), request the Opus review.
+8. If the code contradicts the item block, stop and report instead of improvising.
+
+## 5. Paste-ready session prompt
+
+```text
+You are a {MODEL} implementation session on Autopilot (repo coleseph/autopilot).
+
+Read, in order: CLAUDE.md; docs/plan/10_SESSION_DISPATCH.md §4; your item's block in docs/plan/08_IMPLEMENTATION_ROADMAP.md; the ADRs in docs/adr and any docs/design/T-xxx.md it cites; then the code it names. Do not read the rest of the plan unless the block points you there.
+
+Your item: {T-xxx}. Confirm its dependencies are merged (git log) and no open PR holds it. If it is an 'Opus design -> Sonnet impl' item and docs/design/{T-xxx}.md does not exist, you are the design session: write the design artifact (types, interfaces, edge cases, pending test names) and open a PR with only that.
+
+Definition of done: the block's acceptance criteria and tests, plus docs/plan/06_ENGINEERING_STANDARDS.md §6. Security rules in docs/plan/05_SECURITY_MODEL.md are binding. Never submit to a real employer, never touch a CAPTCHA or bot challenge, never call a model SDK outside packages/llm-gateway, never write applications.state outside the state machine, never add a user table without RLS.
+
+Stage files by explicit path. Commit as 'T-xxx: summary'. Open a PR; request an Opus review if you touched an invariant carrier. If the code contradicts the block, stop and report.
+```
