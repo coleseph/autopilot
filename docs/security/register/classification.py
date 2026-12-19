@@ -66,6 +66,9 @@ table("users", "Identity", "user", "T-101", KEEP, [
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
     ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
     ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA")))
+table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
+    ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
+    ("completed_at", "S1")))
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
@@ -397,6 +400,15 @@ table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expir
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
+table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
+    ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
+    ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))
+table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry", G(
+    ("staff_user_id", "S0"), ("code_hash", "S2", "", "SHA-256 of a 128-bit random one-time code"), ("issued_by", "S0"), ("expires_at", "S0"),
+    ("consumed_at", "S0")))
+table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
+    ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
+    ("trace_id", "S0")))
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
     ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("scopes", "S1"),
     ("ticket_ref", "S1"), ("reason", "S1", "F"), ("expires_at", "S1"), ("revoked_at", "S1")))

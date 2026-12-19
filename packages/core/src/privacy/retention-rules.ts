@@ -16,6 +16,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'onboarding_steps',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'extension_pairings',
     register: '90 days after revoke or expiry',
     rule: {
@@ -431,6 +436,29 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'staff_users',
     register: 'employment + 1 year',
     rule: { kind: 'keep', reason: 'employment + 1 year, removed by hand', manual: true },
+  },
+  {
+    table: 'staff_security_keys',
+    register: 'employment + 1 year',
+    rule: { kind: 'keep', reason: 'employment + 1 year, removed by hand', manual: true },
+  },
+  {
+    table: 'staff_enrolments',
+    register: '30 days after expiry',
+    rule: {
+      kind: 'keep',
+      reason: 'a handful of rows, cleared by hand 30 days after expiry',
+      manual: true,
+    },
+  },
+  {
+    table: 'staff_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only audit trail, reviewed by hand after 3 years',
+      manual: true,
+    },
   },
   {
     table: 'support_access_grants',

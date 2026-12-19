@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '40449e7352992175e033102d3d72576b64d58b4252b5f2a5a12bea971b256bf8';
+export const REGISTER_HASH = '5b2325629d481792a95e91409eda49790ab2b31af180ea28683d8d40ba2a6c10';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -131,6 +131,48 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'default_autonomy',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'onboarding_steps',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'step',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'outcome',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'completed_at',
         cls: 'S1',
         flags: '',
       },
@@ -4674,6 +4716,152 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'disabled_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'staff_security_keys',
+    owner: 'system',
+    retention: 'employment + 1 year',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'credential_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'public_key',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'aaguid',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sign_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'transports',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'revoked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'staff_enrolments',
+    owner: 'system',
+    retention: '30 days after expiry',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'code_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'issued_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'consumed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'staff_audit_events',
+    owner: 'system',
+    retention: '3 years',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'action',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
         cls: 'S0',
         flags: '',
       },

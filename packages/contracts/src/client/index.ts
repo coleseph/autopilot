@@ -105,6 +105,12 @@ export function createClient(opts: ClientOptions) {
       resolve: (...a: ArgsTuple<R['needsYou.resolve']>) =>
         callRoute(routes['needsYou.resolve'], a[0], opts),
     },
+    onboarding: {
+      get: (...a: ArgsTuple<R['onboarding.get']>) =>
+        callRoute(routes['onboarding.get'], a[0], opts),
+      recordStep: (...a: ArgsTuple<R['onboarding.recordStep']>) =>
+        callRoute(routes['onboarding.recordStep'], a[0], opts),
+    },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>
         callRoute(routes['preferences.get'], a[0], opts),
