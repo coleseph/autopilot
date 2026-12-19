@@ -19,15 +19,28 @@ export function assertHeaderSafe(name: string, value: string): string {
   return value;
 }
 
-const ADDRESS = /^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/;
+const FORBIDDEN_IN_ADDRESS = /[\s<>(),;:\\"[\]]/;
+/** Linear-time check (no backtracking): one `@`, non-empty local part, dotted domain, no specials. */
 export function assertAddress(value: string): string {
   assertHeaderSafe('address', value);
-  if (!ADDRESS.test(value)) throw new UnsafeMessageError('invalid recipient address');
+  const at = value.indexOf('@');
+  const local = value.slice(0, at);
+  const domain = value.slice(at + 1);
+  const ok =
+    at > 0 &&
+    value.length <= 254 &&
+    !domain.includes('@') &&
+    !FORBIDDEN_IN_ADDRESS.test(value) &&
+    domain.includes('.') &&
+    !domain.startsWith('.') &&
+    !domain.endsWith('.') &&
+    local.length > 0;
+  if (!ok) throw new UnsafeMessageError('invalid recipient address');
   return value;
 }
 
 const TRIPWIRES: readonly [string, RegExp][] = [
-  ['email address', /[^\s@]+@[^\s@]+\.[^\s@]+/],
+  ['email address', /@/],
   ['long digit run', /\d{9,}/],
   ['s3 field name', /\b(ssn|date of birth|dob|passport|ethnicity|disability|veteran|salary)\b/i],
 ];
