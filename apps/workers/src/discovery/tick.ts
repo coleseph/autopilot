@@ -5,6 +5,7 @@
  */
 import {
   claimDueBoards,
+  closeUnseenJobs,
   ensureJobSources,
   recordBoardCheck,
   upsertDiscoveredJobs,
@@ -79,6 +80,9 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
             jobs: list.map(toDiscovered),
           });
         }
+        // Closed detection (T-307): anything this refresh did not see is gone. An empty list is
+        // treated as an outage, not as "every job closed".
+        if (jobs.length > 0) await closeUnseenJobs(tx, board.id);
       });
     },
   };

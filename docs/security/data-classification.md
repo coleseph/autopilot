@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-76 tables, 819 columns: 5 S3, 54 S2, 500 S1, 260 S0.
+76 tables, 822 columns: 5 S3, 54 S2, 500 S1, 263 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -630,6 +630,9 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enriched_hash` | S0 |  |  |
 | `enriched_at` | S0 |  |  |
 | `enrich_claimed_at` | S0 |  |  |
+| `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
+| `repost_count` | S0 |  |  |
+| `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
