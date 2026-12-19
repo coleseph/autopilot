@@ -7,7 +7,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import type * as kms from 'aws-cdk-lib/aws-kms';
+import * as kms from 'aws-cdk-lib/aws-kms';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
@@ -52,13 +52,23 @@ export class Breakglass extends Construct {
     const removal = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     const envName = props.config.name;
 
-    // Requests hold incident ids, staff ids and emails: no user data, so the AWS-managed key is
-    // enough, and the broker needs no grant on the user data key (whose Decrypts are alarmed).
+    // A key of its own for the table and the Lambda's environment: the broker needs no grant on the
+    // user data key, whose Decrypts are alarmed (ADR-0026). Requests hold incident ids, staff ids and
+    // emails, no user data.
+    const key = new kms.Key(this, 'Key', {
+      alias: `alias/autopilot/${envName}/breakglass`,
+      description: `Autopilot ${envName}: break-glass request table and broker environment`,
+      enableKeyRotation: true,
+      rotationPeriod: Duration.days(365),
+      pendingWindow: Duration.days(30),
+      removalPolicy: removal,
+    });
     this.table = new dynamodb.Table(this, 'Requests', {
       tableName: `autopilot-${envName}-breakglass-requests`,
       partitionKey: { name: 'id', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-      encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      encryption: dynamodb.TableEncryption.CUSTOMER_MANAGED,
+      encryptionKey: key,
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       timeToLiveAttribute: 'expiresAt',
       deletionProtection: props.config.retainData,
@@ -89,12 +99,21 @@ export class Breakglass extends Construct {
       }),
     );
 
+    key.grant(brokerRole, 'kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey');
+
     this.role = new iam.Role(this, 'AccessRole', {
       roleName: `autopilot-breakglass-${envName}`,
       description: 'Break-glass: read-only database login for an approved incident; no key use',
       assumedBy: new iam.ArnPrincipal(brokerRole.roleArn).withSessionTags(),
       maxSessionDuration: BREAKGLASS_MAX_SESSION,
     });
+    // SourceIdentity names the person on every CloudTrail and database-auth event and survives chaining.
+    this.role.assumeRolePolicy?.addStatements(
+      new iam.PolicyStatement({
+        principals: [new iam.ArnPrincipal(brokerRole.roleArn)],
+        actions: ['sts:SetSourceIdentity'],
+      }),
+    );
     this.role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'ReadOnlyDatabaseLogin',
@@ -139,6 +158,7 @@ export class Breakglass extends Construct {
         { exclude: ['*.d.mts'] },
       ),
       role: brokerRole,
+      environmentEncryption: key,
       memorySize: 256,
       timeout: Duration.seconds(15),
       reservedConcurrentExecutions: 5,
@@ -152,7 +172,9 @@ export class Breakglass extends Construct {
     });
 
     this.consoleRole = new iam.Role(this, 'ConsoleRole', {
-      assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
+      assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com').withConditions({
+        StringEquals: { 'aws:SourceAccount': account },
+      }),
       description: 'Admin console task: may invoke the break-glass broker, nothing else here',
     });
     this.consoleRole.addToPolicy(

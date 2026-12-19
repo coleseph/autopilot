@@ -47,8 +47,9 @@ function publicRecord(item) {
  *     approve(id: string, approverId: string, now: number, notBefore: number): Promise<boolean>,
  *     markIssued(id: string, requesterId: string, now: number, notBefore: number): Promise<boolean>,
  *   },
- *   assumeRole(input: { roleArn: string, sessionName: string, seconds: number, tags: Record<string, string> }): Promise<{ accessKeyId: string, secretAccessKey: string, sessionToken: string, expiration: number }>,
+ *   assumeRole(input: { roleArn: string, sessionName: string, sourceIdentity: string, seconds: number, tags: Record<string, string> }): Promise<{ accessKeyId: string, secretAccessKey: string, sessionToken: string, expiration: number }>,
  *   now?: () => number,
+ *   log?: (line: Record<string, unknown>) => void,
  *   roleArn: string,
  *   environment: 'staging' | 'prod',
  *   region: string,
@@ -151,6 +152,7 @@ export function createBroker(deps) {
     const creds = await deps.assumeRole({
       roleArn: deps.roleArn,
       sessionName: `bg-${item.requesterId}`,
+      sourceIdentity: item.requesterId,
       seconds,
       tags: { incident: item.incidentId, requester: item.requesterId, approver: item.approverId },
     });
@@ -163,9 +165,25 @@ export function createBroker(deps) {
     });
   }
 
-  /** One entry point: `{ op, ... }` in, a result out. Anything unknown is refused. */
+  /**
+   * One entry point: `{ op, ... }` in, a result out. Anything unknown is refused. Every call leaves one
+   * structured log line (operation, request id, outcome; never credentials or emails), so a page on
+   * the access role can be matched here even if the console's audit trail is the compromised part.
+   */
   return async function handle(event) {
     const e = event ?? {};
+    const result = await dispatch(e);
+    const id = typeof e.id === 'string' ? e.id : e.record?.id;
+    deps.log?.({
+      event: 'breakglass.broker',
+      op: typeof e.op === 'string' ? e.op.slice(0, 16) : 'invalid',
+      requestId: typeof id === 'string' ? id.slice(0, 36) : undefined,
+      outcome: result.ok ? 'ok' : result.reason,
+    });
+    return result;
+  };
+
+  function dispatch(e) {
     switch (e.op) {
       case 'create':
         return create(e.record);
@@ -178,7 +196,7 @@ export function createBroker(deps) {
       case 'issue':
         return issue(e.id, e.requesterId);
       default:
-        return refuse('invalid');
+        return Promise.resolve(refuse('invalid'));
     }
-  };
+  }
 }

@@ -29,6 +29,7 @@ export interface BrokerDeps {
   assumeRole(input: {
     roleArn: string;
     sessionName: string;
+    sourceIdentity: string;
     seconds: number;
     tags: Record<string, string>;
   }): Promise<{
@@ -38,6 +39,7 @@ export interface BrokerDeps {
     expiration: number;
   }>;
   now?: () => number;
+  log?: (line: Record<string, unknown>) => void;
   roleArn: string;
   environment: 'staging' | 'prod';
   region: string;

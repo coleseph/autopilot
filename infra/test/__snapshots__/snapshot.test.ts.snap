@@ -434,6 +434,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             {
               "Action": [
                 "sts:AssumeRole",
+                "sts:SetSourceIdentity",
                 "sts:TagSession",
               ],
               "Effect": "Allow",
@@ -586,7 +587,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
-          "S3Key": "5a052f8807fa8ae66c475c9972bdab281cba5a4dd6ba2993c6ae5a598c823d66.zip",
+          "S3Key": "1256303e3d28bfd493c1f6b9845d28f9c8c85d9374be282d7ae32a1624a9a7d9.zip",
         },
         "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
         "Environment": {
@@ -604,6 +605,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         },
         "Handler": "index.handler",
+        "KmsKeyArn": {
+          "Fn::GetAtt": [
+            "BreakglassKey72DF781C",
+            "Arn",
+          ],
+        },
         "LoggingConfig": {
           "LogGroup": {
             "Ref": "BreakglassBrokerLogsCE52D761",
@@ -746,6 +753,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             },
             {
               "Action": [
+                "kms:Decrypt",
+                "kms:DescribeKey",
+                "kms:GenerateDataKey",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassKey72DF781C",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
                 "sts:AssumeRole",
                 "sts:TagSession",
               ],
@@ -776,6 +797,11 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "ecs-tasks.amazonaws.com",
@@ -825,6 +851,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::IAM::Policy",
     },
+    "BreakglassKey72DF781C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: break-glass request table and broker environment",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "BreakglassKeyAlias35F17B8B": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/breakglass",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "BreakglassKey72DF781C",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
     "BreakglassRequests9EF5B2E6": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -846,7 +929,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "PointInTimeRecoveryEnabled": true,
         },
         "SSESpecification": {
+          "KMSMasterKeyId": {
+            "Fn::GetAtt": [
+              "BreakglassKey72DF781C",
+              "Arn",
+            ],
+          },
           "SSEEnabled": true,
+          "SSEType": "KMS",
         },
         "TableName": "autopilot-dev-breakglass-requests",
         "Tags": [
@@ -8670,6 +8760,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             {
               "Action": [
                 "sts:AssumeRole",
+                "sts:SetSourceIdentity",
                 "sts:TagSession",
               ],
               "Effect": "Allow",
@@ -8822,7 +8913,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-222222222222-us-east-1",
-          "S3Key": "5a052f8807fa8ae66c475c9972bdab281cba5a4dd6ba2993c6ae5a598c823d66.zip",
+          "S3Key": "1256303e3d28bfd493c1f6b9845d28f9c8c85d9374be282d7ae32a1624a9a7d9.zip",
         },
         "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
         "Environment": {
@@ -8840,6 +8931,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         },
         "Handler": "index.handler",
+        "KmsKeyArn": {
+          "Fn::GetAtt": [
+            "BreakglassKey72DF781C",
+            "Arn",
+          ],
+        },
         "LoggingConfig": {
           "LogGroup": {
             "Ref": "BreakglassBrokerLogsCE52D761",
@@ -8982,6 +9079,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             },
             {
               "Action": [
+                "kms:Decrypt",
+                "kms:DescribeKey",
+                "kms:GenerateDataKey",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassKey72DF781C",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
                 "sts:AssumeRole",
                 "sts:TagSession",
               ],
@@ -9012,6 +9123,11 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "ecs-tasks.amazonaws.com",
@@ -9061,6 +9177,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::IAM::Policy",
     },
+    "BreakglassKey72DF781C": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: break-glass request table and broker environment",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "BreakglassKeyAlias35F17B8B": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/breakglass",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "BreakglassKey72DF781C",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
     "BreakglassRequests9EF5B2E6": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -9082,7 +9255,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "PointInTimeRecoveryEnabled": true,
         },
         "SSESpecification": {
+          "KMSMasterKeyId": {
+            "Fn::GetAtt": [
+              "BreakglassKey72DF781C",
+              "Arn",
+            ],
+          },
           "SSEEnabled": true,
+          "SSEType": "KMS",
         },
         "TableName": "autopilot-prod-breakglass-requests",
         "Tags": [

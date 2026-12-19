@@ -124,7 +124,7 @@ export default defineConfig(
   },
   {
     files: ['infra/lambda/**/*.mjs'],
-    languageOptions: { globals: { process: 'readonly' } },
+    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
   {
     files: ['**/*.test.ts'],

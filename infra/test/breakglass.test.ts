@@ -41,7 +41,7 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
 
   it('keeps requests in an encrypted, point-in-time-recoverable table that expires old items', () => {
     const table = byPath('BreakglassRequests', 'AWS::DynamoDB::Table')[0]?.[1].Properties ?? {};
-    expect(table['SSESpecification']).toEqual({ SSEEnabled: true });
+    expect(table['SSESpecification']).toMatchObject({ SSEEnabled: true, SSEType: 'KMS' });
     expect(table['PointInTimeRecoverySpecification']).toEqual({ PointInTimeRecoveryEnabled: true });
     expect(table['TimeToLiveSpecification']).toEqual({ AttributeName: 'expiresAt', Enabled: true });
     expect(table['BillingMode']).toBe('PAY_PER_REQUEST');
@@ -56,6 +56,7 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
     });
     expect(trust.flatMap((s) => asArray(s.Action)).sort()).toEqual([
       'sts:AssumeRole',
+      'sts:SetSourceIdentity',
       'sts:TagSession',
     ]);
     for (const s of trust) {
@@ -88,6 +89,9 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
         'dynamodb:PutItem',
         'dynamodb:Scan',
         'dynamodb:UpdateItem',
+        'kms:Decrypt',
+        'kms:DescribeKey',
+        'kms:GenerateDataKey',
         'logs:CreateLogStream',
         'logs:PutLogEvents',
         'sts:AssumeRole',
@@ -96,7 +100,10 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
     );
     const sts = st.find((s) => asArray(s.Action).includes('sts:AssumeRole'));
     expect(JSON.stringify(sts?.Resource)).toContain(accessId);
-    expect(JSON.stringify(st)).not.toMatch(/kms:/u);
+    // The only key it may use is its own: never the user data key.
+    const kmsStatements = st.filter((s) => asArray(s.Action).some((a) => a.startsWith('kms:')));
+    expect(JSON.stringify(kmsStatements.map((s) => s.Resource))).toMatch(/BreakglassKey/u);
+    expect(JSON.stringify(kmsStatements)).not.toMatch(/KeysData/u);
   });
 
   it('runs the broker outside the VPC with a small, fixed environment and bounded concurrency', () => {
@@ -110,6 +117,16 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       'BREAKGLASS_ROLE_ARN',
       'TABLE_NAME',
     ]);
+  });
+
+  it('limits the console role to the ECS service in this account', () => {
+    const props = byPath('BreakglassConsoleRole', 'AWS::IAM::Role')[0]?.[1].Properties ?? {};
+    const trust = statementsOf({
+      Type: 'x',
+      Properties: { AssumeRolePolicyDocument: props['AssumeRolePolicyDocument'] },
+    });
+    expect(JSON.stringify(trust)).toContain('ecs-tasks.amazonaws.com');
+    expect(JSON.stringify(trust)).toContain('aws:SourceAccount');
   });
 
   it('lets only the console role invoke the broker', () => {

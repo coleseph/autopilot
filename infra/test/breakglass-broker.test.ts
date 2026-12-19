@@ -24,6 +24,7 @@ function setup() {
   const assumed: {
     roleArn: string;
     sessionName: string;
+    sourceIdentity: string;
     seconds: number;
     tags: Record<string, string>;
   }[] = [];
@@ -55,7 +56,9 @@ function setup() {
       return Promise.resolve(true);
     },
   };
+  const logs: Record<string, unknown>[] = [];
   const handle = createBroker({
+    log: (l) => logs.push(l),
     store,
     roleArn: ROLE,
     environment: 'prod',
@@ -83,7 +86,7 @@ function setup() {
   const run = (event: unknown): Promise<BrokerResult> => handle(event);
   const advance = (ms: number) => (clock += ms);
   const reason = (r: BrokerResult) => (r.ok ? 'ok' : r.reason);
-  return { run, items, assumed, record, advance, reason };
+  return { run, items, assumed, record, advance, reason, logs };
 }
 
 describe('break-glass broker', () => {
@@ -157,6 +160,7 @@ describe('break-glass broker', () => {
       {
         roleArn: ROLE,
         sessionName: `bg-${ALICE}`,
+        sourceIdentity: ALICE,
         seconds: 3600,
         tags: { incident: 'INC-1042', requester: ALICE, approver: BOB },
       },
@@ -186,6 +190,26 @@ describe('break-glass broker', () => {
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(race.assumed).toHaveLength(1);
+  });
+
+  it('logs one line per call with the outcome and never credentials or emails', async () => {
+    const b = setup();
+    await b.run({ op: 'create', record: b.record() });
+    await b.run({ op: 'approve', id: REQ, approverId: ALICE });
+    await b.run({ op: 'approve', id: REQ, approverId: BOB });
+    await b.run({ op: 'issue', id: REQ, requesterId: ALICE });
+    await b.run({ op: 'bogus' });
+    expect(b.logs.map((l) => [l['op'], l['outcome']])).toEqual([
+      ['create', 'ok'],
+      ['approve', 'self_approval'],
+      ['approve', 'ok'],
+      ['issue', 'ok'],
+      ['bogus', 'invalid'],
+    ]);
+    expect(b.logs.every((l) => l['event'] === 'breakglass.broker')).toBe(true);
+    const text = JSON.stringify(b.logs);
+    for (const secret of ['secret', 'token', 'ASIA', 'alice@corp.test'])
+      expect(text).not.toContain(secret);
   });
 
   it('lists newest first with only the public fields', async () => {

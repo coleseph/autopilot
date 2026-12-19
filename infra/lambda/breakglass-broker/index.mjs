@@ -110,11 +110,13 @@ const broker = createBroker({
   roleArn: process.env.BREAKGLASS_ROLE_ARN,
   environment: process.env.BREAKGLASS_ENVIRONMENT,
   region: process.env.AWS_REGION,
-  async assumeRole({ roleArn, sessionName, seconds, tags }) {
+  log: (line) => console.log(JSON.stringify(line)),
+  async assumeRole({ roleArn, sessionName, sourceIdentity, seconds, tags }) {
     const out = await sts.send(
       new AssumeRoleCommand({
         RoleArn: roleArn,
         RoleSessionName: sessionName,
+        SourceIdentity: sourceIdentity,
         DurationSeconds: seconds,
         Tags: Object.entries(tags).map(([Key, Value]) => ({ Key, Value })),
       }),
