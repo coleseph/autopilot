@@ -25,6 +25,7 @@ const job = (over: Partial<ProspectJobInput> = {}): ProspectJobInput => ({
   companyName: 'Acme',
   companyDomain: 'acme.example',
   title: 'Backend Engineer',
+  requirements: ['PostgreSQL'],
   matchStatus: 'scored',
   fit: 95,
   materials: null,

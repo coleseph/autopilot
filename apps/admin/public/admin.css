@@ -44,3 +44,10 @@ code {
 form.inline {
   display: inline;
 }
+
+.ok {
+  color: #0a6b2d;
+}
+.error {
+  color: #a11;
+}

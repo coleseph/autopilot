@@ -8,9 +8,15 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
-import { STAFF_ROLES, type StaffRole } from '@autopilot/contracts';
+import {
+  STAFF_ROLES,
+  SUPPORT_SCOPES,
+  type StaffRole,
+  type SupportScope,
+} from '@autopilot/contracts';
 import {
   withStaffTx,
+  withSupportTx,
   type StaffIdentity,
   type StaffTx,
   type SupportDatabase,
@@ -19,6 +25,7 @@ import { currentTraceId } from '@autopilot/observability';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { html, page, raw, type Raw } from './html.js';
+import type { ProviderSessions } from './provider-sessions.js';
 import { seal, sealKey, unseal } from './seal.js';
 import {
   SESSION_COOKIE,
@@ -38,6 +45,7 @@ export interface AdminDeps {
   readonly sso: StaffSso;
   readonly ssoPolicy: SsoPolicy;
   readonly webauthn: WebAuthn;
+  readonly providerSessions: ProviderSessions;
   readonly sessionSecret: string;
   readonly now?: () => number;
   readonly trustProxyHops?: number;
@@ -406,8 +414,208 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         'Support console',
         html`<h1>Support console</h1>
           <ul>
+            <li><a href="/grants">Access grants</a></li>
+            <li><a href="/sessions">End a user's sessions</a></li>
             ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
           </ul>`,
+      ),
+    );
+  });
+
+  // ---- support: consented access grants and scoped views ----
+  const supportTx = <T>(ctx: Ctx, fn: Parameters<typeof withSupportTx<T>>[2]) =>
+    withSupportTx(
+      deps.db,
+      { staffId: ctx.staff.staffId, traceId: currentTraceId() ?? randomBytes(8).toString('hex') },
+      fn,
+    );
+
+  const cell = (v: unknown): string => {
+    if (v === null || v === undefined) return '';
+    if (v instanceof Date) return v.toISOString();
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return String(v);
+    return JSON.stringify(v);
+  };
+
+  app.get('/grants', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    const grants = await supportTx(ctx, (tx) => tx.listGrants());
+    const rows = grants.map(
+      (g) =>
+        html`<tr>
+          <td><a href="/grants/${g.grantId}">${g.userId}</a></td>
+          <td>${g.scopes.join(', ')}</td>
+          <td>${g.expiresAt.toISOString()}</td>
+          <td>${g.ticketRef ?? ''}</td>
+        </tr>`,
+    );
+    return send(
+      reply,
+      200,
+      layout(
+        ctx,
+        'Access grants',
+        html`<h1>Access grants</h1>
+          <p class="note">
+            Users have agreed to this access. Opening a grant is recorded in their audit log.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Scopes</th>
+                <th>Expires</th>
+                <th>Ticket</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>`,
+      ),
+    );
+  });
+
+  const GrantParam = z.object({ grantId: z.uuid() });
+  app.get('/grants/:grantId', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    const p = GrantParam.safeParse(req.params);
+    if (!p.success) return deny(reply, 400);
+    let result: {
+      userId: string;
+      views: { scope: SupportScope; rows: Record<string, unknown>[] }[];
+    };
+    try {
+      result = await supportTx(ctx, async (tx) => {
+        const grant = (await tx.listGrants()).find((g) => g.grantId === p.data.grantId);
+        if (grant === undefined) throw new Error('grant not available');
+        const views: { scope: SupportScope; rows: Record<string, unknown>[] }[] = [];
+        for (const scope of SUPPORT_SCOPES) {
+          if (!grant.scopes.includes(scope)) continue;
+          views.push({ scope, rows: await tx.read(scope, grant.userId, grant.grantId) });
+        }
+        return { userId: grant.userId, views };
+      });
+    } catch {
+      // Unknown, expired, revoked or other staff's grant: one answer, no detail.
+      return deny(reply, 404);
+    }
+    const tables = result.views.map((v) => {
+      const cols = Object.keys(v.rows[0] ?? {});
+      return html`<h2>${v.scope}</h2>
+        ${
+          v.rows.length === 0
+            ? html`<p class="note">No rows.</p>`
+            : html`<table>
+                <thead>
+                  <tr>
+                    ${cols.map((c) => html`<th>${c}</th>`)}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${v.rows.map(
+                    (r) =>
+                      html`<tr>
+                        ${cols.map((c) => html`<td>${cell(r[c])}</td>`)}
+                      </tr>`,
+                  )}
+                </tbody>
+              </table>`
+        }`;
+    });
+    return send(
+      reply,
+      200,
+      layout(
+        ctx,
+        'Grant',
+        html`<h1>User ${result.userId}</h1>
+          ${tables}
+          <p><a href="/grants">Back to grants</a></p>`,
+      ),
+    );
+  });
+
+  // ---- support: end a user's sessions (needs no grant, V7.4.5) ----
+  app.get('/sessions', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    return send(reply, 200, sessionsPage(ctx, null));
+  });
+
+  const sessionsPage = (ctx: Ctx, outcome: Raw | null): string =>
+    layout(
+      ctx,
+      'End sessions',
+      html`<h1>End a user's sessions</h1>
+        <p class="note">
+          Use this when a user reports a stolen device or you suspect misuse. It signs them out
+          everywhere and unpairs their browser extensions. It is recorded in their audit log and
+          they are told.
+        </p>
+        ${outcome ?? raw('')}
+        <form method="post" action="/sessions/revoke">
+          <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+          <label>User id <input name="userId" required pattern="[0-9a-fA-F-]{36}" /></label>
+          <label
+            >Reason
+            <select name="reason">
+              <option value="user_request">User asked</option>
+              <option value="suspected_compromise">Suspected compromise</option>
+              <option value="abuse">Abuse</option>
+            </select></label
+          >
+          <button>End sessions</button>
+        </form>`,
+    );
+
+  const RevokeBody = z.object({
+    userId: z.uuid(),
+    reason: z.enum(['user_request', 'suspected_compromise', 'abuse']),
+    _csrf: z.string(),
+  });
+  app.post('/sessions/revoke', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    const body = RevokeBody.safeParse(req.body);
+    if (!csrfOk(req, ctx.session) || !body.success) return deny(reply, 400);
+    let target: { revoked: number; providerUserId: string | null };
+    try {
+      target = await supportTx(ctx, (tx) =>
+        tx.revokeSessionsWithTarget(body.data.userId, body.data.reason),
+      );
+    } catch {
+      return deny(reply, 404);
+    }
+    if (target.providerUserId === null) return deny(reply, 404);
+    let providerCount: number;
+    try {
+      providerCount = await deps.providerSessions.revokeAll(target.providerUserId);
+    } catch {
+      // The audit row and the extension unpairing are already committed; running this again is safe.
+      return send(
+        reply,
+        502,
+        sessionsPage(
+          ctx,
+          html`<p class="error">
+            Browser extensions were unpaired, but the sign-in provider did not answer. Try again.
+          </p>`,
+        ),
+      );
+    }
+    return send(
+      reply,
+      200,
+      sessionsPage(
+        ctx,
+        html`<p class="ok">
+          Done. ${providerCount} sign-in session(s) ended and ${target.revoked} extension pairing(s)
+          revoked.
+        </p>`,
       ),
     );
   });

@@ -5,6 +5,7 @@
  * marked `failed`; the database delete never runs until every hook has succeeded.
  */
 import { currentTraceId } from '@autopilot/observability';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { deletionRequests, type DataAccess } from '@autopilot/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -21,7 +22,7 @@ import {
   summariseConsents,
   type DeletionDeps,
 } from './deletion.js';
-import { runExport, type ExportDeps } from './export.js';
+import { expireExport, runExport, type ExportDeps } from './export.js';
 
 export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
 export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
@@ -111,16 +112,31 @@ export const DataExportInput = z.object({ userId: z.uuid(), exportId: z.uuid() }
 export type DataExportInput = z.infer<typeof DataExportInput>;
 
 /**
- * Data export (T-210 design 2.1). One checkpointed step with no retry: `runExport` marks the job
- * `failed` on any error (fail closed, design section 4), and the user can request a new export.
+ * Data export (T-210 design 2.1).
+ *
+ * 1. `export`: one checkpointed step with no retry. `runExport` marks the job `failed` on any
+ *    error (fail closed, design section 4), and the user can request a new export.
+ * 2. A durable sleep until the archive's expiry (DBOS keeps the timer across restarts).
+ * 3. `expire`: deletes the archive and marks the job `expired`. The row itself is kept for a year
+ *    and purged by the retention job.
  */
-export function registerDataExport(deps: ExportDeps): WorkflowDefinition<DataExportInput> {
-  return defineWorkflow('privacy.export', DataExportInput, async ({ userId, exportId }) => {
-    const objectKey = await step(
+export function registerDataExport(
+  deps: ExportDeps,
+  variant?: string,
+): WorkflowDefinition<DataExportInput> {
+  const name = `privacy.export${variant ? `.${variant}` : ''}`;
+  return defineWorkflow(name, DataExportInput, async ({ userId, exportId }) => {
+    const ready = await step(
       'export',
-      async () => (await runExport(deps, userId, exportId)).objectKey,
+      async () => {
+        const r = await runExport(deps, userId, exportId);
+        return { objectKey: r.objectKey, expiresAt: r.expiresAt.toISOString() };
+      },
       { retry: false },
     );
-    return { exportId, objectKey };
+    const wait = new Date(ready.expiresAt).getTime() - (deps.now?.() ?? new Date()).getTime();
+    if (wait > 0) await DBOS.sleepms(wait);
+    const expired = await step('expire', () => expireExport(deps, userId, exportId));
+    return { exportId, objectKey: ready.objectKey, expired };
   });
 }
