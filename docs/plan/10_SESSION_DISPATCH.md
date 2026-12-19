@@ -4,7 +4,7 @@ Computed from the dependency graph in doc 08. Nothing has landed yet, so the dis
 
 ## 0. Before round 1
 
-All product and platform decisions were answered on 2026-12-19 (doc 03); only D-21 (speech-to-text provider) remains and T-001 settles it. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).
+All product and platform decisions were answered on 2026-12-19 (doc 03) and recorded as ADRs in docs/adr by T-001, including the two engineering picks it owned: WorkOS AuthKit for auth (ADR-0006) and Amazon Transcribe for speech-to-text (ADR-0019, D-21). No item is blocked by an open decision. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).
 
 ## 1. Rounds
 
@@ -23,7 +23,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03); only D-
 | 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507 | 1 | 2 | 4 | — |
 | 12 | T-312, T-506, T-508, T-511 | 0 | 1 | 3 | — |
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
-| 14 | T-602 | 0 | 1 | 0 | D-21 |
+| 14 | T-602 | 0 | 1 | 0 | — |
 
 Peak parallelism is round 5 with 11 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
@@ -173,7 +173,7 @@ Peak parallelism is round 5 with 11 items. Sizing the runner pool at 6–8 concu
 
 | ID | Title | Model | Size | Depends on | Collision group | Decisions |
 |---|---|---|---|---|---|---|
-| T-602 | Voice practice mode with STAR feedback | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-601, T-109 | `apps/web/coach` | D-21 |
+| T-602 | Voice practice mode with STAR feedback | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-601, T-109 | `apps/web/coach` | — |
 
 ## 3. Collision groups (serialize merges)
 
