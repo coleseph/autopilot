@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyDatabaseLoginExceptAppAndBreakglass",
+      "Effect": "Deny",
+      "Action": ["rds-db:connect"],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/autopilot-*-task",
+            "arn:aws:iam::*:role/autopilot-breakglass-*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyConsoleQueryEditors",
+      "Effect": "Deny",
+      "Action": ["rds-data:*", "sqlworkbench:*", "dbqms:*"],
+      "Resource": "*"
+    }
+  ]
+}

@@ -485,6 +485,6 @@ CARRYOVERS = [
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
                 "admin service) until the review job is scheduled. Built: the review function, the reviewedAt mark "
-                "and the review loop. Left: the scheduled task with its CloudWatch Logs port, the heartbeat alarm, "
-                "bastion/SSM and the SCP."},
+                "and the review loop, the bastion port forward and the SCP document (infra/org). Left: the scheduled "
+                "task with its CloudWatch Logs port, the heartbeat alarm, and attaching the SCP in the organization."},
 ]

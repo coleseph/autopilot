@@ -71,8 +71,15 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       (s) => s.Principal === undefined,
     );
     const allows = st.filter((s) => s.Effect === 'Allow');
-    expect(allows.flatMap((s) => asArray(s.Action))).toEqual(['rds-db:connect']);
-    expect(JSON.stringify(allows.map((s) => s.Resource))).toMatch(/autopilot_breakglass_login/u);
+    // CO-15: plus the bastion port forward (bastion.test.ts pins its scope).
+    expect(allows.flatMap((s) => asArray(s.Action)).sort()).toEqual([
+      'rds-db:connect',
+      'ssm:ResumeSession',
+      'ssm:StartSession',
+      'ssm:TerminateSession',
+    ]);
+    const login = allows.filter((s) => asArray(s.Action).includes('rds-db:connect'));
+    expect(JSON.stringify(login.map((s) => s.Resource))).toMatch(/autopilot_breakglass_login/u);
     const denies = st.filter((s) => s.Effect === 'Deny');
     expect(denies.flatMap((s) => asArray(s.Action))).toEqual(
       expect.arrayContaining(['kms:Decrypt', 'kms:GenerateDataKey', 'kms:CreateGrant']),
