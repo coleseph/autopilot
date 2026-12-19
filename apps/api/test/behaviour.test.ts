@@ -1,0 +1,322 @@
+import { describe, expect, it } from 'vitest';
+import { as, errors, R1, testApp, testConfig, USER_A, USER_B, widgetsCreate } from './helpers';
+import { defineRoute } from '../src/routing/defineRoute';
+import { defineContract } from '@autopilot/contracts';
+import { z } from 'zod';
+
+describe('limits (AC 3)', () => {
+  it('64 KiB + 1 body returns 413 payload_too_large', async () => {
+    const app = await testApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: { ...as(USER_A), 'content-type': 'application/json' },
+      payload: JSON.stringify({ name: 'x'.repeat(64 * 1024 + 1) }),
+    });
+    expect(res.statusCode).toBe(413);
+    expect(res.json<{ error: { code: string } }>().error.code).toBe('payload_too_large');
+  });
+
+  it('per-route override above 1 MiB is rejected at registration', async () => {
+    const big = defineContract({
+      ...widgetsCreate,
+      id: 'w.big',
+      path: '/v1/big',
+      bodyLimitBytes: 2 * 1024 * 1024,
+    });
+    await expect(
+      testApp(
+        {},
+        {
+          extraRoutes: (a) => {
+            defineRoute(a, big, { handler: () => Promise.resolve({ id: R1, name: 'x' }) });
+          },
+        },
+      ),
+    ).rejects.toThrow(/1 MiB/);
+  });
+
+  it('non-JSON content type returns 415', async () => {
+    const app = await testApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: { ...as(USER_A), 'content-type': 'text/plain' },
+      payload: 'hi',
+    });
+    expect(res.statusCode).toBe(415);
+    expect(res.json<{ error: { code: string } }>().error.code).toBe('unsupported_media_type');
+  });
+});
+
+describe('schemas (S2)', () => {
+  it('unknown request key returns 400 without echoing input', async () => {
+    const app = await testApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: as(USER_A),
+      payload: { name: 'a', admin: 'SECRET' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('SECRET');
+  });
+  it('empty body on POST with a body schema returns 400', async () => {
+    const app = await testApp();
+    const res = await app.inject({ method: 'POST', url: '/v1/widgets', headers: as(USER_A) });
+    expect(res.statusCode).toBe(400);
+  });
+  it('undeclared response field is stripped', async () => {
+    const app = await testApp();
+    const res = await app.inject({ url: `/v1/widgets/${R1}`, headers: as(USER_A) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ id: R1, name: 'w' });
+  });
+  it('malformed path id returns 400 before ownership runs', async () => {
+    const app = await testApp();
+    const res = await app.inject({ url: '/v1/widgets/not-a-uuid', headers: as(USER_A) });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('query (S4)', () => {
+  it('duplicate scalar query param returns 400', async () => {
+    const q = defineContract({
+      id: 'q.list',
+      method: 'GET',
+      path: '/v1/q',
+      query: (await import('@autopilot/contracts')).strict({
+        tag: z.string().optional(),
+        ids: (await import('@autopilot/contracts')).queryArray(z.string()).optional(),
+      }),
+      response: z.object({ n: z.number() }),
+      auth: { kind: 'authenticated', audiences: ['web'] },
+    });
+    const app = await testApp(
+      {},
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, q, { handler: (c) => Promise.resolve({ n: c.query.ids?.length ?? 0 }) });
+        },
+      },
+    );
+    expect((await app.inject({ url: '/v1/q?tag=a&tag=b', headers: as(USER_A) })).statusCode).toBe(
+      400,
+    );
+    const ok = await app.inject({ url: '/v1/q?ids=a&ids=b&ids=c', headers: as(USER_A) });
+    expect(ok.json()).toEqual({ n: 3 });
+    expect((await app.inject({ url: '/v1/q?ids=a', headers: as(USER_A) })).json()).toEqual({
+      n: 1,
+    });
+  });
+});
+
+describe('headers, methods, errors', () => {
+  it('every response has the security headers, errors included', async () => {
+    const app = await testApp();
+    for (const res of [
+      await app.inject({ url: '/healthz' }),
+      await app.inject({ url: '/nope' }),
+      await app.inject({ url: '/v1/widgets' }),
+    ]) {
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+      expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+      expect(res.headers['x-powered-by']).toBeUndefined();
+    }
+  });
+  it('HSTS only in prod', async () => {
+    const prod = await testApp({ config: testConfig({ ENV: 'prod' }) });
+    expect((await prod.inject({ url: '/healthz' })).headers['strict-transport-security']).toContain(
+      'max-age=',
+    );
+    const dev = await testApp();
+    expect(
+      (await dev.inject({ url: '/healthz' })).headers['strict-transport-security'],
+    ).toBeUndefined();
+  });
+  it('TRACE returns 405', async () => {
+    const app = await testApp();
+    const res = await app.inject({ method: 'TRACE' as 'GET', url: '/healthz' });
+    expect(res.statusCode).toBe(405);
+  });
+  it('HEAD inherits GET auth', async () => {
+    const app = await testApp();
+    expect((await app.inject({ method: 'HEAD', url: `/v1/widgets/${R1}` })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'HEAD', url: `/v1/widgets/${R1}`, headers: as(USER_B) }))
+        .statusCode,
+    ).toBe(404);
+  });
+  it('trailing slash and case are strict', async () => {
+    const app = await testApp();
+    expect((await app.inject({ url: '/healthz/' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/HEALTHZ' })).statusCode).toBe(404);
+  });
+  it('thrown Error returns 500 with generic message and traceId, no stack', async () => {
+    const boom = defineContract({
+      id: 'x.boom',
+      method: 'GET',
+      path: '/v1/boom',
+      response: z.object({}),
+      auth: { kind: 'authenticated', audiences: ['web'] },
+    });
+    const app = await testApp(
+      {},
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, boom, {
+            handler: () => Promise.reject(new Error('db password is hunter2')),
+          });
+        },
+      },
+    );
+    const res = await app.inject({ url: '/v1/boom', headers: as(USER_A) });
+    expect(res.statusCode).toBe(500);
+    expect(res.body).not.toContain('hunter2');
+    expect(res.body).not.toContain('at ');
+    const body = res.json<{ error: { code: string; traceId: string } }>();
+    expect(body.error.code).toBe('internal');
+    expect(body.error.traceId).toMatch(/^[0-9a-f]{32}$/);
+    expect(errors.length).toBeGreaterThan(0);
+  });
+  it('ownership function that throws returns 500 and never reaches the handler', async () => {
+    let reached = false;
+    const c = defineContract({
+      id: 'x.own',
+      method: 'GET',
+      path: '/v1/own/:oid',
+      params: (await import('@autopilot/contracts')).strict({
+        oid: (await import('@autopilot/contracts')).Id,
+      }),
+      response: z.object({}),
+      auth: { kind: 'owner', audiences: ['web'], resource: 'o', idParam: 'oid' },
+    });
+    const app = await testApp(
+      {},
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, c, {
+            ownership: () => Promise.reject(new Error('x')),
+            handler: () => {
+              reached = true;
+              return Promise.resolve({});
+            },
+          });
+        },
+      },
+    );
+    expect((await app.inject({ url: `/v1/own/${R1}`, headers: as(USER_A) })).statusCode).toBe(500);
+    expect(reached).toBe(false);
+  });
+});
+
+describe('request id and proxy', () => {
+  it('inbound traceparent is used; client x-request-id ignored', async () => {
+    const app = await testApp();
+    const trace = 'a'.repeat(32);
+    const res = await app.inject({
+      url: '/healthz',
+      headers: { traceparent: `00-${trace}-${'b'.repeat(16)}-01`, 'x-request-id': 'evil' },
+    });
+    expect(res.headers['x-request-id']).toBe(trace);
+    const res2 = await app.inject({ url: '/healthz', headers: { 'x-request-id': 'evil' } });
+    expect(res2.headers['x-request-id']).not.toBe('evil');
+  });
+  it('with 1 hop, a spoofed first X-Forwarded-For hop is ignored', async () => {
+    const app = await testApp({ config: testConfig({ TRUST_PROXY_HOPS: '1' }) });
+    const res = await app.inject({
+      url: '/v1/auth/ping',
+      remoteAddress: '10.0.0.1',
+      headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.5' },
+    });
+    expect(res.json()).toEqual({ ip: '203.0.113.5' });
+    const none = await testApp();
+    const r2 = await none.inject({
+      url: '/v1/auth/ping',
+      remoteAddress: '10.0.0.1',
+      headers: { 'x-forwarded-for': '6.6.6.6' },
+    });
+    expect(r2.json()).toEqual({ ip: '10.0.0.1' });
+  });
+  it('rate limit keys by user, so one user cannot exhaust another', async () => {
+    const c = defineContract({
+      id: 'x.rl',
+      method: 'GET',
+      path: '/v1/rl',
+      response: z.object({}),
+      auth: { kind: 'authenticated', audiences: ['web'] },
+      rateLimit: 'auth',
+    });
+    const app = await testApp(
+      {},
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, c, { handler: () => Promise.resolve({}) });
+        },
+      },
+    );
+    for (let i = 0; i < 10; i++)
+      expect((await app.inject({ url: '/v1/rl', headers: as(USER_A) })).statusCode).toBe(200);
+    const limited = await app.inject({ url: '/v1/rl', headers: as(USER_A) });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json<{ error: { code: string } }>().error.code).toBe('rate_limited');
+    expect((await app.inject({ url: '/v1/rl', headers: as(USER_B) })).statusCode).toBe(200);
+  });
+});
+
+describe('CSRF and step-up', () => {
+  it('web POST without matching csrf token is 403; extension is exempt', async () => {
+    const app = await testApp();
+    const no = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: { 'x-test-user': USER_A },
+      payload: { name: 'a' },
+    });
+    expect(no.statusCode).toBe(403);
+    const ext = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: { 'x-test-user': USER_A, 'x-test-audience': 'extension' },
+      payload: { name: 'a' },
+    });
+    expect(ext.statusCode).toBe(200);
+  });
+  it('step-up route is 403 step_up_required when auth is stale', async () => {
+    const c = defineContract({
+      id: 'x.step',
+      method: 'GET',
+      path: '/v1/step',
+      response: z.object({}),
+      auth: { kind: 'authenticated', audiences: ['web'] },
+      stepUp: true,
+    });
+    const stale = {
+      resolve: () => Promise.resolve({ userId: USER_A, audience: 'web' as const, authTime: 1 }),
+    };
+    const app = await testApp(
+      { principals: stale },
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, c, { handler: () => Promise.resolve({}) });
+        },
+      },
+    );
+    const res = await app.inject({ url: '/v1/step' });
+    expect(res.json<{ error: { code: string } }>().error.code).toBe('step_up_required');
+  });
+});
+
+describe('CORS', () => {
+  it('only allowlisted origins; credentials for web origin only', async () => {
+    const app = await testApp();
+    const web = await app.inject({ url: '/healthz', headers: { origin: 'http://localhost:3000' } });
+    expect(web.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    expect(web.headers['access-control-allow-credentials']).toBe('true');
+    const evil = await app.inject({ url: '/healthz', headers: { origin: 'https://evil.example' } });
+    expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+    expect(evil.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+});

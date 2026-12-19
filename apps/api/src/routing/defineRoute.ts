@@ -1,0 +1,179 @@
+import {
+  AppError,
+  DEFAULT_BODY_LIMIT_BYTES,
+  MAX_BODY_LIMIT_BYTES,
+  PUBLIC_PATH_ALLOWLIST,
+  SENSITIVE_FIELD_NAMES,
+  type RouteContract,
+} from '@autopilot/contracts';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { Principal, UserTx } from '../deps';
+import { zodIssues } from '../plugins/error-handler';
+import { enforceAuthn } from './authz';
+
+export class RouteRegistrationError extends Error {
+  constructor(contractId: string, reason: string) {
+    super(`Route ${contractId} cannot be registered: ${reason}`);
+    this.name = 'RouteRegistrationError';
+  }
+}
+
+const RATE_LIMITS = {
+  default: { max: 300, timeWindow: '1 minute' },
+  auth: { max: 10, timeWindow: '1 minute' },
+  upload: { max: 20, timeWindow: '1 minute' },
+  llm: { max: 30, timeWindow: '1 minute' },
+} as const;
+
+type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;
+export interface HandlerContext<C extends RouteContract> {
+  params: Shape<C['params']>;
+  query: Shape<C['query']>;
+  body: Shape<C['body']>;
+  principal: Principal | null;
+  tx: UserTx | null;
+  ip: string;
+  traceId: string;
+  /** Override the success status (e.g. 503 from /readyz). */
+  setStatus(code: number): void;
+}
+export interface RouteImpl<C extends RouteContract> {
+  /** Required when auth.kind === 'owner'. Runs inside the user's RLS transaction. */
+  ownership?: (tx: UserTx, principal: Principal, id: string) => Promise<boolean>;
+  handler: (ctx: HandlerContext<C>) => Promise<z.input<C['response']>>;
+}
+
+const registered = new WeakMap<FastifyInstance, { ids: Set<string>; routes: Set<string> }>();
+
+const toSnake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const SENSITIVE = new Set(SENSITIVE_FIELD_NAMES);
+
+function isStrict(schema: z.ZodObject): boolean {
+  return schema.def.catchall?._zod.def.type === 'never';
+}
+
+function pathAllowed(path: string): boolean {
+  return PUBLIC_PATH_ALLOWLIST.some((p) =>
+    p.endsWith('/*') ? path.startsWith(p.slice(0, -1)) : path === p,
+  );
+}
+
+function validate(contract: RouteContract, app: FastifyInstance): void {
+  const fail = (reason: string): never => {
+    throw new RouteRegistrationError(contract.id, reason);
+  };
+  const kind = (contract.auth as { kind?: string } | undefined)?.kind;
+  if (!kind || !['public', 'authenticated', 'owner', 'system'].includes(kind))
+    fail('missing authz declaration');
+  const { auth } = contract;
+  if (auth.kind === 'public' && !pathAllowed(contract.path))
+    fail(`public route outside allowlist: ${contract.path}`);
+  if (auth.kind === 'owner' && !contract.params?.shape[auth.idParam])
+    fail('idParam is not in params');
+  for (const [where, schema] of [
+    ['params', contract.params],
+    ['query', contract.query],
+  ] as const) {
+    for (const key of Object.keys(schema?.shape ?? {})) {
+      if (SENSITIVE.has(key) || SENSITIVE.has(toSnake(key)))
+        fail(`sensitive field "${key}" in ${where}`);
+    }
+  }
+  if (contract.body && (contract.method === 'GET' || contract.method === 'DELETE'))
+    fail('body on GET/DELETE');
+  for (const [where, schema] of [
+    ['params', contract.params],
+    ['query', contract.query],
+    ['body', contract.body],
+  ] as const) {
+    if (schema && !isStrict(schema)) fail(`${where} schema is not strict`);
+  }
+  if ((contract.bodyLimitBytes ?? 0) > MAX_BODY_LIMIT_BYTES) fail('bodyLimitBytes above 1 MiB');
+  const seen = registered.get(app) ?? { ids: new Set<string>(), routes: new Set<string>() };
+  registered.set(app, seen);
+  const key = `${contract.method} ${contract.path}`;
+  if (seen.ids.has(contract.id) || seen.routes.has(key)) fail('duplicate route id or method+path');
+  seen.ids.add(contract.id);
+  seen.routes.add(key);
+}
+
+function parse<S extends z.ZodObject>(
+  schema: S | undefined,
+  value: unknown,
+): z.output<S> | undefined {
+  if (!schema) return undefined;
+  const result = schema.safeParse(value ?? {});
+  if (!result.success)
+    throw new AppError('invalid_request', 'Request validation failed', zodIssues(result.error));
+  return result.data;
+}
+
+/** The only way to register a route: enforces the authorization contract at registration time. */
+export function defineRoute<const C extends RouteContract>(
+  app: FastifyInstance,
+  contract: C,
+  impl: RouteImpl<C>,
+): void {
+  validate(contract, app);
+  if (contract.auth.kind === 'owner' && !impl.ownership) {
+    throw new RouteRegistrationError(contract.id, 'owner route without ownership function');
+  }
+  const rate = contract.rateLimit ?? 'default';
+  const run = async (req: FastifyRequest, reply: FastifyReply) => {
+    const principal = req.principal;
+    const base = {
+      params: parse(contract.params, req.params),
+      query: parse(contract.query, req.query),
+      body: parse(contract.body, contract.body ? (req.body ?? undefined) : undefined),
+      principal,
+      ip: req.ip,
+      traceId: req.id,
+      setStatus: (code: number) => void reply.status(code),
+    } as unknown as Omit<HandlerContext<C>, 'tx'>;
+    let result: unknown;
+    if (principal && contract.auth.kind !== 'public') {
+      result = await app.autopilot.db.withUserTx(principal.userId, async (tx) => {
+        if (contract.auth.kind === 'owner') {
+          const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
+          // Missing and foreign resources are indistinguishable: 404, never 403.
+          if (!(await impl.ownership?.(tx, principal, id)))
+            throw new AppError('not_found', 'Not found');
+        }
+        return impl.handler({ ...base, tx });
+      });
+    } else {
+      result = await impl.handler({ ...base, tx: null });
+    }
+    return contract.response.parse(result); // strips undeclared keys (S2)
+  };
+  app.route({
+    method: contract.method,
+    url: contract.path,
+    bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+    config: {
+      autopilotContract: contract, // an onRoute hook rejects routes without it
+      rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
+    },
+    onRequest: (req, _reply, done) => {
+      try {
+        const csrf = req.headers['x-csrf-token'];
+        enforceAuthn(
+          contract,
+          req.principal,
+          req.method,
+          typeof csrf === 'string' ? csrf : undefined,
+          Math.floor(Date.now() / 1000),
+        );
+        done();
+      } catch (err) {
+        done(err as Error);
+      }
+    },
+    handler: run,
+  });
+}
+
+function rateKey(req: FastifyRequest): string {
+  return req.principal ? `u:${req.principal.userId}` : `ip:${req.ip}`;
+}

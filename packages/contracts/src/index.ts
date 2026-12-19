@@ -1,1 +1,13 @@
-export {};
+export * from './common';
+export * from './errors';
+export * from './route';
+export * from './client-runtime';
+export * from './routes/index';
+export * from './routes/health';
+export * from './routes/openapi';
+export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
+
+import { routes } from './routes/index';
+export const routeTable = Object.values(routes);
+export { default as openApiDocument } from './openapi.json';
+export { createClient, type Client } from './client/index';
