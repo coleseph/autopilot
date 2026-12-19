@@ -67,6 +67,7 @@ export {
   KnockoutKind,
   extractKnockouts,
 } from './routes/extract-knockouts.js';
+export { RERANK_TOP_N, RerankMatchesOutput, rerankMatches } from './routes/rerank-matches.js';
 export {
   ParseResumeOutput,
   ResumeFact,
