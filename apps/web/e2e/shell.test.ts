@@ -858,3 +858,124 @@ describe('outreach contacts and opt-out (T-604)', () => {
     await page.close();
   });
 });
+
+describe('responsive shell (T-719 part 2)', () => {
+  const PHONE = { width: 390, height: 844 };
+
+  it('on a phone the page title is above the fold and no nav link shows before Menu is pressed', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    const box = await page.locator('h1').boundingBox();
+    expect(box?.y ?? 9999).toBeLessThan(160);
+    expect(await page.getByRole('link', { name: 'Applications', exact: true }).isVisible()).toBe(
+      false,
+    );
+    await page.close();
+  });
+
+  it('the drawer opens from Menu, traps focus, closes on Escape and returns focus', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await menu.waitFor();
+    await menu.click();
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await drawer.waitFor();
+    expect(await menu.getAttribute('aria-expanded')).toBe('true');
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      expect(await drawer.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'hidden' });
+    expect(await menu.evaluate((b) => b === document.activeElement)).toBe(true);
+    await page.close();
+  });
+
+  it('following a link in the drawer closes it', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await drawer.getByRole('link', { name: 'Applications', exact: true }).click();
+    await page.waitForURL('**/applications');
+    await drawer.waitFor({ state: 'hidden' });
+    await page.close();
+  });
+
+  it('without JavaScript the Menu control is a link to a page with the same navigation', async () => {
+    const ctx = await browser.newContext({ viewport: PHONE, javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/jobs`);
+    await page.getByRole('link', { name: 'Menu' }).click();
+    await page.waitForURL('**/menu');
+    for (const s of NAV_SECTIONS)
+      expect(await page.getByRole('link', { name: s.label, exact: true }).count()).toBeGreaterThan(
+        0,
+      );
+    await ctx.close();
+  });
+
+  it('on a desktop the sidebar shows and the Menu button does not', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('link', { name: 'Applications', exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByRole('button', { name: 'Menu', exact: true }).isVisible()).toBe(false);
+    await page.close();
+  });
+
+  it.each(['light', 'dark'])(
+    'every shell page has no axe violations in the %s theme',
+    async (theme) => {
+      const ctx = await browser.newContext();
+      await ctx.addCookies([{ name: 'ap_theme', value: theme, url: base }]);
+      const page = await ctx.newPage();
+      for (const path of [...PAGES, '/menu']) {
+        await page.goto(base + path);
+        await page.locator('h1').waitFor();
+        expect(await page.locator('html').getAttribute('data-theme')).toBe(theme);
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(
+          results.violations.map((v) => `${v.id}: ${v.help}`),
+          path,
+        ).toEqual([]);
+      }
+      await ctx.close();
+    },
+  );
+
+  it('no element on any shell page has a style attribute', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    for (const path of PAGES) {
+      await page.goto(base + path);
+      await page.locator('h1').waitFor();
+      const styled = await page.$$eval('[style]', (els) =>
+        els.map((e) => `${e.tagName} ${e.getAttribute('style') ?? ''}`),
+      );
+      expect(styled, path).toEqual([]);
+    }
+    await page.close();
+  });
+
+  it('the account menu opens, closes on Escape and returns focus', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    const button = page.locator('.ap-shell__nav .ap-account__button');
+    await button.click();
+    expect(await button.getAttribute('aria-expanded')).toBe('true');
+    await page.keyboard.press('Escape');
+    expect(await button.getAttribute('aria-expanded')).toBe('false');
+    expect(await button.evaluate((b) => b === document.activeElement)).toBe(true);
+    await page.close();
+  });
+});
