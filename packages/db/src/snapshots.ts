@@ -5,11 +5,11 @@
  *
  * - An artifact is one rendered file (resume or cover letter) with its content hash and the fact
  *   ids it cites. Recording the same (application, kind, hash) twice returns the same row;
- *   artifacts are never edited (migration 0022).
+ *   artifacts are never edited (migration 0023).
  * - A snapshot is the immutable record of exactly what was submitted. Answers are S3-capable, so
  *   they are stored only as one encrypted blob (`enc_answers`). `answers_digest` is a hash of the
  *   answers with every sensitive value left out, so it never leaks an S3 choice by guessing.
- * - A row cannot move into `submitted` without its snapshot (deferred trigger, migration 0022);
+ * - A row cannot move into `submitted` without its snapshot (deferred trigger, migration 0023);
  *   `applyTransition` also checks first so the caller gets a typed error.
  */
 import { createHash } from 'node:crypto';

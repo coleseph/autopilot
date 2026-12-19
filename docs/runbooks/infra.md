@@ -57,6 +57,16 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
    Later images get a new immutable tag per release; the Dockerfile pins the base image by digest, so bump that digest deliberately when the Lambda Node.js base image ships a security fix.
 
+## Support console database access (T-512)
+
+`staff_*` and `support_*` functions trust the staff id the caller passes (`p_actor`, `app.staff_id`), so the trust boundary is which database logins may `SET ROLE autopilot_support`. In every environment:
+
+- The admin app uses its own database login, and that login is the **only** member of `autopilot_support`.
+- The API and worker logins, and every human login, are **not** members. (Otherwise a SQL injection in the API could call `staff_create` as an admin.)
+- Add this query to the deploy smoke test and fail the deploy on any extra row:
+  `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_support' AND m.rolname <> 'autopilot_support_login';`
+- The first admin has no seed or default account. Create the row and one enrolment code through break-glass database access, then enrol the first hardware key; every later staff member is created and enrolled by an admin in the console.
+
 ## Deploys
 
 - `main` deploys **dev** automatically after the scan job passes (`.github/workflows/infra.yml`), once `AWS_DEV_ACCOUNT_ID` is set. Until then the deploy job is skipped.
