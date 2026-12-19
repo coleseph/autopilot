@@ -14,6 +14,8 @@ import { verifyContent } from './sniff';
 
 const UPLOAD_TTL_SECONDS = 300;
 const DOWNLOAD_TTL_SECONDS = 300;
+/** Shortest presign a caller may ask for (the extension fetches at once; T-408 §18). */
+const MIN_DOWNLOAD_TTL_SECONDS = 30;
 const PLACEHOLDER_SHA = '0'.repeat(64);
 export type ServerPurpose = 'artifact' | 'trace' | 'export';
 
@@ -127,10 +129,14 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
       return 'clean';
     },
 
-    /** Signed download URL after the ownership check (RLS-scoped lookup). Only clean files are served. */
+    /**
+     * Signed download URL after the ownership check (RLS-scoped lookup). Only clean files are
+     * served. A caller may ask for a shorter TTL (clamped to 30..300 s), never a longer one.
+     */
     async downloadUrl(
       userId: string,
       fileId: string,
+      opts: { readonly ttlSeconds?: number } = {},
     ): Promise<{ url: string; expiresInSeconds: number }> {
       const row = await repo.get(userId, fileId);
       if (!row) throw new AppError('not_found', 'Not found');
@@ -138,11 +144,20 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
         throw new AppError('not_found', 'Not found');
       if (row.dekEncrypted) throw new AppError('not_found', 'Not found'); // ciphertext: use getServerObject
       if (row.scanStatus !== 'clean') throw new AppError('conflict', 'File is not available');
+      const ttl = Math.min(
+        DOWNLOAD_TTL_SECONDS,
+        Math.max(
+          MIN_DOWNLOAD_TTL_SECONDS,
+          Number.isFinite(opts.ttlSeconds)
+            ? Math.floor(opts.ttlSeconds ?? DOWNLOAD_TTL_SECONDS)
+            : DOWNLOAD_TTL_SECONDS,
+        ),
+      );
       const url = await store.presignGet('clean', row.objectKey, {
         filename: safeFilename(row.originalFilename ?? 'file'),
-        ttlSeconds: DOWNLOAD_TTL_SECONDS,
+        ttlSeconds: ttl,
       });
-      return { url, expiresInSeconds: DOWNLOAD_TTL_SECONDS };
+      return { url, expiresInSeconds: ttl };
     },
 
     /** Server-generated objects (traces, exports, snapshots) are encrypted with the user's DEK before upload (S3). */

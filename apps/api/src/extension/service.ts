@@ -55,6 +55,8 @@ import type {
 
 const db = (tx: UserTx): Tx => tx as Tx;
 const FILLABLE: readonly string[] = ['awaiting_review', 'manual_prep'];
+/** Presign lifetime for a resume the extension fetches immediately (watchdog, #189). */
+export const EXTENSION_FILE_TTL_SECONDS = 90;
 
 /** Drops the fragment and checks the URL shape; the contract has already bounded it. */
 export function normalizePageUrl(raw: string): URL {
@@ -340,13 +342,26 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         const answers = await loadReadyAnswers(tx, applicationId);
         if (!answers.some((a) => a.answerRef === ref)) return null;
         const [f] = await loadFileRows(tx, userId, [ref]);
-        return f ?? null;
+        if (f === undefined) return null;
+        if (f.size > MAX_EXTENSION_FILE_BYTES) {
+          throw new AppError('conflict', 'File is too large', [
+            { path: 'file', code: 'too_large' },
+          ]);
+        }
+        // Every resume read by the extension is traceable; a failed audit write refuses the read.
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'extension.file_read',
+          target: { type: 'file', id: f.fileId },
+        });
+        return f;
       });
       if (file === null) throw new AppError('not_found', 'Not found');
-      if (file.size > MAX_EXTENSION_FILE_BYTES) {
-        throw new AppError('conflict', 'File is too large', [{ path: 'file', code: 'too_large' }]);
-      }
-      const signed = await files.downloadUrl(userId, file.fileId);
+      // The extension fetches at once, so the link lives only briefly.
+      const signed = await files.downloadUrl(userId, file.fileId, {
+        ttlSeconds: EXTENSION_FILE_TTL_SECONDS,
+      });
       return {
         url: signed.url,
         expiresInSeconds: signed.expiresInSeconds,
