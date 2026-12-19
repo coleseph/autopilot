@@ -327,17 +327,17 @@ describe('unpacked extension on the fixtures (T-408)', () => {
  */
 const pressFill = (frameId?: number) =>
   sw.evaluate(async (frame) => {
-    const g = globalThis as unknown as {
+    const { __autopilotTest, chrome } = globalThis as unknown as {
       __autopilotTest: { handle(raw: object, sender: object): Promise<unknown> };
       chrome: {
         runtime: { id: string; getURL(p: string): string };
         tabs: { query(q: object): Promise<{ id: number }[]> };
       };
     };
-    const [tab] = await g.chrome.tabs.query({ active: true });
-    return g.__autopilotTest.handle(
+    const [tab] = await chrome.tabs.query({ active: true });
+    return __autopilotTest.handle(
       { type: 'panel.fill', tabId: tab?.id, ...(frame === undefined ? {} : { frameId: frame }) },
-      { id: g.chrome.runtime.id, url: g.chrome.runtime.getURL('sidepanel.html') },
+      { id: chrome.runtime.id, url: chrome.runtime.getURL('sidepanel.html') },
     );
   }, frameId);
 
