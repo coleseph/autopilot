@@ -8,7 +8,6 @@ export default defineConfig(
       '**/dist/**',
       '**/node_modules/**',
       'docs/plan/**',
-      'fixtures/ats/**', // standalone package: own tsconfig, lockfile and typecheck (T-007)
       'tools/boundaries/fixtures/**',
       '**/*.cjs',
     ],

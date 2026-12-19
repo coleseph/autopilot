@@ -31,13 +31,10 @@ fi
 log "JS dependencies"
 pnpm install --frozen-lockfile
 
-log "Fixture sites (fixtures/ats is a standalone package with its own lockfile)"
-(cd fixtures/ats && pnpm install --frozen-lockfile --ignore-workspace)
-
 log "Playwright Chromium"
 # Cloud sessions ship Chromium under /opt/pw-browsers; only download when none is available.
 if ! ls /opt/pw-browsers/chromium* >/dev/null 2>&1 && [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
-  (cd fixtures/ats && pnpm exec playwright install --with-deps chromium)
+  pnpm --filter @autopilot/fixtures-ats exec playwright install --with-deps chromium
 fi
 
 log "Dev database"

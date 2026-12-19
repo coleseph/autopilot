@@ -10,7 +10,7 @@ pnpm verify                     # typecheck, lint, format, unit tests, boundarie
 ```
 
 The script is idempotent. It checks Node >= 22, enables pnpm via corepack, installs Postgres 16 and pgvector with apt
-(falling back to the PGDG repo), runs `pnpm install --frozen-lockfile` (also for `fixtures/ats`, a standalone package),
+(falling back to the PGDG repo), runs `pnpm install --frozen-lockfile`,
 installs Playwright Chromium only if the session has none, then starts the dev database.
 
 ## Database (no Docker)
