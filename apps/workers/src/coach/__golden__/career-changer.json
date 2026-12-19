@@ -1,0 +1,116 @@
+{
+  "status": "ready",
+  "storiesOutcome": {
+    "dropped": 1,
+    "outcome": "ok"
+  },
+  "questions": [
+    {
+      "key": "pack:common-iq-05",
+      "kind": "behavioral",
+      "text": "Tell me about a project you are most proud of.",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-06",
+      "kind": "behavioral",
+      "text": "Tell me about a time you took ownership of a problem that was not assigned to you.",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-07",
+      "kind": "behavioral",
+      "text": "Tell me about a time you disagreed with a teammate. How did you resolve it?",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-08",
+      "kind": "behavioral",
+      "text": "Describe a time you had to work with someone whose style was very different from yours.",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-01",
+      "kind": "motivation",
+      "text": "Walk me through your background and what brings you to this role.",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-02",
+      "kind": "motivation",
+      "text": "Why are you interested in this company?",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-03",
+      "kind": "motivation",
+      "text": "Why are you looking to leave your current role?",
+      "stories": []
+    },
+    {
+      "key": "pack:common-iq-04",
+      "kind": "motivation",
+      "text": "What kind of work energises you most?",
+      "stories": []
+    },
+    {
+      "key": "req:Excel",
+      "kind": "role",
+      "text": "Walk me through a project where you used Excel. What would you do differently?",
+      "stories": []
+    }
+  ],
+  "asks": [
+    "ask:common-ask-01",
+    "ask:common-ask-02",
+    "ask:common-ask-03",
+    "ask:common-ask-04",
+    "ask:common-ask-05"
+  ],
+  "gaps": [
+    {
+      "kind": "requirement_unmet",
+      "term": "Excel",
+      "requirementId": "req:Excel"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:common-iq-05"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:common-iq-06"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:common-iq-07"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:common-iq-08"
+    },
+    {
+      "kind": "no_result",
+      "storyId": "Department schedule"
+    }
+  ],
+  "stories": [
+    {
+      "title": "Department schedule",
+      "competencies": [
+        "prioritization"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Planned the yearly schedule for the science department.",
+      "result": null,
+      "facts": [
+        "fact0"
+      ]
+    }
+  ],
+  "brief": {
+    "status": "thin",
+    "claims": []
+  }
+}

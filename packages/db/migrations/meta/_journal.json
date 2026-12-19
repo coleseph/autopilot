@@ -260,6 +260,13 @@
       "when": 1797692159552,
       "tag": "0040_t508_usage_meter",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797699836000,
+      "tag": "0041_t512_staff_session_epoch",
+      "breakpoints": true
     }
   ]
 }

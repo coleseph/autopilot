@@ -17,6 +17,8 @@ export const IDLE_MS = 30 * 60_000;
 const SessionSchema = z.object({
   stage: z.enum(['sso', 'full']),
   staffId: z.uuid(),
+  /** The member's `session_epoch` when this session began; a later value means "signed out everywhere". */
+  epoch: z.number().int(),
   authSubject: z.string(),
   csrf: z.string(),
   createdAt: z.number(),
@@ -32,7 +34,7 @@ export type AdminSession = z.infer<typeof SessionSchema>;
 
 export function newSession(
   stage: AdminSession['stage'],
-  who: { staffId: string; authSubject: string },
+  who: { staffId: string; authSubject: string; epoch: number },
   now: number,
 ): AdminSession {
   return {

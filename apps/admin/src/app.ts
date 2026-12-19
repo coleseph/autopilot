@@ -164,7 +164,9 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     if (session === null) return null;
     if (stage === 'full' && session.stage !== 'full') return null;
     const staff = await staffTx((tx) => tx.lookup(session.authSubject));
-    if (staff === null || staff.staffId !== session.staffId) return null;
+    // A bumped epoch ends every session issued before it ("sign out everywhere", a retired cloned key).
+    if (staff === null || staff.staffId !== session.staffId || staff.sessionEpoch !== session.epoch)
+      return null;
     return { session, staff };
   }
 
@@ -236,7 +238,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     }
     refresh(
       reply,
-      newSession('sso', { staffId: staff.staffId, authSubject: identity.authSubject }, now()),
+      newSession(
+        'sso',
+        { staffId: staff.staffId, authSubject: identity.authSubject, epoch: staff.sessionEpoch },
+        now(),
+      ),
     );
     return reply.redirect('/mfa', 303);
   });
@@ -328,7 +334,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         newSession(
           'full',
-          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          {
+            staffId: ctx.staff.staffId,
+            authSubject: ctx.session.authSubject,
+            epoch: ctx.staff.sessionEpoch,
+          },
           now(),
         ),
       );
@@ -379,7 +389,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         newSession(
           'full',
-          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          {
+            staffId: ctx.staff.staffId,
+            authSubject: ctx.session.authSubject,
+            epoch: ctx.staff.sessionEpoch,
+          },
           now(),
         ),
       );
@@ -432,7 +446,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
             <li><a href="/billing">Allow a blocked card</a></li>
             ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
             ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
-          </ul>`,
+          </ul>
+          <form method="post" action="/signout-all">
+            <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+            <button>Sign out of every session</button>
+          </form>`,
       ),
     );
   });
@@ -1003,6 +1021,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
                         New enrolment code
                       </button>
                     </form>
+                    <form method="post" action="/staff/${s.id}/signout-all">
+                      <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
+                        Sign out everywhere
+                      </button>
+                    </form>
                     <form method="post" action="/staff/${s.id}/disable">
                       <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
                         Disable
@@ -1099,6 +1122,30 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
           <p><a href="/staff">Back to staff</a></p>`,
       ),
     );
+  });
+
+  // Ends every session of the member: the epoch in their cookies no longer matches.
+  app.post('/signout-all', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    if (!csrfOk(req, ctx.session)) return deny(reply, 400);
+    await staffTx((tx) => tx.signOutAll(ctx.staff.staffId, ctx.staff.staffId));
+    reply.header('set-cookie', cookieHeader(SESSION_COOKIE, '', 0));
+    return reply.redirect('/auth/login', 303);
+  });
+
+  app.post('/staff/:id/signout-all', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const p = IdParam.safeParse(req.params);
+    if (!csrfOk(req, ctx.session) || !p.success) return deny(reply, 400);
+    try {
+      await staffTx((tx) => tx.signOutAll(ctx.staff.staffId, p.data.id));
+    } catch {
+      return deny(reply, 409);
+    }
+    // Signing yourself out leaves this cookie stale too; the next request sends you to sign in.
+    return reply.redirect('/staff', 303);
   });
 
   app.post('/staff/:id/disable', async (req, reply) => {

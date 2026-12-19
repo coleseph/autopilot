@@ -1,0 +1,154 @@
+{
+  "status": "ready",
+  "storiesOutcome": {
+    "dropped": 0,
+    "outcome": "ok"
+  },
+  "questions": [
+    {
+      "key": "pack:design-iq-03",
+      "kind": "behavioral",
+      "text": "Tell me about a time research changed your design direction.",
+      "stories": [
+        "Onboarding redesign"
+      ]
+    },
+    {
+      "key": "pack:common-iq-17",
+      "kind": "behavioral",
+      "text": "Describe a time you went out of your way to help a customer or user.",
+      "stories": [
+        "Onboarding redesign"
+      ]
+    },
+    {
+      "key": "pack:design-iq-01",
+      "kind": "behavioral",
+      "text": "Walk me through a project in your portfolio from problem to outcome.",
+      "stories": []
+    },
+    {
+      "key": "pack:design-iq-04",
+      "kind": "behavioral",
+      "text": "How do you respond to critique you disagree with?",
+      "stories": []
+    },
+    {
+      "key": "pack:design-iq-05",
+      "kind": "role",
+      "text": "How would you redesign the onboarding of a product you know?",
+      "stories": [
+        "Onboarding redesign"
+      ]
+    },
+    {
+      "key": "pack:design-iq-06",
+      "kind": "role",
+      "text": "How do you measure whether a design worked?",
+      "stories": [
+        "Onboarding redesign"
+      ]
+    },
+    {
+      "key": "pack:design-iq-08",
+      "kind": "role",
+      "text": "How do you make designs accessible?",
+      "stories": []
+    },
+    {
+      "key": "pack:design-iq-10",
+      "kind": "role",
+      "text": "How do you plan a round of user research?",
+      "stories": []
+    },
+    {
+      "key": "req:Figma",
+      "kind": "role",
+      "text": "Walk me through a project where you used Figma. What would you do differently?",
+      "stories": []
+    },
+    {
+      "key": "req:user research",
+      "kind": "role",
+      "text": "Walk me through a project where you used user research. What would you do differently?",
+      "stories": []
+    }
+  ],
+  "asks": [
+    "ask:design-ask-01",
+    "ask:design-ask-02",
+    "ask:design-ask-03",
+    "ask:design-ask-04",
+    "ask:design-ask-05"
+  ],
+  "gaps": [
+    {
+      "kind": "requirement_unmet",
+      "term": "user research",
+      "requirementId": "req:user research"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:design-iq-01"
+    },
+    {
+      "kind": "question_unanswered",
+      "questionKey": "pack:design-iq-04"
+    },
+    {
+      "kind": "no_result",
+      "storyId": "Onboarding redesign"
+    },
+    {
+      "kind": "no_result",
+      "storyId": "Component library"
+    }
+  ],
+  "stories": [
+    {
+      "title": "Onboarding redesign",
+      "competencies": [
+        "customer_focus"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Redesigned the onboarding flow using research from customer interviews.",
+      "result": null,
+      "facts": [
+        "fact0"
+      ]
+    },
+    {
+      "title": "Component library",
+      "competencies": [
+        "collaboration"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Built a shared Figma component library with the front-end team.",
+      "result": null,
+      "facts": [
+        "fact1"
+      ]
+    }
+  ],
+  "brief": {
+    "status": "ready",
+    "claims": [
+      {
+        "text": "Initech is hiring a product designer to shape onboarding.",
+        "topic": "hiring",
+        "sourceIds": [
+          "s1"
+        ]
+      },
+      {
+        "text": "The designer will run research with customers.",
+        "topic": "team",
+        "sourceIds": [
+          "s1"
+        ]
+      }
+    ]
+  }
+}
