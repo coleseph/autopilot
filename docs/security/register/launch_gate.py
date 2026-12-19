@@ -144,6 +144,32 @@ EVIDENCE = {
     "V16.5.3": [
         {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "ownership function that throws returns 500 and never reaches the handler"},
     ],
+    "V7.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+    ],
+    "V7.3.2": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects a session after 30 days absolute, however active"},
+    ],
+    "V7.4.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "sign-out revokes at the provider, not just the cookie"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "revoking a session ends it at the provider and clears the cookies"},
+    ],
+    "V9.1.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.1.3": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V10.3.4": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a plain sign-in does not pass a stepUp route: 403 step_up_required"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "magic-link re-auth plus a correct TOTP code passes; a wrong code does not"},
+    ],
     "V13.2.1": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
