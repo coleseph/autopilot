@@ -189,15 +189,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
   });
 
   it.each([
-    ['no speech', () => spoken(0), 'no_speech'],
-    ['too short', () => spoken(5), 'too_short'],
-    ['provider failure', () => 'provider_failed' as const, 'stt_failed'],
-  ])('%s fails the session and still deletes the audio', async (_n, transcript, failure) => {
+    ['no speech', () => spoken(0), 'no_speech', [61]],
+    ['too short', () => spoken(5), 'too_short', [61]],
+    ['provider failure', () => 'provider_failed' as const, 'stt_failed', []],
+  ])('%s fails the session and still deletes the audio', async (_n, transcript, failure, usage) => {
     const s = await session();
     const stt = new FakeSpeechToText({ transcript });
     const out = await runVoicePath(deps(stt), ctl, { userId: user, sessionId: s.id });
     expect(out).toBe('failed');
     expect(await row(s.id)).toMatchObject({ status: 'failed', failure });
+    // Transcribed audio is metered even when nothing is kept; a provider failure is not.
+    expect(await metered(s.id)).toEqual(usage);
     expect(deleted).toContain(s.key);
     expect(await fileExists(s.fileId)).toBe(false);
     expect(stt.cleaned).toHaveLength(1);

@@ -95,11 +95,12 @@ async function pollAndSave(deps: VoiceDeps, req: Req): Promise<PollState> {
   if (job?.sttJobId == null) return 'failed';
   const result = await deps.stt.poll(`stt-${job.sttJobId}`);
   if (result === 'running') return 'running';
-  const fail = async (failure: 'stt_failed' | 'no_speech' | 'too_short') => {
-    await deps.data.withUserTx(req.userId, (tx) => failPracticeSession(tx, req.sessionId, failure));
-    return 'failed' as const;
-  };
-  if ('failed' in result) return fail('stt_failed');
+  if ('failed' in result) {
+    await deps.data.withUserTx(req.userId, (tx) =>
+      failPracticeSession(tx, req.sessionId, 'stt_failed'),
+    );
+    return 'failed';
+  }
   const at = deps.now?.() ?? new Date();
   const ms = spokenMs(job.durationMs, result.words);
   // Metered on the real length, in the same transaction as the outcome it belongs to.
@@ -113,17 +114,19 @@ async function pollAndSave(deps: VoiceDeps, req: Req): Promise<PollState> {
           at,
         })
       : Promise.resolve();
-  if (ms > PRACTICE_VOICE_MAX_MS) {
-    // Over the cap: the provider still transcribed it, so it is metered, but nothing is kept.
+  // Every answer the provider transcribed is metered, kept or not: otherwise long silence, noise
+  // or an over-long answer would be transcribed for free.
+  const failMetered = async (failure: 'too_long' | 'no_speech' | 'too_short') => {
     await deps.data.withUserTx(req.userId, async (tx) => {
-      await failPracticeSession(tx, req.sessionId, 'too_long');
+      await failPracticeSession(tx, req.sessionId, failure);
       await meter(tx);
     });
-    return 'failed';
-  }
+    return 'failed' as const;
+  };
+  if (ms > PRACTICE_VOICE_MAX_MS) return failMetered('too_long');
   const metrics = speechMetrics(result.words);
-  if (metrics.words === 0) return fail('no_speech');
-  if (metrics.words < PRACTICE_TEXT_MIN_WORDS) return fail('too_short');
+  if (metrics.words === 0) return failMetered('no_speech');
+  if (metrics.words < PRACTICE_TEXT_MIN_WORDS) return failMetered('too_short');
   const transcript = result.text.trim();
   await deps.data.withUserTx(req.userId, async (tx) => {
     await saveTranscript(tx, req.sessionId, {
