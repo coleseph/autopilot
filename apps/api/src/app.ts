@@ -9,6 +9,7 @@ import { parseQuery } from './plugins/query';
 import { genRequestId } from './plugins/request-id';
 import { registerSecurityHeaders } from './plugins/security';
 import { registerRoutes } from './routes/index';
+import { kvRateLimitStore } from './routing/rate-limit-store';
 
 export interface BuildOptions {
   /** Extra route modules (tests add fixtures here). */
@@ -92,7 +93,17 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
     }
     done(null, payload);
   });
-  await app.register(rateLimit, { global: false, hook: 'onRequest' });
+  // Windows live in the shared store, so a limit holds across every API task (T-709).
+  await app.register(rateLimit, {
+    global: false,
+    hook: 'onRequest',
+    store: kvRateLimitStore(deps.auth.kv, {
+      now: deps.auth.now,
+      onStoreError: (failClosed) => {
+        deps.logger.warn({ event: 'kv.unavailable', failClosed }, 'rate limit store unavailable');
+      },
+    }),
+  });
 
   registerRoutes(app);
   opts.extraRoutes?.(app);
