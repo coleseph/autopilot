@@ -11,6 +11,7 @@ export {
 export { DraftSpec, draftTarget } from './drafts.js';
 export {
   createDbKillSwitch,
+  createTxKillSwitch,
   createFlagKillSwitch,
   KILL_ALL_AGENTS,
   killFlagKey,
