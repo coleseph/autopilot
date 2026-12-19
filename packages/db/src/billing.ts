@@ -348,3 +348,120 @@ export async function listBillingReconcileUsers(
       ${since.toISOString()}::timestamptz, ${staleBefore.toISOString()}::timestamptz)`);
   return res.rows.map((r) => ({ userId: r.user_id, stale: r.stale }));
 }
+
+/** Metered units (T-508 section 8). Only applications are reported to Stripe today. */
+export const USAGE_METERS = ['applications_submitted', 'voice_seconds', 'agent_drafts'] as const;
+export type UsageMeter = (typeof USAGE_METERS)[number];
+export const STRIPE_REPORTED_METER: UsageMeter = 'applications_submitted';
+
+export interface UsageRecord {
+  readonly userId: string;
+  readonly meter: UsageMeter;
+  readonly quantity: number;
+  /** The act counted (an application id): a second record for the same act is a no-op. */
+  readonly sourceId: string;
+  readonly at: Date;
+}
+
+/**
+ * Append one usage row in the caller's transaction (the same one as the act). Meters Stripe does
+ * not bill stay `local`. A row voided by an undo comes back to `pending` when the act happens
+ * again (a re-submit). Returns false when this act is already counted.
+ */
+export async function recordUsage(tx: Tx, r: UsageRecord): Promise<boolean> {
+  if (!Number.isSafeInteger(r.quantity) || r.quantity <= 0) throw new Error('usage quantity');
+  const state = r.meter === STRIPE_REPORTED_METER ? 'pending' : 'local';
+  const period = r.at.toISOString().slice(0, 7);
+  const at = r.at.toISOString();
+  const res = await tx.execute(sql`
+    INSERT INTO usage_ledger (user_id, meter, quantity, period, source_id, meter_state, created_at)
+    VALUES (${r.userId}, ${r.meter}, ${r.quantity}, ${period}, ${r.sourceId}, ${state},
+            ${at}::timestamptz)
+    ON CONFLICT (meter, source_id) DO UPDATE
+       SET meter_state = excluded.meter_state, quantity = excluded.quantity,
+           period = excluded.period, created_at = excluded.created_at
+     WHERE usage_ledger.meter_state = 'voided' AND usage_ledger.user_id = excluded.user_id`);
+  return (res.rowCount ?? 0) > 0;
+}
+
+export type VoidOutcome = 'voided' | 'already_sent' | 'none';
+
+/**
+ * The act was undone: a still-pending row is voided and never sent. A row Stripe already has
+ * returns `already_sent`, which the caller audits for a manual credit (runbook).
+ */
+export async function voidUsage(
+  tx: Tx,
+  userId: string,
+  meter: UsageMeter,
+  sourceId: string,
+): Promise<VoidOutcome> {
+  const res = await tx.execute<{ before: string }>(sql`
+    WITH target AS (
+      SELECT id, meter_state FROM usage_ledger
+       WHERE user_id = ${userId} AND meter = ${meter} AND source_id = ${sourceId}
+       FOR UPDATE
+    ), voided AS (
+      UPDATE usage_ledger u SET meter_state = 'voided'
+        FROM target t WHERE u.id = t.id AND t.meter_state = 'pending'
+    )
+    SELECT meter_state AS before FROM target`);
+  const before = res.rows[0]?.before;
+  if (before === 'pending') return 'voided';
+  if (before === 'sent') return 'already_sent';
+  return 'none';
+}
+
+/** User ids with usage still to report. Caller holds `billing_meter`. */
+export async function listMeterUsers(tx: Tx, limit: number): Promise<string[]> {
+  const res = await tx.execute<{ user_id: string }>(
+    sql`SELECT user_id FROM app_billing_meter_users(${limit}::int)`,
+  );
+  return res.rows.map((r) => r.user_id);
+}
+
+export interface PendingUsage {
+  readonly id: string;
+  readonly meter: string;
+  readonly quantity: number;
+  readonly createdAt: Date;
+}
+
+/** The user's pending rows, oldest first. Caller holds `billing_sync` for the user. */
+export async function loadPendingUsage(
+  tx: Tx,
+  userId: string,
+  limit: number,
+): Promise<PendingUsage[]> {
+  const res = await tx.execute<{ id: string; meter: string; quantity: string; created_at: string }>(
+    sql`SELECT id, meter, quantity::text, created_at::text FROM usage_ledger
+         WHERE user_id = ${userId} AND meter_state = 'pending'
+         ORDER BY created_at, id LIMIT ${limit}`,
+  );
+  return res.rows.map((r) => ({
+    id: r.id,
+    meter: r.meter,
+    quantity: Number(r.quantity),
+    createdAt: new Date(r.created_at),
+  }));
+}
+
+/** Move pending rows to a final state. Caller holds `billing_sync` for the user. */
+export async function markUsage(
+  tx: Tx,
+  userId: string,
+  ids: readonly string[],
+  state: 'sent' | 'local' | 'expired',
+  at: Date,
+): Promise<void> {
+  if (ids.length === 0) return;
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  await tx.execute(sql`
+    UPDATE usage_ledger
+       SET meter_state = ${state},
+           meter_sent_at = CASE WHEN ${state} = 'sent' THEN ${at.toISOString()}::timestamptz END
+     WHERE user_id = ${userId} AND meter_state = 'pending' AND id IN (${list})`);
+}

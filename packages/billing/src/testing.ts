@@ -5,6 +5,7 @@
  */
 import type {
   CheckoutInput,
+  MeterEventInput,
   RefundOutcome,
   StripePort,
   StripeSubscriptionSnapshot,
@@ -25,6 +26,13 @@ export class FakeStripe implements StripePort {
   readonly customers = new Map<string, { id: string; userId: string }>();
   readonly checkouts: CheckoutInput[] = [];
   readonly portals: { customerId: string; returnUrl: string }[] = [];
+  /** Meter events Stripe accepted (deduped by identifier, as Stripe does). */
+  readonly meterEvents: MeterEventInput[] = [];
+  /** Highest number of meter calls in flight for one customer at once. */
+  maxMeterInFlight = 0;
+  private readonly meterInFlight = new Map<string, number>();
+  /** Extra customers that carry a user's metadata (orphans from an expired idempotency key). */
+  readonly extraCustomers: { id: string; userId: string }[] = [];
   /** Lookup keys with an active price. */
   prices = new Set(['autopilot_pro_monthly']);
   /** Number of list calls, so tests can check a sync read Stripe. */
@@ -98,5 +106,25 @@ export class FakeStripe implements StripePort {
     return Promise.resolve(
       `https://billing.stripe.com/p/session/test_${String(this.portals.length)}`,
     );
+  }
+
+  async reportMeterEvent(event: MeterEventInput): Promise<void> {
+    if (this.failWith !== null) throw this.failWith;
+    const n = (this.meterInFlight.get(event.customerId) ?? 0) + 1;
+    this.meterInFlight.set(event.customerId, n);
+    this.maxMeterInFlight = Math.max(this.maxMeterInFlight, n);
+    try {
+      await new Promise((r) => setTimeout(r, 1));
+      if (!this.meterEvents.some((e) => e.identifier === event.identifier))
+        this.meterEvents.push(event);
+    } finally {
+      this.meterInFlight.set(event.customerId, (this.meterInFlight.get(event.customerId) ?? 1) - 1);
+    }
+  }
+
+  customersForUser(userId: string): Promise<readonly string[]> {
+    if (this.failWith !== null) return Promise.reject(this.failWith);
+    const all = [...this.customers.values(), ...this.extraCustomers];
+    return Promise.resolve(all.filter((c) => c.userId === userId).map((c) => c.id));
   }
 }

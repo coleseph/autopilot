@@ -66,7 +66,7 @@ export const BillingRedirect = z.object({
 });
 
 /**
- * Start a subscription with Stripe Checkout. Needs a verified email. 409 `conflict` when the
+ * Start a subscription with Stripe Checkout (sign-in guarantees a verified email). 409 `conflict` when the
  * account already has a paid plan; 503 `unavailable` when Stripe cannot be reached. Calls Stripe,
  * so the handler runs outside any database transaction.
  */

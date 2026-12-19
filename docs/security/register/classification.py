@@ -409,7 +409,8 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
 table("usage_ledger", "Platform", "user", "T-508", "7 years (billing records)", U(
-    ("meter", "S1"), ("quantity", "S1"), ("period", "S1")))
+    ("meter", "S1"), ("quantity", "S1"), ("period", "S1"), ("meter_state", "S1"),
+    ("meter_sent_at", "S1"), ("source_id", "S1")))
 table("subscriptions", "Platform", "user", "T-508", "7 years (billing records)", U(
     ("stripe_customer_id", "S2"), ("stripe_subscription_id", "S2"), ("plan", "S1"), ("status", "S1"),
     ("current_period_end", "S1", "", "superseded by period_end (T-508); dropped in a contract step"),

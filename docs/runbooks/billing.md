@@ -68,3 +68,24 @@ or the job is not running.
 ## Account deletion
 
 The `stripe.cancel` deletion hook (`stripeDeletionHook` in apps/workers/src/billing) runs before the database delete. It cancels every subscription that has not ended, keyed `autopilot:delete:cancel:<sub>`, so a retry repeats nothing. It keeps the Stripe customer, because invoices are financial records. If Stripe is down the hook throws and the deletion retries later with the account still intact.
+
+## Usage metering
+
+- Every submitted application writes one `usage_ledger` row (`applications_submitted`, `source_id` = the application) in the same transaction as the transition, so an application is never counted twice.
+- `reportMeterUsage` (apps/workers/src/billing/meter.ts) runs every 10 minutes. It sends pending rows to the Stripe Meter `autopilot_applications`, using `identifier` = the row id, so Stripe drops any resend. Each customer's calls run one at a time.
+- Rows of a user with no Stripe customer (the free plan) and rows of other meters become `local` and are never sent.
+- A row still unsent after 30 days becomes `expired` and calls `onExpired`, because Stripe refuses events older than 35 days. On that alert, find out why the reporter stopped (Stripe errors in `failedUsers`, or the job not running). Expired rows are not re-sent automatically. If the usage must be billed, add it by hand as an invoice item in the Stripe dashboard.
+- An undone submit (`undo_observed_submit`) moves its still-pending row to `voided`, which is never sent. A re-submit of the same application brings the row back to `pending`. If Stripe already had the row, the undo writes the audit event `billing.usage_credit_needed` with the application as target. Credit one application to that customer by hand, as a negative invoice item or a credit note.
+- **First run.** Rows recorded before the reporter first runs are all `pending`. The first run marks anything older than 30 days `expired`, so the alarm fires once. That is expected.
+- **Scopes.** `billing_meter` only lists user ids, through `app_billing_meter_users`. Each user's rows and Stripe customer are then read and marked under `billing_sync` for that user, because `billing_customers` is visible only there.
+- **Stripe setup.** Create a Meter with event name `autopilot_applications`, sum aggregation, and customer mapping `stripe_customer_id`. The restricted key needs write access to Billing Meter Events.
+
+## Duplicate Stripe customers
+
+The nightly reconcile, when given the Stripe port, searches customers by `metadata.user_id` and calls `onDuplicateCustomers` when an account owns more than one. This happens only when a checkout's link to `billing_customers` failed and was retried more than 24 hours later (after Stripe's idempotency window).
+
+The database still links exactly one customer. To clean up:
+
+1. In Stripe, open the customer that is not in `billing_customers` for that user.
+2. Check that it has no subscription or payment.
+3. Delete it. If it has a subscription, handle it as a support case instead.

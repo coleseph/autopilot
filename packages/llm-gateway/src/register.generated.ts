@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b1a1926282f822e7ba1121f517dd51fbc4ba548bc41429aaa63f597f1de811d7';
+export const REGISTER_HASH = '65bdb03c54b5e8b1f94a2eef552e73da2d893a5c6c2056e42bdae6647c7e399f';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -951,8 +951,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'usage_ledger.created_at': { cls: 'S1', flags: '' },
   'usage_ledger.id': { cls: 'S1', flags: '' },
   'usage_ledger.meter': { cls: 'S1', flags: '' },
+  'usage_ledger.meter_sent_at': { cls: 'S1', flags: '' },
+  'usage_ledger.meter_state': { cls: 'S1', flags: '' },
   'usage_ledger.period': { cls: 'S1', flags: '' },
   'usage_ledger.quantity': { cls: 'S1', flags: '' },
+  'usage_ledger.source_id': { cls: 'S1', flags: '' },
   'usage_ledger.updated_at': { cls: 'S1', flags: '' },
   'usage_ledger.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
