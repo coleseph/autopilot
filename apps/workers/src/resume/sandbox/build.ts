@@ -1,5 +1,5 @@
 /**
- * Bundles the sandbox child into one ESM file (pdf.js, its worker and mammoth included), so the
+ * Bundles the sandbox child into one ESM file (pdf.js and its worker included), so the
  * child can run with read access to a single directory. The Lambda image builds the same bundle.
  */
 import { mkdirSync } from 'node:fs';
@@ -25,7 +25,7 @@ export async function buildSandbox(
     logLevel: 'silent',
     // pdf.js references optional native canvas packages it never needs for text.
     external: ['canvas', '@napi-rs/canvas'],
-    // Lets bundled CommonJS (mammoth) call require for Node builtins.
+    // Lets bundled CommonJS code call require for Node builtins.
     banner: {
       js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
     },

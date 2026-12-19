@@ -5,5 +5,9 @@
 # purpose when the base image ships a security fix (docs/runbooks/infra.md step 5).
 FROM public.ecr.aws/lambda/nodejs:22-arm64@sha256:5fcf63a5195091d4063cc29705432d803e6674484c802407072a4aab2fb8f955
 COPY apps/workers/dist/resume-extract/sandbox.mjs ${LAMBDA_TASK_ROOT}/index.mjs
-# Read-only code, no write access needed: the handler never touches the filesystem.
+# No eval or new Function inside the extractor; set here so the Lambda needs no environment.
+ENV NODE_OPTIONS=--disallow-code-generation-from-strings
+# Read-only code, no write access needed: the handler never touches the filesystem. Lambda runs
+# containers as an unprivileged user anyway; this keeps a local `docker run` off root too.
+USER 65534:65534
 CMD ["index.handler"]

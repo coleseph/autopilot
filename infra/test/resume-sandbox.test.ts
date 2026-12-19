@@ -74,8 +74,8 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))(
     });
 
     it('carries no secrets or credentials in its environment and has hard limits', () => {
-      const env = (props.Environment as { Variables: Record<string, string> }).Variables;
-      expect(Object.keys(env)).toEqual(['NODE_OPTIONS']);
+      // No environment at all: NODE_OPTIONS lives in the image (CKV_AWS_173 has nothing to check).
+      expect(props.Environment).toBeUndefined();
       expect(props.Timeout).toBe(30);
       expect(props.MemorySize).toBe(1024);
       expect(props.ReservedConcurrentExecutions).toBe(10);

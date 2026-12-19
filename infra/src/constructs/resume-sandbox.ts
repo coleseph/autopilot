@@ -24,7 +24,8 @@ export interface ResumeSandboxProps {
  *   APIs, no metadata service);
  * - an execution role that can write its own log group and manage the ENIs Lambda needs to
  *   attach to the VPC, nothing else (no S3, KMS, Secrets Manager or database);
- * - 1024 MB, 30 s, reserved concurrency 10, no environment variables beyond NODE_OPTIONS.
+ * - 1024 MB, 30 s, reserved concurrency 10, no environment variables at all (NODE_OPTIONS is baked into the image, so there is nothing to
+ *   encrypt and nothing a deploy could add by mistake; CKV_AWS_173).
  */
 export class ResumeSandbox extends Construct {
   public readonly fn: lambda.DockerImageFunction;
@@ -91,7 +92,6 @@ export class ResumeSandbox extends Construct {
       securityGroups: [this.securityGroup],
       allowPublicSubnet: false,
       logGroup,
-      environment: { NODE_OPTIONS: '--disallow-code-generation-from-strings' },
       retryAttempts: 0,
     });
   }

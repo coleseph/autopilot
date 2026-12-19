@@ -19,7 +19,6 @@
     "@autopilot/sources": "workspace:*",
     "@dbos-inc/dbos-sdk": "5.9.0",
     "drizzle-orm": "0.45.4",
-    "mammoth": "1.13.1",
     "pdfjs-dist": "6.5.438",
     "zod": "^4.6.7"
   },

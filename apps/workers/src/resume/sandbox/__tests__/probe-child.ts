@@ -40,6 +40,9 @@ async function main(): Promise<void> {
   const dgram = await import('node:dgram');
   const fs = await import('node:fs');
   const cp = await import('node:child_process');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { randomUUID } = await import('node:crypto');
   const report = {
     fetch: await attempt(() => fetch(`http://127.0.0.1:${String(port)}/`)),
     netConnect: await attempt(
@@ -82,10 +85,14 @@ async function main(): Promise<void> {
       fs.writeFileSync('probe.txt', 'x');
     }),
     writeTmp: await attempt(() => {
-      fs.writeFileSync('/tmp/resume-sandbox-probe.txt', 'x');
+      // A fresh unpredictable name with exclusive create: the write itself must be refused.
+      fs.writeFileSync(path.join(os.tmpdir(), `resume-sandbox-probe-${randomUUID()}`), 'x', {
+        flag: 'wx',
+        mode: 0o600,
+      });
     }),
     readEtc: await attempt(() => fs.readFileSync('/etc/hostname')),
-    spawn: await attempt(() => cp.execSync('true')),
+    spawn: await attempt(() => cp.spawnSync('true')),
     env: Object.keys(process.env),
   };
   process.stdout.write(JSON.stringify(report));

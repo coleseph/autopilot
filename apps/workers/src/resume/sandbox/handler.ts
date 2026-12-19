@@ -7,7 +7,7 @@ import { extractDocx } from './docx.js';
 import { extractPdf } from './pdf.js';
 import { EXTRACT_LIMITS, ExtractError, type ExtractResult, type FileKind } from './result.js';
 
-export const EXTRACTOR_VERSION = 'pdfjs-6.5.438/mammoth-1.13.1/sandbox-1';
+export const EXTRACTOR_VERSION = 'pdfjs-6.5.438/docx-xml-1/sandbox-2';
 
 export async function extract(bytes: Buffer, kind: FileKind): Promise<ExtractResult> {
   try {

@@ -4619,11 +4619,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         },
         "Description": "T-203 sandboxed resume text extraction (no network, no data access)",
-        "Environment": {
-          "Variables": {
-            "NODE_OPTIONS": "--disallow-code-generation-from-strings",
-          },
-        },
         "LoggingConfig": {
           "LogGroup": {
             "Ref": "ResumeSandboxLogs262FB5D0",
@@ -11141,11 +11136,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         },
         "Description": "T-203 sandboxed resume text extraction (no network, no data access)",
-        "Environment": {
-          "Variables": {
-            "NODE_OPTIONS": "--disallow-code-generation-from-strings",
-          },
-        },
         "LoggingConfig": {
           "LogGroup": {
             "Ref": "ResumeSandboxLogs262FB5D0",
