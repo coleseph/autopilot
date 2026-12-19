@@ -5,7 +5,8 @@ import { buildApp } from '../src/app.js';
 import { newApp } from '../src/flags.js';
 import { TEST_CONTEXT } from './helpers.js';
 
-describe('cdk-nag (AwsSolutions) gate', () => {
+// Synth with cdk-nag takes several seconds on CI runners.
+describe('cdk-nag (AwsSolutions) gate', { timeout: 60_000 }, () => {
   it('synthesizes every stack with no unacknowledged findings', () => {
     const built = buildApp(newApp(), (key) => TEST_CONTEXT[key]);
     expect(() => built.app.synth()).not.toThrow();
