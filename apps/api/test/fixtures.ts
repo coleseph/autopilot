@@ -19,6 +19,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'selfId.status': {},
   'selfId.get': { params: { intentKey: 'eeo_gender' } },
   'selfId.put': { params: { intentKey: 'eeo_gender' }, body: { choices: ['decline'] } },
+  'onboarding.get': {},
+  'onboarding.recordStep': { params: { step: 'titles' }, body: { outcome: 'done' } },
   'voice.get': {},
   'voice.putBannedPhrases': { body: { phrases: ['synergy'] } },
   'voice.putSamples': { body: { samples: ['x'.repeat(60)] } },

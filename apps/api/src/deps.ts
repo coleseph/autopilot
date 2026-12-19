@@ -4,6 +4,7 @@ import type { SetCookie } from './auth/cookies';
 import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
+import type { OnboardingService } from './onboarding/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
@@ -69,6 +70,7 @@ export interface AppDeps {
   logger: Logger;
   profiles: ProfilesService;
   privacy: PrivacyService;
+  onboarding: OnboardingService;
   support: SupportService;
   voice: VoiceService;
   preferences: PreferencesService;

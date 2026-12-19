@@ -1138,6 +1138,208 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/onboarding": {
+      "get": {
+        "operationId": "onboarding.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "profile",
+                              "resume",
+                              "fact_review",
+                              "standard_questions",
+                              "title_pack",
+                              "targets",
+                              "autonomy",
+                              "inbox",
+                              "extension",
+                              "first_results"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "skippable": { "type": "boolean" },
+                          "status": {
+                            "type": "string",
+                            "enum": ["done", "skipped", "current", "upcoming"]
+                          }
+                        },
+                        "required": ["id", "label", "skippable", "status"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "currentStep": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "titles",
+                            "profile",
+                            "resume",
+                            "fact_review",
+                            "standard_questions",
+                            "title_pack",
+                            "targets",
+                            "autonomy",
+                            "inbox",
+                            "extension",
+                            "first_results"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "complete": { "type": "boolean" }
+                  },
+                  "required": ["steps", "currentStep", "complete"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/onboarding/steps/{step}": {
+      "post": {
+        "operationId": "onboarding.recordStep",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "titles",
+                "profile",
+                "resume",
+                "fact_review",
+                "standard_questions",
+                "title_pack",
+                "targets",
+                "autonomy",
+                "inbox",
+                "extension",
+                "first_results"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "outcome": { "type": "string", "enum": ["done", "skipped"] } },
+                "required": ["outcome"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "profile",
+                              "resume",
+                              "fact_review",
+                              "standard_questions",
+                              "title_pack",
+                              "targets",
+                              "autonomy",
+                              "inbox",
+                              "extension",
+                              "first_results"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "skippable": { "type": "boolean" },
+                          "status": {
+                            "type": "string",
+                            "enum": ["done", "skipped", "current", "upcoming"]
+                          }
+                        },
+                        "required": ["id", "label", "skippable", "status"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "currentStep": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "titles",
+                            "profile",
+                            "resume",
+                            "fact_review",
+                            "standard_questions",
+                            "title_pack",
+                            "targets",
+                            "autonomy",
+                            "inbox",
+                            "extension",
+                            "first_results"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "complete": { "type": "boolean" }
+                  },
+                  "required": ["steps", "currentStep", "complete"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/voice": {
       "get": {
         "operationId": "voice.get",

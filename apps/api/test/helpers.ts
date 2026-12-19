@@ -9,6 +9,7 @@ import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { OnboardingService } from '../src/onboarding/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -147,6 +148,13 @@ export const fakeAnswers: AnswersService = {
   selfIdComplete: () => Promise.resolve(false),
 };
 
+const EMPTY_ONBOARDING = { steps: [], currentStep: null, complete: false };
+/** Static onboarding service for route-level tests; the real one is exercised in onboarding.int.test.ts. */
+export const fakeOnboarding: OnboardingService = {
+  get: () => Promise.resolve(EMPTY_ONBOARDING),
+  record: () => Promise.resolve(EMPTY_ONBOARDING),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -174,6 +182,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     db: okDb,
     profiles: fakeProfiles,
     privacy: fakePrivacy,
+    onboarding: fakeOnboarding,
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
