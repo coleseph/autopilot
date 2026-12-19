@@ -35,7 +35,7 @@ const CODES: Record<string, Code> = {
 };
 
 /** The denial reason travels in `details[0].code` so the web app can explain it. */
-function denied(reason: string): AppError {
+export function denied(reason: string): AppError {
   return new AppError(CODES[reason] ?? 'conflict', 'The action cannot be taken.', [
     { path: '', code: reason },
   ]);
@@ -45,9 +45,9 @@ const AGENT_TYPES = new Set(['follow_up', 'outreach', 'content', 'portfolio']);
 
 export function createAgentsApiService(deps: AgentServiceDeps): AgentsApiService {
   return {
-    owns: (tx, _userId, actionId) => agentActionOwned(db(tx), actionId),
-    async list(tx) {
-      const rows = await listAgentActions(db(tx));
+    owns: (tx, userId, actionId) => agentActionOwned(db(tx), userId, actionId),
+    async list(tx, userId) {
+      const rows = await listAgentActions(db(tx), userId);
       return rows.flatMap((r): AgentActionView[] =>
         AGENT_TYPES.has(r.agentType)
           ? [

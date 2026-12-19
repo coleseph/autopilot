@@ -7,6 +7,7 @@ import {
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
+import { denied } from './service';
 import { defineRoute } from '../routing/defineRoute';
 
 function need<T>(v: T | null, what: string): T {
@@ -28,9 +29,11 @@ export function registerAgentRoutes(app: FastifyInstance): void {
     ownership,
     handler: async (c) => {
       const p = need(c.principal, 'principal');
+      // The step-up is per session: with no session id there is nothing to bind it to, so fail closed.
+      if (!p.sid) throw denied('step_up_required');
       // Without a known last sign-in the session counts as stale, so the first approval needs step-up.
       const authTime = new Date((p.authTime ?? 0) * 1000);
-      await svc().approve(p.userId, { id: p.sid ?? p.userId, authTime }, c.params.actionId);
+      await svc().approve(p.userId, { id: p.sid, authTime }, c.params.actionId);
       return { id: c.params.actionId, status: 'approved' as const };
     },
   });

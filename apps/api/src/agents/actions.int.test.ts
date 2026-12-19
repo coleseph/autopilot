@@ -92,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 agent actions API (real Postg
                     userId: h['x-test-user'],
                     audience: 'web' as const,
                     csrfToken: 'csrf-1',
-                    sid: 'sess-web-1',
+                    ...(h['x-no-sid'] ? {} : { sid: 'sess-web-1' }),
                     authTime: Math.floor(Date.now() / 1000) - Number(h['x-auth-age'] ?? 30),
                   }
                 : null,
@@ -146,6 +146,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 agent actions API (real Postg
     );
     const pending = (await call(B, 'GET', '/v1/agents/actions')).json<{ items: View[] }>().items;
     expect(pending.find((x) => x.id === id)?.status).toBe('pending_approval');
+  });
+
+  it('an approve without a session id fails closed with step_up_required', async () => {
+    const id = await seed(A, 'ana@eps.test');
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/agents/actions/${id}/approve`,
+      headers: { 'x-test-user': A, 'x-csrf-token': 'csrf-1', 'x-no-sid': '1' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ error: { details?: { code: string }[] } }>().error.details?.[0]?.code).toBe(
+      'step_up_required',
+    );
   });
 
   it('reject works once, and another user gets 404 on every id route', async () => {
