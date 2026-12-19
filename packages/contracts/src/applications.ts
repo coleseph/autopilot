@@ -197,6 +197,13 @@ export const OUTBOX_PAYLOADS = {
   'notify.export_ready': z
     .object({ exportId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-508: a subscription was cancelled and refunded because its card already pays for another
+   * account (S1, AB-06). Ids only; the email names no card and no other account.
+   */
+  'notify.billing_blocked': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'notify.status_change': z
     .object({
       applicationId: UUID,
