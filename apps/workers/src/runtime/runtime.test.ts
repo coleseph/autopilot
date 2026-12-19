@@ -55,12 +55,18 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
+  breakglassReview: {
+    broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
+    source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
+    page: () => undefined,
+  },
   notify: {} as NotifyDeps,
   gmail: {} as GmailWorker,
 };
 const WIRED_JOBS = [
   'privacy.ai_optout_check',
   'privacy.audio_sweep',
+  'privacy.breakglass_review',
   'privacy.deletion_scheduler',
   'privacy.retention_purge',
 ];

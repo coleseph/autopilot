@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   APPROVAL_WINDOW_MS,
   MAX_SESSION_MINUTES,
+  RETENTION_SECONDS,
   REVIEW_DEADLINE_MS,
   REVIEW_OPS,
   createBroker,
@@ -54,13 +55,19 @@ function setup(ops?: readonly string[]) {
         (i.approvedAt ?? 0) < notBefore
       )
         return Promise.resolve(false);
-      items.set(id, { ...i, status: 'issued', issuedAt: now });
+      const issued: BrokerItem = { ...i, status: 'issued', issuedAt: now };
+      delete issued.expiresAt;
+      items.set(id, issued);
       return Promise.resolve(true);
     },
-    markReviewed: (id, now) => {
+    listUnreviewed: () =>
+      Promise.resolve(
+        [...items.values()].filter((i) => i.status === 'issued' && i.reviewedAt === undefined),
+      ),
+    markReviewed: (id, now, expiresAt) => {
       const i = items.get(id);
       if (!i || i.status !== 'issued' || i.reviewedAt !== undefined) return Promise.resolve(false);
-      items.set(id, { ...i, reviewedAt: now });
+      items.set(id, { ...i, reviewedAt: now, expiresAt });
       return Promise.resolve(true);
     },
   };
@@ -249,6 +256,21 @@ describe('break-glass review operations', () => {
     expect(job.reason(await job.run({ op: 'create', record: job.record() }))).toBe('invalid');
     expect(job.reason(await job.run({ op: 'issue', id: REQ, requesterId: ALICE }))).toBe('invalid');
     expect(job.reason(await job.run({ op: 'approve', id: REQ, approverId: BOB }))).toBe('invalid');
+  });
+
+  it('never lets an unreviewed session expire: no expiry once issued, a week after the review', async () => {
+    const c = setup();
+    await c.run({ op: 'create', record: c.record({ durationMinutes: 15 }) });
+    expect(c.items.get(REQ)?.expiresAt).toBeGreaterThan(0); // a request nobody issues is cleaned up
+    await c.run({ op: 'approve', id: REQ, approverId: BOB });
+    await c.run({ op: 'issue', id: REQ, requesterId: ALICE });
+    expect(c.items.get(REQ)).not.toHaveProperty('expiresAt');
+    const job = setup(REVIEW_OPS);
+    job.items.set(REQ, c.items.get(REQ) as BrokerItem);
+    job.advance(16 * 60_000);
+    await job.run({ op: 'mark_reviewed', id: REQ });
+    const stored = job.items.get(REQ);
+    expect(stored?.expiresAt).toBe(Math.floor((T0 + 16 * 60_000) / 1000) + RETENTION_SECONDS);
   });
 
   it('lists a session only after it ended, with its window, and flags one past the deadline', async () => {
