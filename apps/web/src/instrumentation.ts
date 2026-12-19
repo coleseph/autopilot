@@ -1,0 +1,11 @@
+import { e2eSessionAllowed, registerSessionSource } from './lib/session.js';
+
+export function register(): void {
+  if (process.env.AUTOPILOT_E2E_SESSION === '1' && !e2eSessionAllowed(process.env)) {
+    // Fail loudly rather than silently ignoring the flag in a real environment.
+    throw new Error('AUTOPILOT_E2E_SESSION is only allowed with AUTOPILOT_ENV=test or local');
+  }
+  if (e2eSessionAllowed(process.env)) {
+    registerSessionSource(() => Promise.resolve({ userId: 'e2e-user', displayName: 'Test User' }));
+  }
+}

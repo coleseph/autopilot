@@ -9,3 +9,5 @@ cdk.out
 infra/cdk.context.json
 .local
 __pycache__/
+next-env.d.ts
+.next
