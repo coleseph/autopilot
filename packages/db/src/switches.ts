@@ -69,3 +69,51 @@ export async function setGlobalSwitch(tx: Tx, change: SwitchChange): Promise<voi
     traceId: change.traceId,
   });
 }
+
+/**
+ * The lowest browser-extension version the API accepts (T-510 CO-8). Kept in the `feature_flags`
+ * row of this key as a JSON string; no row, or JSON null, means no minimum.
+ */
+export const EXTENSION_MIN_VERSION_KEY = 'extension.min_version';
+const VERSION_RE = /^\d{1,5}(?:\.\d{1,5}){0,3}$/;
+
+/** The current minimum, or null. A malformed stored value throws (callers fail closed). */
+export async function getExtensionMinVersion(tx: Tx): Promise<string | null> {
+  const res = await tx.execute<{ v: unknown }>(sql`
+    SELECT default_value AS v FROM feature_flags WHERE key = ${EXTENSION_MIN_VERSION_KEY}`);
+  const v = res.rows[0]?.v ?? null;
+  if (v === null) return null;
+  if (typeof v !== 'string' || !VERSION_RE.test(v)) throw new Error('bad extension.min_version');
+  return v;
+}
+
+export interface MinVersionChange {
+  /** Dotted integers, or null to remove the minimum. */
+  readonly version: string | null;
+  /** `support:<staff uuid>`: the operator who set it. */
+  readonly actor: string;
+  readonly traceId: string;
+}
+
+/** Sets or clears the minimum and audits it. Run inside `withSystemTx({ scope: 'ops_switch' })`. */
+export async function setExtensionMinVersion(tx: Tx, change: MinVersionChange): Promise<void> {
+  if (change.version !== null && !VERSION_RE.test(change.version))
+    throw new Error('version must be dotted integers');
+  if (!/^support:[0-9a-f-]{36}$/.test(change.actor))
+    throw new Error('actor must be support:<uuid>');
+  const value = JSON.stringify(change.version);
+  await tx.execute(sql`
+    INSERT INTO feature_flags (key, description, default_value)
+    VALUES (${EXTENSION_MIN_VERSION_KEY}, 'Lowest extension version the API accepts (T-510 CO-8)',
+            ${value}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`);
+  await tx.insert(auditEvents).values({
+    userId: null,
+    actor: change.actor,
+    action: 'ops.switch',
+    targetType: 'system_scope',
+    targetId: `${EXTENSION_MIN_VERSION_KEY}=${change.version ?? 'none'}`,
+    reason: 'incident',
+    traceId: change.traceId,
+  });
+}

@@ -5,7 +5,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
-import { anySwitchOn, setGlobalSwitch } from './switches.js';
+import {
+  anySwitchOn,
+  getExtensionMinVersion,
+  setExtensionMinVersion,
+  setGlobalSwitch,
+} from './switches.js';
 import { withSystemTx, withUserTx } from './tx.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
@@ -93,5 +98,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       ),
     ).rejects.toThrow('actor');
     expect(await read(['auto.kill'])).toBe(true);
+  });
+
+  it('stores the minimum extension version, readable by the app, audited, and clearable (CO-8 part 2)', async () => {
+    const setMin = (version: string | null) =>
+      withSystemTx(db, ops, (tx) =>
+        setExtensionMinVersion(tx, { version, actor: staff, traceId: 't2' }),
+      );
+    const readMin = () => withUserTx(db, user, (tx) => getExtensionMinVersion(tx));
+    expect(await readMin()).toBeNull();
+    await setMin('1.4.0');
+    expect(await readMin()).toBe('1.4.0');
+    await setMin(null);
+    expect(await readMin()).toBeNull();
+    await expect(setMin('1.4.0; drop')).rejects.toThrow('dotted integers');
+    await expect(
+      withSystemTx(db, ops, (tx) =>
+        setExtensionMinVersion(tx, { version: '2.0.0', actor: 'bob', traceId: 't3' }),
+      ),
+    ).rejects.toThrow('actor');
+    const rows = await tdb.pool.query(
+      "SELECT actor, target_id FROM audit_events WHERE target_id LIKE 'extension.min_version=%' ORDER BY created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { actor: staff, target_id: 'extension.min_version=1.4.0' },
+      { actor: staff, target_id: 'extension.min_version=none' },
+    ]);
+    // A stored value that is not a version reads as an error, so the API fails closed.
+    await tdb.pool.query(
+      "UPDATE feature_flags SET default_value = '\"latest\"'::jsonb WHERE key = 'extension.min_version'",
+    );
+    await expect(readMin()).rejects.toThrow('bad extension.min_version');
   });
 });

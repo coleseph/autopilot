@@ -25,6 +25,8 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         throw new AppError('unauthenticated', 'Authentication required');
       }
       if (bearer !== undefined) {
+        // Checked before the token: an outdated build is told to update, not to re-pair.
+        await s.extensionVersion?.check(headers);
         const claims = bearer ? await verifyAccessToken(s, bearer) : null;
         if (!claims) throw new AppError('unauthenticated', 'Authentication required');
         return {
