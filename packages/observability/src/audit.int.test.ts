@@ -29,6 +29,7 @@ describe.skipIf(URL_ === undefined)('audit writer', () => {
     await admin.query(`CREATE DATABASE ${name}`);
     await migrateDatabase(dbUrl(name));
     reader = new pg.Pool({ connectionString: dbUrl(name), max: 2 });
+    reader.on('error', () => undefined);
     await reader.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       'w_audit',
@@ -39,6 +40,7 @@ describe.skipIf(URL_ === undefined)('audit writer', () => {
   afterAll(async () => {
     await access.close();
     await reader.end();
+    await new Promise((r) => setTimeout(r, 200));
     await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await admin.end();
   });
