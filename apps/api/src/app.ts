@@ -1,0 +1,81 @@
+import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { AppDeps } from './deps';
+import { registerErrorHandling } from './plugins/error-handler';
+import { parseQuery } from './plugins/query';
+import { genRequestId } from './plugins/request-id';
+import { registerSecurityHeaders } from './plugins/security';
+import { registerRoutes } from './routes/index';
+
+export interface BuildOptions {
+  /** Extra route modules (tests add fixtures here). */
+  extraRoutes?: (app: FastifyInstance) => void;
+}
+
+/** Builds the API without listening, so tests and the server share one path (doc 06 section 1). */
+export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<FastifyInstance> {
+  const { config } = deps;
+  const app: FastifyInstance = Fastify({
+    logger: false,
+    // Trust exactly N hops (the ALB), never `true` (T-108 S4). A function: Fastify's numeric form does not honour hop counts.
+    trustProxy: (_addr: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
+    bodyLimit: 64 * 1024,
+    onProtoPoisoning: 'error',
+    onConstructorPoisoning: 'error',
+    connectionTimeout: 10_000,
+    requestTimeout: 30_000,
+    keepAliveTimeout: 72_000,
+    requestIdHeader: false,
+    genReqId: (req) => genRequestId(req.headers),
+    routerOptions: {
+      querystringParser: parseQuery,
+      ignoreTrailingSlash: false,
+      caseSensitive: true,
+    },
+  });
+  app.decorate('autopilot', { ...deps, draining: false });
+  app.decorateRequest('principal', null);
+  app.removeContentTypeParser('text/plain'); // JSON bodies only: anything else is 415
+
+  // Every route must come from defineRoute (carries the contract); OPTIONS is CORS-only.
+  app.addHook('onRoute', (route) => {
+    const contract = route.config?.autopilotContract;
+    if (!contract && route.method !== 'OPTIONS') {
+      throw new Error(
+        `Route ${String(route.method)} ${route.url} was not registered through defineRoute`,
+      );
+    }
+  });
+
+  registerSecurityHeaders(app, config);
+  registerErrorHandling(app);
+
+  const webOrigin = new URL(config.WEB_ORIGIN).origin;
+  const allowed = new Set([
+    webOrigin,
+    ...(config.EXTENSION_ORIGIN ? [config.EXTENSION_ORIGIN] : []),
+  ]);
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      cb(null, origin === undefined || allowed.has(origin));
+    },
+    credentials: false, // set per request below for the web origin only
+    hook: 'onRequest',
+  });
+  app.addHook('onSend', (req, reply, payload, done) => {
+    if (req.headers.origin === webOrigin)
+      void reply.header('access-control-allow-credentials', 'true');
+    done(null, payload);
+  });
+
+  // Principal first so the rate limiter can key by user (T-103 supplies the real resolver).
+  app.addHook('onRequest', async (req) => {
+    req.principal = await app.autopilot.principals.resolve(req.headers);
+  });
+  await app.register(rateLimit, { global: false, hook: 'onRequest' });
+
+  registerRoutes(app);
+  opts.extraRoutes?.(app);
+  return app;
+}

@@ -1,0 +1,41 @@
+import type { z } from 'zod';
+
+export type Audience = 'web' | 'extension';
+export type ResourceKind = string;
+export type RateClass = 'default' | 'auth' | 'upload' | 'llm' | 'none';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** Every route declares one; there is no default (T-108 section 2). */
+export type AuthPolicy =
+  | { kind: 'public' }
+  | { kind: 'authenticated'; audiences: Audience[] }
+  | { kind: 'owner'; audiences: Audience[]; resource: ResourceKind; idParam: string }
+  | { kind: 'system'; reason: string };
+
+export interface RouteContract {
+  id: string;
+  method: HttpMethod;
+  path: string;
+  params?: z.ZodObject;
+  query?: z.ZodObject;
+  body?: z.ZodObject;
+  response: z.ZodType;
+  auth: AuthPolicy;
+  stepUp?: boolean;
+  rateLimit?: RateClass;
+  bodyLimitBytes?: number;
+}
+
+/** Identity helper that keeps the literal types of a contract. */
+export function defineContract<const C extends RouteContract>(contract: C): C {
+  return contract;
+}
+
+export const DEFAULT_BODY_LIMIT_BYTES = 64 * 1024;
+export const MAX_BODY_LIMIT_BYTES = 1024 * 1024;
+export const PUBLIC_PATH_ALLOWLIST = [
+  '/healthz',
+  '/readyz',
+  '/openapi.json',
+  '/v1/auth/*',
+] as const;

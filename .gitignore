@@ -8,3 +8,4 @@ coverage
 cdk.out
 infra/cdk.context.json
 .local
+__pycache__

@@ -91,6 +91,21 @@ export default defineConfig(
     rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS] }] },
   },
   {
+    // T-108: routes are registered only through defineRoute (default-deny authz declaration).
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/routing/defineRoute.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.name='app'][callee.property.name=/^(get|post|put|patch|delete|head|options|all|route)$/]",
+          message: 'Register routes with defineRoute (apps/api/src/routing/defineRoute.ts).',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },

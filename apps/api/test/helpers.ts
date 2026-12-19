@@ -1,0 +1,114 @@
+import { defineContract, strict, Id, type RouteContract } from '@autopilot/contracts';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { buildApp, type BuildOptions } from '../src/app';
+import { ConfigSchema, type Config } from '../src/config';
+import type { AppDeps, Database, Principal } from '../src/deps';
+import { defineRoute } from '../src/routing/defineRoute';
+
+export const USER_A = '018f0000-0000-7000-8000-00000000000a';
+export const USER_B = '018f0000-0000-7000-8000-00000000000b';
+export const R1 = '018f0000-0000-7000-8000-000000000001'; // owned by A
+export const R2 = '018f0000-0000-7000-8000-000000000002'; // owned by B
+const OWNERS: Record<string, string> = { [R1]: USER_A, [R2]: USER_B };
+
+export function testConfig(over: Record<string, string> = {}): Config {
+  return ConfigSchema.parse({ ENV: 'test', ...over });
+}
+
+export const okDb: Database = {
+  withUserTx: async (_u, fn) => fn({}),
+  ping: () => Promise.resolve(),
+};
+
+export const errors: unknown[] = [];
+
+export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
+  return {
+    config: testConfig(),
+    db: okDb,
+    logger: { error: (o) => void errors.push(o), info: () => undefined },
+    principals: {
+      resolve: (h): Promise<Principal | null> => {
+        const user = h['x-test-user'];
+        if (typeof user !== 'string') return Promise.resolve(null);
+        const audience = h['x-test-audience'] === 'extension' ? 'extension' : 'web';
+        return Promise.resolve({
+          userId: user,
+          audience,
+          csrfToken: 'csrf-1',
+          authTime: Math.floor(Date.now() / 1000),
+        });
+      },
+    },
+    ...over,
+  };
+}
+
+export const Widget = z.object({ id: Id, name: z.string() });
+
+export const widgetsMe = defineContract({
+  id: 'widgets.me',
+  method: 'GET',
+  path: '/v1/widgets',
+  response: z.object({ userId: Id }),
+  auth: { kind: 'authenticated', audiences: ['web'] },
+});
+export const widgetsGet = defineContract({
+  id: 'widgets.get',
+  method: 'GET',
+  path: '/v1/widgets/:widgetId',
+  params: strict({ widgetId: Id }),
+  response: Widget,
+  auth: { kind: 'owner', audiences: ['web', 'extension'], resource: 'widget', idParam: 'widgetId' },
+});
+export const widgetsCreate = defineContract({
+  id: 'widgets.create',
+  method: 'POST',
+  path: '/v1/widgets',
+  body: strict({ name: z.string().max(100) }),
+  response: Widget,
+  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+});
+export const authPing = defineContract({
+  id: 'auth.ping',
+  method: 'GET',
+  path: '/v1/auth/ping',
+  response: z.object({ ip: z.string() }),
+  auth: { kind: 'public' },
+});
+export const demoTable: RouteContract[] = [widgetsMe, widgetsGet, widgetsCreate, authPing];
+
+/** Demo routes used by the authz matrix and several behaviour tests. */
+export function demoRoutes(app: FastifyInstance): void {
+  defineRoute(app, widgetsMe, {
+    handler: (ctx) => Promise.resolve({ userId: ctx.principal?.userId ?? '' }),
+  });
+  defineRoute(app, widgetsGet, {
+    ownership: (_tx, p, id) => Promise.resolve(OWNERS[id] === p.userId),
+    handler: (ctx) =>
+      Promise.resolve({ id: ctx.params.widgetId, name: 'w', secret: 'must-be-stripped' } as {
+        id: string;
+        name: string;
+      }),
+  });
+  defineRoute(app, widgetsCreate, {
+    handler: (ctx) => Promise.resolve({ id: R1, name: ctx.body.name }),
+  });
+  defineRoute(app, authPing, { handler: (ctx) => Promise.resolve({ ip: ctx.ip }) });
+}
+
+export async function testApp(
+  deps: Partial<AppDeps> = {},
+  opts: BuildOptions = { extraRoutes: demoRoutes },
+): Promise<FastifyInstance> {
+  const app = await buildApp(testDeps(deps), opts);
+  await app.ready();
+  return app;
+}
+
+export const as = (user: string, extra: Record<string, string> = {}) => ({
+  'x-test-user': user,
+  'x-csrf-token': 'csrf-1',
+  ...extra,
+});
