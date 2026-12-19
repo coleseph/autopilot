@@ -45,12 +45,14 @@ export const PanelMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('panel.saveJob'), tabId }),
   z.strictObject({ type: z.literal('pair.start') }),
   z.strictObject({ type: z.literal('pair.disconnect') }),
+  z.strictObject({ type: z.literal('panel.setPrefs'), autoFillOnOpen: z.boolean() }),
 ]);
 export type PanelMessage = z.infer<typeof PanelMessage>;
 
 /** Background → content script. The plan holds values; it lives in memory only. */
 export const BackgroundMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill.start') }),
+  z.strictObject({ type: z.literal('page.info') }),
   z.strictObject({ type: z.literal('plan'), applicationId: z.uuid(), plan: FillPlanSchema }),
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessage>;
@@ -63,3 +65,6 @@ export function messageSize(raw: unknown): number {
     return Number.POSITIVE_INFINITY;
   }
 }
+
+/** The content script's answer to `page.info`: page text, so untrusted and capped. */
+export const PageInfoReply = z.strictObject({ title: z.string().max(1000) });

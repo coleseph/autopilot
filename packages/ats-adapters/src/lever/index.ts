@@ -18,8 +18,8 @@ export const leverSpec = {
   isConfirmation: isLeverConfirmation,
 };
 
-export const lever: AtsAdapter = createAdapter(leverSpec);
+export const lever: AtsAdapter = /* @__PURE__ */ createAdapter(leverSpec);
 
-export { detectLever } from './detect.js';
+export { detectLever, LEVER_HOSTS } from './detect.js';
 export { parseLeverForm } from './dom.js';
 export { SYSTEM_FIELDS as LEVER_SYSTEM_FIELDS } from './names.js';

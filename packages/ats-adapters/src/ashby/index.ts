@@ -22,7 +22,7 @@ export const ashbySpec = {
   isConfirmation: isAshbyConfirmation,
 };
 
-export const ashby: AtsAdapter = createAdapter(ashbySpec);
+export const ashby: AtsAdapter = /* @__PURE__ */ createAdapter(ashbySpec);
 
 export { detectAshby, ASHBY_HOSTS } from './detect.js';
 export { parseAshbyForm } from './dom.js';
