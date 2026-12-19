@@ -1,0 +1,49 @@
+export type Bucket = 'quarantine' | 'clean';
+
+export interface FileRow {
+  id: string;
+  userId: string;
+  purpose: string;
+  objectKey: string;
+  originalFilename: string | null;
+  mimeSniffed: string | null;
+  sizeBytes: number | null;
+  sha256: string;
+  scanStatus: 'pending' | 'clean' | 'quarantined';
+  scanEngineVersion: string | null;
+  dekEncrypted: boolean;
+}
+
+/** Every method runs in its own short RLS-scoped transaction (T-102); no I/O happens inside them. */
+export interface FilesRepo {
+  insert(row: FileRow): Promise<void>;
+  get(userId: string, fileId: string): Promise<FileRow | null>;
+  update(
+    userId: string,
+    fileId: string,
+    patch: Partial<Omit<FileRow, 'id' | 'userId'>>,
+  ): Promise<void>;
+  remove(userId: string, fileId: string): Promise<void>;
+}
+
+export interface PresignedPut {
+  url: string;
+  headers: Record<string, string>;
+}
+
+export interface ObjectStore {
+  presignPut(
+    bucket: Bucket,
+    key: string,
+    opts: { contentType: string; sizeBytes: number; ttlSeconds: number },
+  ): Promise<PresignedPut>;
+  /** Download URL on the separate files hostname, forced to `Content-Disposition: attachment`. */
+  presignGet(
+    bucket: Bucket,
+    key: string,
+    opts: { filename: string; ttlSeconds: number },
+  ): Promise<string>;
+  get(bucket: Bucket, key: string): Promise<Uint8Array | null>;
+  put(bucket: Bucket, key: string, bytes: Uint8Array): Promise<void>;
+  delete(bucket: Bucket, key: string): Promise<void>;
+}

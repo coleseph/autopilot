@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { as, errors, R1, testApp, testConfig, USER_A, USER_B, widgetsCreate } from './helpers';
 import { defineRoute } from '../src/routing/defineRoute';
-import { defineContract } from '@autopilot/contracts';
+import { defineContract, Id, strict } from '@autopilot/contracts';
 import { z } from 'zod';
 
 describe('limits (AC 3)', () => {
@@ -318,5 +318,63 @@ describe('CORS', () => {
     const evil = await app.inject({ url: '/healthz', headers: { origin: 'https://evil.example' } });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
     expect(evil.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+});
+
+describe('externalIo routes', () => {
+  it('run the handler after the ownership transaction has closed (no I/O in a DB tx)', async () => {
+    let inTx = false;
+    const seen: boolean[] = [];
+    const db = {
+      withUserTx: async <T>(_u: string, fn: (tx: object) => Promise<T>) => {
+        inTx = true;
+        try {
+          return await fn({});
+        } finally {
+          inTx = false;
+        }
+      },
+      ping: () => Promise.resolve(),
+    };
+    const c = defineContract({
+      id: 'x.io',
+      method: 'GET',
+      path: '/v1/io/:id',
+      params: strict({ id: Id }),
+      response: z.object({}),
+      auth: { kind: 'owner', audiences: ['web'], resource: 'x', idParam: 'id' },
+      externalIo: true,
+    });
+    const app = await testApp(
+      { db },
+      {
+        extraRoutes: (a) => {
+          defineRoute(a, c, {
+            ownership: () => Promise.resolve(true),
+            handler: () => {
+              seen.push(inTx);
+              return Promise.resolve({});
+            },
+          });
+        },
+      },
+    );
+    expect((await app.inject({ url: `/v1/io/${R1}`, headers: as(USER_A) })).statusCode).toBe(200);
+    expect(seen).toEqual([false]);
+    const denied = await testApp(
+      { db },
+      {
+        extraRoutes: (a) => {
+          defineRoute(
+            a,
+            { ...c, id: 'x.io2' },
+            { ownership: () => Promise.resolve(false), handler: () => Promise.resolve({}) },
+          );
+        },
+      },
+    );
+    expect((await denied.inject({ url: `/v1/io/${R1}`, headers: as(USER_A) })).statusCode).toBe(
+      404,
+    );
   });
 });

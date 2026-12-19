@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { Id, strict } from '../common';
+import { defineContract } from '../route';
+
+/** Purposes a client may upload. Server-generated purposes (artifact, trace, export) never take client bytes. */
+export const UploadPurpose = z.enum(['resume', 'writing_sample', 'audio']);
+export type UploadPurpose = z.infer<typeof UploadPurpose>;
+
+export const ScanStatus = z.enum(['pending', 'clean', 'quarantined']);
+
+export const filesCreateUpload = defineContract({
+  id: 'files.createUpload',
+  method: 'POST',
+  path: '/v1/files/uploads',
+  body: strict({
+    purpose: UploadPurpose,
+    filename: z.string().min(1).max(200),
+    contentType: z.string().min(1).max(100),
+    sizeBytes: z.number().int().positive(),
+  }),
+  response: z.object({
+    fileId: Id,
+    uploadUrl: z.url(),
+    /** Headers the client must send with the PUT. */
+    uploadHeaders: z.record(z.string(), z.string()),
+    expiresInSeconds: z.number().int(),
+  }),
+  auth: { kind: 'authenticated', audiences: ['web'] },
+  rateLimit: 'upload',
+});
+
+export const filesComplete = defineContract({
+  id: 'files.complete',
+  method: 'POST',
+  path: '/v1/files/:id/complete',
+  params: strict({ id: Id }),
+  response: z.object({ fileId: Id, status: ScanStatus }),
+  auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+  rateLimit: 'upload',
+  externalIo: true,
+});
+
+export const filesDownload = defineContract({
+  id: 'files.download',
+  method: 'GET',
+  path: '/v1/files/:id/download-url',
+  params: strict({ id: Id }),
+  response: z.object({ url: z.url(), expiresInSeconds: z.number().int() }),
+  auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+  externalIo: true,
+});

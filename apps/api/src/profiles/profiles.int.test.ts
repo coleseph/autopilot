@@ -2,6 +2,10 @@
  * T-202 API integration tests against real Postgres 16 (RLS, constraints, advisory locks).
  * Skipped when DATABASE_URL is unset (see docs/design/T-003.md section 7).
  */
+import { createDrizzleFilesRepo } from '../files/drizzle-repo';
+import { createEicarScanner } from '../files/scanner';
+import { createFilesService } from '../files/service';
+import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
 import { applications, createDataAccess, type DataAccess } from '@autopilot/db';
 import {
@@ -93,6 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       );
       jobIds.push(j.rows[0]?.id ?? '');
     }
+    const filesRepo = createDrizzleFilesRepo(data);
     app = await buildApp(
       {
         config: testConfig(),
@@ -101,6 +106,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
           ping: () => Promise.resolve(),
         },
         profiles: createProfilesService(),
+        filesRepo,
+        files: createFilesService({
+          repo: filesRepo,
+          store: new MemoryObjectStore(),
+          scanner: createEicarScanner(),
+        }),
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {
