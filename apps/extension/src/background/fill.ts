@@ -8,9 +8,13 @@
  * - `chrome.storage.session` holds, per tab, ids and counts only: the application id, the page URL
  *   (an ATS posting URL), the last fill's counts and when the user's own submit was seen (S2).
  * - An outcome is posted only after a trusted submit seen in that tab within 10 minutes.
+ * - A resume is fetched only for a file id the tab's current plan attaches, from a URL on the
+ *   build-time files origin, without cookies or redirects, capped at 10 MiB and checked against the
+ *   size the API reported (§18). The bytes go back to the content script in the reply only.
  */
 import {
   ApiError,
+  applicationsFile,
   applicationsOutcome,
   extensionFillSession,
   jobsSave,
@@ -18,8 +22,8 @@ import {
 } from '@autopilot/contracts';
 import { FillPlanSchema, type FillPlan } from '@autopilot/ats-core';
 import { z } from 'zod';
-import type { ContentMessage, FillSummary } from '../messages.js';
-import { PageInfoReply } from '../messages.js';
+import type { ContentMessage, FileReply, FillSummary } from '../messages.js';
+import { MAX_FILE_BYTES, PageInfoReply } from '../messages.js';
 import type { AuthedApi } from './api.js';
 import type { StorageArea } from './chrome.js';
 import { NotPairedError } from './tokens.js';
@@ -38,6 +42,8 @@ const TabState = z.strictObject({
     })
     .optional(),
   submitObservedAt: z.number().int().optional(),
+  /** File ids the current plan attaches: the only files this tab may ask for. */
+  files: z.array(z.uuid()).max(10).optional(),
 });
 type TabState = z.infer<typeof TabState>;
 
@@ -59,6 +65,19 @@ export interface FillDeps {
   /** chrome.tabs.sendMessage: asks the tab's content script, which answers with untrusted data. */
   readonly sendToTab: (tabId: number, msg: unknown) => Promise<unknown>;
   readonly now: () => number;
+  /** Fetch for presigned resume downloads only. */
+  readonly fetch: typeof fetch;
+  /** Build-time origin of presigned downloads; a URL on any other origin is refused. */
+  readonly filesOrigin: string;
+}
+
+/** base64 of bytes, in chunks so a large file does not overflow the argument list. */
+export function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
 }
 
 const tabKey = (tabId: number) => `tab:${String(tabId)}`;
@@ -121,13 +140,17 @@ export function createFillController(deps: FillDeps) {
     const parsed = FillPlanSchema.safeParse(res.plan);
     if (!parsed.success) return { error: 'failed' };
     const prev = await readTab(tabId);
-    // A new plan for another application starts a fresh tab record.
-    await writeTab(
-      tabId,
+    const files = [
+      ...new Set(parsed.data.ops.flatMap((op) => (op.kind === 'attach' ? [op.file.fileId] : []))),
+    ].filter((id) => z.uuid().safeParse(id).success);
+    // A new plan for another application starts a fresh tab record; either way the files allowed
+    // are exactly the ones this plan attaches.
+    const next: TabState =
       prev.applicationId === res.applicationId
         ? { ...prev, url }
-        : { applicationId: res.applicationId, url },
-    );
+        : { applicationId: res.applicationId, url };
+    delete next.files;
+    await writeTab(tabId, files.length > 0 ? { ...next, files: files.slice(0, 10) } : next);
     return { type: 'plan', applicationId: res.applicationId, plan: parsed.data };
   };
 
@@ -178,6 +201,47 @@ export function createFillController(deps: FillDeps) {
     return { posted: true };
   };
 
+  const file = async (tabId: number, url: string, fileId: string): Promise<FileReply> => {
+    const t = await readTab(tabId);
+    if (t.applicationId === undefined || t.files?.includes(fileId) !== true) {
+      return { error: 'not_allowed' };
+    }
+    if (t.url === undefined || !sameHost(t.url, url)) return { error: 'not_allowed' };
+    let res;
+    try {
+      res = await deps.api.call(applicationsFile, {
+        params: { applicationId: t.applicationId },
+        body: { fileId },
+      });
+    } catch (err) {
+      return { error: errorOf(err).error };
+    }
+    let target: URL;
+    try {
+      target = new URL(res.url);
+    } catch {
+      return { error: 'failed' };
+    }
+    if (target.origin !== deps.filesOrigin || res.size > MAX_FILE_BYTES) return { error: 'failed' };
+    try {
+      const resp = await deps.fetch(target.href, {
+        method: 'GET',
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+      });
+      if (!resp.ok) return { error: 'failed' };
+      const declared = Number(resp.headers.get('content-length') ?? '0');
+      if (declared > MAX_FILE_BYTES) return { error: 'failed' };
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      if (bytes.length > MAX_FILE_BYTES || bytes.length !== res.size) return { error: 'failed' };
+      return { type: 'file', base64: toBase64(bytes) };
+    } catch {
+      return { error: 'failed' };
+    }
+  };
+
   return {
     /** Content-script messages, already accepted by `acceptMessage`. */
     async onContent({ msg, tabId, url }: ContentInput): Promise<unknown> {
@@ -195,6 +259,8 @@ export function createFillController(deps: FillDeps) {
           return submitSeen(tabId);
         case 'outcome.detected':
           return outcome(tabId, url, msg.outcome);
+        case 'file.request':
+          return file(tabId, url, msg.fileId);
       }
     },
 

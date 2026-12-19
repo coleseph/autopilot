@@ -346,6 +346,14 @@ export const fakeExtension: ExtensionService = {
   outcome: () => Promise.resolve({ state: 'submitted', changed: true }),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   undoObservedSubmit: () => Promise.resolve({ state: 'awaiting_review' }),
+  resumeFile: () =>
+    Promise.resolve({
+      url: 'https://files.example.test/resume?sig=x',
+      expiresInSeconds: 300,
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      size: 1024,
+    }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 

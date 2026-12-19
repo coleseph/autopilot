@@ -16,6 +16,8 @@ export interface BackgroundConfig {
   readonly target: BuildTarget;
   readonly apiOrigin: string;
   readonly appOrigin: string;
+  /** Origin of presigned resume downloads (T-408 §18). */
+  readonly filesOrigin: string;
 }
 
 export interface Background {
@@ -46,6 +48,8 @@ export function startBackground(
     local: chrome.storage.local,
     sendToTab: (tabId, msg) => chrome.tabs.sendMessage(tabId, msg),
     now: io.now ?? (() => Date.now()),
+    fetch: io.fetch,
+    filesOrigin: config.filesOrigin,
   });
   const ctx = {
     extensionId: chrome.runtime.id,

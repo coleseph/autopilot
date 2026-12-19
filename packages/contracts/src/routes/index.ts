@@ -1,5 +1,6 @@
 import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
 import {
+  applicationsFile,
   applicationsOutcome,
   applicationsUndoSubmit,
   extensionFillSession,
@@ -101,6 +102,7 @@ export const routes = {
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
+  'applications.file': applicationsFile,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
