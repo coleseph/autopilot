@@ -12,6 +12,12 @@ import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
 import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
 import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
+import {
+  reviewBreakglassSession,
+  runBreakglassReviews,
+  type PgauditSource,
+  type ReviewBroker,
+} from '../breakglass/index.js';
 import { gmailHandlers } from '../gmail/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
@@ -62,6 +68,13 @@ export interface WorkerWiring {
   };
   /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
   readonly retentionPurge?: boolean;
+  /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
+  readonly breakglassReview?: {
+    readonly broker: ReviewBroker;
+    readonly source: PgauditSource;
+    /** Pages on-call; the production port puts a metric or an SNS message on the alarm topic. */
+    readonly page: (message: string) => void;
+  };
   readonly notify?: NotifyDeps;
   readonly gmail?: GmailWorker;
 }
@@ -105,6 +118,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
  */
 export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
+  const breakglass = w.breakglassReview;
   return {
     ...(deletion
       ? {
@@ -116,6 +130,24 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...(w.retentionPurge === true
       ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      : {}),
+    ...(breakglass
+      ? {
+          'privacy.breakglass_review': {
+            everyMs: HOUR_MS,
+            run: async () => {
+              await runBreakglassReviews({
+                broker: breakglass.broker,
+                page: breakglass.page,
+                review: (input) =>
+                  reviewBreakglassSession(
+                    { data: w.data, source: breakglass.source, page: breakglass.page },
+                    input,
+                  ),
+              });
+            },
+          },
+        }
       : {}),
   };
 }

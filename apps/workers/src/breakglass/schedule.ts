@@ -5,6 +5,7 @@
  * the next run tries again, and it pages when it is past the 24 hour deadline. A job that never runs is
  * caught by the missing-heartbeat alarm in infra (docs/runbooks/infra.md).
  */
+import { z } from 'zod';
 import { BREAKGLASS_DB_LOGIN, LOG_LAG_TOLERANCE_MS } from './review.js';
 import type { LogWindow, PgauditSource, ReviewInput, ReviewResult } from './review.js';
 
@@ -89,6 +90,39 @@ export function createCloudWatchPgauditSource(logs: DbLogs): PgauditSource {
         lines: events.map((e) => e.message),
         coveredUntil: new Date(newest ?? 0),
       };
+    },
+  };
+}
+
+const DueRow = z.object({
+  id: z.string(),
+  incidentId: z.string(),
+  requesterId: z.string(),
+  windowFrom: z.number().int(),
+  windowTo: z.number().int(),
+  overdue: z.boolean(),
+});
+const Envelope = z.union([
+  z.object({ ok: z.literal(true), value: z.unknown() }),
+  z.object({ ok: z.literal(false), reason: z.string() }),
+]);
+
+/** Calls the review Lambda (injected: the production call is `lambda:Invoke` with the privacy role). */
+export type ReviewInvoke = (payload: Record<string, unknown>) => Promise<unknown>;
+
+export function createLambdaReviewBroker(invoke: ReviewInvoke): ReviewBroker {
+  return {
+    async dueReviews() {
+      const out = Envelope.safeParse(await invoke({ op: 'due_reviews' }));
+      if (!out.success || !out.data.ok) throw new Error('break-glass review list failed');
+      return z.array(DueRow).parse(out.data.value);
+    },
+    async markReviewed(id) {
+      const out = Envelope.safeParse(await invoke({ op: 'mark_reviewed', id }));
+      if (!out.success) throw new Error('break-glass review mark failed');
+      // "already reviewed" is fine (a previous run marked it); anything else must not pass silently.
+      if (!out.data.ok && out.data.reason !== 'already_reviewed')
+        throw new Error(`break-glass review mark refused: ${out.data.reason}`);
     },
   };
 }

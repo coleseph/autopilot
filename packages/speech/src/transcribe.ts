@@ -26,7 +26,8 @@ export interface TranscribeAdapterOptions {
   readonly s3: Pick<S3Client, 'send'>;
   /** The clean bucket: the job output goes here under `stt/`. */
   readonly outputBucket: string;
-  readonly kmsKeyId?: string;
+  /** Required: the transcript output is never written under SSE-S3. */
+  readonly kmsKeyId: string;
 }
 
 const Item = z.object({
@@ -97,7 +98,7 @@ export function createTranscribeAdapter(opts: TranscribeAdapterOptions): SpeechT
           Media: { MediaFileUri: `s3://${job.object.bucket}/${job.object.key}` },
           OutputBucketName: opts.outputBucket,
           OutputKey: outputKeyFor(uuid),
-          ...(opts.kmsKeyId === undefined ? {} : { OutputEncryptionKMSKeyId: opts.kmsKeyId }),
+          OutputEncryptionKMSKeyId: opts.kmsKeyId,
           Settings: { ShowSpeakerLabels: false },
         }),
       );

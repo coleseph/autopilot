@@ -27,7 +27,10 @@ export interface BrokerStore {
   list(): Promise<BrokerItem[]>;
   approve(id: string, approverId: string, now: number, notBefore: number): Promise<boolean>;
   markIssued(id: string, requesterId: string, now: number, notBefore: number): Promise<boolean>;
-  markReviewed(id: string, now: number): Promise<boolean>;
+  /** Issued sessions without a review mark (a filtered scan). */
+  listUnreviewed(): Promise<BrokerItem[]>;
+  /** Sets reviewedAt and the expiry; false when already reviewed or not issued. */
+  markReviewed(id: string, now: number, expiresAt: number): Promise<boolean>;
 }
 export interface BrokerDeps {
   store: BrokerStore;

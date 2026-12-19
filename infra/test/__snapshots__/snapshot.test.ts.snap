@@ -601,7 +601,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
-          "S3Key": "3863601abdbcb614310f4c3bcb47426e469c67289b1748969e1ec99b1977ed49.zip",
+          "S3Key": "244aa4b94d90b0623dc904ffe716bb6300edf2aec4885cafdef48db4e4744d94.zip",
         },
         "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
         "Environment": {
@@ -982,7 +982,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
-          "S3Key": "3863601abdbcb614310f4c3bcb47426e469c67289b1748969e1ec99b1977ed49.zip",
+          "S3Key": "244aa4b94d90b0623dc904ffe716bb6300edf2aec4885cafdef48db4e4744d94.zip",
         },
         "Description": "T-512 break-glass review: due sessions and the reviewed mark (no access issue)",
         "Environment": {
@@ -1135,7 +1135,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Action": [
                 "dynamodb:GetItem",
                 "dynamodb:Scan",
-                "dynamodb:UpdateItem",
               ],
               "Effect": "Allow",
               "Resource": {
@@ -1144,7 +1143,28 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-              "Sid": "RequestTableReadAndMark",
+              "Sid": "RequestTableRead",
+            },
+            {
+              "Action": "dynamodb:UpdateItem",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "dynamodb:Attributes": [
+                    "id",
+                    "status",
+                    "reviewedAt",
+                    "expiresAt",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassRequests9EF5B2E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "MarkReviewedOnly",
             },
             {
               "Action": [
@@ -2414,6 +2434,37 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassReviewer82A7AB36",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeBreakglassReviewer",
+            },
+            {
+              "Action": [
+                "logs:DescribeLogStreams",
+                "logs:FilterLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:logs:us-east-1:111111111111:log-group:/aws/rds/instance/",
+                    {
+                      "Ref": "DatabasePostgres277EF4CB",
+                    },
+                    "/postgresql:*",
+                  ],
+                ],
+              },
+              "Sid": "ReadDatabaseAuditLog",
             },
           ],
           "Version": "2012-10-17",
@@ -9782,7 +9833,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-222222222222-us-east-1",
-          "S3Key": "3863601abdbcb614310f4c3bcb47426e469c67289b1748969e1ec99b1977ed49.zip",
+          "S3Key": "244aa4b94d90b0623dc904ffe716bb6300edf2aec4885cafdef48db4e4744d94.zip",
         },
         "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
         "Environment": {
@@ -10163,7 +10214,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-222222222222-us-east-1",
-          "S3Key": "3863601abdbcb614310f4c3bcb47426e469c67289b1748969e1ec99b1977ed49.zip",
+          "S3Key": "244aa4b94d90b0623dc904ffe716bb6300edf2aec4885cafdef48db4e4744d94.zip",
         },
         "Description": "T-512 break-glass review: due sessions and the reviewed mark (no access issue)",
         "Environment": {
@@ -10316,7 +10367,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Action": [
                 "dynamodb:GetItem",
                 "dynamodb:Scan",
-                "dynamodb:UpdateItem",
               ],
               "Effect": "Allow",
               "Resource": {
@@ -10325,7 +10375,28 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-              "Sid": "RequestTableReadAndMark",
+              "Sid": "RequestTableRead",
+            },
+            {
+              "Action": "dynamodb:UpdateItem",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "dynamodb:Attributes": [
+                    "id",
+                    "status",
+                    "reviewedAt",
+                    "expiresAt",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassRequests9EF5B2E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "MarkReviewedOnly",
             },
             {
               "Action": [
@@ -11595,6 +11666,37 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassReviewer82A7AB36",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeBreakglassReviewer",
+            },
+            {
+              "Action": [
+                "logs:DescribeLogStreams",
+                "logs:FilterLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:logs:us-east-1:222222222222:log-group:/aws/rds/instance/",
+                    {
+                      "Ref": "DatabasePostgres277EF4CB",
+                    },
+                    "/postgresql:*",
+                  ],
+                ],
+              },
+              "Sid": "ReadDatabaseAuditLog",
             },
           ],
           "Version": "2012-10-17",
