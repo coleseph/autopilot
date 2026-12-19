@@ -22,6 +22,8 @@ export interface EnvConfig {
     readonly backupRetentionDays: number;
     readonly deletionProtection: boolean;
   };
+  /** Shared Valkey store limits (T-709): a cap on cost, not a sizing target. */
+  readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
   /** Optional ACM certificate for the public HTTPS listener. */
@@ -86,6 +88,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
         backupRetentionDays: 30,
         deletionProtection: true,
       },
+      cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1000,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
@@ -104,6 +107,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       backupRetentionDays: 7,
       deletionProtection: true,
     },
+    cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
     monthlyBudgetUsd: 150,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
