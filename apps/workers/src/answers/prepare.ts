@@ -15,7 +15,7 @@ import {
   type SourceRole,
 } from '@autopilot/core';
 import { selectFacts } from '@autopilot/core';
-import type { ApplicationAnswerRow } from '@autopilot/db';
+import type { ApplicationAnswerRow, RaiseFieldItem } from '@autopilot/db';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { composeFreeText } from './compose.js';
 
@@ -44,6 +44,8 @@ export interface PrepContext {
 export interface PrepDeps {
   readonly gateway: Gateway;
   readonly save: (row: ApplicationAnswerRow) => Promise<void>;
+  /** Raises the needs-you queue item for a field the system could not answer (T-410). */
+  readonly raise: (item: RaiseFieldItem) => Promise<void>;
 }
 
 export interface PrepSummary {
@@ -79,8 +81,30 @@ export async function prepareAnswers(
     else if (decision.kind === 'compose_text') n.composed++;
     else n.skipped++;
     await deps.save(row);
+    if (row.status === 'needs_you') await deps.raise(needsYouItemFor(args, f, row));
   }
   return { fields: args.fields.length, ...n };
+}
+
+/** The queue item for a needs-you row: the question, its options and any suggestion to start from. */
+export function needsYouItemFor(
+  args: { readonly userId: string; readonly applicationId: string },
+  f: PrepField,
+  row: ApplicationAnswerRow,
+): RaiseFieldItem {
+  const report = row.validatorReport as { reason?: unknown } | null;
+  return {
+    userId: args.userId,
+    applicationId: args.applicationId,
+    fieldSignature: f.field.signature,
+    intentKey: row.intentKey,
+    reason: typeof report?.reason === 'string' ? report.reason : 'missing_answer',
+    questionText: f.field.questionText,
+    normalizedQuestion: f.normalizedQuestion,
+    options: f.field.options ?? [],
+    suggestedAnswer: row.value,
+    suggestedFactIds: row.factIds,
+  };
 }
 
 async function rowFor(

@@ -4,13 +4,18 @@
  * (needs_you) resumes when the user answers.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import {
+  createDataAccess,
+  listOpenNeedsYou,
+  resolveNeedsYouItem,
+  type DataAccess,
+} from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from './define.js';
-import { drainOutboxOnce, startsWorkflow } from './dispatcher.js';
+import { drainOutboxOnce, forwardNeedsYouResolution, startsWorkflow } from './dispatcher.js';
 import { configureEngine, launchEngine, shutdownEngine } from './engine.js';
 import { registerGhostTimer } from './ghost.js';
 import { NEEDS_YOU_TOPIC, transitionStep, waitForUser } from './steps.js';
@@ -156,6 +161,35 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       await new Promise((r) => setTimeout(r, 50));
     expect(await stateOf(id)).toBe('needs_you');
     await DBOS.send(wf, 'resolved', NEEDS_YOU_TOPIC);
+    expect(await DBOS.retrieveWorkflow(wf).getResult()).toBe('resolved');
+    expect(await stateOf(id)).toBe('drafted');
+  });
+
+  it('T-410: resolving the queue item resumes the waiting workflow through the outbox (AC 1)', async () => {
+    const id = await newApp('queued');
+    await walk(id, ['start_draft']);
+    const wf = `ny-${randomUUID()}`;
+    await needsYou.start({ applicationId: id, userId: user }, { workflowId: wf });
+    let items: Awaited<ReturnType<typeof listOpenNeedsYou>> = [];
+    for (let i = 0; i < 100 && items.length === 0; i += 1) {
+      items = (await data.withUserTx(user, (tx) => listOpenNeedsYou(tx))).filter(
+        (n) => n.applicationId === id,
+      );
+      if (items.length === 0) await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(items.map((n) => [n.kind, n.reason])).toEqual([['application', 'missing_answer']]);
+    const itemId = items[0]?.id ?? '';
+    const out = await data.withUserTx(user, (tx) =>
+      resolveNeedsYouItem(tx, {
+        itemId,
+        actor,
+        trace: { traceId: null },
+        resolution: { action: 'done' },
+      }),
+    );
+    expect(out.outcome).toBe('resuming');
+    const handlers = { 'workflow.needs_you_resolved': forwardNeedsYouResolution(data) };
+    expect(await drainOutboxOnce(data, handlers)).toEqual({ delivered: 1, failed: 0 });
     expect(await DBOS.retrieveWorkflow(wf).getResult()).toBe('resolved');
     expect(await stateOf(id)).toBe('drafted');
   });

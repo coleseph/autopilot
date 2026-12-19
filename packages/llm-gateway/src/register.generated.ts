@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2588ca2e7d91b7689458c575300f298b9d539ed04feabb90319258b64ea4de1c';
+export const REGISTER_HASH = 'c7ed39db3cb6d72d8826eb5748e5b70c0cd72db44f9e106a4ef898d41c855b92';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -506,16 +506,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'needs_you_items.application_id': { cls: 'S1', flags: '' },
   'needs_you_items.context': { cls: 'S1', flags: 'UF' },
   'needs_you_items.created_at': { cls: 'S1', flags: '' },
+  'needs_you_items.field_signature': { cls: 'S0', flags: '' },
   'needs_you_items.id': { cls: 'S1', flags: '' },
+  'needs_you_items.intent_key': { cls: 'S0', flags: '' },
   'needs_you_items.kind': { cls: 'S1', flags: '' },
   'needs_you_items.question_text': { cls: 'S1', flags: 'UF' },
   'needs_you_items.reason': { cls: 'S1', flags: 'F' },
   'needs_you_items.resolution': { cls: 'S2', flags: 'F' },
+  'needs_you_items.resolution_kind': { cls: 'S1', flags: '' },
   'needs_you_items.resolved_at': { cls: 'S1', flags: '' },
   'needs_you_items.suggested_answer': { cls: 'S2', flags: 'F' },
   'needs_you_items.suggested_fact_ids': { cls: 'S1', flags: '' },
   'needs_you_items.updated_at': { cls: 'S1', flags: '' },
   'needs_you_items.user_id': { cls: 'S1', flags: '' },
+  'needs_you_items.workflow_id': { cls: 'S1', flags: '' },
   'notifications.channel': { cls: 'S1', flags: '' },
   'notifications.created_at': { cls: 'S1', flags: '' },
   'notifications.dedupe_key': { cls: 'S1', flags: '' },

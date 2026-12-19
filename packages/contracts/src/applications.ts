@@ -145,6 +145,23 @@ export const OUTBOX_PAYLOADS = {
   'workflow.resume_import': z
     .object({ importId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-410: the user cleared the last needs-you item of an application whose durable workflow is
+   * waiting (`waitForUser`). `itemId` is the application item that names the waiting workflow;
+   * the worker reads the workflow id from it and forwards the resolution.
+   */
+  'workflow.needs_you_resolved': z
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      itemId: UUID,
+      resolution: z.enum(['resolved', 'withdraw']),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  'workflow.match_profile': z
+    .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'notify.needs_you': z
     .object({
       applicationId: UUID,
