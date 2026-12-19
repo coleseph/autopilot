@@ -15,7 +15,7 @@ import { defineLlmRoute } from '../route.js';
 export const PRACTICE_LIMITS = {
   transcriptChars: 4_000,
   questionChars: 400,
-  storyTitles: 5,
+  story_titles: 5,
   quoteChars: 300,
 } as const;
 
@@ -48,8 +48,8 @@ export const scorePracticeAnswer = defineLlmRoute({
         untrusted: true,
       },
     },
-    storyTitles: {
-      schema: z.array(z.string().min(1).max(80)).max(PRACTICE_LIMITS.storyTitles),
+    story_titles: {
+      schema: z.array(z.string().min(1).max(80)).max(PRACTICE_LIMITS.story_titles),
       source: {
         derived: 'titles of the user’s prep stories mapped to this question',
         cls: 'S1',
