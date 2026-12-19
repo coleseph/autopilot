@@ -1,22 +1,15 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { acceptMatch, skipMatch, type ApiDeps } from '../../../lib/jobs-api.js';
 import { parseLane, parseSkipReason } from '../../../lib/jobs-view.js';
 import { requireSession } from '../../../lib/session.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function deps(): Promise<ApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 function field(form: FormData, name: string): string {

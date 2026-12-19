@@ -122,16 +122,17 @@ describe('gateway: model outcomes', () => {
     expect(ledger.rows[0]).toMatchObject({ outcome: code, costUsdMicros: 4_000 });
   });
 
-  it('wraps transport errors', async () => {
+  it('treats an unknown transport error as transient: retried, then one ledger row', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({
-      transport: fakeTransport(() => Promise.reject(new Error('boom'))),
-      ledger,
-    });
+    const transport = fakeTransport(() => Promise.reject(new Error('boom')));
+    const gateway = createGateway({ transport, ledger, sleep: () => Promise.resolve() });
     await expect(gateway.run(publicRoute, { userId: USER_A }, job)).rejects.toMatchObject({
-      code: 'transport_failed',
+      code: 'transient',
+      retryable: true,
     });
-    expect(ledger.rows[0]?.outcome).toBe('transport_failed');
+    expect(transport.requests).toHaveLength(3);
+    expect(ledger.rows).toHaveLength(1);
+    expect(ledger.rows[0]?.outcome).toBe('transient');
   });
 
   it('delimits untrusted fields in the rendered prompt', async () => {

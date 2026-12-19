@@ -17,7 +17,13 @@ export type LedgerOutcome =
   | 'truncated'
   | 'schema_invalid'
   | 'replay_miss'
-  | 'transport_failed';
+  | 'transport_failed'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'transient'
+  | 'permanent'
+  /** Refused without calling the provider: the overload breaker was open. */
+  | 'circuit_open';
 
 export interface LedgerRow {
   readonly userId: string | null;

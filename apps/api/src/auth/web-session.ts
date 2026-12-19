@@ -48,7 +48,10 @@ export interface WebSession {
 
 export type WebResolution =
   | { readonly kind: 'none' }
-  | { readonly kind: 'invalid'; readonly reason: 'idle' | 'absolute' | 'provider' | 'identity' }
+  | {
+      readonly kind: 'invalid';
+      readonly reason: 'idle' | 'absolute' | 'provider' | 'identity' | 'revoked';
+    }
   | { readonly kind: 'ok'; readonly session: WebSession };
 
 const SEEN_REFRESH_S = 60;
@@ -91,7 +94,10 @@ export interface ResolveOutput {
   readonly cookies: SetCookie[];
   readonly audit: (
     name:
-      'auth.session.expired_idle' | 'auth.session.expired_absolute' | 'auth.step_up.grant_mismatch',
+      | 'auth.session.expired_idle'
+      | 'auth.session.expired_absolute'
+      | 'auth.session.revoked_floor'
+      | 'auth.step_up.grant_mismatch',
     userId: string,
     sid: string,
   ) => void;
@@ -114,6 +120,15 @@ export async function resolveWebSession(
     const uid = await s.identities.findUserId(user.id);
     if (!uid) return { kind: 'invalid', reason: 'identity' };
     ctx = { uid, wu: user.id, seen: nowS, ca: session.createdAt };
+  }
+  // Bulk revocation (T-510 CO-8): `auth_time` is the last active sign-in and a provider refresh
+  // never moves it (WorkOS: "It advances only from an active authentication, not from a
+  // refresh", docs/authkit/reauthentication), so a stolen refresh cookie dies with the floor.
+  const floor = (await s.floors?.())?.sessions ?? null;
+  if (floor !== null && session.authTime < floor) {
+    out.audit('auth.session.revoked_floor', ctx.uid, session.sid);
+    await s.provider.revokeSession(session.sid).catch(() => undefined);
+    return { kind: 'invalid', reason: 'revoked' };
   }
   if (nowS - ctx.ca > SESSION_ABSOLUTE_S) {
     out.audit('auth.session.expired_absolute', ctx.uid, session.sid);

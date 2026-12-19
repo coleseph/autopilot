@@ -71,6 +71,8 @@ export const METRIC_EVENTS = {
   llmCall: 'llm.call',
   queueDepth: 'queue.depth',
   transition: 'application.transition',
+  /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
+  kvUnavailable: 'kv.unavailable',
 } as const;
 
 /** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */
