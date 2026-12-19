@@ -105,16 +105,20 @@ export class UserKeyring {
     this.evict(userId);
   }
 
-  /** Crypto-shred: destroy the wrapped DEK and every cached copy in this process. */
+  /** Crypto-shred: destroy the wrapped DEK and zero every cached copy in this process. */
   async shred(userId: string): Promise<void> {
     await this.opts.store.destroy(userId);
-    this.evict(userId);
+    this.evict(userId, { zero: true });
   }
 
-  /** Drop the cached key (e.g. on a shred event from another process). */
-  evict(userId: string): void {
+  /**
+   * Drop the cached key. Plain eviction (TTL, capacity) leaves the material
+   * intact for requests still holding it; `zero` (shred, or a shred event
+   * from another process) destroys it immediately.
+   */
+  evict(userId: string, options: { zero?: boolean } = {}): void {
     const hit = this.cache.get(userId);
-    if (hit) hit.key.destroy();
+    if (hit && options.zero === true) hit.key.destroy();
     this.cache.delete(userId);
   }
 

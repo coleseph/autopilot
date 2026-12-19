@@ -163,7 +163,8 @@ describe('UserKeyring', () => {
     now.t = 5000;
     const z = await ring.get(userA);
     expect(z).not.toBe(x);
-    expect(() => x.decrypt(ref(), z.encrypt(ref(), 'a'))).toThrow(DecryptionError);
+    // A request that still holds the expired key keeps working; only shred zeroes it.
+    expect(x.decryptString(ref(), z.encrypt(ref(), 'a'))).toBe('a');
   });
 
   it('crypto-shred makes the key and every ciphertext unreadable (AC 3)', async () => {
