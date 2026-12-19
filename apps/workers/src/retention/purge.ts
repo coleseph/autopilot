@@ -5,10 +5,9 @@
  * row per table per run records the count. The database clock decides what is due.
  */
 import { PURGE_SKIPPED, RETENTION_RULES, purgeSpecs, purgeStatement } from '@autopilot/core';
-import type { DataAccess } from '@autopilot/db';
+import { runPurgeStatement, type DataAccess } from '@autopilot/db';
 import { currentTraceId, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
 
 export const PURGE_BATCH_SIZE = 5000;
 /** Stops one run from monopolising a worker; the next run continues. */
@@ -47,10 +46,7 @@ export async function runRetentionPurge(
       }
       const count = await data.withSystemTx(
         { ...request, reason: `retention purge ${spec.table}` },
-        async (tx) => {
-          const res = await tx.execute(sql.raw(statement));
-          return res.rowCount ?? 0;
-        },
+        (tx) => runPurgeStatement(tx, statement),
       );
       deleted += count;
       if (count < batchSize) break;
