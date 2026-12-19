@@ -4,6 +4,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { COOKIE } from '../../src/auth/cookies';
 import type { AuthMethod } from '@autopilot/contracts';
 import { createTestAuth, realResolver, type TestAuth } from '../auth-helpers';
+import type { AppDeps } from '../../src/deps';
 import { demoRoutes, testApp } from '../helpers';
 
 export class Jar {
@@ -41,10 +42,10 @@ export interface Stack {
   readonly auth: TestAuth;
 }
 
-export async function makeStack(): Promise<Stack> {
+export async function makeStack(over: Partial<AppDeps> = {}): Promise<Stack> {
   const auth = createTestAuth();
   const app = await testApp(
-    { auth: auth.services, principals: realResolver(auth) },
+    { auth: auth.services, principals: realResolver(auth), ...over },
     { extraRoutes: demoRoutes },
   );
   return { app, auth };

@@ -1,0 +1,274 @@
+/**
+ * Enrichment repository (T-306 section 4.2): claim pending jobs, the shared job_enrichments cache,
+ * and the write that materializes one job's normalized columns, locations, requirements and
+ * knockouts. Call inside withSystemTx(scope 'discovery'); never call a model inside the transaction.
+ */
+import { sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export const MAX_ENRICH_ATTEMPTS = 5;
+
+export interface PendingJob {
+  readonly id: string;
+  readonly title: string;
+  readonly location: string | null;
+  readonly remoteType: 'onsite' | 'hybrid' | 'remote' | null;
+  readonly compMin: number | null;
+  readonly compMax: number | null;
+  readonly compCurrency: string | null;
+  readonly descriptionText: string | null;
+  readonly contentHash: string;
+  readonly version: number;
+  readonly enrichedHash: string | null;
+  readonly attempts: number;
+}
+
+type PendingRow = {
+  id: string;
+  title: string;
+  location: string | null;
+  remote_type: 'onsite' | 'hybrid' | 'remote' | null;
+  comp_min: number | null;
+  comp_max: number | null;
+  comp_currency: string | null;
+  description_text: string | null;
+  content_hash: string;
+  version: number;
+  enriched_hash: string | null;
+  enrich_attempts: number;
+};
+
+/** A claimed job is invisible to other workers for this long; a crashed worker's jobs come back. */
+export const CLAIM_LEASE_SECONDS = 600;
+
+/**
+ * Marks closed jobs `skipped`, then claims up to `limit` pending jobs (fresh first). Claiming
+ * counts an attempt and leases the job to this worker, so a second worker never takes the same job
+ * while it is being enriched; jobs past MAX_ENRICH_ATTEMPTS are marked `failed` instead.
+ */
+export async function claimPendingJobs(tx: Tx, limit: number): Promise<PendingJob[]> {
+  await tx.execute(sql`UPDATE jobs SET enrich_status = 'skipped'
+    WHERE enrich_status = 'pending' AND closed_at IS NOT NULL`);
+  await tx.execute(sql`UPDATE jobs SET enrich_status = 'failed'
+    WHERE enrich_status = 'pending' AND enrich_attempts >= ${MAX_ENRICH_ATTEMPTS}`);
+  const res = await tx.execute<PendingRow>(sql`
+    UPDATE jobs SET enrich_attempts = enrich_attempts + 1, enrich_claimed_at = now()
+    WHERE id IN (
+      SELECT id FROM jobs
+      WHERE enrich_status = 'pending' AND closed_at IS NULL AND content_hash IS NOT NULL
+        AND (enrich_claimed_at IS NULL
+             OR enrich_claimed_at < now() - make_interval(secs => ${CLAIM_LEASE_SECONDS}))
+      ORDER BY last_seen_at DESC NULLS LAST
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED)
+    RETURNING id, title, location, remote_type, comp_min, comp_max, comp_currency,
+              description_text, content_hash, version, enriched_hash, enrich_attempts`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    location: r.location,
+    remoteType: r.remote_type,
+    compMin: r.comp_min,
+    compMax: r.comp_max,
+    compCurrency: r.comp_currency,
+    descriptionText: r.description_text,
+    contentHash: r.content_hash,
+    version: r.version,
+    enrichedHash: r.enriched_hash,
+    attempts: r.enrich_attempts,
+  }));
+}
+
+/**
+ * Releases the lease on jobs a pass could not finish. `refund` also gives back the attempt the
+ * claim counted: use it when the job was not at fault (a spent budget stopped the pass).
+ */
+export async function releaseClaims(
+  tx: Tx,
+  jobIds: readonly string[],
+  options: { readonly refund: boolean },
+): Promise<void> {
+  if (jobIds.length === 0) return;
+  await tx.execute(sql`
+    UPDATE jobs SET enrich_claimed_at = NULL,
+           enrich_attempts = CASE WHEN ${options.refund} THEN greatest(enrich_attempts - 1, 0)
+                                  ELSE enrich_attempts END
+    WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(jobIds)}::jsonb)::uuid)
+      AND enrich_status = 'pending'`);
+}
+
+export interface StoredKnockout {
+  readonly kind: string;
+  readonly quote: string;
+  readonly detail: string | null;
+  readonly required: boolean;
+  readonly quoteStart: number;
+  readonly quoteEnd: number;
+  readonly source: 'model' | 'detector';
+}
+export interface StoredRequirement {
+  readonly text: string;
+  readonly kind: string;
+  readonly required: boolean;
+  readonly years: number | null;
+}
+
+export interface EnrichmentRow {
+  readonly contentHash: string;
+  readonly enrichmentVersion: number;
+  readonly requirements: readonly StoredRequirement[];
+  readonly knockouts: readonly StoredKnockout[];
+  readonly modelSeniority: string | null;
+  readonly promptVersions: Readonly<Record<string, string>>;
+  readonly costUsdMicros: number;
+}
+
+type EnrichmentDbRow = {
+  content_hash: string;
+  enrichment_version: number;
+  requirements: StoredRequirement[];
+  knockouts: StoredKnockout[];
+  model_seniority: string | null;
+  prompt_versions: Record<string, string>;
+  cost_usd_micros: number;
+};
+
+const toRow = (r: EnrichmentDbRow): EnrichmentRow => ({
+  contentHash: r.content_hash,
+  enrichmentVersion: r.enrichment_version,
+  requirements: r.requirements,
+  knockouts: r.knockouts,
+  modelSeniority: r.model_seniority,
+  promptVersions: r.prompt_versions,
+  costUsdMicros: r.cost_usd_micros,
+});
+
+export async function getEnrichment(
+  tx: Tx,
+  contentHash: string,
+  version: number,
+): Promise<EnrichmentRow | null> {
+  const res = await tx.execute<EnrichmentDbRow>(sql`
+    SELECT content_hash, enrichment_version, requirements, knockouts, model_seniority,
+           prompt_versions, cost_usd_micros
+      FROM job_enrichments
+     WHERE content_hash = ${contentHash} AND enrichment_version = ${version}`);
+  const row = res.rows[0];
+  return row === undefined ? null : toRow(row);
+}
+
+/** Stores the shared enrichment; two workers racing on one hash both succeed and one row wins. */
+export async function insertEnrichment(tx: Tx, e: EnrichmentRow): Promise<EnrichmentRow> {
+  await tx.execute(sql`
+    INSERT INTO job_enrichments (content_hash, enrichment_version, requirements, knockouts,
+                                 model_seniority, prompt_versions, cost_usd_micros)
+    VALUES (${e.contentHash}, ${e.enrichmentVersion}, ${JSON.stringify(e.requirements)}::jsonb,
+            ${JSON.stringify(e.knockouts)}::jsonb, ${e.modelSeniority},
+            ${JSON.stringify(e.promptVersions)}::jsonb, ${e.costUsdMicros})
+    ON CONFLICT (content_hash, enrichment_version) DO NOTHING`);
+  return (await getEnrichment(tx, e.contentHash, e.enrichmentVersion)) ?? e;
+}
+
+export interface JobLocationRow {
+  readonly raw: string;
+  readonly city: string | null;
+  readonly region: string | null;
+  readonly country: string | null;
+  readonly geoPlaceId: string | null;
+  readonly lat: number | null;
+  readonly lon: number | null;
+  readonly kind: 'onsite' | 'hybrid' | 'remote';
+}
+
+export interface EnrichedJobWrite {
+  readonly jobId: string;
+  /** The content hash the enrichment was derived from; the write is a no-op if the job moved on. */
+  readonly contentHash: string;
+  readonly titleId: string | null;
+  readonly titleMatchScore: number | null;
+  readonly seniority: string | null;
+  readonly senioritySource: 'title' | 'model' | 'none';
+  readonly remoteType: 'onsite' | 'hybrid' | 'remote' | null;
+  readonly comp: {
+    readonly min: number;
+    readonly max: number;
+    readonly currency: string;
+    readonly period: 'year' | 'month' | 'hour';
+    readonly source: 'ats' | 'text';
+  } | null;
+  readonly locations: readonly JobLocationRow[];
+  readonly enrichment: EnrichmentRow;
+  readonly route: { readonly requirements: string; readonly knockouts: string };
+}
+
+/**
+ * Writes one job's normalized columns, replaces its locations, and (when the enrichment is not
+ * the one already applied) replaces its requirements and knockouts. One transaction, so readers
+ * see either the old or the new set. Returns false when the job's content changed meanwhile: it
+ * stays pending for the next pass.
+ */
+export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<boolean> {
+  const cur = await tx.execute<{ content_hash: string; enriched_hash: string | null }>(sql`
+    SELECT content_hash, enriched_hash FROM jobs WHERE id = ${w.jobId} FOR UPDATE`);
+  const job = cur.rows[0];
+  if (job === undefined || job.content_hash !== w.contentHash) return false;
+
+  await tx.execute(sql`
+    UPDATE jobs SET
+      title_id = ${w.titleId}, title_match_score = ${w.titleMatchScore},
+      seniority = ${w.seniority}, seniority_source = ${w.senioritySource},
+      remote_type = ${w.remoteType},
+      comp_min = ${w.comp?.min ?? null}, comp_max = ${w.comp?.max ?? null},
+      comp_currency = ${w.comp?.currency ?? null}, comp_period = ${w.comp?.period ?? null},
+      comp_source = ${w.comp?.source ?? null},
+      enrich_status = 'done', enriched_hash = ${w.contentHash}, enriched_at = now(),
+      enrich_claimed_at = NULL
+    WHERE id = ${w.jobId}`);
+
+  await tx.execute(sql`DELETE FROM job_locations WHERE job_id = ${w.jobId}`);
+  if (w.locations.length > 0) {
+    await tx.execute(sql`
+      INSERT INTO job_locations (job_id, raw, city, region, country, geo_place_id, lat, lon, kind)
+      SELECT ${w.jobId}::uuid, raw, city, region, country, geo_place_id, lat, lon, kind
+        FROM jsonb_to_recordset(${JSON.stringify(
+          w.locations.map((l) => ({
+            raw: l.raw,
+            city: l.city,
+            region: l.region,
+            country: l.country,
+            geo_place_id: l.geoPlaceId,
+            lat: l.lat,
+            lon: l.lon,
+            kind: l.kind,
+          })),
+        )}::jsonb) AS x(raw text, city text, region text, country text, geo_place_id uuid,
+                        lat double precision, lon double precision, kind text)`);
+  }
+
+  if (job.enriched_hash !== w.contentHash) {
+    await tx.execute(sql`DELETE FROM job_requirements WHERE job_id = ${w.jobId}`);
+    await tx.execute(sql`DELETE FROM job_knockouts WHERE job_id = ${w.jobId}`);
+    if (w.enrichment.requirements.length > 0) {
+      await tx.execute(sql`
+        INSERT INTO job_requirements (job_id, kind, text, importance, route, prompt_version,
+                                      required, years, content_hash)
+        SELECT ${w.jobId}::uuid, kind, text, CASE WHEN required THEN 1 ELSE 0.5 END,
+               ${w.route.requirements}, ${w.enrichment.promptVersions['extractRequirements'] ?? null},
+               required, years, ${w.contentHash}
+          FROM jsonb_to_recordset(${JSON.stringify(w.enrichment.requirements)}::jsonb)
+               AS x(kind text, text text, required boolean, years integer)`);
+    }
+    if (w.enrichment.knockouts.length > 0) {
+      await tx.execute(sql`
+        INSERT INTO job_knockouts (job_id, kind, text, confidence, quote_start, quote_end,
+                                   detail, content_hash)
+        SELECT ${w.jobId}::uuid, kind, quote, CASE WHEN source = 'detector' THEN 1 ELSE 0.8 END,
+               "quoteStart", "quoteEnd", detail, ${w.contentHash}
+          FROM jsonb_to_recordset(${JSON.stringify(w.enrichment.knockouts)}::jsonb)
+               AS x(kind text, quote text, detail text, required boolean, source text,
+                    "quoteStart" integer, "quoteEnd" integer)
+         WHERE required`);
+    }
+  }
+  return true;
+}

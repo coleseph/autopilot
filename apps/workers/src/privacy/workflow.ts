@@ -1,0 +1,100 @@
+/**
+ * Account deletion workflow and its daily scheduler (T-210, docs/design/T-210.md 3.2).
+ * Each engine step runs as a checkpointed DBOS step, so a crash resumes after the last finished
+ * step. The external hooks step retries for about 72 hours (design section 5) before the request is
+ * marked `failed`; the database delete never runs until every hook has succeeded.
+ */
+import { currentTraceId } from '@autopilot/observability';
+import { deletionRequests, type DataAccess } from '@autopilot/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
+import { step } from '../workflows/steps.js';
+import {
+  deleteUserObjects,
+  failDeletion,
+  finishDeletion,
+  lockDeletion,
+  runHooks,
+  summariseConsents,
+  type DeletionDeps,
+} from './deletion.js';
+
+export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
+export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
+
+/** About 72 hours: 60 s doubling to a 1 h cap, 80 attempts. */
+export const HOOK_RETRY = {
+  maxAttempts: 80,
+  intervalSeconds: 60,
+  backoffRate: 2,
+  maxIntervalSeconds: 3600,
+} as const;
+
+export const deletionWorkflowId = (requestId: string): string => `account-deletion:${requestId}`;
+
+export function registerAccountDeletion(
+  deps: DeletionDeps,
+): WorkflowDefinition<AccountDeletionInput> {
+  return defineWorkflow('account.deletion', AccountDeletionInput, async ({ userId, requestId }) => {
+    await step('lock', () => lockDeletion(deps, userId, requestId), { retry: false });
+    try {
+      const hooks = await step('hooks', () => runHooks(deps, userId), { retry: HOOK_RETRY });
+      const objectsDeleted = await step('objects', () => deleteUserObjects(deps, userId));
+      const consents = await step('consents', () => summariseConsents(deps, userId));
+      await step('finish', () =>
+        finishDeletion(deps, userId, requestId, { hooks, objectsDeleted, consents }),
+      );
+    } catch (error) {
+      await step('fail', () => failDeletion(deps, userId, requestId));
+      throw error;
+    }
+    return { requestId, status: 'completed' };
+  });
+}
+
+export interface DueDeletion {
+  requestId: string;
+  userId: string;
+}
+
+/** Scheduled requests whose grace period has ended, on the database clock. */
+export function findDueDeletions(data: DataAccess, limit = 100): Promise<DueDeletion[]> {
+  return data.withSystemTx(
+    {
+      scope: 'deletion_scheduler',
+      reason: 'list due account deletions',
+      traceId: currentTraceId() ?? randomUUID(),
+    },
+    async (tx) => {
+      const rows = await tx
+        .select({ id: deletionRequests.id, userId: deletionRequests.userId })
+        .from(deletionRequests)
+        .where(
+          and(
+            eq(deletionRequests.status, 'scheduled'),
+            sql`${deletionRequests.scheduledFor}::timestamptz <= now()`,
+          ),
+        )
+        .limit(limit);
+      return rows.flatMap((r) =>
+        r.userId === null ? [] : [{ requestId: r.id, userId: r.userId }],
+      );
+    },
+  );
+}
+
+/** Starts one workflow per due request. The id is the request id, so repeated ticks run each once. */
+export async function scheduleDueDeletions(
+  data: DataAccess,
+  workflow: Pick<WorkflowDefinition<AccountDeletionInput>, 'start'>,
+): Promise<number> {
+  const due = await findDueDeletions(data);
+  for (const d of due)
+    await workflow.start(
+      { userId: d.userId, requestId: d.requestId },
+      { workflowId: deletionWorkflowId(d.requestId) },
+    );
+  return due.length;
+}

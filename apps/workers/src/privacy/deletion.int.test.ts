@@ -196,6 +196,32 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
     expect(rows).toEqual(['deletion_requests']);
   });
 
+  it('a cancel that commits while the lock waits on the row wins (no deletion)', async () => {
+    const requestId = await scheduled(b);
+    const client = await tdb.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`UPDATE deletion_requests SET status = 'cancelled' WHERE id = $1`, [
+        requestId,
+      ]);
+      // The lock's UPDATE blocks on the uncommitted cancel, then re-evaluates its predicate.
+      const racing = runAccountDeletion(deps(), b, requestId);
+      const settled = racing.then(
+        () => 'resolved',
+        (e: unknown) => (e instanceof DeletionNotAllowedError ? e.message : 'other error'),
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      await client.query('COMMIT');
+      expect(await settled).toBe('deletion request is cancelled');
+    } finally {
+      client.release();
+    }
+    expect((await q('SELECT 1 FROM users WHERE id = $1', [b])).rowCount).toBe(1);
+    expect(
+      (await q('SELECT status FROM deletion_requests WHERE id = $1', [requestId])).rows,
+    ).toEqual([{ status: 'cancelled' }]);
+  });
+
   it('refuses a cancelled request and a request for another user', async () => {
     const requestId = await scheduled(b);
     await q(`UPDATE deletion_requests SET status = 'cancelled' WHERE id = $1`, [requestId]);

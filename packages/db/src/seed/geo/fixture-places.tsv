@@ -1,0 +1,100 @@
+1000000	New York City	New York City	New York,NYC,New York City	40.7143	-74.006	P	PPL	US		NY				8175133					
+1000001	Los Angeles	Los Angeles	LA,L.A.	34.0522	-118.2437	P	PPL	US		CA				3792621					
+1000002	Chicago	Chicago		41.85	-87.65	P	PPL	US		IL				2695598					
+1000003	Houston	Houston		29.7633	-95.3633	P	PPL	US		TX				2099451					
+1000004	Phoenix	Phoenix		33.4484	-112.074	P	PPL	US		AZ				1445632					
+1000005	Philadelphia	Philadelphia	Philly	39.9524	-75.1636	P	PPL	US		PA				1526006					
+1000006	San Antonio	San Antonio		29.4241	-98.4936	P	PPL	US		TX				1327407					
+1000007	San Diego	San Diego		32.7153	-117.1564	P	PPL	US		CA				1307402					
+1000008	Dallas	Dallas		32.7831	-96.8067	P	PPL	US		TX				1197816					
+1000009	San Jose	San Jose		37.3394	-121.895	P	PPL	US		CA				945942					
+1000010	Austin	Austin		30.2672	-97.7431	P	PPL	US		TX				790390					
+1000011	Jacksonville	Jacksonville		30.3322	-81.6557	P	PPL	US		FL				821784					
+1000012	San Francisco	San Francisco	SF,Frisco	37.7749	-122.4194	P	PPL	US		CA				864816					
+1000013	Columbus	Columbus		39.9612	-82.9988	P	PPL	US		OH				787033					
+1000014	Indianapolis	Indianapolis		39.7684	-86.1581	P	PPL	US		IN				820445					
+1000015	Fort Worth	Fort Worth		32.7254	-97.3208	P	PPL	US		TX				741206					
+1000016	Charlotte	Charlotte		35.2271	-80.8431	P	PPL	US		NC				731424					
+1000017	Seattle	Seattle		47.6062	-122.3321	P	PPL	US		WA				608660					
+1000018	Denver	Denver		39.7392	-104.9847	P	PPL	US		CO				600158					
+1000019	Washington	Washington	Washington DC,Washington D.C.	38.8951	-77.0364	P	PPL	US		DC				601723					
+1000020	Boston	Boston		42.3584	-71.0598	P	PPL	US		MA				617594					
+1000021	El Paso	El Paso		31.7587	-106.4869	P	PPL	US		TX				649121					
+1000022	Nashville	Nashville		36.1659	-86.7844	P	PPL	US		TN				601222					
+1000023	Detroit	Detroit		42.3314	-83.0458	P	PPL	US		MI				713777					
+1000024	Portland	Portland		45.5234	-122.6762	P	PPL	US		OR				583776					
+1000025	Las Vegas	Las Vegas		36.175	-115.1372	P	PPL	US		NV				583756					
+1000026	Memphis	Memphis		35.1495	-90.049	P	PPL	US		TN				646889					
+1000027	Louisville	Louisville		38.2542	-85.7594	P	PPL	US		KY				597337					
+1000028	Baltimore	Baltimore		39.2904	-76.6122	P	PPL	US		MD				620961					
+1000029	Milwaukee	Milwaukee		43.0389	-87.9065	P	PPL	US		WI				594833					
+1000030	Albuquerque	Albuquerque		35.0844	-106.6506	P	PPL	US		NM				545852					
+1000031	Tucson	Tucson		32.2217	-110.9265	P	PPL	US		AZ				520116					
+1000032	Fresno	Fresno		36.7478	-119.7714	P	PPL	US		CA				494665					
+1000033	Sacramento	Sacramento		38.5816	-121.4944	P	PPL	US		CA				466488					
+1000034	Kansas City	Kansas City		39.0997	-94.5786	P	PPL	US		MO				459787					
+1000035	Atlanta	Atlanta		33.749	-84.388	P	PPL	US		GA				420003					
+1000036	Omaha	Omaha		41.2586	-95.9378	P	PPL	US		NE				408958					
+1000037	Raleigh	Raleigh		35.7721	-78.6386	P	PPL	US		NC				403892					
+1000038	Miami	Miami		25.7743	-80.1937	P	PPL	US		FL				399457					
+1000039	Minneapolis	Minneapolis		44.9778	-93.265	P	PPL	US		MN				382578					
+1000040	Oakland	Oakland		37.8044	-122.2712	P	PPL	US		CA				390724					
+1000041	Tulsa	Tulsa		36.154	-95.9928	P	PPL	US		OK				391906					
+1000042	Cleveland	Cleveland		41.4995	-81.6954	P	PPL	US		OH				396815					
+1000043	Pittsburgh	Pittsburgh		40.4406	-79.9959	P	PPL	US		PA				305704					
+1000044	Cincinnati	Cincinnati		39.162	-84.4569	P	PPL	US		OH				296943					
+1000045	St. Louis	St. Louis	Saint Louis	38.627	-90.1994	P	PPL	US		MO				319294					
+1000046	Orlando	Orlando		28.5384	-81.3789	P	PPL	US		FL				270934					
+1000047	Tampa	Tampa		27.9475	-82.4584	P	PPL	US		FL				335709					
+1000048	Salt Lake City	Salt Lake City		40.7608	-111.891	P	PPL	US		UT				186440					
+1000049	Boulder	Boulder		40.015	-105.2705	P	PPL	US		CO				97385					
+1000050	Palo Alto	Palo Alto		37.4419	-122.143	P	PPL	US		CA				64403					
+1000051	Mountain View	Mountain View		37.3861	-122.0839	P	PPL	US		CA				74066					
+1000052	Sunnyvale	Sunnyvale		37.3688	-122.0363	P	PPL	US		CA				140081					
+1000053	Santa Clara	Santa Clara		37.3541	-121.9552	P	PPL	US		CA				116468					
+1000054	Redmond	Redmond		47.674	-122.1215	P	PPL	US		WA				54144					
+1000055	Bellevue	Bellevue		47.6104	-122.2007	P	PPL	US		WA				122363					
+1000056	Cambridge	Cambridge		42.3751	-71.1056	P	PPL	US		MA				105162					
+1000057	Durham	Durham		35.994	-78.8986	P	PPL	US		NC				228330					
+1000058	Madison	Madison		43.0731	-89.4012	P	PPL	US		WI				233209					
+1000059	Ann Arbor	Ann Arbor		42.2808	-83.743	P	PPL	US		MI				113934					
+1000060	Provo	Provo		40.2338	-111.6585	P	PPL	US		UT				112488					
+1000061	Newark	Newark		40.7357	-74.1724	P	PPL	US		NJ				277140					
+1000062	Jersey City	Jersey City		40.7282	-74.0776	P	PPL	US		NJ				247597					
+1000063	Brooklyn	Brooklyn		40.6501	-73.9496	P	PPL	US		NY				2300664					
+1000064	Paris	Paris		33.6609	-95.5555	P	PPL	US		TX				25171					
+1000065	Austin	Austin		43.6666	-92.9746	P	PPL	US		MN				24718					
+1000066	Portland	Portland		43.6615	-70.2553	P	PPL	US		ME				66318					
+1000067	Springfield	Springfield		39.799	-89.644	P	PPL	US		IL				116250					
+1000068	Springfield	Springfield		42.1015	-72.5898	P	PPL	US		MA				153060					
+1000069	Washington	Washington		40.1739	-80.2462	P	PPL	US		PA				13663					
+1000070	Toronto	Toronto		43.7001	-79.4163	P	PPL	CA		08				2600000					
+1000071	Vancouver	Vancouver		49.2497	-123.1193	P	PPL	CA		02				603502					
+1000072	Montreal	Montreal	Montréal	45.5088	-73.5878	P	PPL	CA		10				1600000					
+1000073	Ottawa	Ottawa		45.4112	-75.6981	P	PPL	CA		08				812129					
+1000074	Calgary	Calgary		51.0501	-114.0853	P	PPL	CA		01				1019942					
+1000075	London	London		42.9849	-81.2453	P	PPL	CA		08				346765					
+1000076	London	London	Greater London	51.5085	-0.1257	P	PPL	GB		ENG				7556900					
+1000077	Manchester	Manchester		53.4809	-2.2375	P	PPL	GB		ENG				395515					
+1000078	Cambridge	Cambridge		52.2	0.1167	P	PPL	GB		ENG				123867					
+1000079	Edinburgh	Edinburgh		55.9521	-3.1965	P	PPL	GB		SCT				464990					
+1000080	Dublin	Dublin		53.3331	-6.2489	P	PPL	IE		L				1024027					
+1000081	Berlin	Berlin		52.5244	13.4105	P	PPL	DE		16				3426354					
+1000082	Munich	Munich	Muenchen,München	48.1374	11.5755	P	PPL	DE		02				1260391					
+1000083	Paris	Paris		48.8534	2.3488	P	PPL	FR		11				2138551					
+1000084	Amsterdam	Amsterdam		52.374	4.8897	P	PPL	NL		07				741636					
+1000085	Madrid	Madrid		40.4165	-3.7026	P	PPL	ES		29				3255944					
+1000086	Barcelona	Barcelona		41.3888	2.159	P	PPL	ES		56				1620943					
+1000087	Stockholm	Stockholm		59.3326	18.0649	P	PPL	SE		26				1515017					
+1000088	Zurich	Zurich	Zürich	47.3667	8.55	P	PPL	CH		ZH				341730					
+1000089	Warsaw	Warsaw		52.2298	21.0118	P	PPL	PL		78				1702139					
+1000090	Tel Aviv	Tel Aviv		32.0809	34.7806	P	PPL	IL		05				432892					
+1000091	Bengaluru	Bengaluru	Bangalore	12.9719	77.5937	P	PPL	IN		19				8443675					
+1000092	Hyderabad	Hyderabad		17.384	78.4564	P	PPL	IN		40				6809970					
+1000093	Mumbai	Mumbai	Bombay	19.0144	72.8479	P	PPL	IN		16				12691836					
+1000094	Singapore	Singapore		1.2897	103.8501	P	PPL	SG		00				3547809					
+1000095	Tokyo	Tokyo		35.6895	139.6917	P	PPL	JP		40				8336599					
+1000096	Sydney	Sydney		-33.8678	151.2073	P	PPL	AU		02				4627345					
+1000097	Melbourne	Melbourne		-37.814	144.9633	P	PPL	AU		07				4529500					
+1000098	Sao Paulo	Sao Paulo	São Paulo	-23.5475	-46.6361	P	PPL	BR		27				10021295					
+1000099	Mexico City	Mexico City	Ciudad de México	19.4285	-99.1277	P	PPL	MX		09				12294193					

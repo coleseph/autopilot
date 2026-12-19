@@ -1,0 +1,7 @@
+# extractKnockouts eval (T-306)
+
+- `golden.jsonl` (318 cases) and `injection.jsonl` come from `tools/evals/gen_knockouts.py` (`--check` verifies them). All postings are synthetic with made-up companies. Counts: 45 required positives each for citizenship, clearance, licence and on_site, 33 for no_sponsorship, 5 two-knockout postings, 100 negatives (60 hard: "authorized to work in the US", "clearance sale", "license to our software", "AWS certification a plus", sponsorship offered, EEO boilerplate).
+- **AC 2 gate (recall >= 95% on required citizenship, clearance, licence, on-site):** the deterministic half runs in CI (`apps/workers/src/enrich/knockouts-eval.test.ts`: detector recall floor 0.95 on this set, zero required hits on negatives). The model half is graded by T-113 `match` in replay and nightly live runs. The pipeline stores model hits (after quote validation) and detector hits, so recall is at least the detector's.
+- Caveat: the detector patterns were tuned while the set was written, so detector recall on this set overstates its recall on real postings. The nightly live run is the unbiased number; do not lower the floor to fix a live regression, add patterns or phrases instead.
+- `match` compares whole knockout objects (kind, quote, detail, required) by normalized text, so its score is a strict lower bound on quality; the draft gate is the harness minimum of 0.7.
+- The manifest is `eval.draft.json` until AWS recordings exist (same rule as classifyEmail). Then rename to `eval.json` and drop `extractKnockouts` from `NO_MANIFEST_YET`.
