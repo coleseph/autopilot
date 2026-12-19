@@ -118,4 +118,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 audio sweep storage', () => {
       );
     });
   });
+
+  it('a forged scope or gate set by a caller opens nothing, and the gate is closed after a call', async () => {
+    const other = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      other,
+      'wos_other',
+      'other@example.test',
+    ]);
+    const old = await file('audio', '30 hours', 'clean');
+    await asRole(tdb.pool, 'autopilot_app', other, async (c) => {
+      await c.query("SELECT set_config('app.system_scope', 'audio_sweep', true)");
+      await c.query("SELECT set_config('app.audio_sweep', 'on', true)");
+      expect((await c.query('SELECT 1 FROM files WHERE id = $1', [old])).rowCount).toBe(0);
+      expect((await c.query('DELETE FROM files WHERE id = $1', [old])).rowCount).toBe(0);
+      await expect(c.query('SELECT * FROM app_audio_sweep_due(10)')).rejects.toThrow(
+        /permission denied/,
+      );
+    });
+    const gate = await data.withSystemTx(sweep, async (tx) => {
+      await listDueAudio(tx, 10);
+      return tx.execute(sql`SELECT coalesce(current_setting('app.audio_sweep', true), '') AS g`);
+    });
+    expect(gate.rows[0]).toMatchObject({ g: '' });
+    expect((await tdb.pool.query('SELECT 1 FROM files WHERE id = $1', [old])).rowCount).toBe(1);
+  });
 });
