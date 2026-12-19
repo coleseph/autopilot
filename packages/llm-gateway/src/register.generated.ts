@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e7651e8c28bc708ec371d56be5fb42c09fba536642d7efba216e5a03b0b0c4a9';
+export const REGISTER_HASH = '66fc19b680ac6b0f490bfe6fa6c7cc505b71ef4dfc33d8757535c178689c2bab';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -669,7 +669,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'support_access_grants.reason': { cls: 'S1', flags: 'F' },
   'support_access_grants.revoked_at': { cls: 'S1', flags: '' },
   'support_access_grants.scope': { cls: 'S1', flags: '' },
+  'support_access_grants.scopes': { cls: 'S1', flags: '' },
   'support_access_grants.staff_user_id': { cls: 'S1', flags: '' },
+  'support_access_grants.ticket_ref': { cls: 'S1', flags: '' },
   'support_access_grants.updated_at': { cls: 'S1', flags: '' },
   'support_access_grants.user_id': { cls: 'S1', flags: '' },
   'title_catalog.attribution': { cls: 'S0', flags: '' },

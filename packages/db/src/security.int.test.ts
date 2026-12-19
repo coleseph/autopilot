@@ -254,6 +254,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
         'autopilot_analytics',
         'autopilot_app',
         'autopilot_migrator',
+        'autopilot_support',
         'autopilot_worker',
       ]);
       for (const r of rows) expect([r.rolsuper, r.rolbypassrls]).toEqual([false, false]);

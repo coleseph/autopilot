@@ -5,6 +5,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { ProfilesService } from './profiles/types';
+import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { VoiceService } from './voice/types';
 
@@ -65,6 +66,7 @@ export interface AppDeps {
   db: Database;
   logger: Logger;
   profiles: ProfilesService;
+  support: SupportService;
   voice: VoiceService;
   preferences: PreferencesService;
 }

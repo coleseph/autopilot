@@ -33,4 +33,9 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('core-depends-only-on-contracts');
     expect(r.out).toContain('no-llm-gateway-internals');
   });
+
+  it('fails when apps/admin imports anything from packages/db except the support module', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('admin-imports-only-support-db');
+  });
 });

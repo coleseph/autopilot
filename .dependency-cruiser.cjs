@@ -34,6 +34,17 @@ module.exports = {
       to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
     },
     {
+      name: 'admin-imports-only-support-db',
+      comment:
+        'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
+      severity: 'error',
+      from: { path: '(^|/)apps/admin/' },
+      to: {
+        path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
+        pathNot: `${PKG}db/src/support\\.ts$`,
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},
