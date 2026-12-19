@@ -144,7 +144,7 @@ jobs:
             --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age \
             --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age \
             --error --metrics=off --sarif --sarif-output=semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@ff0a06e83cb2de871e5a09832bc6a81e7276941f # v3.28.18
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: ${{ !cancelled() && github.event.pull_request.head.repo.fork != true }}
         with:
           sarif_file: semgrep.sarif
