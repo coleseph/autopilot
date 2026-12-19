@@ -77,6 +77,24 @@ describe('parseSetCookie', () => {
     });
   });
 
+  it('forces Secure, Path=/ and HttpOnly on a __Host- cookie whatever the header says', () => {
+    expect(parseSetCookie('__Host-ap_csrf=tok; Path=/api; Max-Age=60')).toEqual({
+      name: '__Host-ap_csrf',
+      value: 'tok',
+      path: '/',
+      httpOnly: true,
+      secure: true,
+      sameSite: undefined,
+      maxAge: 60,
+    });
+    expect(parseSetCookie('__Host-ap_session=x; Path=/a; Secure; SameSite=Lax')).toMatchObject({
+      path: '/',
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+    });
+  });
+
   it('refuses cookies that are not the app’s own and malformed headers', () => {
     expect(parseSetCookie('other=1; Path=/')).toBeNull();
     expect(parseSetCookie('novalue')).toBeNull();
