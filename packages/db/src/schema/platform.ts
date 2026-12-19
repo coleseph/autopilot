@@ -43,9 +43,17 @@ export const deletionRequests = pgTable(
     scheduledFor: text('scheduled_for'), // S0
     completedAt: timestamp('completed_at', TZ), // S0
     status: text('status').notNull(), // S0
+    /** Proof of deletion (T-210 design 3.3): hook names and times, object count, consent summary. */
+    proof: jsonb('proof'), // S1
     ...timestamps(),
   },
-  (t) => [index('deletion_requests_status_idx').on(t.status, t.scheduledFor)],
+  (t) => [
+    index('deletion_requests_status_idx').on(t.status, t.scheduledFor),
+    check(
+      'deletion_requests_status_ck',
+      sql`${t.status} in ('scheduled', 'cancelled', 'running', 'completed', 'failed')`,
+    ),
+  ],
 );
 
 /** audit_events (user, T-105). user_id is NULL only for system-actor events without a subject user (T-102). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */

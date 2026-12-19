@@ -14,6 +14,7 @@
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
+    "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",

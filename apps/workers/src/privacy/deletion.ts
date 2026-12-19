@@ -1,0 +1,197 @@
+/**
+ * Account deletion engine (T-210, docs/design/T-210.md section 3). Each exported function is one
+ * idempotent step, so the DBOS workflow can retry any of them; `runAccountDeletion` runs them in
+ * order for tests and for callers outside the engine.
+ *
+ *   lock -> external hooks -> objects -> consent summary -> shred + database delete + proof
+ *
+ * The database delete runs last, only after every hook and object deletion succeeded, so a failure
+ * leaves the account intact and retryable. The wrapped DEK is destroyed before the row delete
+ * (crypto-shred), so even a failed cascade leaves no readable S3-class data.
+ */
+import { consents, deletionRequests, users, auditEvents, type DataAccess } from '@autopilot/db';
+import { currentTraceId } from '@autopilot/observability';
+import type { UserKeyring } from '@autopilot/crypto';
+import { randomUUID } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+import type { ExternalDeletionHook } from './hooks.js';
+
+/** Object prefixes that hold a user's data (design 3.2 step 3). `{id}` is the user id. */
+export const USER_OBJECT_PREFIXES = [
+  'users/{id}/',
+  'exports/{id}/',
+  'exports-tmp/{id}/',
+  'traces/{id}/',
+  'audio/{id}/',
+] as const;
+
+export interface ObjectEraser {
+  /** Deletes every object and version under the prefix; returns how many were removed. */
+  deleteByPrefix(prefix: string): Promise<number>;
+}
+
+export interface DeletionDeps {
+  data: DataAccess;
+  keyring: Pick<UserKeyring, 'shred'>;
+  objects: ObjectEraser;
+  hooks: readonly ExternalDeletionHook[];
+  now?: () => Date;
+}
+
+export interface ConsentSummaryItem {
+  purpose: string;
+  policyVersion: string;
+  granted: boolean;
+  grantedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface DeletionProof {
+  hooks: Array<{ name: string; completedAt: string }>;
+  objectsDeleted: number;
+  /** Consent facts kept as legal proof; never carries ip_hash (design 3.3). */
+  consents: ConsentSummaryItem[];
+}
+
+export class DeletionNotAllowedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeletionNotAllowedError';
+  }
+}
+
+const scope = (reason: string, userId: string) => ({
+  scope: 'account_deletion' as const,
+  userId,
+  reason,
+  traceId: currentTraceId() ?? randomUUID(),
+});
+
+/** Step 1. Moves a scheduled (or already running) request to running; refuses anything else. */
+export async function lockDeletion(
+  deps: DeletionDeps,
+  userId: string,
+  requestId: string,
+): Promise<void> {
+  await deps.data.withSystemTx(scope('lock deletion', userId), async (tx) => {
+    const [row] = await tx
+      .select({
+        status: deletionRequests.status,
+        // The grace period is judged on the database clock; an unset or unparsable time is not due.
+        due: sql<boolean>`coalesce(${deletionRequests.scheduledFor}::timestamptz <= now(), false)`,
+      })
+      .from(deletionRequests)
+      .where(and(eq(deletionRequests.id, requestId), eq(deletionRequests.userId, userId)));
+    if (row === undefined) throw new DeletionNotAllowedError('no such deletion request');
+    if (!row.due) throw new DeletionNotAllowedError('not due');
+    if (row.status === 'running') return;
+    if (row.status !== 'scheduled')
+      throw new DeletionNotAllowedError(`deletion request is ${row.status}`);
+    await tx
+      .update(deletionRequests)
+      .set({ status: 'running' })
+      .where(eq(deletionRequests.id, requestId));
+  });
+}
+
+/** Step 2. Runs every hook in order; a throwing hook stops the run and blocks the database step. */
+export async function runHooks(
+  deps: DeletionDeps,
+  userId: string,
+): Promise<DeletionProof['hooks']> {
+  const done: DeletionProof['hooks'] = [];
+  for (const hook of deps.hooks) {
+    await hook.run(userId);
+    done.push({ name: hook.name, completedAt: (deps.now?.() ?? new Date()).toISOString() });
+  }
+  return done;
+}
+
+/** Step 3. Removes every object under the user's prefixes. */
+export async function deleteUserObjects(deps: DeletionDeps, userId: string): Promise<number> {
+  let total = 0;
+  for (const template of USER_OBJECT_PREFIXES)
+    total += await deps.objects.deleteByPrefix(template.replace('{id}', userId));
+  return total;
+}
+
+/** Step 4. Reads the consent facts that become part of the proof (no ip_hash). */
+export async function summariseConsents(
+  deps: DeletionDeps,
+  userId: string,
+): Promise<ConsentSummaryItem[]> {
+  return deps.data.withSystemTx(scope('summarise consents', userId), async (tx) => {
+    const rows = await tx
+      .select({
+        purpose: consents.purpose,
+        policyVersion: consents.policyVersion,
+        granted: consents.granted,
+        grantedAt: consents.grantedAt,
+        revokedAt: consents.revokedAt,
+      })
+      .from(consents)
+      .where(eq(consents.userId, userId));
+    return rows.map((r) => ({
+      purpose: r.purpose,
+      policyVersion: r.policyVersion,
+      granted: r.granted,
+      grantedAt: r.grantedAt?.toISOString() ?? null,
+      revokedAt: r.revokedAt?.toISOString() ?? null,
+    }));
+  });
+}
+
+/**
+ * Step 5. Crypto-shred first, then in one transaction record the proof, write the audit row with
+ * no subject user, and delete the users row (the FK cascade removes everything the user owns).
+ */
+export async function finishDeletion(
+  deps: DeletionDeps,
+  userId: string,
+  requestId: string,
+  proof: DeletionProof,
+): Promise<void> {
+  await deps.keyring.shred(userId);
+  const completedAt = deps.now?.() ?? new Date();
+  await deps.data.withSystemTx(scope('delete account', userId), async (tx) => {
+    await tx
+      .update(deletionRequests)
+      .set({ status: 'completed', completedAt, proof })
+      .where(eq(deletionRequests.id, requestId));
+    await tx.insert(auditEvents).values({
+      userId: null,
+      actor: 'system:account_deletion',
+      action: 'account.delete.complete',
+      targetType: 'user',
+      targetId: userId,
+      reason: 'user_request',
+      traceId: currentTraceId() ?? null,
+    });
+    await tx.delete(users).where(eq(users.id, userId));
+  });
+}
+
+/** Marks the request failed (after retries are exhausted); the account stays as it was. */
+export async function failDeletion(
+  deps: DeletionDeps,
+  userId: string,
+  requestId: string,
+): Promise<void> {
+  await deps.data.withSystemTx(scope('fail deletion', userId), (tx) =>
+    tx.update(deletionRequests).set({ status: 'failed' }).where(eq(deletionRequests.id, requestId)),
+  );
+}
+
+export async function runAccountDeletion(
+  deps: DeletionDeps,
+  userId: string,
+  requestId: string,
+): Promise<DeletionProof> {
+  await lockDeletion(deps, userId, requestId);
+  const hooks = await runHooks(deps, userId);
+  const objectsDeleted = await deleteUserObjects(deps, userId);
+  const consentSummary = await summariseConsents(deps, userId);
+  const proof: DeletionProof = { hooks, objectsDeleted, consents: consentSummary };
+  await finishDeletion(deps, userId, requestId, proof);
+  return proof;
+}
