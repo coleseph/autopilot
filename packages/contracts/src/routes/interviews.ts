@@ -92,6 +92,8 @@ export const PrepStory = z.object({
   action: z.string(),
   result: z.string().nullable(),
   factIds: z.array(Id),
+  /** The cited facts' own text, for the citation chips (the user's data, from their bank). */
+  facts: z.array(z.object({ id: Id, text: z.string() })),
   /** The user changed the text: shown as "Your words", without citation chips. */
   edited: z.boolean(),
 });

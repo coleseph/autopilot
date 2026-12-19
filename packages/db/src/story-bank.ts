@@ -196,3 +196,16 @@ export async function hideStory(tx: Tx, userId: string, storyId: string): Promis
      WHERE id = ${storyId} AND user_id = ${userId} AND hidden_at IS NULL`);
   return (r.rowCount ?? 0) > 0;
 }
+
+/** Text of the user's own facts by id, for the citation chips on a story (design §9). */
+export async function factTexts(
+  tx: Tx,
+  userId: string,
+  ids: readonly string[],
+): Promise<{ id: string; text: string }[]> {
+  if (ids.length === 0) return [];
+  const r = await tx.execute<{ id: string; text: string }>(sql`
+    SELECT id, text FROM experience_facts
+     WHERE user_id = ${userId} AND id = ANY(${uuidArray(ids)}) AND text IS NOT NULL`);
+  return r.rows;
+}

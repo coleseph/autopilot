@@ -36,6 +36,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack routes (real Postgr
   let unlinked = '';
   let application = '';
   let storyId = '';
+  let fact = '';
 
   const call = (user: string, method: string, url: string, body?: object) =>
     app.inject({
@@ -87,7 +88,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack routes (real Postgr
       "INSERT INTO experience_items (user_id, title) VALUES ($1, 'Engineer') RETURNING id",
       [A],
     );
-    const fact = await one(
+    fact = await one(
       "INSERT INTO experience_facts (user_id, experience_item_id, text, user_verified_at) VALUES ($1, $2, 'Cut p99 latency by 40%', now()) RETURNING id",
       [A, role],
     );
@@ -218,7 +219,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack routes (real Postgr
         { kind: 'question_unanswered', questionId: Q1 },
         { kind: 'no_result', storyId },
       ],
-      stories: [{ id: storyId, edited: false, factIds: [expect.any(String)] }],
+      stories: [
+        {
+          id: storyId,
+          edited: false,
+          factIds: [fact],
+          facts: [{ id: fact, text: 'Cut p99 latency by 40%' }],
+        },
+      ],
       storiesOutcome: 'ok',
       brief: {
         status: 'ready',

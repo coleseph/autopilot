@@ -315,6 +315,7 @@ export const fakeInterviews: InterviewsService = {
       action: 'Did it.',
       result: null,
       factIds: [],
+      facts: [],
       edited: true,
     }),
   hideStory: (_tx, _u, storyId) => Promise.resolve({ storyId, hidden: true as const }),

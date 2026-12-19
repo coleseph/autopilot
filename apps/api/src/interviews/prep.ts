@@ -8,6 +8,7 @@ import {
   auditCoachAction,
   editStory,
   enqueuePrepPack,
+  factTexts,
   getPrepPack,
   hideStory,
   interviewItemApplication,
@@ -75,7 +76,9 @@ const oneOf = <T extends string>(xs: readonly T[], v: string | null, d: T): T =>
 const httpsOnly = (u: string | null): string | null =>
   u !== null && /^https:\/\/[^\s]+$/u.test(u) && z.url().safeParse(u).success ? u : null;
 
-export const toPrepStory = (s: StoryRow): PrepStory => ({
+type FactText = { readonly id: string; readonly text: string };
+
+export const toPrepStory = (s: StoryRow, facts: ReadonlyMap<string, string>): PrepStory => ({
   id: s.id,
   title: s.title,
   competencies: s.competencies,
@@ -84,8 +87,18 @@ export const toPrepStory = (s: StoryRow): PrepStory => ({
   action: s.action,
   result: s.result,
   factIds: s.factIds,
+  facts: s.factIds.flatMap((id): FactText[] => {
+    const text = facts.get(id);
+    return text === undefined ? [] : [{ id, text }];
+  }),
   edited: s.editedAt !== null,
 });
+
+async function withFacts(tx: Tx, userId: string, rows: readonly StoryRow[]): Promise<PrepStory[]> {
+  const texts = await factTexts(tx, userId, [...new Set(rows.flatMap((r) => r.factIds))]);
+  const byId = new Map(texts.map((f) => [f.id, f.text]));
+  return rows.map((r) => toPrepStory(r, byId));
+}
 
 const empty = (
   itemId: string,
@@ -111,7 +124,7 @@ export async function readPrepPack(tx: Tx, userId: string, itemId: string): Prom
   if (item.applicationId === null) return empty(itemId, null, 'needs_link');
   const row = await getPrepPack(tx, userId, item.applicationId);
   if (row === null) return empty(itemId, item.applicationId, 'none');
-  const stories = (await listStories(tx, userId)).map(toPrepStory);
+  const stories = await withFacts(tx, userId, await listStories(tx, userId));
   const visible = new Set(stories.map((s) => s.id));
   const q = StoredQuestions.safeParse(row.questions);
   const brief = StoredBrief.safeParse(row.brief);
@@ -195,7 +208,9 @@ export async function editOwnStory(
   const story = await editStory(tx, userId, storyId, edit);
   if (story === null) throw new AppError('not_found', 'Not found');
   await auditCoachAction(tx, userId, 'story.edited', 'story', storyId, currentTraceId() ?? null);
-  return toPrepStory(story);
+  const [out] = await withFacts(tx, userId, [story]);
+  if (out === undefined) throw new AppError('not_found', 'Not found');
+  return out;
 }
 
 export async function hideOwnStory(
