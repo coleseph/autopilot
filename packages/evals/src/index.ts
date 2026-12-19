@@ -13,3 +13,5 @@ export * from './runner.js';
 export * from './score.js';
 export * from './thresholds.js';
 export * from './types.js';
+export * from './datasets/parse-resume.js';
+export * from './datasets/parse-resume-adversarial.js';

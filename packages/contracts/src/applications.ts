@@ -138,6 +138,10 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /** T-203: one resume import; the workflow loads everything else under the owner's RLS scope. */
+  'workflow.resume_import': z
+    .object({ importId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'notify.needs_you': z
     .object({
       applicationId: UUID,

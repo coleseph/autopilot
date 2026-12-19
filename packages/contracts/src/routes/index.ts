@@ -16,6 +16,7 @@ import {
   authStepUpChallenge,
   authStepUpVerify,
 } from './auth';
+import { experienceImportsCreate, experienceImportsGet } from './experience';
 import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
 import { openapiDoc } from './openapi';
@@ -45,6 +46,8 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
+  'experience.importsCreate': experienceImportsCreate,
+  'experience.importsGet': experienceImportsGet,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.download': filesDownload,

@@ -9,6 +9,7 @@ import { registerPreferenceRoutes } from '../preferences/routes';
 import { registerVoiceRoutes } from '../voice/routes';
 import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
+import { registerExperienceRoutes } from '../experience/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
 export function registerRoutes(app: FastifyInstance): void {
@@ -22,4 +23,5 @@ export function registerRoutes(app: FastifyInstance): void {
   registerPrivacyRoutes(app);
   registerPreferenceRoutes(app);
   registerAnswerRoutes(app);
+  registerExperienceRoutes(app);
 }
