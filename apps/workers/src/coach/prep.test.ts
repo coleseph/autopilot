@@ -74,4 +74,17 @@ describe('briefSources', () => {
     const { sent } = briefSources({ ...job, descriptionText: '  ' }, []);
     expect(sent.map((s) => s.id)).toEqual(['s6']);
   });
+  it('links the company domain only when it is a bare hostname', () => {
+    for (const domain of [
+      'evil.example/path',
+      'a@b.example',
+      'host.example:8080',
+      'x',
+      'javascript:x',
+    ])
+      expect(
+        briefSources({ ...job, company: { ...job.company, domain } }, []).refs[1]?.url,
+      ).toBeNull();
+    expect(briefSources(job, []).refs[1]?.url).toBe('https://globex.example');
+  });
 });
