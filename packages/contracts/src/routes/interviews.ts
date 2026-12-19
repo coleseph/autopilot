@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PrepStageSchema } from '../applications';
-import { Id, strict } from '../common';
+import { Id, Page, PageQuery, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
 /**
@@ -37,7 +37,8 @@ export const interviewsList = defineContract({
   id: 'interviews.list',
   method: 'GET',
   path: '/v1/interviews',
-  response: z.object({ items: z.array(InterviewItem) }),
+  query: PageQuery,
+  response: Page(InterviewItem),
   auth: AUTH_WEB,
 });
 

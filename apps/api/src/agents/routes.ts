@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { denied } from './service';
 import { defineRoute } from '../routing/defineRoute';
+import { pageRequest, toPage } from '../routing/paging';
 
 function need<T>(v: T | null, what: string): T {
   if (v === null) throw new AppError('internal', `${what} missing in an authenticated route`);
@@ -23,7 +24,10 @@ export function registerAgentRoutes(app: FastifyInstance): void {
     svc().owns(t, principal.userId, id);
 
   defineRoute(app, agentsActionsList, {
-    handler: async (c) => ({ items: await svc().list(need(c.tx, 'transaction'), uid(c)) }),
+    handler: async (c) => {
+      const page = pageRequest(c.query);
+      return toPage(await svc().list(need(c.tx, 'transaction'), uid(c), page), page);
+    },
   });
   defineRoute(app, agentsActionApprove, {
     ownership,

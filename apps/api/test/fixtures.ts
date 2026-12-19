@@ -46,6 +46,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'privacy.requestExport': {},
   'privacy.exportStatus': {},
   'privacy.downloadExport': { params: { exportId: R1 } },
+  'applications.list': {},
+  'applications.detail': { params: { applicationId: R1 } },
   'applications.snapshot': { params: { applicationId: R1 } },
   'applications.prepare_answers': { params: { applicationId: R1 } },
   'applications.outcome': {

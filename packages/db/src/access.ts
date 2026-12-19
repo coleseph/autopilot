@@ -11,12 +11,21 @@ export interface DataAccess {
   close(): Promise<void>;
 }
 
-export function createDataAccess(options: PoolOptions): DataAccess {
+/** What a composition root holds: the facade plus a liveness probe for /readyz (T-701). */
+export interface DataAccessHandle extends DataAccess {
+  /** `select 1` on a pooled connection; rejects when the database is unreachable. */
+  ping(): Promise<void>;
+}
+
+export function createDataAccess(options: PoolOptions): DataAccessHandle {
   const pool = createPool(options);
   const db = createDatabase(pool);
   return {
     withUserTx: (userId, fn) => withUserTx(db, userId, fn),
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
     close: () => pool.end(),
+    ping: async () => {
+      await pool.query('select 1');
+    },
   };
 }

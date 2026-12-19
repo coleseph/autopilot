@@ -28,6 +28,7 @@ export default defineConfig({
             'apps/web/e2e/**/*.test.ts',
             'packages/*/src/**/*.e2e.test.ts',
             'apps/extension/e2e/**/*.e2e.test.ts',
+            'apps/runner/src/**/*.e2e.test.ts',
           ],
           exclude,
           testTimeout: 60_000,

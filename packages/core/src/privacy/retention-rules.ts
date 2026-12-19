@@ -323,6 +323,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'outreach_crawls',
+    register: '30 days',
+    rule: { kind: 'age', column: 'crawled_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'practice_schedule',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

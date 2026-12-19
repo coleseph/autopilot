@@ -135,4 +135,41 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
         .statusCode,
     ).toBe(400);
   });
+
+  it('pages with a cursor, caps the page size at 100 and refuses a forged cursor (T-727)', async () => {
+    for (const n of [1, 2, 3]) {
+      const ev = await tdb.pool.query<{ id: string }>(
+        "INSERT INTO email_events (user_id, gmail_message_id, category) VALUES ($1, $2, 'interview_scheduling') RETURNING id",
+        [B, `page-${String(n)}`],
+      );
+      await data.withUserTx(B, (tx) =>
+        insertInterviewItem(tx, {
+          userId: B,
+          emailEventId: ev.rows[0]?.id ?? '',
+          applicationId: null,
+          schedulingUrl: `https://calendly.com/x/${String(n)}`,
+          provider: 'calendly',
+          senderVerified: true,
+          replyBy: null,
+        }),
+      );
+    }
+    type Page = { items: { id: string }[]; nextCursor: string | null };
+    const one = (await call(B, 'GET', '/v1/interviews?limit=2')).json<Page>();
+    expect(one.items).toHaveLength(2);
+    expect(one.nextCursor).not.toBeNull();
+    const two = (
+      await call(
+        B,
+        'GET',
+        `/v1/interviews?limit=2&cursor=${encodeURIComponent(one.nextCursor ?? '')}`,
+      )
+    ).json<Page>();
+    expect(two.items).toHaveLength(1);
+    expect(two.nextCursor).toBeNull();
+    const ids = [...one.items, ...two.items].map((i) => i.id);
+    expect(new Set(ids).size).toBe(3);
+    expect((await call(B, 'GET', '/v1/interviews?limit=101')).statusCode).toBe(400);
+    expect((await call(B, 'GET', '/v1/interviews?cursor=bm90LW1pbmU')).statusCode).toBe(400);
+  });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, strict } from '../common';
+import { Id, Page, PageQuery, strict } from '../common';
 import { defineContract } from '../route';
 import { SupportActivityItem, SupportDuration, SupportGrant, SupportScope } from '../support';
 
@@ -27,7 +27,8 @@ export const supportGrantsList = defineContract({
   id: 'support.grants_list',
   method: 'GET',
   path: '/v1/support/grants',
-  response: z.object({ items: z.array(SupportGrant) }),
+  query: PageQuery,
+  response: Page(SupportGrant),
   auth: { kind: 'authenticated', audiences: ['web'] },
 });
 

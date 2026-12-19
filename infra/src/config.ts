@@ -34,6 +34,12 @@ export interface EnvConfig {
   readonly logLock: { readonly mode: 'governance' | 'compliance'; readonly days: number };
   /** Retain stateful resources on stack deletion. */
   readonly retainData: boolean;
+  /**
+   * Private URL of the attempt API for the Auto runner (T-409 part 3). Unset means the runner
+   * task is not deployed: it waits for the private endpoint (part 3b), so a public listener
+   * never has to carry `/v1/internal/auto-attempt/*`.
+   */
+  readonly autoRunnerApiUrl: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -66,6 +72,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     account: lookup(`${name}Account`),
     certificateArn: lookup(`${name}CertificateArn`),
     alertEmail: lookup(`${name}AlertEmail`),
+    autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
   };
   if (name === 'prod') {
     return {

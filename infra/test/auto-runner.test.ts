@@ -1,0 +1,175 @@
+/**
+ * T-409 part 3a (docs/design/T-409.md section 5): the Auto runner task has no task role, a
+ * read-only root filesystem, no capabilities and no secret in its definition; the attempt token
+ * is handed over by an S3 env file that only the execution role reads; and the launcher can
+ * start, stop and hand off but not read the hand-off back.
+ */
+import { describe, expect, it } from 'vitest';
+import { asArray, build, resources, TEST_CONTEXT, type CfnResource } from './helpers.js';
+
+const built = build({ ...TEST_CONTEXT, devAutoRunnerApiUrl: 'https://api.internal.example' });
+const all = resources(built.stacks.dev.platform);
+
+type Statement = {
+  Sid?: string;
+  Effect: string;
+  Action: string | string[];
+  Resource: unknown;
+  Condition?: unknown;
+};
+type Container = {
+  Name: string;
+  User: string;
+  ReadonlyRootFilesystem: boolean;
+  Environment: { Name: string; Value: string }[];
+  Secrets?: unknown;
+  LinuxParameters: { Capabilities: { Drop: string[] }; InitProcessEnabled: boolean };
+  MountPoints: { ContainerPath: string }[];
+};
+
+const taskDef = all.find(
+  ([id, r]) => r.Type === 'AWS::ECS::TaskDefinition' && id.startsWith('AutoRunnerTask'),
+)?.[1] as CfnResource;
+const props = taskDef.Properties ?? {};
+const container = (props.ContainerDefinitions as Container[])[0] as Container;
+
+const statementsFor = (roleIdPrefix: string): Statement[] =>
+  all
+    .filter(
+      ([, r]) =>
+        r.Type === 'AWS::IAM::Policy' && JSON.stringify(r.Properties?.Roles).includes(roleIdPrefix),
+    )
+    .flatMap(([, r]) =>
+      asArray((r.Properties?.PolicyDocument as { Statement: Statement[] }).Statement),
+    );
+
+describe('auto runner task definition', () => {
+  it('has no task role: the container holds no AWS credentials', () => {
+    expect(props.TaskRoleArn).toBeUndefined();
+    expect(props.ExecutionRoleArn).toBeDefined();
+  });
+
+  it('is locked down: read-only root, non-root, no capabilities, scratch only at /tmp', () => {
+    expect(container.ReadonlyRootFilesystem).toBe(true);
+    expect(container.User).toBe('10001:10001');
+    expect(container.LinuxParameters.Capabilities.Drop).toEqual(['ALL']);
+    expect(container.LinuxParameters.InitProcessEnabled).toBe(true);
+    expect(container.MountPoints.map((m) => m.ContainerPath)).toEqual(['/tmp']);
+  });
+
+  it('carries no token or secret in its definition, and runs as staging in dev', () => {
+    expect(container.Secrets).toBeUndefined();
+    const names = container.Environment.map((e) => e.Name).sort();
+    expect(names).toEqual(['ATTEMPT_API_URL', 'ENV']);
+    expect(container.Environment.find((e) => e.Name === 'ENV')?.Value).toBe('staging');
+    expect(JSON.stringify(props)).not.toMatch(/ATTEMPT_TOKEN/u);
+  });
+
+  it('runs in a security group with HTTPS egress only and no ingress', () => {
+    const sg = all.find(
+      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('AutoRunnerSg'),
+    )?.[1];
+    const egress = asArray(
+      sg?.Properties?.SecurityGroupEgress as { FromPort?: number; ToPort?: number }[],
+    );
+    expect(egress).toEqual([expect.objectContaining({ FromPort: 443, ToPort: 443 })]);
+    expect(sg?.Properties?.SecurityGroupIngress).toBeUndefined();
+  });
+});
+
+describe('auto runner hand-off', () => {
+  it('the execution role reads only attempt env files, and decrypts only via S3 on that bucket', () => {
+    const statements = statementsFor('AutoRunnerExecutionRole');
+    const read = statements.find((s) => s.Sid === 'ReadAttemptEnvFile');
+    expect(read?.Action).toBe('s3:GetObject');
+    expect(JSON.stringify(read?.Resource)).toMatch(/attempts\/\*/u);
+    const decrypt = statements.find((s) => s.Sid === 'DecryptAttemptEnvFile');
+    expect(JSON.stringify(decrypt?.Condition)).toMatch(/kms:ViaService/u);
+    expect(JSON.stringify(decrypt?.Condition)).toMatch(/kms:EncryptionContext:aws:s3:arn/u);
+    const actions = statements.flatMap((s) => asArray(s.Action)).sort();
+    expect(actions).not.toContain('secretsmanager:GetSecretValue');
+    expect(actions.some((a) => a.startsWith('ssm:'))).toBe(false);
+  });
+
+  it('the launcher can start, stop, hand off and delete, but never read the hand-off back', () => {
+    const statements = statementsFor('WorkersTaskRole').filter((s) =>
+      [
+        'RunAutoRunner',
+        'WatchAutoRunner',
+        'StopAutoRunner',
+        'TagRunnerTasksAtLaunch',
+        'PassRunnerExecutionRole',
+        'HandOffAttemptEnvFile',
+        'EncryptAttemptEnvFile',
+      ].includes(s.Sid ?? ''),
+    );
+    expect(statements.map((s) => s.Sid).sort()).toEqual([
+      'EncryptAttemptEnvFile',
+      'HandOffAttemptEnvFile',
+      'PassRunnerExecutionRole',
+      'RunAutoRunner',
+      'StopAutoRunner',
+      'TagRunnerTasksAtLaunch',
+      'WatchAutoRunner',
+    ]);
+    const handoff = statements.find((s) => s.Sid === 'HandOffAttemptEnvFile');
+    expect(asArray(handoff?.Action)).not.toContain('s3:GetObject');
+    const kms = statements.find((s) => s.Sid === 'EncryptAttemptEnvFile');
+    expect(asArray(kms?.Action)).not.toContain('kms:Decrypt');
+  });
+
+  it('the hand-off bucket expires env files within a day and is private and encrypted', () => {
+    const bucket = all.find(
+      ([id, r]) => r.Type === 'AWS::S3::Bucket' && id.startsWith('AutoRunnerHandoff'),
+    )?.[1];
+    expect(JSON.stringify(bucket?.Properties?.LifecycleConfiguration)).toMatch(
+      /"ExpirationInDays":1/u,
+    );
+    expect(JSON.stringify(bucket?.Properties?.BucketEncryption)).toMatch(/aws:kms/u);
+    expect(JSON.stringify(bucket?.Properties?.PublicAccessBlockConfiguration)).toMatch(
+      /"BlockPublicAcls":true/u,
+    );
+  });
+});
+
+describe('auto runner launcher limits', () => {
+  const launcher = statementsFor('WorkersTaskRole');
+  it('starts only tagged tasks and stops only tasks carrying the runner tag', () => {
+    const run = launcher.find((s) => s.Sid === 'RunAutoRunner');
+    expect(JSON.stringify(run?.Condition)).toMatch(/aws:RequestTag\/autopilot:role/u);
+    const stop = launcher.find((s) => s.Sid === 'StopAutoRunner');
+    expect(JSON.stringify(stop?.Condition)).toMatch(/aws:ResourceTag\/autopilot:role/u);
+    expect(asArray(stop?.Action)).toEqual(['ecs:StopTask']);
+  });
+});
+
+describe('auto runner hand-off bucket policy', () => {
+  it('denies reading attempt env files to everyone but the execution role', () => {
+    const policy = all.find(
+      ([id, r]) => r.Type === 'AWS::S3::BucketPolicy' && id.startsWith('AutoRunnerHandoff'),
+    )?.[1];
+    const statements = asArray(
+      (policy?.Properties?.PolicyDocument as { Statement: (Statement & { Principal?: unknown })[] })
+        .Statement,
+    );
+    const deny = statements.find((s) => s.Sid === 'OnlyRunnerExecutionRoleReadsAttemptEnvFiles');
+    expect(deny?.Effect).toBe('Deny');
+    expect(asArray(deny?.Action)).toEqual(['s3:GetObject', 's3:GetObjectVersion']);
+    expect(JSON.stringify(deny?.Condition)).toMatch(/ArnNotEquals/u);
+    expect(JSON.stringify(deny?.Condition)).toMatch(/aws:PrincipalArn/u);
+  });
+});
+
+describe('auto runner is opt-in', () => {
+  it('refuses to build for prod until egress is isolated (part 3b)', () => {
+    expect(() =>
+      build({ ...TEST_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
+    ).toThrow(/egress is isolated/u);
+  });
+
+  it('is not deployed without its private attempt API URL', () => {
+    const plain = build();
+    const names = resources(plain.stacks.dev.platform).map(([id]) => id);
+    expect(names.some((id) => id.startsWith('AutoRunner'))).toBe(false);
+  });
+});

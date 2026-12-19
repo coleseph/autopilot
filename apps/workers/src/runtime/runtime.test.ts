@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
@@ -46,6 +47,7 @@ const full: WorkerWiring = {
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
     practice: def('coach.practice'),
+    autoAttempt: def('auto.attempt'),
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
@@ -195,6 +197,32 @@ describe('startWorker (ADR-0026)', () => {
     });
     await runDrainLoop({ drainOnce }, stop.signal, 1);
     expect(drainOnce).toHaveBeenCalledTimes(3);
+  });
+
+  it('an idle loop holds a constant abort-listener count over 1,000 passes (T-710 AC 3)', async () => {
+    const stop = new AbortController();
+    let n = 0;
+    let peak = 0;
+    const drainOnce = vi.fn(() => {
+      n += 1;
+      peak = Math.max(peak, getEventListeners(stop.signal, 'abort').length);
+      if (n === 1000) stop.abort();
+      return Promise.resolve({ delivered: 0, failed: 0 });
+    });
+    await runDrainLoop({ drainOnce }, stop.signal, 0);
+    expect(drainOnce).toHaveBeenCalledTimes(1000);
+    expect(peak).toBeLessThanOrEqual(1);
+    expect(getEventListeners(stop.signal, 'abort')).toHaveLength(0);
+  });
+
+  it('aborting during an idle pause wakes the loop at once', async () => {
+    const stop = new AbortController();
+    const drainOnce = vi.fn(() => Promise.resolve({ delivered: 0, failed: 0 }));
+    const done = runDrainLoop({ drainOnce }, stop.signal, 60_000);
+    await new Promise((r) => setTimeout(r, 20));
+    stop.abort();
+    await done;
+    expect(drainOnce).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,0 +1,192 @@
+/** T-701 boot config: required variables, all-or-nothing groups, prod rules, value-free errors. */
+import { ConfigError } from '@autopilot/config';
+import { describe, expect, it } from 'vitest';
+import { GROUPS, loadBootConfig, REQUIRED_OUTSIDE_DEV, httpConfig } from './config';
+import { formatConfigError } from './main';
+
+const k = (name: string) => `${name}-`.padEnd(40, 'k');
+
+/** The smallest valid dev environment (fake auth, every fallback). */
+const DEV_ENV: Record<string, string> = {
+  ENV: 'dev',
+  DATABASE_URL: 'postgres://autopilot@127.0.0.1:54329/autopilot_dev',
+  API_ORIGIN: 'http://localhost:8080',
+  AUTH_PROVIDER: 'fake',
+  AUTH_GRANT_KEY: k('grant'),
+  AUTH_CSRF_KEY: k('csrf'),
+  AUTH_CONTEXT_KEY: k('context'),
+  AUTH_REFRESH_PEPPER: k('pepper'),
+  AUTH_COUNTER_KEY: k('counter'),
+};
+
+/** Fake Stripe-shaped values, assembled at runtime so no key-shaped literal sits in the repo. */
+const fakeStripeKey = (mode: 'test' | 'live') => ['rk', mode, 'x'.repeat(24)].join('_');
+const FAKE_WEBHOOK_SECRET = ['whsec', 'y'.repeat(24)].join('_');
+
+const PEM = '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n';
+const CONTACT = `1:${Buffer.alloc(32, 7).toString('base64')}`;
+
+const STAGING_ENV: Record<string, string> = {
+  ...DEV_ENV,
+  ENV: 'staging',
+  AUTOPILOT_ENV: 'staging',
+  AUTH_PROVIDER: 'workos',
+  WORKOS_API_KEY: 'sk_example_0123456789abcdef',
+  WORKOS_CLIENT_ID: 'client_0123456789',
+  WORKOS_COOKIE_PASSWORD: k('cookie'),
+  AUTH_SIGNING_KEY_PEM: PEM,
+  AWS_REGION: 'us-east-1',
+  KMS_DATA_KEY_ID: 'alias/autopilot/prod/data',
+  S3_QUARANTINE_BUCKET: 'autopilot-prod-quarantine',
+  S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents',
+  FILES_ENDPOINT: 'https://files.example.com',
+  CLAMD_HOST: 'clamd.internal',
+  CLAMD_PORT: '3310',
+  CONTACT_KEYS: CONTACT,
+};
+
+/** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */
+const PROD_ENV: Record<string, string | undefined> = {
+  ...STAGING_ENV,
+  ENV: 'prod',
+  AUTOPILOT_ENV: 'prod',
+  AUTH_SIGNING_KEY_PEM: undefined,
+};
+
+function issues(env: Record<string, string | undefined>): { path: string; message: string }[] {
+  try {
+    loadBootConfig(env);
+  } catch (e) {
+    if (e instanceof ConfigError) return [...e.issues];
+    throw e;
+  }
+  return [];
+}
+const paths = (env: Record<string, string | undefined>) => issues(env).map((i) => i.path);
+
+describe('loadBootConfig (T-701)', () => {
+  it('accepts the minimal dev environment and the full staging environment', () => {
+    expect(loadBootConfig(DEV_ENV).AUTH_PROVIDER).toBe('fake');
+    const staging = loadBootConfig(STAGING_ENV);
+    expect(staging.CONTACT_KEYS?.[0]?.version).toBe(1);
+    expect(staging.CONTACT_KEYS?.[0]?.key).toHaveLength(32);
+    expect(httpConfig(staging)).toMatchObject({ ENV: 'staging', PORT: 8080 });
+  });
+
+  it('refuses prod until the shared KV store and the KMS signer exist, and never takes a PEM', () => {
+    expect(issues(PROD_ENV)).toEqual([
+      { path: 'ENV', message: 'prod needs the shared KV store (T-709)' },
+      { path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' },
+    ]);
+    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' })).toEqual([
+      'ENV',
+    ]);
+    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
+  });
+
+  it.each(['DATABASE_URL', 'API_ORIGIN', 'AUTH_GRANT_KEY', 'AUTH_COUNTER_KEY'])(
+    'names a missing %s',
+    (name) => {
+      const env = { ...DEV_ENV, [name]: undefined };
+      expect(issues(env)).toContainEqual({ path: name, message: 'is required' });
+    },
+  );
+
+  it('treats an empty string as unset', () => {
+    expect(issues({ ...DEV_ENV, DATABASE_URL: '' })).toContainEqual({
+      path: 'DATABASE_URL',
+      message: 'is required',
+    });
+  });
+
+  it('never echoes a value, even a malformed secret', () => {
+    const marker = 'leak-marker-9f3c';
+    const env = {
+      ...DEV_ENV,
+      AUTH_GRANT_KEY: marker,
+      DATABASE_URL: `not a url ${marker}`,
+      CONTACT_KEYS: `x:${marker}`,
+      STRIPE_SECRET_KEY: `sk_${marker}`,
+      ENV: marker,
+    };
+    let err: unknown;
+    try {
+      loadBootConfig(env);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(ConfigError);
+    const text = `${(err as Error).message}\n${formatConfigError(err as ConfigError)}`;
+    expect(text).not.toContain(marker);
+    expect(text).toContain('AUTH_GRANT_KEY is malformed');
+    expect(text).toContain('DATABASE_URL is malformed');
+  });
+
+  it.each(Object.entries(GROUPS))('group %s is all-or-nothing', (_name, keys) => {
+    const [first, ...rest] = keys;
+    const env = {
+      ...DEV_ENV,
+      AWS_REGION: 'us-east-1',
+      [first]: STAGING_ENV[first] ?? sample(first),
+    };
+    expect(paths(env)).toEqual(rest);
+  });
+
+  it('requires real infrastructure outside dev and test', () => {
+    for (const name of REQUIRED_OUTSIDE_DEV) {
+      const env = { ...STAGING_ENV, [name]: undefined };
+      expect(paths(env)).toContain(name);
+    }
+    expect(paths({ ...STAGING_ENV, AUTH_PROVIDER: 'fake' })).toContain('AUTH_PROVIDER');
+    expect(paths({ ...STAGING_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
+  });
+
+  it('requires ENV and AUTOPILOT_ENV to agree', () => {
+    expect(paths({ ...DEV_ENV, AUTOPILOT_ENV: 'prod' })).toEqual(['AUTOPILOT_ENV']);
+  });
+
+  it('allows Stripe live keys only in prod', () => {
+    const stripe = {
+      STRIPE_SECRET_KEY: fakeStripeKey('live'),
+      STRIPE_WEBHOOK_SECRETS: FAKE_WEBHOOK_SECRET,
+    };
+    expect(paths({ ...DEV_ENV, ...stripe })).toEqual(['STRIPE_SECRET_KEY']);
+    expect(paths({ ...STAGING_ENV, ...stripe })).toEqual(['STRIPE_SECRET_KEY']);
+    expect(paths({ ...PROD_ENV, ...stripe })).not.toContain('STRIPE_SECRET_KEY');
+    expect(paths({ ...PROD_ENV, ...stripe, STRIPE_SECRET_KEY: fakeStripeKey('test') })).toContain(
+      'STRIPE_SECRET_KEY',
+    );
+  });
+
+  it('refuses reusing one secret for two auth keys', () => {
+    expect(paths({ ...DEV_ENV, AUTH_CSRF_KEY: DEV_ENV['AUTH_GRANT_KEY'] ?? '' })).toEqual([
+      'AUTH_CSRF_KEY',
+    ]);
+  });
+
+  it('needs a region whenever AWS resources are named', () => {
+    expect(paths({ ...DEV_ENV, KMS_DATA_KEY_ID: 'alias/x' })).toEqual(['AWS_REGION']);
+  });
+
+  it('needs the credentials key for Gmail on AWS KMS', () => {
+    const gmail = {
+      GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
+      GOOGLE_OAUTH_CLIENT_SECRET: k('google'),
+      GMAIL_REDIRECT_URI: 'https://app.example.com/settings/inbox/callback',
+      GMAIL_PUSH_AUDIENCE: 'https://api.example.com/v1/webhooks/gmail',
+      GMAIL_PUSH_SERVICE_ACCOUNT: 'push@example.iam.gserviceaccount.com',
+      GMAIL_PUSH_SUBSCRIPTION: 'projects/p/subscriptions/s',
+    };
+    expect(paths({ ...STAGING_ENV, ...gmail })).toEqual(['KMS_CREDENTIALS_KEY_ID']);
+    expect(paths({ ...STAGING_ENV, ...gmail, KMS_CREDENTIALS_KEY_ID: 'alias/c' })).toEqual([]);
+    expect(paths({ ...DEV_ENV, ...gmail })).toEqual([]); // local KMS makes its own key
+  });
+});
+
+function sample(key: string): string {
+  const samples: Record<string, string> = {
+    GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
+    STRIPE_SECRET_KEY: fakeStripeKey('test'),
+  };
+  return samples[key] ?? 'x';
+}
