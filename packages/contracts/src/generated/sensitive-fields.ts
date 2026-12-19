@@ -8,6 +8,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'enc_access_token',
   'enc_answers',
   'enc_auth_secret',
+  'enc_extracted_text',
   'enc_refresh_token',
   'enc_value',
   'file_id',
