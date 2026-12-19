@@ -11,7 +11,12 @@ import { applyTransition } from './applications.js';
 import { createDatabase, type Database } from './client.js';
 import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
 import { withSystemTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  insertTestSnapshot,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 function code(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
@@ -58,6 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
   });
 
   it('walks the One-tap happy path and records every edge', async () => {
+    await insertTestSnapshot(tdb.pool, user, appId);
     for (const e of [
       'queue',
       'start_draft',

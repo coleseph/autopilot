@@ -89,6 +89,18 @@ export async function sqlState(
  * initial state, so this inserts a queued row and then moves it the way applyTransition does
  * (flag + matching application_events row in one transaction), with event `test_seed`.
  */
+/** Test-only snapshot with opaque answers, so an application may enter `submitted` (T-411). */
+export async function insertTestSnapshot(
+  db: { query: (text: string, values: unknown[]) => Promise<unknown> },
+  userId: string,
+  applicationId: string,
+): Promise<void> {
+  await db.query(
+    "INSERT INTO application_snapshots (user_id, application_id, enc_answers, answers_digest, submitted_at) VALUES ($1, $2, '\\x00', 'test', now()) ON CONFLICT DO NOTHING",
+    [userId, applicationId],
+  );
+}
+
 export async function seedApplication(
   pool: pg.Pool,
   row: {
@@ -108,6 +120,7 @@ export async function seedApplication(
     );
     const id = rows[0]?.id;
     if (id === undefined) throw new Error('seedApplication: insert returned no row');
+    if (row.state === 'submitted') await insertTestSnapshot(client, row.userId, id);
     if (row.state !== 'queued') {
       await client.query("SELECT set_config('app.state_transition', $1, true)", [id]);
       await client.query('UPDATE applications SET state = $2, submitted_at = $3 WHERE id = $1', [

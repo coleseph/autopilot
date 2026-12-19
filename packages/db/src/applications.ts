@@ -18,6 +18,7 @@ import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
+import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import type { Tx } from './tx.js';
 
 export interface TraceRef {
@@ -100,6 +101,10 @@ export async function applyTransition(
       ...(resumeTo ? { resumeTo } : {}),
     },
   );
+
+  if (result.to === 'submitted' && !(await hasSnapshot(tx, row.id))) {
+    throw new SnapshotRequiredError(row.id);
+  }
 
   await tx.execute(sql`SELECT set_config('app.state_transition', ${row.id}, true)`);
   await tx.update(applications).set({ state: result.to }).where(eq(applications.id, row.id));

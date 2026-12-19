@@ -10,7 +10,12 @@ import {
   resolveNeedsYouItem,
   type DataAccess,
 } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  insertTestSnapshot,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -40,6 +45,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       .rows[0]?.state;
   const walk = async (id: string, events: string[]) => {
     const { applyTransition } = await import('@autopilot/db');
+    if (events.includes('submit_succeeded')) await insertTestSnapshot(tdb.pool, user, id);
     for (const event of events) {
       await data.withUserTx(user, (tx) =>
         applyTransition(tx, {
