@@ -415,6 +415,18 @@ describe('edge and cost', () => {
     platform.hasResourceProperties('AWS::WAFv2::WebACL', { Scope: 'REGIONAL' });
   });
 
+  it('every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy', () => {
+    const listeners = Object.values(
+      platform.findResources('AWS::ElasticLoadBalancingV2::Listener'),
+    );
+    expect(listeners.length).toBeGreaterThan(0);
+    for (const l of listeners) {
+      expect((l as { Properties: { SslPolicy?: string } }).Properties.SslPolicy).toBe(
+        'ELBSecurityPolicy-TLS13-1-2-2021-06',
+      );
+    }
+  });
+
   it('the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)', () => {
     const albs = Object.values(platform.findResources('AWS::ElasticLoadBalancingV2::LoadBalancer'));
     expect(albs).toHaveLength(1);
