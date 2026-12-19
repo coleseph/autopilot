@@ -179,3 +179,110 @@ export async function cardActiveElsewhere(
   );
   return res.rows[0]?.found === true;
 }
+
+/** The Stripe customer linked to this user, or null. Caller holds `billing_sync` for the user. */
+export async function loadBillingCustomerId(tx: Tx, userId: string): Promise<string | null> {
+  const res = await tx.execute<{ stripe_customer_id: string }>(sql`
+    SELECT stripe_customer_id FROM billing_customers WHERE user_id = ${userId}`);
+  return res.rows[0]?.stripe_customer_id ?? null;
+}
+
+/** A PG unique violation on `constraint`, through Drizzle's wrapping (`.cause`). */
+function isUniqueViolation(err: unknown, constraint: string): boolean {
+  for (let e: unknown = err, depth = 0; e !== null && e !== undefined && depth < 4; depth += 1) {
+    const pg = e as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (pg.code === '23505' && pg.constraint === constraint) return true;
+    e = pg.cause;
+  }
+  return false;
+}
+
+export interface FingerprintClaim {
+  readonly stripeSubscriptionId: string;
+  readonly fingerprintHmac: Uint8Array;
+  readonly keyVersion: number;
+  /** The subscription grants (or would grant) a plan, so it should hold the card. */
+  readonly wantsActive: boolean;
+}
+
+export type FingerprintOutcome = 'active' | 'inactive' | 'duplicate';
+
+/**
+ * Records which card each subscription pays with and claims the card for the granting ones
+ * (S1, AB-06). Caller holds `withSystemTx('billing_sync', userId)`.
+ *
+ * - Serialised per card with `pg_advisory_xact_lock('billing:fp:<hmac>')`, so two users' syncs on
+ *   one card cannot both pass the check.
+ * - A card that another user's active subscription holds is a duplicate: the row is stored
+ *   inactive and the caller blocks the subscription.
+ * - The partial unique index is the backstop. A unique violation on it (a race the lock did not
+ *   cover, such as a different key version) is a duplicate too, never a crash or a retry
+ *   (watchdog carry-over 3). It runs in a savepoint so the transaction survives it.
+ * - One user with two granting subscriptions on one card keeps one active row; the other is
+ *   inactive and not blocked (it is the same payer).
+ */
+export async function claimPaymentFingerprint(
+  tx: Tx,
+  userId: string,
+  claim: FingerprintClaim,
+): Promise<FingerprintOutcome> {
+  const hmac = Buffer.from(claim.fingerprintHmac);
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`billing:fp:${hmac.toString('hex')}`}, 0))`,
+  );
+  const store = (active: boolean) =>
+    tx.execute(sql`
+      INSERT INTO payment_fingerprints (user_id, stripe_subscription_id, fingerprint_hmac, key_version, active)
+      VALUES (${userId}, ${claim.stripeSubscriptionId}, ${hmac}, ${claim.keyVersion}, ${active})
+      ON CONFLICT (stripe_subscription_id) DO UPDATE SET
+        fingerprint_hmac = excluded.fingerprint_hmac, key_version = excluded.key_version,
+        active = excluded.active
+      WHERE payment_fingerprints.user_id = excluded.user_id`);
+  if (!claim.wantsActive) {
+    await store(false);
+    return 'inactive';
+  }
+  if (await cardActiveElsewhere(tx, claim.fingerprintHmac, userId)) {
+    await store(false);
+    return 'duplicate';
+  }
+  const own = await tx.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM payment_fingerprints
+     WHERE fingerprint_hmac = ${hmac} AND active
+       AND stripe_subscription_id <> ${claim.stripeSubscriptionId}`);
+  if ((own.rows[0]?.n ?? 0) > 0) {
+    await store(false);
+    return 'inactive';
+  }
+  try {
+    await tx.transaction(async (sp) => {
+      await sp.execute(sql`
+        INSERT INTO payment_fingerprints (user_id, stripe_subscription_id, fingerprint_hmac, key_version, active)
+        VALUES (${userId}, ${claim.stripeSubscriptionId}, ${hmac}, ${claim.keyVersion}, true)
+        ON CONFLICT (stripe_subscription_id) DO UPDATE SET
+          fingerprint_hmac = excluded.fingerprint_hmac, key_version = excluded.key_version,
+          active = true
+        WHERE payment_fingerprints.user_id = excluded.user_id`);
+    });
+    return 'active';
+  } catch (err) {
+    if (!isUniqueViolation(err, 'payment_fingerprints_active_key')) throw err;
+    await store(false);
+    return 'duplicate';
+  }
+}
+
+const SUBSCRIPTION_ID = /^sub_[A-Za-z0-9]{1,64}$/u;
+
+/** Releases the card of every subscription of this user not in `keep` (canceled or gone). */
+export async function releasePaymentFingerprints(
+  tx: Tx,
+  userId: string,
+  keep: readonly string[],
+): Promise<void> {
+  if (!keep.every((id) => SUBSCRIPTION_ID.test(id))) throw new Error('bad subscription id');
+  await tx.execute(sql`
+    UPDATE payment_fingerprints SET active = false
+     WHERE user_id = ${userId} AND active
+       AND NOT (stripe_subscription_id = ANY(${`{${keep.join(',')}}`}::text[]))`);
+}

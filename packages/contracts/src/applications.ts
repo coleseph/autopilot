@@ -51,6 +51,8 @@ export const APPLICATION_EVENTS = [
   'retry_submit',
   'give_up',
   'mark_submitted_manually',
+  /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
+  'undo_observed_submit',
   'raise_needs_you',
   'resolve_needs_you',
   'withdraw',
@@ -196,6 +198,13 @@ export const OUTBOX_PAYLOADS = {
   /** T-210: the user's data export is ready. Ids only; the email carries no download link (AB-15). */
   'notify.export_ready': z
     .object({ exportId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-508: a subscription was cancelled and refunded because its card already pays for another
+   * account (S1, AB-06). Ids only; the email names no card and no other account.
+   */
+  'notify.billing_blocked': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   'notify.status_change': z
     .object({

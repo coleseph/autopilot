@@ -1104,6 +1104,15 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
+                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsstripewebhooksecretBF919555",
+                },
+                {
                   "Ref": "SecretsvoyageapikeyBD8ECAFD",
                 },
                 {
@@ -5820,6 +5829,84 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "Secretsstripebillinghmackey1C89AAB3": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: stripe-billing-hmac-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/stripe-billing-hmac-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretsstripesecretkey72C560D0": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: stripe-secret-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/stripe-secret-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "SecretsstripewebhooksecretBF919555": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: stripe-webhook-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/stripe-webhook-secret",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
     "SecretsvoyageapikeyBD8ECAFD": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -8811,6 +8898,15 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsstripewebhooksecretBF919555",
                 },
                 {
                   "Ref": "SecretsvoyageapikeyBD8ECAFD",
@@ -13854,6 +13950,84 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/google-oauth-client",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsstripebillinghmackey1C89AAB3": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: stripe-billing-hmac-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/stripe-billing-hmac-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsstripesecretkey72C560D0": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: stripe-secret-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/stripe-secret-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "SecretsstripewebhooksecretBF919555": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: stripe-webhook-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/stripe-webhook-secret",
         "Tags": [
           {
             "Key": "app",

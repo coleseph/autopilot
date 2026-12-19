@@ -31,6 +31,12 @@ export interface ExtensionService {
     input: OutcomeInput,
   ): Promise<{ state: ApplicationState; changed: boolean }>;
   ownsApplication(tx: UserTx, userId: string, applicationId: string): Promise<boolean>;
+  /** Undoes an extension-observed submit (409 when the window has closed). */
+  undoObservedSubmit(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+  ): Promise<{ state: ApplicationState }>;
   saveJob(
     tx: UserTx,
     userId: string,
