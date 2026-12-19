@@ -260,6 +260,13 @@
       "when": 1797692159552,
       "tag": "0040_t508_usage_meter",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797699917439,
+      "tag": "0041_t602_audio_sweep",
+      "breakpoints": true
     }
   ]
 }

@@ -91,6 +91,15 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'List accounts with usage still to report to Stripe',
   },
+  /**
+   * Audio sweeper and voice health checks (T-602 sections 3 and 4): finds practice audio files older than 23 h 30 min across
+   * users and clears the session link, then deletes the file row. Policies on files and
+   * practice_sessions (migration 0041) show only those rows.
+   */
+  audio_sweep: {
+    subject: 'none',
+    description: 'Delete practice audio that is about to pass 24 hours; record voice health checks',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**

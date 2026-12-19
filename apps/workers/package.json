@@ -13,6 +13,7 @@
   "dependencies": {
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/billing": "workspace:*",
+    "@autopilot/speech": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
