@@ -37,6 +37,7 @@ export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
 export * from './enrichment.js';
 export * from './geo.js';
 export * from './scopes.js';
+export * from './vector.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
 export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
