@@ -39,6 +39,7 @@ export default defineConfig(
       'tools/ci/fixtures/**',
       '.semgrep/**',
       '**/*.cjs',
+      'packages/observability/src/classification.generated.ts',
       '**/cdk.out/**',
     ],
   },
@@ -105,6 +106,17 @@ export default defineConfig(
           message: 'Register routes with defineRoute (apps/api/src/routing/defineRoute.ts).',
         },
       ],
+    },
+  },
+  {
+    // Integration tests create their own throwaway database.
+    files: ['packages/observability/src/**/*.int.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS] }] },
+  },
+  {
+    files: ['tools/**/*.mjs'],
+    languageOptions: {
+      globals: { URL: 'readonly', process: 'readonly', console: 'readonly' },
     },
   },
   {
