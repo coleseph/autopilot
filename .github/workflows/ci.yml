@@ -102,12 +102,22 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # T-709: the shared KvStore contract and multi-task tests run against a real Valkey.
+      valkey:
+        image: ghcr.io/valkey-io/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
           allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 production.cloudflare.docker.com:443
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -117,6 +127,7 @@ jobs:
         env:
           CI: 'true'
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          VALKEY_URL: redis://localhost:6379/9
   semgrep:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

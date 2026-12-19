@@ -1,0 +1,148 @@
+/**
+ * The shared KvStore on Valkey (T-709, D-23, ADR-0027): ElastiCache Serverless for Valkey in the
+ * private subnets, TLS, IAM auth. Every API task reads and writes the same pairing codes, deny
+ * lists, lockout counters and rate-limit windows.
+ *
+ * Fail closed: a command is never retried and has a 500 ms deadline (queued while the client
+ * reconnects included), so an unreachable store surfaces within that time as `KvUnavailableError`
+ * (503) instead of a guess. The client reconnects in the background. Every script touches one key, so the store
+ * works on a cluster-mode endpoint too. Keys are hashed by `hashKeys` before they reach here.
+ */
+import { Redis, type RedisOptions } from 'ioredis';
+import { KvUnavailableError, hashKeys } from './kv.js';
+import type { KvStore } from './types.js';
+
+/** The commands this store uses, so tests can stand a fake in for the client. */
+export type ValkeyClient = Pick<Redis, 'get' | 'set' | 'del' | 'getdel' | 'eval'>;
+
+/** Command deadline: well under the API's 30 s request timeout, far above Valkey's sub-ms p99. */
+export const KV_COMMAND_TIMEOUT_MS = 500;
+
+/** INCR, and start the TTL when the key is new or (defensively) has none. Returns the count. */
+const INCR = `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 or redis.call('PTTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return n`;
+
+/** Fixed window: INCR, PEXPIRE on the first hit, and return {count, ms left}. */
+const HIT = `
+local n = redis.call('INCR', KEYS[1])
+local ttl = redis.call('PTTL', KEYS[1])
+if n == 1 or ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {n, ttl}`;
+
+function positiveInt(n: number, what: string): number {
+  if (!Number.isSafeInteger(n) || n <= 0)
+    throw new RangeError(`${what} must be a positive integer`);
+  return n;
+}
+
+/**
+ * Runs one command with a deadline; any failure (connection, timeout, server error) becomes
+ * KvUnavailableError. The deadline also bounds a command queued while the client reconnects.
+ */
+async function call<T>(op: () => Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new KvUnavailableError());
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([op(), deadline]);
+  } catch {
+    throw new KvUnavailableError();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export class ValkeyKv implements KvStore {
+  constructor(
+    private readonly client: ValkeyClient,
+    private readonly timeoutMs = KV_COMMAND_TIMEOUT_MS,
+  ) {}
+
+  get(key: string): Promise<string | null> {
+    return call(() => this.client.get(key), this.timeoutMs);
+  }
+
+  async setNx(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    const ttl = positiveInt(ttlSeconds, 'ttl');
+    return (
+      (await call(() => this.client.set(key, value, 'EX', ttl, 'NX'), this.timeoutMs)) === 'OK'
+    );
+  }
+
+  async set(key: string, value: string, ttlSeconds: number): Promise<void> {
+    const ttl = positiveInt(ttlSeconds, 'ttl');
+    await call(() => this.client.set(key, value, 'EX', ttl), this.timeoutMs);
+  }
+
+  async delete(key: string): Promise<void> {
+    await call(() => this.client.del(key), this.timeoutMs);
+  }
+
+  async incr(key: string, ttlSeconds: number): Promise<number> {
+    const ttl = positiveInt(ttlSeconds, 'ttl');
+    return Number(await call(() => this.client.eval(INCR, 1, key, ttl), this.timeoutMs));
+  }
+
+  take(key: string): Promise<string | null> {
+    return call(() => this.client.getdel(key), this.timeoutMs);
+  }
+
+  async hit(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }> {
+    const ms = positiveInt(windowMs, 'window');
+    const out: unknown = await call(() => this.client.eval(HIT, 1, key, ms), this.timeoutMs);
+    const [count, ttlMs]: unknown[] = Array.isArray(out) ? (out as unknown[]) : [];
+    if (typeof count !== 'number' || typeof ttlMs !== 'number') throw new KvUnavailableError();
+    return { count, ttlMs };
+  }
+}
+
+export interface ValkeyKvConfig {
+  /** `rediss://host:6379` in production (TLS); `redis://` only for local tests. */
+  readonly url: string;
+  /** HMAC key for store keys (T-709 AC 5), at least 32 bytes. */
+  readonly keySecret: string | Buffer;
+  readonly username?: string;
+  /** Static password, or the current IAM auth token (part 2 wires the token refresh). */
+  readonly password?: string;
+  /** Per-command timeout; past it the request fails closed. */
+  readonly commandTimeoutMs?: number;
+}
+
+export function valkeyClientOptions(cfg: ValkeyKvConfig): Omit<RedisOptions, 'replyMapping'> {
+  const tls = cfg.url.startsWith('rediss://');
+  return {
+    // Queue while (re)connecting so a fresh task does not fail its first requests; `call`'s
+    // deadline bounds the wait, and a failed connect attempt rejects the queue at once.
+    enableOfflineQueue: true,
+    maxRetriesPerRequest: 0,
+    commandTimeout: cfg.commandTimeoutMs ?? KV_COMMAND_TIMEOUT_MS,
+    connectTimeout: 2_000,
+    // Keep reconnecting in the background (capped backoff); requests meanwhile fail closed.
+    retryStrategy: (attempt) => Math.min(100 * attempt, 1_000),
+    ...(cfg.username === undefined ? {} : { username: cfg.username }),
+    ...(cfg.password === undefined ? {} : { password: cfg.password }),
+    ...(tls ? { tls: { minVersion: 'TLSv1.2' } } : {}),
+  };
+}
+
+/** Builds the shared store: Valkey client, hashed keys. Call `close()` on shutdown. */
+export function createValkeyKv(cfg: ValkeyKvConfig): { kv: KvStore; close: () => Promise<void> } {
+  const client = new Redis(cfg.url, valkeyClientOptions(cfg));
+  // Errors surface per command as KvUnavailableError; this only stops an unhandled 'error' event.
+  client.on('error', () => undefined);
+  return {
+    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret),
+    close: async () => {
+      client.disconnect();
+      await Promise.resolve();
+    },
+  };
+}
