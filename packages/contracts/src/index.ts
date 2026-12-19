@@ -21,6 +21,7 @@ export * from './routes/answers';
 export * from './routes/applications';
 export * from './routes/preferences';
 export * from './routes/inbox';
+export * from './routes/outreach';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

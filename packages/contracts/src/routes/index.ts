@@ -49,6 +49,7 @@ import {
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { openapiDoc } from './openapi';
+import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -107,6 +108,10 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
+  'contacts.list': contactsList,
+  'contacts.add': contactsAdd,
+  'contacts.markSuppressed': contactsMarkSuppressed,
+  'outreach.optOut': optOut,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
