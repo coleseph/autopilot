@@ -38,6 +38,7 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
+import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -51,6 +52,9 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
+  'privacy.requestDeletion': privacyDeletionRequest,
+  'privacy.cancelDeletion': privacyDeletionCancel,
+  'privacy.deletionStatus': privacyDeletionStatus,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,
