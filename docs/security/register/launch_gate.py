@@ -174,7 +174,35 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V1.2.4": [
+      "V3.4.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V3.4.6": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V14.2.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "allows no third-party origins (no scripts or trackers, T-005 S1)"},
+    ],
+    "V14.3.1": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "logout clears local, session, IndexedDB and Cache storage"},
+    ],
+    "V14.3.2": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
+    ],
+    "V14.3.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "no source file outside client-cache.ts and the sign-out button reads or writes browser storage"},
+    ],
+    "V3.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.1": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V1.2.2 an untrusted link must be https before the page renders it"},
+    ],
+    "V1.2.4": [
         {"kind": "ci", "job": "semgrep"},
     ],
     "V1.2.5": [
