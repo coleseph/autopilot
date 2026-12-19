@@ -5,6 +5,7 @@ import { createBannedGrader } from './graders/banned.js';
 import { createMatchGrader } from './graders/match.js';
 import { injectionGrader } from './graders/injection.js';
 import { createProvenanceGrader, type ProvenanceCheck } from './graders/provenance.js';
+import { createRolesGrader } from './graders/roles.js';
 import { createRubricGrader, type RubricJudge } from './graders/rubric.js';
 import { schemaGrader } from './graders/schema.js';
 import { scoreRoute, type CaseGrade, type RouteScore } from './score.js';
@@ -40,6 +41,9 @@ export function buildGraders(manifest: Manifest, deps: GraderDeps = {}): Map<str
         break;
       case 'injection':
         grader = injectionGrader;
+        break;
+      case 'roles':
+        grader = createRolesGrader();
         break;
       case 'rubric':
         if (!deps.judge) throw new Error(`rubric grader ${g.rubric ?? ''} needs a judge`);

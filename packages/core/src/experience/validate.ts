@@ -204,7 +204,12 @@ function monthWritten(month: number, year: number, window: string): boolean {
   const w = window.toLowerCase();
   if (new RegExp(`\\b${name}`, 'u').test(w)) return true;
   const yy = String(year).slice(2);
-  return new RegExp(`(?<!\\d)0?${String(month)}[/.-](?:${String(year)}|${yy})(?!\\d)`, 'u').test(w);
+  const m = String(month);
+  // 03/2021, 3.21, 03-2021 (month first) or 2021-03, 2021/3 (ISO order).
+  return (
+    new RegExp(`(?<!\\d)0?${m}[/.-](?:${String(year)}|${yy})(?!\\d)`, 'u').test(w) ||
+    new RegExp(`(?<!\\d)${String(year)}[/.-]0?${m}(?!\\d)`, 'u').test(w)
+  );
 }
 
 function validateFacts(
