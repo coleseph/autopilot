@@ -222,6 +222,18 @@ importers:
         specifier: ^4.23.16
         version: 4.23.16
 
+  packages/evals:
+    dependencies:
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+
   packages/inbox: {}
 
   packages/intents: {}
