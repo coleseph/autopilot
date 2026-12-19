@@ -40,7 +40,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: '(^|/)apps/workers/src/resume/sandbox/',
-        pathNot: '(^|/)apps/workers/src/resume/sandbox/(__tests__/|build\\.ts$|run-local\\.ts$|.*\\.test\\.ts$)',
+        pathNot:
+          '(^|/)apps/workers/src/resume/sandbox/(__tests__/|build\\.ts$|run-local\\.ts$|.*\\.test\\.ts$)',
       },
       to: {
         path: `${PKG}|(^|/)node_modules/(pg|drizzle-orm|@aws-sdk|@dbos-inc|esbuild)(/|$)|(^|/)apps/workers/src/(?!resume/sandbox/)`,

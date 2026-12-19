@@ -1275,6 +1275,17 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ResumeSandboxFnCF6FA554",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeResumeExtractor",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -4582,6 +4593,240 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "ResumeSandboxFnCF6FA554": {
+      "DependsOn": [
+        "NetworkVpcdataSubnet1RouteTableAssociationBA368FB8",
+        "NetworkVpcdataSubnet2RouteTableAssociation2B841231",
+        "ResumeSandboxRoleDefaultPolicy8058FFF2",
+        "ResumeSandboxRole3C46B74B",
+      ],
+      "Properties": {
+        "Architectures": [
+          "arm64",
+        ],
+        "Code": {
+          "ImageUri": {
+            "Fn::Join": [
+              "",
+              [
+                "111111111111.dkr.ecr.us-east-1.",
+                {
+                  "Ref": "AWS::URLSuffix",
+                },
+                "/autopilot/resume-extract:bootstrap",
+              ],
+            ],
+          },
+        },
+        "Description": "T-203 sandboxed resume text extraction (no network, no data access)",
+        "Environment": {
+          "Variables": {
+            "NODE_OPTIONS": "--disallow-code-generation-from-strings",
+          },
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "ResumeSandboxLogs262FB5D0",
+          },
+        },
+        "MemorySize": 1024,
+        "PackageType": "Image",
+        "ReservedConcurrentExecutions": 10,
+        "Role": {
+          "Fn::GetAtt": [
+            "ResumeSandboxRole3C46B74B",
+            "Arn",
+          ],
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Timeout": 30,
+        "VpcConfig": {
+          "SecurityGroupIds": [
+            {
+              "Fn::GetAtt": [
+                "ResumeSandboxSg67C9C7D0",
+                "GroupId",
+              ],
+            },
+          ],
+          "SubnetIds": [
+            {
+              "Ref": "NetworkVpcdataSubnet1SubnetE7C988E9",
+            },
+            {
+              "Ref": "NetworkVpcdataSubnet2Subnet7A99E9BE",
+            },
+          ],
+        },
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "ResumeSandboxFnEventInvokeConfig06933C15": {
+      "DependsOn": [
+        "NetworkVpcdataSubnet1RouteTableAssociationBA368FB8",
+        "NetworkVpcdataSubnet2RouteTableAssociation2B841231",
+      ],
+      "Properties": {
+        "FunctionName": {
+          "Ref": "ResumeSandboxFnCF6FA554",
+        },
+        "MaximumRetryAttempts": 0,
+        "Qualifier": "$LATEST",
+      },
+      "Type": "AWS::Lambda::EventInvokeConfig",
+    },
+    "ResumeSandboxLogs262FB5D0": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ResumeSandboxRole3C46B74B": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Resume extractor: own logs and VPC ENIs only; no data access",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ResumeSandboxRoleDefaultPolicy8058FFF2": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "ResumeSandboxLogs262FB5D0",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "ResumeSandboxLogs262FB5D0",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "OwnLogsOnly",
+            },
+            {
+              "Action": [
+                "ec2:AssignPrivateIpAddresses",
+                "ec2:CreateNetworkInterface",
+                "ec2:DeleteNetworkInterface",
+                "ec2:DescribeNetworkInterfaces",
+                "ec2:UnassignPrivateIpAddresses",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": "us-east-1",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "VpcAttach",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ResumeSandboxRoleDefaultPolicy8058FFF2",
+        "Roles": [
+          {
+            "Ref": "ResumeSandboxRole3C46B74B",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ResumeSandboxSg67C9C7D0": {
+      "Properties": {
+        "GroupDescription": "Resume extractor: no ingress, no egress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "255.255.255.255/32",
+            "Description": "Disallow all traffic",
+            "FromPort": 252,
+            "IpProtocol": "icmp",
+            "ToPort": 86,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
     "Secretsanthropicapikey30DB3C6A": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -7216,6 +7461,17 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ResumeSandboxFnCF6FA554",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeResumeExtractor",
             },
           ],
           "Version": "2012-10-17",
@@ -10857,6 +11113,245 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ResumeSandboxFnCF6FA554": {
+      "DependsOn": [
+        "NetworkVpcdataSubnet1RouteTableAssociationBA368FB8",
+        "NetworkVpcdataSubnet2RouteTableAssociation2B841231",
+        "NetworkVpcdataSubnet3RouteTableAssociation40F49659",
+        "ResumeSandboxRoleDefaultPolicy8058FFF2",
+        "ResumeSandboxRole3C46B74B",
+      ],
+      "Properties": {
+        "Architectures": [
+          "arm64",
+        ],
+        "Code": {
+          "ImageUri": {
+            "Fn::Join": [
+              "",
+              [
+                "222222222222.dkr.ecr.us-east-1.",
+                {
+                  "Ref": "AWS::URLSuffix",
+                },
+                "/autopilot/resume-extract:bootstrap",
+              ],
+            ],
+          },
+        },
+        "Description": "T-203 sandboxed resume text extraction (no network, no data access)",
+        "Environment": {
+          "Variables": {
+            "NODE_OPTIONS": "--disallow-code-generation-from-strings",
+          },
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "ResumeSandboxLogs262FB5D0",
+          },
+        },
+        "MemorySize": 1024,
+        "PackageType": "Image",
+        "ReservedConcurrentExecutions": 10,
+        "Role": {
+          "Fn::GetAtt": [
+            "ResumeSandboxRole3C46B74B",
+            "Arn",
+          ],
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Timeout": 30,
+        "VpcConfig": {
+          "SecurityGroupIds": [
+            {
+              "Fn::GetAtt": [
+                "ResumeSandboxSg67C9C7D0",
+                "GroupId",
+              ],
+            },
+          ],
+          "SubnetIds": [
+            {
+              "Ref": "NetworkVpcdataSubnet1SubnetE7C988E9",
+            },
+            {
+              "Ref": "NetworkVpcdataSubnet2Subnet7A99E9BE",
+            },
+            {
+              "Ref": "NetworkVpcdataSubnet3Subnet6505920D",
+            },
+          ],
+        },
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "ResumeSandboxFnEventInvokeConfig06933C15": {
+      "DependsOn": [
+        "NetworkVpcdataSubnet1RouteTableAssociationBA368FB8",
+        "NetworkVpcdataSubnet2RouteTableAssociation2B841231",
+        "NetworkVpcdataSubnet3RouteTableAssociation40F49659",
+      ],
+      "Properties": {
+        "FunctionName": {
+          "Ref": "ResumeSandboxFnCF6FA554",
+        },
+        "MaximumRetryAttempts": 0,
+        "Qualifier": "$LATEST",
+      },
+      "Type": "AWS::Lambda::EventInvokeConfig",
+    },
+    "ResumeSandboxLogs262FB5D0": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "ResumeSandboxRole3C46B74B": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Resume extractor: own logs and VPC ENIs only; no data access",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ResumeSandboxRoleDefaultPolicy8058FFF2": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "ResumeSandboxLogs262FB5D0",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "ResumeSandboxLogs262FB5D0",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "OwnLogsOnly",
+            },
+            {
+              "Action": [
+                "ec2:AssignPrivateIpAddresses",
+                "ec2:CreateNetworkInterface",
+                "ec2:DeleteNetworkInterface",
+                "ec2:DescribeNetworkInterfaces",
+                "ec2:UnassignPrivateIpAddresses",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": "us-east-1",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "VpcAttach",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ResumeSandboxRoleDefaultPolicy8058FFF2",
+        "Roles": [
+          {
+            "Ref": "ResumeSandboxRole3C46B74B",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ResumeSandboxSg67C9C7D0": {
+      "Properties": {
+        "GroupDescription": "Resume extractor: no ingress, no egress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "255.255.255.255/32",
+            "Description": "Disallow all traffic",
+            "FromPort": 252,
+            "IpProtocol": "icmp",
+            "ToPort": 86,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
     },
     "Secretsanthropicapikey30DB3C6A": {
       "DeletionPolicy": "Retain",
