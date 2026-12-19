@@ -4,7 +4,7 @@
  * the user's own applications, no other user's rows; the stored object is ciphertext bound to the
  * user and export; a missing key fails closed and stores nothing.
  */
-import { buildExportPlan } from '@autopilot/core';
+import { buildExportPlan, exportTempKey, fileObjectRef } from '@autopilot/core';
 import { KeyUnavailableError, UserKey } from '@autopilot/crypto';
 import { createDataAccess, encryptField, type DataAccess } from '@autopilot/db';
 import {
@@ -17,6 +17,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  deleteDownloadCopy,
   exportArchiveRef,
   expireExport,
   exportObjectKey,
@@ -54,6 +55,7 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
   const keyA = new UserKey(a, 1, randomBytes(32));
   const stored = new Map<string, Uint8Array>();
   let jobId = '';
+  let resumeId = '';
 
   const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);
   const one = async (text: string, params: unknown[] = []) =>
@@ -70,6 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
         id === a ? Promise.resolve(keyA) : Promise.reject(new KeyUnavailableError('no key')),
     },
     store: {
+      get: (k) => Promise.resolve(stored.get(k) ?? null),
       put: (k, body) => {
         stored.set(k, body);
         return Promise.resolve();
@@ -118,6 +121,32 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
       "INSERT INTO applications (user_id, job_id, state, ats) VALUES ($1, $2, 'queued', 'greenhouse')",
       [a, jobId],
     );
+    // Files: a sealed resume, a plain writing sample, a trace (never exported) and a quarantined
+    // upload (never exported); b's resume must not appear in a's archive.
+    const addFile = async (
+      user: string,
+      purpose: string,
+      scan: string,
+      name: string,
+      body: Uint8Array,
+      sealed: boolean,
+    ) => {
+      const id = randomUUID();
+      const objectKey = `${purpose}/${user}/${id}`;
+      stored.set(objectKey, sealed ? keyA.encrypt(fileObjectRef(user, id), body) : body);
+      await q(
+        `INSERT INTO files (id, user_id, purpose, object_key, original_filename, sha256, scan_status, dek_encrypted)
+         VALUES ($1,$2,$3,$4,$5,'00',$6,$7)`,
+        [id, user, purpose, objectKey, name, scan, sealed],
+      );
+      return id;
+    };
+    const te = new TextEncoder();
+    resumeId = await addFile(a, 'resume', 'clean', '../My Résumé.pdf', te.encode('RESUME-A'), true);
+    await addFile(a, 'writing_sample', 'clean', 'sample.txt', te.encode('SAMPLE-A'), false);
+    await addFile(a, 'trace', 'clean', 'trace.zip', te.encode('TRACE-A'), true);
+    await addFile(a, 'resume', 'quarantined', 'bad.pdf', te.encode('BAD-A'), false);
+    await addFile(b, 'resume', 'clean', 'b.pdf', te.encode('RESUME-B'), false);
     for (const id of [a, b])
       await q(`INSERT INTO notifications (user_id, channel, kind) VALUES ($1,'email',$2)`, [
         id,
@@ -143,7 +172,7 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
     const files = readZip(keyA.decrypt(exportArchiveRef(a, exportId), sealed));
 
     const plan = buildExportPlan().filter((t) => t.excluded === undefined);
-    expect([...files.keys()].sort()).toEqual(
+    expect([...files.keys()].filter((n) => !n.startsWith('files/')).sort()).toEqual(
       ['manifest.json', ...plan.map((t) => `tables/${t.table}.json`)].sort(),
     );
     const table = (name: string) =>
@@ -170,6 +199,57 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
     expect(manifest.omitted.some((o) => o.table === 'attempt_traces')).toBe(true);
     const status = await q('SELECT status FROM export_jobs WHERE id = $1', [exportId]);
     expect(status.rows[0]).toEqual({ status: 'ready' });
+
+    // Files: decrypted resume and plain sample only, under zip-safe names.
+    expect(files.get(`files/${resumeId}-My_R_sum_.pdf`)).toBe('RESUME-A');
+    expect([...files.keys()].filter((n) => n.startsWith('files/'))).toHaveLength(2);
+    expect(everything).not.toContain('TRACE-A');
+    expect(everything).not.toContain('BAD-A');
+    expect(everything).not.toContain('RESUME-B');
+    expect((JSON.parse(files.get('manifest.json') ?? '{}') as { files: number }).files).toBe(2);
+
+    // Ready notification enqueued once, in the same transaction, ids only.
+    const outbox = await q(
+      `SELECT topic, payload, idempotency_key FROM outbox WHERE topic = 'notify.export_ready' AND user_id = $1`,
+      [a],
+    );
+    expect(outbox.rows).toEqual([
+      {
+        topic: 'notify.export_ready',
+        payload: { exportId, userId: a },
+        idempotency_key: `export_ready:${exportId}`,
+      },
+    ]);
+  });
+
+  it('fails closed when a file object is missing: status failed, nothing stored', async () => {
+    const exportId = await queued(a);
+    const key = [...stored.keys()].find((k) => k.startsWith('writing_sample/'));
+    if (key === undefined) throw new Error('fixture missing');
+    const body = stored.get(key);
+    stored.delete(key);
+    try {
+      await expect(runExport(deps(), a, exportId)).rejects.toThrow('file object missing');
+    } finally {
+      if (body !== undefined) stored.set(key, body);
+    }
+    expect(stored.has(exportObjectKey(a, exportId))).toBe(false);
+    const status = await q('SELECT status FROM export_jobs WHERE id = $1', [exportId]);
+    expect(status.rows[0]).toEqual({ status: 'failed' });
+    const notified = await q(`SELECT count(*)::int AS n FROM outbox WHERE idempotency_key = $1`, [
+      `export_ready:${exportId}`,
+    ]);
+    expect(notified.rows).toEqual([{ n: 0 }]);
+  });
+
+  it('deletes a staged download copy by ids only', async () => {
+    const exportId = randomUUID();
+    const nonce = randomUUID();
+    const tmp = exportTempKey(a, exportId, nonce);
+    stored.set(tmp, new Uint8Array([1]));
+    await deleteDownloadCopy(deps(), a, exportId, nonce);
+    expect(stored.has(tmp)).toBe(false);
+    await expect(deleteDownloadCopy(deps(), a, exportId, '../x')).rejects.toThrow('nonce');
   });
 
   it('fails closed when the key cannot be unwrapped: status failed, nothing stored', async () => {

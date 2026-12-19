@@ -43,7 +43,11 @@ export async function createTestDatabase(
 }
 
 export type Role =
-  'autopilot_app' | 'autopilot_worker' | 'autopilot_analytics' | 'autopilot_support';
+  | 'autopilot_app'
+  | 'autopilot_worker'
+  | 'autopilot_analytics'
+  | 'autopilot_support'
+  | 'autopilot_breakglass';
 
 /**
  * Runs fn in a transaction as `role` with app.user_id set, then rolls back.
