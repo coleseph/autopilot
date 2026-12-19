@@ -1,11 +1,12 @@
 /**
  * Discovery repository (T-301): source registry, board claiming for the
  * scheduler, and the minimal job upsert that stores each job with its source's
- * terms flags (AC 3). T-306 extends the upsert with dedupe, content hashing and
- * versions. Call inside withSystemTx(scope 'discovery'); never do network I/O
+ * terms flags (AC 3). T-306 adds content hashing and versions to the upsert (dedupe is T-307). Call inside withSystemTx(scope 'discovery'); never do network I/O
  * inside that transaction (claim, fetch outside, then record).
  */
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
+import { storedDescription, upsertHashes } from '@autopilot/core';
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
@@ -112,7 +113,14 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
   }
 }
 
-/** Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags. */
+const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
+
+/**
+ * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
+ * content hash (T-306): when the hash changes the job's version goes up and it is queued for
+ * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
+ * call. A reopened (previously skipped) job is queued again too.
+ */
 export async function upsertDiscoveredJobs(
   tx: Tx,
   input: {
@@ -124,24 +132,47 @@ export async function upsertDiscoveredJobs(
   let n = 0;
   for (const job of input.jobs) {
     const terms = TermsFlagsSchema.parse(job.termsFlags);
+    const description = storedDescription(job.descriptionText);
+    const hashes = upsertHashes(
+      {
+        title: job.title,
+        locations: job.location === undefined || job.location === '' ? [] : [job.location],
+        description,
+        comp: { min: job.compMin, max: job.compMax, currency: job.compCurrency },
+      },
+      sha256Hex,
+    );
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, comp_currency,
-                        description_text, posted_at, first_seen_at, last_seen_at, terms_flags)
+                        description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
+                        normalized_title, description_hash, content_hash, version, enrich_status)
       VALUES (${input.sourceId}, ${input.boardId},
               (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
               ${job.externalId}, ${job.canonicalUrl}, ${job.title}, ${job.location ?? null},
               ${job.remoteType ?? null}, ${job.compMin ?? null}, ${job.compMax ?? null},
-              ${job.compCurrency ?? null}, ${job.descriptionText ?? null},
+              ${job.compCurrency ?? null}, ${description},
               ${job.postedAt?.toISOString() ?? null}, now(), now(),
-              ${JSON.stringify(terms)}::jsonb)
+              ${JSON.stringify(terms)}::jsonb,
+              ${hashes.normalizedTitle}, ${hashes.descriptionHash}, ${hashes.contentHash}, 1, 'pending')
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
-        terms_flags = EXCLUDED.terms_flags`);
+        terms_flags = EXCLUDED.terms_flags,
+        normalized_title = EXCLUDED.normalized_title,
+        description_hash = EXCLUDED.description_hash,
+        content_hash = EXCLUDED.content_hash,
+        version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                       THEN coalesce(jobs.version, 0) + 1 ELSE coalesce(jobs.version, 1) END,
+        enrich_status = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                              OR jobs.enrich_status = 'skipped' THEN 'pending'
+                             ELSE jobs.enrich_status END,
+        enrich_attempts = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                OR jobs.enrich_status = 'skipped' THEN 0
+                               ELSE jobs.enrich_attempts END`);
     n += 1;
   }
   return n;
