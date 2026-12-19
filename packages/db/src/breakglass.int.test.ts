@@ -3,6 +3,7 @@
  * users, and can write nothing (docs/design/T-512.md section 6). Real Postgres.
  */
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DATABASE_URL,
@@ -32,24 +33,60 @@ describe.skipIf(DATABASE_URL === undefined)('break-glass role (database)', () =>
     await tdb.drop();
   });
 
-  it('is a read-only role that cannot bypass row security and logs every statement', async () => {
+  it('keeps the group role unprivileged to log in and gives its only member a login that cannot bypass row security', async () => {
     const r = await tdb.pool.query<{
+      rolname: string;
       rolsuper: boolean;
       rolbypassrls: boolean;
       rolcanlogin: boolean;
-      rolconfig: string[];
     }>(
-      "SELECT rolsuper, rolbypassrls, rolcanlogin, rolconfig FROM pg_roles WHERE rolname = 'autopilot_breakglass'",
+      "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname IN ('autopilot_breakglass', 'autopilot_breakglass_login') ORDER BY rolname",
     );
-    const role = r.rows[0];
-    expect(role).toMatchObject({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
-    expect(role?.rolconfig).toEqual(
-      expect.arrayContaining([
-        'default_transaction_read_only=on',
-        'pgaudit.log=read,write,ddl,role',
-        'statement_timeout=60s',
-      ]),
+    expect(r.rows).toEqual([
+      { rolname: 'autopilot_breakglass', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
+      {
+        rolname: 'autopilot_breakglass_login',
+        rolsuper: false,
+        rolbypassrls: false,
+        rolcanlogin: true,
+      },
+    ]);
+    const members = await tdb.pool.query<{ member: string }>(
+      "SELECT m.rolname AS member FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_breakglass'",
     );
+    expect(members.rows).toEqual([{ member: 'autopilot_breakglass_login' }]);
+  });
+
+  it('applies read-only, the timeouts and the pgaudit setting to a real session of the login', async () => {
+    // Settings reach only sessions that log in as the role, so connect as it for real.
+    await tdb.pool.query("ALTER ROLE autopilot_breakglass_login PASSWORD 'test-only-pw'");
+    const url = new URL(String(tdb.pool.options.connectionString));
+    url.username = 'autopilot_breakglass_login';
+    url.password = 'test-only-pw';
+    const client = new pg.Client({ connectionString: url.href });
+    await client.connect();
+    try {
+      const show = async (name: string) =>
+        ((await client.query(`SHOW ${name}`)).rows[0] as Record<string, string>)[name];
+      expect(await show('default_transaction_read_only')).toBe('on');
+      expect(await show('statement_timeout')).toBe('1min');
+      expect(await show('idle_in_transaction_session_timeout')).toBe('1min');
+      expect(await show('pgaudit.log')).toBe('read,write,ddl,role');
+      await expect(client.query("UPDATE users SET status = 'x'")).rejects.toMatchObject({
+        code: '25006',
+      });
+      expect((await client.query('SELECT id, status FROM users')).rowCount).toBe(2);
+    } finally {
+      await client.end();
+      await tdb.pool.query('ALTER ROLE autopilot_breakglass_login PASSWORD NULL');
+    }
+  });
+
+  it('has no EXECUTE on any SECURITY DEFINER function', async () => {
+    const r = await tdb.pool.query<{ proname: string }>(
+      "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prosecdef AND has_function_privilege('autopilot_breakglass_login', p.oid, 'EXECUTE')",
+    );
+    expect(r.rows).toEqual([]);
   });
 
   it('reads allowed columns for every user, so an incident can be investigated', async () => {

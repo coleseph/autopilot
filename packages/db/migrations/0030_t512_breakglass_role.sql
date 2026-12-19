@@ -1,8 +1,8 @@
 -- T-512 part 2c-1: the break-glass database role (docs/design/T-512.md section 6). It is a read-only group role.
--- The IAM-authenticated login that the break-glass broker hands out is a member of it (docs/runbooks/infra.md).
+-- The login the break-glass broker hands out (autopilot_breakglass_login) is its only member.
 -- It reads, per table, only columns that the classification comments mark S0, S1 or S2 and that carry none of the
 -- E, K, H or N flags: so S3, encrypted, keyed-hash, credential and never-to-a-model columns stay out of reach.
--- It writes nothing, and every statement is logged by pgaudit under this role.
+-- It writes nothing. The login carries the read-only default, the timeouts and the pgaudit setting.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'autopilot_breakglass') THEN
@@ -12,13 +12,23 @@ END $$;
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA public TO autopilot_breakglass;
 --> statement-breakpoint
-ALTER ROLE autopilot_breakglass SET default_transaction_read_only = 'on';
+-- The login the broker hands out. Postgres applies a role's own settings only to sessions that log in AS that
+-- role, never to members of a group role, so the safety settings live on this login. Infra grants it rds_iam and
+-- sets no password (docs/runbooks/infra.md).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'autopilot_breakglass_login') THEN
+    CREATE ROLE autopilot_breakglass_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE autopilot_breakglass;
+  END IF;
+END $$;
 --> statement-breakpoint
-ALTER ROLE autopilot_breakglass SET statement_timeout = '60s';
+ALTER ROLE autopilot_breakglass_login SET default_transaction_read_only = 'on';
 --> statement-breakpoint
-ALTER ROLE autopilot_breakglass SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE autopilot_breakglass_login SET statement_timeout = '60s';
 --> statement-breakpoint
-ALTER ROLE autopilot_breakglass SET pgaudit.log = 'read,write,ddl,role';
+ALTER ROLE autopilot_breakglass_login SET idle_in_transaction_session_timeout = '60s';
+--> statement-breakpoint
+ALTER ROLE autopilot_breakglass_login SET pgaudit.log = 'read,write,ddl,role';
 --> statement-breakpoint
 -- Grants the role its readable columns on every classified table and a SELECT policy where row security is on.
 -- Idempotent. A table created later is invisible to break-glass (fail closed) until a migration calls this again.
