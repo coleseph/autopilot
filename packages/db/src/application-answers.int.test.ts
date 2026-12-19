@@ -6,7 +6,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from './client.js';
-import { loadReadyAnswers, saveApplicationAnswer } from './application-answers.js';
+import {
+  ApplicationNotOwnedError,
+  loadReadyAnswers,
+  saveApplicationAnswer,
+} from './application-answers.js';
 import { withUserTx } from './tx.js';
 import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
@@ -169,5 +173,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
         },
       ]);
     });
+  });
+
+  it('repository: another user’s application is refused and nothing is written', async () => {
+    const db = createDatabase(tdb.pool);
+    const f = randomUUID();
+    const row = {
+      applicationId: appId,
+      fieldSignature: 'cross',
+      intentKey: null,
+      decision: 'needs_you',
+      status: 'needs_you',
+      answerRef: null,
+      value: null,
+      factIds: [f],
+      validatorReport: {},
+      promptVersion: null,
+    } as const;
+    // B names A's application, whether as B or as A's id with B's session.
+    await expect(
+      withUserTx(db, b, (tx) => saveApplicationAnswer(tx, { ...row, userId: b })),
+    ).rejects.toThrow(ApplicationNotOwnedError);
+    await expect(
+      withUserTx(db, b, (tx) => saveApplicationAnswer(tx, { ...row, userId: a })),
+    ).rejects.toThrow();
+    const n = await tdb.pool.query(
+      "SELECT 1 FROM application_answers WHERE field_signature = 'cross'",
+    );
+    expect(n.rowCount).toBe(0);
+    await withUserTx(db, a, (tx) => saveApplicationAnswer(tx, { ...row, userId: a }));
   });
 });
