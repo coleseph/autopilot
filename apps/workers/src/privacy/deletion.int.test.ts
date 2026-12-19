@@ -54,10 +54,13 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
   };
 
   const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);
-  const scheduled = async (userId: string): Promise<string> => {
+  const scheduled = async (
+    userId: string,
+    due = "now() - interval '1 minute'",
+  ): Promise<string> => {
     const r = await q(
       `INSERT INTO deletion_requests (user_id, requested_at, scheduled_for, status)
-       VALUES ($1, now(), now()::text, 'scheduled') RETURNING id`,
+       VALUES ($1, now(), (${due})::text, 'scheduled') RETURNING id`,
       [userId],
     );
     return (r.rows[0] as { id: string }).id;
@@ -165,6 +168,32 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
     expect(
       (await q('SELECT wrapped_dek IS NOT NULL AS has FROM users WHERE id = $1', [b])).rows,
     ).toEqual([{ has: true }]);
+  });
+
+  it('refuses to run inside the grace period and changes nothing', async () => {
+    const requestId = await scheduled(b, "now() + interval '1 day'");
+    await expect(runAccountDeletion(deps(), b, requestId)).rejects.toThrow('not due');
+    expect(
+      (await q('SELECT status FROM deletion_requests WHERE id = $1', [requestId])).rows,
+    ).toEqual([{ status: 'scheduled' }]);
+    expect((await q('SELECT 1 FROM users WHERE id = $1', [b])).rowCount).toBe(1);
+    expect(erased.filter((p) => p.includes(b))).toEqual([]);
+    expect(hookCalls.filter((h) => h.endsWith(b))).toEqual([]);
+  });
+
+  it('every table with a user_id column cascades from users, except the proof allowlist', async () => {
+    const rows = (
+      await q(`
+        SELECT c.table_name FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.column_name = 'user_id'
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_constraint k
+            WHERE k.contype = 'f' AND k.confdeltype = 'c'
+              AND k.conrelid = format('public.%I', c.table_name)::regclass
+              AND k.confrelid = 'public.users'::regclass)
+        ORDER BY 1`)
+    ).rows.map((r) => (r as { table_name: string }).table_name);
+    expect(rows).toEqual(['deletion_requests']);
   });
 
   it('refuses a cancelled request and a request for another user', async () => {

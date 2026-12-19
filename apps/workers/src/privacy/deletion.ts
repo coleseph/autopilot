@@ -13,7 +13,7 @@ import { consents, deletionRequests, users, auditEvents, type DataAccess } from 
 import { currentTraceId } from '@autopilot/observability';
 import type { UserKeyring } from '@autopilot/crypto';
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { ExternalDeletionHook } from './hooks.js';
 
 /** Object prefixes that hold a user's data (design 3.2 step 3). `{id}` is the user id. */
@@ -75,10 +75,15 @@ export async function lockDeletion(
 ): Promise<void> {
   await deps.data.withSystemTx(scope('lock deletion', userId), async (tx) => {
     const [row] = await tx
-      .select({ status: deletionRequests.status })
+      .select({
+        status: deletionRequests.status,
+        // The grace period is judged on the database clock; an unset or unparsable time is not due.
+        due: sql<boolean>`coalesce(${deletionRequests.scheduledFor}::timestamptz <= now(), false)`,
+      })
       .from(deletionRequests)
       .where(and(eq(deletionRequests.id, requestId), eq(deletionRequests.userId, userId)));
     if (row === undefined) throw new DeletionNotAllowedError('no such deletion request');
+    if (!row.due) throw new DeletionNotAllowedError('not due');
     if (row.status === 'running') return;
     if (row.status !== 'scheduled')
       throw new DeletionNotAllowedError(`deletion request is ${row.status}`);
