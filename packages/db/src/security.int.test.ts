@@ -17,7 +17,7 @@ import {
 } from './__tests__/db.js';
 import {
   APPEND_ONLY,
-  isHiddenFromAnalytics,
+  analyticsMayRead,
   loadRegister,
   NOT_IN_DRIZZLE,
 } from './__tests__/register.js';
@@ -258,15 +258,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
       for (const r of rows) expect([r.rolsuper, r.rolbypassrls]).toEqual([false, false]);
     });
 
-    it('analytics can read classified columns but never E/K/H or S3 columns', async () => {
+    it('analytics reads only S0/S1 non-free-text columns, never S2/S3, E/K/H/F or excluded tables', async () => {
       const failures: string[] = [];
-      for (const t of register.filter((r) => r.owner !== 'system')) {
+      for (const t of register) {
         for (const col of t.cols) {
           const { rows } = await pool.query<{ ok: boolean }>(
             "SELECT has_column_privilege('autopilot_analytics', $1, $2, 'SELECT') AS ok",
             [t.name, col.name],
           );
-          if (rows[0]?.ok === isHiddenFromAnalytics(col)) failures.push(`${t.name}.${col.name}`);
+          if (rows[0]?.ok !== analyticsMayRead(t, col)) failures.push(`${t.name}.${col.name}`);
         }
       }
       expect(failures).toEqual([]);
@@ -277,6 +277,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
         expect(await sqlState(c, "INSERT INTO feature_flags (key) VALUES ('x')")).toBe(RLS_DENIED);
         expect(await sqlState(c, 'SELECT id FROM staff_users')).toBe(RLS_DENIED);
         expect(await sqlState(c, 'SELECT enc_value FROM answers')).toBe(RLS_DENIED);
+        expect(await sqlState(c, 'SELECT email FROM users')).toBe(RLS_DENIED);
+        expect(await sqlState(c, 'SELECT id FROM story_bank')).toBe(RLS_DENIED);
+        expect(await sqlState(c, 'SELECT body FROM outbound_drafts')).toBe(RLS_DENIED);
+        expect(await sqlState(c, 'SELECT id, state FROM applications')).toBeNull();
       });
     });
 

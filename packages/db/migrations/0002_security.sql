@@ -14,7 +14,7 @@ GRANT SELECT, INSERT, UPDATE ON "users" TO autopilot_app;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "users" TO autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "workos_user_id", "email", "email_verified_at", "display_name", "legal_name", "phone", "dek_version", "plus_tag", "status", "deleted_at", "created_at", "updated_at") ON "users" TO autopilot_analytics;
+GRANT SELECT ("id", "email_verified_at", "dek_version", "plus_tag", "status", "deleted_at", "created_at", "updated_at") ON "users" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "users_analytics_read" ON "users" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -96,7 +96,7 @@ CREATE POLICY "extension_pairings_user_isolation" ON "extension_pairings" FOR AL
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "extension_pairings" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "refresh_family_id", "device_label", "audience", "expires_at", "revoked_at", "created_at", "updated_at") ON "extension_pairings" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "refresh_family_id", "audience", "expires_at", "revoked_at", "created_at", "updated_at") ON "extension_pairings" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "extension_pairings_analytics_read" ON "extension_pairings" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -178,7 +178,7 @@ CREATE POLICY "profiles_user_isolation" ON "profiles" FOR ALL TO autopilot_app, 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "profiles" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "name", "is_default", "autonomy", "daily_cap", "weekly_cap", "fit_threshold", "contact_email_override", "archived_at", "created_at", "updated_at") ON "profiles" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "is_default", "autonomy", "daily_cap", "weekly_cap", "fit_threshold", "archived_at", "created_at", "updated_at") ON "profiles" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "profiles_analytics_read" ON "profiles" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -188,7 +188,7 @@ COMMENT ON COLUMN "profiles"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "profiles"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "profiles"."name" IS 'class=S1 flags=';
+COMMENT ON COLUMN "profiles"."name" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "profiles"."is_default" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -254,7 +254,7 @@ CREATE POLICY "profile_preferences_user_isolation" ON "profile_preferences" FOR 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "profile_preferences" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "profile_id", "comp_floor", "comp_target", "comp_currency", "comp_basis", "locations", "home_geo", "work_modes", "relocation_ok", "company_sizes", "industries", "excluded_company_ids", "visa_sponsorship_needed", "start_date", "created_at", "updated_at") ON "profile_preferences" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "profile_id", "comp_currency", "comp_basis", "work_modes", "company_sizes", "industries", "excluded_company_ids", "start_date", "created_at", "updated_at") ON "profile_preferences" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "profile_preferences_analytics_read" ON "profile_preferences" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -308,7 +308,7 @@ CREATE POLICY "profile_resume_variants_user_isolation" ON "profile_resume_varian
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "profile_resume_variants" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "profile_id", "file_id", "label", "is_primary", "created_at", "updated_at") ON "profile_resume_variants" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "profile_id", "is_primary", "created_at", "updated_at") ON "profile_resume_variants" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "profile_resume_variants_analytics_read" ON "profile_resume_variants" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -322,7 +322,7 @@ COMMENT ON COLUMN "profile_resume_variants"."profile_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "profile_resume_variants"."file_id" IS 'class=S2 flags=P';
 --> statement-breakpoint
-COMMENT ON COLUMN "profile_resume_variants"."label" IS 'class=S1 flags=';
+COMMENT ON COLUMN "profile_resume_variants"."label" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "profile_resume_variants"."is_primary" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -342,7 +342,7 @@ CREATE POLICY "profile_answer_overrides_user_isolation" ON "profile_answer_overr
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "profile_answer_overrides" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "profile_id", "intent_id", "value", "confirmed_at", "created_at", "updated_at") ON "profile_answer_overrides" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "profile_id", "intent_id", "confirmed_at", "created_at", "updated_at") ON "profile_answer_overrides" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "profile_answer_overrides_analytics_read" ON "profile_answer_overrides" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -380,7 +380,7 @@ CREATE POLICY "experience_items_user_isolation" ON "experience_items" FOR ALL TO
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "experience_items" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "employer", "title", "start_date", "end_date", "location", "employment_type", "source_file_id", "created_at", "updated_at") ON "experience_items" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "start_date", "end_date", "employment_type", "created_at", "updated_at") ON "experience_items" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "experience_items_analytics_read" ON "experience_items" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -390,9 +390,9 @@ COMMENT ON COLUMN "experience_items"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_items"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "experience_items"."employer" IS 'class=S1 flags=';
+COMMENT ON COLUMN "experience_items"."employer" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "experience_items"."title" IS 'class=S1 flags=';
+COMMENT ON COLUMN "experience_items"."title" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_items"."start_date" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -420,7 +420,7 @@ CREATE POLICY "experience_facts_user_isolation" ON "experience_facts" FOR ALL TO
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "experience_facts" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "experience_item_id", "text", "metric_value", "metric_unit", "tools", "source_span", "never_use", "is_public", "user_verified_at", "embedding", "created_at", "updated_at") ON "experience_facts" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "experience_item_id", "metric_value", "metric_unit", "source_span", "never_use", "is_public", "user_verified_at", "created_at", "updated_at") ON "experience_facts" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "experience_facts_analytics_read" ON "experience_facts" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -432,13 +432,13 @@ COMMENT ON COLUMN "experience_facts"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."experience_item_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "experience_facts"."text" IS 'class=S1 flags=';
+COMMENT ON COLUMN "experience_facts"."text" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."metric_value" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."metric_unit" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "experience_facts"."tools" IS 'class=S1 flags=';
+COMMENT ON COLUMN "experience_facts"."tools" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."source_span" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -448,7 +448,7 @@ COMMENT ON COLUMN "experience_facts"."is_public" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."user_verified_at" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "experience_facts"."embedding" IS 'class=S1 flags=';
+COMMENT ON COLUMN "experience_facts"."embedding" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "experience_facts"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -466,7 +466,7 @@ CREATE POLICY "projects_user_isolation" ON "projects" FOR ALL TO autopilot_app, 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "projects" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "name", "description", "url", "fact_ids", "is_public", "created_at", "updated_at") ON "projects" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "fact_ids", "is_public", "created_at", "updated_at") ON "projects" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "projects_analytics_read" ON "projects" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -476,11 +476,11 @@ COMMENT ON COLUMN "projects"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "projects"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "projects"."name" IS 'class=S1 flags=';
+COMMENT ON COLUMN "projects"."name" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "projects"."description" IS 'class=S1 flags=';
+COMMENT ON COLUMN "projects"."description" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "projects"."url" IS 'class=S1 flags=';
+COMMENT ON COLUMN "projects"."url" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "projects"."fact_ids" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -502,7 +502,7 @@ CREATE POLICY "skills_user_isolation" ON "skills" FOR ALL TO autopilot_app, auto
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "skills" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "name", "level", "years", "source", "created_at", "updated_at") ON "skills" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "level", "years", "source", "created_at", "updated_at") ON "skills" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "skills_analytics_read" ON "skills" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -512,7 +512,7 @@ COMMENT ON COLUMN "skills"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "skills"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "skills"."name" IS 'class=S1 flags=';
+COMMENT ON COLUMN "skills"."name" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "skills"."level" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -536,7 +536,7 @@ CREATE POLICY "voice_profile_user_isolation" ON "voice_profile" FOR ALL TO autop
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "voice_profile" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "sample_file_ids", "style_features", "banned_phrases", "created_at", "updated_at") ON "voice_profile" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "sample_file_ids", "created_at", "updated_at") ON "voice_profile" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "voice_profile_analytics_read" ON "voice_profile" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -548,9 +548,9 @@ COMMENT ON COLUMN "voice_profile"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "voice_profile"."sample_file_ids" IS 'class=S1 flags=P';
 --> statement-breakpoint
-COMMENT ON COLUMN "voice_profile"."style_features" IS 'class=S1 flags=';
+COMMENT ON COLUMN "voice_profile"."style_features" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "voice_profile"."banned_phrases" IS 'class=S1 flags=';
+COMMENT ON COLUMN "voice_profile"."banned_phrases" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "voice_profile"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -630,7 +630,7 @@ CREATE POLICY "answers_user_isolation" ON "answers" FOR ALL TO autopilot_app, au
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "answers" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "intent_id", "value", "source", "fact_ids", "confirmed_at", "created_at", "updated_at") ON "answers" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "intent_id", "source", "fact_ids", "confirmed_at", "created_at", "updated_at") ON "answers" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "answers_analytics_read" ON "answers" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -670,7 +670,7 @@ CREATE POLICY "question_observations_user_isolation" ON "question_observations" 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "question_observations" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "ats", "raw_text", "normalized_text", "intent_id", "confidence", "method", "created_at", "updated_at") ON "question_observations" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "ats", "intent_id", "confidence", "method", "created_at", "updated_at") ON "question_observations" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "question_observations_analytics_read" ON "question_observations" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -684,9 +684,9 @@ COMMENT ON COLUMN "question_observations"."application_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "question_observations"."ats" IS 'class=S0 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "question_observations"."raw_text" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "question_observations"."raw_text" IS 'class=S1 flags=UF';
 --> statement-breakpoint
-COMMENT ON COLUMN "question_observations"."normalized_text" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "question_observations"."normalized_text" IS 'class=S1 flags=UF';
 --> statement-breakpoint
 COMMENT ON COLUMN "question_observations"."intent_id" IS 'class=S0 flags=';
 --> statement-breakpoint
@@ -1096,7 +1096,7 @@ CREATE POLICY "saved_links_user_isolation" ON "saved_links" FOR ALL TO autopilot
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "saved_links" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "url", "title", "resolved_job_id", "resolution_status", "created_at", "updated_at") ON "saved_links" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "resolved_job_id", "resolution_status", "created_at", "updated_at") ON "saved_links" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "saved_links_analytics_read" ON "saved_links" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1106,9 +1106,9 @@ COMMENT ON COLUMN "saved_links"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "saved_links"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "saved_links"."url" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "saved_links"."url" IS 'class=S1 flags=UF';
 --> statement-breakpoint
-COMMENT ON COLUMN "saved_links"."title" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "saved_links"."title" IS 'class=S1 flags=UF';
 --> statement-breakpoint
 COMMENT ON COLUMN "saved_links"."resolved_job_id" IS 'class=S0 flags=';
 --> statement-breakpoint
@@ -1130,7 +1130,7 @@ CREATE POLICY "matches_user_isolation" ON "matches" FOR ALL TO autopilot_app, au
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "matches" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "profile_id", "job_id", "score", "components", "explanation", "lane", "lane_reasons", "policy_version", "weights_version", "status", "skip_reason", "created_at", "updated_at") ON "matches" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "profile_id", "job_id", "score", "components", "lane", "lane_reasons", "policy_version", "weights_version", "status", "created_at", "updated_at") ON "matches" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "matches_analytics_read" ON "matches" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1148,7 +1148,7 @@ COMMENT ON COLUMN "matches"."score" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "matches"."components" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "matches"."explanation" IS 'class=S1 flags=';
+COMMENT ON COLUMN "matches"."explanation" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "matches"."lane" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1160,7 +1160,7 @@ COMMENT ON COLUMN "matches"."weights_version" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "matches"."status" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "matches"."skip_reason" IS 'class=S1 flags=';
+COMMENT ON COLUMN "matches"."skip_reason" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "matches"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1224,7 +1224,7 @@ CREATE POLICY "application_events_user_isolation" ON "application_events" FOR AL
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "application_events" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "from_state", "to_state", "event", "actor", "reason", "trace_id", "created_at", "updated_at") ON "application_events" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "from_state", "to_state", "event", "actor", "trace_id", "created_at", "updated_at") ON "application_events" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "application_events_analytics_read" ON "application_events" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1248,7 +1248,7 @@ COMMENT ON COLUMN "application_events"."event" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "application_events"."actor" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "application_events"."reason" IS 'class=S1 flags=';
+COMMENT ON COLUMN "application_events"."reason" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "application_events"."trace_id" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1268,7 +1268,7 @@ CREATE POLICY "artifacts_user_isolation" ON "artifacts" FOR ALL TO autopilot_app
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "artifacts" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "kind", "file_id", "content_sha256", "fact_ids", "prompt_version", "validator_report", "created_at", "updated_at") ON "artifacts" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "kind", "content_sha256", "fact_ids", "prompt_version", "created_at", "updated_at") ON "artifacts" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "artifacts_analytics_read" ON "artifacts" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1290,7 +1290,7 @@ COMMENT ON COLUMN "artifacts"."fact_ids" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "artifacts"."prompt_version" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "artifacts"."validator_report" IS 'class=S1 flags=';
+COMMENT ON COLUMN "artifacts"."validator_report" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "artifacts"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1412,7 +1412,7 @@ CREATE POLICY "needs_you_items_user_isolation" ON "needs_you_items" FOR ALL TO a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "needs_you_items" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "kind", "reason", "question_text", "context", "suggested_answer", "suggested_fact_ids", "resolution", "resolved_at", "created_at", "updated_at") ON "needs_you_items" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "kind", "suggested_fact_ids", "resolved_at", "created_at", "updated_at") ON "needs_you_items" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "needs_you_items_analytics_read" ON "needs_you_items" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1426,17 +1426,17 @@ COMMENT ON COLUMN "needs_you_items"."application_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "needs_you_items"."kind" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "needs_you_items"."reason" IS 'class=S1 flags=';
+COMMENT ON COLUMN "needs_you_items"."reason" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "needs_you_items"."question_text" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "needs_you_items"."question_text" IS 'class=S1 flags=UF';
 --> statement-breakpoint
-COMMENT ON COLUMN "needs_you_items"."context" IS 'class=S1 flags=U';
+COMMENT ON COLUMN "needs_you_items"."context" IS 'class=S1 flags=UF';
 --> statement-breakpoint
-COMMENT ON COLUMN "needs_you_items"."suggested_answer" IS 'class=S2 flags=';
+COMMENT ON COLUMN "needs_you_items"."suggested_answer" IS 'class=S2 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "needs_you_items"."suggested_fact_ids" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "needs_you_items"."resolution" IS 'class=S2 flags=';
+COMMENT ON COLUMN "needs_you_items"."resolution" IS 'class=S2 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "needs_you_items"."resolved_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1496,7 +1496,7 @@ CREATE POLICY "gmail_connections_user_isolation" ON "gmail_connections" FOR ALL 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "gmail_connections" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "google_sub", "email", "scopes", "history_id", "watch_expires_at", "mode", "status", "revoked_at", "created_at", "updated_at") ON "gmail_connections" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "scopes", "history_id", "watch_expires_at", "mode", "status", "revoked_at", "created_at", "updated_at") ON "gmail_connections" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "gmail_connections_analytics_read" ON "gmail_connections" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1542,7 +1542,7 @@ CREATE POLICY "email_rules_user_isolation" ON "email_rules" FOR ALL TO autopilot
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "email_rules" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "kind", "query", "label", "action", "version", "created_at", "updated_at") ON "email_rules" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "kind", "label", "action", "version", "created_at", "updated_at") ON "email_rules" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "email_rules_analytics_read" ON "email_rules" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1578,7 +1578,7 @@ CREATE POLICY "email_events_user_isolation" ON "email_events" FOR ALL TO autopil
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "email_events" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "gmail_message_id", "gmail_thread_id", "sender_domain", "sender_address", "category", "confidence", "method", "action_taken", "linked_application_id", "received_at", "dry_run", "created_at", "updated_at") ON "email_events" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "sender_domain", "category", "confidence", "method", "action_taken", "linked_application_id", "received_at", "dry_run", "created_at", "updated_at") ON "email_events" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "email_events_analytics_read" ON "email_events" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1716,7 +1716,7 @@ CREATE POLICY "recommendations_user_isolation" ON "recommendations" FOR ALL TO a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "recommendations" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "rule_key", "payload", "stats_payload", "narrative", "status", "created_at", "updated_at") ON "recommendations" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "rule_key", "payload", "stats_payload", "status", "created_at", "updated_at") ON "recommendations" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "recommendations_analytics_read" ON "recommendations" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1732,7 +1732,7 @@ COMMENT ON COLUMN "recommendations"."payload" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "recommendations"."stats_payload" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "recommendations"."narrative" IS 'class=S1 flags=';
+COMMENT ON COLUMN "recommendations"."narrative" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "recommendations"."status" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1752,7 +1752,7 @@ CREATE POLICY "interview_items_user_isolation" ON "interview_items" FOR ALL TO a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "interview_items" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "email_event_id", "scheduling_url", "deadline_at", "status", "created_at", "updated_at") ON "interview_items" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "email_event_id", "deadline_at", "status", "created_at", "updated_at") ON "interview_items" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "interview_items_analytics_read" ON "interview_items" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1788,7 +1788,7 @@ CREATE POLICY "prep_packs_user_isolation" ON "prep_packs" FOR ALL TO autopilot_a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "prep_packs" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "application_id", "questions", "company_brief", "sources", "fact_ids", "created_at", "updated_at") ON "prep_packs" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "application_id", "sources", "fact_ids", "created_at", "updated_at") ON "prep_packs" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "prep_packs_analytics_read" ON "prep_packs" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1800,9 +1800,9 @@ COMMENT ON COLUMN "prep_packs"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "prep_packs"."application_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "prep_packs"."questions" IS 'class=S1 flags=';
+COMMENT ON COLUMN "prep_packs"."questions" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "prep_packs"."company_brief" IS 'class=S1 flags=';
+COMMENT ON COLUMN "prep_packs"."company_brief" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "prep_packs"."sources" IS 'class=S0 flags=U';
 --> statement-breakpoint
@@ -1824,25 +1824,21 @@ CREATE POLICY "story_bank_user_isolation" ON "story_bank" FOR ALL TO autopilot_a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "story_bank" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "title", "situation", "task", "action", "result", "fact_ids", "question_ids", "created_at", "updated_at") ON "story_bank" TO autopilot_analytics;
---> statement-breakpoint
-CREATE POLICY "story_bank_analytics_read" ON "story_bank" FOR SELECT TO autopilot_analytics USING (true);
---> statement-breakpoint
 COMMENT ON TABLE "story_bank" IS 'owner=user item=T-601';
 --> statement-breakpoint
 COMMENT ON COLUMN "story_bank"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "story_bank"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "story_bank"."title" IS 'class=S1 flags=';
+COMMENT ON COLUMN "story_bank"."title" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "story_bank"."situation" IS 'class=S1 flags=';
+COMMENT ON COLUMN "story_bank"."situation" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "story_bank"."task" IS 'class=S1 flags=';
+COMMENT ON COLUMN "story_bank"."task" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "story_bank"."action" IS 'class=S1 flags=';
+COMMENT ON COLUMN "story_bank"."action" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "story_bank"."result" IS 'class=S1 flags=';
+COMMENT ON COLUMN "story_bank"."result" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "story_bank"."fact_ids" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1864,7 +1860,7 @@ CREATE POLICY "practice_sessions_user_isolation" ON "practice_sessions" FOR ALL 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "practice_sessions" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "prep_pack_id", "question_id", "audio_file_id", "audio_deleted_at", "transcript", "rubric_scores", "feedback", "created_at", "updated_at") ON "practice_sessions" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "prep_pack_id", "question_id", "audio_deleted_at", "rubric_scores", "created_at", "updated_at") ON "practice_sessions" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "practice_sessions_analytics_read" ON "practice_sessions" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1882,11 +1878,11 @@ COMMENT ON COLUMN "practice_sessions"."audio_file_id" IS 'class=S2 flags=P';
 --> statement-breakpoint
 COMMENT ON COLUMN "practice_sessions"."audio_deleted_at" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "practice_sessions"."transcript" IS 'class=S2 flags=';
+COMMENT ON COLUMN "practice_sessions"."transcript" IS 'class=S2 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "practice_sessions"."rubric_scores" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "practice_sessions"."feedback" IS 'class=S1 flags=';
+COMMENT ON COLUMN "practice_sessions"."feedback" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "practice_sessions"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -1942,7 +1938,7 @@ CREATE POLICY "agent_actions_user_isolation" ON "agent_actions" FOR ALL TO autop
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "agent_actions" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "run_id", "kind", "target", "draft_id", "status", "approved_at", "approved_session_id", "executed_at", "created_at", "updated_at") ON "agent_actions" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "run_id", "kind", "draft_id", "status", "approved_at", "approved_session_id", "executed_at", "created_at", "updated_at") ON "agent_actions" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "agent_actions_analytics_read" ON "agent_actions" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -1984,7 +1980,7 @@ CREATE POLICY "outbound_drafts_user_isolation" ON "outbound_drafts" FOR ALL TO a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "outbound_drafts" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "action_id", "channel", "recipient_name", "recipient_email", "subject", "body", "fact_ids", "created_at", "updated_at") ON "outbound_drafts" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "action_id", "channel", "fact_ids", "created_at", "updated_at") ON "outbound_drafts" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "outbound_drafts_analytics_read" ON "outbound_drafts" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2002,9 +1998,9 @@ COMMENT ON COLUMN "outbound_drafts"."recipient_name" IS 'class=S2 flags=N';
 --> statement-breakpoint
 COMMENT ON COLUMN "outbound_drafts"."recipient_email" IS 'class=S2 flags=N';
 --> statement-breakpoint
-COMMENT ON COLUMN "outbound_drafts"."subject" IS 'class=S1 flags=';
+COMMENT ON COLUMN "outbound_drafts"."subject" IS 'class=S1 flags=F';
 --> statement-breakpoint
-COMMENT ON COLUMN "outbound_drafts"."body" IS 'class=S1 flags=';
+COMMENT ON COLUMN "outbound_drafts"."body" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "outbound_drafts"."fact_ids" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -2024,7 +2020,7 @@ CREATE POLICY "contacts_user_isolation" ON "contacts" FOR ALL TO autopilot_app, 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "contacts" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "company_id", "name", "role_title", "email", "source_url", "source", "suppressed", "created_at", "updated_at") ON "contacts" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "company_id", "source_url", "source", "suppressed", "created_at", "updated_at") ON "contacts" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "contacts_analytics_read" ON "contacts" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2038,7 +2034,7 @@ COMMENT ON COLUMN "contacts"."company_id" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "contacts"."name" IS 'class=S2 flags=N';
 --> statement-breakpoint
-COMMENT ON COLUMN "contacts"."role_title" IS 'class=S1 flags=';
+COMMENT ON COLUMN "contacts"."role_title" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "contacts"."email" IS 'class=S2 flags=N';
 --> statement-breakpoint
@@ -2080,7 +2076,7 @@ CREATE POLICY "portfolio_sites_user_isolation" ON "portfolio_sites" FOR ALL TO a
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "portfolio_sites" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "hostname", "theme", "published_at", "public_fact_ids", "export_target", "created_at", "updated_at") ON "portfolio_sites" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "theme", "published_at", "public_fact_ids", "export_target", "created_at", "updated_at") ON "portfolio_sites" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "portfolio_sites_analytics_read" ON "portfolio_sites" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2090,7 +2086,7 @@ COMMENT ON COLUMN "portfolio_sites"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "portfolio_sites"."user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "portfolio_sites"."hostname" IS 'class=S1 flags=';
+COMMENT ON COLUMN "portfolio_sites"."hostname" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "portfolio_sites"."theme" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -2116,7 +2112,7 @@ CREATE POLICY "files_user_isolation" ON "files" FOR ALL TO autopilot_app, autopi
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "files" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "purpose", "object_key", "original_filename", "mime_sniffed", "size_bytes", "sha256", "scan_status", "scan_engine_version", "dek_encrypted", "created_at", "updated_at") ON "files" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "purpose", "mime_sniffed", "size_bytes", "sha256", "scan_status", "scan_engine_version", "dek_encrypted", "created_at", "updated_at") ON "files" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "files_analytics_read" ON "files" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2222,7 +2218,7 @@ CREATE POLICY "audit_events_user_isolation" ON "audit_events" FOR ALL TO autopil
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "audit_events" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "actor", "action", "target_type", "target_id", "reason", "trace_id", "created_at", "updated_at") ON "audit_events" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "actor", "action", "target_type", "target_id", "trace_id", "created_at", "updated_at") ON "audit_events" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "audit_events_analytics_read" ON "audit_events" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2244,7 +2240,7 @@ COMMENT ON COLUMN "audit_events"."target_type" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "audit_events"."target_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "audit_events"."reason" IS 'class=S1 flags=';
+COMMENT ON COLUMN "audit_events"."reason" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "audit_events"."trace_id" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -2344,7 +2340,7 @@ CREATE POLICY "subscriptions_user_isolation" ON "subscriptions" FOR ALL TO autop
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "subscriptions" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "stripe_customer_id", "stripe_subscription_id", "plan", "status", "current_period_end", "created_at", "updated_at") ON "subscriptions" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "plan", "status", "current_period_end", "created_at", "updated_at") ON "subscriptions" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "subscriptions_analytics_read" ON "subscriptions" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2532,7 +2528,7 @@ CREATE POLICY "push_subscriptions_user_isolation" ON "push_subscriptions" FOR AL
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "push_subscriptions" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "endpoint", "p256dh", "created_at", "updated_at") ON "push_subscriptions" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "created_at", "updated_at") ON "push_subscriptions" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "push_subscriptions_analytics_read" ON "push_subscriptions" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2586,7 +2582,7 @@ CREATE POLICY "support_access_grants_user_isolation" ON "support_access_grants" 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "support_access_grants" TO autopilot_app, autopilot_worker;
 --> statement-breakpoint
-GRANT SELECT ("id", "user_id", "staff_user_id", "scope", "reason", "expires_at", "revoked_at", "created_at", "updated_at") ON "support_access_grants" TO autopilot_analytics;
+GRANT SELECT ("id", "user_id", "staff_user_id", "scope", "expires_at", "revoked_at", "created_at", "updated_at") ON "support_access_grants" TO autopilot_analytics;
 --> statement-breakpoint
 CREATE POLICY "support_access_grants_analytics_read" ON "support_access_grants" FOR SELECT TO autopilot_analytics USING (true);
 --> statement-breakpoint
@@ -2600,7 +2596,7 @@ COMMENT ON COLUMN "support_access_grants"."staff_user_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "support_access_grants"."scope" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "support_access_grants"."reason" IS 'class=S1 flags=';
+COMMENT ON COLUMN "support_access_grants"."reason" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "support_access_grants"."expires_at" IS 'class=S1 flags=';
 --> statement-breakpoint

@@ -9,7 +9,7 @@ REPO = SEC.parent.parent
 REG = SEC / "register"
 ASVS_CSV = SEC / "asvs" / "asvs-5.0.0-en.csv"
 CLASSES = ("S0", "S1", "S2", "S3")
-FLAGS = set("EKHNUP")
+FLAGS = set("EKHNUPF")
 BEGIN, END = "<!-- BEGIN GENERATED: {} -->", "<!-- END GENERATED: {} -->"
 
 
@@ -77,7 +77,7 @@ def render_classification(d):
          "| **S0** public | Job postings, boards, companies, title catalog, intent taxonomy | Storage-level encryption | Unrestricted | Allowed | All users read; only workers write |", "",
          "Flags: **E** field-level DEK encryption (`enc_*`), **K** dedicated KMS key, **H** keyed hash only, "
          "**N** `never_llm`, **U** untrusted third-party text (prompt-injection carrier; read only by tool-less, schema-only routes), "
-         "**P** pointer (class is that of the referenced object).", "",
+         "**P** pointer (class is that of the referenced object), **F** free text or user-authored content (never readable by the analytics role).", "",
          "Free-text S1 fields can hold anything a user types. They are treated as S1 by default; the redacting logger never prints free text at all, and user content is never used for cross-user analytics.", "",
          "## 2. Summary", "",
          f"{len(tables)} tables, {len(cols)} columns: " + ", ".join(f"{cnt[k]} {k}" for k in reversed(CLASSES)) + ".", "",

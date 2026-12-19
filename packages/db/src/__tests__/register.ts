@@ -11,6 +11,8 @@ export interface RegisterTable {
   name: string;
   owner: 'user' | 'global' | 'system';
   rls: boolean;
+  /** False keeps the whole table away from the analytics role. */
+  analytics: boolean;
   cols: RegisterColumn[];
 }
 
@@ -33,13 +35,14 @@ export function loadRegister(): RegisterTable[] {
     'sys.dont_write_bytecode = True',
     `sys.path.insert(0, ${JSON.stringify(registerDir)})`,
     'import classification as c',
-    'print(json.dumps([{k: t[k] for k in ("name", "owner", "rls", "cols")} for t in c.T]))',
+    'print(json.dumps([{k: t[k] for k in ("name", "owner", "rls", "analytics", "cols")} for t in c.T]))',
   ].join('\n');
   const out = execFileSync('python3', ['-I', '-c', script], { encoding: 'utf8' });
   return JSON.parse(out) as RegisterTable[];
 }
 
-/** Columns the analytics role must never read. */
-export function isHiddenFromAnalytics(col: RegisterColumn): boolean {
-  return col.cls === 'S3' || /[EKH]/.test(col.flags);
+/** Analytics reads only S0/S1 columns that are not encrypted, hashed or free text (flag F), on tables that allow it. */
+export function analyticsMayRead(table: RegisterTable, col: RegisterColumn): boolean {
+  if (!table.analytics || table.owner === 'system') return false;
+  return (col.cls === 'S0' || col.cls === 'S1') && !/[EKHF]/.test(col.flags);
 }
