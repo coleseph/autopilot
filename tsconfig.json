@@ -44,6 +44,9 @@
       "path": "packages/intents"
     },
     {
+      "path": "packages/inbox"
+    },
+    {
       "path": "packages/crypto"
     },
     {
