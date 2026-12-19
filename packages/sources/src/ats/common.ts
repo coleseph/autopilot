@@ -93,3 +93,11 @@ export function remoteFromText(text: string | undefined): 'remote' | 'hybrid' | 
 export function defined<T extends Record<string, unknown>>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
+
+/** A slug used as a hostname label: no dots, so it can't change the registered domain. */
+export function assertHostLabel(slug: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/.test(slug)) {
+    throw new ConnectorError('bad_slug', 'board slug is not a valid host label');
+  }
+  return slug.toLowerCase();
+}

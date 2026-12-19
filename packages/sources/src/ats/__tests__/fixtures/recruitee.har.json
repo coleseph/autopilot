@@ -1,0 +1,36 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-303 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://acme.recruitee.com/api/offers/",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "etag",
+              "value": "\"rc-1\""
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"offers\":[{\"id\":55001,\"title\":\"Frontend Engineer\",\"careers_url\":\"https://acme.recruitee.com/o/frontend-engineer\",\"careers_apply_url\":\"https://acme.recruitee.com/o/frontend-engineer/c/new\",\"description\":\"<p>Build UI.</p>\",\"requirements\":\"<p>React.</p>\",\"location\":\"Amsterdam, Netherlands\",\"remote\":false,\"hybrid\":true,\"published_at\":\"2026-12-03 09:00:00 UTC\",\"salary\":{\"min\":\"70000\",\"max\":\"90000\",\"currency\":\"eur\",\"period\":\"year\"}},{\"id\":55002,\"title\":\"Part-time Barista\",\"careers_url\":\"https://acme.recruitee.com/o/barista\",\"location\":\"Utrecht\",\"remote\":false,\"salary\":{\"min\":14,\"max\":16,\"currency\":\"EUR\",\"period\":\"hour\"}}]}"
+          }
+        }
+      }
+    ]
+  }
+}
