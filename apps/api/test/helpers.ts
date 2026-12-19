@@ -9,6 +9,7 @@ import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
 import { defineRoute } from '../src/routing/defineRoute';
@@ -120,6 +121,14 @@ export const fakePreferences: PreferencesService = {
   put: () => Promise.resolve(EMPTY_PREFS),
 };
 
+const NO_DELETION = { status: 'none' as const, requestedAt: null, scheduledFor: null };
+/** Static privacy service for route-level tests; the real one is exercised in privacy.int.test.ts. */
+export const fakePrivacy: PrivacyService = {
+  requestDeletion: () => Promise.resolve(NO_DELETION),
+  cancelDeletion: () => Promise.resolve(NO_DELETION),
+  deletionStatus: () => Promise.resolve(NO_DELETION),
+};
+
 /** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */
 export const fakeAnswers: AnswersService = {
   list: () => Promise.resolve([]),
@@ -164,6 +173,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     auth: createTestAuth().services,
     db: okDb,
     profiles: fakeProfiles,
+    privacy: fakePrivacy,
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,

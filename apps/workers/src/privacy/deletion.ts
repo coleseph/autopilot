@@ -13,7 +13,7 @@ import { consents, deletionRequests, users, auditEvents, type DataAccess } from 
 import { currentTraceId } from '@autopilot/observability';
 import type { UserKeyring } from '@autopilot/crypto';
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { ExternalDeletionHook } from './hooks.js';
 
 /** Object prefixes that hold a user's data (design 3.2 step 3). `{id}` is the user id. */
@@ -67,30 +67,38 @@ const scope = (reason: string, userId: string) => ({
   traceId: currentTraceId() ?? randomUUID(),
 });
 
-/** Step 1. Moves a scheduled (or already running) request to running; refuses anything else. */
+/**
+ * Step 1. One atomic UPDATE moves a due `scheduled` (or already `running`) request to running. The
+ * status predicate is re-checked under the row lock, so a cancel that commits first wins and the
+ * lock finds no row; the deletion can never overwrite `cancelled`.
+ */
 export async function lockDeletion(
   deps: DeletionDeps,
   userId: string,
   requestId: string,
 ): Promise<void> {
   await deps.data.withSystemTx(scope('lock deletion', userId), async (tx) => {
+    const locked = await tx
+      .update(deletionRequests)
+      .set({ status: 'running' })
+      .where(
+        and(
+          eq(deletionRequests.id, requestId),
+          eq(deletionRequests.userId, userId),
+          inArray(deletionRequests.status, ['scheduled', 'running']),
+          // The grace period is judged on the database clock; an unset or unparsable time is not due.
+          sql`coalesce(${deletionRequests.scheduledFor}::timestamptz <= now(), false)`,
+        ),
+      )
+      .returning({ id: deletionRequests.id });
+    if (locked.length > 0) return;
     const [row] = await tx
-      .select({
-        status: deletionRequests.status,
-        // The grace period is judged on the database clock; an unset or unparsable time is not due.
-        due: sql<boolean>`coalesce(${deletionRequests.scheduledFor}::timestamptz <= now(), false)`,
-      })
+      .select({ status: deletionRequests.status })
       .from(deletionRequests)
       .where(and(eq(deletionRequests.id, requestId), eq(deletionRequests.userId, userId)));
     if (row === undefined) throw new DeletionNotAllowedError('no such deletion request');
-    if (!row.due) throw new DeletionNotAllowedError('not due');
-    if (row.status === 'running') return;
-    if (row.status !== 'scheduled')
-      throw new DeletionNotAllowedError(`deletion request is ${row.status}`);
-    await tx
-      .update(deletionRequests)
-      .set({ status: 'running' })
-      .where(eq(deletionRequests.id, requestId));
+    if (row.status === 'scheduled') throw new DeletionNotAllowedError('not due');
+    throw new DeletionNotAllowedError(`deletion request is ${row.status}`);
   });
 }
 
@@ -154,10 +162,13 @@ export async function finishDeletion(
   await deps.keyring.shred(userId);
   const completedAt = deps.now?.() ?? new Date();
   await deps.data.withSystemTx(scope('delete account', userId), async (tx) => {
-    await tx
+    const done = await tx
       .update(deletionRequests)
       .set({ status: 'completed', completedAt, proof })
-      .where(eq(deletionRequests.id, requestId));
+      .where(and(eq(deletionRequests.id, requestId), eq(deletionRequests.status, 'running')))
+      .returning({ id: deletionRequests.id });
+    // Rolls the whole transaction back (nothing is deleted) unless the request is still running.
+    if (done.length === 0) throw new DeletionNotAllowedError('deletion request is not running');
     await tx.insert(auditEvents).values({
       userId: null,
       actor: 'system:account_deletion',
