@@ -156,6 +156,276 @@
         }
       }
     },
+    "/v1/applications/{applicationId}/review": {
+      "get": {
+        "operationId": "applications.review",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "applicationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "posting": {
+                      "type": "object",
+                      "properties": {
+                        "title": { "type": "string" },
+                        "company": { "type": "string" },
+                        "requirements": { "type": "array", "items": { "type": "string" } }
+                      },
+                      "required": ["title", "company", "requirements"],
+                      "additionalProperties": false
+                    },
+                    "resume": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": { "type": "string", "maxLength": 2000 },
+                                "factIds": {
+                                  "maxItems": 50,
+                                  "type": "array",
+                                  "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                                }
+                              },
+                              "required": ["text", "factIds"],
+                              "additionalProperties": false
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "sections": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "roleId": { "type": "string", "minLength": 1, "maxLength": 64 },
+                              "header": {
+                                "type": "object",
+                                "properties": {
+                                  "title": { "type": "string", "maxLength": 300 },
+                                  "employer": {
+                                    "anyOf": [
+                                      { "type": "string", "maxLength": 300 },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "startDate": {
+                                    "anyOf": [
+                                      { "type": "string", "maxLength": 10 },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "endDate": {
+                                    "anyOf": [
+                                      { "type": "string", "maxLength": 10 },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "isCurrent": { "type": "boolean" }
+                                },
+                                "required": [
+                                  "title",
+                                  "employer",
+                                  "startDate",
+                                  "endDate",
+                                  "isCurrent"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "bullets": {
+                                "maxItems": 30,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": { "type": "string", "maxLength": 2000 },
+                                    "factIds": {
+                                      "maxItems": 50,
+                                      "type": "array",
+                                      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                                    }
+                                  },
+                                  "required": ["text", "factIds"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["roleId", "header", "bullets"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "skills": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": { "type": "string", "maxLength": 100 }
+                        }
+                      },
+                      "required": ["sections", "skills"],
+                      "additionalProperties": false
+                    },
+                    "coverLetter": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": { "type": "string", "maxLength": 10000 },
+                            "factIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                            },
+                            "firstApprovalPending": { "type": "boolean" }
+                          },
+                          "required": ["text", "factIds", "firstApprovalPending"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "context": {
+                      "type": "object",
+                      "properties": {
+                        "facts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                              "itemId": { "type": "string", "minLength": 1, "maxLength": 64 },
+                              "text": { "type": "string" },
+                              "metricValue": { "type": ["number", "null"] },
+                              "tools": { "type": "array", "items": { "type": "string" } }
+                            },
+                            "required": ["id", "itemId", "text", "metricValue", "tools"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                              "title": { "type": "string" },
+                              "employer": { "type": ["string", "null"] },
+                              "startDate": { "type": ["string", "null"] },
+                              "endDate": { "type": ["string", "null"] },
+                              "isCurrent": { "type": "boolean" }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "employer",
+                              "startDate",
+                              "endDate",
+                              "isCurrent"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "userSkills": { "type": "array", "items": { "type": "string" } },
+                        "postingTerms": { "type": "array", "items": { "type": "string" } },
+                        "bannedPhrases": { "type": "array", "items": { "type": "string" } },
+                        "voice": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "avoidEmDash": { "type": "boolean" },
+                                "avoidExclamation": { "type": "boolean" },
+                                "avoidFirstPerson": { "type": "boolean" }
+                              },
+                              "required": ["avoidEmDash", "avoidExclamation", "avoidFirstPerson"],
+                              "additionalProperties": false
+                            },
+                            { "type": "null" }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "facts",
+                        "roles",
+                        "userSkills",
+                        "postingTerms",
+                        "bannedPhrases",
+                        "voice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fieldLabel": { "type": "string" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["bank", "pack", "derived", "composed", "needs_you"]
+                          },
+                          "value": { "type": ["string", "null"] },
+                          "sensitive": { "type": "boolean" },
+                          "factIds": {
+                            "type": "array",
+                            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                          }
+                        },
+                        "required": ["fieldLabel", "source", "value", "sensitive", "factIds"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "applicationId",
+                    "posting",
+                    "resume",
+                    "coverLetter",
+                    "context",
+                    "answers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "application",
+          "idParam": "applicationId"
+        }
+      }
+    },
     "/v1/experience/imports": {
       "post": {
         "operationId": "experience.importsCreate",

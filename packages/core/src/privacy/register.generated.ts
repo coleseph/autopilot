@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'cd50350b6eb6efb7ec917e13c73886838140dbd206f4dcd7d6ac88761157c4a5';
+export const REGISTER_HASH = 'f61064f7273096bfd61dbf262cef4510b3bff38cc320d685c4469872c14373d3';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2676,6 +2676,58 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'validator_report',
         cls: 'S1',
         flags: 'F',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'application_drafts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'resume',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'cover_letter',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'field_labels',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',

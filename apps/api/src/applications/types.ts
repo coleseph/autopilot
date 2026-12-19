@@ -1,4 +1,4 @@
-import type { ApplicationSnapshotView } from '@autopilot/contracts';
+import type { ApplicationReview, ApplicationSnapshotView } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -8,4 +8,6 @@ export interface ApplicationsService {
   ownsApplication(tx: UserTx, userId: string, applicationId: string): Promise<boolean>;
   /** The submitted snapshot (or null before submit) and the draft history. Never returns answers. */
   snapshot(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationSnapshotView>;
+  /** The review screen's data (T-412), or null until the application workflow has written a draft. */
+  review(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationReview | null>;
 }

@@ -165,6 +165,22 @@ export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+  review: (_tx, _userId, applicationId) =>
+    Promise.resolve({
+      applicationId,
+      posting: { title: 'Engineer', company: 'Example', requirements: [] },
+      resume: { summary: null, sections: [], skills: [] },
+      coverLetter: null,
+      context: {
+        facts: [],
+        roles: [],
+        userSkills: [],
+        postingTerms: [],
+        bannedPhrases: [],
+        voice: null,
+      },
+      answers: [],
+    }),
 };
 
 /** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */

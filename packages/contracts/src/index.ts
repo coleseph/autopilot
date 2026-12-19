@@ -18,6 +18,7 @@ export * from './routes/privacy';
 export * from './routes/onboarding';
 export * from './routes/answers';
 export * from './routes/applications';
+export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/inbox';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
