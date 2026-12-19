@@ -50,7 +50,11 @@ export const scorePracticeAnswer = defineLlmRoute({
     },
     storyTitles: {
       schema: z.array(z.string().min(1).max(80)).max(PRACTICE_LIMITS.storyTitles),
-      source: { derived: 'titles of the user’s prep stories mapped to this question', cls: 'S1' },
+      source: {
+        derived: 'titles of the user’s prep stories mapped to this question',
+        cls: 'S1',
+        untrusted: true,
+      },
     },
   },
   output: ScorePracticeAnswerOutput,
