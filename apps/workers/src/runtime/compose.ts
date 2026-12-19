@@ -30,7 +30,14 @@ import {
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
 import { runRetentionPurge } from '../retention/index.js';
-import { practiceHandler, type PracticeInput } from '../practice/index.js';
+import {
+  practiceHandler,
+  runAudioSweep,
+  runOptOutCheck,
+  type AudioStore,
+  type OptOutCheckDeps,
+  type PracticeInput,
+} from '../practice/index.js';
 import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { DAY_MS, HOUR_MS, type ScheduledJobs } from '../workflows/scheduled.js';
@@ -42,6 +49,9 @@ import {
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
 
 type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
+
+/** The sweeper's interval (T-602 design section 3): audio is gone within 24 h of upload. */
+export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
@@ -69,6 +79,15 @@ export interface WorkerWiring {
   };
   /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
   readonly retentionPurge?: boolean;
+  /**
+   * Voice practice retention (T-602, CO-14): the audio sweeper every 15 minutes and the daily AI
+   * opt-out check. Both write the system checks the voice_practice flag reads, so a privacy service
+   * without these leaves voice off. Only the privacy service may set it (CO-13).
+   */
+  readonly practiceAudio?: {
+    readonly store: AudioStore;
+    readonly organizations: OptOutCheckDeps['organizations'];
+  };
   /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
   readonly breakglassReview?: {
     readonly broker: ReviewBroker;
@@ -121,6 +140,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
  */
 export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
+  const audio = w.practiceAudio;
   const breakglass = w.breakglassReview;
   return {
     ...(deletion
@@ -133,6 +153,22 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...(w.retentionPurge === true
       ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      : {}),
+    ...(audio
+      ? {
+          'privacy.audio_sweep': {
+            everyMs: AUDIO_SWEEP_EVERY_MS,
+            run: async () => {
+              await runAudioSweep({ data: w.data, store: audio.store });
+            },
+          },
+          'privacy.ai_optout_check': {
+            everyMs: DAY_MS,
+            run: async () => {
+              await runOptOutCheck({ data: w.data, organizations: audio.organizations });
+            },
+          },
+        }
       : {}),
     ...(breakglass
       ? {

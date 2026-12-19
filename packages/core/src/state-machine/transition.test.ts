@@ -26,7 +26,9 @@ const app = (
 const inputFor = (event: ApplicationEvent) => ({
   event,
   actor,
-  ...(event === 'raise_needs_you' ? { reason: 'missing_answer' as const } : {}),
+  ...(event === 'raise_needs_you' || event === 'submit_interrupted'
+    ? { reason: 'missing_answer' as const }
+    : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
   ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
 });
@@ -162,6 +164,40 @@ describe('undo_observed_submit (T-408)', () => {
     } catch (err) {
       expect((err as InvalidTransitionError).code).toBe('undo_not_allowed');
     }
+  });
+});
+
+describe('submit_interrupted (T-409)', () => {
+  it('moves submitting to needs_you with a notification and needs a reason', () => {
+    const r = transition(app('submitting', 'auto'), {
+      event: 'submit_interrupted',
+      actor,
+      reason: 'captcha_or_login_wall',
+    });
+    expect(r.to).toBe('needs_you');
+    expect(r.effects.map((e) => e.topic)).toContain('notify.needs_you');
+    expect(() =>
+      transition(app('submitting', 'auto'), { event: 'submit_interrupted', actor }),
+    ).toThrow(/reason_required/);
+  });
+
+  it('is allowed from submitting only', () => {
+    for (const s of APPLICATION_STATES) {
+      if (s === 'submitting') continue;
+      expect(() =>
+        transition(app(s, 'auto'), { event: 'submit_interrupted', actor, reason: 'ats_error' }),
+      ).toThrow();
+    }
+  });
+
+  it('cannot resume into submitting', () => {
+    expect(() =>
+      transition(app('needs_you', 'auto'), {
+        event: 'resolve_needs_you',
+        actor,
+        resumeTo: 'submitting',
+      }),
+    ).toThrow(/resume_state_invalid/);
   });
 });
 

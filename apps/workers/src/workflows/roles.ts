@@ -87,8 +87,10 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
   'privacy.retention_purge': 'privacy',
   /** T-512 (CO-15): reviews each issued break-glass request's pgaudit lines. Wired by its item. */
   'privacy.breakglass_review': 'privacy',
-  /** T-602 (CO-14): deletes practice audio past retention. Wired by its item. */
+  /** T-602 (CO-14): every 15 min, deletes every version of practice audio past retention. */
   'privacy.audio_sweep': 'privacy',
+  /** T-602 (AC 5): daily, records whether the AWS AI services opt-out policy is in effect. */
+  'privacy.ai_optout_check': 'privacy',
 } as const satisfies Record<string, WorkerRole>);
 export type ScheduledJobName = keyof typeof SCHEDULED_JOB_ROLES;
 

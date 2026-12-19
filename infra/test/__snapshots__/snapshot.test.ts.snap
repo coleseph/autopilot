@@ -2002,20 +2002,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             {
               "Action": "s3:PutObjectTagging",
               "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    {
-                      "Fn::GetAtt": [
-                        "StorageQuarantine381A7D7C",
-                        "Arn",
-                      ],
-                    },
-                    "/users/*/audio/*",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
                   ],
-                ],
-              },
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
               "Sid": "PracticeAudioTag",
             },
             {
@@ -2568,7 +2584,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "ExportObjectsDelete",
             },
             {
-              "Action": "s3:DeleteObject",
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -2617,22 +2636,37 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "AudioSweepDelete",
             },
             {
-              "Action": "s3:ListBucket",
+              "Action": "s3:ListBucketVersions",
               "Condition": {
                 "StringLike": {
                   "s3:prefix": [
+                    "users/*/audio/*",
                     "stt/*",
                   ],
                 },
               },
               "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "StorageDocumentsCD3FCE94",
-                  "Arn",
-                ],
-              },
-              "Sid": "AudioSweepListStt",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AudioSweepListVersions",
+            },
+            {
+              "Action": "organizations:DescribeEffectivePolicy",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "AiOptOutCheck",
             },
             {
               "Action": "kms:Decrypt",
@@ -3223,7 +3257,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "TranscribeOwnJobs",
             },
             {
-              "Action": "s3:DeleteObject",
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -3272,6 +3309,33 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "PracticeAudioDelete",
             },
             {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*/audio/*",
+                    "stt/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "PracticeAudioListVersions",
+            },
+            {
               "Action": [
                 "kms:Decrypt",
                 "kms:Encrypt",
@@ -3290,12 +3354,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "TranscribeOutputKey",
-            },
-            {
-              "Action": "organizations:DescribeEffectivePolicy",
-              "Effect": "Allow",
-              "Resource": "*",
-              "Sid": "AiOptOutCheck",
             },
             {
               "Action": [
@@ -11732,20 +11790,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             {
               "Action": "s3:PutObjectTagging",
               "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    {
-                      "Fn::GetAtt": [
-                        "StorageQuarantine381A7D7C",
-                        "Arn",
-                      ],
-                    },
-                    "/users/*/audio/*",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
                   ],
-                ],
-              },
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*/audio/*",
+                    ],
+                  ],
+                },
+              ],
               "Sid": "PracticeAudioTag",
             },
             {
@@ -12298,7 +12372,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "ExportObjectsDelete",
             },
             {
-              "Action": "s3:DeleteObject",
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -12347,22 +12424,37 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "AudioSweepDelete",
             },
             {
-              "Action": "s3:ListBucket",
+              "Action": "s3:ListBucketVersions",
               "Condition": {
                 "StringLike": {
                   "s3:prefix": [
+                    "users/*/audio/*",
                     "stt/*",
                   ],
                 },
               },
               "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "StorageDocumentsCD3FCE94",
-                  "Arn",
-                ],
-              },
-              "Sid": "AudioSweepListStt",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AudioSweepListVersions",
+            },
+            {
+              "Action": "organizations:DescribeEffectivePolicy",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "AiOptOutCheck",
             },
             {
               "Action": "kms:Decrypt",
@@ -12953,7 +13045,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "TranscribeOwnJobs",
             },
             {
-              "Action": "s3:DeleteObject",
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -13002,6 +13097,33 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "PracticeAudioDelete",
             },
             {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*/audio/*",
+                    "stt/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "PracticeAudioListVersions",
+            },
+            {
               "Action": [
                 "kms:Decrypt",
                 "kms:Encrypt",
@@ -13020,12 +13142,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "TranscribeOutputKey",
-            },
-            {
-              "Action": "organizations:DescribeEffectivePolicy",
-              "Effect": "Allow",
-              "Resource": "*",
-              "Sid": "AiOptOutCheck",
             },
             {
               "Action": [

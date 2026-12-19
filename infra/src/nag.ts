@@ -71,6 +71,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/PracticeAudio')}/*`),
       res(`${c.arnOf('Storage/Quarantine')}/*`), // T-109 upload quarantine
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio retention tag
+      res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`), // T-602 tag on the clean copy
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -80,7 +81,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/Traces')}/*`),
       // T-602: StartTranscriptionJob has no resource type (output bucket, key prefix and KMS key
-      // are pinned by condition); organizations:DescribeEffectivePolicy has none either.
+      // are pinned by condition).
       res('*'),
       res(`arn:aws:transcribe:${c.region}:${c.account}:transcription-job/stt-*`),
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`),
@@ -96,6 +97,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
       res(`${c.arnOf('Storage/Documents')}/exports/*`), // T-210 export archive delete at expiry
       res(`${c.arnOf('Storage/Documents')}/exports-tmp/*`), // T-210 download copy cleanup
+      res('*'), // T-602 organizations:DescribeEffectivePolicy (AI opt-out check): no resource type
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),

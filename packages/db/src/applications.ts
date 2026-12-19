@@ -62,7 +62,9 @@ async function resumeStateOf(tx: Tx, applicationId: string): Promise<Application
     )
     .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
     .limit(1);
-  return (last?.fromState ?? undefined) as ApplicationState | undefined;
+  const from = (last?.fromState ?? undefined) as ApplicationState | undefined;
+  // submit_interrupted (T-409) leaves `submitting`: the user finishes it as One-tap, never Auto.
+  return from === 'submitting' ? 'awaiting_review' : from;
 }
 
 /**

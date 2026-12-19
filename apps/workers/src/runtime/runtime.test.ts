@@ -49,6 +49,13 @@ const full: WorkerWiring = {
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
+  practiceAudio: {
+    store: {
+      deleteEverywhere: () => Promise.resolve(),
+      deleteSttOlderThan: () => Promise.resolve(0),
+    },
+    organizations: { send: () => Promise.resolve({}) } as never,
+  },
   breakglassReview: {
     broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
     source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
@@ -58,6 +65,8 @@ const full: WorkerWiring = {
   gmail: {} as GmailWorker,
 };
 const WIRED_JOBS = [
+  'privacy.ai_optout_check',
+  'privacy.audio_sweep',
   'privacy.breakglass_review',
   'privacy.deletion_scheduler',
   'privacy.retention_purge',
@@ -217,7 +226,15 @@ describe('scheduled jobs run only in the privacy role (CO-13)', () => {
     }
   });
 
-  it('deletion scheduler and retention purge are wired only when their deps are given', () => {
+  it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {
+    const jobs = workerScheduledJobs(full);
+    expect(jobs['privacy.audio_sweep']?.everyMs).toBe(15 * 60_000);
+    expect(jobs['privacy.ai_optout_check']?.everyMs).toBe(24 * 60 * 60_000);
+    const withoutAudio: WorkerWiring = { data, retentionPurge: true };
+    expect(Object.keys(workerScheduledJobs(withoutAudio))).toEqual(['privacy.retention_purge']);
+  });
+
+  it('scheduled jobs are wired only when their deps are given', () => {
     expect(Object.keys(workerScheduledJobs(full)).sort()).toEqual(WIRED_JOBS);
     expect(workerScheduledJobs({ data })).toEqual({});
     expect(roleJobs('general', workerScheduledJobs(full))).toEqual({});

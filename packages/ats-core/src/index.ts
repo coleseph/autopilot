@@ -4,6 +4,7 @@ export * from './form/signature.js';
 export * from './dom/snapshot.js';
 export * from './dom/challenges.js';
 export * from './plan/types.js';
+export * from './plan/auto.js';
 export * from './plan/build.js';
 export * from './plan/context.js';
 export * from './driver/types.js';

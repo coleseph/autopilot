@@ -24,6 +24,12 @@ export interface LaneRecheckResult {
 /** Re-evaluates the lane policy for an application at submit time (T-310). */
 export type LaneRecheck = (applicationId: string) => Promise<LaneRecheckResult>;
 
+/**
+ * True when the global `auto.kill` switch is on (T-510, CO-8). A throw counts as on: the gate
+ * fails closed, so an unreadable switch means Auto never submits.
+ */
+export type AutoKillCheck = () => Promise<boolean>;
+
 export interface SubmitRequest {
   readonly applicationId: string;
   readonly traceId: string;
@@ -39,6 +45,8 @@ export type RefusalReason =
   | 'insecure_target'
   | 'ats_not_allowlisted'
   | 'challenge_present'
+  | 'kill_switch_on'
+  | 'kill_switch_unreadable'
   | 'lane_recheck_failed'
   | 'lane_not_auto';
 
@@ -52,6 +60,8 @@ export interface SubmitGate {
 
 export interface SubmitGateDeps {
   readonly laneRecheck: LaneRecheck;
+  /** Required, so no gate can be built that skips the kill switch. */
+  readonly autoKilled: AutoKillCheck;
   /** Defaults to the current process; tests pass an explicit deployment. */
   readonly deployment?: Deployment;
   readonly logger?: GuardLogger;
@@ -82,9 +92,21 @@ export function checkTarget(deployment: Deployment, request: SubmitRequest): Sub
   return null;
 }
 
-async function decide(deployment: Deployment, laneRecheck: LaneRecheck, request: SubmitRequest) {
+async function decide(
+  deployment: Deployment,
+  laneRecheck: LaneRecheck,
+  autoKilled: AutoKillCheck,
+  request: SubmitRequest,
+) {
   const early = checkTarget(deployment, request);
   if (early !== null) return early;
+  // After the cheap target rules and before the lane re-check: a killed Auto never reaches
+  // the lane policy, and an unreadable switch is treated as on.
+  try {
+    if (await autoKilled()) return refuse('kill_switch_on', 'auto.kill is on');
+  } catch (err) {
+    return refuse('kill_switch_unreadable', err instanceof Error ? err.message : 'unknown error');
+  }
   let lane: LaneRecheckResult;
   try {
     lane = await laneRecheck(request.applicationId);
@@ -100,10 +122,10 @@ async function decide(deployment: Deployment, laneRecheck: LaneRecheck, request:
 export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
   const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
   const logger = deps.logger ?? consoleGuardLogger;
-  const { laneRecheck } = deps;
+  const { laneRecheck, autoKilled } = deps;
   return Object.freeze({
     async check(request: SubmitRequest): Promise<SubmitDecision> {
-      const decision = await decide(deployment, laneRecheck, request);
+      const decision = await decide(deployment, laneRecheck, autoKilled, request);
       const fields = {
         traceId: request.traceId,
         applicationId: request.applicationId,

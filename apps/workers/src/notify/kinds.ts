@@ -72,6 +72,7 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   no_response_timeout: 'is waiting on you',
   job_closed: 'is for a job that was closed',
   extension_observed: 'was marked submitted from your browser',
+  outcome_unknown: 'may have been submitted: check your email for a confirmation',
 };
 
 export interface NotificationContent {
