@@ -152,8 +152,15 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1797668481239,
-      "tag": "0025_t512_support_sessions",
+      "when": 1797668194255,
+      "tag": "0025_t403_cover_template_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797669083720,
+      "tag": "0026_t512_support_sessions",
       "breakpoints": true
     }
   ]
