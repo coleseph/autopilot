@@ -115,7 +115,7 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
   }
 
   return {
-    async list(txh) {
+    async list(txh, _userId, page) {
       const rows = await db(txh)
         .select({ a: answers, i: questionIntents })
         .from(answers)
@@ -128,7 +128,9 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
             sql`${answers.value} is not null`,
           ),
         )
-        .orderBy(questionIntents.label);
+        .orderBy(questionIntents.label, questionIntents.id)
+        .limit(page.limit + 1)
+        .offset(page.offset);
       return rows.map((r) =>
         toItem(r.a, {
           id: r.i.id,
