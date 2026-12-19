@@ -1,5 +1,38 @@
 # @autopilot/sources
 
-Discovery connectors and resolver.
+Discovery connectors, the SSRF-safe fetch stack and the job URL resolver (T-301). Board connectors (Greenhouse, Lever, Ashby) arrive in T-302; normalization, dedupe and enrichment in T-306.
 
-Status: empty skeleton (T-002). See docs/plan/04_ARCHITECTURE.md section 2.
+## Fetch stack
+
+Connectors never open sockets. They get a `DiscoveryClient` built by `createDiscoveryRuntime`:
+
+1. **`createSafeFetcher`** (`core/fetcher.ts`, TM-DSC-01/03, AB-04)
+   - https only, port 443 only, no userinfo, no IP-literal or internal hostnames (`localhost`, `.internal`, `.local`, single-label names).
+   - Every DNS answer must be public unicast: private, loopback, link-local and metadata (169.254.169.254, fd00:ec2::254), CGNAT, documentation, multicast, NAT64, 6to4 and IPv4-mapped ranges are refused. One bad answer refuses the host.
+   - The transport connects to the exact address that was checked (`pinnedLookup`), so DNS rebinding can't swap it.
+   - Redirects are followed by hand, at most 3, and every hop is checked again.
+   - Caps: 5 MiB on the wire and 5 MiB decoded, enforced while streaming (decompression bombs stop at the cap), and 15 s for the whole fetch including redirects.
+   - Conditional requests (`etag`, `lastModified`); a 304 has no body.
+   - An honest User-Agent naming a contact page is required (`Name/1.0 (+https://…)`).
+2. **`HostLimiter` / `politeFetcher`** (`core/politeness.ts`): per-host concurrency (default 2) and minimum spacing between request starts (default 1 s), shared by every board and user on the host. 429 and 503 pause the host for Retry-After (capped at 1 h), or back off exponentially from 30 s. The limiter is per process, so run one discovery worker per host group, or lower the limits per worker.
+3. **`RobotsCache`** (`core/robots.ts`): RFC 9309 robots.txt for connectors in `crawl` mode. 4xx allows everything; 5xx or unreachable disallows everything; cached 24 h. Board APIs in `api` mode are documented public APIs and are not crawled.
+
+## Connectors
+
+A `SourceConnector` has `list(board, client)`, optional `fetchDetail(posting, client)`, and a pure `normalize(posting, board)`. Its `source` carries the `TermsFlags` (`@autopilot/contracts`) and a licence/ToS note (ADR-0010); `ConnectorRegistry` refuses a connector without valid flags or a note. `toJobRecord` validates the output with `NormalizedJobSchema` and stamps the source's terms flags on every job record. The database refuses job rows without them (migration 0007).
+
+## Scheduler
+
+`runDiscoveryTick` claims due boards (`BoardStore`), refreshes each with its stored ETag, hands job records to a `JobSink`, and records the outcome. Boards refresh hourly and back off by doubling per consecutive failure, up to a week. Stored error text is only the error class and code. The database implementation lives in `apps/workers/src/discovery` (scope `discovery`).
+
+## Resolver
+
+`resolveJobUrl(url, hint)` is pure and never fetches. It maps Greenhouse, Lever and Ashby URLs (board pages, embeds, API URLs, apply pages) to one canonical posting. `gh_jid` and `ashby_jid` on a company site become an `ats_hint`. LinkedIn, Indeed and Glassdoor URLs return `aggregator` with `fetch: false`, their job id, the title and company the extension captured, and any ATS link nested in the URL's own query string; finding the posting among known ATS jobs is a lookup, not a fetch.
+
+## Tests
+
+- `ssrf.test.ts`: URL and address refusals, mixed DNS answers, pinning, per-hop redirect checks.
+- `limits.test.ts`: gzip and brotli bombs, wire and decoded caps, deadlines, conditional requests.
+- `politeness.test.ts`: 300 concurrent requests on 3 hosts never exceed the per-host rate or concurrency; Retry-After and backoff.
+- `robots.test.ts`, `resolver.test.ts`, `transport.test.ts` (real TLS server with a throwaway cert, pinned address).
+- `scheduler.har.test.ts`: recorded-HTTP (HAR 1.2) replay of a synthetic board through the full stack.
