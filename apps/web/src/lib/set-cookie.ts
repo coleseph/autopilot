@@ -16,23 +16,11 @@ export function parseSetCookie(header: string): ParsedCookie | null {
   const name = (pair as string).slice(0, eq);
   // Only the app's own cookies may be set from an API response.
   if (!name.startsWith('__Host-ap_')) return null;
-  let path = '/';
-  let httpOnly = false;
-  let secure = false;
   let sameSite: ParsedCookie['sameSite'];
   let maxAge: number | undefined;
   for (const a of attrs) {
     const [k = '', v = ''] = a.split('=');
     switch (k.toLowerCase()) {
-      case 'path':
-        path = v;
-        break;
-      case 'httponly':
-        httpOnly = true;
-        break;
-      case 'secure':
-        secure = true;
-        break;
       case 'samesite': {
         const s = v.toLowerCase();
         if (s === 'strict' || s === 'lax' || s === 'none') sameSite = s;
@@ -52,5 +40,8 @@ export function parseSetCookie(header: string): ParsedCookie | null {
   } catch {
     // keep the raw value
   }
-  return { name, value, path, httpOnly, secure, sameSite, maxAge };
+  // Every cookie accepted here is a `__Host-` cookie, which a browser only stores when it is Secure
+  // and has Path=/. Force that and HttpOnly (the web app only ever reads these on the server), so
+  // a loose header from the API can never weaken a session cookie.
+  return { name, value, path: '/', httpOnly: true, secure: true, sameSite, maxAge };
 }
