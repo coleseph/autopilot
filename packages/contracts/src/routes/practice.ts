@@ -136,3 +136,31 @@ export const practiceQueue = defineContract({
   }),
   auth: AUTH_WEB,
 });
+
+/** What the practice screen needs before it offers the microphone (AC 4, AC 5). */
+export const VoiceStatus = z.object({
+  /** The voice_practice flag, guarded by the opt-out and sweep checks. */
+  available: z.boolean(),
+  consented: z.boolean(),
+  /** Seconds of spoken practice left this month on the user's plan. */
+  secondsLeft: z.int().min(0),
+  maxAnswerSeconds: z.literal(180),
+});
+export type VoiceStatus = z.infer<typeof VoiceStatus>;
+
+export const practiceVoiceStatus = defineContract({
+  id: 'practice.voiceStatus',
+  method: 'GET',
+  path: '/v1/practice/voice',
+  response: VoiceStatus,
+  auth: AUTH_WEB,
+});
+
+export const practiceVoiceConsent = defineContract({
+  id: 'practice.voiceConsent',
+  method: 'PUT',
+  path: '/v1/practice/voice/consent',
+  body: strict({ granted: z.boolean() }),
+  response: VoiceStatus,
+  auth: AUTH_WEB,
+});
