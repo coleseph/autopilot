@@ -213,6 +213,9 @@ importers:
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
+      '@autopilot/intents':
+        specifier: workspace:*
+        version: link:../../packages/intents
       '@autopilot/llm-gateway':
         specifier: workspace:*
         version: link:../../packages/llm-gateway

@@ -171,6 +171,67 @@ for ref in set(re.findall(r"\b(TM-[A-Z]+-\d+|AB-\d+)\b", (secdocs.SEC / "threat-
     if ref not in ids:
         err(f"threat-model.md cites unknown {ref}")
 
+# S5: subprocessors (T-510 part 2, docs/design/T-510.md section 6)
+import json  # noqa: E402
+
+subs = d["sub"].SUBPROCESSORS
+seen_sub = set()
+for r in subs:
+    n = r["name"]
+    if n in seen_sub:
+        err(f"S5: duplicate subprocessor {n}")
+    seen_sub.add(n)
+    for f in ("purpose", "dataClasses", "region", "trainingTerms", "retention", "sdkPackages"):
+        if not r.get(f):
+            err(f"S5: {n}: missing {f}")
+    if not str(r.get("region", "")).startswith("United States"):
+        err(f"S5: {n}: region must be the United States (ADR-0016)")
+    if r.get("adr") is not None:
+        if not (secdocs.REPO / "docs/adr" / (r["adr"] + ".md")).exists():
+            err(f"S5: {n}: ADR {r['adr']} does not exist")
+    elif not r.get("adrPending"):
+        err(f"S5: {n}: no ADR and no adrPending reason")
+    if r.get("dpaSignedOn") is not None and not re.fullmatch(r"\d{4}-\d\d-\d\d", str(r["dpaSignedOn"])):
+        err(f"S5: {n}: dpaSignedOn must be an ISO date or None")
+for pat, vendor in secdocs.KNOWN_VENDOR_SDKS.items():
+    if vendor not in seen_sub:
+        err(f"S5: known vendor {vendor} (SDK {pat}) has no row")
+for gap in secdocs.vendor_gaps((secdocs.REPO / "pnpm-lock.yaml").read_text(encoding="utf-8"), subs):
+    err(f"S5: {gap}")
+pending = [r["name"] for r in subs if r.get("adr") is None]
+
+# S6: counsel review record shape (G4)
+rv_path = secdocs.REPO / "docs/legal/review.json"
+try:
+    rv = json.loads(rv_path.read_text(encoding="utf-8"))
+except (OSError, ValueError) as e:
+    rv = None
+    err(f"S6: docs/legal/review.json unreadable: {e}")
+if rv is not None:
+    if set(rv) - {"_comment", "policyVersion", "documents"}:
+        err("S6: review.json has unknown keys")
+    if rv.get("policyVersion") is not None and not isinstance(rv["policyVersion"], str):
+        err("S6: policyVersion must be a string or null")
+    docs = rv.get("documents")
+    need = {"privacy-policy", "terms-of-service", "state-privacy-notices", "subprocessors"}
+    if not isinstance(docs, dict) or set(docs) != need:
+        err(f"S6: review.json documents must be an object with exactly the keys {sorted(need)}")
+        docs = {}
+    for name, x in docs.items():
+        if not isinstance(x, dict) or set(x) != {"path", "counselReviewedOn", "reviewer"}:
+            err(f"S6: {name}: keys must be path, counselReviewedOn, reviewer")
+            continue
+        if x["path"] is not None and not (secdocs.REPO / x["path"]).exists():
+            err(f"S6: {name}: path {x['path']} does not exist")
+        on = x["counselReviewedOn"]
+        if on is not None:
+            if not (isinstance(on, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", on)):
+                err(f"S6: {name}: counselReviewedOn must be an ISO date or null")
+            if not x["reviewer"]:
+                err(f"S6: {name}: a reviewed document needs a reviewer")
+            if name == "privacy-policy" and rv.get("policyVersion") is None:
+                err("S6: a reviewed privacy policy needs policyVersion set")
+
 # generated docs up to date
 for path, text in secdocs.outputs(d).items():
     if not path.exists() or path.read_text(encoding="utf-8") != text:
@@ -181,4 +242,5 @@ if errors:
     sys.exit(1)
 cols = sum(len(t["cols"]) for t in d["cls"].T)
 print(f"OK: {len(d['cls'].T)} tables / {cols} columns classified; {len(reqs)} ASVS L1+L2 requirements resolved; "
-      f"{len(thr.THREATS)} threats and {len(thr.ABUSE)} abuse cases owned; security acceptance on {len(d['acc'].SEC)} items")
+      f"{len(thr.THREATS)} threats and {len(thr.ABUSE)} abuse cases owned; security acceptance on {len(d['acc'].SEC)} items; "
+      f"{len(subs)} subprocessor rows" + (f" (ADR pending: {', '.join(pending)})" if pending else ""))

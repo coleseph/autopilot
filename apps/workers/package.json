@@ -18,6 +18,7 @@
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/inbox": "workspace:*",
+    "@autopilot/intents": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
