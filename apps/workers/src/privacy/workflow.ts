@@ -22,7 +22,7 @@ import {
   summariseConsents,
   type DeletionDeps,
 } from './deletion.js';
-import { expireExport, runExport, type ExportDeps } from './export.js';
+import { deleteDownloadCopy, expireExport, runExport, type ExportDeps } from './export.js';
 
 export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
 export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
@@ -139,4 +139,34 @@ export function registerDataExport(
     const expired = await step('expire', () => expireExport(deps, userId, exportId));
     return { exportId, objectKey: ready.objectKey, expired };
   });
+}
+
+export const ExportDownloadCleanupInput = z.object({
+  userId: z.uuid(),
+  exportId: z.uuid(),
+  nonce: z.uuid(),
+  deleteAfterMs: z.int().positive(),
+});
+export type ExportDownloadCleanupInput = z.infer<typeof ExportDownloadCleanupInput>;
+
+/**
+ * Deletes one decrypted download copy once its link has expired (T-210 part 6b). The API enqueues
+ * this before it stages the copy, so a crash after staging still ends in a delete. The bucket's
+ * `exports-tmp/` lifecycle rule stays as the backstop.
+ */
+export function registerExportDownloadCleanup(
+  deps: Pick<ExportDeps, 'store' | 'now'>,
+  variant?: string,
+): WorkflowDefinition<ExportDownloadCleanupInput> {
+  const name = `privacy.export_download_cleanup${variant ? `.${variant}` : ''}`;
+  return defineWorkflow(
+    name,
+    ExportDownloadCleanupInput,
+    async ({ userId, exportId, nonce, deleteAfterMs }) => {
+      const wait = deleteAfterMs - (deps.now?.() ?? new Date()).getTime();
+      if (wait > 0) await DBOS.sleepms(wait);
+      await step('delete', () => deleteDownloadCopy(deps, userId, exportId, nonce));
+      return { exportId, deleted: true };
+    },
+  );
 }
