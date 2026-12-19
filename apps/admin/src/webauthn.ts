@@ -3,9 +3,11 @@
  * attestation (not `none`), user verification, and an AAGUID on our reviewed allowlist, so synced or
  * platform passkeys are refused. Sign-in requires user verification and checks the signature counter.
  *
- * Limit: the attestation statement is verified by the library, but its certificate chain is not
- * checked against the FIDO Metadata Service. The allowlist plus in-person, admin-issued enrolment
- * carry the trust; MDS validation is a follow-up.
+ * Attestation is checked against the FIDO Metadata Service. `initFidoMetadata` puts the library's
+ * metadata service in strict mode at startup: the library then refuses an AAGUID with no registered
+ * metadata statement, checks the attestation certificate chain against that statement's roots, and
+ * refuses an authenticator whose status report says it is compromised. Registration also requires a
+ * certificate chain (`x5c`), so self attestation, which proves nothing about the model, is refused.
  */
 import {
   generateAuthenticationOptions,
@@ -13,7 +15,8 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
+import { MetadataService } from '@simplewebauthn/server';
+import { decodeAttestationObject, isoBase64URL } from '@simplewebauthn/server/helpers';
 
 type Lib = {
   generateRegistrationOptions: typeof generateRegistrationOptions;
@@ -27,6 +30,40 @@ const REAL: Lib = {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 };
+
+/** The metadata service the library consults. A seam so the startup rule can be tested. */
+export interface MetadataServiceLike {
+  initialize(opts: { mdsServers: string[]; verificationMode: 'strict' }): Promise<void>;
+}
+
+/** The official FIDO Alliance Metadata Service (version 3). */
+export const FIDO_MDS_SERVER = 'https://mds3.fidoalliance.org/';
+
+/**
+ * Loads the FIDO metadata BLOB (signature checked by the library against the FIDO root) and switches
+ * the library to strict mode. Call once at startup; an error here must stop the app, because
+ * registration without metadata would accept any attestation chain.
+ */
+export async function initFidoMetadata(
+  mdsServers: readonly string[] = [FIDO_MDS_SERVER],
+  service: MetadataServiceLike = MetadataService,
+): Promise<void> {
+  if (mdsServers.length === 0) throw new Error('at least one FIDO MDS server is required');
+  await service.initialize({ mdsServers: [...mdsServers], verificationMode: 'strict' });
+}
+
+/** True when the attestation object carries a certificate chain (not self or no attestation). */
+export function hasCertificateChain(attestationObject: Uint8Array | undefined): boolean {
+  if (attestationObject === undefined) return false;
+  try {
+    const x5c = decodeAttestationObject(attestationObject as Uint8Array<ArrayBuffer>)
+      .get('attStmt')
+      .get('x5c');
+    return Array.isArray(x5c) && x5c.length > 0;
+  } catch {
+    return false;
+  }
+}
 
 export interface WebAuthnConfig {
   readonly rpId: string;
@@ -46,7 +83,11 @@ export interface StoredKey {
 }
 
 export type RegistrationRefusal =
-  'not_verified' | 'no_attestation' | 'no_user_verification' | 'aaguid_not_allowed';
+  | 'not_verified'
+  | 'no_attestation'
+  | 'no_certificate_chain'
+  | 'no_user_verification'
+  | 'aaguid_not_allowed';
 
 export interface WebAuthn {
   registrationOptions(
@@ -111,6 +152,8 @@ export function createWebAuthn(config: WebAuthnConfig): WebAuthn {
       if (!verified.verified) return { ok: false, reason: 'not_verified' };
       const info = verified.registrationInfo;
       if (info.fmt === 'none') return { ok: false, reason: 'no_attestation' };
+      if (!hasCertificateChain(info.attestationObject))
+        return { ok: false, reason: 'no_certificate_chain' };
       if (!info.userVerified) return { ok: false, reason: 'no_user_verification' };
       const aaguid = info.aaguid.toLowerCase();
       if (!allowed.has(aaguid)) return { ok: false, reason: 'aaguid_not_allowed' };

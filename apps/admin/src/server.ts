@@ -1,14 +1,16 @@
 import { connectSupport } from '@autopilot/db/support';
 import { buildAdminApp } from './app.js';
-import { loadConfig, parseAaguids } from './config.js';
+import { loadConfig, parseAaguids, parseList } from './config.js';
 import { createWorkOsSessions } from './provider-sessions.js';
 import { createWorkOsSso } from './sso.js';
-import { createWebAuthn } from './webauthn.js';
+import { createWebAuthn, initFidoMetadata } from './webauthn.js';
 
 /** Process entry for the admin app. */
 export async function start(): Promise<void> {
   const config = loadConfig();
   const origin = new URL(config.ADMIN_ORIGIN);
+  // Fail closed: without the FIDO metadata the app must not start, since registration would trust any chain.
+  await initFidoMetadata(parseList(config.FIDO_MDS_SERVERS));
   const conn = connectSupport(config.DATABASE_URL);
   const app = await buildAdminApp({
     db: conn.db,
