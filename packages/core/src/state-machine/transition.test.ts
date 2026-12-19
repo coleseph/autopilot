@@ -26,7 +26,7 @@ const app = (
 const inputFor = (event: ApplicationEvent) => ({
   event,
   actor,
-  ...(event === 'raise_needs_you' || event === 'submit_interrupted'
+  ...(event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane'
     ? { reason: 'missing_answer' as const }
     : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
@@ -198,6 +198,30 @@ describe('submit_interrupted (T-409)', () => {
         resumeTo: 'submitting',
       }),
     ).toThrow(/resume_state_invalid/);
+  });
+});
+
+describe('demote_lane (T-409)', () => {
+  it('moves auto_ready to awaiting_review, needs a reason and starts nothing', () => {
+    const r = transition(app('auto_ready', 'auto'), {
+      event: 'demote_lane',
+      actor,
+      reason: 'captcha_or_login_wall',
+    });
+    expect(r.to).toBe('awaiting_review');
+    expect(r.effects).toEqual([]);
+    expect(() => transition(app('auto_ready', 'auto'), { event: 'demote_lane', actor })).toThrow(
+      /reason_required/,
+    );
+  });
+
+  it('is allowed from auto_ready only', () => {
+    for (const s of APPLICATION_STATES) {
+      if (s === 'auto_ready') continue;
+      expect(() =>
+        transition(app(s, 'auto'), { event: 'demote_lane', actor, reason: 'lane_policy' }),
+      ).toThrow();
+    }
   });
 });
 

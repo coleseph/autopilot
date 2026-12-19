@@ -59,6 +59,7 @@ export interface AutoApplication {
   readonly url: string | null;
   /** The stored FormSchema JSON (unparsed), or null when none was recorded. */
   readonly schema: unknown;
+  readonly formSchemaId: string | null;
 }
 
 /** The application, its job's URL and the job's stored form schema; null if not the user's. */
@@ -72,11 +73,21 @@ export async function loadAutoApplication(
     lane: string | null;
     url: string | null;
     schema: unknown;
+    form_schema_id: string | null;
   }>(sql`
-    SELECT a.state, a.lane, j.canonical_url AS url, fs.schema
+    SELECT a.state, a.lane, j.canonical_url AS url, fs.schema, j.form_schema_id
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
-  return res.rows[0] ?? null;
+  const r = res.rows[0];
+  return r === undefined
+    ? null
+    : {
+        state: r.state,
+        lane: r.lane,
+        url: r.url,
+        schema: r.schema,
+        formSchemaId: r.form_schema_id,
+      };
 }
