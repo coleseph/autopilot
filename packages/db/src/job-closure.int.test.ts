@@ -147,7 +147,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 closing postings that leave a
     // A normal listing afterwards resets the jobs and clears the flag.
     await listing(twelve);
     expect(await held()).toBe(false);
-    expect(Object.values(await state()).every((j) => !j.closed && j.missing_count === 0)).toBe(true);
+    expect(Object.values(await state()).every((j) => !j.closed && j.missing_count === 0)).toBe(
+      true,
+    );
   });
 
   it('applies a held mass close once a later complete listing confirms it', async () => {
