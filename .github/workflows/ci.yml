@@ -239,6 +239,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python3 docs/security/tools/check.py
+      - run: python3 docs/security/tools/test_subprocessors.py
       - run: python3 tools/ci/gen-s3-fields.py --check
       - run: python3 -m pip install --quiet pytest && python3 -m pytest docs/adr
   workflow-lint:

@@ -1,0 +1,103 @@
+"""Subprocessor register (T-510 part 2, docs/design/T-510.md section 6).
+
+Source of truth for docs/legal/subprocessors.md (rendered by tools/gen.py). The privacy policy links to
+that page. Adding a vendor needs an ADR that checks its region (ADR-0016) and its training and retention
+terms (doc 05 section 6); tools/check.py S5 fails when a vendor SDK is in pnpm-lock.yaml with no row here.
+
+Fields:
+  name, purpose, dataClasses (classes from data-classification.md), region, adr (file stem in docs/adr, or
+  None with adrPending saying what is missing), trainingTerms, retention, dpaSignedOn (ISO date once cole has
+  signed the DPA, else None), sdkPackages (lockfile package names or prefixes ending in "/" for scopes),
+  subprocessor (False for a data source such as Google, which is listed but does not process on our behalf).
+
+The terms below state what our plan and policy rely on. cole confirms each against the signed DPA before
+launch; dpaSignedOn stays None until then and the launch gate (G5) reads it.
+"""
+
+SUBPROCESSORS = [
+    dict(
+        name="Amazon Web Services",
+        purpose="Hosting, storage, encryption keys (KMS), email (SES) and speech-to-text (Amazon Transcribe) for voice practice",
+        dataClasses=["S0", "S1", "S2", "S3 (encrypted with the user's key; AWS never holds the plaintext key)"],
+        region="United States",
+        adr="0001-aws-for-everything",
+        trainingTerms="Transcribe runs with the AWS AI services opt-out policy in force, so content is not used to improve AWS services (ADR-0019).",
+        retention="Per ADR-0016: browser traces and screenshots 30 days; deletion within 30 days with crypto-shredding.",
+        dpaSignedOn=None,
+        sdkPackages=["@aws-sdk/"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Anthropic",
+        purpose="AI models for matching, drafting answers from the user's own experience, and email classification",
+        dataClasses=["S0", "S1", "S2 (never S3: self-ID, EEO, disability, veteran, criminal, DOB and IDs are not sent)"],
+        region="United States",
+        adr="0008-runtime-models-sonnet-opus-only",
+        trainingTerms="Commercial API terms: Anthropic may not train models on our customers' data.",
+        retention="As set by the signed DPA. We send no email bodies for storage; classification excerpts are shortened (see the privacy policy section 4).",
+        dpaSignedOn=None,
+        sdkPackages=["@anthropic-ai/"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Voyage AI",
+        purpose="Search embeddings of job text and profile facts",
+        dataClasses=["S0", "S1", "S2 (profile fact text)"],
+        region="United States",
+        adr="0009-voyage-embeddings",
+        trainingTerms="Business API terms: Voyage may not train models on our customers' data.",
+        retention="As set by the signed DPA.",
+        dpaSignedOn=None,
+        sdkPackages=["voyageai"],
+        subprocessor=True,
+    ),
+    dict(
+        name="WorkOS",
+        purpose="Sign-in (AuthKit): passkeys, MFA, sessions",
+        dataClasses=["S1 (name, email)", "S2 (sign-in events)"],
+        region="United States (AWS-hosted)",
+        adr="0006-auth-workos-authkit",
+        trainingTerms="Not applicable: no model training on user data.",
+        retention="Account records kept until the account is deleted; deletion follows ADR-0016.",
+        dpaSignedOn=None,
+        sdkPackages=["@workos-inc/"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Stripe",
+        purpose="Payments and invoices (card details go to Stripe Elements and never reach our servers)",
+        dataClasses=["S1 (customer id, plan)", "billing records"],
+        region="United States",
+        adr=None,
+        adrPending="No ADR names Stripe yet; doc 05 section 6 lists it. Write the billing ADR (pricing is ADR-0018) before charging.",
+        trainingTerms="Not applicable: no model training on user data.",
+        retention="Stripe keeps invoices as the seven-year billing record (T-210); everything else is deleted with the account.",
+        dpaSignedOn=None,
+        sdkPackages=["stripe"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Sentry",
+        purpose="Error reports, after the redaction layer removes personal data",
+        dataClasses=["S0 (redacted payloads only)"],
+        region="United States",
+        adr="0020-engineering-defaults",
+        trainingTerms="Not applicable: no model training on user data.",
+        retention="As set by the signed DPA and the project's event retention setting.",
+        dpaSignedOn=None,
+        sdkPackages=["@sentry/"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Google (Gmail)",
+        purpose="Source of the user's own job-search email, read only after the user connects Gmail",
+        dataClasses=["S2 (labels and message metadata; no bodies stored)"],
+        region="United States",
+        adr="0004-gmail-oauth-from-day-one",
+        trainingTerms="Google API Services User Data Policy applies, including its limited-use rules; we never use Gmail data for model training.",
+        retention="Tokens are removed on disconnect or account deletion (T-513, T-210).",
+        dpaSignedOn=None,
+        sdkPackages=["googleapis", "google-auth-library"],
+        subprocessor=False,
+    ),
+]
