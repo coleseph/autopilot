@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { apiOrigin, sameOrigin } from './api-origin.js';
+import { fetchSession, forwardedCookies } from './api-session.js';
+
+const ID = '0190f000-0000-7000-8000-00000000000a';
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+  );
+
+describe('fetchSession', () => {
+  const cookieHeader = '__Host-ap_session=abc; other=1; __Host-ap_ctx=def';
+
+  it('forwards only the app cookies to /v1/auth/me and returns the session', async () => {
+    const seen: { url: string; cookie: string | null }[] = [];
+    const session = await fetchSession({
+      apiOrigin: 'http://api.test:3001',
+      cookieHeader,
+      fetch: (url, init) => {
+        seen.push({
+          url: url instanceof URL ? url.href : typeof url === 'string' ? url : url.url,
+          cookie: new Headers(init?.headers).get('cookie'),
+        });
+        return json({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: false });
+      },
+    });
+    expect(session).toEqual({ userId: ID, linkPending: false });
+    expect(seen).toEqual([
+      {
+        url: 'http://api.test:3001/v1/auth/me',
+        cookie: '__Host-ap_session=abc; __Host-ap_ctx=def',
+      },
+    ]);
+  });
+
+  it('reports a pending account link', async () => {
+    const session = await fetchSession({
+      apiOrigin: 'http://api.test',
+      cookieHeader,
+      fetch: () => json({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: true }),
+    });
+    expect(session?.linkPending).toBe(true);
+  });
+
+  it('fails closed: no API, no cookie, 401, outage, bad body and extension audience all mean no session', async () => {
+    const base = { apiOrigin: 'http://api.test', cookieHeader };
+    const unauth = { error: { code: 'unauthenticated', message: 'no', requestId: 'r' } };
+    expect(await fetchSession({ ...base, apiOrigin: undefined })).toBeNull();
+    expect(await fetchSession({ ...base, cookieHeader: 'other=1' })).toBeNull();
+    expect(await fetchSession({ ...base, fetch: () => json(unauth, 401) })).toBeNull();
+    expect(
+      await fetchSession({ ...base, fetch: () => Promise.reject(new Error('down')) }),
+    ).toBeNull();
+    expect(await fetchSession({ ...base, fetch: () => json({ nope: true }) })).toBeNull();
+    expect(
+      await fetchSession({
+        ...base,
+        fetch: () =>
+          json({ userId: ID, audience: 'extension', stepUpFresh: false, linkPending: false }),
+      }),
+    ).toBeNull();
+  });
+
+  it('forwardedCookies drops everything that is not an app cookie', () => {
+    expect(forwardedCookies('a=1; __Host-ap_csrf=x; b=2')).toBe('__Host-ap_csrf=x');
+    expect(forwardedCookies('')).toBe('');
+  });
+});
+
+describe('api origin and same-origin check', () => {
+  it('accepts a bare http(s) origin and rejects anything else', () => {
+    expect(apiOrigin({ API_INTERNAL_ORIGIN: 'http://api.internal:3001' })).toBe(
+      'http://api.internal:3001',
+    );
+    expect(apiOrigin({ API_INTERNAL_ORIGIN: 'https://api.example.test/' })).toBe(
+      'https://api.example.test',
+    );
+    for (const bad of ['', 'ftp://x', 'http://u:p@x', 'http://x/path', 'not a url']) {
+      expect(apiOrigin({ API_INTERNAL_ORIGIN: bad }), bad).toBeUndefined();
+    }
+    expect(apiOrigin({})).toBeUndefined();
+  });
+  it('sameOrigin needs an Origin that matches the Host', () => {
+    const req = (h: Record<string, string>) =>
+      new Request('http://app.test/auth/logout', { method: 'POST', headers: h });
+    expect(sameOrigin(req({ origin: 'http://app.test', host: 'app.test' }))).toBe(true);
+    expect(sameOrigin(req({ origin: 'http://evil.test', host: 'app.test' }))).toBe(false);
+    expect(sameOrigin(req({ host: 'app.test' }))).toBe(false);
+    expect(sameOrigin(req({ origin: 'null', host: 'app.test' }))).toBe(false);
+  });
+});

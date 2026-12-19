@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@autopilot/core": "workspace:*",
+    "@autopilot/contracts": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/ui": "workspace:*",
     "next": "^16.5.3",
