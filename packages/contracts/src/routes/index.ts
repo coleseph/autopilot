@@ -59,6 +59,13 @@ import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
+import {
+  practiceAnswer,
+  practiceCreate,
+  practiceDelete,
+  practiceGet,
+  practiceQueue,
+} from './practice';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
   supportActivity,
@@ -129,6 +136,11 @@ export const routes = {
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
+  'practice.create': practiceCreate,
+  'practice.answer': practiceAnswer,
+  'practice.get': practiceGet,
+  'practice.delete': practiceDelete,
+  'practice.queue': practiceQueue,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

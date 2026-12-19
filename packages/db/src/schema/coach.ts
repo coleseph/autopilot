@@ -16,6 +16,7 @@ import { TZ, hmac, pk, timestamps } from './columns.js';
 import { applications } from './applying.js';
 import { companies, jobs } from './discovery.js';
 import { users } from './identity.js';
+import { experienceItems } from './experience.js';
 import { emailEvents } from './inbox.js';
 import { files } from './storage.js';
 
@@ -68,12 +69,36 @@ export const prepPacks = pgTable(
       onDelete: 'cascade',
     }), // S1
     questions: jsonb('questions'), // S1 F
+    /** Unused since T-601 part 3 (claims live in `brief`); dropped by a later contract step. */
     companyBrief: text('company_brief'), // S1 F
     sources: jsonb('sources'), // S0 U
     factIds: uuid('fact_ids').array(), // S1
+    interviewItemId: uuid('interview_item_id').references(() => interviewItems.id, {
+      onDelete: 'set null',
+    }), // S1
+    stage: text('stage').default('unknown').notNull(), // S1
+    status: text('status').default('building').notNull(), // S1
+    briefStatus: text('brief_status'), // S1
+    brief: jsonb('brief'), // S1 F
+    promptVersions: jsonb('prompt_versions'), // S0
+    packVersion: integer('pack_version'), // S0
     ...timestamps(),
   },
-  (t) => [index('prep_packs_user_idx').on(t.userId)],
+  (t) => [
+    index('prep_packs_user_idx').on(t.userId),
+    uniqueIndex('prep_packs_user_application_key')
+      .on(t.userId, t.applicationId)
+      .where(sql`application_id is not null`),
+    check(
+      'prep_packs_stage_ck',
+      sql`${t.stage} in ('recruiter_screen', 'hiring_manager', 'technical', 'onsite', 'unknown')`,
+    ),
+    check('prep_packs_status_ck', sql`${t.status} in ('building', 'ready', 'partial', 'failed')`),
+    check(
+      'prep_packs_brief_status_ck',
+      sql`${t.briefStatus} is null or ${t.briefStatus} in ('ready', 'unavailable', 'thin')`,
+    ),
+  ],
 );
 
 /** story_bank (user, T-601). Retention: until the user deletes it or the account (crypto-shred, D-16). Free text may contain special-category details the user chose to write; excluded from analytics. */
@@ -91,9 +116,24 @@ export const storyBank = pgTable(
     result: text('result'), // S1 F
     factIds: uuid('fact_ids').array(), // S1
     questionIds: uuid('question_ids').array(), // S1
+    itemId: uuid('item_id').references(() => experienceItems.id, { onDelete: 'cascade' }), // S1
+    storyKey: text('story_key'), // S0
+    competencies: text('competencies').array(), // S1
+    editedAt: timestamp('edited_at', TZ), // S1
+    hiddenAt: timestamp('hidden_at', TZ), // S1
     ...timestamps(),
   },
-  (t) => [index('story_bank_user_idx').on(t.userId)],
+  (t) => [
+    index('story_bank_user_idx').on(t.userId),
+    uniqueIndex('story_bank_user_story_key')
+      .on(t.userId, t.storyKey)
+      .where(sql`story_key is not null`),
+    // AC 1 (T-601): a story always cites at least one fact.
+    check(
+      'story_bank_cites_facts_ck',
+      sql`${t.factIds} is not null and cardinality(${t.factIds}) > 0`,
+    ),
+  ],
 );
 
 /** practice_sessions (user, T-602). Retention: audio 24 h; rest until deleted. */
