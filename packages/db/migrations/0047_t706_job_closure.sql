@@ -13,3 +13,8 @@ COMMENT ON COLUMN "jobs"."missing_count" IS 'class=S0 flags=';
 COMMENT ON COLUMN "jobs"."first_missing_at" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."listing_held_at" IS 'class=S0 flags=';
+
+--> statement-breakpoint
+GRANT SELECT ("missing_count", "first_missing_at") ON "jobs" TO autopilot_analytics;
+--> statement-breakpoint
+GRANT SELECT ("listing_held_at") ON "company_boards" TO autopilot_analytics;
