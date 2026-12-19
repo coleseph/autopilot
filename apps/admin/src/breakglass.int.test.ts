@@ -329,23 +329,32 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
       clock = START + 16 * 60_000;
     });
 
-    it('hands the credentials to the requester once, and to nobody else', async () => {
-      const { id } = await request('alice', { incidentId: 'INC-6000' });
+    const collect = async (who: Who, id: string, optionsFor = id, key = `cred-${who}`) => {
+      const csrf = await csrfOf(who);
+      const opts = await call(who, 'POST', `/breakglass/${optionsFor}/issue/options`, { csrf });
+      if (opts.statusCode !== 200) return opts;
+      return call(who, 'POST', `/breakglass/${id}/issue/verify`, {
+        json: { response: { id: key } },
+        csrf,
+      });
+    };
+    const approved = async (incidentId: string) => {
+      const { id } = await request('alice', { incidentId });
       expect((await approve('bob', id)).statusCode).toBe(200);
-      const csrfBob = await csrfOf('bob');
-      const stolen = await call('bob', 'POST', `/breakglass/${id}/issue`, {
-        form: { _csrf: csrfBob },
-      });
-      expect(stolen.statusCode).toBe(409);
+      return id;
+    };
+
+    it('hands the credentials to the requester once, after a fresh key assertion, and to nobody else', async () => {
+      const id = await approved('INC-6000');
+      expect((await collect('bob', id)).statusCode).toBe(409);
       expect(issued).toBe(0);
-      const csrf = await csrfOf('alice');
-      const got = await call('alice', 'POST', `/breakglass/${id}/issue`, { form: { _csrf: csrf } });
+      const before = counter;
+      const got = await collect('alice', id);
       expect(got.statusCode).toBe(200);
-      expect(got.body).toContain('ASIATEST');
+      expect(counter).toBeGreaterThan(before);
+      expect(got.json()).toMatchObject({ ok: true, credentials: { accessKeyId: 'ASIATEST' } });
       expect(got.headers['cache-control']).toBe('no-store');
-      const again = await call('alice', 'POST', `/breakglass/${id}/issue`, {
-        form: { _csrf: csrf },
-      });
+      const again = await collect('alice', id);
       expect(again.statusCode).toBe(409);
       expect(again.body).not.toContain('ASIATEST');
       expect(issued).toBe(1);
@@ -355,12 +364,45 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
       expect(rows[0]?.detail).toContain(`approver=${ids['bob']}`);
     });
 
-    it('does not collect credentials for a request that was never approved', async () => {
-      const { id } = await request('alice', { incidentId: 'INC-7000' });
+    it('refuses collection with no assertion, a challenge for another request, a replay, an approve challenge or the wrong key', async () => {
+      const id = await approved('INC-6100');
+      const other = await approved('INC-6101');
       const csrf = await csrfOf('alice');
-      const res = await call('alice', 'POST', `/breakglass/${id}/issue`, { form: { _csrf: csrf } });
-      expect(res.statusCode).toBe(409);
-      expect(issued).toBe(1);
+      const verify = (target: string, key = 'cred-alice') =>
+        call('alice', 'POST', `/breakglass/${target}/issue/verify`, {
+          json: { response: { id: key } },
+          csrf,
+        });
+      const base = issued;
+      // No options were issued: nothing to verify against.
+      expect((await verify(id)).statusCode).toBe(400);
+      // Options for one request, verify for another.
+      await call('alice', 'POST', `/breakglass/${other}/issue/options`, { csrf });
+      expect((await verify(id)).statusCode).toBe(400);
+      // The challenge was consumed by that attempt.
+      expect((await verify(other)).statusCode).toBe(400);
+      // An approve challenge does not open collection.
+      await call('alice', 'POST', `/breakglass/${id}/approve/options`, { csrf });
+      expect((await verify(id)).statusCode).toBe(400);
+      // The wrong key.
+      await call('alice', 'POST', `/breakglass/${id}/issue/options`, { csrf });
+      expect((await verify(id, 'cred-bob')).statusCode).toBe(403);
+      // A replayed verify after a good one.
+      await call('alice', 'POST', `/breakglass/${id}/issue/options`, { csrf });
+      expect((await verify(id)).statusCode).toBe(200);
+      expect((await verify(id)).statusCode).toBe(400);
+      expect(issued).toBe(base + 1);
+      expect(records.get(other)?.status).toBe('approved');
+    });
+
+    it('does not collect credentials for a request that was never approved, or without the csrf token', async () => {
+      const { id } = await request('alice', { incidentId: 'INC-7000' });
+      const before = issued;
+      expect((await collect('alice', id)).statusCode).toBe(409);
+      const ready = await approved('INC-7001');
+      const res = await call('alice', 'POST', `/breakglass/${ready}/issue/options`);
+      expect(res.statusCode).toBe(401);
+      expect(issued).toBe(before);
     });
 
     it('keeps the database rules: only an admin with a key approves, and only known actions record', async () => {

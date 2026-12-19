@@ -669,10 +669,9 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         r.approvedAt !== undefined &&
         minutesLeft(r.approvedAt) > 0
       ) {
-        action = html`<form method="post" action="/breakglass/${r.id}/issue">
-          <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
-          <button>Collect access</button>
-        </form>`;
+        action = html`<button type="button" class="issue-bg" data-id="${r.id}">
+          Collect access with security key
+        </button>`;
       }
       return html`<tr>
         <td>${r.incidentId}</td>
@@ -691,6 +690,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         <meta name="csrf" content="${ctx.session.csrf}" />
         ${banner ?? raw('')}
         <p id="status" class="note"></p>
+        <pre id="creds" hidden></pre>
         <p class="note">
           Read-only database access for an incident. A different admin must approve within 15
           minutes, using their security key. Every step is audited and the people whose data is read
@@ -810,7 +810,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
     if (keys.length === 0) return jsonErr(reply, 409);
     const { options, challenge } = await deps.webauthn.authenticationOptions(keys);
-    refresh(reply, { ...ctx.session, challenge, challengeFor: rec.id });
+    refresh(reply, { ...ctx.session, challenge, challengeFor: `approve:${rec.id}` });
     return { options };
   });
 
@@ -832,7 +832,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
       const { challenge, challengeFor } = ctx.session;
       // The challenge is single use and belongs to one request: it is cleared whatever happens next.
       refresh(reply, withoutCeremony(ctx.session));
-      if (!body.success || challenge === undefined || challengeFor !== params.data.id)
+      if (!body.success || challenge === undefined || challengeFor !== `approve:${params.data.id}`)
         return jsonErr(reply, 400);
       const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
       const result = await deps.webauthn.verifyAuthentication(body.data.response, challenge, keys);
@@ -866,53 +866,68 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     },
   );
 
-  app.post('/breakglass/:id/issue', async (req, reply) => {
-    if (deps.breakglass === undefined) return deny(reply, 404);
-    const ctx = await guard(req, reply);
-    if (ctx === null) return reply;
+  // Collecting live credentials is the most sensitive step, so it needs its own fresh key assertion.
+  app.post('/breakglass/:id/issue/options', async (req, reply) => {
+    if (deps.breakglass === undefined) return jsonErr(reply, 404);
+    const ctx = await context(req, 'full');
     const params = BgId.safeParse(req.params);
-    if (!csrfOk(req, ctx.session) || !params.success) return deny(reply, 400);
+    if (ctx === null || !csrfOk(req, ctx.session) || !params.success) return jsonErr(reply, 401);
     const rec = await deps.breakglass.get(params.data.id);
-    if (rec === null) return deny(reply, 404);
-    const refusal = issueRefusal(rec, ctx.staff.staffId, now());
-    if (refusal !== null)
-      return bgPage(ctx, reply, 409, html`<p class="error">${refusalText(refusal)}</p>`);
-    try {
-      await staffTx((tx) =>
-        tx.recordBreakglass(
-          ctx.staff.staffId,
-          'breakglass.issue',
-          `request=${rec.id} incident=${rec.incidentId} approver=${rec.approverId ?? ''}`,
-        ),
-      );
-    } catch {
-      return deny(reply, 403);
-    }
-    const out = await deps.breakglass.issue(rec.id, ctx.staff.staffId);
-    if (!out.ok)
-      return bgPage(ctx, reply, 409, html`<p class="error">${refusalText(out.reason)}</p>`);
-    const c = out.value;
-    return send(
-      reply,
-      200,
-      layout(
-        ctx,
-        'Break-glass access',
-        html`<h1>Your access</h1>
-          <p class="note">
-            Shown once. It ends at ${new Date(c.expiresAt).toISOString()}. Do not paste it anywhere
-            else.
-          </p>
-          <pre>
-export AWS_ACCESS_KEY_ID=${c.accessKeyId}
-export AWS_SECRET_ACCESS_KEY=${c.secretAccessKey}
-export AWS_SESSION_TOKEN=${c.sessionToken}
-export AWS_REGION=${c.region}</pre>
-          ${c.bastionInstanceId === undefined ? raw('') : html`<p>Bastion: ${c.bastionInstanceId}</p>`}
-          <p><a href="/breakglass">Back</a></p>`,
-      ),
-    );
+    if (rec === null) return jsonErr(reply, 404);
+    if (issueRefusal(rec, ctx.staff.staffId, now()) !== null) return jsonErr(reply, 409);
+    const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
+    if (keys.length === 0) return jsonErr(reply, 409);
+    const { options, challenge } = await deps.webauthn.authenticationOptions(keys);
+    refresh(reply, { ...ctx.session, challenge, challengeFor: `issue:${rec.id}` });
+    return { options };
   });
+
+  app.post(
+    '/breakglass/:id/issue/verify',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      if (deps.breakglass === undefined) return jsonErr(reply, 404);
+      const ctx = await context(req, 'full');
+      const params = BgId.safeParse(req.params);
+      const body = WithResponse.safeParse(req.body);
+      if (ctx === null || !csrfOk(req, ctx.session) || !params.success) return jsonErr(reply, 401);
+      const { challenge, challengeFor } = ctx.session;
+      // Single use, and bound to collecting this one request: cleared whatever happens next.
+      refresh(reply, withoutCeremony(ctx.session));
+      if (!body.success || challenge === undefined || challengeFor !== `issue:${params.data.id}`)
+        return jsonErr(reply, 400);
+      const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
+      const result = await deps.webauthn.verifyAuthentication(body.data.response, challenge, keys);
+      if (!result.ok) {
+        await staffTx((tx) =>
+          tx.record(ctx.staff.staffId, 'staff.sign_in_failed', 'reason=breakglass_assertion'),
+        );
+        return jsonErr(reply, 403);
+      }
+      const advanced = await staffTx((tx) =>
+        tx.advanceCounter(result.credentialId, result.newCounter),
+      );
+      if (!advanced) return jsonErr(reply, 403);
+      const rec = await deps.breakglass.get(params.data.id);
+      if (rec === null) return jsonErr(reply, 404);
+      if (issueRefusal(rec, ctx.staff.staffId, now()) !== null) return jsonErr(reply, 409);
+      try {
+        await staffTx((tx) =>
+          tx.recordBreakglass(
+            ctx.staff.staffId,
+            'breakglass.issue',
+            `request=${rec.id} incident=${rec.incidentId} approver=${rec.approverId ?? ''}`,
+          ),
+        );
+      } catch {
+        return jsonErr(reply, 403);
+      }
+      const out = await deps.breakglass.issue(rec.id, ctx.staff.staffId);
+      if (!out.ok) return jsonErr(reply, 409);
+      // Shown once, in the page, never stored or logged here (responses are `no-store`).
+      return { ok: true, credentials: out.value };
+    },
+  );
 
   // ---- staff administration (admins only) ----
   app.get('/staff', async (req, reply) => {

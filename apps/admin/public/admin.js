@@ -99,4 +99,39 @@
       }
     });
   });
+  document.querySelectorAll('.issue-bg').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const id = btn.dataset.id;
+        say('Touch your security key when it lights up.');
+        const { options } = await post('/breakglass/' + id + '/issue/options');
+        options.challenge = b64uToBytes(options.challenge);
+        (options.allowCredentials ?? []).forEach((c) => {
+          c.id = b64uToBytes(c.id);
+        });
+        const got = await navigator.credentials.get({ publicKey: options });
+        const { credentials: c } = await post('/breakglass/' + id + '/issue/verify', {
+          response: cred(got),
+        });
+        const out = document.getElementById('creds');
+        out.textContent = [
+          'export AWS_ACCESS_KEY_ID=' + c.accessKeyId,
+          'export AWS_SECRET_ACCESS_KEY=' + c.secretAccessKey,
+          'export AWS_SESSION_TOKEN=' + c.sessionToken,
+          'export AWS_REGION=' + c.region,
+          c.bastionInstanceId ? '# bastion: ' + c.bastionInstanceId : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+        out.hidden = false;
+        btn.remove();
+        say('Shown once. It ends at ' + new Date(c.expiresAt).toISOString() + '. Copy it now.');
+      } catch (e) {
+        say(
+          'Collecting access failed. The request may have expired or already been collected.',
+          true,
+        );
+      }
+    });
+  });
 })();

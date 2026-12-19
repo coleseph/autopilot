@@ -23,8 +23,8 @@ const SessionSchema = z.object({
   lastSeen: z.number(),
   /** The WebAuthn challenge issued for the next ceremony step; consumed on use. */
   challenge: z.string().optional(),
-  /** The break-glass request a step-up challenge was issued for; a challenge works for that request only. */
-  challengeFor: z.uuid().optional(),
+  /** The break-glass request a step-up challenge was issued for; a challenge works for that one step of that one request (`approve:<id>` or `issue:<id>`). */
+  challengeFor: z.string().max(80).optional(),
   /** The enrolment code hash held between registration options and verification. */
   enrolHash: z.string().optional(),
 });
