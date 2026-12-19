@@ -3,6 +3,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { ProfilesService } from './profiles/types';
+import type { VoiceService } from './voice/types';
 
 export interface Principal {
   userId: string;
@@ -43,4 +44,5 @@ export interface AppDeps {
   db: Database;
   logger: Logger;
   profiles: ProfilesService;
+  voice: VoiceService;
 }

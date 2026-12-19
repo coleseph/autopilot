@@ -7,6 +7,7 @@ import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
 import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
+import type { VoiceService } from '../src/voice/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
 
@@ -65,6 +66,16 @@ export const fakeProfiles: ProfilesService = {
     }),
 };
 
+const EMPTY_VOICE = { styleFeatures: null, userBannedPhrases: [], globalBannedPhrases: [] };
+/** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
+export const fakeVoice: VoiceService = {
+  get: () => Promise.resolve(EMPTY_VOICE),
+  putBannedPhrases: () => Promise.resolve(EMPTY_VOICE),
+  putSamples: () => Promise.resolve(EMPTY_VOICE),
+  deleteSamples: () => Promise.resolve(EMPTY_VOICE),
+  context: () => Promise.resolve({ styleHints: [], bannedPhrases: [] }),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -90,6 +101,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     config: testConfig(),
     db: okDb,
     profiles: fakeProfiles,
+    voice: fakeVoice,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

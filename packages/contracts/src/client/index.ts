@@ -44,6 +44,15 @@ export function createClient(opts: ClientOptions) {
       update: (...a: ArgsTuple<R['profiles.update']>) =>
         callRoute(routes['profiles.update'], a[0], opts),
     },
+    voice: {
+      deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>
+        callRoute(routes['voice.deleteSamples'], a[0], opts),
+      get: (...a: ArgsTuple<R['voice.get']>) => callRoute(routes['voice.get'], a[0], opts),
+      putBannedPhrases: (...a: ArgsTuple<R['voice.putBannedPhrases']>) =>
+        callRoute(routes['voice.putBannedPhrases'], a[0], opts),
+      putSamples: (...a: ArgsTuple<R['voice.putSamples']>) =>
+        callRoute(routes['voice.putSamples'], a[0], opts),
+    },
   };
 }
 
