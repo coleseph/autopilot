@@ -10,17 +10,44 @@ export type LlmErrorCode =
   | 'schema_invalid'
   | 'replay_miss'
   | 'live_not_allowed'
-  | 'transport_failed';
+  | 'transport_failed'
+  /** Provider said slow down (429). Retryable, after Retry-After when given. */
+  | 'rate_limited'
+  /** Provider overloaded (529, 503). Retryable; sustained overload opens the breaker. */
+  | 'overloaded'
+  /** Network failure, timeout or a 5xx that may pass. Retryable. */
+  | 'transient'
+  /** The request itself was wrong (400, 401, 403, 404, 413, 422). Never retried. */
+  | 'permanent';
 
 export class LlmGatewayError extends Error {
   readonly code: LlmErrorCode;
   readonly route: string | undefined;
 
-  constructor(code: LlmErrorCode, message: string, route?: string, options?: { cause?: unknown }) {
+  /** From the provider's Retry-After, when it sent one. */
+  readonly retryAfterMs: number | undefined;
+
+  constructor(
+    code: LlmErrorCode,
+    message: string,
+    route?: string,
+    options?: { cause?: unknown; retryAfterMs?: number | undefined },
+  ) {
     super(message, options);
     this.name = 'LlmGatewayError';
     this.code = code;
     this.route = route;
+    this.retryAfterMs = options?.retryAfterMs;
+  }
+
+  /** True when the same call may succeed later: a workflow step should retry, not give up. */
+  get retryable(): boolean {
+    return (
+      this.code === 'rate_limited' ||
+      this.code === 'overloaded' ||
+      this.code === 'transient' ||
+      this.code === 'budget_unavailable'
+    );
   }
 }
 

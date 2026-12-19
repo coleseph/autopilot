@@ -13,18 +13,12 @@ import {
 import { parseSetCookie } from '../../../../lib/set-cookie.js';
 import { requireSession } from '../../../../lib/session.js';
 import { startStepUp, verifyStepUp, type SupportApiDeps } from '../../../../lib/support-api.js';
+import { serverDeps } from '../../../../lib/server-api.js';
 
 const PAGE = '/extension/pair';
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const text = (form: FormData, key: string): string => {

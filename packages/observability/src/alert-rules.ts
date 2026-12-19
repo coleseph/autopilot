@@ -75,6 +75,8 @@ export const METRIC_EVENTS = {
   outboxFailed: 'outbox.failed',
   /** One line per outbox row that went dead (T-711); alarms at the first one. */
   outboxDead: 'outbox.dead',
+  /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
+  kvUnavailable: 'kv.unavailable',
 } as const;
 
 /** An outbox row went dead: alarm on the first (T-711 AC 4); requeue from the admin console. */

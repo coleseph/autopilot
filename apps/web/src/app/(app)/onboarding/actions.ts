@@ -1,22 +1,15 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { recordOnboardingStep, type ApiDeps } from '../../../lib/onboarding-api.js';
 import { parseStep } from '../../../lib/onboarding-view.js';
 import { requireSession } from '../../../lib/session.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 const PAGE = '/onboarding';
 
 async function deps(): Promise<ApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 /** Records the current step as done or skipped; the API checks the step is allowed and ready. */

@@ -1,6 +1,5 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
   editStory,
@@ -11,6 +10,7 @@ import {
 import { isStage } from '../../../../../lib/prep-view.js';
 import { requireSession } from '../../../../../lib/session.js';
 import type { SupportApiDeps } from '../../../../../lib/support-api.js';
+import { serverDeps } from '../../../../../lib/server-api.js';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = new Set(['questions', 'stories', 'gaps', 'ask', 'company']);
@@ -18,14 +18,7 @@ const PARTS = ['situation', 'task', 'result'] as const;
 const MAX_PART = 1_000;
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const text = (form: FormData, key: string): string => {

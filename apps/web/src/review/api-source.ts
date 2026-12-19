@@ -4,20 +4,13 @@
  * so those still report "unavailable" and the page shows its not-available state for them.
  */
 import { applicationsReview, callRoute } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import { call, type SupportApiDeps } from '../lib/support-api.js';
 import { ReviewUnavailableError, type ReviewSource } from './source-types.js';
 import type { ReviewData } from './view.js';
+import { serverDeps } from '../lib/server-api.js';
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 export function createApiReviewSource(): ReviewSource {

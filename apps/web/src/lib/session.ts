@@ -4,9 +4,10 @@
  * or any error, there is no session, so the guard fails closed. Browser tests can register a
  * test source instead (see instrumentation.ts).
  */
-import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { fetchSession, type Session } from './api-session.js';
+import { serverDeps } from './server-api.js';
 
 export type { Session };
 export type SessionSource = () => Promise<Session | null>;
@@ -19,16 +20,13 @@ export function registerSessionSource(source: SessionSource): void {
   (globalThis as Holder)[KEY] = source;
 }
 
-export async function getSession(): Promise<Session | null> {
+/** Memoised per request (React `cache`): layout, page and actions share one lookup. Fail closed. */
+export const getSession = cache(async (): Promise<Session | null> => {
   const source = (globalThis as Holder)[KEY];
   if (source) return source();
-  const jar = await cookies();
-  const cookieHeader = jar
-    .getAll()
-    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-    .join('; ');
-  return fetchSession({ apiOrigin: process.env.API_INTERNAL_ORIGIN, cookieHeader });
-}
+  const { apiOrigin, cookieHeader } = await serverDeps();
+  return fetchSession({ apiOrigin, cookieHeader });
+});
 
 /** Redirects to /login when there is no session. Use in every authenticated layout and action. */
 export async function requireSession(): Promise<Session> {
