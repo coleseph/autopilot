@@ -16,8 +16,7 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
-import { createDataAccess, createWrappedKeyStore, type DataAccessHandle } from '@autopilot/db';
-import { type Fetch } from '@autopilot/inbox';
+import { createDataAccess, createWrappedKeyStore } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -29,8 +28,8 @@ import {
   buildBilling,
   buildGmail,
   buildPractice,
-  CompositionError,
 } from './compose-integrations.js';
+import { CompositionError, type ApiClients, type Ctx, type Keys } from './compose-context.js';
 
 import {
   createDbAuditSink,
@@ -66,14 +65,7 @@ import { createQueueService } from './queue/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
 
-export { CompositionError };
-
-/** Network clients a test may replace; production builds them from the config. */
-export interface ApiClients {
-  readonly kms?: KeyManagementService;
-  readonly s3?: { readonly client: S3Client; readonly downloadClient: S3Client };
-  readonly fetch?: Fetch;
-}
+export { CompositionError, type ApiClients, type Ctx, type Keys };
 
 export interface ComposedApi {
   readonly deps: AppDeps;
@@ -108,19 +100,6 @@ export function apiLogger(log: ObsLogger): Logger {
 }
 type Emit = (msg: string, fields?: LogFields) => void;
 
-/** Shared inputs of the builders below. */
-export interface Ctx {
-  readonly cfg: BootConfig;
-  readonly clients: ApiClients;
-  readonly data: DataAccessHandle;
-  readonly logger: Logger;
-  readonly obs: ObsLogger;
-  readonly region: { readonly region?: string };
-  readonly fetch: Fetch;
-  /** Dev/test stand-ins in use, for the boot log line. */
-  readonly fallbacks: string[];
-}
-
 export function localOnly(ctx: Ctx, what: string, tag: string): void {
   if (!isLocal(ctx.cfg.ENV)) throw new CompositionError(`${what} is for dev and test only`);
   ctx.fallbacks.push(tag);
@@ -136,12 +115,6 @@ function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): Ide
       return id;
     },
   };
-}
-
-export interface Keys {
-  readonly kms: KeyManagementService;
-  readonly keyring: UserKeyring;
-  readonly credentialsKeyId: string | undefined;
 }
 
 /** T-104: AWS KMS when a data key is configured; otherwise the in-process emulator. */

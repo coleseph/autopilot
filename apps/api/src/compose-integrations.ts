@@ -27,20 +27,12 @@ import type { KvStore } from './auth/types.js';
 import { createBillingService } from './billing/service.js';
 import type { BillingService } from './billing/types.js';
 import { createStripeWebhook } from './billing/webhook.js';
-import type { Ctx, Keys } from './compose.js';
+import { CompositionError, type Ctx, type Keys } from './compose-context.js';
 import { groupEnabled, isLocal } from './config.js';
 import type { FilesRepo, ObjectStore } from './files/ports.js';
 import type { FilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createPracticeService } from './practice/service.js';
-
-/** A wiring problem with a fixed, value-free message, safe to print at boot. */
-export class CompositionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'CompositionError';
-  }
-}
 
 /** T-504: consent and push intake. The API can seal a Gmail token, never open one. */
 export function buildGmail(ctx: Ctx, keys: Keys, kv: KvStore): GmailConnectService {
