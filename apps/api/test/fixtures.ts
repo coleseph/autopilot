@@ -49,6 +49,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.list': {},
   'profiles.create': { body: { name: 'Backend' } },
   'profiles.get': { params: P },
+  'billing.get': {},
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },

@@ -13,6 +13,7 @@ export * from './routes/profiles';
 export * from './routes/support';
 export * from './routes/needs-you';
 export * from './routes/queue';
+export * from './routes/billing';
 export * from './support';
 export * from './routes/voice';
 export * from './routes/privacy';

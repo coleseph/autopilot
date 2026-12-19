@@ -26,6 +26,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { QueueService } from '../src/queue/types';
+import type { BillingService } from '../src/billing/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -277,6 +278,16 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
+export const fakeBilling: BillingService = {
+  get: () =>
+    Promise.resolve({
+      plan: 'free' as const,
+      catalogVersion: 1,
+      entitlements: { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 20, agentDraftsWeek: 3 },
+      subscription: null,
+    }),
+};
+
 export const fakeQueue: QueueService = {
   ownsProfile: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
@@ -345,6 +356,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
     queue: fakeQueue,
+    billing: fakeBilling,
     outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {

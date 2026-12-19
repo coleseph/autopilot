@@ -29,6 +29,12 @@ export const SYSTEM_SCOPES = {
   gmail_sync: { subject: 'user', description: 'Sync and classify one user’s job-search mail' },
   /** Matching and ranking for one user (T-309, T-311). */
   matching: { subject: 'user', description: 'Score and rank jobs for a user' },
+  /**
+   * Billing sync for one user (T-508): writes subscriptions, entitlements, billing_customers and
+   * payment_fingerprints from state fetched from Stripe. Cross-user access is only the read of
+   * active card fingerprints (policy payment_fingerprints_sync_read) for duplicate detection.
+   */
+  billing_sync: { subject: 'user', description: 'Sync a user’s plan and limits from Stripe' },
   /** Notifications for one user (T-509). */
   notification_send: { subject: 'user', description: 'Send a notification to a user' },
   /** Workflow steps acting for one user (T-107). */
@@ -59,6 +65,11 @@ export const SYSTEM_SCOPES = {
   gmail_scheduler: {
     subject: 'none',
     description: 'Find Gmail connections due a sync or watch renewal',
+  },
+  /** Maps a Stripe customer id from a webhook to its user (T-508). Policy: billing_customers_lookup. */
+  billing_customer_lookup: {
+    subject: 'none',
+    description: 'Find which user a Stripe customer belongs to',
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },

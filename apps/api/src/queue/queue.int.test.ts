@@ -95,6 +95,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
         `w_${n}`,
         `${n}@x.test`,
       ]);
+    // These users are on the paid plan (T-508), so profile caps and hard ceilings bind; the plan
+    // limit itself is tested in billing.int.test.ts.
+    for (const id of [A, B, C])
+      await q(
+        `INSERT INTO entitlements (user_id, plan_key, catalog_version, daily_cap, weekly_cap,
+                                   voice_minutes_month, agent_drafts_week, stripe_subscription_id, source)
+         VALUES ($1, 'pro', 1, 25, 100, 300, 20, $2, 'stripe')`,
+        [id, `sub_test_${id}`],
+      );
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),

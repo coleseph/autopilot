@@ -26,6 +26,7 @@ import {
   fakeExperience,
   fakeNeedsYou,
   fakeQueue,
+  fakeBilling,
   fakeOutreach,
   fakeOnboarding,
   fakeGmail,
@@ -140,6 +141,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         applications: createApplicationsService(),
         needsYou: fakeNeedsYou,
         queue: fakeQueue,
+        billing: fakeBilling,
         outreach: fakeOutreach,
         logger: { error: () => undefined, info: () => undefined },
         principals: {
@@ -423,6 +425,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         'w_g',
         'g@example.com',
       ]);
+      // On the paid plan (T-508), so the hard ceiling of 25 is the binding limit.
+      await tdb.pool.query(
+        `INSERT INTO entitlements (user_id, plan_key, catalog_version, daily_cap, weekly_cap,
+                                   voice_minutes_month, agent_drafts_week, stripe_subscription_id, source)
+         VALUES ($1, 'pro', 1, 25, 100, 300, 20, 'sub_test_g', 'stripe')`,
+        [G],
+      );
       const src = (await mk(G, 'Caps', { dailyCap: 25, weeklyCap: 100 })).id;
       for (let i = 0; i < 20; i++)
         await seedApplication(tdb.pool, {
