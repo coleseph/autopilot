@@ -5,7 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createSubmitGate } from '@autopilot/ats-core';
-import { createDataAccess, setGlobalSwitch, type DataAccess } from '@autopilot/db';
+import {
+  createDataAccess,
+  createOpsDataAccess,
+  setGlobalSwitch,
+  type DataAccess,
+  type OpsDataAccess,
+} from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDbAutoKill } from './auto-kill.js';
@@ -13,6 +19,7 @@ import { createDbAutoKill } from './auto-kill.js';
 describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  let ops: OpsDataAccess;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
   const quiet = { info: () => undefined, warn: () => undefined };
@@ -30,7 +37,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () 
       challengePresent: false,
     });
   const turn = (on: boolean) =>
-    data.withSystemTx({ scope: 'ops_switch', reason: 'incident', traceId: 'ops' }, (tx) =>
+    ops.withOpsTx({ reason: 'incident', traceId: 'ops' }, (tx) =>
       setGlobalSwitch(tx, { key: 'auto.kill', on, actor: staff, traceId: 'ops' }),
     );
 
@@ -40,6 +47,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () 
       connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
       max: 2,
     });
+    ops = createOpsDataAccess({
+      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
+      max: 1,
+    });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'wos_k', 'k@x.test')",
       [user],
@@ -47,6 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () 
   });
   afterAll(async () => {
     await data.close();
+    await ops.close();
     await tdb.drop();
   });
 
