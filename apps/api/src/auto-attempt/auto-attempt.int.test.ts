@@ -249,8 +249,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     ]) {
       Object.assign(state, { killed: false, killThrows: false, available: true });
       set();
-      const { token } = await setup();
+      const { token, attemptId } = await setup();
       expect((await post('bundle', token)).statusCode).toBe(409);
+      // The refusal is recorded on the attempt so the workflow can say why.
+      const row = await q<{ state: string; result: { outcome: string; reasons: string[] } }>(
+        'SELECT state, result FROM auto_attempts WHERE id = $1',
+        [attemptId],
+      );
+      expect(row[0]?.state).toBe('settled');
+      expect(row[0]?.result.outcome).toBe('refused');
+      expect(row[0]?.result.reasons).toHaveLength(1);
     }
     Object.assign(state, { killed: false, killThrows: false, available: true });
   });
@@ -317,13 +325,63 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
   it('settles with a closed-shape result, once', async () => {
     const { token, attemptId } = await setup();
     await post('bundle', token);
-    expect((await post('result', token, RESULT)).statusCode).toBe(200);
+    const aborted = { ...RESULT, outcome: 'aborted' };
+    expect((await post('result', token, aborted)).statusCode).toBe(200);
     expect(await attemptState(attemptId)).toBe('settled');
-    expect((await post('result', token, RESULT)).statusCode).toBe(401);
+    expect((await post('result', token, aborted)).statusCode).toBe(401);
     const stored = await q<{ result: object }>('SELECT result FROM auto_attempts WHERE id = $1', [
       attemptId,
     ]);
-    expect(stored[0]?.result).toEqual(RESULT);
+    expect(stored[0]?.result).toEqual(aborted);
+  });
+
+  it('records a submit: snapshot, submit_succeeded, audit event and a trace row', async () => {
+    const { appId, token, attemptId } = await setup();
+    await post('bundle', token);
+    await post('submit-intent', token);
+    const res = await post('result', token, RESULT);
+    expect(res.statusCode).toBe(200);
+    expect(await stateOf(appId)).toBe('submitted');
+    expect(await attemptState(attemptId)).toBe('settled');
+    const snaps = await q('SELECT 1 FROM application_snapshots WHERE application_id = $1', [appId]);
+    expect(snaps).toHaveLength(1);
+    const audit = await q<{ action: string; actor: string }>(
+      "SELECT action, actor FROM audit_events WHERE target_id = $1 AND action = 'application.submit.auto'",
+      [appId],
+    );
+    expect(audit).toEqual([{ action: 'application.submit.auto', actor: 'system:auto_runner' }]);
+    const traces = await q<{ runtime: string; outcome: string; challenge_detected: boolean }>(
+      'SELECT runtime, outcome, challenge_detected FROM attempt_traces WHERE application_id = $1',
+      [appId],
+    );
+    expect(traces).toEqual([
+      { runtime: 'runner', outcome: 'submitted', challenge_detected: false },
+    ]);
+  });
+
+  it('does not believe a submit that never passed the click gate', async () => {
+    const { appId, token, attemptId } = await setup();
+    await post('bundle', token);
+    expect((await post('result', token, RESULT)).statusCode).toBe(200);
+    expect(await stateOf(appId)).toBe('auto_ready');
+    const row = await q<{ result: { outcome: string } }>(
+      'SELECT result FROM auto_attempts WHERE id = $1',
+      [attemptId],
+    );
+    expect(row[0]?.result.outcome).toBe('failed');
+  });
+
+  it('flags a challenge on the trace so the board cooldown applies', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    const body = { ...RESULT, outcome: 'challenge', challenge: 'captcha' };
+    expect((await post('result', token, body)).statusCode).toBe(200);
+    const traces = await q<{ challenge_detected: boolean }>(
+      'SELECT challenge_detected FROM attempt_traces WHERE application_id = $1',
+      [appId],
+    );
+    expect(traces).toEqual([{ challenge_detected: true }]);
+    expect(await stateOf(appId)).toBe('auto_ready');
   });
 
   it('rejects a result with an unknown field or value', async () => {

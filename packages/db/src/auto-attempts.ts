@@ -14,7 +14,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { uuidv7 } from '@autopilot/crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { autoAttempts } from './schema/applying.js';
+import { attemptTraces, autoAttempts } from './schema/applying.js';
 import type { Tx } from './tx.js';
 
 export const ATTEMPT_TTL_SECONDS = 15 * 60;
@@ -278,4 +278,61 @@ export async function closeAttempt(
     .where(and(eq(autoAttempts.id, attemptId), eq(autoAttempts.state, row.state)))
     .returning({ id: autoAttempts.id });
   return rows.length === 0 ? null : to;
+}
+
+export interface ActiveAttempt {
+  readonly attemptId: string;
+  readonly state: AttemptState;
+  readonly taskArn: string | null;
+}
+
+/** The application's open attempt (issued, bundle_served or submit_intent), if any. */
+export async function activeAttemptOf(
+  tx: Tx,
+  applicationId: string,
+): Promise<ActiveAttempt | null> {
+  const rows = await tx
+    .select({
+      attemptId: autoAttempts.id,
+      state: autoAttempts.state,
+      taskArn: autoAttempts.taskArn,
+    })
+    .from(autoAttempts)
+    .where(
+      and(
+        eq(autoAttempts.applicationId, applicationId),
+        inArray(autoAttempts.state, ['issued', 'bundle_served', 'submit_intent']),
+      ),
+    );
+  const row = rows[0];
+  return row === undefined ? null : { ...row, state: row.state as AttemptState };
+}
+
+export type RunnerOutcome =
+  'submitted' | 'refused' | 'challenge' | 'aborted' | 'failed' | 'unknown';
+
+/**
+ * One `attempt_traces` row for a runner attempt. Its `challenge_detected` is what the lane policy
+ * reads for the 30-day board cooldown (T-310). The encrypted trace object arrives with the trace
+ * work, so `trace_file_id` stays empty for now.
+ */
+export async function recordRunnerTrace(
+  tx: Tx,
+  row: {
+    readonly userId: string;
+    readonly applicationId: string;
+    readonly outcome: RunnerOutcome;
+    readonly challengeDetected: boolean;
+    readonly startedAt: Date;
+  },
+): Promise<void> {
+  await tx.insert(attemptTraces).values({
+    userId: row.userId,
+    applicationId: row.applicationId,
+    runtime: 'runner',
+    outcome: row.outcome,
+    challengeDetected: row.challengeDetected,
+    startedAt: row.startedAt,
+    endedAt: new Date(),
+  });
 }

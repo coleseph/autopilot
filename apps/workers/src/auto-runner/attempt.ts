@@ -1,0 +1,370 @@
+/**
+ * The Auto lane attempt orchestrator (T-409 design sections 5, 7 and 11). Started from the
+ * `workflow.submit` outbox row `transition()` writes when an application enters `auto_ready`.
+ * It issues a one-time attempt token, launches one runner container for the attempt, waits for
+ * the runner's report (the attempt API settles it), and handles every way an attempt can end
+ * without a submit:
+ *
+ * - before the click: the lane is demoted to One-tap (`demote_lane`), or one fresh attempt is
+ *   tried when the runner failed for a reason that is not the form's fault;
+ * - after the click (`submit_intent` recorded): never retried. A challenge afterwards is
+ *   `submit_interrupted`, and a runner that died or failed is `outcome_unknown`; both leave the
+ *   application with the user, who looks for a confirmation email before submitting again.
+ *
+ * The attempt token never appears in a step result (workflow checkpoints are stored), and the
+ * launcher is called outside any database transaction. State changes go through
+ * `applyTransition`, so `core/state-machine` still decides what is legal.
+ */
+import type { ApplicationEvent, TransitionReason } from '@autopilot/contracts';
+import { InvalidTransitionError } from '@autopilot/core';
+import {
+  activeAttemptOf,
+  anySwitchOn,
+  applyTransition,
+  closeAttempt,
+  getAttempt,
+  issueAttempt,
+  loadAutoApplication,
+  newAttemptToken,
+  raiseApplicationNeedsYou,
+  readApplicationHead,
+  recordTask,
+  type DataAccess,
+} from '@autopilot/db';
+
+/** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
+export interface RunnerLauncher {
+  /** Starts the task with the token in its environment. Idempotent per `attemptId`. */
+  launch(req: {
+    readonly attemptId: string;
+    readonly userId: string;
+    readonly applicationId: string;
+    readonly targetHost: string;
+    readonly token: string;
+  }): Promise<{ readonly taskArn: string }>;
+  status(taskArn: string): Promise<'running' | 'stopped'>;
+  /** Stops the task if it still runs and drops its egress allowance. Idempotent. */
+  release(taskArn: string): Promise<void>;
+}
+
+export interface AutoRunnerDeps {
+  readonly data: DataAccess;
+  readonly launcher: RunnerLauncher;
+  /** False when the user's Auto setting, plan or allowlist no longer allows Auto (fail closed). */
+  readonly autoAvailable: (userId: string) => Promise<boolean>;
+  /** Reads the global `auto.kill` switch; a read error counts as on. */
+  readonly autoKilled?: () => Promise<boolean>;
+  readonly now?: () => Date;
+}
+
+/** Durable-execution hooks: the workflow passes DBOS steps and sleeps, tests pass plain calls. */
+export interface AutoControl {
+  step<T>(name: string, fn: () => Promise<T>): Promise<T>;
+  sleep(ms: number): Promise<void>;
+}
+
+export interface AutoInput {
+  readonly userId: string;
+  readonly applicationId: string;
+}
+
+export type AutoRunOutcome = 'submitted' | 'demoted' | 'interrupted' | 'unknown' | 'skipped';
+
+/** Two attempts at most, and only while nothing was clicked. */
+export const MAX_ATTEMPTS = 2;
+/** The runner gets 12 minutes; the attempt token itself lives 15. */
+export const RUNNER_DEADLINE_MS = 12 * 60_000;
+
+/** Poll delays: 3, 6, 12 s, then 15 s until the deadline. */
+export function runnerPollDelaysMs(): number[] {
+  const out: number[] = [];
+  let total = 0;
+  for (let d = 3_000; total < RUNNER_DEADLINE_MS; d = Math.min(d * 2, 15_000)) {
+    out.push(d);
+    total += d;
+  }
+  return out;
+}
+
+type Launched =
+  | { readonly kind: 'launched'; readonly attemptId: string; readonly taskArn: string }
+  | { readonly kind: 'skip'; readonly why: 'not_auto_ready' | 'demoted' }
+  | { readonly kind: 'launch_failed' };
+
+type Finished = {
+  readonly settled: boolean;
+  readonly outcome: string | null;
+  readonly challenge: boolean;
+  readonly hadIntent: boolean;
+  readonly reasons: readonly string[];
+};
+type Polled = { readonly kind: 'running' } | ({ readonly kind: 'done' } & Finished);
+
+type MoveResult = 'applied' | 'not_applicable';
+
+function sys(deps: AutoRunnerDeps, input: AutoInput, name: string) {
+  return {
+    scope: 'workflow_step' as const,
+    userId: input.userId,
+    reason: `auto.attempt ${name}`,
+    traceId: `auto:${input.applicationId}`,
+  };
+}
+
+/** One state change as its own step. A change that no longer applies is reported, never thrown. */
+async function move(
+  deps: AutoRunnerDeps,
+  ctl: AutoControl,
+  input: AutoInput,
+  name: string,
+  event: ApplicationEvent,
+  reason: TransitionReason,
+  extra?: (tx: Parameters<Parameters<DataAccess['withSystemTx']>[1]>[0]) => Promise<void>,
+): Promise<MoveResult> {
+  return ctl.step(name, () =>
+    deps.data.withSystemTx(sys(deps, input, name), async (tx): Promise<MoveResult> => {
+      const head = await readApplicationHead(tx, input.applicationId);
+      if (head === null) return 'not_applicable';
+      try {
+        await applyTransition(tx, {
+          applicationId: input.applicationId,
+          event,
+          actor: 'worker:auto_runner',
+          reason,
+          trace: { traceId: `auto:${input.applicationId}` },
+        });
+      } catch (err) {
+        if (err instanceof InvalidTransitionError) return 'not_applicable';
+        throw err;
+      }
+      if (extra) await extra(tx);
+      return 'applied';
+    }),
+  );
+}
+
+async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
+  try {
+    if (deps.autoKilled) return await deps.autoKilled();
+    return await deps.data.withUserTx(userId, (tx) => anySwitchOn(tx, ['auto.kill']));
+  } catch {
+    return true;
+  }
+}
+
+async function launchAttempt(
+  deps: AutoRunnerDeps,
+  ctl: AutoControl,
+  input: AutoInput,
+  n: number,
+): Promise<Launched> {
+  const state = await ctl.step(`load_${String(n)}`, async () => {
+    const app = await deps.data.withUserTx(input.userId, (tx) =>
+      loadAutoApplication(tx, input.userId, input.applicationId),
+    );
+    if (app === null || app.state !== 'auto_ready' || app.lane !== 'auto' || app.url === null)
+      return { ok: false as const };
+    let host: string;
+    try {
+      host = new URL(app.url).host;
+    } catch {
+      return { ok: false as const };
+    }
+    const allowed =
+      (await deps.autoAvailable(input.userId).catch(() => false)) &&
+      !(await killed(deps, input.userId));
+    return { ok: true as const, host, allowed };
+  });
+  if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
+  if (!state.allowed) {
+    await move(deps, ctl, input, `demote_policy_${String(n)}`, 'demote_lane', 'lane_policy');
+    return { kind: 'skip', why: 'demoted' };
+  }
+  // One step: issue the token, start the task, remember it. The token stays inside this step.
+  return ctl.step(
+    `launch_${String(n)}`,
+    async (): Promise<Launched> => {
+      const open = await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+        activeAttemptOf(tx, input.applicationId),
+      );
+      // A replay after a crash finds the attempt it already launched and watches that one.
+      if (open?.taskArn != null)
+        return { kind: 'launched', attemptId: open.attemptId, taskArn: open.taskArn };
+      if (open !== null) {
+        if (open.state === 'submit_intent')
+          return { kind: 'launched', attemptId: open.attemptId, taskArn: 'none' };
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          closeAttempt(tx, open.attemptId, { outcome: 'died' }),
+        );
+      }
+      const token = newAttemptToken(input.userId);
+      await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+        issueAttempt(tx, {
+          userId: input.userId,
+          applicationId: input.applicationId,
+          targetHost: state.host,
+          token,
+        }),
+      );
+      try {
+        const { taskArn } = await deps.launcher.launch({
+          attemptId: token.attemptId,
+          userId: input.userId,
+          applicationId: input.applicationId,
+          targetHost: state.host,
+          token: token.token,
+        });
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          recordTask(tx, token.attemptId, taskArn),
+        );
+        return { kind: 'launched', attemptId: token.attemptId, taskArn };
+      } catch {
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          closeAttempt(tx, token.attemptId, { outcome: 'died' }),
+        );
+        return { kind: 'launch_failed' };
+      }
+    },
+    // Launching is not repeated blindly: the step handles its own failure and replay.
+  );
+}
+
+function finished(row: NonNullable<Awaited<ReturnType<typeof getAttempt>>>): Finished {
+  const r = (row.result ?? {}) as {
+    outcome?: unknown;
+    challenge?: unknown;
+    reasons?: unknown;
+  };
+  return {
+    settled: row.state === 'settled',
+    outcome: typeof r.outcome === 'string' ? r.outcome : null,
+    challenge: r.challenge !== null && r.challenge !== undefined,
+    hadIntent: row.submitIntentAt !== null,
+    reasons: Array.isArray(r.reasons) ? r.reasons.filter((x) => typeof x === 'string') : [],
+  };
+}
+
+async function pollOnce(
+  deps: AutoRunnerDeps,
+  input: AutoInput,
+  attemptId: string,
+  taskArn: string,
+  last: boolean,
+): Promise<Polled> {
+  const read = () =>
+    deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) => getAttempt(tx, attemptId));
+  let row = await read();
+  if (row === null)
+    return {
+      kind: 'done',
+      settled: false,
+      outcome: null,
+      challenge: false,
+      hadIntent: false,
+      reasons: [],
+    };
+  const over = () => row?.state === 'settled' || row?.state === 'expired';
+  if (!over()) {
+    const gone =
+      last ||
+      (taskArn !== 'none' &&
+        (await deps.launcher.status(taskArn).catch(() => 'running')) === 'stopped');
+    if (gone) {
+      row = (await read()) ?? row;
+      if (!over()) {
+        // The runner is gone without a report: close the attempt as died. After the click that
+        // settles it (unknown outcome); before it, it just expires.
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          closeAttempt(tx, attemptId, { outcome: 'died' }),
+        );
+        row = (await read()) ?? row;
+      }
+    }
+  }
+  if (!over()) return { kind: 'running' };
+  return { kind: 'done', ...finished(row) };
+}
+
+type Decision = 'submitted' | 'retry' | AutoRunOutcome;
+
+async function decide(
+  deps: AutoRunnerDeps,
+  ctl: AutoControl,
+  input: AutoInput,
+  n: number,
+  f: Finished,
+): Promise<Decision> {
+  const k = String(n);
+  if (f.settled && f.outcome === 'submitted') return 'submitted';
+  if (f.hadIntent) {
+    // The click may have happened. Never retry.
+    if (f.settled && f.outcome === 'challenge') {
+      await move(
+        deps,
+        ctl,
+        input,
+        `interrupted_${k}`,
+        'submit_interrupted',
+        'submit_interrupted',
+        (tx) =>
+          raiseApplicationNeedsYou(tx, {
+            userId: input.userId,
+            applicationId: input.applicationId,
+            reason: 'submit_interrupted',
+            workflowId: null,
+          }).then(() => undefined),
+      );
+      return 'interrupted';
+    }
+    await move(deps, ctl, input, `unknown_${k}`, 'submit_failed_final', 'outcome_unknown');
+    return 'unknown';
+  }
+  if (f.outcome === 'challenge') {
+    await move(deps, ctl, input, `demote_challenge_${k}`, 'demote_lane', 'captcha_or_login_wall');
+    return 'demoted';
+  }
+  if (f.outcome === 'refused') {
+    // `not_ready` means the application moved on meanwhile: nothing to demote.
+    if (!f.reasons.every((r) => r === 'not_ready'))
+      await move(deps, ctl, input, `demote_refused_${k}`, 'demote_lane', 'lane_policy');
+    return f.reasons.every((r) => r === 'not_ready') ? 'skipped' : 'demoted';
+  }
+  if (n + 1 < MAX_ATTEMPTS) return 'retry';
+  await move(deps, ctl, input, `demote_exhausted_${k}`, 'demote_lane', 'retries_exhausted');
+  return 'demoted';
+}
+
+export async function runAutoAttempt(
+  deps: AutoRunnerDeps,
+  ctl: AutoControl,
+  input: AutoInput,
+): Promise<AutoRunOutcome> {
+  for (let n = 0; n < MAX_ATTEMPTS; n += 1) {
+    const launched = await launchAttempt(deps, ctl, input, n);
+    if (launched.kind === 'skip') return launched.why === 'demoted' ? 'demoted' : 'skipped';
+    let f: Finished;
+    if (launched.kind === 'launch_failed') {
+      f = { settled: false, outcome: null, challenge: false, hadIntent: false, reasons: [] };
+    } else {
+      const delays = runnerPollDelaysMs();
+      let polled: Polled = { kind: 'running' };
+      for (let i = 0; i <= delays.length; i += 1) {
+        const last = i === delays.length;
+        polled = await ctl.step(`poll_${String(n)}_${String(i)}`, () =>
+          pollOnce(deps, input, launched.attemptId, launched.taskArn, last),
+        );
+        if (polled.kind === 'done') break;
+        const delay = delays[i];
+        if (delay !== undefined) await ctl.sleep(delay);
+      }
+      await ctl.step(`release_${String(n)}`, () =>
+        deps.launcher.release(launched.taskArn).catch(() => undefined),
+      );
+      if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
+      f = polled;
+    }
+    const d = await decide(deps, ctl, input, n, f);
+    if (d !== 'retry') return d === 'submitted' ? 'submitted' : d;
+  }
+  return 'demoted';
+}

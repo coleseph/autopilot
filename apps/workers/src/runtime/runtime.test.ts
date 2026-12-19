@@ -46,6 +46,7 @@ const full: WorkerWiring = {
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
     practice: def('coach.practice'),
+    autoAttempt: def('auto.attempt'),
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,

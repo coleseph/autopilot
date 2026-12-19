@@ -3045,7 +3045,30 @@
                   },
                   "filled": { "type": "integer", "minimum": 0, "maximum": 1000 },
                   "needsYou": { "type": "integer", "minimum": 0, "maximum": 1000 },
-                  "issues": { "type": "integer", "minimum": 0, "maximum": 1000 }
+                  "issues": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "reasons": {
+                    "maxItems": 14,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "needs_you_items",
+                        "untrusted_required",
+                        "s3_not_exact",
+                        "composed_needs_review",
+                        "file_missing",
+                        "unsupported_field",
+                        "schema_unverified",
+                        "auto_off",
+                        "kill_switch",
+                        "not_ready",
+                        "host_changed",
+                        "form_unavailable",
+                        "file_unavailable",
+                        "unavailable"
+                      ]
+                    }
+                  }
                 },
                 "required": ["outcome", "challenge", "endHost", "filled", "needsYou", "issues"],
                 "additionalProperties": false
