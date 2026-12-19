@@ -1,6 +1,7 @@
 import {
   AppError,
   applicationsOutcome,
+  applicationsUndoSubmit,
   extensionFillSession,
   jobsSave,
 } from '@autopilot/contracts';
@@ -29,6 +30,10 @@ export function registerExtensionRoutes(app: FastifyInstance): void {
   defineRoute(app, applicationsOutcome, {
     ownership: (t, principal, id) => svc().ownsApplication(t, principal.userId, id),
     handler: (c) => svc().outcome(uid(c), c.params.applicationId, c.body),
+  });
+  defineRoute(app, applicationsUndoSubmit, {
+    ownership: (t, principal, id) => svc().ownsApplication(t, principal.userId, id),
+    handler: (c) => svc().undoObservedSubmit(tx(c), uid(c), c.params.applicationId),
   });
   defineRoute(app, jobsSave, {
     handler: (c) => svc().saveJob(tx(c), uid(c), c.body.url, c.body.title),

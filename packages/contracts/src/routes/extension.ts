@@ -71,6 +71,24 @@ export const applicationsOutcome = defineContract({
   externalIo: true,
 });
 
+/**
+ * Undo an extension-observed submit (T-408, TM-EXT-06): a hostile page could fake a confirmation.
+ * Allowed only while that observed submit, by this user, is the application's latest event.
+ */
+export const applicationsUndoSubmit = defineContract({
+  id: 'applications.undo_submit',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/undo-submit',
+  params: strict({ applicationId: Id }),
+  response: z.object({ state: ApplicationStateSchema }),
+  auth: {
+    kind: 'owner',
+    audiences: ['web', 'extension'],
+    resource: 'application',
+    idParam: 'applicationId',
+  },
+});
+
 export const jobsSave = defineContract({
   id: 'jobs.save',
   method: 'POST',

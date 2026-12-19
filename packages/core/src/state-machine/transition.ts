@@ -29,6 +29,8 @@ export interface TransitionInput {
   readonly reason?: TransitionReason;
   /** For resolve_needs_you: the state that raised needs_you (from application_events). */
   readonly resumeTo?: ApplicationState;
+  /** For undo_observed_submit: the state before the observed submit (from application_events). */
+  readonly undoTo?: ApplicationState;
 }
 
 export type Effect = {
@@ -45,7 +47,11 @@ export interface TransitionResult {
 }
 
 export type InvalidTransitionCode =
-  'edge_not_allowed' | 'lane_required' | 'resume_state_invalid' | 'reason_required';
+  | 'edge_not_allowed'
+  | 'lane_required'
+  | 'resume_state_invalid'
+  | 'reason_required'
+  | 'undo_not_allowed';
 
 export class InvalidTransitionError extends Error {
   constructor(
@@ -59,6 +65,7 @@ export class InvalidTransitionError extends Error {
 }
 
 const PRE_SUBMIT: ReadonlySet<ApplicationState> = new Set(PRE_SUBMIT_STATES);
+const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set(['awaiting_review', 'manual_prep']);
 const NOTIFY_ON: ReadonlySet<ApplicationState> = new Set([
   'submitted',
   'interview_requested',
@@ -81,6 +88,17 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
       throw new InvalidTransitionError('resume_state_invalid', app.state, input.event);
     }
     return input.resumeTo;
+  }
+  if (edge.to === 'undo') {
+    // Only the user may undo, and only back to a state the extension fills from.
+    if (
+      !input.actor.startsWith('user:') ||
+      input.undoTo === undefined ||
+      !UNDO_TARGETS.has(input.undoTo)
+    ) {
+      throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
+    }
+    return input.undoTo;
   }
   return edge.to;
 }

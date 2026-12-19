@@ -1,5 +1,10 @@
 import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
-import { applicationsOutcome, extensionFillSession, jobsSave } from './extension';
+import {
+  applicationsOutcome,
+  applicationsUndoSubmit,
+  extensionFillSession,
+  jobsSave,
+} from './extension';
 import { applicationsReview } from './review';
 import {
   authCallback,
@@ -91,6 +96,7 @@ export const routes = {
   'applications.snapshot': applicationsSnapshot,
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
+  'applications.undo_submit': applicationsUndoSubmit,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
