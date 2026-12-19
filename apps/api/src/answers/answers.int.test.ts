@@ -249,4 +249,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
     expect(swapped.statusCode).toBeGreaterThanOrEqual(500);
     expect(swapped.body).not.toMatch(/asian|white/);
   });
+
+  it('keeps the ciphertext bound to the right row when two first writes race', async () => {
+    const C = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      C,
+      'w_c',
+      'c@x.test',
+    ]);
+    const results = await Promise.all(
+      ['female', 'male', 'non_binary', 'decline'].map((c) =>
+        call(C, 'PUT', '/v1/self-id/eeo_gender', { body: { choices: [c] } }),
+      ),
+    );
+    expect(results.every((r) => r.statusCode === 200)).toBe(true);
+    const rows = await tdb.pool.query(
+      "SELECT 1 FROM answers a JOIN question_intents i ON i.id = a.intent_id WHERE a.user_id = $1 AND i.key = 'eeo_gender'",
+      [C],
+    );
+    expect(rows.rowCount).toBe(1);
+    const read = await call(C, 'GET', '/v1/self-id/eeo_gender', { stepUp: true });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.json<{ choices: string[] }>().choices).toHaveLength(1);
+  });
 });

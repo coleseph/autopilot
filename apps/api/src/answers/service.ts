@@ -207,28 +207,38 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
       await opts.db.withUserTx(userId, async (txh) => {
         const tx = db(txh);
         const intent = await intentByKey(tx, intentKey);
-        const [existing] = await tx
-          .select({ id: answers.id })
-          .from(answers)
-          .where(and(eq(answers.userId, userId), eq(answers.intentId, intent.id)));
-        const id = existing?.id ?? uuidv7();
-        const enc: Encrypted<string[]> = encryptField(key, REF(userId, id), check.choices);
         const now = new Date();
-        await tx
+        // The ciphertext is bound to the row id it ends up in. Insert first (DO NOTHING); if a
+        // concurrent request won the unique (user, intent) race, re-encrypt for the winner's id.
+        const candidate = uuidv7();
+        const [inserted] = await tx
           .insert(answers)
           .values({
-            id,
+            id: candidate,
             userId,
             intentId: intent.id,
             value: null,
-            encValue: enc,
+            encValue: encryptField(key, REF(userId, candidate), check.choices),
             source: 'user',
             confirmedAt: now,
           })
-          .onConflictDoUpdate({
-            target: [answers.userId, answers.intentId],
-            set: { value: null, encValue: enc, source: 'user', confirmedAt: now, updatedAt: now },
-          });
+          .onConflictDoNothing({ target: [answers.userId, answers.intentId] })
+          .returning({ id: answers.id });
+        let id = inserted?.id;
+        if (id === undefined) {
+          const [existing] = await tx
+            .select({ id: answers.id })
+            .from(answers)
+            .where(and(eq(answers.userId, userId), eq(answers.intentId, intent.id)))
+            .for('update');
+          if (!existing) throw new AppError('internal', 'Answer row vanished');
+          id = existing.id;
+          const enc: Encrypted<string[]> = encryptField(key, REF(userId, id), check.choices);
+          await tx
+            .update(answers)
+            .set({ value: null, encValue: enc, source: 'user', confirmedAt: now, updatedAt: now })
+            .where(eq(answers.id, id));
+        }
         await audit(tx, userId, 'self_id.update', id);
       });
     },
