@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1797648994909,
-      "tag": "0009_auth_sessions",
+      "when": 1797648814012,
+      "tag": "0009_t607_agent_action_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797649901707,
+      "tag": "0010_auth_sessions",
       "breakpoints": true
     }
   ]

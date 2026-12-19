@@ -1,0 +1,56 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-302 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.lever.co/v0/postings/acme?mode=json",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "etag",
+              "value": "\"lv-1\""
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "[{\"id\":\"11111111-2222-4333-8444-555555555555\",\"text\":\"Staff Platform Engineer\",\"hostedUrl\":\"https://jobs.lever.co/acme/11111111-2222-4333-8444-555555555555\",\"applyUrl\":\"https://jobs.lever.co/acme/11111111-2222-4333-8444-555555555555/apply\",\"createdAt\":1764000000000,\"workplaceType\":\"remote\",\"categories\":{\"location\":\"Remote (US)\",\"team\":\"Platform\",\"commitment\":\"Full-time\"},\"descriptionPlain\":\"Own the platform.\",\"additionalPlain\":\"We value pairing.\",\"salaryRange\":{\"min\":180000,\"max\":240000,\"currency\":\"USD\",\"interval\":\"per-year-salary\"}},{\"id\":\"99999999-2222-4333-8444-555555555555\",\"text\":\"Support Specialist\",\"hostedUrl\":\"https://jobs.lever.co/acme/99999999-2222-4333-8444-555555555555\",\"createdAt\":1764100000000,\"workplaceType\":\"unspecified\",\"categories\":{\"allLocations\":[\"Austin, TX\"]},\"description\":\"<div>Help <b>customers</b> &amp; teams.</div>\",\"salaryRange\":{\"min\":25,\"max\":32,\"currency\":\"USD\",\"interval\":\"per-hour-wage\"}}]"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.lever.co/v0/postings/htmlsite?mode=json",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/html; charset=utf-8"
+            }
+          ],
+          "content": {
+            "mimeType": "text/html; charset=utf-8",
+            "text": "<html><body>Rate limited</body></html>"
+          }
+        }
+      }
+    ]
+  }
+}
