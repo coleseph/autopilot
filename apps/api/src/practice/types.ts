@@ -1,4 +1,4 @@
-import type { PracticeSessionView } from '@autopilot/contracts';
+import type { PracticeSessionView, VoiceStatus } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -32,4 +32,6 @@ export interface PracticeService {
   get(tx: UserTx, sessionId: string): Promise<PracticeSessionView>;
   delete(tx: UserTx, sessionId: string): Promise<void>;
   queue(tx: UserTx): Promise<QueueItem[]>;
+  voiceStatus(tx: UserTx, userId: string): Promise<VoiceStatus>;
+  setVoiceConsent(tx: UserTx, userId: string, granted: boolean): Promise<VoiceStatus>;
 }
