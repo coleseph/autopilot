@@ -110,8 +110,15 @@
     {
       "idx": 15,
       "version": "7",
-      "when": 1797654882743,
-      "tag": "0018_t208_onboarding_steps",
+      "when": 1797652330160,
+      "tag": "0019_t306_job_enrichment",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797655451064,
+      "tag": "0021_t208_onboarding_steps",
       "breakpoints": true
     }
   ]

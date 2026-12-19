@@ -6,7 +6,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROUTING_TABLE, classifyEmail, parseResume, type LlmRoute } from '@autopilot/llm-gateway';
+import {
+  ROUTING_TABLE,
+  classifyEmail,
+  extractKnockouts,
+  parseResume,
+  type LlmRoute,
+} from '@autopilot/llm-gateway';
 import { describe, expect, it } from 'vitest';
 import { checkMinCases, loadCases, validateAgainstRoute } from './dataset.js';
 import { parseManifest } from './manifest.js';
@@ -43,7 +49,7 @@ describe('eval coverage', () => {
  * Draft manifests (eval.draft.json) wait for their first AWS recordings; until then they are parsed
  * and their datasets validated against the route here, so they cannot rot.
  */
-const DRAFTS: Record<string, LlmRoute<unknown>> = { classifyEmail, parseResume };
+const DRAFTS: Record<string, LlmRoute<unknown>> = { classifyEmail, extractKnockouts, parseResume };
 
 describe('draft manifests', () => {
   it.each(Object.keys(DRAFTS))('%s: draft manifest and datasets are valid', (name) => {

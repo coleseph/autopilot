@@ -189,16 +189,33 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
     ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
     ("content_hash", "S0"), ("version", "S0"), ("terms_flags", "S0"), ("ghost_score", "S0"),
-    ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0")))
+    ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0"),
+    ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
+    ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
+    ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0")))
+table("job_locations", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
+    ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))
+table("geo_places", "Discovery", "global", "T-306", "versioned; GeoNames cities15000 (CC BY 4.0)", G(
+    ("name", "S0"), ("ascii_name", "S0"), ("region", "S0"), ("country", "S0"), ("lat", "S0"),
+    ("lon", "S0"), ("population", "S0"), ("alt_names", "S0")))
+table("job_enrichments", "Discovery", "global", "T-306",
+      "unreferenced rows deleted after 90 days (T-307 sweep)", G(
+    ("content_hash", "S0"), ("enrichment_version", "S0"),
+    ("requirements", "S0", "U", "model output derived from untrusted posting text"),
+    ("knockouts", "S0", "U", "model output derived from untrusted posting text"),
+    ("model_seniority", "S0"), ("prompt_versions", "S0"), ("cost_usd_micros", "S0")))
 table("job_raw", "Discovery", "global", "T-301", "90 days", G(
     ("job_id", "S0"), ("payload_sha256", "S0"), ("object_key", "S0", "PU"), ("fetched_at", "S0"),
     ("http_status", "S0"), ("etag", "S0")))
 table("job_requirements", "Discovery", "global", "T-306", "with the job", G(
     ("job_id", "S0"), ("kind", "S0"), ("text", "S0", "U"), ("importance", "S0"), ("route", "S0"),
-    ("prompt_version", "S0")))
+    ("prompt_version", "S0"), ("required", "S0"), ("years", "S0"), ("content_hash", "S0")))
 table("job_knockouts", "Discovery", "global", "T-306", "with the job", G(
-    ("job_id", "S0"), ("kind", "S0", "", "citizenship | clearance | licence | on_site | other"),
-    ("text", "S0", "U"), ("confidence", "S0")))
+    ("job_id", "S0"), ("kind", "S0", "", "citizenship | clearance | licence | on_site | no_sponsorship | other"),
+    ("text", "S0", "U"), ("confidence", "S0"), ("quote_start", "S0"), ("quote_end", "S0"),
+    ("detail", "S0", "U"), ("content_hash", "S0")))
 table("job_embeddings", "Discovery", "global", "T-308", "with the job", G(
     ("job_id", "S0"), ("model", "S0"), ("vector", "S0"), ("content_hash", "S0")))
 table("saved_links", "Discovery", "user", "T-408", KEEP, U(

@@ -44,6 +44,12 @@ export function createClient(opts: ClientOptions) {
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
+    experience: {
+      importsCreate: (...a: ArgsTuple<R['experience.importsCreate']>) =>
+        callRoute(routes['experience.importsCreate'], a[0], opts),
+      importsGet: (...a: ArgsTuple<R['experience.importsGet']>) =>
+        callRoute(routes['experience.importsGet'], a[0], opts),
+    },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
         callRoute(routes['files.complete'], a[0], opts),

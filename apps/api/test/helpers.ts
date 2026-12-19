@@ -13,6 +13,7 @@ import type { OnboardingService } from '../src/onboarding/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
+import type { ExperienceService } from '../src/experience/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -155,6 +156,22 @@ export const fakeOnboarding: OnboardingService = {
   record: () => Promise.resolve(EMPTY_ONBOARDING),
 };
 
+const FAKE_IMPORT = {
+  id: R1,
+  fileId: R1,
+  status: 'queued' as const,
+  errorCode: null,
+  nameCheck: null,
+  stats: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+/** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
+export const fakeExperience: ExperienceService = {
+  ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  createImport: () => Promise.resolve(FAKE_IMPORT),
+  getImport: () => Promise.resolve(FAKE_IMPORT),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -187,6 +204,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     voice: fakeVoice,
     preferences: fakePreferences,
     answers: fakeAnswers,
+    experience: fakeExperience,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

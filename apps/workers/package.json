@@ -16,6 +16,7 @@
     "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
     "@dbos-inc/dbos-sdk": "5.9.0",
@@ -24,6 +25,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@autopilot/evals": "workspace:*",
     "esbuild": "0.28.2"
   }
 }
