@@ -12,6 +12,9 @@ import {
   buildExportPlan,
   buildManifest,
   EXPORT_CONTEXT_TABLES,
+  EXPORT_TTL_DAYS,
+  exportArchiveRef,
+  exportObjectKey,
   type ExportManifest,
   type ExportTablePlan,
 } from '@autopilot/core';
@@ -25,6 +28,8 @@ import { buildZip, type ZipEntry } from './zip.js';
 export interface ExportStore {
   /** Writes the sealed archive (SSE-KMS on top in S3). */
   put(objectKey: string, body: Uint8Array): Promise<void>;
+  /** Deletes the archive at expiry; deleting a missing object is not an error. */
+  delete(objectKey: string): Promise<void>;
 }
 
 export interface ExportDeps {
@@ -39,15 +44,9 @@ export interface ExportDeps {
 export type ExportRow = Record<string, unknown>;
 
 export const EXPORT_PAGE_SIZE = 1_000;
-export const EXPORT_TTL_DAYS = 7;
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/u;
 
-export const exportObjectKey = (userId: string, exportId: string): string =>
-  `exports/${userId}/${exportId}.zip.enc`;
-
-/** FieldRef binding the sealed archive to its user and export (AAD), like every DEK ciphertext. */
-export const exportArchiveRef = (userId: string, exportId: string) =>
-  ({ userId, table: 'export_jobs', column: 'archive', rowId: exportId }) as const;
+export { EXPORT_TTL_DAYS, exportArchiveRef, exportObjectKey };
 
 export class ExportNotAllowedError extends Error {
   constructor(message: string) {
@@ -270,4 +269,30 @@ export async function runExport(
     await markExportFailed(deps, userId, exportId);
     throw err;
   }
+}
+
+/**
+ * Expiry (design 2.1): deletes the archive and marks the job `expired`. Idempotent: a retried or
+ * repeated call finds no `ready` row and only re-deletes the (already missing) object.
+ */
+export async function expireExport(
+  deps: ExportDeps,
+  userId: string,
+  exportId: string,
+): Promise<boolean> {
+  await deps.store.delete(exportObjectKey(userId, exportId));
+  const rows = await deps.data.withSystemTx(scope('export expired', userId), (tx) =>
+    tx
+      .update(exportJobs)
+      .set({ status: 'expired' })
+      .where(
+        and(
+          eq(exportJobs.id, exportId),
+          eq(exportJobs.userId, userId),
+          eq(exportJobs.status, 'ready'),
+        ),
+      )
+      .returning({ id: exportJobs.id }),
+  );
+  return rows.length === 1;
 }
