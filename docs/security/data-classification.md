@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-72 tables, 731 columns: 5 S3, 52 S2, 465 S1, 209 S0.
+72 tables, 734 columns: 5 S3, 52 S2, 468 S1, 209 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -117,6 +117,7 @@ Contact fields are fill-plan inputs; tailoring prompts use placeholders, not val
 | `dek_version` | S1 |  |  |
 | `plus_tag` | S1 |  | default 'jobs' (D-04b) |
 | `status` | S1 |  | active \| disabled \| pending_deletion |
+| `auth_link_pending` | S1 |  | true while an identity link awaits user confirmation (T-103 S4) |
 | `deleted_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -147,6 +148,8 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `user_id` | S1 |  | RLS key |
 | `token_hash` | S2 | H | short-lived, audience 'extension' |
 | `refresh_family_id` | S1 |  | refresh-token rotation family; reuse revokes the family |
+| `pairing_id` | S1 |  | groups every refresh-token row of one paired device |
+| `used_at` | S1 |  | set on rotation; a second presentation is reuse (TM-EXT-03) |
 | `device_label` | S2 |  |  |
 | `audience` | S1 |  |  |
 | `expires_at` | S1 |  |  |

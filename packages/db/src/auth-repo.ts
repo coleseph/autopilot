@@ -1,0 +1,247 @@
+/**
+ * Repositories for authentication state (T-103). SQL lives here; apps/api calls
+ * these through withUserTx / withSystemTx and never builds its own queries.
+ */
+import { createHmac, randomUUID } from 'node:crypto';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+import { extensionPairings, users } from './schema/identity.js';
+import type { Hmac } from './schema/columns.js';
+
+/** A rotated refresh token may be presented again for this long (network-drop retry). */
+export const REFRESH_GRACE_MS = 10_000;
+/** Lifetime of an unused sibling issued during the grace window. */
+const SIBLING_TTL_MS = 60_000;
+
+export interface NewPairing {
+  readonly userId: string;
+  readonly deviceLabel: string;
+  readonly tokenHash: Hmac;
+  readonly now: Date;
+  /** Absolute family lifetime (30 days). */
+  readonly absoluteMs: number;
+}
+
+export interface PairingRef {
+  readonly pairingId: string;
+  readonly familyId: string;
+}
+
+export type RotateResult =
+  | {
+      readonly kind: 'ok';
+      readonly userId: string;
+      readonly pairingId: string;
+      readonly familyId: string;
+    }
+  | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
+  | { readonly kind: 'invalid' };
+
+export interface RotateInput {
+  readonly presentedHash: Hmac;
+  readonly nextHash: Hmac;
+  readonly now: Date;
+  /** Idle limit per refresh token (7 days). */
+  readonly idleMs: number;
+  /** Absolute family limit measured from pairing creation (30 days). */
+  readonly absoluteMs: number;
+}
+
+/** Look up our user id for a provider user id. Runs only under the auth_identity scope; goes through app_auth_user_id(), which returns the id and nothing else. */
+export async function findUserIdByWorkosId(tx: Tx, workosUserId: string): Promise<string | null> {
+  const res = await tx.execute<{ id: string | null }>(
+    sql`SELECT app_auth_user_id(${workosUserId}) AS id`,
+  );
+  return res.rows[0]?.id ?? null;
+}
+
+/** Create a user row for a verified sign-up. Runs inside withUserTx(newId). */
+export async function insertUser(
+  tx: Tx,
+  input: { id: string; workosUserId: string; email: string; verifiedAt: Date },
+): Promise<void> {
+  await tx.insert(users).values({
+    id: input.id,
+    workosUserId: input.workosUserId,
+    email: input.email,
+    emailVerifiedAt: input.verifiedAt,
+  });
+}
+
+export async function setAuthLinkPending(tx: Tx, userId: string, pending: boolean): Promise<void> {
+  await tx.update(users).set({ authLinkPending: pending }).where(eq(users.id, userId));
+}
+
+export async function isAuthLinkPending(tx: Tx, userId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ pending: users.authLinkPending })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return rows[0]?.pending ?? false;
+}
+
+/** First refresh token of a newly paired device. */
+export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingRef> {
+  const pairingId = randomUUID();
+  const familyId = randomUUID();
+  await tx.insert(extensionPairings).values({
+    userId: input.userId,
+    tokenHash: input.tokenHash,
+    refreshFamilyId: familyId,
+    pairingId,
+    deviceLabel: input.deviceLabel,
+    audience: 'extension',
+    expiresAt: new Date(input.now.getTime() + input.absoluteMs),
+  });
+  return { pairingId, familyId };
+}
+
+/**
+ * Rotate a refresh token (TM-EXT-03). Marks the presented row used and inserts
+ * its successor in the caller's transaction. A row that was already used is
+ * reuse: the whole family is revoked, except inside the grace window where a
+ * short-lived sibling is issued instead (the first response may have been lost).
+ */
+export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<RotateResult> {
+  const found = await tx
+    .select()
+    .from(extensionPairings)
+    .where(eq(extensionPairings.tokenHash, input.presentedHash))
+    .limit(1)
+    .for('update');
+  const row = found[0];
+  if (!row?.refreshFamilyId || !row.pairingId || row.revokedAt) return { kind: 'invalid' };
+  const nowMs = input.now.getTime();
+  const [head] = await tx
+    .select({ createdAt: sql<Date>`min(${extensionPairings.createdAt})` })
+    .from(extensionPairings)
+    .where(eq(extensionPairings.refreshFamilyId, row.refreshFamilyId));
+  const familyStart = head?.createdAt
+    ? new Date(head.createdAt).getTime()
+    : row.createdAt.getTime();
+  const expired =
+    row.expiresAt.getTime() <= nowMs ||
+    nowMs - familyStart > input.absoluteMs ||
+    nowMs - row.createdAt.getTime() > input.idleMs;
+  if (expired) return { kind: 'invalid' };
+  const ref = { userId: row.userId, pairingId: row.pairingId, familyId: row.refreshFamilyId };
+  if (row.usedAt) {
+    if (nowMs - row.usedAt.getTime() <= REFRESH_GRACE_MS) {
+      await insertSuccessor(tx, row, input, SIBLING_TTL_MS);
+      return { kind: 'ok', ...ref };
+    }
+    await revokeFamily(tx, row.refreshFamilyId, input.now);
+    return { kind: 'reuse', userId: row.userId, pairingId: row.pairingId };
+  }
+  await tx
+    .update(extensionPairings)
+    .set({ usedAt: input.now })
+    .where(eq(extensionPairings.id, row.id));
+  await insertSuccessor(tx, row, input, null);
+  return { kind: 'ok', ...ref };
+}
+
+async function insertSuccessor(
+  tx: Tx,
+  row: typeof extensionPairings.$inferSelect,
+  input: RotateInput,
+  ttlMs: number | null,
+): Promise<void> {
+  // The family's absolute end is carried forward; a sibling is additionally short-lived.
+  const end = row.expiresAt.getTime();
+  const expires = ttlMs === null ? end : Math.min(end, input.now.getTime() + ttlMs);
+  await tx.insert(extensionPairings).values({
+    userId: row.userId,
+    tokenHash: input.nextHash,
+    refreshFamilyId: row.refreshFamilyId,
+    pairingId: row.pairingId,
+    deviceLabel: row.deviceLabel,
+    audience: row.audience,
+    expiresAt: new Date(expires),
+  });
+}
+
+export async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {
+  await tx
+    .update(extensionPairings)
+    .set({ revokedAt: now })
+    .where(
+      and(eq(extensionPairings.refreshFamilyId, familyId), isNull(extensionPairings.revokedAt)),
+    );
+}
+
+/** Revoke every token of one device; false when the user has no such pairing. */
+export async function revokePairing(
+  tx: Tx,
+  userId: string,
+  pairingId: string,
+  now: Date,
+): Promise<boolean> {
+  const rows = await tx
+    .update(extensionPairings)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(extensionPairings.userId, userId),
+        eq(extensionPairings.pairingId, pairingId),
+        isNull(extensionPairings.revokedAt),
+      ),
+    )
+    .returning({ id: extensionPairings.id });
+  return rows.length > 0;
+}
+
+export interface DeviceSummary {
+  readonly pairingId: string;
+  readonly deviceLabel: string;
+  readonly pairedAt: Date;
+  readonly lastRefreshAt: Date;
+}
+
+/** Active devices of the caller (RLS limits rows to the user already). */
+export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
+  const rows = await tx
+    .select({
+      pairingId: extensionPairings.pairingId,
+      deviceLabel: sql<string>`max(${extensionPairings.deviceLabel})`,
+      pairedAt: sql<Date>`min(${extensionPairings.createdAt})`,
+      lastRefreshAt: sql<Date>`max(${extensionPairings.createdAt})`,
+    })
+    .from(extensionPairings)
+    .where(and(isNull(extensionPairings.revokedAt), gt(extensionPairings.expiresAt, now)))
+    .groupBy(extensionPairings.pairingId);
+  return rows.flatMap((r) =>
+    r.pairingId
+      ? [
+          {
+            pairingId: r.pairingId,
+            deviceLabel: r.deviceLabel,
+            pairedAt: new Date(r.pairedAt),
+            lastRefreshAt: new Date(r.lastRefreshAt),
+          },
+        ]
+      : [],
+  );
+}
+
+/** True while the pairing exists, is not revoked and has an unexpired token. */
+export async function isPairingActive(tx: Tx, pairingId: string, now: Date): Promise<boolean> {
+  const rows = await tx
+    .select({ id: extensionPairings.id })
+    .from(extensionPairings)
+    .where(
+      and(
+        eq(extensionPairings.pairingId, pairingId),
+        isNull(extensionPairings.revokedAt),
+        gt(extensionPairings.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Keyed hash (HMAC-SHA256 with a server pepper) for flag-H columns such as token_hash. */
+export function keyedHash(pepper: Uint8Array | string, value: string): Hmac {
+  return createHmac('sha256', pepper).update(value).digest() as unknown as Hmac;
+}

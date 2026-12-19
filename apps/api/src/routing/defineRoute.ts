@@ -8,6 +8,7 @@ import {
 } from '@autopilot/contracts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
+import { clearCookie, parseCookies, type CookieOptions } from '../auth/cookies';
 import type { Principal, UserTx } from '../deps';
 import { zodIssues } from '../plugins/error-handler';
 import { enforceAuthn } from './authz';
@@ -37,6 +38,12 @@ export interface HandlerContext<C extends RouteContract> {
   traceId: string;
   /** Override the success status (e.g. 503 from /readyz). */
   setStatus(code: number): void;
+  /** Request cookies (T-103). */
+  cookies: Record<string, string>;
+  userAgent: string;
+  /** Queue a Set-Cookie for the response. */
+  setCookie(name: string, value: string, options?: CookieOptions): void;
+  clearCookie(name: string): void;
 }
 export interface RouteImpl<C extends RouteContract> {
   /** Required when auth.kind === 'owner'. Runs inside the user's RLS transaction. */
@@ -67,6 +74,17 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
   if (!kind || !['public', 'authenticated', 'owner', 'system'].includes(kind))
     fail('missing authz declaration');
   const { auth } = contract;
+  // Rule 8 (T-103): the extension cannot step up, so a step-up route must be web-only.
+  if (
+    contract.stepUp &&
+    !(
+      (auth.kind === 'authenticated' || auth.kind === 'owner') &&
+      auth.audiences.length === 1 &&
+      auth.audiences[0] === 'web'
+    )
+  ) {
+    fail('stepUp routes must allow only the web audience');
+  }
   if (auth.kind === 'public' && !pathAllowed(contract.path))
     fail(`public route outside allowlist: ${contract.path}`);
   if (auth.kind === 'owner' && !contract.params?.shape[auth.idParam])
@@ -130,6 +148,12 @@ export function defineRoute<const C extends RouteContract>(
       ip: req.ip,
       traceId: req.id,
       setStatus: (code: number) => void reply.status(code),
+      cookies: parseCookies(req.headers.cookie),
+      userAgent: req.headers['user-agent'] ?? '',
+      setCookie: (name: string, value: string, options?: CookieOptions) => {
+        req.pendingCookies.push({ name, value, options: options ?? {} });
+      },
+      clearCookie: (name: string) => void req.pendingCookies.push(clearCookie(name)),
     } as unknown as Omit<HandlerContext<C>, 'tx'>;
     let result: unknown;
     if (principal && contract.auth.kind !== 'public' && contract.externalIo) {

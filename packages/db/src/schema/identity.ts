@@ -29,6 +29,8 @@ export const users = pgTable(
     dekVersion: integer('dek_version').default(1).notNull(), // S1
     plusTag: text('plus_tag').default('jobs').notNull(), // S1
     status: text('status').notNull().default('active'), // S1
+    /** Set while a provider-reported identity link awaits the user's confirmation (T-103, TM-AUT-02). */
+    authLinkPending: boolean('auth_link_pending').notNull().default(false), // S1
     deletedAt: timestamp('deleted_at', TZ), // S1
     ...timestamps(),
   },
@@ -73,6 +75,10 @@ export const extensionPairings = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     tokenHash: hmac('token_hash').notNull(), // S2 H
     refreshFamilyId: text('refresh_family_id'), // S1
+    /** Groups every refresh-token row of one paired device (T-103). */
+    pairingId: uuid('pairing_id'), // S1
+    /** Set when this refresh token is rotated; presenting it again is reuse (T-103). */
+    usedAt: timestamp('used_at', TZ), // S1
     deviceLabel: text('device_label'), // S2
     audience: text('audience').notNull(), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
@@ -81,6 +87,7 @@ export const extensionPairings = pgTable(
   },
   (t) => [
     index('extension_pairings_user_idx').on(t.userId),
+    index('extension_pairings_family_idx').on(t.refreshFamilyId),
     uniqueIndex('extension_pairings_token_hash_key').on(t.tokenHash),
   ],
 );
