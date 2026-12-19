@@ -18,6 +18,7 @@
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
     "@dbos-inc/dbos-sdk": "5.9.0",
+    "drizzle-orm": "0.45.4",
     "zod": "^4.6.7"
   }
 }
