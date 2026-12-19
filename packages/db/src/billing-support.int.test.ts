@@ -32,6 +32,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing support path and card
   const disabledStaff = randomUUID();
   const grant = randomUUID();
   const strangerGrant = randomUUID();
+  const inboxGrant = randomUUID();
   const card = randomBytes(32);
   const cardV2 = randomBytes(32);
 
@@ -78,6 +79,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing support path and card
         "INSERT INTO support_access_grants (id, user_id, scopes, expires_at) VALUES ($1, $2, '{account}', now() + interval '1 hour')",
         [id, user],
       );
+    // The user's grant for another scope does not cover billing.
+    await q(
+      "INSERT INTO support_access_grants (id, user_id, scopes, expires_at) VALUES ($1, $2, '{inbox_summary}', now() + interval '1 hour')",
+      [inboxGrant, blocked],
+    );
     // The holder pays with the card; the blocked user's subscription on it was blocked.
     await q(
       "INSERT INTO payment_fingerprints (user_id, stripe_subscription_id, fingerprint_hmac, key_version, active) VALUES ($1, 'sub_h1', $2, 1, true)",
@@ -104,8 +110,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing support path and card
     await tdb.drop();
   });
 
-  it('without the user’s grant, with a disabled staff member or without a ticket: refused, nothing changes', async () => {
+  it('without the user’s account grant, with a disabled staff member or without a ticket: refused, nothing changes', async () => {
     await expect(allow(staff, blocked, strangerGrant, 'SUP-42')).rejects.toSatisfy(
+      (e) => pgCode(e) === '42501',
+    );
+    await expect(allow(staff, blocked, inboxGrant, 'SUP-42')).rejects.toSatisfy(
       (e) => pgCode(e) === '42501',
     );
     await expect(allow(disabledStaff, blocked, grant, 'SUP-42')).rejects.toSatisfy(
