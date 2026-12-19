@@ -11,6 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
+import {
+  FIXTURE_APPLICATION_ID,
+  FIXTURE_FIRST_COVER_ID,
+  FIXTURE_NEEDS_YOU_ID,
+} from '../src/review/fixture.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -294,6 +299,92 @@ describe('session through the API (T-103)', () => {
     });
     expect(ok.status).toBe(204);
     expect(ok.headers.getSetCookie()[0]).toContain('__Host-ap_session=;');
+  });
+});
+
+describe('review and approve screen (T-412)', () => {
+  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+  it.each([FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID])(
+    '/review/%s has no axe violations',
+    async (id) => {
+      const page = await (await browser.newContext()).newPage();
+      await page.goto(`${base}/review/${id}`);
+      await page.locator('h1').waitFor();
+      await page.locator('details summary', { hasText: 'Edit this line' }).first().click();
+      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+      await page.close();
+    },
+  );
+
+  it('shows the source facts under a bullet and never shows a sensitive answer', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    await page.locator('summary', { hasText: 'Source facts (1)' }).first().click();
+    await page.getByText('Migrated the orders database to PostgreSQL with no downtime.').waitFor();
+    expect(await page.content()).not.toContain('SECRET-VALUE-NEVER-SHOWN');
+    await page.close();
+  });
+
+  it('re-validates an edit: an invented number is refused, a faithful edit is saved', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    const first = page.locator('details', { hasText: 'Edit this line' }).first();
+    await first.locator('summary').click();
+    await first
+      .locator('textarea')
+      .fill('Moved the orders database to PostgreSQL and cut cost by 73%.');
+    await first.getByRole('button', { name: 'Check and save' }).click();
+    await page.getByRole('alert').getByText('That edit was not saved').waitFor();
+    expect(await page.content()).toContain(
+      'Moved the orders database to PostgreSQL with no downtime.',
+    );
+
+    const again = page.locator('details', { hasText: 'Edit this line' }).first();
+    // The failed line opens itself so the user sees what to fix.
+    expect(await again.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+    await again
+      .locator('textarea')
+      .fill('Moved the orders database to PostgreSQL without downtime.');
+    await again.getByRole('button', { name: 'Check and save' }).click();
+    await page.getByRole('status').getByText('Saved.').waitFor();
+    expect(await page.content()).toContain('without downtime.');
+    await page.close();
+  });
+
+  it('keeps Approve off while a question needs the user, and on when ready', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_NEEDS_YOU_ID}`);
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await approve.isDisabled()).toBe(true);
+    await page.getByText('Answer the questions marked').waitFor();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    const ready = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await ready.isDisabled()).toBe(false);
+    await ready.click();
+    await page.getByRole('status').getByText('Approved.').waitFor();
+    await page.close();
+  });
+
+  it('keeps Approve off until the first cover letter is approved', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await approve.isDisabled()).toBe(true);
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.getByRole('button', { name: 'Approve this cover letter' }).click();
+    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    expect(await approve.isDisabled()).toBe(false);
+    await page.close();
+  });
+
+  it('shows the not-found page for an id that is not a uuid', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/not-an-id`);
+    await page.getByText('Page not found', { exact: false }).first().waitFor();
+    await page.close();
   });
 });
 
