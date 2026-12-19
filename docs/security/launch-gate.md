@@ -11,13 +11,13 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G3 | External penetration test | blocking | 1 |
 | G4 | Legal review by counsel | blocking | 1 |
 | G5 | Subprocessor list published | blocking | 1 |
-| G6 | Incident response runbook and tabletop | blocking | 2 |
+| G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | blocking | 1 |
-| G12 | Review carry-overs closed | blocking | 6 |
+| G12 | Review carry-overs closed | blocking | 7 |
 
 ## Open items
 
@@ -50,7 +50,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G6 Incident response runbook and tabletop
 
-- docs/runbooks/incident-response.md missing
 - tabletop not run
 
 ### G7 Restore drill under RTO and RPO
@@ -96,3 +95,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
+- CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.

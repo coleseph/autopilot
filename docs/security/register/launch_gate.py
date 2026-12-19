@@ -96,4 +96,7 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
+    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
+                "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
 ]

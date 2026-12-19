@@ -38,6 +38,12 @@ export class Storage extends Construct {
    */
   public readonly deletionLedger: s3.Bucket;
   /**
+   * Launch-gate evidence (T-510 3.3): provider assurance reports, pen-test reports and drill
+   * notes. Confidential, so never in git. No application role may read or write it; operators
+   * reach it through SSO. Versioned, no expiry: it is the audit record.
+   */
+  public readonly compliance: s3.Bucket;
+  /**
    * Assumed by a human operator (MFA required) during a database restore to read the deletion
    * ledger (docs/runbooks/restore.md). List and read only; it can never write or delete entries.
    */
@@ -195,6 +201,7 @@ export class Storage extends Construct {
         noncurrentVersionExpiration: Duration.days(1),
       },
     ]);
+    this.compliance = kmsBucket('Compliance', 'compliance', []);
     this.practiceAudio = kmsBucket('PracticeAudio', 'practice-audio', [
       {
         id: 'expire-practice-audio',
