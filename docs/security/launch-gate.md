@@ -17,15 +17,15 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 8 |
+| G12 | Review carry-overs closed | blocking | 9 |
 
 ## Open items
 
 ### G1 ASVS L1 + L2 verified
 
-- 84/218 mapped requirements evidenced; 35 N/A
-- 134 requirement(s) without evidence
-- still open by owning item: T-002 2, T-003 6, T-005 4, T-006 19, T-007 1, T-008 1, T-101 3, T-102 1, T-103 56, T-104 1, T-105 2, T-106 5, T-107 4, T-108 23, T-109 2, T-110 14, T-111 4, T-112 3, T-203 2, T-204 2, T-205 1, T-301 7, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+- 98/218 mapped requirements evidenced; 35 N/A
+- 120 requirement(s) without evidence
+- still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 56, T-104 1, T-105 2, T-106 3, T-107 2, T-108 21, T-109 2, T-110 14, T-111 4, T-112 3, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
 
 ### G2 Provider assurance reports filed
 
@@ -91,3 +91,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
 - CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.
+- CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.
