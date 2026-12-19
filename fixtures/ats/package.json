@@ -1,0 +1,25 @@
+{
+  "name": "@autopilot/fixtures-ats",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local fake Greenhouse, Lever and Ashby sites for Autopilot tests. Never talks to the internet.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "serve": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run test/unit",
+    "test:e2e": "vitest run test/e2e"
+  },
+  "dependencies": {
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "playwright": "1.63.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
