@@ -4,7 +4,7 @@ The admin app has only run against a faked identity provider and a faked WebAuth
 
 ## Configuration
 
-`ADMIN_ORIGIN` (https), `STAFF_EMAIL_DOMAIN`, `WORKOS_STAFF_ORG_ID` (a WorkOS organization separate from consumer sign-in), `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `SESSION_SECRET` (32+ random bytes, base64), `DATABASE_URL` (the admin login, see infra.md), `HARDWARE_KEY_AAGUIDS` (comma list). The WorkOS redirect URI is `<ADMIN_ORIGIN>/auth/callback`.
+`ADMIN_ORIGIN` (https), `STAFF_EMAIL_DOMAIN`, `WORKOS_STAFF_ORG_ID` (a WorkOS organization separate from consumer sign-in), `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `SESSION_SECRET` (32+ random bytes, base64), `DATABASE_URL` (the admin login, see infra.md), `HARDWARE_KEY_AAGUIDS` (comma list), `FIDO_MDS_SERVERS` (optional, default the official FIDO MDS3 server). The WorkOS redirect URI is `<ADMIN_ORIGIN>/auth/callback`.
 
 `HARDWARE_KEY_AAGUIDS` is empty by default, which means nobody can enrol a key. Fill it from the FIDO Alliance Metadata Service entries for the exact security-key models the company buys, and have a second person check the list. Do not copy AAGUIDs from blog posts.
 
@@ -36,3 +36,13 @@ Console sessions are sealed cookies, so they cannot be revoked one by one. Each 
 - Any member can use "Sign out of every session" on the home page. An admin with a live security key can use "Sign out everywhere" next to any member on the staff list. Each use is audited as `staff.session.revoke_all`.
 - The epoch also rises when a key is retired as possibly cloned (`staff.key.clone_suspected`), so a stolen session ends with it.
 - This is local only. The WorkOS session is not revoked, so also end the member's sessions in the WorkOS dashboard when offboarding or after a compromise (tracked follow-up).
+
+## FIDO metadata checks (T-512 follow-up)
+
+At startup the console loads the signed FIDO Metadata Service BLOB and puts the WebAuthn library in strict mode. If the load fails the app does not start, so the admin service needs outbound HTTPS to `mds3.fidoalliance.org`. From then on, registering a key:
+
+- is refused when its AAGUID has no metadata statement;
+- is refused when its attestation certificate chain does not end at that statement's roots, or when the statement's status reports show a compromise;
+- is refused when it carries no certificate chain (self attestation), in addition to the AAGUID allowlist and `none` attestation rules above.
+
+The BLOB is refreshed by the library when stale; a failed refresh makes lookups fail rather than use old data.
