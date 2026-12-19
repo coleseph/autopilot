@@ -27,10 +27,10 @@ export interface LoggerOptions {
   destination?: DestinationStream;
 }
 
-function build(base: pino.Logger, bindings: Record<string, unknown>): Logger {
+function build(base: pino.Logger, env: string, bindings: Record<string, unknown>): Logger {
   const emit = (level: Level, msg: string, fields?: LogFields & { err?: unknown }): void => {
     const out: Record<string, unknown> = { ...bindings, ...redactFields(fields) };
-    if (fields?.err !== undefined) out['err'] = serializeError(fields.err);
+    if (fields?.err !== undefined) out['err'] = serializeError(fields.err, { env });
     base[level](out, scrubString(msg));
   };
   return {
@@ -46,7 +46,7 @@ function build(base: pino.Logger, bindings: Record<string, unknown>): Logger {
     error: (msg, f) => {
       emit('error', msg, f);
     },
-    child: (b) => build(base, { ...bindings, ...redactFields(b) }),
+    child: (b) => build(base, env, { ...bindings, ...redactFields(b) }),
   };
 }
 
@@ -64,5 +64,5 @@ export function createLogger(options: LoggerOptions): Logger {
     },
     options.destination,
   );
-  return build(base, {});
+  return build(base, options.env, {});
 }

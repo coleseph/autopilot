@@ -73,6 +73,20 @@ describe('serializeError', () => {
     expect(z).not.toContain('secret-value');
   });
 
+  it('reduces Postgres messages to the SQLSTATE', () => {
+    const pg = Object.assign(new Error('invalid input syntax for type uuid: "jane"'), {
+      code: '22P02',
+    });
+    const out = serializeError(pg);
+    expect(out.message).toBe('database error');
+    expect(out.code).toBe('22P02');
+  });
+
+  it('omits the stack when the logger env is prod, even without NODE_ENV', () => {
+    expect(serializeError(new Error('x'), { env: 'prod' }).stack).toBeUndefined();
+    expect(serializeError(new Error('x'), { env: 'dev' }).stack).toBeDefined();
+  });
+
   it('omits the stack in production', () => {
     const prev = process.env['NODE_ENV'];
     process.env['NODE_ENV'] = 'production';
