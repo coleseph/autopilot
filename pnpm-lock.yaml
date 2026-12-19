@@ -160,6 +160,21 @@ importers:
         specifier: 4.23.16
         version: 4.23.16
 
+  packages/agents:
+    dependencies:
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+
   packages/ats-adapters: {}
 
   packages/ats-core: {}
