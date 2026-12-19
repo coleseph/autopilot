@@ -1,6 +1,8 @@
 import { AppError, type DeletionStatus, type ExportStatus } from '@autopilot/contracts';
 import {
+  EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS,
   EXPORT_DOWNLOAD_TTL_SECONDS,
+  EXPORT_DOWNLOADS_PER_HOUR,
   EXPORT_TTL_DAYS,
   exportArchiveRef,
   exportObjectKey,
@@ -18,8 +20,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { KeyProvider } from '../experience/types';
 import type { ObjectStore } from '../files/ports';
@@ -245,41 +247,68 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
     async downloadExport(userId, exportId) {
       const io = opts.exports;
       if (io === undefined) throw new AppError('internal', 'Exports are not configured');
-      const row = await data.withUserTx(userId, async (tx) => {
-        const r = await tx
+      const at = now();
+      const nonce = randomUUID();
+      const linkExpiresAt = new Date(at.getTime() + EXPORT_DOWNLOAD_TTL_SECONDS * 1000);
+      // Checks, rate limit, audit and the cleanup job commit together before any copy exists, so
+      // every staged copy has a delete scheduled even if this process dies right after staging.
+      const row = await data.withUserTx(userId, async (utx) => {
+        const tx = utx;
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`export-dl:${exportId}`}))`);
+        const [r] = await tx
           .select()
           .from(exportJobs)
           .where(and(eq(exportJobs.id, exportId), eq(exportJobs.userId, userId)))
           .limit(1);
-        return r[0];
-      });
-      if (row === undefined) throw new AppError('not_found', 'Export not found');
-      if (row.status !== 'ready' || row.expiresAt.getTime() <= now().getTime())
-        throw new AppError('conflict', 'This export is not available for download');
-      // Key and object I/O happen outside any transaction (T-102 AC 3).
-      const key = await io.keys.get(userId);
-      const sealed = await io.store.get('clean', exportObjectKey(userId, exportId));
-      if (sealed === null) throw new AppError('conflict', 'This export is no longer available');
-      const archive = key.decrypt(exportArchiveRef(userId, exportId), sealed);
-      const tempKey = exportTempKey(userId, exportId, randomBytes(16).toString('hex'));
-      await io.store.put('clean', tempKey, archive);
-      const url = await io.store.presignGet('clean', tempKey, {
-        filename: filenameFor(row),
-        ttlSeconds: EXPORT_DOWNLOAD_TTL_SECONDS,
-      });
-      await data.withUserTx(userId, (tx) =>
-        writeAudit(tx, {
+        if (r === undefined) throw new AppError('not_found', 'Export not found');
+        if (r.status !== 'ready' || r.expiresAt.getTime() <= at.getTime())
+          throw new AppError('conflict', 'This export is not available for download');
+        const [recent] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(auditEvents)
+          .where(
+            and(
+              eq(auditEvents.userId, userId),
+              eq(auditEvents.action, 'export.download'),
+              eq(auditEvents.targetId, exportId),
+              // created_at is stamped by the database, so the window uses the database clock too.
+              gte(auditEvents.createdAt, sql`now() - interval '1 hour'`),
+            ),
+          );
+        if ((recent?.n ?? 0) >= EXPORT_DOWNLOADS_PER_HOUR)
+          throw new AppError('rate_limited', 'Too many downloads of this export; try again later');
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'workflow.export_download_cleanup',
+          payload: {
+            userId,
+            exportId,
+            nonce,
+            deleteAfterMs: linkExpiresAt.getTime() + EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS * 1000,
+          },
+          idempotencyKey: `export-dl:${exportId}:${nonce}`,
+        });
+        await writeAudit(tx, {
           userId,
           actor: `user:${userId}`,
           action: 'export.download',
           target: { type: 'export', id: exportId },
           reason: 'user_request',
-        }),
-      );
-      return {
-        url,
-        expiresAt: new Date(now().getTime() + EXPORT_DOWNLOAD_TTL_SECONDS * 1000).toISOString(),
-      };
+        });
+        return r;
+      });
+      // Key and object I/O happen outside any transaction (T-102 AC 3).
+      const key = await io.keys.get(userId);
+      const sealed = await io.store.get('clean', exportObjectKey(userId, exportId));
+      if (sealed === null) throw new AppError('conflict', 'This export is no longer available');
+      const archive = key.decrypt(exportArchiveRef(userId, exportId), sealed);
+      const tempKey = exportTempKey(userId, exportId, nonce);
+      await io.store.put('clean', tempKey, archive);
+      const url = await io.store.presignGet('clean', tempKey, {
+        filename: filenameFor(row),
+        ttlSeconds: EXPORT_DOWNLOAD_TTL_SECONDS,
+      });
+      return { url, expiresAt: linkExpiresAt.toISOString() };
     },
   };
 }

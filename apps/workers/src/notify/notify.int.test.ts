@@ -110,6 +110,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
     expect(rows.every((r) => r.sent_at !== null)).toBe(true);
   });
 
+  it('export ready: email only, to the account address, even with every pref off (T-210)', async () => {
+    await setSettings({
+      prefs: { kinds: { needs_you: { email: false, push: false }, digest: { email: false } } },
+    });
+    const exportId = randomUUID();
+    const key = `export_ready:${exportId}`;
+    await data.withUserTx(user, (tx) =>
+      enqueueOutbox(tx, {
+        userId: user,
+        topic: 'notify.export_ready',
+        idempotencyKey: key,
+        payload: { exportId, userId: user },
+      }),
+    );
+    await drain();
+    await redeliver(key);
+    await drain();
+    expect(push.sent).toHaveLength(0);
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({ to: email, link: '/settings/privacy' });
+    expect(mail.sent[0]?.text).not.toContain(exportId);
+  });
+
   it('retries a failed transport exactly once more and then stops', async () => {
     mail.failNext = 1;
     const key = await enqueue('notify.needs_you', { reason: 'missing_answer' });
