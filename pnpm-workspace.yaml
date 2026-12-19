@@ -4,11 +4,10 @@ packages:
   - fixtures/*
   - infra
 
-# Supply-chain hardening (T-003; Semgrep pnpm packs). Packages must be a day old (minutes below), may not pull
-# git/tarball transitive deps, and may not lose provenance relative to earlier releases.
-# The registry pack wants 7 days; fresh releases (turbo, zod fix) are under that, so we gate at 1 day.
-# Revisit before launch (T-510).
-# nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
-minimumReleaseAge: 1440
+# Supply-chain hardening (T-003; Semgrep pnpm packs): no git/tarball transitive deps, no loss of
+# provenance relative to earlier releases.
+# No minimumReleaseAge: the AWS SDK releases daily, so any age gate breaks installs and the CI
+# dedupe check. Compensating controls: frozen lockfile in CI, Dependabot 7-day cooldown, osv SLA gate.
+# The two release-age rules are excluded in ci.yml for the same reason. Revisit before launch (T-510).
 blockExoticSubdeps: true
 trustPolicy: no-downgrade

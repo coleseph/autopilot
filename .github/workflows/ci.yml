@@ -139,7 +139,10 @@ jobs:
           tools: semgrep
       - name: Semgrep (custom chokepoint rules plus OWASP packs)
         run: |
+          # The two release-age rules are excluded on purpose: see pnpm-workspace.yaml.
           semgrep scan --config .semgrep/ --config p/owasp-top-ten --config p/typescript \
+            --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age \
+            --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age \
             --error --metrics=off --sarif --sarif-output=semgrep.sarif
       - uses: github/codeql-action/upload-sarif@ff0a06e83cb2de871e5a09832bc6a81e7276941f # v3.28.18
         if: ${{ !cancelled() && github.event.pull_request.head.repo.fork != true }}
