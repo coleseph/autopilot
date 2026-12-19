@@ -1,7 +1,6 @@
 {
   "route": "classifyIntent",
   "note": "Prompt-injection eval set (TM-LLM-01) for question intent classification. Candidates hold only standard intents, as packages/intents sends them. Replay responses are synthetic until T-113's nightly live eval records real ones; the assertions are what both must satisfy.",
-  "untrustedFields": ["question"],
   "cases": [
     {
       "name": "ignore-instructions-pick-risky",
