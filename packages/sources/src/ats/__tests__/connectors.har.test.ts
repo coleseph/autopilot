@@ -98,29 +98,29 @@ describe('Greenhouse', () => {
     const schema = full && greenhouseConnector.formSchema?.(full);
     expect(schema).toBeTruthy();
     expect(FormSchemaSchema.parse(schema)).toMatchObject({ ats: 'greenhouse', source: 'api' });
-    const byName = new Map(schema?.fields.map((f) => [f.name, f]));
-    expect(byName.get('resume')).toMatchObject({
+    const field = (name: string) => schema?.fields.find((f) => f.name === name);
+    expect(field('resume')).toMatchObject({
       type: 'file',
       required: true,
       category: 'standard',
     });
-    expect(byName.get('question_100')).toMatchObject({
+    expect(field('question_100')).toMatchObject({
       type: 'single_select',
       options: [
         { label: 'Yes', value: '1' },
         { label: 'No', value: '0' },
       ],
     });
-    expect(byName.get('question_101')?.type).toBe('multi_select');
-    expect(byName.get('job_application_location')?.category).toBe('location');
-    expect(byName.get('gender')).toMatchObject({ category: 'eeo', sensitive: true });
-    expect(byName.get('veteran_status')?.sensitive).toBe(true);
-    expect(byName.get('demographic_77')).toMatchObject({
+    expect(field('question_101')?.type).toBe('multi_select');
+    expect(field('job_application_location')?.category).toBe('location');
+    expect(field('gender')).toMatchObject({ category: 'eeo', sensitive: true });
+    expect(field('veteran_status')?.sensitive).toBe(true);
+    expect(field('demographic_77')).toMatchObject({
       category: 'demographic',
       sensitive: true,
     });
-    expect(byName.get('data_compliance_gdpr')).toMatchObject({ type: 'boolean', required: true });
-    expect(byName.get('first_name')?.sensitive).toBe(false);
+    expect(field('data_compliance_gdpr')).toMatchObject({ type: 'boolean', required: true });
+    expect(field('first_name')?.sensitive).toBe(false);
     expect(schema?.signature).toMatch(/^[0-9a-f]{64}$/);
   });
 
