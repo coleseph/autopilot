@@ -30,6 +30,8 @@ export {
 export {
   executorIdFor,
   handlersForRole,
+  jobAllowed,
+  jobsForRole,
   PRIVACY_TOPICS,
   PRIVACY_WORKFLOW_PREFIXES,
   topicAllowed,
@@ -37,4 +39,13 @@ export {
   workflowAllowed,
   WorkerRole,
   WorkerRoleError,
+  SCHEDULED_JOB_ROLES,
+  type ScheduledJobName,
 } from './roles.js';
+export {
+  DAY_MS,
+  HOUR_MS,
+  runScheduledJobs,
+  type ScheduledJob,
+  type ScheduledJobs,
+} from './scheduled.js';

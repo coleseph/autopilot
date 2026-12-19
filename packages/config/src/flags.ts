@@ -49,3 +49,58 @@ export function createInMemoryFlagStore(
     getOverride: (userId, key) => Promise.resolve(overrides[`${userId}:${key}`]),
   };
 }
+
+/** A guard answers whether a flag's operational preconditions hold right now. */
+export type FlagGuard = () => Promise<boolean>;
+
+/**
+ * Wraps an evaluator so that a guarded key is on only when its guard says so. A guard that is
+ * false or throws turns the flag off for everyone, whatever the store says (T-602 AC 5).
+ */
+export function withFlagGuards(
+  inner: FlagEvaluator,
+  guards: Readonly<Record<string, FlagGuard>>,
+): FlagEvaluator {
+  return {
+    async isEnabled(key, userId) {
+      const guard = guards[key];
+      if (guard !== undefined) {
+        let allowed: boolean;
+        try {
+          allowed = await guard();
+        } catch {
+          allowed = false;
+        }
+        if (!allowed) return false;
+      }
+      return inner.isEnabled(key, userId);
+    },
+  };
+}
+
+export interface CheckReading {
+  readonly ok: boolean;
+  readonly checkedAt: Date;
+}
+
+/** A guard that needs every named check to be ok and newer than its maximum age. */
+export function freshChecksGuard(
+  read: (name: string) => Promise<CheckReading | null>,
+  required: Readonly<Record<string, number>>,
+  now: () => Date = () => new Date(),
+): FlagGuard {
+  return async () => {
+    for (const [name, maxAgeMs] of Object.entries(required)) {
+      const c = await read(name);
+      if (c === null || !c.ok || now().getTime() - c.checkedAt.getTime() > maxAgeMs) return false;
+    }
+    return true;
+  };
+}
+
+const HOUR_MS = 3_600_000;
+/** The voice_practice preconditions (design section 4): opt-out verified within 36 h, sweeper ran within 1 h. */
+export const VOICE_PRACTICE_CHECKS = {
+  aws_ai_opt_out: 36 * HOUR_MS,
+  audio_sweep: HOUR_MS,
+} as const;

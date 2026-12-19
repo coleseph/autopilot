@@ -69,7 +69,15 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from './practice';
+import {
+  agentsActionApprove,
+  agentsActionExecute,
+  agentsActionReject,
+  agentsActionsList,
+} from './agents';
 import {
   contactsAdd,
   contactsList,
@@ -152,6 +160,12 @@ export const routes = {
   'practice.get': practiceGet,
   'practice.delete': practiceDelete,
   'practice.queue': practiceQueue,
+  'agents.listActions': agentsActionsList,
+  'agents.approveAction': agentsActionApprove,
+  'agents.rejectAction': agentsActionReject,
+  'agents.executeAction': agentsActionExecute,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

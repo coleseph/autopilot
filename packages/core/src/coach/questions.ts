@@ -5,6 +5,7 @@
  * own right, only a sanitised term inside our template (the injection boundary for this part).
  */
 import { competenciesOf, postingCompetencies, type Competency } from './competencies.js';
+import { byText } from './order.js';
 
 export const STAGES = [
   'recruiter_screen',
@@ -157,12 +158,13 @@ function postingQuestions(requirements: readonly PrepRequirement[]): PrepQuestio
   const seen = new Set<string>();
   const ranked = requirements
     .filter((r) => r.kind === 'skill' || r.kind === 'experience')
-    .map((r, i) => ({ r, i }))
+    .map((r) => ({ r }))
     .sort(
       (a, b) =>
         (b.r.importance ?? 0.5) - (a.r.importance ?? 0.5) ||
         Number(b.r.required) - Number(a.r.required) ||
-        a.i - b.i,
+        byText(a.r.text, b.r.text) ||
+        byText(a.r.id, b.r.id),
     );
   for (const { r } of ranked) {
     if (out.length >= PREP_LIMITS.postingQuestions) break;
