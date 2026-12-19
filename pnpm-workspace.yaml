@@ -2,3 +2,9 @@ packages:
   - apps/*
   - packages/*
   - fixtures/*
+
+# Supply-chain hardening (T-003; Semgrep pnpm packs). Packages must be 7 days old, may not pull
+# git/tarball transitive deps, and may not lose provenance relative to earlier releases.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
