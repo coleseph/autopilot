@@ -1,0 +1,54 @@
+/** Boundary rules from docs/plan/04_ARCHITECTURE.md section 2. Paths are unanchored so the self-test fixtures exercise the same rules. */
+const PKG = '(^|/)packages/';
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-package-imports-apps',
+      comment: 'Packages never import from apps/*.',
+      severity: 'error',
+      from: { path: `${PKG}` },
+      to: { path: '(^|/)apps/' },
+    },
+    {
+      name: 'core-depends-only-on-contracts',
+      comment: 'packages/core is pure: it may import only packages/contracts (and itself).',
+      severity: 'error',
+      from: { path: `${PKG}core/` },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}core/`, `${PKG}contracts/`],
+      },
+    },
+    {
+      name: 'no-llm-gateway-internals',
+      comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
+      severity: 'error',
+      from: { pathNot: `${PKG}llm-gateway/` },
+      to: { path: `${PKG}llm-gateway/`, pathNot: `${PKG}llm-gateway/src/index\\.ts$` },
+    },
+    {
+      name: 'no-apps-cross-import',
+      comment: 'Apps do not import each other; share code through packages.',
+      severity: 'error',
+      from: { path: '(^|/)apps/([^/]+)/' },
+      to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
+    },
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'not-to-unresolvable',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    tsPreCompilationDeps: true,
+    exclude: { path: '(^|/)(dist|node_modules)/' },
+  },
+};

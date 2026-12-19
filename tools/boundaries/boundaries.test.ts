@@ -1,0 +1,36 @@
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+
+function cruise(fixture: string) {
+  const r = spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'depcruise',
+      `tools/boundaries/fixtures/${fixture}`,
+      '--config',
+      '.dependency-cruiser.cjs',
+      '--no-cache',
+    ],
+    { encoding: 'utf8' },
+  );
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+describe('dependency-cruiser boundary rules', () => {
+  it('passes a compliant tree', () => {
+    expect(cruise('good').status).toBe(0);
+  });
+
+  it('fails when a package imports an app', () => {
+    const r = cruise('bad');
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('no-package-imports-apps');
+  });
+
+  it('fails when core imports another package or llm-gateway internals', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('core-depends-only-on-contracts');
+    expect(r.out).toContain('no-llm-gateway-internals');
+  });
+});

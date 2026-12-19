@@ -1,0 +1,56 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "*.config.mjs"],
+  "references": [
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "apps/api"
+    },
+    {
+      "path": "apps/extension"
+    },
+    {
+      "path": "apps/workers"
+    },
+    {
+      "path": "packages/contracts"
+    },
+    {
+      "path": "packages/db"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/llm-gateway"
+    },
+    {
+      "path": "packages/ats-core"
+    },
+    {
+      "path": "packages/ats-adapters"
+    },
+    {
+      "path": "packages/sources"
+    },
+    {
+      "path": "packages/intents"
+    },
+    {
+      "path": "packages/crypto"
+    },
+    {
+      "path": "packages/observability"
+    },
+    {
+      "path": "packages/ui"
+    }
+  ]
+}
