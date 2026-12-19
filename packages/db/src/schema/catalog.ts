@@ -1,4 +1,5 @@
 /** Domain: catalog (doc 04 section 3). Classes from docs/security/register/classification.py. */
+import { sql } from 'drizzle-orm';
 import {
   doublePrecision,
   index,
@@ -6,6 +7,7 @@ import {
   jsonb,
   pgTable,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -17,10 +19,11 @@ export const titleFamilies = pgTable(
   {
     id: pk(),
     name: text('name').notNull(), // S0
+    /** Market scope per D-14: 'tech' | 'tech-adjacent' | 'other'. */
     track: text('track'), // S0
     ...timestamps(),
   },
-  () => [],
+  (t) => [uniqueIndex('title_families_name_key').on(t.name)],
 );
 
 /** title_catalog (global, T-201). Retention: versioned. */
@@ -31,7 +34,10 @@ export const titleCatalog = pgTable(
     title: text('title').notNull(), // S0
     normalized: text('normalized'), // S0
     onetCode: text('onet_code'), // S0
-    familyId: uuid('family_id').references(() => titleFamilies.id), // S0
+    // Every title belongs to a family (T-201 AC2).
+    familyId: uuid('family_id')
+      .notNull()
+      .references(() => titleFamilies.id), // S0
     synonyms: jsonb('synonyms'), // S0
     source: text('source'), // S0
     attribution: text('attribution'), // S0
@@ -39,7 +45,11 @@ export const titleCatalog = pgTable(
   },
   (t) => [
     index('title_catalog_normalized_idx').on(t.normalized),
+    index('title_catalog_normalized_trgm_idx').using('gin', sql`${t.normalized} gin_trgm_ops`),
     index('title_catalog_family_idx').on(t.familyId),
+    unique('title_catalog_title_source_key')
+      .on(t.normalized, t.source, t.onetCode)
+      .nullsNotDistinct(),
   ],
 );
 

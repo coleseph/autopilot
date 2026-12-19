@@ -2,4 +2,4 @@
 
 Fastify API: routes -> services -> repositories.
 
-Status: empty skeleton (T-002). See docs/plan/04_ARCHITECTURE.md section 2.
+Status: skeleton; `src/catalog` has title search and O*NET attribution (T-201). See docs/plan/04_ARCHITECTURE.md section 2.
