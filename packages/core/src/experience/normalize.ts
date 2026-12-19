@@ -45,9 +45,11 @@ export function normalizeLoose(s: string): string {
 
 /** The form a fact's text_hash is computed over: loose form without a bullet or trailing punctuation. */
 export function normalizeFactText(s: string): string {
-  return normalizeLoose(s)
-    .replace(/^- /u, '')
-    .replace(/[\s.;,:!]+$/u, '');
+  const loose = normalizeLoose(s).replace(/^- /u, '');
+  // Trailing punctuation trimmed by hand: a regex anchored at $ is quadratic on long runs.
+  let end = loose.length;
+  while (end > 0 && ' .;,:!'.includes(loose.charAt(end - 1))) end -= 1;
+  return loose.slice(0, end);
 }
 
 /** `normalize(employer) + '|' + normalize(title)`, the re-import match key (section 2.2). */

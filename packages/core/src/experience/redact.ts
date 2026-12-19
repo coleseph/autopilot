@@ -25,18 +25,20 @@ interface Hit {
 
 // Lines whose label marks S3 or S3-adjacent personal data; the whole line goes.
 const S3_LINE =
-  /^(?:- )?(?:gender|sex|marital status|nationality|religion|ethnicity|race|disability|disabilities|veteran(?: status)?|visa(?: status)?|date of birth|d\.?o\.?b\.?|born|age)\b\s*[:\-–]?.*$/gimu;
+  /^(?:- )?(?:gender|sex|marital status|nationality|religion|ethnicity|race|disability|disabilities|veteran(?: status)?|visa(?: status)?|date of birth|d\.?o\.?b\.?|born|age)\b.*$/gimu;
 const SSN = /\b\d{3}-\d{2}-\d{4}\b/gu;
 const ID_NUMBER =
-  /\b(?:ssn|sin|nino|passport(?: no\.?| number)?|national id(?: number)?|id number|driver'?s licen[cs]e(?: no\.?| number)?)\s*[:#]?\s*[A-Z0-9][A-Z0-9 -]{4,18}[A-Z0-9]\b/giu;
+  /\b(?:ssn|sin|nino|passport(?: no\.?| number)?|national id(?: number)?|id number|driver'?s licen[cs]e(?: no\.?| number)?)(?:[ \t]*[:#])?[ \t]*[A-Z0-9][A-Z0-9 -]{4,18}[A-Z0-9]\b/giu;
 const DOB_INLINE =
-  /\b(?:dob|d\.o\.b\.|date of birth|born(?: on)?)\s*[:-]?\s*(?:\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}|[A-Za-z]{3,9}\.? \d{1,2},? \d{4}|\d{1,2} [A-Za-z]{3,9}\.? \d{4})/giu;
-const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu;
+  /\b(?:dob|d\.o\.b\.|date of birth|born(?: on)?)(?:[ \t]*[:-])?[ \t]*(?:\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}|[A-Za-z]{3,9}\.? \d{1,2},? \d{4}|\d{1,2} [A-Za-z]{3,9}\.? \d{4})/giu;
+// Lookbehinds pin each match to the start of a run, so scans stay linear (CodeQL js/polynomial-redos).
+const EMAIL = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu;
 const URL =
   /\b(?:https?:\/\/|www\.)[^\s<>()"]+|\b(?:linkedin\.com|github\.com|gitlab\.com)\/[^\s<>()"]+/giu;
-const PHONE = /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s?|\d{2,4}[\s.-])\d{2,4}[\s.-]?\d{3,4}\b/gu;
+const PHONE =
+  /(?<![\d+])(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\) ?|\d{2,4}[ .-])\d{2,4}[ .-]?\d{3,4}\b/gu;
 const STREET =
-  /^(?:\d{1,6}[A-Za-z]?\s+(?:[A-Za-z0-9.'-]+\s+){0,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|circle|highway|hwy|parkway|pkwy)\b\.?.{0,60}|(?:p\.?\s?o\.?\s+box)\s+\d+.{0,60})$/gimu;
+  /^(?:\d{1,6}[A-Za-z]?[ \t]+(?:[A-Za-z0-9.'-]+[ \t]+){0,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|circle|highway|hwy|parkway|pkwy)\b\.?.{0,60}|(?:p\.? ?o\.?[ \t]+box)[ \t]+\d+.{0,60})$/gimu;
 
 function matches(text: string, re: RegExp, replacement: (m: string, i: number) => Placeholder) {
   const out: Hit[] = [];

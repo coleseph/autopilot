@@ -32,7 +32,7 @@ const SECTION_HEADERS = new Set([
   'about me',
 ]);
 const NAME_TOKEN = /^\p{Lu}[\p{L}'’.-]*$|^\p{Lu}\.?$/u;
-const SEPARATOR = /\s*[|•·,]\s*|\s{2,}/u;
+const SEPARATOR = /[|•·,]/u;
 
 /** The first line among the first 5 non-empty lines that looks like a person's name. */
 export function findResumeName(text: string): ResumeName | null {
@@ -44,7 +44,7 @@ export function findResumeName(text: string): ResumeName | null {
     if (line.trim() === '') continue;
     seen += 1;
     if (seen > 5) break;
-    const segment = line.split(SEPARATOR)[0] ?? '';
+    const segment = (line.split(SEPARATOR)[0] ?? '').trim();
     const lead = line.indexOf(segment);
     if (looksLikeName(segment)) {
       return { name: segment, span: [lineStart + lead, lineStart + lead + segment.length] };

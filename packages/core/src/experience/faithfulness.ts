@@ -35,7 +35,8 @@ const WORD_NUMBERS: Record<string, number> = {
   halved: 0.5,
 };
 const SUFFIX: Record<string, number> = { k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 };
-const NUMBER = /(\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)\s?(k|mm|m|bn|b|x)?(?![\p{L}\d])/giu;
+// The lookbehind pins matches to the start of a number, keeping the scan linear.
+const NUMBER = /(?<![\d.,])(\d+(?:,\d{3})*(?:\.\d+)?|\.\d+) ?(k|mm|m|bn|b|x)?(?![\p{L}\d])/giu;
 
 /** Every numeric value in `s`: digits (with k/m/b suffixes) and written-out numbers up to twenty. */
 export function numbersIn(s: string): number[] {
