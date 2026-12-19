@@ -18,6 +18,7 @@ import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
+import type { OutreachService } from '../src/outreach/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -160,6 +161,14 @@ export const fakePrivacy: PrivacyService = {
   deletionStatus: () => Promise.resolve(NO_DELETION),
 };
 
+/** Static outreach service for route-level tests; the real one is exercised in outreach.int.test.ts. */
+export const fakeOutreach: OutreachService = {
+  list: () => Promise.resolve([]),
+  add: () => Promise.resolve('added'),
+  markSuppressed: () => Promise.resolve(),
+  optOut: () => Promise.resolve(),
+};
+
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
 export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
@@ -290,6 +299,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     experience: fakeExperience,
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
+    outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {
