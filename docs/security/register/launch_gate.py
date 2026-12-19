@@ -465,7 +465,7 @@ CARRYOVERS = [
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
-                "Agents pause and the auto.kill switch exist (ops:switch, PR 216); left: minimum "
+                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); left: minimum "
                 "extension version, bulk revoke, and T-409 reading auto.kill at SubmitGate."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
