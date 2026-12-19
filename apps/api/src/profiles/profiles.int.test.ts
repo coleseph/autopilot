@@ -32,6 +32,7 @@ import {
   fakeOutreach,
   fakePractice,
   fakeAgents,
+  fakeAutoAttempt,
   fakeOnboarding,
   fakeGmail,
   fakePrivacy,
@@ -151,6 +152,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         outreach: fakeOutreach,
         practice: fakePractice,
         agents: fakeAgents,
+        autoAttempt: fakeAutoAttempt,
         logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {

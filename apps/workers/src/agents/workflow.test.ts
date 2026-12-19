@@ -8,7 +8,7 @@ const now = new Date('2026-12-19T12:00:00Z');
 const withUserTx = vi.fn(() => Promise.reject(new Error('must not touch the database')));
 const deps = (killed: boolean) => ({
   data: { withUserTx } as unknown as DataAccess,
-  killSwitch: { isKilled: () => Promise.resolve(killed) },
+  killSwitchFor: () => ({ isKilled: () => Promise.resolve(killed) }),
   outreach: {
     gateway: {} as Gateway,
     contactKeys: [{ version: 1, key: Buffer.from('k'.repeat(32)) }],

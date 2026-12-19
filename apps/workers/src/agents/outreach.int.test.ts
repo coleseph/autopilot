@@ -194,7 +194,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach run with real depend
     const out = await runAgentRequest(
       {
         data,
-        killSwitch,
         now: () => now,
         outreach: {
           gateway: gateway(),

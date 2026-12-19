@@ -19,6 +19,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { InterviewsService } from './interviews/types';
 import type { NeedsYouService } from './needs-you/types';
+import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
@@ -97,6 +98,8 @@ export interface AppDeps {
   interviews: InterviewsService;
   /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */
   extension: ExtensionService;
+  /** The Auto runner's one-time-token attempt API (T-409). */
+  autoAttempt: AutoAttemptService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
   /** Plan and limits view (T-508). */

@@ -291,6 +291,15 @@ table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecyc
     ("application_id", "S1"), ("runtime", "S1", "", "extension | runner"),
     ("trace_file_id", "S3", "P", "screenshots/DOM of a filled form; self-ID fields masked at capture, object encrypted with the DEK"),
     ("outcome", "S1"), ("challenge_detected", "S1"), ("started_at", "S1"), ("ended_at", "S1")))
+table("auto_attempts", "Applying", "user", "T-409", KEEP, U(
+    ("application_id", "S1"),
+    ("token_hash", "S2", "", "sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes"),
+    ("target_host", "S0", "", "the one ATS host the runner may reach"),
+    ("state", "S1", "", "issued | bundle_served | submit_intent | settled | expired"),
+    ("submit_intent_at", "S1", "", "set when the click gate passed; after it the attempt is never retried"),
+    ("task_arn", "S0", "", "the runner task, for the stop event"),
+    ("result", "S1", "", "closed shape: outcome, challenge kind, counts; no field values"),
+    ("expires_at", "S1"), ("settled_at", "S1")))
 
 # ---------------------------------------------------------------- Inbox
 table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(

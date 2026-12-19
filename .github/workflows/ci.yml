@@ -243,6 +243,7 @@ jobs:
       - run: python3 -m pip install --quiet pytest && python3 -m pytest docs/adr
       - run: python3 docs/security/tools/launch_gate.py --verify
       - run: python3 -m pytest docs/security/tools
+      - run: python3 -m pytest tools/plan
   workflow-lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

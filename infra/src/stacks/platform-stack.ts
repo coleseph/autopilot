@@ -129,6 +129,7 @@ export class PlatformStack extends Stack {
       trailLogGroup: audit.trailLogGroup,
       topic: observability.topic,
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
+      reviewLogGroup: this.compute.logGroups.privacyWorkers,
     });
     // The network path for a break-glass session: a port forward through the bastion (CO-15).
     const bastion = new Bastion(this, 'Bastion', {

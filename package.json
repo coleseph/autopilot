@@ -28,7 +28,8 @@
     "evals": "pnpm --filter @autopilot/evals evals",
     "privacy:reapply-deletions": "tsx apps/workers/src/privacy/reapply-cli.ts",
     "billing:cogs": "tsx apps/workers/src/billing/cogs-cli.ts",
-    "speech:bakeoff": "tsx packages/speech/bakeoff/live.ts"
+    "speech:bakeoff": "tsx packages/speech/bakeoff/live.ts",
+    "ops:switch": "tsx apps/workers/src/ops/switch.ts"
   },
   "devDependencies": {
     "@autopilot/contracts": "workspace:*",
