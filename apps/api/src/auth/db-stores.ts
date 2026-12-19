@@ -115,20 +115,8 @@ export function createDbAuditSink(access: DataAccess, pepper: string): AuditSink
 
 /**
  * The bulk revocation floors read from `feature_flags` (T-510 CO-8 part 3), through the floor
- * gate's 15 s cache. Each read is one `ops_switch` system transaction (so one `system_scope.use`
- * audit row per API task per cache period, not per request).
+ * gate's 15 s cache, in a read-only user-less app transaction (no audit row per read).
  */
 export function createDbFloorGate(access: DataAccess, now: Clock = Date.now): FloorGate {
-  return createFloorGate(
-    () =>
-      access.withSystemTx(
-        {
-          scope: 'ops_switch',
-          reason: 'read bulk revocation floors',
-          traceId: `auth-floors:${randomUUID()}`,
-        },
-        (tx) => getNotBeforeFloors(tx),
-      ),
-    now,
-  );
+  return createFloorGate(() => access.withGlobalReadTx((tx) => getNotBeforeFloors(tx)), now);
 }

@@ -3,12 +3,37 @@
  * only; there is no raw pool or query method outside this package.
  */
 import { createDatabase, createPool, type PoolOptions } from './client.js';
-import { withSystemTx, withUserTx, type SystemTxRequest, type Tx } from './tx.js';
+import {
+  withGlobalReadTx,
+  withOpsTx,
+  withSystemTx,
+  withUserTx,
+  type OpsTxRequest,
+  type SystemTxRequest,
+  type Tx,
+} from './tx.js';
 
 export interface DataAccess {
   withUserTx<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
   withSystemTx<T>(request: SystemTxRequest, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Read-only and user-less, for global tables such as `feature_flags`. */
+  withGlobalReadTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   close(): Promise<void>;
+}
+
+/** The operator CLIs' facade: connect as `autopilot_ops_login` (T-510 CO-8). */
+export interface OpsDataAccess {
+  withOpsTx<T>(request: OpsTxRequest, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+export function createOpsDataAccess(options: PoolOptions): OpsDataAccess {
+  const pool = createPool(options);
+  const db = createDatabase(pool);
+  return {
+    withOpsTx: (request, fn) => withOpsTx(db, request, fn),
+    close: () => pool.end(),
+  };
 }
 
 export function createDataAccess(options: PoolOptions): DataAccess {
@@ -17,6 +42,7 @@ export function createDataAccess(options: PoolOptions): DataAccess {
   return {
     withUserTx: (userId, fn) => withUserTx(db, userId, fn),
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
+    withGlobalReadTx: (fn) => withGlobalReadTx(db, fn),
     close: () => pool.end(),
   };
 }

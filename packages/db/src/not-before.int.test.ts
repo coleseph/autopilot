@@ -1,12 +1,12 @@
 /**
- * T-510 CO-8 part 3: bulk revocation floors. Only an operator under the `ops_switch` scope can set
+ * T-510 CO-8 part 3: bulk revocation floors. Only an operator (`withOpsTx`, definer writer) can set
  * one; the app role can only read; every change is audited; a malformed value fails closed.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import { getNotBeforeFloors, setNotBefore, type NotBeforeKey } from './not-before.js';
-import { withSystemTx, withUserTx } from './tx.js';
+import { withGlobalReadTx, withOpsTx, withUserTx } from './tx.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 bulk revocation floors', () => {
@@ -14,10 +14,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 bulk revocation floors',
   let db: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
-  const ops = { scope: 'ops_switch' as const, reason: 'incident', traceId: 'trace-ops' };
+  const ops = { reason: 'incident', traceId: 'trace-ops' };
   const set = (key: NotBeforeKey, at: Date | null, actor = staff) =>
-    withSystemTx(db, ops, (tx) => setNotBefore(tx, { key, at, actor, traceId: 't1' }));
+    withOpsTx(db, ops, (tx) => setNotBefore(tx, { key, at, actor, traceId: 't1' }));
   const read = () => withUserTx(db, user, (tx) => getNotBeforeFloors(tx));
+  const readGlobal = () => withGlobalReadTx(db, (tx) => getNotBeforeFloors(tx));
   const T = new Date('2026-12-19T10:00:00.000Z');
 
   beforeAll(async () => {
@@ -39,6 +40,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 bulk revocation floors',
     await set('pairings.not_before', T);
     await set('sessions.not_before', null);
     expect(await read()).toEqual({ sessions: null, pairings: T });
+    // The API reads them in a read-only, user-less app transaction (no audit row per read).
+    expect(await readGlobal()).toEqual({ sessions: null, pairings: T });
+    const audits = await tdb.pool.query(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'system_scope.use'",
+    );
+    expect(audits.rows[0]).toEqual({ n: 0 });
   });
 
   it('audits every change with the operator, the floor and the incident reason', async () => {

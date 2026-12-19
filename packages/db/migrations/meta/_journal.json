@@ -281,6 +281,13 @@
       "when": 1797702283523,
       "tag": "0043_t602_audio_sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797706618630,
+      "tag": "0044_t510_ops_switch",
+      "breakpoints": true
     }
   ]
 }
