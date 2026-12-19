@@ -1,6 +1,6 @@
 # 08 — Implementation roadmap
 
-Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).
+Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).
 
 **Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.
 
@@ -17,7 +17,8 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 | W4 — Tailoring and applying | 12 | 3 | 2 | 7 | 0 / 8 / 3 / 1 | 4 / 7 |
 | W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 / 9 / 4 / 0 | 4 / 4 |
 | W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
-| **Total** | **75** | **21** | **18** | **36** | 6 / 49 / 19 / 1 | 28 / 32 |
+| W7 — Audit 1 remediation: make it run, then make it scale | 29 | 7 | 10 | 12 | 1 / 21 / 7 / 0 | 9 / 13 |
+| **Total** | **104** | **28** | **28** | **48** | 7 / 70 / 26 / 1 | 37 / 45 |
 
 ## Wave gates
 
@@ -28,6 +29,7 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **W4 — Tailoring and applying:** A One-tap application can be tailored with provenance, reviewed, filled by the extension on a fixture and on cole's own real application, submitted by the user, and snapshotted. Auto runner exists but stays off.
 - **W5 — Inbox, tracking, insights, billing and launch gate:** Inbox Phase 1 works, statuses update, insights show, billing and caps enforced; launch gate T-510 passed → public beta.
 - **W6 — Interview coach and agents:** Interview coach and agents live behind approvals.
+- **W7 — Audit 1 remediation: make it run, then make it scale:** Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist.
 
 **Critical path** (size-weighted): T-005 → T-101 → T-105 → T-107 → T-301 → T-302 → T-306 → T-401 → T-402 → T-411 → T-505 → T-506 → T-601 → T-602.
 
@@ -1055,3 +1057,367 @@ Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** Golden
 - **Files likely affected:** `packages/agents/src/content/*`
 - **Why this model:** Bounded.
+
+
+---
+
+# W7 — Audit 1 remediation: make it run, then make it scale
+
+### T-701 — Composition roots: runnable API, worker and admin processes
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/*/src/main`
+- **Delivers:** F-01. Nothing constructs the services today: `apps/api/src/server.ts` `start(deps)` has no caller, `apps/workers/src/runtime/main.ts` `main(build)` has no caller, and every `create*Service` factory is referenced only by tests. Add `apps/api/src/main.ts`, `apps/workers/src/main.ts` and wire `apps/admin/src/server.ts` so each process builds its real dependencies from a Zod-validated environment: pg pool and DataAccess, WorkOS provider, KMS and S3 clients, LLM gateway and embedder (live or replay by mode), Stripe port, Gmail connect service and worker, files service with the clamd scanner, notify deps, deletion hooks (Stripe cancel, site takedown), every workflow registration for the role. One config module per app lists every variable; a missing one fails at boot with its name only. `pnpm dev:stack` boots API, both worker roles and web against local Postgres with the fake auth provider and LLM replay. Egress guard installed before any I/O outside prod.
+- **Acceptance criteria:** (1) `node apps/api/dist/main.js` and the worker entry start with only environment variables and serve /readyz (2) Every outbox topic in OUTBOX_PAYLOADS has a handler in exactly one role, or is listed in UNCONSUMED_TOPICS with an open item (3) A boot with a missing or malformed variable exits non-zero naming the variable and never prints a value (4) No service factory in apps/api or apps/workers is referenced only by tests (script in tools/ci) (5) `pnpm dev:stack` reaches a signed-in Today page locally with no cloud account
+- **Tests:** Boot integration test per process against Postgres | Config schema unit tests | Dead-factory check in CI
+- **Files likely affected:** `apps/api/src/main.ts`, `apps/api/src/config.ts`, `apps/workers/src/main.ts`, `apps/workers/src/runtime/*`, `apps/admin/src/server.ts`, `packages/config/src/*`, `scripts/dev-stack.sh`, `tools/ci/dead-factories.ts`
+- **Why this model:** Cross-cutting wiring of every security-relevant dependency (keys, roles, scopes); a wrong default is silent.
+- **Unblocks:** T-702, T-703, T-704, T-716, T-717, T-718, T-729
+
+### T-702 — Deployable services: images, ECS services, migrations task and deploy pipeline
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-701
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `infra/services`
+- **Delivers:** F-02. Infra has a cluster, roles and an ALB whose listener returns a fixed 503; there are no Dockerfiles (except the resume sandbox), no ECR repositories, no task definitions or services, no web hosting, no staging environment and no application deploy workflow. Deliver: multi-stage distroless images for api, workers, web (Next standalone) and admin, non-root with read-only root FS; ECR with scan-on-push and immutable tags; Fargate services api, web, workers (WORKER_ROLE=general), privacy-workers (WORKER_ROLE=privacy, PrivacyWorkersTaskRole) and admin (ConsoleRole, private); ALB host/path routing with health checks on /readyz; target-tracking autoscaling for api and web, queue-lag scaling for workers; a one-off migrations task run as the migrator role before each deploy; a `staging` environment; GitHub Actions deploy (build, Trivy scan, push by digest, migrate, deploy, smoke test, automatic rollback via ECS circuit breaker). Closes CO-10.
+- **Acceptance criteria:** (1) `cdk synth` shows five services with the task roles from compute.ts and no wildcard IAM (2) A deploy to dev from CI with OIDC ends with a passing smoke test against /readyz and the web login page (3) A failing migration stops the deploy before any service updates (4) G11 launch-gate check asserts WORKER_ROLE per service (CO-10) (5) Images run as non-root with a read-only root filesystem; cdk-nag and Checkov pass
+- **Tests:** Synth snapshot and policy tests | Container structure tests | Deploy workflow dry run in CI (no credentials)
+- **Files likely affected:** `apps/*/Dockerfile`, `infra/src/constructs/services.ts`, `infra/src/constructs/edge.ts`, `infra/src/config.ts`, `.github/workflows/deploy.yml`, `docs/runbooks/deploy.md`
+- **Why this model:** Opus designs service topology, IAM attachment and the migrate-then-deploy order; Sonnet writes Dockerfiles, CDK and workflow YAML.
+
+### T-703 — Scheduler for cross-user jobs, with leases and heartbeats
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-701
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/workflows/scheduled`
+- **Delivers:** F-03. `workerScheduledJobs` runs only two privacy jobs. Nothing ever calls runDiscovery, runEnrichPass, runEmbedJobsPass, runEmbedFactsPass, runDedupePass, runHealthPass, pruneClosedJobEmbeddings, flushDeferred, sendDigest, pollGmail or Gmail watch renewal, reconcileBilling, reportMeterUsage, the COGS report, runBreakglassReviews or the audio sweeper, so discovery never runs and quiet-hours notifications are never released. The current loop also runs every job on every task at boot with no lock, so two tasks run it twice. Deliver a scheduler: a `job_runs` lease table (name, due_at, locked_by, locked_until, last_ok_at, last_error_code) claimed with FOR UPDATE SKIP LOCKED, jittered cadence per job, catch-up after downtime bounded to one run, per-job timeout, role restriction kept (SCHEDULED_JOB_ROLES), a structured log and metric per run, and a missed-heartbeat alarm per job. Register every job above with a documented cadence.
+- **Acceptance criteria:** (1) With two worker tasks running, each job runs once per period (integration test with two schedulers) (2) A job that throws is retried next period and its error code is recorded; the heartbeat alarm fires when last_ok_at is older than two periods (3) Every exported run*/flush*/poll* job in apps/workers has a schedule entry or a documented reason (test) (4) Privacy jobs still refuse to run in the general role
+- **Tests:** Integration: lease contention, crash mid-run, catch-up | Unit: cadence and jitter with a virtual clock
+- **Files likely affected:** `apps/workers/src/workflows/scheduled.ts`, `apps/workers/src/workflows/roles.ts`, `apps/workers/src/runtime/compose.ts`, `packages/db/src/schema/platform.ts`, `packages/db/migrations/*`, `infra/src/constructs/observability.ts`
+- **Why this model:** Concurrency and exactly-once-per-period semantics across tasks; touches worker roles and the db invariant carrier.
+- **Unblocks:** T-705, T-717, T-718, T-728
+
+### T-704 — Draft workflow: consume workflow.draft through to ready for review
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-701
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/draft`
+- **Delivers:** F-04. Accepting a queue item moves the application to `queued` and emits `workflow.draft`, which has no consumer (UNCONSUMED_TOPICS), so every accepted application stays queued forever. `draftApplication`, `tailorResumeForJob`, the cover step, `prepareAnswers` and `renderResume` exist as separate steps with no orchestrator. Deliver the DBOS workflow `application.draft`: tailor (provenance validated), cover letter (gated on approveCoverTemplateFor), answers (prepareAnswers, raising needs-you items), render PDF and DOCX, write the draft and a pre-submit snapshot, then transition `drafting -> ready_for_review` (One-tap, Manual) or hand to T-409 for `auto_ready`. Every step idempotent with effect keys; budget, refusal or missing data routes to needs_you with a reason; a withdrawn or user-moved application ends the run quietly. Remove `workflow.draft` from UNCONSUMED_TOPICS.
+- **Acceptance criteria:** (1) Queue accept on a fixture job reaches ready_for_review with a reviewable resume, cover and answers (integration, LLM replay) (2) SIGKILL inside any step, then restart: one event per edge, one stored draft, one render (3) A provenance failure or over-budget call ends in needs_you with a reason, never an unvalidated document (4) No S2/S3 value appears in DBOS step outputs (table scan test) (5) applications.state changes only through transition()
+- **Tests:** Workflow integration with crash injection | Golden draft on the three evaluation personas
+- **Files likely affected:** `apps/workers/src/draft/*`, `apps/workers/src/runtime/compose.ts`, `apps/workers/src/workflows/*`, `packages/core/src/state-machine/*`
+- **Why this model:** Durable orchestration over the state machine and provenance validator; the core product path.
+- **Unblocks:** T-708, T-728
+
+### T-705 — Match refresh triggers and fan-out
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-703
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/match-repo`
+- **Delivers:** F-05. `enqueueMatchRefresh` (packages/db/src/match-repo.ts) has no caller, so the match workflow never starts and every queue is empty. Deliver the triggers: onboarding completion; profile, titles, preferences and experience-fact changes (bucketed per hour); and a scheduled fan-out after each discovery and enrichment cycle that enqueues a refresh for each active profile whose target titles gained new or changed open jobs since its last match run (bucket = cycle id). Bound the fan-out: batches of profiles per tick, skip users inactive for 30 days or over their LLM budget, and record `profiles.last_matched_at`. Matches for closed jobs drop out of the queue.
+- **Acceptance criteria:** (1) Editing preferences produces exactly one match run per profile per hour bucket (2) A new enriched job for a targeted title appears in that profile's queue after the next cycle with no user action (3) Fan-out for 10,000 profiles enqueues in bounded batches and never opens one transaction per profile per job (query count test) (4) Inactive users are skipped
+- **Tests:** Integration: trigger matrix | Query-count test on a seeded dataset
+- **Files likely affected:** `packages/db/src/match-repo.ts`, `apps/api/src/profiles/*`, `apps/api/src/preferences/*`, `apps/api/src/onboarding/*`, `apps/workers/src/match/*`
+- **Why this model:** Opus designs the fan-out bound and bucket keys (cost and load blast radius); Sonnet wires the call sites.
+- **Unblocks:** T-728
+
+### T-706 — Close postings that leave a board
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/discovery`
+- **Delivers:** F-06. `closed_at` is only ever cleared on upsert and set by dedupe; a posting that disappears from its board stays open forever, so users are offered and can apply to dead jobs, and jobs, embeddings and the HNSW index grow without bound. After a successful, complete listing of a board, mark that board's open jobs that were absent as missing; close a job after two consecutive absences at least 6 hours apart (a single miss never closes, a failed or partial listing never counts, and a listing that would close more than half of a board's jobs is held for the health pass). Reappearing reopens (already implemented). Applications in pre-submit states on a closed job move to needs_you with reason `job_closed` through the state machine. Schedule pruneClosedJobEmbeddings.
+- **Acceptance criteria:** (1) A job absent from two complete listings is closed; absent from one is not (2) A failed, robots-blocked or 304 listing changes nothing (3) A board listing that drops over 50% of jobs closes none and flags the board (4) Closed jobs leave title and vector recall and the queue (5) A queued application on a closed job surfaces in needs-you
+- **Tests:** Integration with fixture boards across ticks | Property test: no close without two complete absences
+- **Files likely affected:** `packages/db/src/discovery.ts`, `packages/db/migrations/*`, `packages/sources/src/core/scheduler.ts`, `apps/workers/src/discovery/tick.ts`
+- **Why this model:** Bounded and specified here; Opus review because it writes packages/db and can mass-close on a bad rule.
+- **Unblocks:** T-728
+
+### T-707 — Applications list and detail API, and wire the pipeline screens to it
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** U (User-facing UI)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/applications`
+- **Delivers:** F-07. `GET /v1/applications` and `GET /v1/applications/:id` do not exist, so in production the pipeline source rejects with PipelineUnavailableError: the Applications board, the application detail page and three of the four Today sections show an error state. Add both routes through defineRoute (owner checks, keyset pagination, filters by profile and state, timeline from application_events, strength and lane), a typed client, and make `apps/web/src/pipeline/source.ts` default to the API. The fixture source stays for browser tests only.
+- **Acceptance criteria:** (1) Applications board, table, detail and Today queues render real data against the API (integration) (2) Cross-user id returns 404; list never returns another user's row (authz matrix) (3) List is keyset-paginated, 50 per page, one query plus one for counts (4) No S3 value in either response (contract test)
+- **Tests:** API integration tests | Authz matrix entries | Playwright against the dev stack
+- **Files likely affected:** `packages/contracts/src/routes/applications.ts`, `apps/api/src/applications/*`, `packages/db/src/applications.ts`, `apps/web/src/pipeline/source.ts`, `apps/web/src/lib/applications-api.ts`
+- **Why this model:** Bounded CRUD on an established route framework.
+- **Unblocks:** T-720, T-725, T-728
+
+### T-708 — Review actions: edit, approve cover template, approve and skip
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** U (User-facing UI)
+- **Depends on:** T-704
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/applications/review`
+- **Delivers:** F-08. The review screen can load but `saveEdit`, `approveCoverTemplate`, `approve` and `skip` all reject with ReviewUnavailableError in `apps/web/src/review/api-source.ts`; a user cannot approve an application. Add the four routes: an edit re-runs the provenance validator on the changed line and stores a new draft version; approving the cover template calls approveCoverTemplateFor; approve transitions `ready_for_review -> approved` and starts the lane hand-off (One-tap: fill session available to the paired extension; Auto: T-409); skip transitions to skipped with a reason. All through transition(), idempotent on a client key, audited.
+- **Acceptance criteria:** (1) An edit that introduces a claim with no fact id is rejected with the failing span (2) Approve twice with the same key yields one transition and one event (3) Approving while a needs-you field is open is refused with the item ids (4) Web review screen completes edit, approve and skip against the API (Playwright)
+- **Tests:** API integration | Provenance negative cases | Playwright
+- **Files likely affected:** `packages/contracts/src/routes/review.ts`, `apps/api/src/applications/*`, `packages/db/src/application-drafts.ts`, `apps/web/src/review/api-source.ts`
+- **Why this model:** Opus designs the edit-revalidation and approve hand-off contract (provenance and state machine carriers); Sonnet builds routes and wiring.
+- **Unblocks:** T-728
+
+### T-709 — Shared store for auth state and rate limits
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** D-23
+- **Hot files / collision group:** `apps/api/auth/kv`
+- **Delivers:** F-09. The only KvStore is MemoryKv and @fastify/rate-limit runs with its in-memory default, so with two API tasks: an extension pairing code created on one task fails on the other, a revoked device keeps working on other tasks until their 30 second activity cache expires, lockout counters and every route rate limit are per task (N tasks give N times the limit), and a restart clears all of it. Deliver a shared store behind KvStore (get, setNx, set, delete, atomic incr with TTL, take) and a rate-limit store adapter, per ADR for D-23 (recommended: ElastiCache Serverless for Valkey in private subnets with TLS and IAM auth; alternative: Postgres table with a sweeper). Fail closed: if the store is unreachable, auth routes and step-up return 503 and other routes fall back to a strict local limit. Infra construct, security group, alarms.
+- **Acceptance criteria:** (1) Pair on task A, exchange on task B succeeds; code is single use across tasks (2) Revoking a device denies its access token on every task within 1 second (3) A route limit of N holds at N across three tasks (integration with three app instances) (4) Store outage: auth routes 503, nothing is granted (5) No raw email, user id or token in any key (HMAC keys only)
+- **Tests:** Contract suite run against memory and the real store | Multi-instance integration | Outage injection
+- **Files likely affected:** `apps/api/src/auth/kv*.ts`, `apps/api/src/app.ts`, `infra/src/constructs/cache.ts`, `docs/adr/*`
+- **Why this model:** Authentication state and abuse controls; atomicity and fail-closed behaviour are easy to get subtly wrong.
+- **Unblocks:** T-714
+
+### T-710 — Process hardening: crash handlers, floating promises and trace ids
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/server`
+- **Delivers:** F-10. (a) No process registers unhandledRejection or uncaughtException handlers. (b) `apps/api/src/auth/principal.ts:43` fires `void s.audit.record(...)` with no catch: a database error while auditing an expired session is an unhandled rejection that terminates the API process. (c) The same code takes the audit trace id from the client's `x-request-id` header, which the request-id plugin deliberately ignores, so audit rows carry an attacker-chosen id that does not match the request trace. (d) `runDrainLoop` adds an abort listener every idle pass and never removes it (about 43,000 leaked listeners a day). (e) API shutdown always waits the full 25 s. Fix each: handlers that log the error class and exit non-zero after draining; audit writes awaited or caught and logged; pass the server trace id into the resolver; `{ once: true }` plus removal; close as soon as in-flight requests finish with 25 s as the ceiling; add SIGINT. Add a lint rule that forbids `void <promise>` without a `.catch` in apps.
+- **Acceptance criteria:** (1) A rejected audit write during session expiry does not crash the API and is logged with the request trace id (failing test first) (2) Audit rows for expired sessions carry req.id; a client x-request-id is never stored (3) Idle drain loop holds a constant listener count over 1,000 passes (4) SIGTERM with no in-flight requests exits in under 1 second
+- **Tests:** Regression tests written first for (b), (c) and (d) | Lint rule fixture
+- **Files likely affected:** `apps/api/src/auth/principal.ts`, `apps/api/src/app.ts`, `apps/api/src/server.ts`, `apps/workers/src/runtime/start.ts`, `apps/workers/src/runtime/main.ts`, `tools/eslint/*`
+- **Why this model:** Small, specified bug fixes; Opus review because it edits apps/api/src/auth.
+
+### T-711 — Outbox dispatcher: visible failures, concurrency and no idle audit writes
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/workflows/dispatcher`
+- **Delivers:** F-11. In `drainOutboxOnce`: a handler failure is swallowed by a bare `catch {}` with no log, metric or error code, and rows that reach `dead` are invisible; messages are handled strictly one at a time, so one slow Gmail or email send delays every topic and a 50-message batch can outlive its 300 s lease and be re-leased; and each poll opens two system transactions (claim and mark) that each insert a `system_scope.use` row into append-only audit_events even when nothing was claimed, about 86,000 rows per worker per idle day. Deliver: structured log and counter per failure with topic, attempt and error code (no payload); `outbox_dead` metric and alarm plus an admin requeue action; bounded parallelism with per-topic and per-user limits; lease extension while a handler runs; audit only when rows are claimed (the claim itself, with a count); wake on LISTEN/NOTIFY with polling as fallback; store last_error_code on the row.
+- **Acceptance criteria:** (1) A failing handler produces one log line and one metric with the trace id; nothing is swallowed (2) An idle worker writes zero audit_events rows per hour (3) A handler that blocks 10 minutes does not delay other topics and is not delivered twice (4) Dead rows raise an alarm and can be requeued from the admin console with an audit entry
+- **Tests:** Integration: slow handler, crash, poison message | Audit row count test over idle polls
+- **Files likely affected:** `apps/workers/src/workflows/dispatcher.ts`, `packages/db/src/outbox.ts`, `packages/db/src/tx.ts`, `packages/db/migrations/*`, `apps/admin/src/app.ts`
+- **Why this model:** Delivery semantics and the audited system-scope harness (db tx carrier).
+
+### T-712 — LLM gateway: atomic budgets, shared spend and cache, typed retries
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/llm-gateway`
+- **Delivers:** F-12. (a) Budget check is read-then-call with no reservation, so concurrent calls for one user or route all pass the check and overshoot the daily cap. (b) Route spend (`createMemoryRouteSpend`) and the response cache (`createMemoryCache`) are per process: route budgets multiply by the number of workers and reset on restart, and the shared enrichment cache is lost on every deploy. (c) Every transport error becomes `transport_failed`, so workflow steps retry a permanent 400 as often as a 429 and there is no backoff on overload or circuit breaker. Deliver: reserve worst-case cost in the ledger inside one statement before the call and settle to actual after (released on failure); DB-backed route spend; a shared cache table for `cache: 'shared'` all-S0 routes keyed by fixture key (S2 routes stay `none`); error classes `rate_limited`, `overloaded`, `transient`, `permanent` with Retry-After honoured; a process-wide concurrency limit and a breaker that turns sustained overload into `budget_unavailable`-style fast failures.
+- **Acceptance criteria:** (1) 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) (2) Route spend and shared cache survive a restart and are shared by two processes (3) A 400 is not retried; a 429 is retried after Retry-After; five consecutive 529s open the breaker (4) No S2/S3 value is written to the cache table (classification test)
+- **Tests:** Concurrency integration test | Transport fault-injection unit tests | Replay parity: fixture keys unchanged
+- **Files likely affected:** `packages/llm-gateway/src/gateway.ts`, `packages/llm-gateway/src/budget.ts`, `packages/llm-gateway/src/cache.ts`, `packages/llm-gateway/src/anthropic-transport.ts`, `packages/llm-gateway/src/db-ledger.ts`, `packages/db/migrations/*`
+- **Why this model:** The gateway is an invariant carrier; spend correctness under concurrency.
+- **Unblocks:** T-713
+
+### T-713 — Enrichment cost and throughput
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-712
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/enrich`
+- **Delivers:** F-13. Each new or changed posting costs two model calls that both send the full description (`extractRequirements` and `extractKnockouts` in apps/workers/src/enrich/pass.ts), for every job discovered, whether or not any user targets that title; the default route budget then caps daily throughput far below a realistic backlog. Deliver: one combined extraction route gated on eval parity with the two existing routes; demand-driven enrichment (full enrichment only for jobs whose mapped title or vector neighbourhood matches at least one active profile, deterministic normalisation for the rest, upgrade on demand); a batch path for backlog that uses the provider's asynchronous batch interface if the current API docs and price list confirm it is cheaper (check the docs at build time, do not assume); a backlog and spend forecast metric.
+- **Acceptance criteria:** (1) Combined route meets or beats the current eval thresholds for requirements and knockouts (2) Model calls per newly discovered job drop by at least half on the fixture corpus (3) A job nobody targets is matched later after on-demand enrichment with no user-visible gap beyond one cycle (4) Daily spend stays under the route budget with the backlog draining (simulation test)
+- **Tests:** Eval run in CI (replay) | Simulation of backlog against budget
+- **Files likely affected:** `packages/llm-gateway/src/routes/*`, `apps/workers/src/enrich/pass.ts`, `packages/db/src/enrichment.ts`, `packages/evals/src/datasets/*`
+- **Why this model:** Opus designs the demand rule and eval gate (cost and recall trade-off); Sonnet implements.
+
+### T-714 — Discovery at scale: shared politeness, adaptive cadence and batched writes
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-709
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/core`
+- **Delivers:** F-14. HostLimiter is per process (2 concurrent, 1 request per second per host), so N workers multiply the rate against one ATS host, while a single worker cannot refresh more than about 3,600 boards an hour on one host; every board is refreshed hourly regardless of how often it changes; connectors with `fetchDetail` (Greenhouse, SmartRecruiters) refetch every posting's detail on every refresh; and `upsertDiscoveredJobs`, `saveMatches`, `upsertJobEmbeddings` and the enrichment title and cache lookups issue one statement per row. Deliver: a shared per-host token bucket in the T-709 store; adaptive cadence per board from observed change rate (hourly to daily) with conditional requests; detail fetch only for postings whose listing hash or updated-at changed; multi-row upserts (chunks of 500) and set-based lookups; a written capacity model (boards by ATS, cadence, requests per host per hour) with the limits we commit to in the crawler policy.
+- **Acceptance criteria:** (1) Three workers together never exceed the per-host budget (integration with a counting fixture host) (2) An unchanged board costs one conditional request and zero detail requests (3) Upserting 1,000 jobs issues at most 3 statements; saving 500 matches at most 2 (4) Capacity doc shows the committed cadence fits the budget for the seeded registry size
+- **Tests:** Fixture-host rate test | Query-count tests | Scheduler unit tests with a virtual clock
+- **Files likely affected:** `packages/sources/src/core/politeness.ts`, `packages/sources/src/core/scheduler.ts`, `packages/sources/src/ats/*`, `packages/db/src/discovery.ts`, `packages/db/src/match-repo.ts`, `packages/db/src/vector.ts`, `apps/workers/src/enrich/pass.ts`, `docs/design/T-714.md`
+- **Why this model:** Opus sets the cadence and politeness contract (legal and reputational blast radius); Sonnet implements batching.
+
+### T-715 — Database hot paths: indexes, round trips and a seeded benchmark
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/indexes`
+- **Delivers:** F-15. `titleCandidates` filters open, enriched jobs by title and sorts by last_seen_at with only a single-column title index; the queue list runs a correlated knockout subquery for up to 500 candidates on every request and ranks in memory; `withUserTx` spends two extra round trips (SET LOCAL ROLE, set_config) before every query; outbox claim orders by available_at. Deliver: partial composite indexes for title recall, the queue (`matches (user_id, profile_id, score DESC) WHERE status = 'scored'`) and outbox claim, created CONCURRENTLY in expand migrations; the queue query rewritten with a lateral aggregate and a 100-row keyset window; role and user id set in one statement; a benchmark on 500,000 seeded jobs and 10,000 profiles with p95 budgets asserted (closes CO-5 where the box allows), and an evaluation note on halfvec for job embeddings.
+- **Acceptance criteria:** (1) Title recall and queue list p95 under 50 ms on the seeded dataset (benchmark job) (2) A user transaction opens with one setup round trip (3) EXPLAIN for each hot query shows the new index (test) (4) RLS behaviour unchanged (existing negative isolation tests pass)
+- **Tests:** Benchmark integration job (nightly) | EXPLAIN plan assertions | RLS regression suite
+- **Files likely affected:** `packages/db/src/match-repo.ts`, `packages/db/src/queue.ts`, `packages/db/src/tx.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`
+- **Why this model:** Specified query work; Opus review because it edits packages/db and tx.
+- **Unblocks:** T-729
+
+### T-716 — File scanning off the request path
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Depends on:** T-701
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/files`
+- **Delivers:** F-16. `POST /v1/files/:id/complete` downloads the whole upload into API memory, runs content checks and the malware scan inline, then re-uploads the bytes to the clean bucket: a slow scan holds the request and a burst of uploads exhausts API memory. Uploads whose client never calls complete stay `pending` in quarantine with no sweep. Deliver: complete records intent and enqueues `files.scan`; a worker streams the object to clamd, verifies content, promotes with a server-side copy, and updates the row; the client polls status; a scheduled sweep deletes pending uploads older than 24 hours; scan duration and verdict metrics. Fail closed stays: a scanner error leaves the file pending.
+- **Acceptance criteria:** (1) complete returns in under 200 ms for a 10 MB file (2) API memory stays flat across 50 concurrent completes (test with a memory ceiling) (3) Scanner outage leaves files pending and raises an alarm; nothing is promoted (4) Abandoned uploads are removed after 24 hours
+- **Tests:** Integration with the EICAR fixture scanner | Sweep test with clock control
+- **Files likely affected:** `apps/api/src/files/*`, `apps/workers/src/files/*`, `packages/contracts/src/routes/files.ts`, `packages/contracts/src/outbox.ts`
+- **Why this model:** Opus designs the quarantine state machine and worker permissions; Sonnet builds.
+
+### T-717 — Notification delivery: senders, preferences and push subscription
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** I (Inbox & insights)
+- **Depends on:** T-701, T-703
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/notify`
+- **Delivers:** F-17. Notifications are built and deduplicated but cannot be delivered: there is no email or web-push sender (the transports are interfaces only), no SES identity in infra, no API or screen for notification preferences or push subscription, and the deferred-flush and digest jobs have no scheduler (T-703). Deliver: an SES v2 email sender (configuration set, List-Unsubscribe one-click, bounce and complaint handling that suppresses the address) and a web-push sender (VAPID keys in Secrets Manager, expired subscriptions pruned); the push-target loader that decrypts the auth secret with the user's key in the worker; routes and a Settings screen for channels, quiet hours, digest time and timezone, and push subscribe and unsubscribe; SES infra with DKIM. Bodies stay ids and enums only.
+- **Acceptance criteria:** (1) A needs_you transition sends one email and one push on the dev stack (fake transports in CI, live in staging) (2) Unsubscribe link works without sign-in and is honoured within one send (3) A hard bounce or complaint suppresses further mail to that address (4) No S2/S3 value in any message body or header (existing safety tests extended)
+- **Tests:** Sender contract tests | Integration through the outbox | Playwright for the settings screen
+- **Files likely affected:** `apps/workers/src/notify/*`, `apps/api/src/notifications/*`, `packages/contracts/src/routes/notifications.ts`, `apps/web/src/app/(app)/settings/notifications/*`, `infra/src/constructs/mail.ts`
+- **Why this model:** Opus designs suppression, unsubscribe and key handling; Sonnet builds senders, routes and the screen.
+
+### T-718 — Operational metrics, dashboards, alarms and SLOs
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-701, T-703
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `infra/observability`
+- **Delivers:** F-18. Traces and redacted logs exist, but there are no application metrics, so nobody can see request rates and latencies per route, outbox lag and dead letters, workflow failures, scheduler heartbeats, discovery freshness, LLM spend and budget refusals, or queue-to-review time; workers have no health endpoint for ECS. Deliver: a metrics module in packages/observability (OpenTelemetry metrics, allow-listed attribute names, no user ids), instrumentation at the API route wrapper, dispatcher, scheduler, gateway and discovery; a worker health endpoint; CloudWatch dashboards and alarms in infra; SLOs written down (API availability and p95, time from accept to ready for review, board freshness) with burn-rate alarms routed to the existing topic.
+- **Acceptance criteria:** (1) Every route emits rate, error and duration by route id (2) Outbox lag, dead count, scheduler last-ok age and LLM spend are on a dashboard with alarms (3) Metric attributes pass the classification allow-list (test) (4) Worker tasks report healthy only after the engine launched
+- **Tests:** Unit tests for instruments and allow-list | Infra synth assertions for alarms
+- **Files likely affected:** `packages/observability/src/metrics.ts`, `apps/api/src/routing/defineRoute.ts`, `apps/workers/src/runtime/*`, `infra/src/constructs/observability.ts`, `docs/runbooks/slo.md`
+- **Why this model:** Opus picks the SLOs and alarm thresholds; Sonnet instruments.
+
+### T-719 — Design system v2 and layout shell
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/ui`
+- **Delivers:** F-19. The UI kit is seven components and 248 lines of CSS. Screens are unstyled lists and browser-default controls: the pipeline 'board' is a vertical list, filters are raw selects, the answers table is misaligned, view switches render as bullet links, the shell shows 'Signed in' with no identity, and on a phone the full navigation fills the first screen before any content. Opus writes docs/design/T-719.md (tokens for colour, type and spacing with light and dark themes at WCAG 2.2 AA, layout grid, responsive navigation with a drawer under 48rem, and specs for: form field, select, tabs, data table, board column and card, toast, dialog, pagination, stat tile, page header with actions, skeletons). Sonnet builds them in packages/ui with no inline styles (nonce CSP), keyboard and screen-reader support, and Storybook-free visual tests (Playwright screenshots).
+- **Acceptance criteria:** (1) axe passes on every component in both themes (2) No inline styles; CSP unchanged (3) Navigation collapses to a drawer on small screens and content is visible above the fold (4) Each component has a rendered visual test
+- **Tests:** Component unit and axe tests | Playwright screenshot tests
+- **Files likely affected:** `docs/design/T-719.md`, `packages/ui/src/*`, `apps/web/src/components/shell.tsx`, `apps/web/src/components/nav.tsx`
+- **Why this model:** Opus makes one coherent design pass; Sonnet implements components.
+- **Unblocks:** T-720, T-721, T-722, T-723, T-724
+
+### T-720 — Apply the design system to existing screens
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-719, T-707
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app`
+- **Delivers:** F-19, F-20. Rebuild Today, Jobs, Applications (a real column board plus a sortable table), application detail, Review, Interviews, Prep, Practice, Onboarding and Support access on the T-719 components: page headers with primary actions, summary counts on Today, status badges with consistent tones, inline pending and success feedback for every form action instead of full-page redirects with query-string banners, empty states with a next step, and the signed-in account in the shell. Keep every existing accessibility test green.
+- **Acceptance criteria:** (1) Every listed screen uses only packages/ui components for controls and layout (2) Applications board shows columns side by side at desktop width and stacks on mobile (3) Form actions show pending and result states without losing scroll position (4) axe and existing e2e pass
+- **Tests:** Playwright e2e and screenshots per screen at 1280 and 390 wide
+- **Files likely affected:** `apps/web/src/app/(app)/**`, `apps/web/src/today/*`, `apps/web/src/pipeline/*`, `apps/web/src/review/*`
+- **Why this model:** Bounded UI work against a written design.
+
+### T-721 — Profiles, preferences and experience screens
+
+- **Model:** Sonnet 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-719
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app/profiles`
+- **Delivers:** F-20. `/profiles` and `/experience` are placeholder pages (the catch-all `[section]` route renders an empty state) although their APIs are complete. Build: Profiles list, create, duplicate, archive, make default; profile detail with titles (catalog search), preferences (work mode, locations, compensation, company size, seniority), per-profile answer overrides and daily and weekly caps; Experience bank with roles, facts, projects and skills (add, edit, verify, never-use), resume import with progress and the fact-source view. Remove these slugs from the placeholder route.
+- **Acceptance criteria:** (1) Every route under /v1/profiles, /v1/profiles/:id/preferences, /v1/profiles/:id/titles, /v1/experience and /v1/experience/imports is reachable from the UI (2) Validation errors render next to the field from the API's field issues (3) A resume import shows progress and lands facts for review (4) axe passes; keyboard-only completion of create profile and add fact
+- **Tests:** Playwright against the dev stack | View-model unit tests
+- **Files likely affected:** `apps/web/src/app/(app)/profiles/**`, `apps/web/src/app/(app)/experience/**`, `apps/web/src/lib/profiles-api.ts`, `apps/web/src/lib/experience-api.ts`, `apps/web/src/lib/nav.ts`
+- **Why this model:** Bounded screens over existing typed routes.
+
+### T-722 — Answers, self-ID and voice screens
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-719
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app/answers`
+- **Delivers:** F-20. `/answers` is a placeholder. Build the answers bank (list by intent, edit, source and last used), the self-ID section (each answer chosen explicitly, shown masked, values never rendered back from the server beyond the chosen label, per T-206 rules), and voice settings (samples and banned phrases).
+- **Acceptance criteria:** (1) Every route under /v1/answers, /v1/self-id and /v1/voice is reachable from the UI (2) Self-ID values are never placed in URLs, logs or client storage (test) (3) axe passes
+- **Tests:** Playwright | Unit tests for the masked view model
+- **Files likely affected:** `apps/web/src/app/(app)/answers/**`, `apps/web/src/lib/answers-api.ts`, `apps/web/src/answers/*`
+- **Why this model:** Bounded; S3 display rules are already specified by T-206.
+
+### T-723 — Settings: security, billing, data and inbox screens
+
+- **Model:** Sonnet 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-719
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app/settings`
+- **Delivers:** F-20. `/settings` and `/inbox` are placeholders; only Support access exists. Build: Security (active sessions, revoke others, paired devices and revoke, passkey or TOTP step-up enrolment state); Billing (plan, limits and usage, checkout, customer portal); Data (request export, download when ready, account deletion with the 7-day grace and cancel); Inbox (Gmail connect with the consent disclosure, mode, recent activity with undo, disconnect).
+- **Acceptance criteria:** (1) Every route under /v1/auth/sessions, /v1/auth/devices, /v1/billing, /v1/privacy and /v1/inbox/gmail is reachable from the UI (2) Step-up prompts appear where the API answers step_up_required and resume the action (3) Deletion shows the scheduled date and a cancel action (4) axe passes
+- **Tests:** Playwright against the dev stack with the fake provider
+- **Files likely affected:** `apps/web/src/app/(app)/settings/**`, `apps/web/src/app/(app)/inbox/**`, `apps/web/src/lib/*-api.ts`, `apps/web/src/lib/nav.ts`
+- **Why this model:** Bounded screens over existing typed routes.
+
+### T-724 — Agents and Insights screens
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-719
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app/agents`
+- **Delivers:** F-20. `/agents` and `/insights` are placeholders, and the Today insight card has no production source (`getInsightSource` rejects outside tests). Build Agents (pending drafts with their provenance, approve, reject, execute hand-off, run history, link to Contacts) and Insights (cards with evidence and sample sizes, accept or dismiss a recommendation) with a `GET /v1/insights` route over packages/db/src/insights.ts, and point the Today card at it.
+- **Acceptance criteria:** (1) No agent action can be executed from the UI without an explicit approve (2) Insights show the sample size and hide groups under the minimum (3) Today insight card renders from the API (4) axe passes
+- **Tests:** API integration for /v1/insights | Playwright
+- **Files likely affected:** `apps/web/src/app/(app)/agents/**`, `apps/web/src/app/(app)/insights/**`, `packages/contracts/src/routes/insights.ts`, `apps/api/src/insights/*`, `apps/web/src/today/insight.ts`
+- **Why this model:** Bounded screens and one read route.
+
+### T-725 — Web data loading: parallel fetches, streaming and one API helper
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-707
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/lib`
+- **Delivers:** F-21. Server pages await their API calls one after another (Today: session, needs-you, pipeline, insight in series), nothing streams, the session lookup repeats in the layout and again in each action, and the same cookie-forwarding block is copied into 16 files. Deliver: one `serverApi()` helper (cookie forwarding, CSRF, keep-alive agent, per-request memoised session via React cache); Promise.all for independent reads; a Suspense boundary and skeleton per section so the shell paints first; list responses requested with a page size. Set a budget and test it.
+- **Acceptance criteria:** (1) No page awaits independent API calls in series (lint or test) (2) Cookie forwarding exists in exactly one module (3) With each API call delayed 100 ms, Today's server render completes in under 250 ms and the shell flushes before data (test) (4) Fail-closed session behaviour unchanged
+- **Tests:** Timing test with a delayed fake API | Existing auth-guard e2e
+- **Files likely affected:** `apps/web/src/lib/server-api.ts`, `apps/web/src/lib/session.ts`, `apps/web/src/app/(app)/**`
+- **Why this model:** Mechanical refactor with a measurable target.
+
+### T-726 — Extension: embedded application forms and pairing that survives a restart
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** D-24
+- **Hot files / collision group:** `apps/extension`
+- **Delivers:** F-22. (a) Content scripts are declared with `all_frames: false`, so an ATS form embedded in an iframe on a company's own careers page is never seen, although the iframe's host is one we support; many Greenhouse, Lever and Ashby applications are reached that way. (b) Tokens live only in chrome.storage.session, so every browser restart drops the pairing and the user must pair again with step-up. Opus designs: frame handling (inject only into frames whose own origin is an adapter host, top-level origin recorded and shown, clickjacking and nested-frame rules, fixture variants for embeds) and, per D-24, whether to keep session-only tokens or persist the refresh token wrapped by a non-extractable WebCrypto key with a shorter absolute lifetime. Sonnet implements and adds a clear 'pair again' state in the side panel.
+- **Acceptance criteria:** (1) A fixture job embedded in an iframe on another origin is filled; a frame on a non-adapter origin is never touched (2) The extension still never clicks submit (existing bundle and Semgrep checks pass) (3) Pairing behaviour matches the ADR for D-24 and is covered by an e2e restart test (4) Side panel shows an actionable not-paired state
+- **Tests:** Extension e2e with embed fixtures | Unit tests for frame acceptance
+- **Files likely affected:** `docs/design/T-726.md`, `apps/extension/src/manifest.ts`, `apps/extension/src/content/*`, `apps/extension/src/background/*`, `fixtures/ats/**`
+- **Why this model:** Opus designs the frame trust rules and token storage trade-off (extension background is an invariant carrier); Sonnet builds.
+
+### T-727 — Schema and repo tooling debt
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/migrations/meta`
+- **Delivers:** F-23. The drizzle snapshot chain is broken (19 snapshots for 40 migrations), so `drizzle-kit generate` fails and migrations are hand-written with nothing proving the TypeScript schema matches the migrated database; `docs/plan/tools/__pycache__` is committed and changes whenever the generator runs; list routes for answers, experience, contacts, needs-you, interviews, agent actions and support grants return unbounded arrays; test fixtures for five web sources are imported by the production instrumentation bundle. Deliver: a repaired snapshot chain; a CI test that diffs the Drizzle schema against a database migrated from empty (columns, types, nullability, indexes); untrack the cache and ignore it; cursor pagination (limit, next cursor) on the listed routes with the typed client updated; fixtures loaded by dynamic import only when the e2e flag is allowed; a `tools/plan/status.py` that prints each roadmap item's merged state from commit subjects, counting `T-xxx-design:` separately from `T-xxx:`.
+- **Acceptance criteria:** (1) `drizzle-kit generate` on main produces no diff (2) Schema-versus-database drift test fails on a deliberately mismatched column (3) No __pycache__ tracked (4) Listed routes cap page size at 100 and return a cursor (5) The production web bundle contains no fixture module (bundle test) (6) status.py reports T-409 as design-only
+- **Tests:** Drift test | Contract tests for pagination | Bundle content test
+- **Files likely affected:** `packages/db/migrations/meta/*`, `packages/db/src/drift.ts`, `packages/contracts/src/routes/*.ts`, `apps/api/src/**/routes.ts`, `apps/web/src/instrumentation.ts`, `.gitignore`, `tools/plan/status.py`
+- **Why this model:** Bounded cleanups; Opus review for the packages/db part.
+
+### T-728 — Full-stack system test of the core journey
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-703, T-704, T-705, T-706, T-707, T-708
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/system-test`
+- **Delivers:** F-24. Every package is tested alone and the web and extension are tested against fixtures; the product has never run end to end, which is how F-01 to F-08 stayed invisible. Build one system test on the dev stack (fake auth provider, LLM replay, fixture ATS sites and boards, no network): sign in, finish onboarding, import a resume, discovery pulls fixture boards, enrichment and matching fill the queue, accept a job, the draft workflow reaches ready for review, edit and approve, the extension fills the fixture form, the user's submit is observed, a snapshot is stored, a fixture confirmation email moves the application to acknowledged, and a posting removed from its board closes. Runs in CI on every PR to main and nightly with timing output.
+- **Acceptance criteria:** (1) The journey passes from a clean database with no manual step (2) No request leaves the machine except to loopback fixtures (egress guard asserts) (3) A deliberate break in any one link (for example removing the draft consumer) fails the test with a message naming the stuck state (4) Runtime under 10 minutes in CI
+- **Tests:** The system test itself | Mutation check listed above run once and recorded in the PR
+- **Files likely affected:** `tools/system-test/**`, `scripts/dev-stack.sh`, `.github/workflows/ci.yml`, `fixtures/**`
+- **Why this model:** Crosses every boundary and exercises the real-employer guard; needs judgement about what to assert.
+
+### T-729 — Load and capacity baseline
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** T-701, T-715
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/load`
+- **Delivers:** F-25. There are no load tests or capacity numbers: connection pool sizes, task counts, the single database that holds OLTP, vectors, the DBOS system schema and the outbox, and instance classes in infra/src/config.ts are untested guesses. Deliver scripted load for the hot API routes (queue list, applications list, needs-you, fill-session, auth/me) and worker throughput (outbox drain, match runs, enrichment in replay) on the seeded dataset; record p50, p95, error rate, database connections and CPU; write the capacity sheet (users per API task, match runs per worker hour, when to add a read replica or split the vector store) and set autoscaling targets from it.
+- **Acceptance criteria:** (1) Results are reproducible with one command and stored under docs/runbooks/capacity.md (2) Each hot route has a stated p95 budget that the nightly job enforces (3) Pool size and task count in infra are justified by a measured number
+- **Tests:** Nightly load job against the dev stack
+- **Files likely affected:** `tools/load/**`, `docs/runbooks/capacity.md`, `infra/src/config.ts`
+- **Why this model:** Scripted measurement with a clear output.

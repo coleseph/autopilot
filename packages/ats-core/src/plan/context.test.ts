@@ -5,6 +5,7 @@ import {
   fieldShapeOf,
   fillContextFromAnswers,
   mappingTrust,
+  trustOf,
   type CachedMapping,
   type ReadyAnswerLike,
 } from './context.js';
@@ -198,5 +199,26 @@ describe('fillContextFromAnswers', () => {
       kind: 'needs_you',
       reason: 'ref_missing',
     });
+  });
+});
+
+describe('trustOf', () => {
+  const f = (knownIntent?: string) => ({ signature: 's', knownIntent }) as unknown as FormField;
+  const m = (over: Partial<CachedMapping>) => ({
+    signature: 's',
+    intentKey: 'k',
+    confidence: 0.97,
+    evidenceCount: 5,
+    reviewed: false,
+    ...over,
+  });
+  it('maps vendor names and cache rows to a trust level', () => {
+    expect(trustOf(f('k'), 'k', undefined)).toBe('exact');
+    expect(trustOf(f('other'), 'k', undefined)).toBe('suggested');
+    expect(trustOf(f(), 'k', m({ reviewed: true }))).toBe('exact');
+    expect(trustOf(f(), 'k', m({}))).toBe('trusted');
+    expect(trustOf(f(), 'k', m({ evidenceCount: 2 }))).toBe('suggested');
+    expect(trustOf(f(), 'k', m({ intentKey: 'z', reviewed: true }))).toBe('suggested');
+    expect(trustOf(f(), null, m({}))).toBe('suggested');
   });
 });

@@ -131,62 +131,88 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runAudioSweep', () => {
 });
 
 describe('createS3AudioStore', () => {
-  const sent: { Bucket: string; Key: string }[] = [];
-  const store = createS3AudioStore({
-    client: {
-      send: (cmd: { input: { Bucket: string; Key: string } }) => {
-        sent.push(cmd.input);
+  type Call = { name: string; input: Record<string, unknown> };
+  /** A fake S3 that answers ListObjectVersions from `versions` (per bucket) and records calls. */
+  const fake = (
+    versions: Record<
+      string,
+      { Key: string; VersionId: string; LastModified?: Date; marker?: boolean }[]
+    >,
+  ) => {
+    const calls: Call[] = [];
+    const client = {
+      send: (cmd: { constructor: { name: string }; input: Record<string, unknown> }) => {
+        calls.push({ name: cmd.constructor.name, input: cmd.input });
+        if (cmd.constructor.name === 'ListObjectVersionsCommand') {
+          const bucket = cmd.input['Bucket'] as string;
+          const prefix = cmd.input['Prefix'] as string;
+          const all = (versions[bucket] ?? []).filter((v) => v.Key.startsWith(prefix));
+          return Promise.resolve({
+            IsTruncated: false,
+            Versions: all.filter((v) => v.marker !== true),
+            DeleteMarkers: all.filter((v) => v.marker === true),
+          });
+        }
         return Promise.resolve({});
       },
-    } as never,
-    quarantineBucket: 'q',
-    cleanBucket: 'c',
-  });
-  const u = randomUUID();
-
-  it('deletes the key in both buckets', async () => {
-    const key = `users/${u}/audio/${randomUUID()}`;
-    await store.deleteEverywhere(key);
-    expect(sent.map((s) => s.Bucket)).toEqual(['q', 'c']);
-    expect(sent.every((s) => s.Key === key)).toBe(true);
-  });
-
-  it('lists stt/ in the clean bucket and deletes only old stt output keys', async () => {
-    const old = new Date('2026-12-18T00:00:00Z');
-    const young = new Date('2026-12-19T11:00:00Z');
-    const uuid = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
-    const calls: { name: string; input: Record<string, unknown> }[] = [];
-    const s3 = createS3AudioStore({
-      client: {
-        send: (cmd: { constructor: { name: string }; input: Record<string, unknown> }) => {
-          calls.push({ name: cmd.constructor.name, input: cmd.input });
-          if (cmd.constructor.name === 'ListObjectsV2Command') {
-            return Promise.resolve({
-              IsTruncated: false,
-              Contents: [
-                { Key: `stt/${uuid(1)}.json`, LastModified: old },
-                { Key: `stt/${uuid(2)}.json`, LastModified: young },
-                { Key: 'stt/not-ours.txt', LastModified: old },
-              ],
-            });
-          }
-          return Promise.resolve({});
-        },
-      } as never,
+    };
+    const store = createS3AudioStore({
+      client: client as never,
       quarantineBucket: 'q',
       cleanBucket: 'c',
     });
-    const n = await s3.deleteSttOlderThan(new Date('2026-12-19T00:00:00Z'));
+    const deletes = () =>
+      calls
+        .filter((c) => c.name === 'DeleteObjectCommand')
+        .map(
+          (c) =>
+            `${String(c.input['Bucket'])}:${String(c.input['Key'])}@${String(c.input['VersionId'])}`,
+        );
+    return { store, calls, deletes };
+  };
+  const u = randomUUID();
+
+  it('deletes every version and delete marker of the key in both buckets, and nothing else', async () => {
+    const key = `users/${u}/audio/${randomUUID()}`;
+    const { store, deletes } = fake({
+      q: [
+        { Key: key, VersionId: 'q1' },
+        { Key: key, VersionId: 'q0', marker: true },
+      ],
+      c: [
+        { Key: key, VersionId: 'c2' },
+        { Key: key, VersionId: 'c1' },
+        { Key: `${key}-other`, VersionId: 'x' },
+      ],
+    });
+    await store.deleteEverywhere(key);
+    expect(deletes()).toEqual([`q:${key}@q1`, `q:${key}@q0`, `c:${key}@c2`, `c:${key}@c1`]);
+  });
+
+  it('deletes every version of old stt output in the clean bucket only', async () => {
+    const old = new Date('2026-12-18T00:00:00Z');
+    const young = new Date('2026-12-19T11:00:00Z');
+    const uuid = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+    const { store, calls, deletes } = fake({
+      c: [
+        { Key: `stt/${uuid(1)}.json`, VersionId: 'a2', LastModified: old },
+        { Key: `stt/${uuid(1)}.json`, VersionId: 'a1', LastModified: old, marker: true },
+        { Key: `stt/${uuid(2)}.json`, VersionId: 'b1', LastModified: young },
+        { Key: 'stt/not-ours.txt', VersionId: 'n1', LastModified: old },
+      ],
+    });
+    const n = await store.deleteSttOlderThan(new Date('2026-12-19T00:00:00Z'));
     expect(n).toBe(1);
-    const dels = calls.filter((c) => c.name === 'DeleteObjectCommand');
-    expect(dels.map((d) => d.input['Key'])).toEqual([`stt/${uuid(1)}.json`]);
-    expect(dels[0]?.input['Bucket']).toBe('c');
+    expect(deletes()).toEqual([`c:stt/${uuid(1)}.json@a2`, `c:stt/${uuid(1)}.json@a1`]);
     expect(calls[0]?.input['Prefix']).toBe('stt/');
+    expect(calls[0]?.input['Bucket']).toBe('c');
   });
 
   it('refuses any other key', async () => {
+    const { store, calls } = fake({});
     await expect(store.deleteEverywhere(`users/${u}/resume/${randomUUID()}`)).rejects.toThrow();
     await expect(store.deleteEverywhere('exports/x')).rejects.toThrow();
+    expect(calls).toEqual([]);
   });
 });
 

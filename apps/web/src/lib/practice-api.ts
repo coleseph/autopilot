@@ -4,6 +4,11 @@
  */
 import {
   callRoute,
+  filesComplete,
+  filesCreateUpload,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
+  type VoiceStatus,
   practiceAnswer,
   practiceCreate,
   practiceDelete,
@@ -22,10 +27,81 @@ export function loadQueue(deps: SupportApiDeps) {
 export function createSession(
   deps: SupportApiDeps,
   questionKey: string,
+  mode: 'text' | 'voice' = 'text',
 ): Promise<Outcome<PracticeSessionView>> {
-  return call(deps, (opts) =>
-    callRoute(practiceCreate, { body: { questionKey, mode: 'text' } }, opts),
-  );
+  return call(deps, (opts) => callRoute(practiceCreate, { body: { questionKey, mode } }, opts));
+}
+
+export function loadVoiceStatus(deps: SupportApiDeps): Promise<Outcome<VoiceStatus>> {
+  return call(deps, (opts) => callRoute(practiceVoiceStatus, undefined, opts));
+}
+
+export function setVoiceConsent(
+  deps: SupportApiDeps,
+  granted: boolean,
+): Promise<Outcome<VoiceStatus>> {
+  return call(deps, (opts) => callRoute(practiceVoiceConsent, { body: { granted } }, opts));
+}
+
+/** The recording formats the file policy accepts, by the type the browser reports. */
+const AUDIO_TYPES: Readonly<Record<string, string>> = {
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
+};
+
+/** `audio/webm;codecs=opus` becomes `audio/webm`; anything the policy does not take becomes null. */
+export function audioType(raw: string): string | null {
+  const base = (raw.split(';')[0] ?? '').trim().toLowerCase();
+  return Object.hasOwn(AUDIO_TYPES, base) ? base : null;
+}
+
+export interface VoiceAnswer {
+  readonly bytes: Uint8Array;
+  readonly contentType: string;
+  readonly durationMs: number;
+}
+
+/**
+ * Sends one spoken answer: ask for a signed upload, PUT the bytes (the API's own headers carry
+ * the 24 h retention tag), let the API scan it, then answer with the file. The browser never
+ * talks to storage or holds a signed URL, so the page CSP stays tight.
+ */
+export function submitVoice(
+  deps: SupportApiDeps,
+  sessionId: string,
+  audio: VoiceAnswer,
+): Promise<Outcome<PracticeSessionView>> {
+  const type = audioType(audio.contentType);
+  if (type === null || audio.bytes.byteLength === 0)
+    return Promise.resolve({ ok: false, reason: 'invalid' });
+  return call(deps, async (opts) => {
+    const up = await callRoute(
+      filesCreateUpload,
+      {
+        body: {
+          purpose: 'audio',
+          filename: `answer.${AUDIO_TYPES[type] ?? 'webm'}`,
+          contentType: type,
+          sizeBytes: audio.bytes.byteLength,
+        },
+      },
+      opts,
+    );
+    const put = await (deps.fetch ?? fetch)(up.uploadUrl, {
+      method: 'PUT',
+      headers: up.uploadHeaders,
+      body: audio.bytes as unknown as BodyInit,
+    });
+    if (!put.ok) throw new Error('upload failed');
+    const done = await callRoute(filesComplete, { params: { id: up.fileId } }, opts);
+    if (done.status !== 'clean') throw new Error('upload not clean');
+    return callRoute(
+      practiceAnswer,
+      { params: { sessionId }, body: { fileId: up.fileId, durationMs: audio.durationMs } },
+      opts,
+    );
+  });
 }
 
 export function loadSession(

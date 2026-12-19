@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import { Id, strict } from '../common';
+import { defineContract } from '../route';
+
+/**
+ * The Auto runner's attempt API (T-409 sections 6 and 7). Internal: reached only from the runner
+ * container over the private network, and authenticated by the attempt's one-time token alone
+ * (`Authorization: Attempt <token>`), never by a session. Each call is accepted once per state.
+ */
+export const AUTO_RESULT_OUTCOMES = [
+  'submitted',
+  'refused',
+  'challenge',
+  'aborted',
+  'failed',
+] as const;
+export const AUTO_CHALLENGE_KINDS = ['captcha', 'email_code', 'login_wall', 'other'] as const;
+
+export const AutoBundleFile = z.object({
+  ref: z.string().max(80),
+  name: z.string().max(200),
+  mimeType: z.string().max(100),
+  /** Base64 of the file bytes; at most 10 MB decoded. */
+  contentBase64: z.string(),
+});
+
+export const AutoBundle = z.object({
+  attemptId: Id,
+  applicationId: Id,
+  ats: z.enum(['greenhouse', 'lever', 'ashby']),
+  applyUrl: z.url().max(2000),
+  targetHost: z.string().max(253),
+  /** Carried into the runner's logs and the SubmitGate decision. */
+  traceId: z.string().max(64),
+  /** The FillPlan wire form (ats-core `FillPlanSchema`), validated before it leaves. */
+  plan: z.record(z.string(), z.unknown()),
+  files: z.array(AutoBundleFile).max(10),
+});
+export type AutoBundle = z.infer<typeof AutoBundle>;
+
+export const autoAttemptBundle = defineContract({
+  id: 'auto_attempt.bundle',
+  method: 'POST',
+  path: '/v1/internal/auto-attempt/bundle',
+  response: AutoBundle,
+  auth: { kind: 'public' },
+  rateLimit: 'none',
+  externalIo: true,
+});
+
+export const AUTO_INTENT_REFUSALS = [
+  'kill_switch',
+  'lane_not_auto',
+  'not_ready',
+  'unavailable',
+] as const;
+
+export const autoAttemptSubmitIntent = defineContract({
+  id: 'auto_attempt.submit_intent',
+  method: 'POST',
+  path: '/v1/internal/auto-attempt/submit-intent',
+  response: z.discriminatedUnion('allowed', [
+    z.object({ allowed: z.literal(true), policyVersion: z.string().max(40) }),
+    z.object({ allowed: z.literal(false), reason: z.enum(AUTO_INTENT_REFUSALS) }),
+  ]),
+  auth: { kind: 'public' },
+  rateLimit: 'none',
+  externalIo: true,
+});
+
+/** Closed shape: counts and enums only, never a field value (S1). */
+export const AutoAttemptResultBody = strict({
+  outcome: z.enum(AUTO_RESULT_OUTCOMES),
+  challenge: z.enum(AUTO_CHALLENGE_KINDS).nullable(),
+  /** Page URL host at the end, to catch a redirect off the target. */
+  endHost: z.string().max(253).nullable(),
+  filled: z.int().min(0).max(1000),
+  needsYou: z.int().min(0).max(1000),
+  issues: z.int().min(0).max(1000),
+});
+export type AutoAttemptResultBody = z.infer<typeof AutoAttemptResultBody>;
+
+export const autoAttemptResult = defineContract({
+  id: 'auto_attempt.result',
+  method: 'POST',
+  path: '/v1/internal/auto-attempt/result',
+  body: AutoAttemptResultBody,
+  response: z.object({ ok: z.literal(true) }),
+  auth: { kind: 'public' },
+  rateLimit: 'none',
+  bodyLimitBytes: 4 * 1024,
+  externalIo: true,
+});

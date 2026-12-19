@@ -105,7 +105,8 @@ export async function listStories(tx: Tx, userId: string): Promise<StoryRow[]> {
            question_ids, edited_at::text AS edited_at
       FROM story_bank
      WHERE user_id = ${userId} AND hidden_at IS NULL
-     ORDER BY created_at, id`);
+     -- Stories saved in one transaction share created_at, and their ids are in no useful order.
+     ORDER BY created_at, title COLLATE "C", id`);
   return r.rows.map((x) => ({
     id: x.id,
     itemId: x.item_id,

@@ -8,7 +8,7 @@
  */
 import type { FieldShape, PreparedAnswer } from '@autopilot/core';
 import type { FormField, FormSchema } from '../form/schema.js';
-import type { FieldAnswer, FileHandle, FillContext, RefValue } from './types.js';
+import type { FieldAnswer, FileHandle, FillContext, MappingTrust, RefValue } from './types.js';
 
 export function fieldShapeOf(field: FormField): FieldShape {
   const questionText = field.description ? `${field.label}\n${field.description}` : field.label;
@@ -108,6 +108,22 @@ export function isExactMapping(
   );
 }
 
+/**
+ * The trust of one field's mapping: the vendor's fixed name or a reviewed row is exact, a
+ * well-confirmed row is trusted, anything else (fuzzy, embedding, model, no row) is suggested.
+ */
+export function trustOf(
+  field: FormField,
+  intentKey: string | null,
+  mapping: CachedMapping | undefined,
+): MappingTrust {
+  if (intentKey === null) return 'suggested';
+  if (field.knownIntent !== undefined)
+    return field.knownIntent === intentKey ? 'exact' : 'suggested';
+  if (mapping === undefined || mapping.intentKey !== intentKey) return 'suggested';
+  return mappingTrust(mapping);
+}
+
 export function fillContextFromAnswers(
   schema: FormSchema,
   answers: readonly ReadyAnswerLike[],
@@ -122,9 +138,11 @@ export function fillContextFromAnswers(
   for (const a of answers) {
     const field = fields.get(a.fieldSignature);
     if (field === undefined) continue; // an answer for a field the form no longer has
+    const mapping = sources.mappings.get(a.fieldSignature);
     out.set(a.fieldSignature, {
       intent: a.intentKey,
-      exact: isExactMapping(field, a.intentKey, sources.mappings.get(a.fieldSignature)),
+      exact: isExactMapping(field, a.intentKey, mapping),
+      trust: trustOf(field, a.intentKey, mapping),
       prepared: prepared(a),
     });
   }

@@ -34,6 +34,7 @@ function must<T>(v: T | null | undefined, what = 'value'): T {
 
 const quiet: GuardLogger = { info: () => undefined, warn: () => undefined };
 const gate = createSubmitGate({
+  autoKilled: () => Promise.resolve(false),
   laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'e2e' }),
   deployment: { env: 'test', isProd: false, reasons: ['e2e'] },
   logger: quiet,

@@ -12,6 +12,8 @@ import type { AtsKind } from '../form/schema.js';
 
 export type PlanValue = string | readonly string[] | number | boolean;
 
+export type MappingTrust = 'exact' | 'trusted' | 'suggested';
+
 /** The answer T-404 prepared for one field. */
 export type FieldAnswerPrep =
   | PreparedAnswer
@@ -26,6 +28,11 @@ export interface FieldAnswer {
    * `field_mappings` row (AB-16). Fuzzy and model matches are never exact. S3 fields need it.
    */
   readonly exact: boolean;
+  /**
+   * How far the mapping may be trusted (T-409 section 4). `exact` is `trust === 'exact'`.
+   * Absent means `suggested`: the Auto lane fails closed on anything it cannot vouch for.
+   */
+  readonly trust?: MappingTrust;
   readonly prepared: FieldAnswerPrep;
 }
 

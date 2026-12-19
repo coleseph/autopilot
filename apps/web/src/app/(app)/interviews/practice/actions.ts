@@ -19,9 +19,33 @@ export async function startPractice(form: FormData): Promise<void> {
   await requireSession();
   const key = field(form, 'questionKey');
   if (!KEY.test(key)) redirect(`${PAGE}?error=invalid`);
-  const res = await getPracticeSource().create(key);
+  const mode = field(form, 'mode') === 'voice' ? 'voice' : 'text';
+  const res = await getPracticeSource().create(key, mode);
   if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
   redirect(`${PAGE}/${res.value.id}`);
+}
+
+/** "Type instead": a typed session for the same question, then the unused voice session goes. */
+export async function typeInstead(form: FormData): Promise<void> {
+  await requireSession();
+  const id = field(form, 'sessionId');
+  if (!ID.test(id)) redirect(`${PAGE}?error=not_found`);
+  const source = getPracticeSource();
+  const old = await source.get(id);
+  if (!old.ok) redirect(`${PAGE}?error=${old.reason}`);
+  const res = await source.create(old.value.questionKey, 'text');
+  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
+  if (old.value.status === 'awaiting_answer') await source.remove(id);
+  redirect(`${PAGE}/${res.value.id}`);
+}
+
+/** Voice consent is its own explicit step; withdrawing it is one press (AC 4). */
+export async function setVoiceConsent(form: FormData): Promise<void> {
+  await requireSession();
+  const granted = field(form, 'granted') === 'yes';
+  const res = await getPracticeSource().setConsent(granted);
+  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
+  redirect(`${PAGE}?notice=${granted ? 'voice_on' : 'voice_off'}`);
 }
 
 export async function answerPractice(form: FormData): Promise<void> {
