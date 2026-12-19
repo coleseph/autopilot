@@ -33,10 +33,35 @@ const CLAIM_GROUPS: readonly {
   { key: 'promote', exact: ['promoted', 'promotion', 'promotions'] },
   { key: 'award', prefix: ['award'] },
   { key: 'patent', prefix: ['patent'] },
-  { key: 'publish', prefix: ['publish', 'published'] },
+  { key: 'publish', prefix: ['publish'] },
   { key: 'certify', prefix: ['certif'] },
   { key: 'revenue', prefix: ['revenue', 'profit'] },
   { key: 'budget', prefix: ['budget'] },
+  { key: 'spearhead', prefix: ['spearhead'] },
+  { key: 'oversee', exact: ['oversaw', 'oversight'], prefix: ['oversee'] },
+  { key: 'drive', exact: ['drove', 'drive', 'drives', 'driving', 'driven'] },
+  { key: 'orchestrate', prefix: ['orchestrat'] },
+  { key: 'champion', prefix: ['champion'] },
+  { key: 'pioneer', prefix: ['pioneer'] },
+  { key: 'scale', exact: ['scaled', 'scaling'] },
+  {
+    key: 'increase',
+    exact: ['grew', 'grow', 'grows', 'growing', 'grown', 'growth'],
+    prefix: ['increas', 'boost'],
+  },
+  {
+    key: 'multiply',
+    exact: ['doubled', 'doubling', 'tripled', 'tripling', 'quadrupled', 'halved', 'halving'],
+  },
+  {
+    key: 'reduce',
+    exact: ['cut', 'cuts', 'cutting', 'lowered', 'slashed'],
+    prefix: ['reduc', 'decreas'],
+  },
+  { key: 'save', exact: ['save', 'saves', 'saved', 'saving', 'savings'] },
+  { key: 'sole', exact: ['sole', 'solely', 'single-handedly', 'singlehandedly'] },
+  { key: 'first', exact: ['first'] },
+  { key: 'only', exact: ['only'] },
 ];
 
 /**
@@ -145,6 +170,53 @@ function checkTerms(text: string, supportText: string, terms: readonly string[],
   }
 }
 
+/** Capitalised words, acronyms and dotted names a claim may use without a fact saying them. */
+const ENTITY_ALLOW = new Set(
+  (
+    'i january february march april may june july august september october november december ' +
+    'monday tuesday wednesday thursday friday saturday sunday ' +
+    'api apis ui ux ci cd qa etl sla slas slo slos kpi kpis'
+  ).split(' '),
+);
+const SENTENCE_END = /[.!?:;]$/u;
+
+/**
+ * Names the cited facts don't contain: a capitalised word that doesn't start a sentence, an
+ * acronym, or a dotted product or domain name ("Node.js", "example.com"). Posting terms are left
+ * to checkTerms so one problem gives one issue. Matching against the facts ignores case.
+ */
+function checkEntities(
+  text: string,
+  supportText: string,
+  terms: readonly string[],
+  add: Add,
+): void {
+  const support = new Set(
+    normalizeLoose(supportText)
+      .split(/[^\p{L}\p{N}.&'-]+/u)
+      .flatMap((w) => [w, w.replace(/[.'-]+$/u, '')]),
+  );
+  const term = new Set(terms.map(normalizeLoose));
+  const tokens = text.split(/\s+/u).filter((t) => t !== '');
+  let sentenceStart = true;
+  for (const raw of tokens) {
+    const word = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const startsSentence = sentenceStart;
+    sentenceStart = SENTENCE_END.test(raw);
+    if (word === '') continue;
+    const lower = normalizeLoose(word);
+    if (ENTITY_ALLOW.has(lower) || term.has(lower) || support.has(lower)) continue;
+    const acronym = /^[A-Z][A-Z0-9&]+s?$/u.test(word) && /[A-Z].*[A-Z]/u.test(word);
+    const dotted = /^\p{L}[\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word);
+    const capitalised = /^\p{Lu}/u.test(word) && !startsSentence;
+    if (acronym || dotted || capitalised) {
+      // One issue per claim is enough to block it; the detail never names the word.
+      add('unsupported_claim', 'block', 'entity');
+      return;
+    }
+  }
+}
+
 /** Scope words need a same-kind word in a cited fact; other content words may drift only a little. */
 function checkWording(text: string, supportText: string, add: Add): void {
   const backed = claimGroupsIn(supportText);
@@ -198,6 +270,7 @@ export function checkClaim(
   checkNumbers(text, cited, supportText, add);
   checkTerms(text, supportText, opts.postingTerms, add);
   checkWording(text, supportText, add);
+  checkEntities(text, supportText, opts.postingTerms, add);
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;

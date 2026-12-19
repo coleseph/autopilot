@@ -325,8 +325,72 @@ describe('checkClaim (adversarial)', () => {
 
   it('blocks banned phrases', () => {
     expect(codes('Spearheaded a Redis cache that cut p95 latency 40%', ['f1'])).toEqual([
+      'block:unsupported_claim:spearhead',
       'block:banned_phrase:spearheaded',
     ]);
+  });
+
+  it.each([
+    [
+      'a named organisation',
+      'Built a TypeScript ETL pipeline for Google and the Department of Defense',
+    ],
+    ['an acronym', 'Built a TypeScript ETL pipeline for DoD contracts into Postgres'],
+    ['an all-caps acronym', 'Built a HIPAA-ready TypeScript ETL pipeline into Postgres'],
+    ['a dotted product name', 'Built a TypeScript ETL pipeline on node.js into Postgres'],
+    ['a domain', 'Built a TypeScript ETL pipeline for example.com into Postgres'],
+  ])('rejects %s the fact does not contain', (_label, text) => {
+    expect(codes(text, ['f3'])).toContain('block:unsupported_claim:entity');
+  });
+
+  it('allows names the fact contains, sentence-initial capitals, months and common acronyms', () => {
+    expect(
+      codes('Loading 2M rows nightly, built a typescript ETL pipeline into postgres', ['f3']),
+    ).toEqual([]);
+    expect(codes('Moved hot reads to a Redis cache. Reduced p95 API latency 40%', ['f1'])).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['spearhead', 'Spearheading the on-call rotation for the data platform'],
+    ['oversee', 'Oversaw the on-call rotation for the data platform'],
+    ['drive', 'Drove the on-call rotation for the data platform'],
+    ['orchestrate', 'Orchestrated the on-call rotation for the data platform'],
+    ['champion', 'Championed the on-call rotation for the data platform'],
+    ['pioneer', 'Pioneered the on-call rotation for the data platform'],
+    ['scale', 'Scaled the on-call rotation for the data platform'],
+    ['increase', 'Grew the on-call rotation for the data platform'],
+    ['increase', 'Increased uptime through the data platform on-call rotation'],
+    ['multiply', 'Worked on the on-call rotation and doubled platform uptime'],
+    ['reduce', 'Cut incidents through the on-call rotation for the data platform'],
+    ['reduce', 'Reduced incidents through the on-call rotation for the data platform'],
+    ['save', 'Saved costs through the on-call rotation for the data platform'],
+    ['sole', 'Solely worked the on-call rotation for the data platform'],
+    ['first', 'First engineer on the on-call rotation for the data platform'],
+    ['only', 'Only engineer on the on-call rotation for the data platform'],
+  ])('rejects an unbacked "%s" word', (group, text) => {
+    expect(codes(text, ['f4'])).toContain(`block:unsupported_claim:${group}`);
+  });
+
+  it('makes outcome claims without a number count ("doubled revenue")', () => {
+    const r = codes('Worked on the data platform on-call rotation and doubled revenue', ['f4']);
+    expect(r).toEqual(
+      expect.arrayContaining([
+        'block:unsupported_claim:multiply',
+        'block:unsupported_claim:revenue',
+      ]),
+    );
+  });
+
+  it('passes a faithful rephrase that uses the same kind of words as its fact', () => {
+    expect(codes('Cut p95 API latency 40% by caching hot reads in Redis', ['f1'])).toEqual([]);
+    expect(
+      codes('Led 4 engineers migrating billing from cron jobs to Kafka consumers', ['f2']),
+    ).toEqual([]);
+    expect(
+      codes('Built a TypeScript ETL pipeline that loads 2M rows into Postgres each night', ['f3']),
+    ).toEqual([]);
   });
 
   it('treats instructions planted in a fact as data (AB-05): the claim is still checked', () => {
