@@ -36,7 +36,8 @@ describe('built bundles (T-408 §8)', () => {
       version: '1.0.0',
       outDir: dir,
     });
-    files['background.js'] = readFileSync(join(dir, 'background.js'), 'utf8');
+    for (const f of ['background.js', 'panel.js', 'sidepanel.html'])
+      files[f] = readFileSync(join(dir, f), 'utf8');
     for (const f of readdirSync(join(dir, 'content')))
       files[`content/${f}`] = readFileSync(join(dir, 'content', f), 'utf8');
   }, 120_000);
@@ -45,13 +46,24 @@ describe('built bundles (T-408 §8)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('builds the background and one content script per adapter', () => {
+  it('builds the background, the side panel and one content script per adapter', () => {
     expect(Object.keys(files).sort()).toEqual([
       'background.js',
       'content/ashby.js',
       'content/greenhouse.js',
       'content/lever.js',
+      'panel.js',
+      'sidepanel.html',
     ]);
+    expect(readdirSync(dir).sort()).toContain('sidepanel.css');
+  });
+
+  it('the side panel loads its script from a file and never renders HTML from data', () => {
+    const html = files['sidepanel.html'] ?? '';
+    expect(html).toMatch(/<script type="module" src="panel\.js"><\/script>/);
+    expect(html.replace(/<script[^>]*src="panel\.js"><\/script>/, '')).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+    expect(files['panel.js']).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   });
 
   it.each(FORBIDDEN)('no bundle contains %j', (needle) => {
