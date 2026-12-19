@@ -174,7 +174,14 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V3.4.3": [
+      # V3.7.1 (supported client technologies) and V1.1.1 (single decode) have no test yet. Owners: T-110
+    # for V3.7.1 (a browserslist/engines check in apps/web), T-108 for V1.1.1 (a double-encoding case in
+    # apps/api/test/behaviour.test.ts).
+    "V3.5.5": [
+        {"kind": "test", "path": "apps/extension/src/bundle.test.ts", "name": "no bundle contains %j"},
+        {"kind": "test", "path": "apps/extension/src/manifest.test.ts", "name": "has no externally_connectable, web_accessible_resources or custom CSP"},
+    ],
+    "V3.4.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
         {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
     ],
