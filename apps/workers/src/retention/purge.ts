@@ -56,16 +56,14 @@ export async function runRetentionPurge(
       if (count < batchSize) break;
     }
     if (deleted > 0) {
-      await data.withSystemTx(
-        { ...request, reason: `retention audit ${spec.table}` },
-        (tx) =>
-          writeAudit(tx, {
-            userId: null,
-            actor: 'system:retention_purge',
-            action: 'data.delete',
-            target: { type: 'system_scope', id: `${spec.table}:${deleted}` },
-            reason: 'retention',
-          }),
+      await data.withSystemTx({ ...request, reason: `retention audit ${spec.table}` }, (tx) =>
+        writeAudit(tx, {
+          userId: null,
+          actor: 'system:retention_purge',
+          action: 'data.delete',
+          target: { type: 'system_scope', id: `${spec.table}:${deleted}` },
+          reason: 'retention',
+        }),
       );
     }
     purged.push({ table: spec.table, deleted, more });

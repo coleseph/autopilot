@@ -15,6 +15,7 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
   let data: DataAccess;
   const userId = randomUUID();
 
+  const idOf = (res: { rows: unknown[] }): string => (res.rows[0] as { id: string }).id;
   const ids = async (table: string): Promise<string[]> =>
     (await tdb.pool.query<{ id: string }>(`SELECT id FROM "${table}" ORDER BY id`)).rows.map(
       (r) => r.id,
@@ -49,7 +50,7 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
     expect(summary.purged.map((p) => p.table)).toEqual(specs.map((s) => s.table));
     expect(summary.purged.every((p) => p.deleted === 0 && !p.more)).toBe(true);
     expect(summary.skipped.map((s) => s.table).sort()).toEqual(Object.keys(PURGE_SKIPPED).sort());
-    expect(purgeStatement(specs[0]!)).toContain('LIMIT $1');
+    expect(purgeStatement(specs[0] as (typeof specs)[number])).toContain('LIMIT $1');
   });
 
   it('deletes age rows past the cutoff and keeps the rest (notifications, 90 days)', async () => {
@@ -58,8 +59,8 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
         `INSERT INTO notifications (user_id, channel, kind, created_at) VALUES ($1,'email','x', now() - interval '${age}') RETURNING id`,
         [userId],
       );
-    const old = (await ins('91 days')).rows[0].id as string;
-    const fresh = (await ins('89 days')).rows[0].id as string;
+    const old = idOf(await ins('91 days'));
+    const fresh = idOf(await ins('89 days'));
     const summary = await runRetentionPurge(data);
     expect(summary.purged.find((p) => p.table === 'notifications')?.deleted).toBe(1);
     const left = await ids('notifications');
@@ -74,9 +75,9 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
         [userId, status],
       );
     // updated_at is maintained by trigger on UPDATE only, so the backdated insert sticks.
-    const oldDelivered = (await ins('delivered', '8 days')).rows[0].id as string;
-    const oldPending = (await ins('pending', '8 days')).rows[0].id as string;
-    const freshDelivered = (await ins('delivered', '6 days')).rows[0].id as string;
+    const oldDelivered = idOf(await ins('delivered', '8 days'));
+    const oldPending = idOf(await ins('pending', '8 days'));
+    const freshDelivered = idOf(await ins('delivered', '6 days'));
     await runRetentionPurge(data);
     const left = await ids('outbox');
     expect(left).toContain(oldPending);
@@ -92,16 +93,16 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
          VALUES ($1, decode('${String(n++)}','hex'), 'ext', now() - interval '${expires}', ${revoked === null ? 'NULL' : `now() - interval '${revoked}'`}) RETURNING id`,
         [userId],
       );
-    const expiredLongAgo = (await ins('100 days', null)).rows[0].id as string;
-    const revokedLongAgo = (await ins('1 day', '100 days')).rows[0].id as string;
-    const recent = (await ins('10 days', null)).rows[0].id as string;
-    const live = (
+    const expiredLongAgo = idOf(await ins('100 days', null));
+    const revokedLongAgo = idOf(await ins('1 day', '100 days'));
+    const recent = idOf(await ins('10 days', null));
+    const live = idOf(
       await tdb.pool.query(
         `INSERT INTO extension_pairings (user_id, token_hash, audience, expires_at)
          VALUES ($1, decode('01','hex'), 'ext', now() + interval '30 days') RETURNING id`,
         [userId],
-      )
-    ).rows[0].id as string;
+      ),
+    );
     await runRetentionPurge(data);
     const left = await ids('extension_pairings');
     expect(left).toEqual(expect.arrayContaining([recent, live]));

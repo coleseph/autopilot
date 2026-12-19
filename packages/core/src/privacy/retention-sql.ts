@@ -52,10 +52,8 @@ export function purgePredicate(table: string, rule: RetentionRule): string | nul
       ]);
     case 'after': {
       // The earliest end-of-life event wins; LEAST ignores nulls, so an unset anchor never matches.
-      const anchor =
-        rule.columns.length === 1
-          ? `${t}.${ident(rule.columns[0] ?? '')}`
-          : `LEAST(${rule.columns.map((c) => `${t}.${ident(c)}`).join(', ')})`;
+      const cols = rule.columns.map((c) => `${t}.${ident(c)}`);
+      const anchor = cols.length === 1 ? cols.join('') : `LEAST(${cols.join(', ')})`;
       return withStatus(`${anchor} < now() - ${intervalSql(rule.duration)}`, [
         rule.status && statusSql(table, rule.status),
       ]);
@@ -70,7 +68,7 @@ export function purgePredicate(table: string, rule: RetentionRule): string | nul
   }
 }
 
-function withStatus(base: string, extra: Array<string | undefined | ''>): string {
+function withStatus(base: string, extra: Array<string | undefined>): string {
   return [base, ...extra.filter((e): e is string => !!e)].join(' AND ');
 }
 
