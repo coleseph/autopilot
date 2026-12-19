@@ -1,0 +1,106 @@
+/**
+ * Tailoring inputs (T-401). Reads, inside the user's RLS transaction, everything the tailoring
+ * step may use: the user's roles, their citable facts (verified and not never-use, T-203 section
+ * 12), skills and voice profile, plus the posting's title, company and validated requirements
+ * (global S0 tables). Pure reads: nothing here calls a model or writes.
+ */
+import type { CitableFact, RequirementLike, SourceRole, StyleFeatures } from '@autopilot/core';
+import { sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export interface TailoringInputs {
+  readonly roles: SourceRole[];
+  readonly facts: CitableFact[];
+  readonly skills: string[];
+  readonly posting: {
+    readonly title: string;
+    readonly company: string | null;
+    readonly requirements: RequirementLike[];
+  };
+  readonly voice: {
+    readonly styleFeatures: StyleFeatures | null;
+    readonly bannedPhrases: string[];
+  };
+}
+
+type RoleRow = {
+  id: string;
+  title: string;
+  employer: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+};
+type FactRow = {
+  id: string;
+  item_id: string;
+  text: string;
+  metric_value: number | null;
+  tools: string[] | null;
+};
+type JobRow = {
+  title: string;
+  company: string | null;
+  requirements: RequirementLike[] | null;
+};
+type VoiceRow = { style_features: StyleFeatures | null; banned_phrases: string[] | null };
+
+/** Null when the job does not exist. The caller's transaction must be the user's (`withUserTx`). */
+export async function loadTailoringInputs(
+  tx: Tx,
+  userId: string,
+  jobId: string,
+): Promise<TailoringInputs | null> {
+  const job = await tx.execute<JobRow>(sql`
+    SELECT j.title, c.name AS company,
+           (SELECT e.requirements FROM job_enrichments e
+             WHERE e.content_hash = j.content_hash
+             ORDER BY e.enrichment_version DESC LIMIT 1) AS requirements
+      FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+     WHERE j.id = ${jobId}`);
+  const j = job.rows[0];
+  if (j === undefined) return null;
+
+  // RLS already limits these to the user; the user_id predicate keeps the intent explicit.
+  const roles = await tx.execute<RoleRow>(sql`
+    SELECT id, title, employer, start_date::text AS start_date, end_date::text AS end_date, is_current
+      FROM experience_items
+     WHERE user_id = ${userId} AND kind = 'role'
+     ORDER BY is_current DESC, end_date DESC NULLS FIRST, start_date DESC NULLS LAST, id`);
+  const facts = await tx.execute<FactRow>(sql`
+    SELECT f.id, f.experience_item_id AS item_id, f.text, f.metric_value, f.tools
+      FROM experience_facts f
+      JOIN experience_items i ON i.id = f.experience_item_id AND i.kind = 'role'
+     WHERE f.user_id = ${userId}
+       AND f.user_verified_at IS NOT NULL
+       AND f.never_use = false
+       AND f.text IS NOT NULL AND f.text <> ''
+     ORDER BY f.id`);
+  const skills = await tx.execute<{ name: string }>(sql`
+    SELECT name FROM skills WHERE user_id = ${userId} ORDER BY lower(name)`);
+  const voice = await tx.execute<VoiceRow>(sql`
+    SELECT style_features, banned_phrases FROM voice_profile
+     WHERE user_id = ${userId} ORDER BY updated_at DESC LIMIT 1`);
+  const v = voice.rows[0];
+
+  return {
+    roles: roles.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      employer: r.employer,
+      startDate: r.start_date,
+      endDate: r.end_date,
+      isCurrent: r.is_current,
+    })),
+    facts: facts.rows.map((f) => ({
+      id: f.id,
+      itemId: f.item_id,
+      text: f.text,
+      metricValue: f.metric_value,
+      tools: f.tools ?? [],
+    })),
+    skills: skills.rows.map((s) => s.name),
+    posting: { title: j.title, company: j.company, requirements: j.requirements ?? [] },
+    voice: { styleFeatures: v?.style_features ?? null, bannedPhrases: v?.banned_phrases ?? [] },
+  };
+}

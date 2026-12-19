@@ -120,4 +120,5 @@ export {
   type UndoTarget,
 } from './gmail.js';
 export * from './experience.js';
+export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';

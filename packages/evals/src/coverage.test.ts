@@ -11,6 +11,7 @@ import {
   classifyEmail,
   extractKnockouts,
   parseResume,
+  tailorResume,
   type LlmRoute,
 } from '@autopilot/llm-gateway';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,12 @@ describe('eval coverage', () => {
  * Draft manifests (eval.draft.json) wait for their first AWS recordings; until then they are parsed
  * and their datasets validated against the route here, so they cannot rot.
  */
-const DRAFTS: Record<string, LlmRoute<unknown>> = { classifyEmail, extractKnockouts, parseResume };
+const DRAFTS: Record<string, LlmRoute<unknown>> = {
+  classifyEmail,
+  extractKnockouts,
+  parseResume,
+  tailorResume,
+};
 
 describe('draft manifests', () => {
   it.each(Object.keys(DRAFTS))('%s: draft manifest and datasets are valid', (name) => {

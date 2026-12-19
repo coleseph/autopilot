@@ -81,5 +81,12 @@ export {
   gradeRubric,
   judgementMatchesRubric,
 } from './routes/grade-rubric.js';
+export {
+  TAILOR_LIMITS,
+  TAILOR_MAX_TOKENS,
+  TailorResumeOutput,
+  tailorResume,
+} from './routes/tailor-resume.js';
+export { worstCaseMicros, estimateTokens, costMicros } from './models.js';
 export type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 export { UNTRUSTED_NOTICE, createDelimiter } from './untrusted.js';
