@@ -281,11 +281,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 golden prep packs', () => {
       ],
     );
     const reqIds = new Map<string, string>();
-    for (const r of s.requirements)
+    // Distinct importance in posting order: ids minted in one millisecond do not sort by insert order.
+    for (const [i, r] of s.requirements.entries())
       reqIds.set(
         await one(
-          "INSERT INTO job_requirements (job_id, kind, text, route, required, importance) VALUES ($1, 'skill', $2, 'test', true, 0.8) RETURNING id",
-          [job, r],
+          "INSERT INTO job_requirements (job_id, kind, text, route, required, importance) VALUES ($1, 'skill', $2, 'test', true, $3) RETURNING id",
+          [job, r, 0.8 - i * 0.05],
         ),
         r,
       );
