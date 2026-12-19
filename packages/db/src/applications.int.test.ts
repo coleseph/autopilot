@@ -97,6 +97,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     );
   });
 
+  it('applies inside a savepoint (nested transaction) too', async () => {
+    await withUserTx(db, user, (tx) =>
+      tx.transaction((inner) =>
+        applyTransition(inner, { applicationId: appId, event: 'queue', actor, trace }),
+      ),
+    );
+    expect(await state()).toBe('queued');
+  });
+
   it('rejects an illegal edge and leaves no trace of it', async () => {
     await expect(step('submit_succeeded')).rejects.toBeInstanceOf(InvalidTransitionError);
     expect(await state()).toBe('matched');

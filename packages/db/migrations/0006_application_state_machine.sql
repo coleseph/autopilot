@@ -6,7 +6,8 @@
 --   1. applications_state_guard (BEFORE): a state change is rejected unless app.state_transition
 --      names this row; new rows may start only in an initial state.
 --   2. applications_state_event (DEFERRED constraint trigger): at commit, every state change has
---      an application_events row for the same edge written in this transaction.
+--      an application_events row for the same edge written in this transaction (created_at = now(),
+--      the transaction start time, so it also holds when the event is inserted inside a savepoint).
 CREATE OR REPLACE FUNCTION app_guard_application_state() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
@@ -40,7 +41,7 @@ BEGIN
     WHERE e.application_id = NEW.id
       AND e.from_state = OLD.state
       AND e.to_state = NEW.state
-      AND e.xmin::text = (txid_current() % 4294967296)::text
+      AND e.created_at = now()
   ) THEN
     RAISE EXCEPTION 'state change % -> % has no application_events row (T-107)', OLD.state, NEW.state
       USING ERRCODE = 'integrity_constraint_violation';
