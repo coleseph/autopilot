@@ -81,6 +81,9 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
         strength: { score: i.strength.score, factors: { ...i.strength.factors } },
         lane: i.lane ?? 'manual',
         laneReasons: [...(row?.laneReasons ?? [])],
+        ageDays: i.daysSincePosting,
+        ghostScore: row?.ghostScore ?? null,
+        ghostReasons: [...(row?.ghostReasons ?? [])],
       };
     }),
     remaining: await remaining(

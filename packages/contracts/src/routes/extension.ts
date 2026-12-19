@@ -1,0 +1,81 @@
+import { z } from 'zod';
+import { ApplicationStateSchema, LaneSchema } from '../applications';
+import { Id, strict } from '../common';
+import { defineContract, type AuthPolicy } from '../route';
+
+/**
+ * Browser-extension routes (T-408 §6, docs/design/T-408.md). Fill sessions and outcomes are for
+ * the extension audience only; saving a job works from the web app too.
+ */
+const EXTENSION_ONLY: AuthPolicy = { kind: 'authenticated', audiences: ['extension'] };
+
+/** An http(s) page URL with no credentials, under 2 KiB. Fragments are dropped by the server. */
+export const PageUrl = z
+  .string()
+  .max(2048)
+  .refine((s) => {
+    try {
+      const u = new URL(s);
+      return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password;
+    } catch {
+      return false;
+    }
+  }, 'must be an http(s) URL without credentials');
+
+export const ExtensionAts = z.enum(['greenhouse', 'lever', 'ashby']);
+
+export const extensionFillSession = defineContract({
+  id: 'extension.fill_session',
+  method: 'POST',
+  path: '/v1/extension/fill-session',
+  body: strict({ url: PageUrl }),
+  response: z.object({
+    applicationId: Id,
+    ats: ExtensionAts,
+    lane: LaneSchema.nullable(),
+    state: ApplicationStateSchema,
+    /**
+     * The FillPlan. It may hold S3 values going into the user's own form: sent with
+     * `Cache-Control: no-store`, validated with `FillPlanSchema` (ats-core) on both ends, never
+     * logged or persisted.
+     */
+    plan: z.record(z.string(), z.unknown()),
+  }),
+  auth: EXTENSION_ONLY,
+  externalIo: true,
+});
+
+export const ExtensionOutcome = z.enum([
+  'submitted',
+  'validation_errors',
+  'challenge',
+  'abandoned',
+]);
+export type ExtensionOutcome = z.infer<typeof ExtensionOutcome>;
+
+const count = z.number().int().nonnegative().max(1000);
+
+export const applicationsOutcome = defineContract({
+  id: 'applications.outcome',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/outcome',
+  params: strict({ applicationId: Id }),
+  body: strict({ outcome: ExtensionOutcome, filled: count, needsYou: count, issues: count }),
+  response: z.object({ state: ApplicationStateSchema, changed: z.boolean() }),
+  auth: {
+    kind: 'owner',
+    audiences: ['extension'],
+    resource: 'application',
+    idParam: 'applicationId',
+  },
+  externalIo: true,
+});
+
+export const jobsSave = defineContract({
+  id: 'jobs.save',
+  method: 'POST',
+  path: '/v1/jobs/save',
+  body: strict({ url: PageUrl, title: z.string().trim().min(1).max(300) }),
+  response: z.object({ id: Id, created: z.boolean() }),
+  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+});
