@@ -20,6 +20,12 @@ const SELF_ID = [
   'disability_status',
 ];
 
+interface AnswerRow {
+  id: string;
+  value: string | null;
+  enc_value: Buffer;
+}
+
 describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -145,19 +151,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
     ).toBe(200);
     expect((await call(A, 'GET', '/v1/self-id')).json<{ complete: boolean }>().complete).toBe(true);
 
-    const { rows } = await tdb.pool.query(
+    const { rows } = await tdb.pool.query<AnswerRow>(
       "SELECT a.value, a.enc_value FROM answers a JOIN question_intents i ON i.id = a.intent_id WHERE a.user_id = $1 AND i.key = 'eeo_gender'",
       [A],
     );
-    expect(rows[0].value).toBeNull();
-    const raw = Buffer.from(rows[0].enc_value as Buffer);
+    expect(rows[0]?.value).toBeNull();
+    const raw = Buffer.from(rows[0]?.enc_value ?? Buffer.alloc(0));
     expect(raw.includes(Buffer.from('female'))).toBe(false);
-    const audits = await tdb.pool.query(
+    const audits = await tdb.pool.query<{ target_type: string }>(
       "SELECT action, target_type FROM audit_events WHERE user_id = $1 AND action = 'self_id.update'",
       [A],
     );
     expect(audits.rowCount).toBe(5);
-    expect(audits.rows[0].target_type).toBe('answer');
+    expect(audits.rows[0]?.target_type).toBe('answer');
   });
 
   it('rejects unknown options, declining with others, and an unknown question', async () => {
@@ -220,9 +226,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
   it('re-encrypts on change and keeps the row, and a ciphertext moved to another row will not decrypt', async () => {
     const q =
       'SELECT a.id, a.enc_value FROM answers a JOIN question_intents i ON i.id = a.intent_id WHERE a.user_id = $1 AND i.key = $2';
-    const first = (await tdb.pool.query(q, [A, 'eeo_gender'])).rows[0];
+    const first = (await tdb.pool.query<AnswerRow>(q, [A, 'eeo_gender'])).rows[0];
+    if (!first) throw new Error('missing row');
     await call(A, 'PUT', '/v1/self-id/eeo_gender', { body: { choices: ['male'] } });
-    const second = (await tdb.pool.query(q, [A, 'eeo_gender'])).rows[0];
+    const second = (await tdb.pool.query<AnswerRow>(q, [A, 'eeo_gender'])).rows[0];
+    if (!second) throw new Error('missing row');
     expect(second.id).toBe(first.id);
     expect(Buffer.compare(second.enc_value, first.enc_value)).not.toBe(0);
     expect(
@@ -231,7 +239,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
       }>().choices,
     ).toEqual(['male']);
 
-    const other = (await tdb.pool.query(q, [A, 'eeo_race'])).rows[0];
+    const other = (await tdb.pool.query<AnswerRow>(q, [A, 'eeo_race'])).rows[0];
+    if (!other) throw new Error('missing row');
     await tdb.pool.query('UPDATE answers SET enc_value = $1 WHERE id = $2', [
       other.enc_value,
       second.id,

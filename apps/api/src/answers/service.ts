@@ -115,8 +115,7 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
   }
 
   return {
-    async list(txh, userId) {
-      void userId;
+    async list(txh) {
       const rows = await db(txh)
         .select({ a: answers, i: questionIntents })
         .from(answers)
@@ -161,8 +160,7 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
       return toItem(row, intent);
     },
 
-    async selfIdStatus(txh, userId) {
-      void userId;
+    async selfIdStatus(txh) {
       const answered = await answeredSelfIdKeys(db(txh));
       return {
         questions: SELF_ID_QUESTIONS.map((q) => ({
