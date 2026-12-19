@@ -519,14 +519,49 @@ describe('T-005 security acceptance', () => {
       expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/iam:PassRole/u);
   });
 
-  it('T-602: the API tags only practice audio in quarantine; the sweeper lists only stt/', () => {
+  it('T-602: the API tags only practice audio; purges list versions only under the audio and stt/ prefixes', () => {
     const tag = policyOf(prod, 'Api').find((st) => st.Sid === 'PracticeAudioTag');
     expect(asArray(tag?.Action)).toEqual(['s3:PutObjectTagging']);
-    expect(JSON.stringify(tag?.Resource)).toMatch(/StorageQuarantine.*\/users\/\*\/audio\/\*"/u);
-    const list = policyOf(prod, 'PrivacyWorkers').find((st) => st.Sid === 'AudioSweepListStt');
-    expect(list?.Condition).toEqual({ StringLike: { 's3:prefix': ['stt/*'] } });
+    const tagged = asArray(tag?.Resource as unknown[] | undefined).map((r) => JSON.stringify(r));
+    expect(tagged).toHaveLength(2);
+    for (const r of tagged)
+      expect(r).toMatch(/(StorageQuarantine|StorageDocuments).*\/users\/\*\/audio\/\*"/u);
+    for (const [role, sid] of [
+      ['Workers', 'PracticeAudioListVersions'],
+      ['PrivacyWorkers', 'AudioSweepListVersions'],
+    ] as const) {
+      const list = policyOf(prod, role).find((st) => st.Sid === sid);
+      expect(asArray(list?.Action)).toEqual(['s3:ListBucketVersions']);
+      expect(list?.Condition).toEqual({
+        StringLike: { 's3:prefix': ['users/*/audio/*', 'stt/*'] },
+      });
+    }
+    for (const role of ['Api', 'Workers', 'PrivacyWorkers'])
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/"s3:ListBucket"/u);
+    expect(JSON.stringify(policyOf(prod, 'Api'))).not.toMatch(/s3:ListBucketVersions/u);
+  });
+
+  it('T-602: audio purges may delete every version, only under the audio and stt/ prefixes', () => {
+    for (const role of ['Workers', 'PrivacyWorkers']) {
+      const versioned = policyOf(prod, role).filter((st) =>
+        asArray(st.Action).includes('s3:DeleteObjectVersion'),
+      );
+      expect(versioned).toHaveLength(1);
+      const res = asArray(versioned[0]?.Resource as unknown[] | undefined).map((r) =>
+        JSON.stringify(r),
+      );
+      expect(res).toHaveLength(3);
+      for (const r of res) expect(r).toMatch(/\/(users\/\*\/audio\/\*|stt\/\*)"\]\]\}$/u);
+    }
+    expect(JSON.stringify(policyOf(prod, 'Api'))).not.toMatch(/DeleteObjectVersion/u);
+  });
+
+  it('T-602: only the privacy workers run the AI opt-out check', () => {
     for (const role of ['Api', 'Workers'])
-      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/s3:ListBucket/u);
+      expect(JSON.stringify(policyOf(prod, role))).not.toMatch(/organizations:/u);
+    expect(JSON.stringify(policyOf(prod, 'PrivacyWorkers'))).toMatch(
+      /organizations:DescribeEffectivePolicy/u,
+    );
   });
 
   it('T-602: practice audio and Transcribe output expire within a day on both T-109 buckets', () => {

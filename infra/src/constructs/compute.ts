@@ -196,12 +196,16 @@ export class Compute extends Construct {
         ],
       }),
     );
-    // T-602: the practice-audio PUT carries the retention=24h tag, so the lifecycle backstop applies.
+    // T-602: practice-audio PUTs carry the retention=24h tag, so the lifecycle backstop applies.
     api.addToPolicy(
       new iam.PolicyStatement({
         sid: 'PracticeAudioTag',
         actions: ['s3:PutObjectTagging'],
-        resources: [buckets.quarantine.arnForObjects(AUDIO_OBJECTS)],
+        // The signed upload into quarantine and the API's clean copy both carry the tag.
+        resources: [
+          buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
+          buckets.documents.arnForObjects(AUDIO_OBJECTS),
+        ],
       }),
     );
     api.addToPolicy(
@@ -309,7 +313,7 @@ export class Compute extends Construct {
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'PracticeAudioDelete',
-        actions: ['s3:DeleteObject'],
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
         resources: [
           buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
           buckets.documents.arnForObjects(AUDIO_OBJECTS),
@@ -317,6 +321,7 @@ export class Compute extends Construct {
         ],
       }),
     );
+    role.addToPolicy(this.audioVersionList('PracticeAudioListVersions', buckets));
     // Transcribe encrypts its output with the objects key on the caller's behalf.
     role.addToPolicy(
       new iam.PolicyStatement({
@@ -328,14 +333,19 @@ export class Compute extends Construct {
         },
       }),
     );
-    role.addToPolicy(
-      new iam.PolicyStatement({
-        sid: 'AiOptOutCheck',
-        actions: ['organizations:DescribeEffectivePolicy'],
-        // Organizations has no resource type for an effective-policy read.
-        resources: ['*'],
-      }),
-    );
+  }
+
+  /**
+   * Lists versions only under the practice-audio and `stt/` prefixes, so a purge can delete every
+   * version of an object (CO-14) without being able to list anything else in either bucket.
+   */
+  private audioVersionList(sid: string, buckets: ComputeProps['buckets']): iam.PolicyStatement {
+    return new iam.PolicyStatement({
+      sid,
+      actions: ['s3:ListBucketVersions'],
+      resources: [buckets.quarantine.bucketArn, buckets.documents.bucketArn],
+      conditions: { StringLike: { 's3:prefix': [AUDIO_OBJECTS, `${STT_OUTPUT_PREFIX}*`] } },
+    });
   }
 
   /**
@@ -373,12 +383,12 @@ export class Compute extends Construct {
         ],
       }),
     );
-    // T-602 audio sweeper (practice.audio_sweep, CO-14): deletes stale practice audio in both T-109
-    // buckets and leftover Transcribe output; lists only the `stt/` prefix to find the latter.
+    // T-602 audio sweeper (privacy.audio_sweep, CO-14): deletes every version of stale practice audio
+    // in both T-109 buckets and of leftover Transcribe output; lists versions only under those prefixes.
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'AudioSweepDelete',
-        actions: ['s3:DeleteObject'],
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
         resources: [
           buckets.quarantine.arnForObjects(AUDIO_OBJECTS),
           buckets.documents.arnForObjects(AUDIO_OBJECTS),
@@ -386,12 +396,14 @@ export class Compute extends Construct {
         ],
       }),
     );
+    role.addToPolicy(this.audioVersionList('AudioSweepListVersions', buckets));
+    // The daily AI opt-out check (privacy.ai_optout_check) runs here with the other scheduled jobs.
     role.addToPolicy(
       new iam.PolicyStatement({
-        sid: 'AudioSweepListStt',
-        actions: ['s3:ListBucket'],
-        resources: [buckets.documents.bucketArn],
-        conditions: { StringLike: { 's3:prefix': [`${STT_OUTPUT_PREFIX}*`] } },
+        sid: 'AiOptOutCheck',
+        actions: ['organizations:DescribeEffectivePolicy'],
+        // Organizations has no resource type for an effective-policy read.
+        resources: ['*'],
       }),
     );
     // ADR-0024: the export worker unwraps the user's DEK to decrypt E columns and files. Decrypt
