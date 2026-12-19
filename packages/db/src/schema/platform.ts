@@ -47,13 +47,13 @@ export const deletionRequests = pgTable(
   (t) => [index('deletion_requests_status_idx').on(t.status, t.scheduledFor)],
 );
 
-/** audit_events (user, T-105). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
+/** audit_events (user, T-105). user_id is NULL only for system-actor events without a subject user (T-102). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
 export const auditEvents = pgTable(
   'audit_events',
   {
     id: pk(),
     userId: uuid('user_id')
-      .notNull()
+      
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     actor: text('actor').notNull(), // S1
     action: text('action').notNull(), // S1
