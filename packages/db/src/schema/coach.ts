@@ -138,7 +138,7 @@ export const practiceSessions = pgTable(
     ),
     check(
       'practice_sessions_failure_ck',
-      sql`${t.failure} IS NULL OR ${t.failure} IN ('stt_failed', 'too_short', 'no_speech', 'score_unavailable')`,
+      sql`${t.failure} IS NULL OR ${t.failure} IN ('stt_failed', 'too_short', 'too_long', 'no_speech', 'score_unavailable')`,
     ),
     check(
       'practice_sessions_question_key_ck',

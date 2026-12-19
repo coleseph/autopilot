@@ -9,7 +9,7 @@ import type { Tx } from './tx.js';
 
 export type PracticeMode = 'voice' | 'text';
 export type PracticeStatus = 'awaiting_answer' | 'transcribing' | 'scoring' | 'done' | 'failed';
-export type PracticeFailure = 'stt_failed' | 'too_short' | 'no_speech' | 'score_unavailable';
+export type PracticeFailure = 'stt_failed' | 'too_short' | 'too_long' | 'no_speech' | 'score_unavailable';
 
 export interface NewSession {
   readonly questionKey: string;

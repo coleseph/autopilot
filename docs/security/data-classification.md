@@ -1234,7 +1234,7 @@ Owner **user** · RLS **yes** · item T-602 · retention: audio 24 h; rest until
 | `rubric_version` | S0 |  |  |
 | `stt_provider` | S0 |  |  |
 | `stt_job_id` | S1 |  | random provider job name; carries no user or session id |
-| `failure` | S1 |  | stt_failed \| too_short \| no_speech \| score_unavailable |
+| `failure` | S1 |  | stt_failed \| too_short \| too_long \| no_speech \| score_unavailable |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

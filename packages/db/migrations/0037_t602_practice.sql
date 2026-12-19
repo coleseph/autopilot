@@ -16,7 +16,7 @@ ALTER TABLE "practice_sessions" ADD COLUMN "stt_job_id" uuid;--> statement-break
 ALTER TABLE "practice_sessions" ADD COLUMN "failure" text;--> statement-breakpoint
 ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_mode_ck" CHECK ("practice_sessions"."mode" IS NULL OR "practice_sessions"."mode" IN ('voice', 'text'));--> statement-breakpoint
 ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_status_ck" CHECK ("practice_sessions"."status" IN ('awaiting_answer', 'transcribing', 'scoring', 'done', 'failed'));--> statement-breakpoint
-ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_failure_ck" CHECK ("practice_sessions"."failure" IS NULL OR "practice_sessions"."failure" IN ('stt_failed', 'too_short', 'no_speech', 'score_unavailable'));--> statement-breakpoint
+ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_failure_ck" CHECK ("practice_sessions"."failure" IS NULL OR "practice_sessions"."failure" IN ('stt_failed', 'too_short', 'too_long', 'no_speech', 'score_unavailable'));--> statement-breakpoint
 ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_question_key_ck" CHECK ("practice_sessions"."question_key" IS NULL OR "practice_sessions"."question_key" ~ '^(pack|req|common):[A-Za-z0-9_-]{1,64}$');--> statement-breakpoint
 ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_question_text_ck" CHECK ("practice_sessions"."question_text" IS NULL OR char_length("practice_sessions"."question_text") <= 400);--> statement-breakpoint
 ALTER TABLE "practice_sessions" ADD CONSTRAINT "practice_sessions_duration_ck" CHECK ("practice_sessions"."duration_ms" IS NULL OR "practice_sessions"."duration_ms" BETWEEN 0 AND 180000);--> statement-breakpoint
