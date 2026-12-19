@@ -106,7 +106,7 @@ export const usageLedger = pgTable(
     meter: text('meter').notNull(), // S1
     quantity: bigint('quantity', { mode: 'number' }).notNull(), // S1
     period: text('period'), // S1
-    /** pending | sent | local | expired | voided (T-508 part 3b, migration 0038). */
+    /** pending | sent | local | expired | voided (T-508 part 3b, migration 0039). */
     meterState: text('meter_state').notNull().default('pending'), // S1
     meterSentAt: timestamp('meter_sent_at', TZ), // S1
     /** The act this row counts (application id); one row per (meter, act). */

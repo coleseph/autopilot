@@ -30,6 +30,7 @@ const full: WorkerWiring = {
     billingSync: def('billing.sync'),
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
+    practice: def('coach.practice'),
   },
   notify: {} as NotifyDeps,
   gmail: {} as GmailWorker,
