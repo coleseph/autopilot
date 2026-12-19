@@ -288,10 +288,13 @@ function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): v
 }
 
 const IRREGULAR_PAST = new Set(
-  'built led ran wrote made did was were had took won began drove grew led held kept met sold taught thought brought'.split(
+  'built led ran wrote made did was were had took won began drove grew held kept met sold taught thought brought'.split(
     ' ',
   ),
 );
+
+const PRESENT_HISTORY = new Set(['am', 'currently', 'join', 'joined']);
+const WORKING = new Set(['work', 'works', 'working']);
 
 /**
  * An allowed entity (the posting's company or job title) may be named, but a claim of past or
@@ -308,9 +311,16 @@ function checkAllowedEntityUse(
   const support = normalizeLoose(supportText);
   const named = entities.map(normalizeLoose).filter((e) => e !== '' && lower.includes(e));
   if (!named.some((e) => !support.includes(e))) return;
-  const words = lower.split(/[^\p{L}]+/u).filter((w) => w.length > 2);
-  if (words.some((w) => IRREGULAR_PAST.has(w) || (w.endsWith('ed') && w.length > 4)))
-    add('unsupported_claim', 'block', 'entity_history');
+  const words = lower.split(/[^\p{L}]+/u).filter((w) => w !== '');
+  const history = words.some(
+    (w, i) =>
+      IRREGULAR_PAST.has(w) ||
+      (w.endsWith('ed') && w.length > 4) ||
+      // Present-tense history ("I work at", "I am at", "currently") unless it is a wish ("to work").
+      PRESENT_HISTORY.has(w) ||
+      (WORKING.has(w) && words[i - 1] !== 'to'),
+  );
+  if (history) add('unsupported_claim', 'block', 'entity_history');
 }
 
 /** All issues for one claim. Empty means the claim is fully supported. */

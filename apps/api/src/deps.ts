@@ -14,6 +14,7 @@ import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
+import type { NeedsYouService } from './needs-you/types';
 
 export interface Principal {
   userId: string;
@@ -82,4 +83,6 @@ export interface AppDeps {
   answers: AnswersService;
   experience: ExperienceService;
   applications: ApplicationsService;
+  /** Needs-you queue (T-410). */
+  needsYou: NeedsYouService;
 }

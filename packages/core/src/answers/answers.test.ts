@@ -405,10 +405,13 @@ describe('checkComposedAnswer', () => {
       'I worked at Globex on payments.',
       'I built payments systems for Globex.',
       'At Globex I led the Redis cache work.',
+      'I work at Globex on payments.',
+      'I am currently at Globex.',
     ])
       expect(run(t).sentences, t).toHaveLength(1);
+    expect(run('I would like to work at Globex on Redis caching.').sentences).toHaveLength(2);
     // Naming the company without claiming history is fine, and a fact that names it supports it.
-    expect(run('At Globex I would apply that Redis cache work.').sentences).toHaveLength(2);
+    expect(run('At Globex I would apply that Redis cache.').sentences).toHaveLength(2);
     const withGlobex = [...FACTS, fact('f3', 'r3', 'Built payments systems at Globex')];
     expect(
       checkComposedAnswer(

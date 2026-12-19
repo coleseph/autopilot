@@ -188,12 +188,32 @@ export const needsYouItems = pgTable(
     suggestedFactIds: uuid('suggested_fact_ids').array(), // S1
     resolution: text('resolution'), // S2 F
     resolvedAt: timestamp('resolved_at', TZ), // S1
+    fieldSignature: text('field_signature'), // S0
+    intentKey: text('intent_key'), // S0
+    workflowId: text('workflow_id'), // S1
+    resolutionKind: text('resolution_kind'), // S1
     ...timestamps(),
   },
   (t) => [
     index('needs_you_items_open_idx')
       .on(t.userId, t.createdAt)
       .where(sql`resolved_at is null`),
+    uniqueIndex('needs_you_items_open_field_key')
+      .on(t.applicationId, t.fieldSignature)
+      .where(sql`resolved_at is null and kind = 'field'`),
+    uniqueIndex('needs_you_items_open_application_key')
+      .on(t.applicationId)
+      .where(sql`resolved_at is null and kind = 'application'`),
+    check('needs_you_items_kind_ck', sql`${t.kind} in ('field', 'application')`),
+    check('needs_you_items_field_ck', sql`${t.kind} <> 'field' or ${t.fieldSignature} is not null`),
+    check(
+      'needs_you_items_resolution_kind_ck',
+      sql`${t.resolutionKind} in ('answered_saved', 'answered_once', 'done', 'withdrawn')`,
+    ),
+    check(
+      'needs_you_items_resolved_ck',
+      sql`(${t.resolvedAt} is null) = (${t.resolutionKind} is null)`,
+    ),
   ],
 );
 
