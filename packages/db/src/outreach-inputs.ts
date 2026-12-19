@@ -30,25 +30,44 @@ export interface ProspectRow {
 
 const MATCH_STATUS = new Set(['scored', 'knocked_out', 'filtered']);
 
+type ProspectDbRow = {
+  job_id: string;
+  company_id: string;
+  company_name: string;
+  company_domain: string | null;
+  title: string;
+  requirements: RequirementLike[] | null;
+  status: string;
+  fit: number;
+  posted: string | null;
+  closed: boolean;
+  has_user_contact: boolean;
+};
+
+const toProspect = (r: ProspectDbRow): ProspectRow => ({
+  jobId: r.job_id,
+  companyId: r.company_id,
+  companyName: r.company_name,
+  companyDomain: r.company_domain,
+  title: r.title,
+  requirements: postingTermsFrom(r.requirements ?? [])
+    .slice(0, MAX_REQUIREMENTS)
+    .map((t) => t.slice(0, 100)),
+  matchStatus: r.status as ProspectRow['matchStatus'],
+  fit: r.fit,
+  postedAt: r.posted === null ? null : new Date(r.posted),
+  isOpen: !r.closed,
+  userIntent: true,
+  hasUserContact: r.has_user_contact,
+});
+
 /**
  * The user's scored matches on jobs of a known company where the user has shown intent: an
  * application in any state but withdrawn, or a saved link that resolved to the job. Best fit per
  * job across profiles, at most `MAX_PROSPECT_ROWS`.
  */
 export async function loadProspectRows(tx: Tx, userId: string): Promise<ProspectRow[]> {
-  const res = await tx.execute<{
-    job_id: string;
-    company_id: string;
-    company_name: string;
-    company_domain: string | null;
-    title: string;
-    requirements: RequirementLike[] | null;
-    status: string;
-    fit: number;
-    posted: string | null;
-    closed: boolean;
-    has_user_contact: boolean;
-  }>(sql`
+  const res = await tx.execute<ProspectDbRow>(sql`
     WITH intent AS (
       SELECT a.job_id FROM applications a
        WHERE a.user_id = ${userId} AND a.job_id IS NOT NULL AND a.state <> 'withdrawn'
@@ -71,35 +90,16 @@ export async function loadProspectRows(tx: Tx, userId: string): Promise<Prospect
            coalesce(j.posted_at, j.first_seen_at)::text AS posted,
            (j.closed_at IS NOT NULL) AS closed,
            EXISTS (SELECT 1 FROM contacts k
-                    WHERE k.user_id = ${userId} AND k.company_id = j.company_id
-                      AND k.source = 'user') AS has_user_contact
+                    WHERE k.user_id = ${userId} AND k.source = 'user'
+                      AND (k.company_id = j.company_id
+                           OR k.job_id IN (SELECT o.id FROM jobs o
+                                            WHERE o.company_id = j.company_id))) AS has_user_contact
       FROM best b
       JOIN jobs j ON j.id = b.job_id
       JOIN companies c ON c.id = j.company_id
      ORDER BY b.score DESC, b.job_id
      LIMIT ${MAX_PROSPECT_ROWS}`);
-  return res.rows.flatMap((r) =>
-    MATCH_STATUS.has(r.status)
-      ? [
-          {
-            jobId: r.job_id,
-            companyId: r.company_id,
-            companyName: r.company_name,
-            companyDomain: r.company_domain,
-            title: r.title,
-            requirements: postingTermsFrom(r.requirements ?? [])
-              .slice(0, MAX_REQUIREMENTS)
-              .map((t) => t.slice(0, 100)),
-            matchStatus: r.status as ProspectRow['matchStatus'],
-            fit: r.fit,
-            postedAt: r.posted === null ? null : new Date(r.posted),
-            isOpen: !r.closed,
-            userIntent: true,
-            hasUserContact: r.has_user_contact,
-          },
-        ]
-      : [],
-  );
+  return res.rows.flatMap((r) => (MATCH_STATUS.has(r.status) ? [toProspect(r)] : []));
 }
 
 export interface OutreachContactRow {
@@ -127,7 +127,11 @@ const toContact = (r: ContactDbRow): OutreachContactRow => ({
   bucket: r.role_bucket ?? 'role_address',
 });
 
-/** The user's own contacts at a company that are not marked suppressed. */
+/**
+ * The user's own contacts at a company that are not marked suppressed. A contact the user added
+ * names a job rather than a company (`contacts.add`), so a contact counts when either its company
+ * or its job's company is this one.
+ */
 export async function loadUserContactsAt(
   tx: Tx,
   userId: string,
@@ -135,8 +139,9 @@ export async function loadUserContactsAt(
 ): Promise<OutreachContactRow[]> {
   const res = await tx.execute<ContactDbRow>(sql`
     SELECT id, name, role_title, email, role_bucket FROM contacts
-     WHERE user_id = ${userId} AND company_id = ${companyId}
-       AND source = 'user' AND suppressed = false
+     WHERE user_id = ${userId} AND source = 'user' AND suppressed = false
+       AND (company_id = ${companyId}
+            OR job_id IN (SELECT id FROM jobs WHERE company_id = ${companyId}))
      ORDER BY created_at, id`);
   return res.rows.map(toContact);
 }

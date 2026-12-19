@@ -162,6 +162,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
       expect.objectContaining({ name: null, email: 'p1@acme.example', bucket: 'role_address' }),
     ]);
     expect(other).toEqual([]);
+    // Added from a job page: the contact names the job, not the company (contacts.add).
+    await withUserTx(db, a, (tx) =>
+      addUserContact(
+        tx,
+        a,
+        contact(3, { source: 'user', sourceUrl: null, companyId: null, jobId: noIntent }),
+      ),
+    );
+    const viaJob = await withUserTx(db, a, (tx) => loadUserContactsAt(tx, a, company));
+    expect(viaJob.map((c) => c.email)).toEqual(['p1@acme.example', 'p3@acme.example']);
     await tdb.pool.query('UPDATE contacts SET suppressed = true WHERE user_id = $1', [a]);
     expect(await withUserTx(db, a, (tx) => loadUserContactsAt(tx, a, company))).toEqual([]);
     await tdb.pool.query('UPDATE contacts SET suppressed = false WHERE user_id = $1', [a]);
