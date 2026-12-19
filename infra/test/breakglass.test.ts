@@ -195,7 +195,11 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
       EvaluationPeriods: 3,
       TreatMissingData: 'breaching',
     });
-    for (const a of [page, beat]) expect(JSON.stringify(a?.['AlarmActions'])).toContain('Topic');
+    // Only prod pages: break-glass is not used in dev, where the heartbeat would alarm for ever.
+    for (const a of [page, beat])
+      if (stack.stackName.includes('prod'))
+        expect(JSON.stringify(a?.['AlarmActions'])).toContain('Topic');
+      else expect(a?.['AlarmActions']).toBeUndefined();
     const filters = byPath('Breakglass', 'AWS::Logs::MetricFilter').map(([, r]) =>
       JSON.stringify(r.Properties?.['FilterPattern']),
     );
