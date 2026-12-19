@@ -5,7 +5,7 @@
  * grant and writes the audit row in the same transaction.
  */
 import { sql } from 'drizzle-orm';
-import type { SupportScope } from '@autopilot/contracts';
+import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import type { Database } from './client.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
@@ -143,5 +143,158 @@ export async function withSupportTx<T>(
     await tx.execute(sql`select set_config('app.staff_id', ${staff.staffId}, true)`);
     await tx.execute(sql`select set_config('app.trace_id', ${staff.traceId}, true)`);
     return fn(wrap(tx));
+  });
+}
+
+export interface StaffIdentity {
+  readonly staffId: string;
+  readonly role: StaffRole;
+  readonly email: string;
+  /** Active hardware keys; zero means the member must enrol before signing in. */
+  readonly keyCount: number;
+}
+
+export interface StaffKeyRecord {
+  readonly credentialId: string;
+  readonly publicKey: string;
+  readonly aaguid: string;
+  readonly signCount: number;
+  readonly transports: readonly string[];
+}
+
+export interface StaffListEntry {
+  readonly id: string;
+  readonly email: string;
+  readonly role: StaffRole;
+  readonly disabledAt: Date | null;
+  readonly keyCount: number;
+}
+
+/** Staff identity, key and audit functions (design section 5). The acting staff id is passed explicitly where a function checks it. */
+export interface StaffTx {
+  /** The active staff member for a verified SSO subject, or null. */
+  lookup(authSubject: string): Promise<StaffIdentity | null>;
+  keys(staffId: string): Promise<StaffKeyRecord[]>;
+  /** Consumes a one-time enrolment code and stores the key. Throws 42501 for a bad, used, expired or other member's code. */
+  registerKey(input: {
+    staffId: string;
+    codeHash: string;
+    credentialId: string;
+    publicKey: string;
+    aaguid: string;
+    transports: readonly string[];
+  }): Promise<void>;
+  /** Stores the new signature counter. False means it did not advance and the key was retired as possibly cloned. */
+  advanceCounter(credentialId: string, newCount: number): Promise<boolean>;
+  record(
+    staffId: string | null,
+    action: 'staff.sign_in' | 'staff.sign_in_failed' | 'staff.session.revoke_all',
+    detail: string,
+  ): Promise<void>;
+  /** Admin only. */
+  createStaff(
+    actorId: string,
+    input: { authSubject: string; email: string; role: StaffRole },
+  ): Promise<string>;
+  disableStaff(actorId: string, targetId: string): Promise<void>;
+  listStaff(actorId: string): Promise<StaffListEntry[]>;
+  issueEnrolment(
+    actorId: string,
+    targetId: string,
+    codeHash: string,
+    ttlMinutes: number,
+  ): Promise<Date>;
+}
+
+function wrapStaff(tx: SupportDbTx): StaffTx {
+  return {
+    async lookup(authSubject) {
+      const res = await tx.execute<{
+        staff_id: string;
+        role: StaffRole;
+        email: string;
+        key_count: number;
+      }>(sql`select * from staff_lookup(${authSubject})`);
+      const r = res.rows[0];
+      return r
+        ? { staffId: r.staff_id, role: r.role, email: r.email, keyCount: r.key_count }
+        : null;
+    },
+    async keys(staffId) {
+      const res = await tx.execute<{
+        credential_id: string;
+        public_key: string;
+        aaguid: string;
+        sign_count: string | number;
+        transports: string[] | null;
+      }>(sql`select * from staff_keys(${staffId}::uuid)`);
+      return res.rows.map((r) => ({
+        credentialId: r.credential_id,
+        publicKey: r.public_key,
+        aaguid: r.aaguid,
+        signCount: Number(r.sign_count),
+        transports: r.transports ?? [],
+      }));
+    },
+    async registerKey(i) {
+      await tx.execute(sql`select staff_key_register(${i.staffId}::uuid, ${i.codeHash}, ${i.credentialId},
+        ${i.publicKey}, ${i.aaguid}, ${`{${i.transports.map((t) => `"${t.replaceAll('"', '')}"`).join(',')}}`}::text[])`);
+    },
+    async advanceCounter(credentialId, newCount) {
+      const res = await tx.execute<{ ok: boolean }>(
+        sql`select staff_key_counter(${credentialId}, ${newCount}::bigint) as ok`,
+      );
+      return res.rows[0]?.ok === true;
+    },
+    async record(staffId, action, detail) {
+      await tx.execute(sql`select staff_record(${staffId}::uuid, ${action}, ${detail})`);
+    },
+    async createStaff(actorId, i) {
+      const res = await tx.execute<{ id: string }>(
+        sql`select staff_create(${actorId}::uuid, ${i.authSubject}, ${i.email}, ${i.role}) as id`,
+      );
+      return res.rows[0]?.id ?? '';
+    },
+    async disableStaff(actorId, targetId) {
+      await tx.execute(sql`select staff_disable(${actorId}::uuid, ${targetId}::uuid)`);
+    },
+    async listStaff(actorId) {
+      const res = await tx.execute<{
+        id: string;
+        email: string;
+        role: StaffRole;
+        disabled_at: Date | null;
+        key_count: number;
+      }>(sql`select * from staff_list(${actorId}::uuid)`);
+      return res.rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        role: r.role,
+        disabledAt: r.disabled_at === null ? null : new Date(r.disabled_at),
+        keyCount: r.key_count,
+      }));
+    },
+    async issueEnrolment(actorId, targetId, codeHash, ttlMinutes) {
+      const res = await tx.execute<{ expires: Date }>(
+        sql`select staff_enrol_issue(${actorId}::uuid, ${targetId}::uuid, ${codeHash}, ${ttlMinutes}::integer) as expires`,
+      );
+      return new Date(res.rows[0]?.expires ?? 0);
+    },
+  };
+}
+
+/**
+ * Runs fn in one transaction as autopilot_support for the staff sign-in path, where no staff member is
+ * authenticated yet. The role can only execute `staff_*` functions here; none returns user data.
+ */
+export async function withStaffTx<T>(
+  db: Database,
+  ctx: { readonly traceId: string },
+  fn: (tx: StaffTx) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role autopilot_support`);
+    await tx.execute(sql`select set_config('app.trace_id', ${ctx.traceId}, true)`);
+    return fn(wrapStaff(tx));
   });
 }

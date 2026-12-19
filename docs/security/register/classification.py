@@ -66,6 +66,9 @@ table("users", "Identity", "user", "T-101", KEEP, [
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
     ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
     ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA")))
+table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
+    ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
+    ("completed_at", "S1")))
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
@@ -151,6 +154,17 @@ table("answers", "Answers", "user", "T-206", KEEP, U(
     ("source", "S1", "", "user | pack | composed; risky intents must be user"),
     ("fact_ids", "S1"), ("confirmed_at", "S1")),
     note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("application_answers", "Answers", "user", "T-404", KEEP, U(
+    ("application_id", "S1"), ("field_signature", "S0", "", "hash of the form field; unique per application"),
+    ("intent_key", "S0", "", "null for unknown questions"),
+    ("decision", "S1", "", "stored | derive | compose_text | skip_optional | needs_you"),
+    ("status", "S1", "", "pending | ready | needs_you | superseded"),
+    ("answer_ref", "S1", "", "reference for stored answers (answers:<id>, override:<id>, account:<field>, pack:<id>); never an S3 value"),
+    ("value", "S2", "F", "derived or composed text only"),
+    ("fact_ids", "S1", "", "facts a composed or derived answer came from; required when a composed answer is ready"),
+    ("validator_report", "S1", "F", "provenance report: issue codes and paths only, never text"),
+    ("prompt_version", "S1")),
+    note="S3 values are never stored here; at submit time T-411 copies the resolved values into the encrypted snapshot.")
 table("question_observations", "Answers", "user", "T-205", "18 months, then aggregated", U(
     ("application_id", "S1"), ("ats", "S0"), ("raw_text", "S1", "UF", "employer-authored label, linked to the user"),
     ("normalized_text", "S1", "UF"), ("intent_id", "S0"), ("confidence", "S1"),
@@ -270,7 +284,9 @@ table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecyc
 table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(
     ("google_sub", "S2", "N"), ("email", "S2", "N"),
     ("enc_refresh_token", "S2", "KN", "dedicated KMS key; only the gmail worker role can decrypt"),
-    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1"), ("watch_expires_at", "S1"),
+    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1", "", "unused; superseded by history_cursor"),
+    ("history_cursor", "S1", "", "Gmail history id (decimal string) of the last synced change"),
+    ("last_sync_at", "S1"), ("last_push_at", "S1"), ("watch_expires_at", "S1"),
     ("mode", "S1", "", "dry_run | active"), ("status", "S1"), ("revoked_at", "S1")))
 table("email_rules", "Inbox", "user", "T-501", KEEP, U(
     ("kind", "S1"), ("query", "S2", "", "contains the user's plus address"), ("label", "S1"),
@@ -383,6 +399,15 @@ table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expir
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
+table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
+    ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
+    ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))
+table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry", G(
+    ("staff_user_id", "S0"), ("code_hash", "S2", "", "SHA-256 of a 128-bit random one-time code"), ("issued_by", "S0"), ("expires_at", "S0"),
+    ("consumed_at", "S0")))
+table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
+    ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
+    ("trace_id", "S0")))
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
     ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("scopes", "S1"),
     ("ticket_ref", "S1"), ("reason", "S1", "F"), ("expires_at", "S1"), ("revoked_at", "S1")))

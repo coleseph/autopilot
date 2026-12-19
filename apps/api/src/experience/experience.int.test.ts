@@ -1,6 +1,7 @@
-/** T-203 resume import API against real Postgres 16 (RLS, outbox in the same transaction). Skipped when DATABASE_URL is unset. */
+/** T-203 resume import and experience bank API against real Postgres 16 (RLS, outbox in the same transaction). Skipped when DATABASE_URL is unset. */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { UserKey } from '@autopilot/crypto';
+import { createDataAccess, encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +17,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
   let data: DataAccess;
   let app: FastifyInstance;
 
-  const call = (user: string, method: 'GET' | 'POST', url: string, body?: object) =>
+  const keyFor = (u: string) => new UserKey(u, 1, Buffer.alloc(32, u === A ? 1 : 2));
+  const call = (
+    user: string,
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    url: string,
+    body?: object,
+  ) =>
     app.inject({
       method,
       url,
@@ -51,7 +58,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
     app = await buildApp(
       testDeps({
         db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
-        experience: createExperienceService(),
+        experience: createExperienceService({
+          db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
+          keys: { get: (u) => Promise.resolve(keyFor(u)) },
+        }),
         principals: {
           resolve: (h) =>
             Promise.resolve(
@@ -136,5 +146,174 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
       .id;
     const res = await call(B, 'GET', `/v1/experience/imports/${id}`);
     expect(res.statusCode, res.body).toBe(404);
+  });
+
+  // ------------------------------------------------------------ bank (part 5)
+
+  const RESUME =
+    'Jane Doe\nAcme Corp, Staff Engineer, 2020 - 2023\n- Cut p95 latency 40% by rewriting the cache layer\n';
+  const QUOTE = 'Cut p95 latency 40% by rewriting the cache layer';
+
+  /** One reviewed import for `user` with one role and one unverified resume fact pointing at QUOTE. */
+  async function seedImport(user: string) {
+    const fileId = await file(user);
+    const importId = randomUUID();
+    const enc = encryptField(keyFor(user), resumeTextRef(user, importId), RESUME);
+    await tdb.pool.query(
+      "INSERT INTO resume_imports (id, user_id, file_id, status, enc_extracted_text, text_length) VALUES ($1, $2, $3, 'review', $4, $5)",
+      [importId, user, fileId, Buffer.from(enc), RESUME.length],
+    );
+    const item = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO experience_items (user_id, title, employer, origin, source_import_id, header_start, header_end) VALUES ($1, 'Staff Engineer', 'Acme Corp', 'resume', $2, 9, 51) RETURNING id",
+      [user, importId],
+    );
+    const itemId = item.rows[0]?.id ?? '';
+    const start = RESUME.indexOf(QUOTE);
+    const fact = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO experience_facts (user_id, experience_item_id, text, origin, source_import_id, span_start, span_end, text_hash) VALUES ($1, $2, $3, 'resume', $4, $5, $6, 'h') RETURNING id",
+      [user, itemId, QUOTE, importId, start, start + QUOTE.length],
+    );
+    return { importId, itemId, factId: fact.rows[0]?.id ?? '' };
+  }
+
+  it('lists the bank with new, sourced facts for the owner only', async () => {
+    const u = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      u,
+      `w_${u}`,
+      `${u.slice(0, 8)}@x.test`,
+    ]);
+    const { itemId, factId, importId } = await seedImport(u);
+    const res = await call(u, 'GET', '/v1/experience');
+    expect(res.statusCode, res.body).toBe(200);
+    const bank = res.json<{
+      items: {
+        id: string;
+        origin: string;
+        facts: { id: string; isNew: boolean; hasSource: boolean; verified: boolean }[];
+      }[];
+      latestImportId: string;
+    }>();
+    expect(bank.latestImportId).toBe(importId);
+    expect(bank.items).toHaveLength(1);
+    expect(bank.items[0]).toMatchObject({ id: itemId, origin: 'resume' });
+    expect(bank.items[0]?.facts).toEqual([
+      expect.objectContaining({ id: factId, isNew: true, hasSource: true, verified: false }),
+    ]);
+    const other = (await call(B, 'GET', '/v1/experience')).json<{ items: { id: string }[] }>();
+    expect(other.items.map((i) => i.id)).not.toContain(itemId);
+  });
+
+  it('shows the decrypted source excerpt to the owner, audited, and 404s anyone else', async () => {
+    const { factId, importId } = await seedImport(A);
+    const res = await call(A, 'GET', `/v1/experience/facts/${factId}/source`);
+    expect(res.statusCode, res.body).toBe(200);
+    const src = res.json<{ importId: string; before: string; quote: string; after: string }>();
+    expect(src).toEqual({
+      importId,
+      before: RESUME.slice(0, RESUME.indexOf(QUOTE)),
+      quote: QUOTE,
+      after: '\n',
+    });
+    expect(
+      await count(
+        "SELECT count(*)::int AS n FROM audit_events WHERE action = 'resume.source_view' AND target_id = $1",
+        [importId],
+      ),
+    ).toBe(1);
+    expect((await call(B, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(404);
+  });
+
+  it('edits a fact: text marks it user-edited, verify and never-use toggle; others get 404', async () => {
+    const { factId } = await seedImport(A);
+    let res = await call(A, 'PATCH', `/v1/experience/facts/${factId}`, {
+      text: 'Cut p95 latency 45% by rewriting the cache layer',
+      verified: true,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ userEdited: true, verified: true, isNew: false });
+    res = await call(A, 'PATCH', `/v1/experience/facts/${factId}`, {
+      neverUse: true,
+      verified: false,
+    });
+    expect(res.json()).toMatchObject({ neverUse: true, verified: false });
+    const row = await tdb.pool.query<{ text_hash: string }>(
+      'SELECT text_hash FROM experience_facts WHERE id = $1',
+      [factId],
+    );
+    expect(row.rows[0]?.text_hash).toMatch(/^[a-f0-9]{64}$/u);
+    expect((await call(A, 'PATCH', `/v1/experience/facts/${factId}`, {})).statusCode).toBe(400);
+    const theirs = await call(B, 'PATCH', `/v1/experience/facts/${factId}`, { neverUse: false });
+    expect(theirs.statusCode).toBe(404);
+    expect((await call(B, 'DELETE', `/v1/experience/facts/${factId}`)).statusCode).toBe(404);
+  });
+
+  it("refuses a manual fact under another user's item, and stores one under the caller's own", async () => {
+    const theirs = await seedImport(B);
+    const before = await count('SELECT count(*)::int AS n FROM experience_facts', []);
+    const res = await call(A, 'POST', '/v1/experience/facts', {
+      itemId: theirs.itemId,
+      text: 'Led a team of 12',
+    });
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json<{ error: { details?: unknown } }>().error.details).toEqual([
+      { path: 'itemId', code: 'invalid_reference' },
+    ]);
+    expect(await count('SELECT count(*)::int AS n FROM experience_facts', [])).toBe(before);
+
+    const mine = await seedImport(A);
+    const ok = await call(A, 'POST', '/v1/experience/facts', {
+      itemId: mine.itemId,
+      text: 'Mentored four engineers',
+      tools: ['Go'],
+    });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toMatchObject({
+      origin: 'user',
+      verified: true,
+      itemId: mine.itemId,
+      tools: ['Go'],
+    });
+  });
+
+  it('creates, edits and deletes items; an edit makes the item user-owned, delete takes its facts', async () => {
+    const created = await call(A, 'POST', '/v1/experience/items', {
+      title: 'Engineer',
+      employer: 'Initech',
+      start: { date: '2018-01-01', precision: 'month' },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    expect(created.json()).toMatchObject({ origin: 'user', title: 'Engineer', facts: [] });
+
+    const bad = await call(A, 'POST', '/v1/experience/items', {
+      title: 'Engineer',
+      start: { date: '2020-01-01', precision: 'year' },
+      end: { date: '2019-01-01', precision: 'year' },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const { itemId, factId } = await seedImport(A);
+    await tdb.pool.query(
+      "INSERT INTO projects (user_id, name, fact_ids) VALUES ($1, 'Cache', ARRAY[$2::uuid])",
+      [A, factId],
+    );
+    const edited = await call(A, 'PATCH', `/v1/experience/items/${itemId}`, {
+      title: 'Principal Engineer',
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(edited.json()).toMatchObject({ origin: 'user', title: 'Principal Engineer' });
+    expect(edited.json<{ facts: { id: string }[] }>().facts.map((f) => f.id)).toEqual([factId]);
+
+    expect((await call(B, 'DELETE', `/v1/experience/items/${itemId}`)).statusCode).toBe(404);
+    const del = await call(A, 'DELETE', `/v1/experience/items/${itemId}`);
+    expect(del.statusCode, del.body).toBe(200);
+    expect(
+      await count('SELECT count(*)::int AS n FROM experience_facts WHERE id = $1', [factId]),
+    ).toBe(0);
+    const proj = await tdb.pool.query<{ fact_ids: string[] }>(
+      "SELECT fact_ids FROM projects WHERE user_id = $1 AND name = 'Cache'",
+      [A],
+    );
+    expect(proj.rows[0]?.fact_ids).toEqual([]);
   });
 });

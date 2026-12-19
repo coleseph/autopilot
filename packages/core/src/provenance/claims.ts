@@ -6,6 +6,7 @@
 import { contentWords, numbersIn, toolInQuotes } from '../experience/faithfulness.js';
 import { normalizeLoose } from '../experience/normalize.js';
 import { findBannedPhrases } from '../voice/banned.js';
+import { trimEnd, trimStart } from './text.js';
 import type { CitableFact, Claim, ProvenanceIssue, VoiceRules } from './types.js';
 
 export const MAX_CLAIM_CHARS = 400;
@@ -84,7 +85,7 @@ function wordTokens(s: string): Set<string> {
   return out;
 }
 
-function claimGroupsIn(s: string): Set<string> {
+export function claimGroupsIn(s: string): Set<string> {
   const tokens = wordTokens(s);
   const hits = new Set<string>();
   for (const g of CLAIM_GROUPS) {
@@ -115,9 +116,11 @@ export interface ClaimCheckOptions {
   readonly postingTerms: readonly string[];
   readonly bannedPhrases: readonly string[];
   readonly voice?: VoiceRules | null;
+  /** Names a claim may use without a fact saying them (the posting's company and job title). */
+  readonly allowedEntities?: readonly string[];
 }
 
-type Add = (
+export type Add = (
   code: ProvenanceIssue['code'],
   severity: ProvenanceIssue['severity'],
   detail?: string,
@@ -145,7 +148,7 @@ function resolveCitations(
 }
 
 /** Every value in the claim must appear in a cited fact or its stored metric. */
-function checkNumbers(
+export function checkNumbers(
   text: string,
   cited: readonly CitableFact[],
   supportText: string,
@@ -174,18 +177,6 @@ function checkTerms(text: string, supportText: string, terms: readonly string[],
 const WORD_CHAR = /^[\p{L}\p{N}]$/u;
 const notWordChar = (c: string): boolean => !WORD_CHAR.test(c);
 
-/** Linear-time edge trims (an anchored `[...]+$` regex backtracks on long runs). */
-function trimEnd(s: string, drop: (c: string) => boolean): string {
-  let end = s.length;
-  while (end > 0 && drop(s.charAt(end - 1))) end--;
-  return s.slice(0, end);
-}
-function trimStart(s: string, drop: (c: string) => boolean): string {
-  let start = 0;
-  while (start < s.length && drop(s.charAt(start))) start++;
-  return s.slice(start);
-}
-
 /** Capitalised words, acronyms and dotted names a claim may use without a fact saying them. */
 const ENTITY_ALLOW = new Set(
   (
@@ -197,11 +188,47 @@ const ENTITY_ALLOW = new Set(
 const SENTENCE_END = /[.!?:;]$/u;
 
 /**
- * Names the cited facts don't contain: a capitalised word that doesn't start a sentence, an
- * acronym, or a dotted product or domain name ("Node.js", "example.com"). Posting terms are left
- * to checkTerms so one problem gives one issue. Matching against the facts ignores case.
+ * Words that may start a sentence without a fact containing them: common resume verbs and the
+ * nouns a summary starts with. Any other capitalised first word is checked like a name, so
+ * "Google partnered with us" cannot slip through as sentence case. Words ending in -ed, -ing or -ly
+ * are taken as ordinary verbs and adverbs.
  */
-function checkEntities(
+const COMMON_INITIAL = new Set(
+  (
+    'a an the this that these those my our i as at by for from in into on over to under with without while when where after before during ' +
+    'built build builds cut cuts drove led ran set made wrote rewrote rebuilt began begun took gave kept met won grew held ' +
+    'own run write lead make help helps work works ship ships use uses' +
+    ' engineer engineers developer developers manager analyst analysts designer scientist administrator architect consultant specialist ' +
+    'backend frontend front-end back-end full-stack fullstack senior staff principal junior lead data product software platform ' +
+    'site systems system web mobile cloud security machine infrastructure operations ops devops technical team hands-on experienced'
+  ).split(' '),
+);
+const ORDINARY_SUFFIX = /(?:ed|ing|ly)$/u;
+
+/** Characters or shapes that make a token a link or an address, never allowed without support. */
+const LINKISH = /:\/\/|^www\.|@/u;
+
+function isUnsupportedName(
+  raw: string,
+  word: string,
+  lower: string,
+  startsSentence: boolean,
+): boolean {
+  if (LINKISH.test(raw)) return true;
+  if (/^[A-Z][A-Z0-9&]+s?$/u.test(word) && /[A-Z].*[A-Z]/u.test(word)) return true; // acronym
+  if (/^\p{L}[\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word)) return true; // product.name or domain
+  if (!/^\p{Lu}/u.test(word)) return false;
+  if (!startsSentence) return true;
+  return !COMMON_INITIAL.has(lower) && !ORDINARY_SUFFIX.test(lower);
+}
+
+/**
+ * Names the cited facts don't contain: a capitalised word (a sentence's first word too, unless it
+ * is a common verb or role noun), an acronym, a dotted product or domain name ("Node.js",
+ * "example.com"), a link or an address. Posting terms are left to checkTerms so one problem gives
+ * one issue. Matching against the facts ignores case.
+ */
+export function checkEntities(
   text: string,
   supportText: string,
   terms: readonly string[],
@@ -213,21 +240,26 @@ function checkEntities(
       .flatMap((w) => [w, trimEnd(w, (c) => c === '.' || c === "'" || c === '-')]),
   );
   const term = new Set(terms.map(normalizeLoose));
-  const tokens = text.split(/\s+/u).filter((t) => t !== '');
   let sentenceStart = true;
-  for (const raw of tokens) {
+  for (const raw of text.split(/\s+/u)) {
     const word = trimEnd(trimStart(raw, notWordChar), notWordChar);
     const startsSentence = sentenceStart;
-    sentenceStart = SENTENCE_END.test(raw);
-    if (word === '') continue;
+    sentenceStart = raw === '' ? sentenceStart : SENTENCE_END.test(raw);
     const lower = normalizeLoose(word);
-    if (ENTITY_ALLOW.has(lower) || term.has(lower) || support.has(lower)) continue;
-    const acronym = /^[A-Z][A-Z0-9&]+s?$/u.test(word) && /[A-Z].*[A-Z]/u.test(word);
-    const dotted = /^\p{L}[\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word);
-    const capitalised = /^\p{Lu}/u.test(word) && !startsSentence;
-    if (acronym || dotted || capitalised) {
+    const known = word === '' || ENTITY_ALLOW.has(lower) || term.has(lower) || support.has(lower);
+    if ((!known || LINKISH.test(raw)) && isUnsupportedName(raw, word, lower, startsSentence)) {
       // One issue per claim is enough to block it; the detail never names the word.
       add('unsupported_claim', 'block', 'entity');
+      return;
+    }
+  }
+}
+
+/** A currency symbol is a money claim: it needs a cited fact that names money the same way. */
+function checkCurrency(text: string, supportText: string, add: Add): void {
+  for (const sym of ['$', '€', '£', '¥']) {
+    if (text.includes(sym) && !supportText.includes(sym)) {
+      add('unsupported_claim', 'block', 'currency');
       return;
     }
   }
@@ -253,6 +285,32 @@ function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): v
   if (v.avoidFirstPerson && /(?<![\p{L}])(?:i|my|me)(?![\p{L}])/iu.test(text)) {
     add('voice', 'warn', 'first_person');
   }
+}
+
+const IRREGULAR_PAST = new Set(
+  'built led ran wrote made did was were had took won began drove grew led held kept met sold taught thought brought'.split(
+    ' ',
+  ),
+);
+
+/**
+ * An allowed entity (the posting's company or job title) may be named, but a claim of past or
+ * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
+ * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks.
+ */
+function checkAllowedEntityUse(
+  text: string,
+  supportText: string,
+  entities: readonly string[],
+  add: Add,
+): void {
+  const lower = normalizeLoose(text);
+  const support = normalizeLoose(supportText);
+  const named = entities.map(normalizeLoose).filter((e) => e !== '' && lower.includes(e));
+  if (!named.some((e) => !support.includes(e))) return;
+  const words = lower.split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+  if (words.some((w) => IRREGULAR_PAST.has(w) || (w.endsWith('ed') && w.length > 4)))
+    add('unsupported_claim', 'block', 'entity_history');
 }
 
 /** All issues for one claim. Empty means the claim is fully supported. */
@@ -286,7 +344,14 @@ export function checkClaim(
   checkNumbers(text, cited, supportText, add);
   checkTerms(text, supportText, opts.postingTerms, add);
   checkWording(text, supportText, add);
-  checkEntities(text, supportText, opts.postingTerms, add);
+  checkEntities(
+    text,
+    supportText,
+    [...opts.postingTerms, ...(opts.allowedEntities ?? []).flatMap((e) => e.split(/\s+/u))],
+    add,
+  );
+  checkAllowedEntityUse(text, supportText, opts.allowedEntities ?? [], add);
+  checkCurrency(text, supportText, add);
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;

@@ -1,4 +1,12 @@
-import { defineContract, strict, Id, type Profile, type RouteContract } from '@autopilot/contracts';
+import {
+  AppError,
+  defineContract,
+  strict,
+  Id,
+  type Profile,
+  type RouteContract,
+} from '@autopilot/contracts';
+import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
@@ -9,6 +17,7 @@ import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { OnboardingService } from '../src/onboarding/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -122,6 +131,25 @@ export const fakePreferences: PreferencesService = {
   put: () => Promise.resolve(EMPTY_PREFS),
 };
 
+/** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
+export const fakeGmail: GmailConnectService = {
+  status: () =>
+    Promise.resolve({
+      connected: false,
+      status: 'not_connected',
+      mode: null,
+      connectedAt: null,
+      lastSyncAt: null,
+    }),
+  startConnect: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  completeConnect: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  setMode: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  activity: () => Promise.resolve([]),
+  requestUndo: () => Promise.reject(new AppError('not_found', 'Gmail is not configured')),
+  disconnect: () => Promise.resolve(),
+  handlePush: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
+};
+
 const NO_DELETION = { status: 'none' as const, requestedAt: null, scheduledFor: null };
 /** Static privacy service for route-level tests; the real one is exercised in privacy.int.test.ts. */
 export const fakePrivacy: PrivacyService = {
@@ -148,6 +176,13 @@ export const fakeAnswers: AnswersService = {
   selfIdComplete: () => Promise.resolve(false),
 };
 
+const EMPTY_ONBOARDING = { steps: [], currentStep: null, complete: false };
+/** Static onboarding service for route-level tests; the real one is exercised in onboarding.int.test.ts. */
+export const fakeOnboarding: OnboardingService = {
+  get: () => Promise.resolve(EMPTY_ONBOARDING),
+  record: () => Promise.resolve(EMPTY_ONBOARDING),
+};
+
 const FAKE_IMPORT = {
   id: R1,
   fileId: R1,
@@ -157,11 +192,49 @@ const FAKE_IMPORT = {
   stats: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
+const FAKE_FACT = {
+  id: R1,
+  itemId: null,
+  text: 'Shipped it',
+  metric: null,
+  tools: [],
+  origin: 'user' as const,
+  verified: true,
+  neverUse: false,
+  isPublic: false,
+  isNew: false,
+  userEdited: false,
+  hasSource: false,
+};
+const FAKE_ITEM = {
+  id: R1,
+  kind: 'role' as const,
+  origin: 'user' as const,
+  employer: null,
+  title: 'Engineer',
+  location: null,
+  employmentType: null,
+  start: null,
+  end: null,
+  isCurrent: false,
+  facts: [],
+};
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
   getImport: () => Promise.resolve(FAKE_IMPORT),
+  ownsFact: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  ownsItem: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  bank: () =>
+    Promise.resolve({ items: [], otherFacts: [], projects: [], skills: [], latestImportId: null }),
+  factSource: () => Promise.resolve({ importId: R1, before: '', quote: 'q', after: '' }),
+  updateFact: () => Promise.resolve(FAKE_FACT),
+  deleteFact: () => Promise.resolve(),
+  createFact: () => Promise.resolve(FAKE_FACT),
+  createItem: () => Promise.resolve(FAKE_ITEM),
+  updateItem: () => Promise.resolve(FAKE_ITEM),
+  deleteItem: () => Promise.resolve(),
 };
 
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
@@ -191,9 +264,11 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     db: okDb,
     profiles: fakeProfiles,
     privacy: fakePrivacy,
+    onboarding: fakeOnboarding,
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
+    gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
     logger: { error: (o) => void errors.push(o), info: () => undefined },

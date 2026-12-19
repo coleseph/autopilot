@@ -17,12 +17,13 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-76 tables, 822 columns: 5 S3, 54 S2, 500 S1, 263 S0.
+81 tables, 871 columns: 5 S3, 58 S2, 522 S1, 286 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`onboarding_steps`](#onboarding_steps) | Identity | user | yes | S1 | T-208 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -39,6 +40,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
 | [`answers`](#answers) | Answers | user | yes | S3 | T-206 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_answers`](#application_answers) | Answers | user | yes | S2 | T-404 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_observations`](#question_observations) | Answers | user | yes | S1 | T-205 | 18 months, then aggregated |
 | [`title_catalog`](#title_catalog) | Catalog | global | no | S0 | T-201 | versioned |
 | [`title_families`](#title_families) | Catalog | global | no | S0 | T-201 | versioned |
@@ -96,6 +98,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
 | [`staff_users`](#staff_users) | Platform | system | no | S2 | T-512 | employment + 1 year |
+| [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
+| [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
+| [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
 
 ## 3. Columns by table
@@ -139,6 +144,20 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### onboarding_steps
+
+Owner **user** · RLS **yes** · item T-208 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `step` | S1 |  | closed enum of onboarding steps |
+| `outcome` | S1 |  | done \| skipped |
+| `completed_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -450,6 +469,29 @@ Viewing or changing an S3 answer writes an audit event (T-206).
 | `source` | S1 |  | user \| pack \| composed; risky intents must be user |
 | `fact_ids` | S1 |  |  |
 | `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_answers
+
+Owner **user** · RLS **yes** · item T-404 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+S3 values are never stored here; at submit time T-411 copies the resolved values into the encrypted snapshot.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `field_signature` | S0 |  | hash of the form field; unique per application |
+| `intent_key` | S0 |  | null for unknown questions |
+| `decision` | S1 |  | stored \| derive \| compose_text \| skip_optional \| needs_you |
+| `status` | S1 |  | pending \| ready \| needs_you \| superseded |
+| `answer_ref` | S1 |  | reference for stored answers (answers:<id>, override:<id>, account:<field>, pack:<id>); never an S3 value |
+| `value` | S2 | F | derived or composed text only |
+| `fact_ids` | S1 |  | facts a composed or derived answer came from; required when a composed answer is ready |
+| `validator_report` | S1 | F | provenance report: issue codes and paths only, never text |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -966,7 +1008,10 @@ Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
 | `enc_refresh_token` | S2 | KN | dedicated KMS key; only the gmail worker role can decrypt |
 | `enc_access_token` | S2 | KN |  |
 | `scopes` | S1 |  |  |
-| `history_id` | S1 |  |  |
+| `history_id` | S1 |  | unused; superseded by history_cursor |
+| `history_cursor` | S1 |  | Gmail history id (decimal string) of the last synced change |
+| `last_sync_at` | S1 |  |  |
+| `last_push_at` | S1 |  |  |
 | `watch_expires_at` | S1 |  |  |
 | `mode` | S1 |  | dry_run \| active |
 | `status` | S1 |  |  |
@@ -1493,6 +1538,52 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `email` | S2 |  |  |
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_security_keys
+
+Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `credential_id` | S2 |  |  |
+| `public_key` | S2 |  |  |
+| `aaguid` | S0 |  |  |
+| `sign_count` | S0 |  |  |
+| `transports` | S0 |  |  |
+| `revoked_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_enrolments
+
+Owner **system** · RLS **no** · item T-512 · retention: 30 days after expiry
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `code_hash` | S2 |  | SHA-256 of a 128-bit random one-time code |
+| `issued_by` | S0 |  |  |
+| `expires_at` | S0 |  |  |
+| `consumed_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_audit_events
+
+Owner **system** · RLS **no** · item T-512 · retention: 3 years
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `action` | S0 |  |  |
+| `detail` | S1 |  | closed-list reasons and hashed identifiers only |
+| `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "3e64a2cc832bae31e5125ab7",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@6e88eed228d3",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Managed the Jira backlog for a team of 6 engineers\",\"factIds\":[\"0190f000-0000-7000-8000-000000009ca5\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000009c40\",\"bullets\":[{\"text\":\"Led the onboarding redesign that raised week-one activation from 31% to 38%\",\"factIds\":[\"0190f000-0000-7000-8000-000000009c41\"]},{\"text\":\"Ran weekly Amplitude reviews with design and engineering\",\"factIds\":[\"0190f000-0000-7000-8000-000000009c42\"]},{\"text\":\"Wrote the pricing page spec shipped in Q3 2022\",\"factIds\":[\"0190f000-0000-7000-8000-000000009c43\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-000000009ca4\",\"bullets\":[{\"text\":\"Managed the Jira backlog for a team of 6 engineers\",\"factIds\":[\"0190f000-0000-7000-8000-000000009ca5\"]},{\"text\":\"Interviewed 40 customers to scope the itinerary sharing feature\",\"factIds\":[\"0190f000-0000-7000-8000-000000009ca6\"]}]}],\"skills\":[\"SQL\",\"Jira\",\"Amplitude\",\"Figma\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1049,
+      "outputTokens": 1728,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

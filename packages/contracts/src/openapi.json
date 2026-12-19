@@ -324,6 +324,1118 @@
         }
       }
     },
+    "/v1/experience": {
+      "get": {
+        "operationId": "experience.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                          "origin": { "type": "string", "enum": ["resume", "user"] },
+                          "employer": { "type": ["string", "null"] },
+                          "title": { "type": "string" },
+                          "location": { "type": ["string", "null"] },
+                          "employmentType": { "type": ["string", "null"] },
+                          "start": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "precision": { "type": "string", "enum": ["year", "month"] }
+                                },
+                                "required": ["date", "precision"],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "end": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "precision": { "type": "string", "enum": ["year", "month"] }
+                                },
+                                "required": ["date", "precision"],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "isCurrent": { "type": "boolean" },
+                          "facts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "itemId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    { "type": "null" }
+                                  ]
+                                },
+                                "text": { "type": "string" },
+                                "metric": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": { "type": "number" },
+                                        "unit": { "type": "string" }
+                                      },
+                                      "required": ["value", "unit"],
+                                      "additionalProperties": false
+                                    },
+                                    { "type": "null" }
+                                  ]
+                                },
+                                "tools": { "type": "array", "items": { "type": "string" } },
+                                "origin": { "type": "string", "enum": ["resume", "user"] },
+                                "verified": { "type": "boolean" },
+                                "neverUse": { "type": "boolean" },
+                                "isPublic": { "type": "boolean" },
+                                "isNew": { "type": "boolean" },
+                                "userEdited": { "type": "boolean" },
+                                "hasSource": { "type": "boolean" }
+                              },
+                              "required": [
+                                "id",
+                                "itemId",
+                                "text",
+                                "metric",
+                                "tools",
+                                "origin",
+                                "verified",
+                                "neverUse",
+                                "isPublic",
+                                "isNew",
+                                "userEdited",
+                                "hasSource"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "origin",
+                          "employer",
+                          "title",
+                          "location",
+                          "employmentType",
+                          "start",
+                          "end",
+                          "isCurrent",
+                          "facts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "otherFacts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "text": { "type": "string" },
+                          "metric": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "value": { "type": "number" },
+                                  "unit": { "type": "string" }
+                                },
+                                "required": ["value", "unit"],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "tools": { "type": "array", "items": { "type": "string" } },
+                          "origin": { "type": "string", "enum": ["resume", "user"] },
+                          "verified": { "type": "boolean" },
+                          "neverUse": { "type": "boolean" },
+                          "isPublic": { "type": "boolean" },
+                          "isNew": { "type": "boolean" },
+                          "userEdited": { "type": "boolean" },
+                          "hasSource": { "type": "boolean" }
+                        },
+                        "required": [
+                          "id",
+                          "itemId",
+                          "text",
+                          "metric",
+                          "tools",
+                          "origin",
+                          "verified",
+                          "neverUse",
+                          "isPublic",
+                          "isNew",
+                          "userEdited",
+                          "hasSource"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "description": { "type": ["string", "null"] },
+                          "url": { "type": ["string", "null"] },
+                          "factIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "isPublic": { "type": "boolean" }
+                        },
+                        "required": ["id", "name", "description", "url", "factIds", "isPublic"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "skills": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "level": { "type": ["string", "null"] },
+                          "years": { "type": ["number", "null"] }
+                        },
+                        "required": ["id", "name", "level", "years"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "latestImportId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["items", "otherFacts", "projects", "skills", "latestImportId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/experience/facts/{factId}/source": {
+      "get": {
+        "operationId": "experience.factSource",
+        "parameters": [
+          {
+            "name": "factId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "importId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "before": { "type": "string" },
+                    "quote": { "type": "string" },
+                    "after": { "type": "string" }
+                  },
+                  "required": ["importId", "before", "quote", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "experience_fact",
+          "idParam": "factId"
+        }
+      }
+    },
+    "/v1/experience/facts/{factId}": {
+      "patch": {
+        "operationId": "experience.factUpdate",
+        "parameters": [
+          {
+            "name": "factId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string", "minLength": 3, "maxLength": 500 },
+                  "neverUse": { "type": "boolean" },
+                  "verified": { "type": "boolean" },
+                  "isPublic": { "type": "boolean" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "text": { "type": "string" },
+                    "metric": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": { "type": "number" },
+                            "unit": { "type": "string" }
+                          },
+                          "required": ["value", "unit"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "tools": { "type": "array", "items": { "type": "string" } },
+                    "origin": { "type": "string", "enum": ["resume", "user"] },
+                    "verified": { "type": "boolean" },
+                    "neverUse": { "type": "boolean" },
+                    "isPublic": { "type": "boolean" },
+                    "isNew": { "type": "boolean" },
+                    "userEdited": { "type": "boolean" },
+                    "hasSource": { "type": "boolean" }
+                  },
+                  "required": [
+                    "id",
+                    "itemId",
+                    "text",
+                    "metric",
+                    "tools",
+                    "origin",
+                    "verified",
+                    "neverUse",
+                    "isPublic",
+                    "isNew",
+                    "userEdited",
+                    "hasSource"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "experience_fact",
+          "idParam": "factId"
+        }
+      },
+      "delete": {
+        "operationId": "experience.factDelete",
+        "parameters": [
+          {
+            "name": "factId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "deleted": { "type": "boolean", "const": true } },
+                  "required": ["deleted"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "experience_fact",
+          "idParam": "factId"
+        }
+      }
+    },
+    "/v1/experience/facts": {
+      "post": {
+        "operationId": "experience.factCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "itemId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "text": { "type": "string", "minLength": 3, "maxLength": 500 },
+                  "metric": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": { "type": "number" },
+                          "unit": { "type": "string", "minLength": 1, "maxLength": 40 }
+                        },
+                        "required": ["value", "unit"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "tools": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+                  }
+                },
+                "required": ["itemId", "text"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "text": { "type": "string" },
+                    "metric": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": { "type": "number" },
+                            "unit": { "type": "string" }
+                          },
+                          "required": ["value", "unit"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "tools": { "type": "array", "items": { "type": "string" } },
+                    "origin": { "type": "string", "enum": ["resume", "user"] },
+                    "verified": { "type": "boolean" },
+                    "neverUse": { "type": "boolean" },
+                    "isPublic": { "type": "boolean" },
+                    "isNew": { "type": "boolean" },
+                    "userEdited": { "type": "boolean" },
+                    "hasSource": { "type": "boolean" }
+                  },
+                  "required": [
+                    "id",
+                    "itemId",
+                    "text",
+                    "metric",
+                    "tools",
+                    "origin",
+                    "verified",
+                    "neverUse",
+                    "isPublic",
+                    "isNew",
+                    "userEdited",
+                    "hasSource"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/experience/items": {
+      "post": {
+        "operationId": "experience.itemCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                  "employer": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 200 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "location": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 200 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "employmentType": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 60 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "start": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "precision": { "type": "string", "enum": ["year", "month"] }
+                        },
+                        "required": ["date", "precision"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "end": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "precision": { "type": "string", "enum": ["year", "month"] }
+                        },
+                        "required": ["date", "precision"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "isCurrent": { "type": "boolean" },
+                  "title": { "type": "string", "minLength": 1, "maxLength": 200 }
+                },
+                "required": ["title"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                    "origin": { "type": "string", "enum": ["resume", "user"] },
+                    "employer": { "type": ["string", "null"] },
+                    "title": { "type": "string" },
+                    "location": { "type": ["string", "null"] },
+                    "employmentType": { "type": ["string", "null"] },
+                    "start": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "precision": { "type": "string", "enum": ["year", "month"] }
+                          },
+                          "required": ["date", "precision"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "end": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "precision": { "type": "string", "enum": ["year", "month"] }
+                          },
+                          "required": ["date", "precision"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "isCurrent": { "type": "boolean" },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "text": { "type": "string" },
+                          "metric": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "value": { "type": "number" },
+                                  "unit": { "type": "string" }
+                                },
+                                "required": ["value", "unit"],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "tools": { "type": "array", "items": { "type": "string" } },
+                          "origin": { "type": "string", "enum": ["resume", "user"] },
+                          "verified": { "type": "boolean" },
+                          "neverUse": { "type": "boolean" },
+                          "isPublic": { "type": "boolean" },
+                          "isNew": { "type": "boolean" },
+                          "userEdited": { "type": "boolean" },
+                          "hasSource": { "type": "boolean" }
+                        },
+                        "required": [
+                          "id",
+                          "itemId",
+                          "text",
+                          "metric",
+                          "tools",
+                          "origin",
+                          "verified",
+                          "neverUse",
+                          "isPublic",
+                          "isNew",
+                          "userEdited",
+                          "hasSource"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "origin",
+                    "employer",
+                    "title",
+                    "location",
+                    "employmentType",
+                    "start",
+                    "end",
+                    "isCurrent",
+                    "facts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/experience/items/{itemId}": {
+      "patch": {
+        "operationId": "experience.itemUpdate",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                  "employer": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 200 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "location": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 200 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "employmentType": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 60 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "start": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "precision": { "type": "string", "enum": ["year", "month"] }
+                        },
+                        "required": ["date", "precision"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "end": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "precision": { "type": "string", "enum": ["year", "month"] }
+                        },
+                        "required": ["date", "precision"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "isCurrent": { "type": "boolean" },
+                  "title": { "type": "string", "minLength": 1, "maxLength": 200 }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                    "origin": { "type": "string", "enum": ["resume", "user"] },
+                    "employer": { "type": ["string", "null"] },
+                    "title": { "type": "string" },
+                    "location": { "type": ["string", "null"] },
+                    "employmentType": { "type": ["string", "null"] },
+                    "start": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "precision": { "type": "string", "enum": ["year", "month"] }
+                          },
+                          "required": ["date", "precision"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "end": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "precision": { "type": "string", "enum": ["year", "month"] }
+                          },
+                          "required": ["date", "precision"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "isCurrent": { "type": "boolean" },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "text": { "type": "string" },
+                          "metric": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "value": { "type": "number" },
+                                  "unit": { "type": "string" }
+                                },
+                                "required": ["value", "unit"],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "tools": { "type": "array", "items": { "type": "string" } },
+                          "origin": { "type": "string", "enum": ["resume", "user"] },
+                          "verified": { "type": "boolean" },
+                          "neverUse": { "type": "boolean" },
+                          "isPublic": { "type": "boolean" },
+                          "isNew": { "type": "boolean" },
+                          "userEdited": { "type": "boolean" },
+                          "hasSource": { "type": "boolean" }
+                        },
+                        "required": [
+                          "id",
+                          "itemId",
+                          "text",
+                          "metric",
+                          "tools",
+                          "origin",
+                          "verified",
+                          "neverUse",
+                          "isPublic",
+                          "isNew",
+                          "userEdited",
+                          "hasSource"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "origin",
+                    "employer",
+                    "title",
+                    "location",
+                    "employmentType",
+                    "start",
+                    "end",
+                    "isCurrent",
+                    "facts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "experience_item",
+          "idParam": "itemId"
+        }
+      },
+      "delete": {
+        "operationId": "experience.itemDelete",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "deleted": { "type": "boolean", "const": true } },
+                  "required": ["deleted"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "experience_item",
+          "idParam": "itemId"
+        }
+      }
+    },
     "/v1/files/uploads": {
       "post": {
         "operationId": "files.createUpload",
@@ -542,6 +1654,386 @@
                     }
                   },
                   "required": ["status", "checks"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/inbox/gmail": {
+      "get": {
+        "operationId": "inbox.gmail_status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "inbox.gmail_disconnect",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "disconnecting": { "type": "boolean", "const": true } },
+                  "required": ["disconnecting"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/connect": {
+      "post": {
+        "operationId": "inbox.gmail_connect_start",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "url": { "type": "string", "format": "uri" } },
+                  "required": ["url"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/callback": {
+      "post": {
+        "operationId": "inbox.gmail_connect_complete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                  "state": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$" }
+                },
+                "required": ["code", "state"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/mode": {
+      "put": {
+        "operationId": "inbox.gmail_mode_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "mode": { "type": "string", "enum": ["dry_run", "active"] } },
+                "required": ["mode"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] }
+                  },
+                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/activity": {
+      "get": {
+        "operationId": "inbox.gmail_activity",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "senderDomain": { "type": ["string", "null"] },
+                          "category": { "type": ["string", "null"] },
+                          "confidence": { "type": ["number", "null"] },
+                          "method": { "type": ["string", "null"] },
+                          "actionTaken": { "type": ["string", "null"] },
+                          "dryRun": { "type": "boolean" },
+                          "receivedAt": { "type": ["string", "null"] },
+                          "createdAt": { "type": "string" },
+                          "undoneAt": { "type": ["string", "null"] },
+                          "undoExpiresAt": { "type": ["string", "null"] }
+                        },
+                        "required": [
+                          "id",
+                          "senderDomain",
+                          "category",
+                          "confidence",
+                          "method",
+                          "actionTaken",
+                          "dryRun",
+                          "receivedAt",
+                          "createdAt",
+                          "undoneAt",
+                          "undoExpiresAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/inbox/gmail/activity/{eventId}/undo": {
+      "post": {
+        "operationId": "inbox.gmail_undo",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "queued": { "type": "boolean", "const": true } },
+                  "required": ["queued"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/webhooks/gmail": {
+      "post": {
+        "operationId": "inbox.gmail_push",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "properties": {
+                      "data": { "type": "string", "maxLength": 4096 },
+                      "messageId": { "type": "string", "maxLength": 200 }
+                    },
+                    "required": ["data", "messageId"],
+                    "additionalProperties": {}
+                  },
+                  "subscription": { "type": "string", "maxLength": 300 },
+                  "deliveryAttempt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["message", "subscription"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
                   "additionalProperties": false
                 }
               }
@@ -1444,6 +2936,208 @@
                     "answered": { "type": "boolean", "const": true }
                   },
                   "required": ["intentKey", "answered"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/onboarding": {
+      "get": {
+        "operationId": "onboarding.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "profile",
+                              "resume",
+                              "fact_review",
+                              "standard_questions",
+                              "title_pack",
+                              "targets",
+                              "autonomy",
+                              "inbox",
+                              "extension",
+                              "first_results"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "skippable": { "type": "boolean" },
+                          "status": {
+                            "type": "string",
+                            "enum": ["done", "skipped", "current", "upcoming"]
+                          }
+                        },
+                        "required": ["id", "label", "skippable", "status"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "currentStep": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "titles",
+                            "profile",
+                            "resume",
+                            "fact_review",
+                            "standard_questions",
+                            "title_pack",
+                            "targets",
+                            "autonomy",
+                            "inbox",
+                            "extension",
+                            "first_results"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "complete": { "type": "boolean" }
+                  },
+                  "required": ["steps", "currentStep", "complete"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/onboarding/steps/{step}": {
+      "post": {
+        "operationId": "onboarding.recordStep",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "titles",
+                "profile",
+                "resume",
+                "fact_review",
+                "standard_questions",
+                "title_pack",
+                "targets",
+                "autonomy",
+                "inbox",
+                "extension",
+                "first_results"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "outcome": { "type": "string", "enum": ["done", "skipped"] } },
+                "required": ["outcome"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "profile",
+                              "resume",
+                              "fact_review",
+                              "standard_questions",
+                              "title_pack",
+                              "targets",
+                              "autonomy",
+                              "inbox",
+                              "extension",
+                              "first_results"
+                            ]
+                          },
+                          "label": { "type": "string" },
+                          "skippable": { "type": "boolean" },
+                          "status": {
+                            "type": "string",
+                            "enum": ["done", "skipped", "current", "upcoming"]
+                          }
+                        },
+                        "required": ["id", "label", "skippable", "status"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "currentStep": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "titles",
+                            "profile",
+                            "resume",
+                            "fact_review",
+                            "standard_questions",
+                            "title_pack",
+                            "targets",
+                            "autonomy",
+                            "inbox",
+                            "extension",
+                            "first_results"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "complete": { "type": "boolean" }
+                  },
+                  "required": ["steps", "currentStep", "complete"],
                   "additionalProperties": false
                 }
               }

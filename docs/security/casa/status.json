@@ -1,0 +1,9 @@
+{
+  "$comment": "T-513 state. Fill in as each external step completes; tools/casa/revalidation.ts reads it daily.",
+  "brandVerifiedOn": null,
+  "verificationSubmittedOn": null,
+  "assuranceLevel": null,
+  "lab": null,
+  "letterOfValidationOn": null,
+  "restrictedScopeApprovedOn": null
+}

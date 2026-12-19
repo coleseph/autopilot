@@ -249,6 +249,61 @@ export const staffUsers = pgTable(
   ],
 );
 
+/** staff_security_keys (system, T-512). FIDO2 hardware keys; only a security-key AAGUID is accepted. Retention: employment + 1 year. */
+export const staffSecurityKeys = pgTable(
+  'staff_security_keys',
+  {
+    id: pk(),
+    staffUserId: uuid('staff_user_id')
+      .notNull()
+      .references(() => staffUsers.id), // S0
+    credentialId: text('credential_id').notNull(), // S2
+    publicKey: text('public_key').notNull(), // S2
+    aaguid: text('aaguid').notNull(), // S0
+    signCount: bigint('sign_count', { mode: 'number' }).default(0).notNull(), // S0
+    transports: text('transports').array(), // S0
+    revokedAt: timestamp('revoked_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('staff_security_keys_credential_key').on(t.credentialId),
+    index('staff_security_keys_staff_idx').on(t.staffUserId),
+  ],
+);
+
+/** staff_enrolments (system, T-512). One-time codes an admin issues so a staff member can register a key; only the hash is stored. Retention: 30 days after expiry. */
+export const staffEnrolments = pgTable(
+  'staff_enrolments',
+  {
+    id: pk(),
+    staffUserId: uuid('staff_user_id')
+      .notNull()
+      .references(() => staffUsers.id), // S0
+    codeHash: text('code_hash').notNull(), // S2
+    issuedBy: uuid('issued_by')
+      .notNull()
+      .references(() => staffUsers.id), // S0
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S0
+    consumedAt: timestamp('consumed_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('staff_enrolments_code_key').on(t.codeHash)],
+);
+
+/** staff_audit_events (system, T-512). Append-only record of staff actions that touch no single user. Retention: 3 years. */
+export const staffAuditEvents = pgTable(
+  'staff_audit_events',
+  {
+    id: pk(),
+    staffUserId: uuid('staff_user_id').references(() => staffUsers.id), // S0
+    action: text('action').notNull(), // S0
+    detail: text('detail'), // S1
+    traceId: text('trace_id'), // S0
+    ...timestamps(),
+  },
+  (t) => [index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt)],
+);
+
 /** support_access_grants (user, T-512). Retention: 3 years. */
 export const supportAccessGrants = pgTable(
   'support_access_grants',

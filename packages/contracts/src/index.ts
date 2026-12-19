@@ -14,8 +14,10 @@ export * from './routes/support';
 export * from './support';
 export * from './routes/voice';
 export * from './routes/privacy';
+export * from './routes/onboarding';
 export * from './routes/answers';
 export * from './routes/preferences';
+export * from './routes/inbox';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

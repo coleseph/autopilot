@@ -1,0 +1,201 @@
+/**
+ * Vector storage and recall (T-308, D-09). Job vectors are global and written by the discovery
+ * worker; fact vectors belong to one user and are written and read inside that user's RLS
+ * transaction. No function here calls a model: callers embed first, outside any transaction.
+ *
+ * Staleness: a job vector is current when its `content_hash` equals the job's own, so a changed
+ * posting is re-embedded on the next pass. A fact vector is current when `embedding` is set;
+ * whoever changes a fact's text must call `invalidateFactEmbedding` in the same transaction, and
+ * `setFactEmbedding` refuses a vector computed from text that has changed since it was read.
+ *
+ * Recall uses the HNSW indexes with cosine distance. pgvector filters after the index scan (before
+ * 0.8's iterative scans), so recall over-fetches and applies the open-job filter on the way out;
+ * closed jobs lose their vectors at the start of each embed pass so the index stays mostly open.
+ */
+import { sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export const EMBEDDING_DIMS = 1024;
+/** Candidates the ANN scan returns per wanted row before the open-job filter. */
+export const RECALL_OVERFETCH = 4;
+export const DEFAULT_EF_SEARCH = 80;
+
+export function toVectorLiteral(vector: readonly number[]): string {
+  if (vector.length !== EMBEDDING_DIMS || vector.some((x) => !Number.isFinite(x))) {
+    throw new Error(`a vector must have ${String(EMBEDDING_DIMS)} finite components`);
+  }
+  return `[${vector.join(',')}]`;
+}
+
+export interface JobToEmbed {
+  readonly id: string;
+  readonly title: string;
+  readonly descriptionText: string;
+  readonly contentHash: string;
+}
+
+/** Deletes vectors of closed jobs (they cannot be applied to) and returns how many. */
+export async function pruneClosedJobEmbeddings(tx: Tx): Promise<number> {
+  const res = await tx.execute(sql`DELETE FROM job_embeddings e USING jobs j
+    WHERE e.job_id = j.id AND j.closed_at IS NOT NULL`);
+  return res.rowCount ?? 0;
+}
+
+/** Open jobs with text and no vector for `model` that matches their current content hash. */
+export async function listJobsToEmbed(tx: Tx, model: string, limit: number): Promise<JobToEmbed[]> {
+  const res = await tx.execute<{
+    id: string;
+    title: string;
+    description_text: string;
+    content_hash: string;
+  }>(sql`
+    SELECT j.id, j.title, j.description_text, j.content_hash
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.content_hash IS NOT NULL
+      AND j.description_text IS NOT NULL AND btrim(j.description_text) <> ''
+      AND NOT EXISTS (SELECT 1 FROM job_embeddings e
+        WHERE e.job_id = j.id AND e.model = ${model} AND e.content_hash = j.content_hash)
+    ORDER BY j.last_seen_at DESC NULLS LAST, j.id
+    LIMIT ${limit}`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    descriptionText: r.description_text,
+    contentHash: r.content_hash,
+  }));
+}
+
+export interface JobEmbeddingWrite {
+  readonly jobId: string;
+  readonly model: string;
+  readonly vector: readonly number[];
+  readonly contentHash: string;
+}
+
+export async function upsertJobEmbeddings(
+  tx: Tx,
+  rows: readonly JobEmbeddingWrite[],
+): Promise<void> {
+  for (const r of rows) {
+    await tx.execute(sql`
+      INSERT INTO job_embeddings (job_id, model, vector, content_hash)
+      VALUES (${r.jobId}, ${r.model}, ${toVectorLiteral(r.vector)}::vector, ${r.contentHash})
+      ON CONFLICT (job_id, model) DO UPDATE
+        SET vector = EXCLUDED.vector, content_hash = EXCLUDED.content_hash`);
+  }
+}
+
+export interface RecallHit {
+  readonly jobId: string;
+  /** Cosine similarity in [-1, 1]; higher is closer. */
+  readonly similarity: number;
+}
+
+export interface RecallOptions {
+  readonly model: string;
+  readonly limit: number;
+  readonly efSearch?: number;
+}
+
+/**
+ * The `limit` open jobs nearest to `query`. Restricting to a candidate set (hard-filter results)
+ * is the caller's job through `restrictTo`; it is applied after the ANN scan, so pass a set that
+ * is a sizeable share of open jobs or accept fewer rows.
+ */
+export async function recallJobs(
+  tx: Tx,
+  query: readonly number[],
+  options: RecallOptions & { readonly restrictTo?: readonly string[] },
+): Promise<RecallHit[]> {
+  const q = toVectorLiteral(query);
+  const fetch = Math.max(options.limit, options.limit * RECALL_OVERFETCH);
+  await tx.execute(
+    sql`SELECT set_config('hnsw.ef_search', ${String(Math.max(options.efSearch ?? DEFAULT_EF_SEARCH, fetch))}, true)`,
+  );
+  const restrict =
+    options.restrictTo === undefined
+      ? sql``
+      : sql`AND c.job_id = ANY(${sql.raw('ARRAY[')}${sql.join(
+          options.restrictTo.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )}${sql.raw(']')})`;
+  const res = await tx.execute<{ job_id: string; distance: number }>(sql`
+    WITH cand AS (
+      SELECT job_id, vector <=> ${q}::vector AS distance
+      FROM job_embeddings
+      WHERE model = ${options.model}
+      ORDER BY vector <=> ${q}::vector
+      LIMIT ${fetch})
+    SELECT c.job_id, c.distance
+    FROM cand c JOIN jobs j ON j.id = c.job_id
+    WHERE j.closed_at IS NULL ${restrict}
+    ORDER BY c.distance
+    LIMIT ${options.limit}`);
+  return res.rows.map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }));
+}
+
+export interface FactToEmbed {
+  readonly id: string;
+  readonly text: string;
+  readonly tools: readonly string[];
+  readonly textHash: string | null;
+}
+
+/** The user's facts that have no vector (RLS limits this to the calling user). */
+export async function listFactsToEmbed(tx: Tx, limit: number): Promise<FactToEmbed[]> {
+  const res = await tx.execute<{
+    id: string;
+    text: string;
+    tools: string[] | null;
+    text_hash: string | null;
+  }>(sql`
+    SELECT id, text, tools, text_hash FROM experience_facts
+    WHERE embedding IS NULL AND never_use = false AND text IS NOT NULL AND btrim(text) <> ''
+    ORDER BY created_at, id
+    LIMIT ${limit}`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    text: r.text,
+    tools: r.tools ?? [],
+    textHash: r.text_hash,
+  }));
+}
+
+/** Stores the vector only if the fact's text hash is still the one that was embedded. */
+export async function setFactEmbedding(
+  tx: Tx,
+  factId: string,
+  vector: readonly number[],
+  textHash: string | null,
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    UPDATE experience_facts SET embedding = ${toVectorLiteral(vector)}::vector
+    WHERE id = ${factId} AND text_hash IS NOT DISTINCT FROM ${textHash}`);
+  return (res.rowCount ?? 0) > 0;
+}
+
+/** Call in the same transaction as any edit to a fact's text, so it is embedded again. */
+export async function invalidateFactEmbedding(tx: Tx, factId: string): Promise<void> {
+  await tx.execute(sql`UPDATE experience_facts SET embedding = NULL WHERE id = ${factId}`);
+}
+
+export interface FactHit {
+  readonly factId: string;
+  readonly similarity: number;
+}
+
+/** The calling user's usable facts nearest to `query` (RLS scopes the table). */
+export async function nearestFacts(
+  tx: Tx,
+  query: readonly number[],
+  limit: number,
+): Promise<FactHit[]> {
+  const q = toVectorLiteral(query);
+  const res = await tx.execute<{ id: string; distance: number }>(sql`
+    SELECT id, embedding <=> ${q}::vector AS distance
+    FROM experience_facts
+    WHERE embedding IS NOT NULL AND never_use = false
+    ORDER BY embedding <=> ${q}::vector
+    LIMIT ${limit}`);
+  return res.rows.map((r) => ({ factId: r.id, similarity: 1 - r.distance }));
+}

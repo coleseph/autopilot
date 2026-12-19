@@ -27,6 +27,7 @@ import {
   redactForModel,
   validateProposal,
   NORMALIZER_VERSION,
+  normalizeFactText,
 } from '@autopilot/core';
 import {
   applyMerge,
@@ -38,6 +39,7 @@ import {
   loadBank,
   loadImportSource,
   loadImportText,
+  resumeTextRef,
   setImportStatus,
   storeImportText,
   type DataAccess,
@@ -80,12 +82,7 @@ export type ResumeImportOutcome =
   | { status: 'done'; duplicateOf: string }
   | { status: 'failed'; error: ResumeImportError };
 
-const TEXT_REF = (userId: string, importId: string) => ({
-  userId,
-  table: 'resume_imports',
-  column: 'enc_extracted_text',
-  rowId: importId,
-});
+const TEXT_REF = resumeTextRef;
 
 const MIME_KIND: Readonly<Record<string, FileKind>> = {
   'application/pdf': 'pdf',
@@ -235,7 +232,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
               ...plan,
               insertProjects: plan.insertProjects.map((p) => ({
                 ...p,
-                facts: p.facts.map((f) => ({ ...f, textHash: sha256(f.text) })),
+                facts: p.facts.map((f) => ({ ...f, textHash: sha256(normalizeFactText(f.text)) })),
               })),
             };
             await applyMerge(tx, input.userId, input.importId, merge);

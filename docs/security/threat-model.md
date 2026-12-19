@@ -15,18 +15,18 @@ The tables in section 5 are generated from `register/threats.py`. Edit the regis
 
 Ranked by harm if lost.
 
-| # | Asset | Why it matters | Primary objective |
-|---|---|---|---|
-| A1 | Self-ID and other S3 answers (EEO, disability, veteran, criminal, DOB, IDs) | Special-category data; discrimination and legal exposure | Confidentiality |
-| A2 | Gmail access (`gmail.modify` refresh tokens) | Full read/modify of a personal mailbox; Google can revoke our access for everyone | Confidentiality |
-| A3 | Applications submitted in the user's name | A fabricated claim, wrong answer or unwanted submission harms the user's reputation with an employer, and it cannot be recalled | Integrity |
-| A4 | Interview and assessment signals in the inbox | Missing one costs the user a job | Availability / integrity |
-| A5 | Resumes, contact details, salary, work authorization (S2) | Identity theft, discrimination | Confidentiality |
-| A6 | Experience facts, tailored materials, scores (S1) | Private career data | Confidentiality |
-| A7 | Third-party contacts gathered for outreach | Personal data of people who are not our users | Confidentiality / lawful use |
-| A8 | Spend budget (LLM, speech, crawling) | Cost exhaustion | Availability |
-| A9 | Our standing with ATS vendors, employers, Google and the Chrome Web Store | Losing it ends the product | Integrity of behaviour |
-| A10 | Extension and build pipeline | One compromise reaches every user | Integrity |
+| #   | Asset                                                                       | Why it matters                                                                                                                  | Primary objective            |
+| --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| A1  | Self-ID and other S3 answers (EEO, disability, veteran, criminal, DOB, IDs) | Special-category data; discrimination and legal exposure                                                                        | Confidentiality              |
+| A2  | Gmail access (`gmail.modify` refresh tokens)                                | Full read/modify of a personal mailbox; Google can revoke our access for everyone                                               | Confidentiality              |
+| A3  | Applications submitted in the user's name                                   | A fabricated claim, wrong answer or unwanted submission harms the user's reputation with an employer, and it cannot be recalled | Integrity                    |
+| A4  | Interview and assessment signals in the inbox                               | Missing one costs the user a job                                                                                                | Availability / integrity     |
+| A5  | Resumes, contact details, salary, work authorization (S2)                   | Identity theft, discrimination                                                                                                  | Confidentiality              |
+| A6  | Experience facts, tailored materials, scores (S1)                           | Private career data                                                                                                             | Confidentiality              |
+| A7  | Third-party contacts gathered for outreach                                  | Personal data of people who are not our users                                                                                   | Confidentiality / lawful use |
+| A8  | Spend budget (LLM, speech, crawling)                                        | Cost exhaustion                                                                                                                 | Availability                 |
+| A9  | Our standing with ATS vendors, employers, Google and the Chrome Web Store   | Losing it ends the product                                                                                                      | Integrity of behaviour       |
+| A10 | Extension and build pipeline                                                | One compromise reaches every user                                                                                               | Integrity                    |
 
 **Hard rules that are also security objectives** (brief): never submit from tests or non-prod; never touch a CAPTCHA, bot challenge, email code or login wall; never invent experience; no LinkedIn, Indeed or Glassdoor automation; never delete user email.
 
@@ -64,24 +64,24 @@ Key properties the design relies on:
 
 ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
-| Service | Direction | Used by | Data classes sent | Auth | Owner item |
-|---|---|---|---|---|---|
-| Anthropic API (Sonnet 5.5, Opus 5.5) | out | llm-gateway | S0, S1, S2 fields a route declares; never N-flagged | API key (Secrets Manager) | T-106 |
-| Voyage AI embeddings | out | llm-gateway | S0 job text, S1 facts | API key | T-308 |
-| Amazon Transcribe streaming (ADR-0019) | internal (AWS) | coach worker | S2 audio | IAM role | T-602 |
-| WorkOS AuthKit (ADR-0006); sessions live in WorkOS | in/out | API, web | S2 email, name | API key, signed webhooks | T-103 |
-| Google OAuth, Gmail API, Pub/Sub | in/out | gmail worker, API | S2 message ids, labels; no bodies stored | OAuth client secret, per-user tokens (K), Pub/Sub OIDC | T-504 |
-| Stripe | in/out | billing | S2 customer id, email | secret key, webhook signing secret | T-508 |
-| ATS public APIs and boards (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable) | out | discovery | none | none | T-302/T-303 |
-| Company career pages (crawler) | out | discovery | none | none | T-304 |
-| Aggregators (HN via Algolia, The Muse, Arbeitnow; USAJOBS, Adzuna later) | out | discovery | none | API keys where needed | T-305 |
-| ATS application forms (Auto lane, prod only) | out | auto runner | S1–S3 answers for that one application | none (public forms) | T-409 |
-| Geocoding service | out | API | S2 location text | API key | T-204 |
-| Email delivery and web push | out | notify | S1 notification text (no S2/S3) | API key / VAPID | T-509 |
-| Sentry | out | all | scrubbed errors (no S2/S3) | DSN | T-112 |
-| Malware scanning engine | internal | files | S2 files | IAM | T-109 |
-| AWS (S3, KMS, RDS, Secrets Manager, ECS, CloudWatch) | internal | all | all classes, encrypted | IAM roles | T-006 |
-| GitHub Actions → AWS | in | CI | build artifacts | OIDC | T-003/T-006 |
+| Service                                                                                     | Direction      | Used by           | Data classes sent                                   | Auth                                                   | Owner item  |
+| ------------------------------------------------------------------------------------------- | -------------- | ----------------- | --------------------------------------------------- | ------------------------------------------------------ | ----------- |
+| Anthropic API (Sonnet 5.5, Opus 5.5)                                                        | out            | llm-gateway       | S0, S1, S2 fields a route declares; never N-flagged | API key (Secrets Manager)                              | T-106       |
+| Voyage AI embeddings                                                                        | out            | llm-gateway       | S0 job text, S1 facts                               | API key                                                | T-308       |
+| Amazon Transcribe streaming (ADR-0019)                                                      | internal (AWS) | coach worker      | S2 audio                                            | IAM role                                               | T-602       |
+| WorkOS AuthKit (ADR-0006); sessions live in WorkOS                                          | in/out         | API, web          | S2 email, name                                      | API key, signed webhooks                               | T-103       |
+| Google OAuth, Gmail API, Pub/Sub                                                            | in/out         | gmail worker, API | S2 message ids, labels; no bodies stored            | OAuth client secret, per-user tokens (K), Pub/Sub OIDC | T-504       |
+| Stripe                                                                                      | in/out         | billing           | S2 customer id, email                               | secret key, webhook signing secret                     | T-508       |
+| ATS public APIs and boards (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable) | out            | discovery         | none                                                | none                                                   | T-302/T-303 |
+| Company career pages (crawler)                                                              | out            | discovery         | none                                                | none                                                   | T-304       |
+| Aggregators (HN via Algolia, The Muse, Arbeitnow; USAJOBS, Adzuna later)                    | out            | discovery         | none                                                | API keys where needed                                  | T-305       |
+| ATS application forms (Auto lane, prod only)                                                | out            | auto runner       | S1–S3 answers for that one application              | none (public forms)                                    | T-409       |
+| Geocoding service                                                                           | out            | API               | S2 location text                                    | API key                                                | T-204       |
+| Email delivery and web push                                                                 | out            | notify            | S1 notification text (no S2/S3)                     | API key / VAPID                                        | T-509       |
+| Sentry                                                                                      | out            | all               | scrubbed errors (no S2/S3)                          | DSN                                                    | T-112       |
+| Malware scanning engine                                                                     | internal       | files             | S2 files                                            | IAM                                                    | T-109       |
+| AWS (S3, KMS, RDS, Secrets Manager, ECS, CloudWatch)                                        | internal       | all               | all classes, encrypted                              | IAM roles                                              | T-006       |
+| GitHub Actions → AWS                                                                        | in             | CI                | build artifacts                                     | OIDC                                                   | T-003/T-006 |
 
 ## 5. Threats by component
 
@@ -303,35 +303,35 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 ## 6. LLM-specific threats (OWASP Top 10 for LLM Applications 2025)
 
-| OWASP LLM 2025 | Where it applies | Threats | Main controls | Items |
-|---|---|---|---|---|
-| LLM01 Prompt injection | Job descriptions, form labels, emails, company pages, user free text | TM-LLM-01, TM-INB-04, AB-10 | Delimited untrusted blocks, tool-less schema-only routes, validators, injection eval sets | T-106, T-113, T-401, T-502 |
-| LLM02 Sensitive information disclosure | Prompts carrying profile data; shared caches | TM-LLM-02, TM-LLM-05 | `never_llm` guard from the register, declared route inputs, cross-user cache only for S0 inputs | T-106 |
-| LLM03 Supply chain | Model SDK, prompt files, eval datasets | TM-SUP-02 | SDK only in the gateway, pinned deps, prompt files hashed and reviewed | T-003, T-106 |
-| LLM04 Data and model poisoning | Shared intent exemplars, field mappings, embeddings | TM-LLM-06, AB-16 | Review or k-distinct-user promotion; per-user data never in global indexes | T-205, T-405, T-308 |
-| LLM05 Improper output handling | Tailored bullets, answers, filter XML, Markdown | TM-TLR-01, TM-WEB-01 | Zod output schemas, provenance and number validators, escaping on render | T-401, T-404, T-110 |
-| LLM06 Excessive agency | Agents, Auto runner, inbox actions | TM-AGT-01, TM-RUN-01, TM-INB-03 | No route has side effects; per-action approval; SubmitGate; label/archive only with undo | T-607, T-405, T-504 |
-| LLM07 System prompt leakage | Prompts | — | Prompts hold no secrets or user data from other users; leakage is low impact by design | T-106 |
-| LLM08 Vector and embedding weaknesses | pgvector indexes | TM-LLM-06, TM-DB-01 | Job vectors are S0; fact vectors are S1 under RLS; no cross-user vector search over user data | T-308, T-101 |
-| LLM09 Misinformation | Fit explanations, company briefs, strategy narrative | TM-TLR-01, TM-COA-02 | Cited sources, numbers checked against computed stats, human review | T-401, T-507, T-601 |
-| LLM10 Unbounded consumption | Every LLM-backed route, speech | TM-LLM-04, AB-10 | Per-user and per-route budgets that fail closed, rate limits, max tokens | T-106, T-112 |
+| OWASP LLM 2025                         | Where it applies                                                     | Threats                         | Main controls                                                                                   | Items                      |
+| -------------------------------------- | -------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| LLM01 Prompt injection                 | Job descriptions, form labels, emails, company pages, user free text | TM-LLM-01, TM-INB-04, AB-10     | Delimited untrusted blocks, tool-less schema-only routes, validators, injection eval sets       | T-106, T-113, T-401, T-502 |
+| LLM02 Sensitive information disclosure | Prompts carrying profile data; shared caches                         | TM-LLM-02, TM-LLM-05            | `never_llm` guard from the register, declared route inputs, cross-user cache only for S0 inputs | T-106                      |
+| LLM03 Supply chain                     | Model SDK, prompt files, eval datasets                               | TM-SUP-02                       | SDK only in the gateway, pinned deps, prompt files hashed and reviewed                          | T-003, T-106               |
+| LLM04 Data and model poisoning         | Shared intent exemplars, field mappings, embeddings                  | TM-LLM-06, AB-16                | Review or k-distinct-user promotion; per-user data never in global indexes                      | T-205, T-405, T-308        |
+| LLM05 Improper output handling         | Tailored bullets, answers, filter XML, Markdown                      | TM-TLR-01, TM-WEB-01            | Zod output schemas, provenance and number validators, escaping on render                        | T-401, T-404, T-110        |
+| LLM06 Excessive agency                 | Agents, Auto runner, inbox actions                                   | TM-AGT-01, TM-RUN-01, TM-INB-03 | No route has side effects; per-action approval; SubmitGate; label/archive only with undo        | T-607, T-405, T-504        |
+| LLM07 System prompt leakage            | Prompts                                                              | —                               | Prompts hold no secrets or user data from other users; leakage is low impact by design          | T-106                      |
+| LLM08 Vector and embedding weaknesses  | pgvector indexes                                                     | TM-LLM-06, TM-DB-01             | Job vectors are S0; fact vectors are S1 under RLS; no cross-user vector search over user data   | T-308, T-101               |
+| LLM09 Misinformation                   | Fit explanations, company briefs, strategy narrative                 | TM-TLR-01, TM-COA-02            | Cited sources, numbers checked against computed stats, human review                             | T-401, T-507, T-601        |
+| LLM10 Unbounded consumption            | Every LLM-backed route, speech                                       | TM-LLM-04, AB-10                | Per-user and per-route budgets that fail closed, rate limits, max tokens                        | T-106, T-112               |
 
 ## 7. Resource-intensive functions and business limits
 
 ASVS V2.1.3 and V15.1.3. Numbers are starting values; T-311 and T-508 own them and may tune them through config, but the hard ceilings change only by ADR.
 
-| Function | Cost driver | Limit | Owner |
-|---|---|---|---|
-| Applications submitted (all lanes, all profiles) | Employer goodwill, LLM spend | **Hard ceiling per user: 25 per day, 100 per week** (plan caps sit below it); same company once per 7 days; fit-threshold floor | T-311, T-202 |
-| Auto-lane attempts | Browser compute, employer goodwill | Off by default; per-board and per-user daily limits; stop on any challenge | T-409 |
-| Tailoring and free-text answers | LLM tokens | < $0.05 per application; per-user daily budget fails closed | T-106, T-401 |
-| Job enrichment | LLM tokens | Once per job version, shared across users; batch API for non-urgent | T-306 |
-| Resume parsing | CPU, LLM | 10 uploads per user per day; 10 MB; sandbox time limit | T-109, T-203 |
-| Crawling and board refresh | Third-party load | ≤ 2 requests/s per host globally; robots.txt; ETag | T-301 |
-| Voice practice | Speech-to-text minutes | Per-user daily minutes budget | T-602 |
-| Outreach and follow-ups | Recipients' inboxes | Weekly send cap per user; one message per contact per 30 days | T-604, T-603 |
-| Data export | DB and S3 load | 1 per user per day, step-up required | T-210 |
-| Auth endpoints | Abuse | Provider limits plus per-IP limits on magic-link requests | T-103 |
+| Function                                         | Cost driver                        | Limit                                                                                                                           | Owner        |
+| ------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Applications submitted (all lanes, all profiles) | Employer goodwill, LLM spend       | **Hard ceiling per user: 25 per day, 100 per week** (plan caps sit below it); same company once per 7 days; fit-threshold floor | T-311, T-202 |
+| Auto-lane attempts                               | Browser compute, employer goodwill | Off by default; per-board and per-user daily limits; stop on any challenge                                                      | T-409        |
+| Tailoring and free-text answers                  | LLM tokens                         | < $0.05 per application; per-user daily budget fails closed                                                                     | T-106, T-401 |
+| Job enrichment                                   | LLM tokens                         | Once per job version, shared across users; batch API for non-urgent                                                             | T-306        |
+| Resume parsing                                   | CPU, LLM                           | 10 uploads per user per day; 10 MB; sandbox time limit                                                                          | T-109, T-203 |
+| Crawling and board refresh                       | Third-party load                   | ≤ 2 requests/s per host globally; robots.txt; ETag                                                                              | T-301        |
+| Voice practice                                   | Speech-to-text minutes             | Per-user daily minutes budget                                                                                                   | T-602        |
+| Outreach and follow-ups                          | Recipients' inboxes                | Weekly send cap per user; one message per contact per 30 days                                                                   | T-604, T-603 |
+| Data export                                      | DB and S3 load                     | 1 per user per day, step-up required                                                                                            | T-210        |
+| Auth endpoints                                   | Abuse                              | Provider limits plus per-IP limits on magic-link requests                                                                       | T-103        |
 
 ## 8. Highest residual risks
 
