@@ -174,6 +174,70 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
+    "V3.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V3.3.1 every cookie is Secure and V3.3.3 carries the __Host- prefix"},
+    ],
+    "V3.3.3": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V3.3.1 every cookie is Secure and V3.3.3 carries the __Host- prefix"},
+    ],
+    "V3.3.2": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V3.3.2 every cookie sets SameSite"},
+    ],
+    "V3.3.4": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V3.3.4 only the CSRF cookie is readable by scripts"},
+    ],
+    "V7.2.4": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V7.2.4 a new session token is issued on every authentication"},
+    ],
+    "V3.5.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "web POST without matching csrf token is 403; extension is exempt"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "a state-changing web route without the matching token is 403; with it, ok"},
+    ],
+    "V3.5.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "only allowlisted origins; credentials for web origin only"},
+    ],
+    "V6.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/lockout.test.ts", "name": "locks after the limit, reports once, and unlocks after the duration"},
+        {"kind": "test", "path": "apps/api/test/auth/lockout.test.ts", "name": "doubles from 15 minutes and caps at 4 hours"},
+    ],
+    "V7.4.3": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "revoke-others keeps the current session (needs step-up)"},
+    ],
+    "V7.5.2": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "lists only the caller's sessions and marks the current one"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "revoking a session ends it at the provider and clears the cookies"},
+    ],
+    "V7.5.1": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a plain sign-in does not pass a stepUp route: 403 step_up_required"},
+    ],
+    "V16.3.1": [
+        {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "a sign-in, step-up and sign-out each record one event with a trace id and no secrets"},
+    ],
+    "V8.3.1": [
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+    ],
+    "V15.3.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects non-strict body schema"},
+    ],
+    "V15.3.7": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "duplicate scalar query param returns 400"},
+    ],
+    "V15.3.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "undeclared response field is stripped"},
+    ],
+    "V14.2.1": [
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects sensitive field in query or params (snake and camel case)"},
+    ],
+    "V15.3.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "with 1 hop, a spoofed first X-Forwarded-For hop is ignored"},
+    ],
+    "V2.4.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "rate limit keys by user, so one user cannot exhaust another"},
+    ],
+    "V9.2.3": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
 }
 
 # --------------------------------------------------------------------------------------------
