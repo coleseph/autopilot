@@ -161,6 +161,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
     expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
   });
 
+  it('lists stories saved together in a fixed order: by title, not by id', async () => {
+    // One transaction gives both rows the same created_at; ids alone would decide the order.
+    const newFact = async (text: string) =>
+      (
+        await tdb.pool.query<{ id: string }>(
+          'INSERT INTO experience_facts (user_id, experience_item_id, text, user_verified_at) VALUES ($1, $2, $3, now()) RETURNING id',
+          [a, itemId, text],
+        )
+      ).rows[0]?.id ?? '';
+    const [fz, fa] = [await newFact('Rolled out zeta'), await newFact('Launched alpha')];
+    await withUserTx(db, a, (tx) =>
+      upsertStories(tx, a, [
+        story({ title: 'Zeta rollout', action: 'Rolled out zeta.', factIds: [fz] }),
+        story({ title: 'Alpha launch', action: 'Launched alpha.', factIds: [fa] }),
+      ]),
+    );
+    const titles = (await withUserTx(db, a, (tx) => listStories(tx, a)))
+      .map((r) => r.title)
+      .filter((t) => t === 'Zeta rollout' || t === 'Alpha launch');
+    expect(titles).toEqual(['Alpha launch', 'Zeta rollout']);
+  });
+
   const pack = (over: Partial<PrepPackWrite> = {}): PrepPackWrite => ({
     applicationId: appA,
     interviewItemId: itemA,
