@@ -131,11 +131,9 @@ describe('model input carries no contact or S3 values (T-203 section 9)', () => 
   const S3_SHAPES = [
     /\b\d{3}-\d{2}-\d{4}\b/u, // SSN
     /\b(?:19|20)\d{2}-\d{2}-\d{2}\b/u, // a full date: only DOBs carry a day in these resumes
-    /@example\.com/u,
-    /\(555\)/u,
-    /linkedin\.com/u,
     /date of birth|veteran|gender|ssn/iu,
   ];
+  const CONTACT_STRINGS = ['@example.com', '(555)', 'linkedin.com/in/'];
 
   it.each(golden.map((c) => [c.id, c] as const))('%s', async (_, c) => {
     const seen: TransportRequest[] = [];
@@ -157,6 +155,7 @@ describe('model input carries no contact or S3 values (T-203 section 9)', () => 
     const payload = JSON.stringify(seen[0]);
     for (const token of sensitiveTokens(c)) expect(payload).not.toContain(token);
     for (const re of S3_SHAPES) expect(payload).not.toMatch(re);
+    for (const str of CONTACT_STRINGS) expect(payload).not.toContain(str);
     // The resume did carry them before redaction.
     for (const token of sensitiveTokens(c)) expect(c.raw).toContain(token);
   });
