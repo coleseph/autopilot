@@ -3,7 +3,7 @@
 import { Button } from '@autopilot/ui';
 import { clearClientCaches } from '../lib/client-cache.js';
 
-/** Clears client-side stores, then ends the session on the server (auth routes arrive with T-103). */
+/** Clears client-side stores, then ends the session through the API (POST /auth/logout). */
 export function SignOutButton() {
   return (
     <Button
@@ -14,9 +14,11 @@ export function SignOutButton() {
           sessionStorage: window.sessionStorage,
           indexedDB: window.indexedDB,
           caches: window.caches,
-        }).finally(() => {
-          window.location.assign('/auth/logout');
-        });
+        })
+          .then(() => fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }))
+          .finally(() => {
+            window.location.assign('/login');
+          });
       }}
     >
       Sign out
