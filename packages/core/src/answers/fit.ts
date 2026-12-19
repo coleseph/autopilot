@@ -94,6 +94,16 @@ function rangeContains(label: string, n: number): boolean {
   return n === a;
 }
 
+/** Linear check: one '@', no whitespace, non-empty local part, a dot inside the domain. */
+function looksLikeEmail(v: string): boolean {
+  if (v.length > 320 || /\s/u.test(v)) return false;
+  const at = v.indexOf('@');
+  if (at < 1 || at !== v.lastIndexOf('@')) return false;
+  const domain = v.slice(at + 1);
+  const dot = domain.lastIndexOf('.');
+  return dot > 0 && dot < domain.length - 1;
+}
+
 export function fitToField(
   field: Pick<FieldShape, 'type' | 'options' | 'maxLength'>,
   value: Canonical,
@@ -136,7 +146,7 @@ export function fitToField(
         : { ok: true, value };
     }
     case 'email':
-      return typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)
+      return typeof value === 'string' && looksLikeEmail(value)
         ? { ok: true, value }
         : { ok: false };
     case 'url':
