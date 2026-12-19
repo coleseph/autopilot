@@ -23,6 +23,8 @@ import type {
 export interface AnthropicTransportOptions {
   /** Injected for tests; production builds it from the secret manager (never from code). */
   readonly client?: Anthropic;
+  /** From the process's validated boot config; without it the SDK reads ANTHROPIC_API_KEY. */
+  readonly apiKey?: string;
   readonly timeoutMs?: number;
 }
 
@@ -56,7 +58,12 @@ function toResponse(message: Anthropic.Message): TransportResponse {
 }
 
 export function createAnthropicTransport(options: AnthropicTransportOptions = {}): ModelTransport {
-  const client = options.client ?? new Anthropic({ timeout: options.timeoutMs ?? 120_000 });
+  const client =
+    options.client ??
+    new Anthropic({
+      timeout: options.timeoutMs ?? 120_000,
+      ...(options.apiKey === undefined ? {} : { apiKey: options.apiKey }),
+    });
   return {
     kind: 'live',
     async send(request: TransportRequest): Promise<TransportResponse> {

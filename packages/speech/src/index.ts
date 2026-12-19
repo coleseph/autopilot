@@ -12,6 +12,7 @@ export {
   type SttWord,
 } from './port.js';
 export {
+  createAwsTranscribeAdapter,
   createTranscribeAdapter,
   parseTranscribeOutput,
   type TranscribeAdapterOptions,

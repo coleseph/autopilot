@@ -1,5 +1,6 @@
 import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
+import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
 
 interface Ack {
   /** Construct path below the stack, e.g. `Edge/Sg`. A trailing `*` matches one path segment by prefix. */
@@ -101,6 +102,10 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
+      // T-701 account deletion: every version under the user prefixes of the three user buckets.
+      ...['Storage/Documents', 'Storage/Quarantine', 'Storage/Traces'].flatMap((b) =>
+        USER_OBJECT_PREFIXES.map((p) => res(`${c.arnOf(b)}/${p}*`)),
+      ),
       // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
       res(
         `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,

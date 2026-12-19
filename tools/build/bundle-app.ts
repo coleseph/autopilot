@@ -9,7 +9,7 @@
  * - `__AUTOPILOT_BUILD_TARGET__` is baked in from BUILD_TARGET (default dev). It is one of the
  *   three signals the submit guard needs before anything counts as prod (T-008).
  *
- * Usage: tsx tools/build/bundle-app.ts <api> [--target dev|staging|prod]
+ * Usage: tsx tools/build/bundle-app.ts <api|workers> [--target dev|staging|prod]
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,14 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const APPS = {
   api: {
     entry: 'apps/api/src/main.ts',
+    assets: [
+      { pkg: 'packages/intents', dir: 'interview-packs' },
+      { pkg: 'packages/intents', dir: 'packs' },
+      { pkg: 'packages/llm-gateway', dir: 'prompts' },
+    ],
+  },
+  workers: {
+    entry: 'apps/workers/src/main.ts',
     assets: [
       { pkg: 'packages/intents', dir: 'interview-packs' },
       { pkg: 'packages/intents', dir: 'packs' },
@@ -71,7 +79,9 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
     sourcemap: 'linked',
     legalComments: 'linked',
     // pg's optional native binding is never installed.
-    external: ['pg-native'],
+    // Optional requires that are never taken: pg's native binding, and DBOS's winston logger, which
+    // it loads only with OTLP export on (we keep it off; logs go through packages/observability).
+    external: ['pg-native', 'winston', 'winston-transport'],
     define: { __AUTOPILOT_BUILD_TARGET__: JSON.stringify(target) },
     // CommonJS dependencies inside an ESM bundle still call require().
     banner: {

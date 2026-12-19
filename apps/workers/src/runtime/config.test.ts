@@ -1,0 +1,107 @@
+/** T-701 part 1b worker boot config: role requirements, groups, prod refusal, value-free errors. */
+import { ConfigError, formatConfigError } from '@autopilot/config';
+import { describe, expect, it } from 'vitest';
+import { devEnv, fakeStripeKey, stagingEnv } from './__fixtures__/env.js';
+import { loadWorkerConfig, ROLE_REQUIRED_OUTSIDE_DEV, WORKER_GROUPS } from './config.js';
+
+const issuesOf = (env: Record<string, string | undefined>) => {
+  try {
+    loadWorkerConfig(env);
+  } catch (err) {
+    if (err instanceof ConfigError) return err.issues;
+    throw err;
+  }
+  return [];
+};
+const paths = (env: Record<string, string | undefined>) => issuesOf(env).map((i) => i.path);
+
+describe('worker boot config (T-701 AC 3)', () => {
+  it('a dev worker needs only the role and the database', () => {
+    for (const role of ['general', 'privacy'] as const) {
+      const cfg = loadWorkerConfig(devEnv(role));
+      expect(cfg.WORKER_ROLE).toBe(role);
+      expect(cfg.HEALTH_PORT).toBe(8081);
+    }
+  });
+
+  it('WORKER_ROLE has no default', () => {
+    expect(paths({ ...devEnv('general'), WORKER_ROLE: undefined })).toEqual(['WORKER_ROLE']);
+    expect(paths({ ...devEnv('general'), WORKER_ROLE: 'admin' })).toEqual(['WORKER_ROLE']);
+  });
+
+  it('a complete staging environment passes for each role', () => {
+    expect(issuesOf(stagingEnv('general'))).toEqual([]);
+    expect(issuesOf(stagingEnv('privacy'))).toEqual([]);
+  });
+
+  it.each(['general', 'privacy'] as const)(
+    'staging %s refuses every missing role requirement, by name',
+    (role) => {
+      for (const k of ROLE_REQUIRED_OUTSIDE_DEV[role]) {
+        if (k === 'WEB_ORIGIN') continue; // has a default; checked for https below
+        expect(paths({ ...stagingEnv(role), [k]: undefined }), k).toContain(k);
+      }
+    },
+  );
+
+  it('outside dev the general role must call the models live', () => {
+    expect(paths({ ...stagingEnv('general'), LLM_MODE: 'replay' })).toContain('LLM_MODE');
+    expect(paths({ ...stagingEnv('general'), LLM_ALLOW_LIVE: undefined })).toContain(
+      'LLM_ALLOW_LIVE',
+    );
+    expect(paths({ ...devEnv('general'), LLM_MODE: 'record' })).toContain('LLM_MODE');
+  });
+
+  it('groups are all-or-nothing', () => {
+    const full = stagingEnv('general');
+    const privacy = stagingEnv('privacy');
+    for (const [, keys] of Object.entries(WORKER_GROUPS)) {
+      const [first, ...rest] = keys;
+      const value = full[first] ?? privacy[first];
+      const out = paths({ ...devEnv('general'), AWS_REGION: 'us-east-1', [first]: value });
+      for (const k of rest) expect(out).toContain(k);
+    }
+  });
+
+  it('prod refuses the privacy role until every deletion hook exists', () => {
+    const env = { ...stagingEnv('privacy'), ENV: 'prod', AUTOPILOT_ENV: 'prod' };
+    expect(issuesOf(env)).toContainEqual({
+      path: 'ENV',
+      message: 'prod needs every account deletion hook (WorkOS, Google grant, site takedown)',
+    });
+  });
+
+  it('live Stripe keys only in prod; AUTOPILOT_ENV must equal ENV', () => {
+    expect(paths({ ...stagingEnv('general'), STRIPE_SECRET_KEY: fakeStripeKey('live') })).toEqual([
+      'STRIPE_SECRET_KEY',
+    ]);
+    expect(paths({ ...stagingEnv('general'), AUTOPILOT_ENV: 'prod' })).toEqual(['AUTOPILOT_ENV']);
+    expect(paths({ ...stagingEnv('general'), WEB_ORIGIN: 'http://staging.example' })).toEqual([
+      'WEB_ORIGIN',
+    ]);
+  });
+
+  it('never prints a value, even a malformed one', () => {
+    const marker = 'value-marker-5d1e';
+    const env = {
+      ...stagingEnv('general'),
+      DATABASE_URL: `postgres://u:${marker}@`,
+      ANTHROPIC_API_KEY: marker,
+      CONTACT_KEYS: marker,
+      GMAIL_PUSH_TOPIC: marker,
+    };
+    let text = '';
+    try {
+      loadWorkerConfig(env);
+    } catch (err) {
+      if (!(err instanceof ConfigError)) throw err;
+      text = `${err.message}\n${formatConfigError('autopilot-workers', err)}`;
+    }
+    expect(text).toContain('CONTACT_KEYS is malformed');
+    expect(text).not.toContain(marker);
+  });
+
+  it('empty strings count as unset', () => {
+    expect(paths({ ...stagingEnv('general'), CONTACT_KEYS: '' })).toContain('CONTACT_KEYS');
+  });
+});

@@ -10,7 +10,7 @@ import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
-import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX } from './storage.js';
+import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX, USER_OBJECT_PREFIXES } from './storage.js';
 
 export interface ComputeProps {
   readonly config: EnvConfig;
@@ -402,6 +402,7 @@ export class Compute extends Construct {
       }),
     );
     role.addToPolicy(this.audioVersionList('AudioSweepListVersions', buckets));
+    this.addAccountDeletionObjects(role, buckets);
     // The daily AI opt-out check (privacy.ai_optout_check) runs here with the other scheduled jobs.
     role.addToPolicy(
       new iam.PolicyStatement({
@@ -434,6 +435,31 @@ export class Compute extends Construct {
     );
     role.addToPolicy(this.s3KeyUse(keys.objects, [buckets.documents, buckets.deletionLedger]));
     return role;
+  }
+
+  /**
+   * Account deletion (T-210 3.2 step 3, T-701): erases every version under the user's prefixes in
+   * each bucket that holds user objects. Listing is limited to the same prefixes.
+   */
+  private addAccountDeletionObjects(role: iam.Role, buckets: ComputeProps['buckets']): void {
+    const userBuckets = [buckets.documents, buckets.quarantine, buckets.traces];
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AccountDeletionObjects',
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+        resources: userBuckets.flatMap((b) =>
+          USER_OBJECT_PREFIXES.map((p) => b.arnForObjects(`${p}*`)),
+        ),
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AccountDeletionListVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: userBuckets.map((b) => b.bucketArn),
+        conditions: { StringLike: { 's3:prefix': USER_OBJECT_PREFIXES.map((p) => `${p}*`) } },
+      }),
+    );
   }
 
   /**

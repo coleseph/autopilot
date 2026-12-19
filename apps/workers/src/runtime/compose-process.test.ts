@@ -1,0 +1,76 @@
+/**
+ * T-701 part 1b: the real worker composition, both roles, every integration configured. Pins AC 2
+ * against what production builds (runtime.test.ts pins it against a synthetic wiring), and that
+ * staging never gets a dev stand-in.
+ */
+import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
+import { LocalKms } from '@autopilot/crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { restrictWorkflowRegistration } from '../workflows/define.js';
+import { workflowAllowed, type WorkerRole } from '../workflows/roles.js';
+import { stagingEnv } from './__fixtures__/env.js';
+import { UNCONSUMED_TOPICS, workerOutboxHandlers, workerScheduledJobs } from './compose.js';
+import { composeWorker, type ComposedWorker } from './compose-process.js';
+import { loadWorkerConfig } from './config.js';
+import { roleHandlers, roleJobs } from './start.js';
+
+const noS3 = { send: () => Promise.reject(new Error('no network in unit tests')) };
+const opened: ComposedWorker[] = [];
+
+function build(env: Record<string, string>, role: WorkerRole) {
+  const composed = composeWorker(loadWorkerConfig(env), { s3: noS3, kms: new LocalKms() });
+  opened.push(composed);
+  restrictWorkflowRegistration((name) => workflowAllowed(role, name));
+  try {
+    const wiring = composed.build(role);
+    return {
+      composed,
+      topics: Object.keys(roleHandlers(role, workerOutboxHandlers(wiring))) as OutboxTopic[],
+      jobs: Object.keys(roleJobs(role, workerScheduledJobs(wiring))),
+    };
+  } finally {
+    restrictWorkflowRegistration(null);
+  }
+}
+
+afterAll(async () => {
+  await Promise.all(opened.map((c) => c.close()));
+});
+
+describe('worker composition (T-701 AC 2)', () => {
+  const general = build(stagingEnv('general'), 'general');
+  const privacy = build(stagingEnv('privacy'), 'privacy');
+
+  it('every outbox topic has a handler in exactly one role, or an owner item', () => {
+    for (const topic of OUTBOX_TOPICS) {
+      const roles = [general, privacy].filter((r) => r.topics.includes(topic)).length;
+      const unconsumed = UNCONSUMED_TOPICS[topic] !== undefined;
+      // Known gaps, each logged at boot: notifications have no production sender until T-717, and
+      // the Auto submit workflow has no runner launcher until T-409 builds it.
+      const later = topic.startsWith('notify.') || topic === 'workflow.submit';
+      expect(roles, topic).toBe(unconsumed || later ? 0 : 1);
+    }
+  });
+
+  it('the privacy role runs every scheduled job; the general role none', () => {
+    expect(general.jobs).toEqual([]);
+    expect(privacy.jobs.sort()).toEqual([
+      'privacy.ai_optout_check',
+      'privacy.audio_sweep',
+      'privacy.breakglass_review',
+      'privacy.deletion_scheduler',
+      'privacy.retention_purge',
+    ]);
+  });
+
+  it('staging uses no stand-in; resume import is the only workflow left fail-closed', () => {
+    expect(general.composed.fallbacks).toEqual([]);
+    expect(privacy.composed.fallbacks).toEqual([]);
+    expect(general.composed.disabled).toEqual([
+      'workflow.submit (no runner launcher yet, T-409)',
+      'notify.* (senders are T-717)',
+      'workflow.resume_import (fails closed until the import key)',
+    ]);
+    expect(privacy.composed.disabled).toEqual([]);
+  });
+});
