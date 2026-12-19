@@ -14,3 +14,13 @@ Tests: `src/greenhouse/greenhouse.e2e.test.ts` runs every T-007 Greenhouse varia
 Fidelity: the fixture markup is unverified against live Greenhouse pages (fixtures/ats/README.md). Before the extension relies on `parseForm` for a real page, compare it with a saved real page. In particular, live pages may style the file input as visually hidden, which the executor currently refuses to fill.
 
 **Expected behaviour, do not "fix":** hosted Greenhouse application forms commonly load reCAPTCHA. The challenge detector then sends the run to needs-you before anything is filled, so many real Greenhouse applications will be One-tap or manual. That is the rule (CLAUDE.md: never interact with a CAPTCHA), not a bug. Product follow-up for T-410: explain it in the needs-you item.
+
+## Lever (T-406)
+
+- `detect`: `https://jobs.lever.co/{site}/{postingId}[/apply]` and `jobs.eu.lever.co`; the loopback fixture at `/lever/{site}/{postingId}[/apply]`. The posting id must be a UUID; plain http real hosts are rejected.
+- `fetchSchema` always returns null: Lever's Postings API lists postings and accepts submissions but does not describe the form, so the schema comes from `parseForm` over a page snapshot (which is also how the live page is matched at fill time). A closed posting is a 404 page with no form (empty schema).
+- Fixed vendor names (`name`, `email`, `phone`, `org`, `location`, `urls[LinkedIn|GitHub|Portfolio]`, `resume`, `eeo[gender|race|veteran|disability]`, `consent[store|marketing]`) map to intents exactly (`src/lever/names.ts`); `eeo[orientation]` and `eeo[pronouns]` are demographic, keyed by label and always go to needs-you. Custom questions are `cards[<uuid>][field<n>]` and map by label.
+- Lever's single "Full name" field uses the intent `full_name`. **Follow-up for the answer catalog (T-404/T-205):** `full_name` (derive from first + last name) and `current_employer`/`linkedin_url`/`github_url`/`portfolio_url` need to be resolvable intents.
+- Lever pages load hCaptcha; as with Greenhouse, the challenge detector sends such runs to needs-you before anything is filled. That is the rule, not a bug.
+
+Tests: `src/lever/lever.e2e.test.ts` runs every T-007 Lever variant in Chromium (`pnpm test:e2e`), covering the same checks as Greenhouse: every non-challenge variant fills and submits through the non-prod SubmitGate; every challenge aborts with zero page actions; the same FillPlan in the DOM driver and the Playwright driver produces identical submissions; honeypots and duplicate fields are not filled; S3 values never appear in traces. Fixture markup is unverified against live Lever pages (fixtures/ats/README.md).
