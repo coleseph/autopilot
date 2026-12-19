@@ -20,8 +20,7 @@ export interface AttemptApiEndpointProps {
   readonly runnerVpc: ec2.IVpc;
   /** Host the runner calls (from `<env>AutoRunnerApiUrl`); resolved privately in the runner VPC. */
   readonly hostName: string;
-  /** CIDRs as literals (cdk-nag cannot validate tokens). */
-  readonly vpcCidr: string;
+  /** The runner VPC CIDR as a literal (cdk-nag cannot validate tokens). */
   readonly runnerCidr: string;
   /** ACM certificate for `hostName`, terminated by the internal ALB. */
   readonly certificateArn: string;
@@ -51,11 +50,20 @@ export class AttemptApiEndpoint extends Construct {
       description: 'Internal attempt API ALB: HTTPS from the PrivateLink NLB (in-VPC) only',
       allowAllOutbound: false,
     });
-    albSg.addIngressRule(
-      ec2.Peer.ipv4(props.vpcCidr),
+    // Only the PrivateLink NLB reaches the ALB: it has its own security group, and nothing else in
+    // the main VPC is admitted (the attempt token is the real gate; this is defence in depth).
+    const nlbSg = new ec2.SecurityGroup(this, 'NlbSg', {
+      vpc: props.vpc,
+      description: 'Attempt API NLB: HTTPS from the runner endpoint, to the internal ALB only',
+      allowAllOutbound: false,
+    });
+    nlbSg.addIngressRule(
+      ec2.Peer.ipv4(props.runnerCidr),
       ec2.Port.tcp(443),
-      'HTTPS from the NLB in this VPC',
+      'HTTPS from the runner VPC endpoint (PrivateLink)',
     );
+    nlbSg.addEgressRule(albSg, ec2.Port.tcp(443), 'To the internal ALB');
+    albSg.addIngressRule(nlbSg, ec2.Port.tcp(443), 'HTTPS from the NLB only');
     this.albSg = albSg;
     this.loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'Alb', {
       vpc: props.vpc,
@@ -98,6 +106,7 @@ export class AttemptApiEndpoint extends Construct {
       vpc: props.vpc,
       internetFacing: false,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      securityGroups: [nlbSg],
       crossZoneEnabled: true,
       deletionProtection: props.retainData,
     });
