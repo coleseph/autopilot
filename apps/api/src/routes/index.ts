@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { registerFileRoutes } from '../files/routes';
 import { registerHealthRoutes } from './health';
 import { registerMetaRoutes } from './meta';
 
@@ -6,4 +7,5 @@ import { registerMetaRoutes } from './meta';
 export function registerRoutes(app: FastifyInstance): void {
   registerHealthRoutes(app);
   registerMetaRoutes(app);
+  registerFileRoutes(app);
 }

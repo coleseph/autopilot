@@ -4,6 +4,7 @@ export * from './route';
 export * from './client-runtime';
 export * from './routes/index';
 export * from './routes/health';
+export * from './routes/files';
 export * from './routes/openapi';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 

@@ -24,6 +24,11 @@ export interface RouteContract {
   stepUp?: boolean;
   rateLimit?: RateClass;
   bodyLimitBytes?: number;
+  /**
+   * The handler calls third-party services (S3, scanners, models). It then runs after the ownership
+   * transaction has closed and receives `tx: null`: no I/O inside a database transaction (T-102).
+   */
+  externalIo?: boolean;
 }
 
 /** Identity helper that keeps the literal types of a contract. */
