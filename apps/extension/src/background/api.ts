@@ -5,6 +5,7 @@
  */
 import {
   ApiError,
+  EXTENSION_VERSION_HEADER,
   authExtensionRefresh,
   authExtensionToken,
   callRoute,
@@ -19,12 +20,17 @@ export interface ApiDeps {
   readonly fetch: typeof fetch;
   /** Validate responses against the contract (dev and test builds). */
   readonly validateResponses: boolean;
+  /** The manifest version, sent on every call so the API can refuse old builds (T-510 CO-8). */
+  readonly extensionVersion: string;
 }
+
+const versionHeader = (deps: ApiDeps) => ({ [EXTENSION_VERSION_HEADER]: deps.extensionVersion });
 
 const opts = (deps: ApiDeps) => ({
   baseUrl: deps.apiOrigin,
   fetch: deps.fetch,
   validateResponses: deps.validateResponses,
+  getAuth: () => versionHeader(deps),
 });
 
 /** Exchanges a pairing code (with its PKCE verifier) for a token pair. */
@@ -61,7 +67,7 @@ export function createAuthedApi(deps: ApiDeps, tokens: TokenStore): AuthedApi {
     const token = await tokens.accessToken({ forceRefresh });
     return callRoute(contract, args, {
       ...opts(deps),
-      getAuth: () => ({ authorization: `Bearer ${token}` }),
+      getAuth: () => ({ ...versionHeader(deps), authorization: `Bearer ${token}` }),
     });
   };
   return {

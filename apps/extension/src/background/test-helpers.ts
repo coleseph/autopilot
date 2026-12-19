@@ -65,6 +65,7 @@ export function fakeChrome(
     runtime: {
       id: EXT_ID,
       getURL: (p) => `chrome-extension://${EXT_ID}/${p}`,
+      getManifest: () => ({ version: '1.2.3' }),
       onMessage: {
         addListener: (cb) => {
           listeners.push(cb);

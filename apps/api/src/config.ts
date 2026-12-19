@@ -1,3 +1,4 @@
+import { EXTENSION_VERSION_PATTERN } from '@autopilot/contracts';
 import { z } from 'zod';
 
 export const ConfigSchema = z.object({
@@ -11,6 +12,11 @@ export const ConfigSchema = z.object({
     .string()
     .regex(/^chrome-extension:\/\/[a-p]{32}$/)
     .optional(),
+  /**
+   * Incident control (T-510 CO-8): extension builds below this version are refused (403
+   * `upgrade_required`) on every bearer request and on token exchange and refresh. Unset: no floor.
+   */
+  EXTENSION_MIN_VERSION: z.string().regex(EXTENSION_VERSION_PATTERN).optional(),
 });
 export type Config = z.infer<typeof ConfigSchema>;
 

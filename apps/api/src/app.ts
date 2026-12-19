@@ -1,7 +1,13 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { EXTERNAL_BEARER_PATHS } from '@autopilot/contracts';
+import {
+  AppError,
+  EXTENSION_VERSION_HEADER,
+  EXTERNAL_BEARER_PATHS,
+  extensionVersionAtLeast,
+  UPGRADE_REQUIRED,
+} from '@autopilot/contracts';
 import { serializeCookie, type SetCookie } from './auth/cookies';
 import type { AppDeps } from './deps';
 import { registerErrorHandling } from './plugins/error-handler';
@@ -81,6 +87,7 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
       return;
     }
     req.principal = await app.autopilot.principals.resolve(req.headers, req.pendingCookies);
+    enforceExtensionFloor(config.EXTENSION_MIN_VERSION, req);
   });
   app.addHook('onSend', (req, reply, payload, done) => {
     const cookies = (req.pendingCookies as typeof req.pendingCookies | null) ?? [];
@@ -97,4 +104,35 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
   registerRoutes(app);
   opts.extraRoutes?.(app);
   return app;
+}
+
+/** Paths the extension calls before it has a bearer token (pairing exchange and refresh). */
+const EXTENSION_TOKEN_PATHS: readonly string[] = [
+  '/v1/auth/extension/token',
+  '/v1/auth/extension/refresh',
+];
+
+/**
+ * T-510 CO-8: refuse an extension build below the configured floor. Applies to every request that
+ * resolved to the extension audience and to the token routes; web requests are never affected.
+ */
+export function enforceExtensionFloor(
+  min: string | undefined,
+  req: {
+    readonly principal: { readonly audience: string } | null;
+    readonly headers: Record<string, string | string[] | undefined>;
+    readonly routeOptions: { readonly url?: string | undefined };
+  },
+): void {
+  if (min === undefined) return;
+  const fromExtension =
+    req.principal?.audience === 'extension' ||
+    EXTENSION_TOKEN_PATHS.includes(req.routeOptions.url ?? '');
+  if (!fromExtension) return;
+  const raw = req.headers[EXTENSION_VERSION_HEADER];
+  const version = typeof raw === 'string' ? raw : undefined;
+  if (!extensionVersionAtLeast(version, min))
+    throw new AppError('forbidden', 'This version of the extension is no longer supported', [
+      { path: 'extension', code: UPGRADE_REQUIRED },
+    ]);
 }

@@ -48,3 +48,7 @@ developer machine can upload a build.
   incident (incident-response.md).
 - **Credential leak.** Delete the OAuth client in Google Cloud, remove the environment secrets,
   and review the item's history in the dashboard.
+
+## Refusing old builds
+
+The extension sends its manifest version in `x-autopilot-extension-version` on every API call. Setting `EXTENSION_MIN_VERSION` on the API (dotted integers, for example `1.4.0`) refuses older builds with 403 `upgrade_required`, including token refresh, so they stop working within one access-token lifetime. Use it after a security fix ships (see `docs/runbooks/incident-response.md`). Leave it unset otherwise.

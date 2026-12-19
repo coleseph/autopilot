@@ -1,4 +1,4 @@
-import { authMe } from '@autopilot/contracts';
+import { authMe, EXTENSION_VERSION_HEADER } from '@autopilot/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { startBackground } from './index.js';
 import {
@@ -79,11 +79,14 @@ describe('background wiring (T-408 part 1)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('authed calls send the bearer; a 401 refreshes once and retries', async () => {
+  it('authed calls send the bearer and the version; a 401 refreshes once and retries', async () => {
     const { chrome } = fakeChrome();
     const seen: string[] = [];
     const fetch = vi.fn((url: string | URL | Request, init?: RequestInit) => {
-      const auth = (init?.headers as Record<string, string> | undefined)?.authorization ?? '';
+      const headers = (init?.headers as Record<string, string> | undefined) ?? {};
+      const auth = headers['authorization'] ?? '';
+      // Every call, the refresh included, carries the manifest version (T-510 CO-8).
+      expect(headers[EXTENSION_VERSION_HEADER]).toBe('1.2.3');
       seen.push(`${urlOf(url).replace(config.apiOrigin, '')} ${auth}`);
       if (urlOf(url).endsWith('/refresh')) return Promise.resolve(jsonResponse(200, tokens(2)));
       return Promise.resolve(

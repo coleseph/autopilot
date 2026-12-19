@@ -36,6 +36,7 @@ export function startBackground(
     apiOrigin: config.apiOrigin,
     fetch: io.fetch,
     validateResponses: config.target !== 'prod',
+    extensionVersion: chrome.runtime.getManifest().version,
   };
   const tokens = createTokenStore({
     session: chrome.storage.session,
