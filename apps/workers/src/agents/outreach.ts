@@ -49,7 +49,7 @@ export interface OutreachRunConfig {
   readonly transport?: Transport;
   readonly resolve?: Resolver;
   readonly clock?: Clock;
-  readonly record?: (userId: string, event: OutreachRunEvent) => Promise<void>;
+  readonly record?: (userId: string, runId: string, event: OutreachRunEvent) => Promise<void>;
 }
 
 export class OutreachSenderMissing extends Error {

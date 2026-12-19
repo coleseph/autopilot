@@ -84,6 +84,36 @@ describe.skipIf(DATABASE_URL === undefined)('API process boot (T-701)', () => {
     expect(() => https.request('https://jobs.lever.co/acme')).toThrow(EgressBlockedError);
   });
 
+  it('reads the kill switches from feature_flags, never the in-memory flags (T-510)', async () => {
+    if (started === null) throw new Error('not started');
+    const { db } = started.app.autopilot;
+    const { agents, autoKilled } = started.switches;
+    const user = '018f0000-0000-7000-8000-0000000000f1';
+    const read = () =>
+      db.withUserTx(user, async (tx) => ({
+        outreach: await agents.isKilled('outreach', tx as never),
+        content: await agents.isKilled('content', tx as never),
+        auto: await autoKilled(tx),
+      }));
+    const flip = (key: string, on: boolean) =>
+      tdb.pool.query(
+        `INSERT INTO feature_flags (key, default_value) VALUES ($1, $2::jsonb)
+         ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`,
+        [key, on ? 'true' : 'false'],
+      );
+    expect(await read()).toEqual({ outreach: false, content: false, auto: false });
+    await flip('agents.kill.outreach', true);
+    await flip('auto.kill', true);
+    expect(await read()).toEqual({ outreach: true, content: false, auto: true });
+    await flip('agents.kill.all', true);
+    expect((await read()).content).toBe(true);
+    for (const key of ['agents.kill.outreach', 'auto.kill', 'agents.kill.all'])
+      await flip(key, false);
+    expect(await read()).toEqual({ outreach: false, content: false, auto: false });
+    // Outside a transaction the agent switch fails closed.
+    expect(await agents.isKilled('outreach')).toBe(true);
+  });
+
   it('answers 503 on /readyz once draining', async () => {
     if (started === null) throw new Error('not started');
     started.app.autopilot.draining = true;

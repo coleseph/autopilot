@@ -7,7 +7,7 @@
 import { pathToFileURL } from 'node:url';
 import { installEgressGuard, type InstalledEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError } from '@autopilot/config';
-import { composeApi, CompositionError } from './compose.js';
+import { composeApi, CompositionError, type ComposedApi } from './compose.js';
 import { loadBootConfig } from './config.js';
 import { start, type Started } from './server.js';
 
@@ -29,6 +29,7 @@ export const API_EGRESS_HOSTS: readonly string[] = [
 
 export interface RunningApi extends Started {
   readonly egress: InstalledEgressGuard;
+  readonly switches: ComposedApi['switches'];
 }
 
 /** One line per bad variable: name and problem, never the value. */
@@ -70,7 +71,7 @@ export async function main(
     },
     'api started',
   );
-  return { ...started, egress };
+  return { ...started, egress, switches: composed.switches };
 }
 
 const entry = process.argv[1];

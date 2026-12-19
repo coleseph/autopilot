@@ -10,7 +10,7 @@ import {
   type FlagEvaluator,
 } from '@autopilot/config';
 import { CredentialCipher, type UserKeyring } from '@autopilot/crypto';
-import { readSystemCheck } from '@autopilot/db';
+import { anySwitchOn, readSystemCheck, type Tx } from '@autopilot/db';
 import {
   createGmailApi,
   createGmailConnectService,
@@ -22,7 +22,7 @@ import { loadInterviewPacks } from '@autopilot/intents';
 import { ashby, greenhouse, lever } from '@autopilot/ats-adapters';
 import { createAutoAttemptService } from './auto-attempt/service.js';
 import type { AttachedFile, AutoAttemptService } from './auto-attempt/types.js';
-import type { Database } from './deps.js';
+import type { Database, UserTx } from './deps.js';
 import type { KvStore } from './auth/types.js';
 import { createBillingService } from './billing/service.js';
 import type { BillingService } from './billing/types.js';
@@ -123,7 +123,7 @@ function attachedFileReader(
   };
 }
 
-/** T-409: the Auto runner's attempt API. Off for everyone (`auto_runner`) and killed until #218. */
+/** T-409: the Auto runner's attempt API. Off for everyone (`auto_runner`) until the go-live gate. */
 export function buildAutoAttempt(
   ctx: Ctx,
   d: {
@@ -133,6 +133,7 @@ export function buildAutoAttempt(
     store: ObjectStore;
     files: FilesService;
     flags: FlagEvaluator;
+    autoKilled: (tx: UserTx) => Promise<boolean>;
   },
 ): AutoAttemptService {
   return createAutoAttemptService({
@@ -141,8 +142,11 @@ export function buildAutoAttempt(
     adapters: [greenhouse, lever, ashby],
     readFile: attachedFileReader(d.filesRepo, d.store, d.files, d.keyring),
     autoAvailable: (userId) => d.flags.isEnabled('auto_runner', userId),
-    // TODO(#218): read the auto.kill switch with anySwitchOn. Until then Auto stays killed.
-    autoKilled: () => Promise.resolve(true),
+    autoKilled: d.autoKilled,
     allowFixtureHosts: isLocal(ctx.cfg.ENV),
   });
 }
+
+/** The global `auto.kill` switch (T-510), read in the caller's transaction; a throw counts as on. */
+export const autoKillReader = (tx: UserTx): Promise<boolean> =>
+  anySwitchOn(tx as Tx, ['auto.kill']);

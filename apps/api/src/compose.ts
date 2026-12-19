@@ -9,7 +9,12 @@
  */
 import { randomBytes } from 'node:crypto';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
-import { createContactSuppression, createFlagKillSwitch, type ContactKey } from '@autopilot/agents';
+import {
+  createContactSuppression,
+  createTxKillSwitch,
+  type ContactKey,
+  type KillSwitch,
+} from '@autopilot/agents';
 import {
   createFlagEvaluator,
   createInMemoryFlagStore,
@@ -24,6 +29,7 @@ import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
 import { createApplicationsService } from './applications/service.js';
 import {
+  autoKillReader,
   buildAutoAttempt,
   buildBilling,
   buildGmail,
@@ -44,7 +50,7 @@ import type { AuthServices, IdentityStore } from './auth/services.js';
 import type { AuthProvider, KvStore } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
-import type { AppDeps, Database, Logger } from './deps.js';
+import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
@@ -73,6 +79,11 @@ export interface ComposedApi {
   readonly integrations: Readonly<Record<string, boolean>>;
   /** Fallbacks in use (dev/test only), for the boot log line. */
   readonly fallbacks: readonly string[];
+  /** The exact switch readers handed to the services, so tests can pin them to the database. */
+  readonly switches: {
+    readonly agents: KillSwitch;
+    readonly autoKilled: (tx: UserTx) => Promise<boolean>;
+  };
   close(): Promise<void>;
 }
 
@@ -188,8 +199,8 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   };
 }
 
-/** T-109: S3 and clamd, or the dev stand-ins. */
-function buildStorage(ctx: Ctx): { store: ObjectStore; scanner: Scanner } {
+/** T-109: S3 and clamd, or the dev stand-ins, and the files service over them. */
+function buildStorage(ctx: Ctx) {
   const { cfg } = ctx;
   let store: ObjectStore;
   if (groupEnabled(cfg, 'storage')) {
@@ -220,7 +231,8 @@ function buildStorage(ctx: Ctx): { store: ObjectStore; scanner: Scanner } {
     localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
     scanner = createEicarScanner();
   }
-  return { store, scanner };
+  const filesRepo = createDrizzleFilesRepo(ctx.data);
+  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store, scanner }) };
 }
 
 /** T-604: suppression must work wherever outreach does. */
@@ -264,15 +276,13 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   const { data, logger, obs } = ctx;
   const db: Database = { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => data.ping() };
   const keys = buildKeys(ctx);
-  const { keyring } = keys;
-  const kv = new MemoryKv();
+  const [{ keyring }, kv] = [keys, new MemoryKv()];
   const auth = buildAuth(ctx, keyring, kv);
-  const { store, scanner } = buildStorage(ctx);
-  const filesRepo = createDrizzleFilesRepo(data);
-  const files = createFilesService({ repo: filesRepo, store, scanner });
+  const { store, filesRepo, files } = buildStorage(ctx);
   const contactKeys = buildContactKeys(ctx);
-  const flagStore = createInMemoryFlagStore([...DEFAULT_FLAGS]);
-  const flags = createFlagEvaluator(flagStore);
+  const flags = createFlagEvaluator(createInMemoryFlagStore([...DEFAULT_FLAGS]));
+  // Kill switches never come from the in-memory flags: always the feature_flags rows (T-510).
+  const switches = { agents: createTxKillSwitch(), autoKilled: autoKillReader };
   const gmail = buildGmail(ctx, keys, kv);
   const answers = createAnswersService({ db, keys: keyring, logger: obs });
 
@@ -297,7 +307,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     agents: createAgentsApiService({
       db: data,
-      killSwitch: createFlagKillSwitch(flagStore),
+      killSwitch: switches.agents,
       recipientSuppressed: createContactSuppression(contactKeys),
     }),
     practice: buildPractice(ctx, flags),
@@ -308,7 +318,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
-    autoAttempt: buildAutoAttempt(ctx, { db, keyring, filesRepo, store, files, flags }),
+    autoAttempt: buildAutoAttempt(ctx, {
+      ...{ db, keyring, filesRepo, store, files, flags },
+      autoKilled: switches.autoKilled,
+    }),
     billing: buildBilling(ctx),
     gmail,
   };
@@ -317,6 +330,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     deps,
     integrations: { gmail: gmail !== unconfiguredGmail, stripe: groupEnabled(cfg, 'stripe') },
     fallbacks: ctx.fallbacks,
+    switches,
     close: () => data.close(),
   };
 }
