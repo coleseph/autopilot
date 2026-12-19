@@ -75,6 +75,7 @@ export type AuthEventName =
   | 'auth.session.revoke'
   | 'auth.session.expired_idle'
   | 'auth.session.expired_absolute'
+  | 'auth.session.revoked_floor'
   | 'auth.step_up.required'
   | 'auth.step_up.success'
   | 'auth.step_up.failure'

@@ -87,7 +87,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
-- CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
+- CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, CO-8 part 3); left: minimum extension version, and T-409 reading auto.kill at SubmitGate.
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
 - CO-13: Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only in the privacy worker role, with a boot assertion like handlersForRole for job names.
 - CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.

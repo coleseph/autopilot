@@ -12,12 +12,14 @@ import {
   rotateRefreshToken,
   setAuthLinkPending,
   findUserIdByWorkosId,
+  getNotBeforeFloors,
   type DataAccess,
   type Hmac,
 } from '@autopilot/db';
 import { REFRESH_IDLE_MS, REFRESH_ABSOLUTE_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
+import { createFloorGate, type FloorGate } from './not-before.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
@@ -61,6 +63,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           now: new Date(now()),
           idleMs: REFRESH_IDLE_MS,
           absoluteMs: REFRESH_ABSOLUTE_MS,
+          notBefore: input.notBefore ?? null,
         }),
       ),
     list: async (userId) => {
@@ -108,4 +111,24 @@ export function createDbAuditSink(access: DataAccess, pepper: string): AuditSink
       );
     },
   };
+}
+
+/**
+ * The bulk revocation floors read from `feature_flags` (T-510 CO-8 part 3), through the floor
+ * gate's 15 s cache. Each read is one `ops_switch` system transaction (so one `system_scope.use`
+ * audit row per API task per cache period, not per request).
+ */
+export function createDbFloorGate(access: DataAccess, now: Clock = Date.now): FloorGate {
+  return createFloorGate(
+    () =>
+      access.withSystemTx(
+        {
+          scope: 'ops_switch',
+          reason: 'read bulk revocation floors',
+          traceId: `auth-floors:${randomUUID()}`,
+        },
+        (tx) => getNotBeforeFloors(tx),
+      ),
+    now,
+  );
 }
