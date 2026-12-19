@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '154dfb336d93230e86f5d216a6bd697a9124b805985449f7c6ac277be735333a';
+export const REGISTER_HASH = 'd8d0c22febecc7567a535a9a199788ef376617e705db5f1a407719a65580eea5';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -135,6 +135,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.trace_id': { cls: 'S1', flags: '' },
   'audit_events.updated_at': { cls: 'S1', flags: '' },
   'audit_events.user_id': { cls: 'S1', flags: '' },
+  'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
+  'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
+  'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },
+  'billing_card_exceptions.id': { cls: 'S0', flags: '' },
+  'billing_card_exceptions.key_version': { cls: 'S0', flags: '' },
+  'billing_card_exceptions.ticket_ref': { cls: 'S1', flags: '' },
+  'billing_card_exceptions.updated_at': { cls: 'S0', flags: '' },
+  'billing_card_exceptions.user_id': { cls: 'S1', flags: '' },
   'billing_customers.created_at': { cls: 'S0', flags: '' },
   'billing_customers.id': { cls: 'S0', flags: '' },
   'billing_customers.stripe_customer_id': { cls: 'S2', flags: '' },

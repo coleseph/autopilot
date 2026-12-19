@@ -70,6 +70,7 @@ const ACTION_TEXT: Readonly<Record<string, string>> = {
   'support.grant.revoke': 'You ended support access',
   'support.data.view': 'Support looked at',
   'support.sessions.revoke': 'Support signed your devices out',
+  'support.billing.allow_card': 'Support allowed your card to pay for this account',
   'breakglass.use': 'Emergency access touched your data',
 };
 

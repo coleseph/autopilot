@@ -210,6 +210,26 @@ export const paymentFingerprints = pgTable(
   ],
 );
 
+/** T-508 part 2c: cards support cleared for one account after a duplicate-card block. */
+export const billingCardExceptions = pgTable(
+  'billing_card_exceptions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    fingerprintHmac: hmac('fingerprint_hmac').notNull(), // S2 H
+    keyVersion: integer('key_version').notNull(), // S0
+    ticketRef: text('ticket_ref').notNull(), // S1
+    grantedBy: uuid('granted_by').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('billing_card_exceptions_user_card_key').on(t.userId, t.fingerprintHmac),
+    check('billing_card_exceptions_ticket_ck', sql`${t.ticketRef} ~ '^[A-Za-z0-9-]{1,40}$'`),
+  ],
+);
+
 /** stripe_webhook_events (system, T-508). Retention: 90 days. */
 export const stripeWebhookEvents = pgTable(
   'stripe_webhook_events',

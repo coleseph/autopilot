@@ -1,0 +1,117 @@
+family: finance-ops
+title: Finance and Business Operations
+research_notes:
+  Finance and operations interviews cover analysis, modelling, process improvement and stakeholder
+  communication (public finance and bizops interview guides).
+questions:
+  - id: finance-ops-iq-01
+    text: Walk me through a financial model you built.
+    kind: behavioral
+    competencies:
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-02
+    text: How would you investigate a sudden rise in costs?
+    kind: role
+    competencies:
+      - technical_depth
+      - ambiguity
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-03
+    text: Tell me about a recommendation you made that leadership acted on.
+    kind: behavioral
+    competencies:
+      - influence
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-04
+    text: How do you build a budget for a team?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-05
+    text: Tell me about an error in your analysis. How did you catch it?
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-06
+    text: How do you explain financial results to non-finance people?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-07
+    text: How do you improve a manual reporting process?
+    kind: role
+    competencies:
+      - ownership
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-08
+    text: How do you prioritise requests from many teams?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-09
+    text: Tell me about a time you challenged a forecast.
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-iq-10
+    text: Which tools do you use for analysis and why?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: finance-ops-ask-01
+    text: Which decisions does this team support most?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-ask-02
+    text: What does the planning cycle look like?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-ask-03
+    text: Which systems hold the financial data?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-ask-04
+    text: What process would you most like improved?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: finance-ops-ask-05
+    text: Who are the main stakeholders?
+    stages:
+      - recruiter_screen
+      - hiring_manager

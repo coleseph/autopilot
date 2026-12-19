@@ -65,6 +65,7 @@ export interface Database {
 /** T-105 supplies the redacting logger. Never pass S2/S3 values. */
 export interface Logger {
   error(obj: Record<string, unknown>, msg: string): void;
+  warn(obj: Record<string, unknown>, msg: string): void;
   info(obj: Record<string, unknown>, msg: string): void;
 }
 

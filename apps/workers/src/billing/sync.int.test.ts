@@ -16,10 +16,12 @@ import {
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
+import { reconcileBilling } from './reconcile.js';
 import { registerBillingSync } from './sync.js';
 
 const NOW = new Date('2026-12-19T12:00:00Z');
 const KEY = randomBytes(32);
+const KEY2 = randomBytes(32);
 const DAY = 86_400_000;
 
 const sub = (
@@ -42,6 +44,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
   let tdb: TestDatabase;
   let data: DataAccess;
   let workflow: ReturnType<typeof registerBillingSync>;
+  let rotated: ReturnType<typeof registerBillingSync>;
   const stripe = new FakeStripe();
   const users: Record<string, string> = {};
 
@@ -64,8 +67,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
     return id;
   };
 
-  const run = (userId: string, stripeEventId: string | null = null) =>
-    workflow.run({ userId, stripeEventId }, { workflowId: `t-${randomUUID()}` });
+  const run = (userId: string, stripeEventId: string | null = null, wf = workflow) =>
+    wf.run({ userId, stripeEventId }, { workflowId: `t-${randomUUID()}` });
   const plan = async (userId: string) =>
     (await data.withUserTx(userId, (tx) => loadEntitlements(tx, userId))).planKey;
   const count = async (text: string, args: unknown[]) =>
@@ -76,7 +79,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
     data = createDataAccess({ connectionString: url, max: 6 });
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
-    workflow = registerBillingSync({ data, stripe, fingerprintKey: KEY, now: () => NOW }, 'test');
+    workflow = registerBillingSync(
+      { data, stripe, fingerprintKeys: [{ version: 1, key: KEY }], now: () => NOW },
+      'test',
+    );
+    rotated = registerBillingSync(
+      {
+        data,
+        stripe,
+        fingerprintKeys: [
+          { version: 1, key: KEY },
+          { version: 2, key: KEY2 },
+        ],
+        now: () => NOW,
+      },
+      'rotated',
+    );
     await launchEngine();
   }, 60_000);
   afterAll(async () => {
@@ -245,8 +263,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
     const second = data.withSystemTx(scope(d), (tx) =>
       claimPaymentFingerprint(tx, d, {
         stripeSubscriptionId: 'sub_uvD',
-        fingerprintHmac: hmac,
-        keyVersion: 1,
+        hashes: [{ hmac, keyVersion: 1 }],
         wantsActive: true,
       }),
     );
@@ -259,6 +276,68 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
       [d],
     );
     expect(rows.rows.map((r) => r.active)).toEqual([false]);
+  });
+
+  it('after a K_billing rotation a card held under the old key is still a duplicate', async () => {
+    const holder = await addUser('rotHolder', 'cus_rotHolder');
+    const dup = await addUser('rotDup', 'cus_rotDup');
+    stripe.put(sub('sub_rotHolder', 'cus_rotHolder', 'fp_rot_card'));
+    await run(holder); // stored under v1
+    stripe.put(sub('sub_rotDup', 'cus_rotDup', 'fp_rot_card'));
+    await expect(run(dup, null, rotated)).resolves.toMatchObject({ newlyBlocked: 1 });
+    expect(await plan(dup)).toBe('free');
+    // New rows are stored under the current (highest) key version.
+    const kv = await q<{ key_version: number }>(
+      'SELECT key_version FROM payment_fingerprints WHERE user_id = $1',
+      [dup],
+    );
+    expect(kv.rows.map((r) => r.key_version)).toEqual([2]);
+  });
+
+  it('a card support cleared for this account may pay here; the other account keeps it', async () => {
+    const holder = await addUser('excHolder', 'cus_excHolder');
+    const other = await addUser('excOther', 'cus_excOther');
+    stripe.put(sub('sub_excHolder', 'cus_excHolder', 'fp_exc_card'));
+    await run(holder);
+    stripe.put(sub('sub_excOther1', 'cus_excOther', 'fp_exc_card'));
+    await run(other);
+    expect(await plan(other)).toBe('free');
+    // Support's exception (written by support_billing_allow_card; tested in packages/db).
+    await q(
+      `INSERT INTO billing_card_exceptions (user_id, fingerprint_hmac, key_version, ticket_ref, granted_by)
+       SELECT user_id, fingerprint_hmac, key_version, 'SUP-1', $2 FROM payment_fingerprints WHERE user_id = $1`,
+      [other, randomUUID()],
+    );
+    // The user subscribes again with the same card.
+    stripe.put(sub('sub_excOther2', 'cus_excOther', 'fp_exc_card'));
+    await expect(run(other)).resolves.toMatchObject({ newlyBlocked: 0 });
+    expect(await plan(other)).toBe('pro');
+    expect(await plan(holder)).toBe('pro');
+  });
+
+  it('the nightly reconcile re-syncs paid and recently changed accounts once per day', async () => {
+    const before = stripe.listCount;
+    const first = await reconcileBilling({ data, workflow, now: () => NOW });
+    expect(first.started).toBeGreaterThan(0);
+    // Every account is synced right now, so none is stale.
+    expect(first.stale).toBe(0);
+    // Same day: the same workflow ids, so nothing new runs.
+    await new Promise((r) => setTimeout(r, 500));
+    const afterFirst = stripe.listCount;
+    expect(afterFirst).toBeGreaterThan(before);
+    await reconcileBilling({ data, workflow, now: () => NOW });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(stripe.listCount).toBe(afterFirst);
+    // A day later the last sync is older than 26 hours: stale, and reported.
+    const stale: number[] = [];
+    const later = await reconcileBilling({
+      data,
+      workflow,
+      now: () => new Date(NOW.getTime() + 2 * DAY),
+      onStale: (n) => stale.push(n),
+    });
+    expect(later.stale).toBe(later.started);
+    expect(stale).toEqual([later.started]);
   });
 
   it('checkpoints hold counts only: no Stripe ids or card data', async () => {

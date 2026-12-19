@@ -49,6 +49,8 @@ export const okDb: Database = {
 };
 
 export const errors: unknown[] = [];
+/** Warn-level security events (ASVS V16.3). */
+export const warnings: Record<string, unknown>[] = [];
 
 const FAKE_PROFILE: Profile = {
   id: R1,
@@ -388,7 +390,11 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
-    logger: { error: (o) => void errors.push(o), info: () => undefined },
+    logger: {
+      error: (o) => void errors.push(o),
+      warn: (o) => void warnings.push(o),
+      info: () => undefined,
+    },
     principals: {
       resolve: (h): Promise<Principal | null> => {
         const user = h['x-test-user'];

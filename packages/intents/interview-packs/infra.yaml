@@ -1,0 +1,119 @@
+family: infra
+title: Infrastructure, DevOps and SRE
+research_notes:
+  SRE and DevOps interviews focus on incidents, reliability, automation and infrastructure
+  as code (public SRE interview guides).
+questions:
+  - id: infra-iq-01
+    text: Walk me through how you would respond to a production outage.
+    kind: role
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: infra-iq-02
+    text: How would you design monitoring and alerting for a new service?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: infra-iq-03
+    text: Tell me about an incident you led. What changed afterwards?
+    kind: behavioral
+    competencies:
+      - failure
+      - leadership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: infra-iq-04
+    text: How do you decide what to automate?
+    kind: role
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: infra-iq-05
+    text: How would you roll out a risky infrastructure change safely?
+    kind: role
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: infra-iq-06
+    text: Explain how you would set and use service level objectives.
+    kind: role
+    competencies:
+      - technical_depth
+      - communication
+    stages:
+      - technical
+      - onsite
+  - id: infra-iq-07
+    text: Tell me about a time you reduced cloud cost or toil.
+    kind: behavioral
+    competencies:
+      - ownership
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: infra-iq-08
+    text: How do you manage secrets and access in your infrastructure?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: infra-iq-09
+    text: Describe how you structure infrastructure as code for several environments.
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: infra-iq-10
+    text: Tell me about a time you pushed back on a release for reliability reasons.
+    kind: behavioral
+    competencies:
+      - influence
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: infra-ask-01
+    text: How is on-call shared, and what is a typical week of pages?
+    stages:
+      - recruiter_screen
+      - technical
+      - onsite
+  - id: infra-ask-02
+    text: How are postmortems run here?
+    stages:
+      - technical
+      - onsite
+  - id: infra-ask-03
+    text: What is the split between project work and operational work?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: infra-ask-04
+    text: Which reliability problem would you want me to tackle first?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: infra-ask-05
+    text: How are infrastructure changes reviewed and rolled out?
+    stages:
+      - technical
+      - onsite

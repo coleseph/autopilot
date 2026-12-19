@@ -1,0 +1,84 @@
+/**
+ * Worker composition (T-408 follow-up, ADR-0026). One function turns the services a process has
+ * into its outbox handler map; `startWorker` then keeps only the role's topics. Every outbox
+ * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
+ * it, and a test pins that, so a new topic cannot silently stay pending in production.
+ */
+import type { OutboxTopic } from '@autopilot/contracts';
+import type { z } from 'zod';
+import type { DataAccess } from '@autopilot/db';
+import type { GmailWorker } from '@autopilot/inbox';
+import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
+import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
+import { gmailHandlers } from '../gmail/index.js';
+import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
+import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
+import {
+  privacyExportHandlers,
+  type DataExportInput,
+  type ExportDownloadCleanupInput,
+} from '../privacy/index.js';
+import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
+import type { WorkflowDefinition } from '../workflows/define.js';
+import {
+  forwardNeedsYouResolution,
+  startsWorkflow,
+  type OutboxHandlers,
+} from '../workflows/dispatcher.js';
+import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
+
+type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
+
+/** Topics with no consumer yet, each with the item that adds one. */
+export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
+  'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
+  'workflow.submit': 'T-409: the Auto lane submit workflow',
+});
+
+type Def<I> = WorkflowDefinition<I>;
+
+/** What a worker process has. Anything left out leaves its topics unhandled in that process. */
+export interface WorkerWiring {
+  readonly data: DataAccess;
+  readonly workflows?: {
+    readonly resumeImport?: Def<ResumeImportInput>;
+    readonly matchProfile?: Def<MatchProfileInput>;
+    readonly prepareAnswers?: Def<PrepareAnswersInput>;
+    readonly ghostTimer?: Def<GhostTimerInput>;
+    readonly billingSync?: Def<BillingSyncInput>;
+    readonly dataExport?: Def<DataExportInput>;
+    readonly exportDownloadCleanup?: Def<ExportDownloadCleanupInput>;
+  };
+  readonly notify?: NotifyDeps;
+  readonly gmail?: GmailWorker;
+}
+
+const ghostTimerHandler = (workflow: Def<GhostTimerInput>) =>
+  startsWorkflow('workflow.ghost_timer', workflow, (p) => ({
+    applicationId: p.applicationId,
+    userId: p.userId,
+    days: p.days,
+  }));
+
+/** Every handler this process can serve. Pass through `handlersForRole` before draining. */
+export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
+  const wf = w.workflows ?? {};
+  return {
+    'workflow.needs_you_resolved': forwardNeedsYouResolution(w.data),
+    ...(wf.resumeImport ? { 'workflow.resume_import': resumeImportHandler(wf.resumeImport) } : {}),
+    ...(wf.matchProfile ? { 'workflow.match_profile': matchProfileHandler(wf.matchProfile) } : {}),
+    ...(wf.prepareAnswers
+      ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }
+      : {}),
+    ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
+    ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
+    ...(wf.dataExport && wf.exportDownloadCleanup
+      ? privacyExportHandlers({
+          export: wf.dataExport,
+          downloadCleanup: wf.exportDownloadCleanup,
+        })
+      : {}),
+    ...(w.notify ? notifyHandlers(w.notify) : {}),
+    ...(w.gmail ? gmailHandlers(w.gmail) : {}),
+  };
+}
