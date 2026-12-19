@@ -59,6 +59,12 @@ importers:
 
   apps/admin:
     dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -68,6 +74,9 @@ importers:
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@aws-sdk/client-lambda':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@fastify/formbody':
         specifier: ^8.0.2
         version: 8.0.2
@@ -77,6 +86,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.1
         version: 14.2.1
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       fastify:
         specifier: ^5.12.10
         version: 5.12.10

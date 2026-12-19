@@ -9,7 +9,7 @@
  * - `__AUTOPILOT_BUILD_TARGET__` is baked in from BUILD_TARGET (default dev). It is one of the
  *   three signals the submit guard needs before anything counts as prod (T-008).
  *
- * Usage: tsx tools/build/bundle-app.ts <api|workers> [--target dev|staging|prod]
+ * Usage: tsx tools/build/bundle-app.ts <api|workers|admin> [--target dev|staging|prod]
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,11 @@ export const APPS = {
       { pkg: 'packages/intents', dir: 'packs' },
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
+  },
+  admin: {
+    // apps/admin/public (console CSS and JS) is read from ../public next to dist at runtime.
+    entry: 'apps/admin/src/main.ts',
+    assets: [],
   },
   workers: {
     entry: 'apps/workers/src/main.ts',
