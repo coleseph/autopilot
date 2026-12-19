@@ -57,6 +57,13 @@
       "when": 1797645926537,
       "tag": "0007_t205_intent_review",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797646255476,
+      "tag": "0008_t607_agent_action_guard",
+      "breakpoints": true
     }
   ]
 }

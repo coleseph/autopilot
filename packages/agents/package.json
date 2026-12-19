@@ -1,0 +1,19 @@
+{
+  "name": "@autopilot/agents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/config": "workspace:*",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/observability": "workspace:*",
+    "zod": "^3.25.76"
+  }
+}
