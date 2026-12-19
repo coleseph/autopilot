@@ -8,9 +8,11 @@ import {
   loadApplicationTarget,
   loadTailoringInputs,
   readSnapshotMeta,
+  requestAnswerPrep,
   type Tx,
 } from '@autopilot/db';
 import { postingTermsFrom, resumeVoiceRules, selfIdQuestion } from '@autopilot/core';
+import { injectCarrier } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { ApplicationsService } from './types';
@@ -29,6 +31,8 @@ export function createApplicationsService(): ApplicationsService {
   };
   return {
     ownsApplication: owns,
+    prepareAnswers: (tx, userId, applicationId) =>
+      requestAnswerPrep(db(tx), userId, applicationId, injectCarrier()),
     async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
       const target = await loadApplicationTarget(db(tx), applicationId);
       const draft = await loadApplicationDraft(db(tx), applicationId);
