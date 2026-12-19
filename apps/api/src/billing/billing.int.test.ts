@@ -130,7 +130,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
             data,
             secrets: [SECRET],
             livemode: false,
-            logger: { info: (o) => logs.push(o), error: (o) => logs.push(o) },
+            logger: {
+              info: (o) => logs.push(o),
+              warn: (o) => logs.push(o),
+              error: (o) => logs.push(o),
+            },
           }),
         }),
         principals: {

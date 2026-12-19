@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { as, errors, R1, testApp, testConfig, USER_A, USER_B, widgetsCreate } from './helpers';
+import {
+  as,
+  errors,
+  R1,
+  testApp,
+  testConfig,
+  USER_A,
+  USER_B,
+  warnings,
+  widgetsCreate,
+} from './helpers';
 import { defineRoute } from '../src/routing/defineRoute';
 import { defineContract, Id, strict } from '@autopilot/contracts';
 import { z } from 'zod';
@@ -376,5 +386,70 @@ describe('externalIo routes', () => {
     expect((await denied.inject({ url: `/v1/io/${R1}`, headers: as(USER_A) })).statusCode).toBe(
       404,
     );
+  });
+});
+
+describe('security event logging (ASVS V16.3)', () => {
+  it('T-510: test for ASVS V16.3.2 a failed authorization is logged with route, actor and trace id', async () => {
+    const app = await testApp();
+    warnings.length = 0;
+    const anon = await app.inject({ url: `/v1/widgets/${R1}` });
+    expect(anon.statusCode).toBe(401);
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: { 'x-test-user': USER_A },
+      payload: { name: 'a' },
+    });
+    expect(bad.statusCode).toBe(403); // web POST without the CSRF token
+    const denied = warnings.filter((w) => w['event'] === 'security_denied');
+    expect(denied).toHaveLength(2);
+    expect(denied[0]).toMatchObject({ code: 'unauthenticated', route: '/v1/widgets/:widgetId' });
+    expect(denied[0]).not.toHaveProperty('userId');
+    expect(denied[1]).toMatchObject({ code: 'forbidden', userId: USER_A, audience: 'web' });
+    expect(String(denied[1]?.['traceId'])).toMatch(/^[0-9a-f]{32}$/);
+    // The route pattern is logged, never the raw URL with its ids.
+    expect(JSON.stringify(denied)).not.toContain(R1);
+  });
+
+  it('T-510: test for ASVS V16.3.3 input validation bypass attempts are logged without their content', async () => {
+    const app = await testApp();
+    warnings.length = 0;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/widgets',
+      headers: as(USER_A),
+      payload: { name: 'a', admin: 'SECRET' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({ event: 'security_denied', code: 'invalid_request' });
+    expect(JSON.stringify(warnings)).not.toContain('SECRET');
+  });
+
+  it('T-510: test for ASVS V16.3.4 an unexpected error is logged server-side with its trace id', async () => {
+    const app = await testApp(
+      {},
+      {
+        extraRoutes: (a) => {
+          defineRoute(
+            a,
+            defineContract({
+              id: 'x.boom4',
+              method: 'GET',
+              path: '/v1/boom4',
+              response: z.object({}),
+              auth: { kind: 'authenticated', audiences: ['web'] },
+            }),
+            { handler: () => Promise.reject(new Error('backend exploded')) },
+          );
+        },
+      },
+    );
+    errors.length = 0;
+    const res = await app.inject({ url: '/v1/boom4', headers: as(USER_A) });
+    expect(res.statusCode).toBe(500);
+    const logged = errors[0] as { traceId?: string };
+    expect(logged.traceId).toBe(res.json<{ error: { traceId: string } }>().error.traceId);
   });
 });

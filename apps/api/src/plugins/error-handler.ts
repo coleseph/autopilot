@@ -41,11 +41,41 @@ function classify(err: FastifyError): { code: ErrorCode; message: string } | nul
   }
 }
 
+/** Denials and control bypass attempts that are logged as security events (ASVS V16.3.2, V16.3.3). */
+const SECURITY_CODES = new Set<ErrorCode>([
+  'unauthenticated',
+  'forbidden',
+  'step_up_required',
+  'rate_limited',
+  'invalid_request',
+  'payload_too_large',
+  'unsupported_media_type',
+]);
+
+/** Route pattern, never the raw URL (it can carry ids and query values). */
+function logSecurityEvent(app: FastifyInstance, req: FastifyRequest, code: ErrorCode): void {
+  app.autopilot.logger.warn(
+    {
+      event: 'security_denied',
+      code,
+      traceId: req.id,
+      method: req.method,
+      route: req.routeOptions.url ?? 'unmatched',
+      ...(req.principal ? { userId: req.principal.userId, audience: req.principal.audience } : {}),
+    },
+    'request denied',
+  );
+}
+
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((err: FastifyError, req: FastifyRequest, reply: FastifyReply) => {
-    if (err instanceof AppError) return send(reply, req.id, err.code, err.message, err.details);
+    if (err instanceof AppError) {
+      if (SECURITY_CODES.has(err.code)) logSecurityEvent(app, req, err.code);
+      return send(reply, req.id, err.code, err.message, err.details);
+    }
     const known = classify(err);
     if (known) {
+      if (SECURITY_CODES.has(known.code)) logSecurityEvent(app, req, known.code);
       // Fastify's own parse errors carry statusCode 400 with client-safe messages we replace anyway.
       return send(reply, req.id, known.code, known.message);
     }
