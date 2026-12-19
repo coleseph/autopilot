@@ -10,4 +10,10 @@ export interface ApplicationsService {
   snapshot(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationSnapshotView>;
   /** The review screen's data (T-412), or null until the application workflow has written a draft. */
   review(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationReview | null>;
+  /** Queue answer preparation (T-408). 'not_ready' outside awaiting_review/manual_prep. */
+  prepareAnswers(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+  ): Promise<'queued' | 'unchanged' | 'not_found' | 'not_ready'>;
 }

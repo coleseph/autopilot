@@ -85,14 +85,21 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
   return edge.to;
 }
 
+/** Lane targets whose answers are prepared for the user (T-408 part 3a-2). */
+const PREPARE_ON: ReadonlySet<ApplicationState> = new Set(['awaiting_review', 'manual_prep']);
+
 function effectsFor(
   app: ApplicationRef,
+  event: ApplicationEvent,
   to: ApplicationState,
   reason: TransitionReason | null,
 ): Effect[] {
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
   if (to === 'queued') effects.push({ topic: 'workflow.draft', payload: ids });
+  // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers.
+  if (event === 'route_to_lane' && PREPARE_ON.has(to))
+    effects.push({ topic: 'workflow.prepare_answers', payload: ids });
   if (to === 'auto_ready')
     effects.push({ topic: 'workflow.submit', payload: { ...ids, lane: 'auto' } });
   if (to === 'needs_you' && reason !== null) {
@@ -119,6 +126,6 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
     event: input.event,
     actor: input.actor,
     reason,
-    effects: effectsFor(app, to, reason),
+    effects: effectsFor(app, input.event, to, reason),
   };
 }

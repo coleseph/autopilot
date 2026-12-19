@@ -135,6 +135,13 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /**
+   * T-408 part 3a-2: prepare the form answers of an application that entered review
+   * (`awaiting_review`) or manual prep (`manual_prep`). Ids only; the worker loads the rest.
+   */
+  'workflow.prepare_answers': z
+    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'workflow.ghost_timer': z
     .object({
       applicationId: UUID,
