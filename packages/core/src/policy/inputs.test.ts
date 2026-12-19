@@ -92,8 +92,6 @@ describe('submitStageLaneInput (T-409)', () => {
     ['the fit fell below the threshold', base, job, { ...facts, fitScore: 10 }],
     ['the fit is gone', base, job, { ...facts, fitScore: null }],
   ] as const)('is not Auto when %s', (_n, p, j, f) => {
-    expect(classifyLane(submitStageLaneInput(p as never, j as never, f as never)).lane).not.toBe(
-      'auto',
-    );
+    expect(classifyLane(submitStageLaneInput(p, j, f)).lane).not.toBe('auto');
   });
 });
