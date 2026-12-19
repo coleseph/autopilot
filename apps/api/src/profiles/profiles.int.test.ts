@@ -67,10 +67,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       );
       intentIds.set(i.key, r.rows[0]?.id ?? '');
     }
-    for (const t of ['Backend Engineer', 'Platform Engineer']) {
+    const fam = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO title_families (name, track) VALUES ('T-202 test family', 'tech') RETURNING id",
+    );
+    for (const t of ['t202 backend engineer', 't202 platform engineer']) {
       const r = await tdb.pool.query<{ id: string }>(
-        'INSERT INTO title_catalog (title) VALUES ($1) RETURNING id',
-        [t],
+        'INSERT INTO title_catalog (title, normalized, family_id) VALUES ($1, $1, $2) RETURNING id',
+        [t, fam.rows[0]?.id],
       );
       titleIds.push(r.rows[0]?.id ?? '');
     }
