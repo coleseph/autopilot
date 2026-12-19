@@ -1,0 +1,82 @@
+/** T-304: workers adapter against real Postgres: seed, probe, retire (HAR-style fake transport). */
+import { createDataAccess } from '@autopilot/db';
+import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { createDiscoveryRuntime, seedFromDirectory } from '@autopilot/sources';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Readable } from 'node:stream';
+import { dbRegistryStore, runHealthPass } from './index.js';
+
+let virtualNow = 0;
+const virtualClock = {
+  now: () => virtualNow,
+  sleep: (ms: number) => {
+    virtualNow += ms;
+    return Promise.resolve();
+  },
+};
+const UA = 'AutopilotBot/0.1 (+https://autopilot.example/bot)';
+
+describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
+  let tdb: TestDatabase;
+  let data: ReturnType<typeof createDataAccess>;
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    data = createDataAccess({
+      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
+      max: 4,
+    });
+  });
+  afterAll(async () => {
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('seeds from a directory file, probes every board once, and retires a board that stays gone', async () => {
+    const directory = JSON.stringify([
+      { company: 'Live Co', ats: 'greenhouse', slug: 'live-co' },
+      { company: 'Dead Co', ats: 'lever', slug: 'dead-co' },
+      { company: 'Flaky Co', ats: 'ashby', slug: 'FlakyCo' },
+    ]);
+    const store = dbRegistryStore(data);
+    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 3, existing: 0 });
+    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 0, existing: 3 });
+
+    const rt = createDiscoveryRuntime({
+      userAgent: UA,
+      resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+      hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
+      // A 503 pauses its host for 30 s; the test must not wait for real.
+      clock: virtualClock,
+      transport: (req) => {
+        const url = req.url.href;
+        const status = url.includes('live-co') ? 200 : url.includes('dead-co') ? 404 : 503;
+        return Promise.resolve({ status, headers: {}, body: Readable.from([Buffer.from('{}')]) });
+      },
+    });
+    const first = await runHealthPass(data, rt.fetcher);
+    expect(first).toMatchObject({ probed: 3, ok: 1, gone: 1, errors: 1 });
+    const rows = await tdb.pool.query(
+      'SELECT slug, health FROM company_boards ORDER BY slug COLLATE "C"',
+    );
+    expect(rows.rows).toEqual([
+      { slug: 'FlakyCo', health: 'degraded' },
+      { slug: 'dead-co', health: 'gone' },
+      { slug: 'live-co', health: 'ok' },
+    ]);
+    // Force the dead board to be due again and probe until retirement.
+    for (let i = 0; i < 2; i++) {
+      await tdb.pool.query(
+        "UPDATE company_boards SET last_checked_at = now() - interval '30 days'",
+      );
+      await runHealthPass(data, rt.fetcher);
+    }
+    const dead = await tdb.pool.query(
+      "SELECT retired_at FROM company_boards WHERE slug = 'dead-co'",
+    );
+    expect((dead.rows[0] as { retired_at: Date | null }).retired_at).not.toBeNull();
+    const live = await tdb.pool.query(
+      "SELECT retired_at FROM company_boards WHERE slug = 'live-co'",
+    );
+    expect((live.rows[0] as { retired_at: Date | null }).retired_at).toBeNull();
+  });
+});
