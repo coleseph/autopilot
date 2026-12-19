@@ -19,6 +19,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
+import { practiceHandler, type PracticeInput } from '../practice/index.js';
 import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import {
@@ -46,6 +47,7 @@ export interface WorkerWiring {
     readonly matchProfile?: Def<MatchProfileInput>;
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly prepPack?: Def<PrepPackInput>;
+    readonly practice?: Def<PracticeInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
     readonly billingSync?: Def<BillingSyncInput>;
     readonly dataExport?: Def<DataExportInput>;
@@ -73,6 +75,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }
       : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
+    ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
