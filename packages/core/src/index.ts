@@ -11,4 +11,5 @@ export * from './experience/index.js';
 export * from './provenance/index.js';
 export * from './onboarding/index.js';
 export * from './scoring/index.js';
+export * from './insights/index.js';
 export * from './policy/index.js';
