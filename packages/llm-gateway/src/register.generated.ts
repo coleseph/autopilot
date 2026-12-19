@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2a9b560acc323349b94075fabd66f810704d275ace8384bb7800c779786aeaf2';
+export const REGISTER_HASH = '46c3da77d316a6119b446b4e4a393f63361ce0cbb7a387afc082668f9bcf1db6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -715,6 +715,31 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'skills.updated_at': { cls: 'S1', flags: '' },
   'skills.user_id': { cls: 'S1', flags: '' },
   'skills.years': { cls: 'S1', flags: '' },
+  'staff_audit_events.action': { cls: 'S0', flags: '' },
+  'staff_audit_events.created_at': { cls: 'S0', flags: '' },
+  'staff_audit_events.detail': { cls: 'S1', flags: '' },
+  'staff_audit_events.id': { cls: 'S0', flags: '' },
+  'staff_audit_events.staff_user_id': { cls: 'S0', flags: '' },
+  'staff_audit_events.trace_id': { cls: 'S0', flags: '' },
+  'staff_audit_events.updated_at': { cls: 'S0', flags: '' },
+  'staff_enrolments.code_hash': { cls: 'S2', flags: '' },
+  'staff_enrolments.consumed_at': { cls: 'S0', flags: '' },
+  'staff_enrolments.created_at': { cls: 'S0', flags: '' },
+  'staff_enrolments.expires_at': { cls: 'S0', flags: '' },
+  'staff_enrolments.id': { cls: 'S0', flags: '' },
+  'staff_enrolments.issued_by': { cls: 'S0', flags: '' },
+  'staff_enrolments.staff_user_id': { cls: 'S0', flags: '' },
+  'staff_enrolments.updated_at': { cls: 'S0', flags: '' },
+  'staff_security_keys.aaguid': { cls: 'S0', flags: '' },
+  'staff_security_keys.created_at': { cls: 'S0', flags: '' },
+  'staff_security_keys.credential_id': { cls: 'S2', flags: '' },
+  'staff_security_keys.id': { cls: 'S0', flags: '' },
+  'staff_security_keys.public_key': { cls: 'S2', flags: '' },
+  'staff_security_keys.revoked_at': { cls: 'S0', flags: '' },
+  'staff_security_keys.sign_count': { cls: 'S0', flags: '' },
+  'staff_security_keys.staff_user_id': { cls: 'S0', flags: '' },
+  'staff_security_keys.transports': { cls: 'S0', flags: '' },
+  'staff_security_keys.updated_at': { cls: 'S0', flags: '' },
   'staff_users.auth_subject': { cls: 'S2', flags: '' },
   'staff_users.created_at': { cls: 'S0', flags: '' },
   'staff_users.disabled_at': { cls: 'S0', flags: '' },

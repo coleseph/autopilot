@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-76 tables, 822 columns: 5 S3, 54 S2, 503 S1, 260 S0.
+79 tables, 847 columns: 5 S3, 57 S2, 504 S1, 281 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -96,6 +96,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
 | [`staff_users`](#staff_users) | Platform | system | no | S2 | T-512 | employment + 1 year |
+| [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
+| [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
+| [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
 
 ## 3. Columns by table
@@ -1493,6 +1496,52 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `email` | S2 |  |  |
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_security_keys
+
+Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `credential_id` | S2 |  |  |
+| `public_key` | S2 |  |  |
+| `aaguid` | S0 |  |  |
+| `sign_count` | S0 |  |  |
+| `transports` | S0 |  |  |
+| `revoked_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_enrolments
+
+Owner **system** · RLS **no** · item T-512 · retention: 30 days after expiry
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `code_hash` | S2 |  | SHA-256 of a 128-bit random one-time code |
+| `issued_by` | S0 |  |  |
+| `expires_at` | S0 |  |  |
+| `consumed_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### staff_audit_events
+
+Owner **system** · RLS **no** · item T-512 · retention: 3 years
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `staff_user_id` | S0 |  |  |
+| `action` | S0 |  |  |
+| `detail` | S1 |  | closed-list reasons and hashed identifiers only |
+| `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

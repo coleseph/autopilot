@@ -4,26 +4,26 @@ This document satisfies T-104 S1 (ASVS V11.1). The code is in `packages/crypto`,
 
 ## 1. Key hierarchy
 
-| Key | Where | Protects | Who may use it | Rotation |
-| --- | --- | --- | --- | --- |
-| `alias/autopilot/<env>/data` (KMS CMK) | KMS, T-006 | RDS storage, and wraps every user DEK | API task role, only with a `user_id` encryption context (T-006 `EnvelopeKeysPerUser`) | KMS automatic, yearly; old key material stays available for decryption |
-| Per-user DEK (AES-256) | `users.wrapped_dek` (wrapped), memory (unwrapped, TTL cache) | Flag-E columns (`enc_*`): S3 answers, answer overrides, submitted-answer snapshots | Code holding a `UserKey` for that user | See §3 |
-| Credentials key (KMS CMK, **to add in T-006**: `alias/autopilot/<env>/credentials`) | KMS | Flag-K columns: `gmail_connections.enc_refresh_token`, `enc_access_token`, `push_subscriptions.enc_auth_secret` | Gmail worker / notification sender only | KMS automatic, yearly |
-| `alias/autopilot/<env>/objects` | KMS, T-006 | S3 objects (SSE-KMS); trace/export objects are also DEK-encrypted before upload (T-109) | Via S3 only (`kms:ViaService`) | KMS automatic, yearly |
-| `alias/autopilot/<env>/secrets`, `.../telemetry` | KMS, T-006 | Secrets Manager values; logs and alarms | Per T-006 | KMS automatic, yearly |
-| HMAC pepper (flag H) | Secrets Manager | Keyed hashes (`token_hash`, `ip_hash`, `subject_hash`, `email_hash`) | API, workers | Versioned in Secrets Manager; rehash on next write |
+| Key                                                                                 | Where                                                        | Protects                                                                                                        | Who may use it                                                                        | Rotation                                                               |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `alias/autopilot/<env>/data` (KMS CMK)                                              | KMS, T-006                                                   | RDS storage, and wraps every user DEK                                                                           | API task role, only with a `user_id` encryption context (T-006 `EnvelopeKeysPerUser`) | KMS automatic, yearly; old key material stays available for decryption |
+| Per-user DEK (AES-256)                                                              | `users.wrapped_dek` (wrapped), memory (unwrapped, TTL cache) | Flag-E columns (`enc_*`): S3 answers, answer overrides, submitted-answer snapshots                              | Code holding a `UserKey` for that user                                                | See §3                                                                 |
+| Credentials key (KMS CMK, **to add in T-006**: `alias/autopilot/<env>/credentials`) | KMS                                                          | Flag-K columns: `gmail_connections.enc_refresh_token`, `enc_access_token`, `push_subscriptions.enc_auth_secret` | Gmail worker / notification sender only                                               | KMS automatic, yearly                                                  |
+| `alias/autopilot/<env>/objects`                                                     | KMS, T-006                                                   | S3 objects (SSE-KMS); trace/export objects are also DEK-encrypted before upload (T-109)                         | Via S3 only (`kms:ViaService`)                                                        | KMS automatic, yearly                                                  |
+| `alias/autopilot/<env>/secrets`, `.../telemetry`                                    | KMS, T-006                                                   | Secrets Manager values; logs and alarms                                                                         | Per T-006                                                                             | KMS automatic, yearly                                                  |
+| HMAC pepper (flag H)                                                                | Secrets Manager                                              | Keyed hashes (`token_hash`, `ip_hash`, `subject_hash`, `email_hash`)                                            | API, workers                                                                          | Versioned in Secrets Manager; rehash on next write                     |
 
 The data key and the credentials key are separate (TM-INB-01). A grant on one never opens the other, and `CredentialCipher` refuses a blob that another key wrapped (`KeyId` is pinned on Decrypt).
 
 ## 2. Formats and algorithms
 
-| Use | Algorithm | Notes |
-| --- | --- | --- |
-| Field encryption (E) | AES-256-GCM, 96-bit random IV per value, 128-bit tag | Node `crypto` (OpenSSL). The IV is never reused under one DEK: values are random and far fewer than 2^32 per key |
-| Credentials (K) | KMS `Encrypt` (AES-256-GCM inside the HSM) | Values are at most 4 KB |
-| DEK wrapping | KMS `GenerateDataKey` (`AES_256`) / `Decrypt` | Encryption context `{ user_id, purpose: "user_dek" }` |
-| Keyed hashes (H) | HMAC-SHA-256 with a server pepper | T-103/T-105/T-504 |
-| Ids for encrypted rows | UUID v7 generated in the app (`uuidv7()`) | The row id is part of the AAD, so it has to be known before the INSERT |
+| Use                    | Algorithm                                            | Notes                                                                                                            |
+| ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Field encryption (E)   | AES-256-GCM, 96-bit random IV per value, 128-bit tag | Node `crypto` (OpenSSL). The IV is never reused under one DEK: values are random and far fewer than 2^32 per key |
+| Credentials (K)        | KMS `Encrypt` (AES-256-GCM inside the HSM)           | Values are at most 4 KB                                                                                          |
+| DEK wrapping           | KMS `GenerateDataKey` (`AES_256`) / `Decrypt`        | Encryption context `{ user_id, purpose: "user_dek" }`                                                            |
+| Keyed hashes (H)       | HMAC-SHA-256 with a server pepper                    | T-103/T-105/T-504                                                                                                |
+| Ids for encrypted rows | UUID v7 generated in the app (`uuidv7()`)            | The row id is part of the AAD, so it has to be known before the INSERT                                           |
 
 Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg | key version (u16 BE) | body`. Algorithm and key version are carried for agility (S2).
 
@@ -48,15 +48,15 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 
 ## 5. Cryptographic inventory
 
-| Asset | Algorithm / size | Library | Key source | Owner item |
-| --- | --- | --- | --- | --- |
-| E columns (3) | AES-256-GCM | node:crypto | Per-user DEK | T-104 |
-| K columns (3) | KMS symmetric (AES-256-GCM) | @aws-sdk/client-kms | Credentials CMK | T-104, T-504, T-509 |
-| `users.wrapped_dek` | KMS symmetric | @aws-sdk/client-kms | Data CMK | T-104 |
-| H columns (4) | HMAC-SHA-256 | node:crypto | Pepper (Secrets Manager) | T-103, T-105, T-504, T-604 |
-| `application_snapshots.answers_digest` | SHA-256 | node:crypto | n/a | T-411 |
-| `files.sha256`, `artifacts.content_sha256`, `job_raw.payload_sha256` | SHA-256 | node:crypto | n/a | T-109, T-411, T-301 |
-| S3 objects | SSE-KMS (AES-256) | S3 | Objects CMK | T-006, T-109 |
-| RDS storage and snapshots | AES-256 | RDS | Data CMK | T-006 |
-| TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |
-| Extension tokens | Random 256-bit, stored as HMAC | node:crypto | Pepper | T-103 |
+| Asset                                                                | Algorithm / size                           | Library             | Key source               | Owner item                 |
+| -------------------------------------------------------------------- | ------------------------------------------ | ------------------- | ------------------------ | -------------------------- |
+| E columns (3)                                                        | AES-256-GCM                                | node:crypto         | Per-user DEK             | T-104                      |
+| K columns (3)                                                        | KMS symmetric (AES-256-GCM)                | @aws-sdk/client-kms | Credentials CMK          | T-104, T-504, T-509        |
+| `users.wrapped_dek`                                                  | KMS symmetric                              | @aws-sdk/client-kms | Data CMK                 | T-104                      |
+| H columns (4)                                                        | HMAC-SHA-256                               | node:crypto         | Pepper (Secrets Manager) | T-103, T-105, T-504, T-604 |
+| `application_snapshots.answers_digest`                               | SHA-256                                    | node:crypto         | n/a                      | T-411                      |
+| `files.sha256`, `artifacts.content_sha256`, `job_raw.payload_sha256` | SHA-256                                    | node:crypto         | n/a                      | T-109, T-411, T-301        |
+| S3 objects                                                           | SSE-KMS (AES-256)                          | S3                  | Objects CMK              | T-006, T-109               |
+| RDS storage and snapshots                                            | AES-256                                    | RDS                 | Data CMK                 | T-006                      |
+| TLS in transit                                                       | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS                 | ACM                      | T-006                      |
+| Extension tokens                                                     | Random 256-bit, stored as HMAC             | node:crypto         | Pepper                   | T-103                      |
