@@ -50,9 +50,12 @@ function queryString(query: Record<string, unknown> | undefined): string {
 
 export async function callRoute<C extends RouteContract>(
   contract: C,
-  args: { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown },
+  callArgs:
+    | { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown }
+    | undefined,
   opts: ClientOptions,
 ): Promise<CallResult<C>> {
+  const args = callArgs ?? {};
   const doFetch = opts.fetch ?? fetch;
   const headers: Record<string, string> = {
     accept: 'application/json',

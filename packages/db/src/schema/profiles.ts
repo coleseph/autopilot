@@ -39,6 +39,16 @@ export const profiles = pgTable(
   (t) => [
     index('profiles_user_idx').on(t.userId),
     check('profiles_autonomy_ck', sql`${t.autonomy} in ('manual', 'one_tap', 'auto')`),
+    // T-202 (docs/design/T-202.md section 4): one active default per user, unique active names, DB-level cap floors (AB-01).
+    uniqueIndex('profiles_one_default_per_user')
+      .on(t.userId)
+      .where(sql`${t.isDefault} and ${t.archivedAt} is null`),
+    uniqueIndex('profiles_user_name_active_key')
+      .on(t.userId, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    check('profiles_daily_cap_ck', sql`${t.dailyCap} between 1 and 25`),
+    check('profiles_weekly_cap_ck', sql`${t.weeklyCap} between 1 and 100`),
+    check('profiles_fit_threshold_ck', sql`${t.fitThreshold} between 50 and 100`),
   ],
 );
 
@@ -50,13 +60,18 @@ export const profileTitles = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }), // S1
     titleId: uuid('title_id').references(() => titleCatalog.id), // S1
     seniorityLevelId: uuid('seniority_level_id').references(() => seniorityLevels.id), // S1
     priority: integer('priority'), // S1
     ...timestamps(),
   },
-  (t) => [index('profile_titles_user_idx').on(t.userId)],
+  (t) => [
+    index('profile_titles_user_idx').on(t.userId),
+    uniqueIndex('profile_titles_profile_title_key').on(t.profileId, t.titleId),
+  ],
 );
 
 /** profile_preferences (user, T-204). Retention: until the user deletes it or the account (crypto-shred, D-16). */
@@ -67,7 +82,9 @@ export const profilePreferences = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }), // S1
     compFloor: integer('comp_floor'), // S2
     compTarget: integer('comp_target'), // S2
     compCurrency: text('comp_currency'), // S1
@@ -85,6 +102,7 @@ export const profilePreferences = pgTable(
   },
   (t) => [
     index('profile_preferences_user_idx').on(t.userId),
+    uniqueIndex('profile_preferences_profile_key').on(t.profileId),
     check('profile_preferences_comp_basis_ck', sql`${t.compBasis} in ('base', 'total')`),
   ],
 );
@@ -97,7 +115,9 @@ export const profileResumeVariants = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }), // S1
     fileId: uuid('file_id'), // S2 P
     label: text('label').notNull(), // S1 F
     isPrimary: boolean('is_primary').default(false).notNull(), // S1
@@ -114,8 +134,12 @@ export const profileAnswerOverrides = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
-    intentId: uuid('intent_id').references(() => questionIntents.id), // S0
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    intentId: uuid('intent_id')
+      .notNull()
+      .references(() => questionIntents.id), // S0
     value: text('value'), // S2
     encValue: ciphertext('enc_value'), // S3 EN
     confirmedAt: timestamp('confirmed_at', TZ), // S1
@@ -128,5 +152,7 @@ export const profileAnswerOverrides = pgTable(
       'profile_answer_overrides_one_value_ck',
       sql`num_nonnulls(${t.value}, ${t.encValue}) <= 1`,
     ),
+    // T-202: S3 intents are account-only, so a profile override never holds ciphertext. The column stays (never edit a merged migration).
+    check('profile_answer_overrides_no_ciphertext_ck', sql`${t.encValue} is null`),
   ],
 );

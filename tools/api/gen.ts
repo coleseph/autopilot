@@ -113,7 +113,7 @@ export function buildClient(): string {
         names
           .map(
             (n) =>
-              `      ${n}: (...a: ArgsTuple<R['${g}.${n}']>) => callRoute(routes['${g}.${n}'], a[0] ?? {}, opts),`,
+              `      ${n}: (...a: ArgsTuple<R['${g}.${n}']>) => callRoute(routes['${g}.${n}'], a[0], opts),`,
           )
           .join('\n') +
         '\n    },',

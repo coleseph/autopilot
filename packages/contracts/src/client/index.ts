@@ -7,14 +7,34 @@ type R = typeof routes;
 export function createClient(opts: ClientOptions) {
   return {
     health: {
-      live: (...a: ArgsTuple<R['health.live']>) =>
-        callRoute(routes['health.live'], a[0] ?? {}, opts),
-      ready: (...a: ArgsTuple<R['health.ready']>) =>
-        callRoute(routes['health.ready'], a[0] ?? {}, opts),
+      live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
+      ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),
     },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>
-        callRoute(routes['meta.openapi'], a[0] ?? {}, opts),
+        callRoute(routes['meta.openapi'], a[0], opts),
+    },
+    profiles: {
+      archive: (...a: ArgsTuple<R['profiles.archive']>) =>
+        callRoute(routes['profiles.archive'], a[0], opts),
+      create: (...a: ArgsTuple<R['profiles.create']>) =>
+        callRoute(routes['profiles.create'], a[0], opts),
+      deleteOverride: (...a: ArgsTuple<R['profiles.deleteOverride']>) =>
+        callRoute(routes['profiles.deleteOverride'], a[0], opts),
+      duplicate: (...a: ArgsTuple<R['profiles.duplicate']>) =>
+        callRoute(routes['profiles.duplicate'], a[0], opts),
+      get: (...a: ArgsTuple<R['profiles.get']>) => callRoute(routes['profiles.get'], a[0], opts),
+      list: (...a: ArgsTuple<R['profiles.list']>) => callRoute(routes['profiles.list'], a[0], opts),
+      makeDefault: (...a: ArgsTuple<R['profiles.makeDefault']>) =>
+        callRoute(routes['profiles.makeDefault'], a[0], opts),
+      putOverride: (...a: ArgsTuple<R['profiles.putOverride']>) =>
+        callRoute(routes['profiles.putOverride'], a[0], opts),
+      putTitles: (...a: ArgsTuple<R['profiles.putTitles']>) =>
+        callRoute(routes['profiles.putTitles'], a[0], opts),
+      resolved: (...a: ArgsTuple<R['profiles.resolved']>) =>
+        callRoute(routes['profiles.resolved'], a[0], opts),
+      update: (...a: ArgsTuple<R['profiles.update']>) =>
+        callRoute(routes['profiles.update'], a[0], opts),
     },
   };
 }

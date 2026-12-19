@@ -1,9 +1,10 @@
-import { defineContract, strict, Id, type RouteContract } from '@autopilot/contracts';
+import { defineContract, strict, Id, type Profile, type RouteContract } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
+import type { ProfilesService } from '../src/profiles/types';
 import { defineRoute } from '../src/routing/defineRoute';
 
 export const USER_A = '018f0000-0000-7000-8000-00000000000a';
@@ -23,10 +24,49 @@ export const okDb: Database = {
 
 export const errors: unknown[] = [];
 
+const FAKE_PROFILE: Profile = {
+  id: R1,
+  name: 'Fake',
+  isDefault: true,
+  autonomy: null,
+  dailyCap: null,
+  weeklyCap: null,
+  fitThreshold: null,
+  contactEmailOverride: null,
+  archivedAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  titles: [],
+  resumeVariants: [],
+};
+
+/** Static profile service for route-level tests (the matrix); the real one is exercised in profiles.int.test.ts. */
+export const fakeProfiles: ProfilesService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([FAKE_PROFILE]),
+  get: () => Promise.resolve(FAKE_PROFILE),
+  create: () => Promise.resolve(FAKE_PROFILE),
+  update: () => Promise.resolve(FAKE_PROFILE),
+  duplicate: () => Promise.resolve(FAKE_PROFILE),
+  archive: () => Promise.resolve(FAKE_PROFILE),
+  makeDefault: () => Promise.resolve(FAKE_PROFILE),
+  putTitles: () => Promise.resolve(FAKE_PROFILE),
+  putOverride: (_tx, _c, _id, intentKey) =>
+    Promise.resolve({ intentKey, confirmedAt: '2026-12-01T00:00:00.000Z' }),
+  deleteOverride: () => Promise.resolve({ deleted: true }),
+  resolved: () =>
+    Promise.resolve({
+      settings: { autonomy: 'one_tap', dailyCap: 10, weeklyCap: 50, fitThreshold: 70 },
+      allowance: { day: 10, week: 50 },
+      intents: [],
+      ignoredOverrides: [],
+    }),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   return {
     config: testConfig(),
     db: okDb,
+    profiles: fakeProfiles,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

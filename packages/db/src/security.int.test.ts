@@ -223,7 +223,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
               `INSERT INTO ${t} (user_id, intent_id, enc_value${profile}) VALUES ($1, $2, '\\x00'${vals})`,
               params,
             ),
-          ).toBeNull();
+            // T-202: S3 intents are account-only, so a profile override never holds ciphertext.
+          ).toBe(t === 'profile_answer_overrides' ? '23514' : null);
         });
       },
     );
