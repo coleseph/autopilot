@@ -98,6 +98,52 @@ EVIDENCE = {
     "V4.2.1": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)"},
     ],
+    "V2.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects non-strict body schema"},
+    ],
+    "V2.2.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "malformed path id returns 400 before ownership runs"},
+    ],
+    "V3.2.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "HSTS only in prod"},
+    ],
+    "V3.4.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "only allowlisted origins; credentials for web origin only"},
+    ],
+    "V3.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V3.4.5": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+    ],
+    "V4.1.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "with 1 hop, a spoofed first X-Forwarded-For hop is ignored"},
+    ],
+    "V8.2.1": [
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects a route with no auth declaration"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+    ],
+    "V8.2.2": [
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects owner route without ownership fn"},
+    ],
+    "V13.4.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "TRACE returns 405"},
+    ],
+    "V13.4.5": [
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "is served outside prod and is a 404 in prod"},
+    ],
+    "V16.5.1": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "thrown Error returns 500 with generic message and traceId, no stack"},
+    ],
+    "V16.5.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "ownership function that throws returns 500 and never reaches the handler"},
+    ],
     "V13.2.1": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
