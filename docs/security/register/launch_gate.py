@@ -474,7 +474,7 @@ CARRYOVERS = [
                 "WORKER_ROLE=general."},
     {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
-    {"id": "CO-12", "sourcePr": 152, "status": "open", "fixPr": None,
+    {"id": "CO-12", "sourcePr": 152, "status": "done", "fixPr": 208,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
     {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
