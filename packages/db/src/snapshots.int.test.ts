@@ -85,14 +85,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
 
   it('digest ignores order and leaves sensitive values out', () => {
     const swapped = [...answers].reverse();
-    expect(answersDigest(swapped)).toBe(answersDigest(answers));
+    expect(answersDigest(key, swapped)).toBe(answersDigest(key, answers));
     const changedSensitive = answers.map((a) => (a.sensitive ? { ...a, value: 'other' } : a));
-    expect(answersDigest(changedSensitive)).toBe(answersDigest(answers));
+    expect(answersDigest(key, changedSensitive)).toBe(answersDigest(key, answers));
     const changedPlain = answers.map((a) => (a.sensitive ? a : { ...a, value: 'no' }));
-    expect(answersDigest(changedPlain)).not.toBe(answersDigest(answers));
+    expect(answersDigest(key, changedPlain)).not.toBe(answersDigest(key, answers));
+  });
+
+  it('digest is keyed and treats self-ID intents as sensitive even when the caller does not', () => {
+    const other = new UserKey(user, 1, new Uint8Array(32).fill(9));
+    expect(answersDigest(other, answers)).not.toBe(answersDigest(key, answers));
+    expect(answersDigest(key, answers)).toMatch(/^[0-9a-f]{64}$/);
+    const eeo = (value: string): SnapshotAnswer[] => [
+      {
+        fieldSignature: 'g',
+        intentKey: 'eeo_gender',
+        value,
+        answerRef: null,
+        factIds: [],
+        sensitive: false,
+      },
+    ];
+    expect(answersDigest(key, eeo('x'))).toBe(answersDigest(key, eeo('y')));
   });
 
   it('records artifacts once per hash and keeps their history', async () => {
+    const stranger = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO files (user_id, purpose, object_key, sha256, scan_status) VALUES ($1, 'resume', $2, 'x', 'clean') RETURNING id",
+        [other, `k/${randomUUID()}`],
+      )
+    ).rows[0]?.id as string;
     const app = await newApp();
     const f = randomUUID();
     const input = {
@@ -113,6 +136,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
     const list = await withUserTx(db, user, (tx) => listArtifacts(tx, app));
     expect(list.map((x) => x.contentSha256)).toEqual([SHA, 'b'.repeat(64)]);
     expect(list[0]?.factIds).toEqual([f]);
+    const mine = await newApp();
+    await expect(
+      withUserTx(db, user, (tx) =>
+        recordArtifact(tx, { ...input, applicationId: mine, fileId: stranger }),
+      ),
+    ).rejects.toBeInstanceOf(InvalidSnapshotReferenceError);
     await expect(
       withUserTx(db, user, (tx) =>
         tx.execute(sql`UPDATE artifacts SET content_sha256 = ${'c'.repeat(64)} WHERE id = ${a}`),
@@ -145,7 +174,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
     };
     const first = await withUserTx(db, user, (tx) => createSnapshot(tx, { ...base, answers }));
     expect(first.created).toBe(true);
-    expect(first.answersDigest).toBe(answersDigest(answers));
+    expect(first.answersDigest).toBe(answersDigest(key, answers));
     const again = await withUserTx(db, user, (tx) => createSnapshot(tx, { ...base, answers: [] }));
     expect(again.created).toBe(false);
     expect(again.id).toBe(first.id);
