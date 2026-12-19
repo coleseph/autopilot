@@ -4,6 +4,7 @@ export {
   createDataAccess,
   createOpsDataAccess,
   type DataAccess,
+  type DataAccessHandle,
   type OpsDataAccess,
 } from './access.js';
 export {
