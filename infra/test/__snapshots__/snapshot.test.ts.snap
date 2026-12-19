@@ -4669,6 +4669,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "Rules": [
           {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
+          {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {
               "None": {},
@@ -15046,6 +15081,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Allow": {},
         },
         "Rules": [
+          {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
           {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {

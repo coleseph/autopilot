@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./auto-egress": "./src/auto-egress.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

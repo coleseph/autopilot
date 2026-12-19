@@ -5,9 +5,9 @@
  * start, stop and hand off but not read the hand-off back.
  */
 import { describe, expect, it } from 'vitest';
-import { asArray, build, resources, TEST_CONTEXT, type CfnResource } from './helpers.js';
+import { asArray, build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
 
-const built = build({ ...TEST_CONTEXT, devAutoRunnerApiUrl: 'https://api.internal.example' });
+const built = build(RUNNER_CONTEXT);
 const all = resources(built.stacks.dev.platform);
 
 type Statement = {
@@ -65,14 +65,19 @@ describe('auto runner task definition', () => {
     expect(JSON.stringify(props)).not.toMatch(/ATTEMPT_TOKEN/u);
   });
 
-  it('runs in a security group with HTTPS egress only and no ingress', () => {
+  it('runs in the runner VPC security group: 443 out only, no ingress', () => {
     const sg = all.find(
-      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('AutoRunnerSg'),
+      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('RunnerNetworkRunnerSg'),
     )?.[1];
-    const egress = asArray(
+    const inline = asArray(
       sg?.Properties?.SecurityGroupEgress as { FromPort?: number; ToPort?: number }[],
     );
-    expect(egress).toEqual([expect.objectContaining({ FromPort: 443, ToPort: 443 })]);
+    const extra = all
+      .filter(([, r]) => r.Type === 'AWS::EC2::SecurityGroupEgress')
+      .map(([, r]) => r.Properties as { FromPort?: number; ToPort?: number; GroupId?: unknown })
+      .filter((p) => JSON.stringify(p.GroupId).includes('RunnerNetworkRunnerSg'));
+    expect(inline.length + extra.length).toBeGreaterThan(0);
+    for (const e of [...inline, ...extra]) expect(e).toMatchObject({ FromPort: 443, ToPort: 443 });
     expect(sg?.Properties?.SecurityGroupIngress).toBeUndefined();
   });
 });
@@ -167,7 +172,7 @@ describe('auto runner hand-off bucket policy', () => {
 describe('auto runner is opt-in', () => {
   it('refuses to build for prod until egress is isolated (part 3b)', () => {
     expect(() =>
-      build({ ...TEST_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
+      build({ ...RUNNER_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
     ).toThrow(/egress is isolated/u);
   });
 

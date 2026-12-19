@@ -146,6 +146,7 @@ export {
 } from './gmail.js';
 export * from './experience.js';
 export * from './dedupe.js';
+export * from './job-closure.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';

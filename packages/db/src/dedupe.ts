@@ -2,25 +2,9 @@
  * Dedupe, freshness and ghost-risk queries (T-307). Global tables only (`jobs`, `companies`,
  * `job_locations`); run under system scope `discovery`.
  */
-import { and, asc, eq, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { companies, jobLocations, jobs } from './schema/index.js';
 import type { Tx } from './tx.js';
-
-/**
- * Closed detection (AC 2): after a successful full refresh of a board, every open job of that
- * board that this refresh did not see is closed. Call it in the same transaction as the upserts,
- * so `now()` is the refresh's own timestamp and seen jobs (last_seen_at = now()) are untouched.
- * Never call it for a refresh that returned nothing: an empty list is indistinguishable from an
- * outage, and closing a whole board on that would empty the queues.
- */
-export async function closeUnseenJobs(tx: Tx, boardId: string): Promise<number> {
-  const closed = await tx
-    .update(jobs)
-    .set({ closedAt: sql`now()` })
-    .where(and(eq(jobs.boardId, boardId), isNull(jobs.closedAt), lt(jobs.lastSeenAt, sql`now()`)))
-    .returning({ id: jobs.id });
-  return closed.length;
-}
 
 export interface FingerprintCandidate {
   id: string;
