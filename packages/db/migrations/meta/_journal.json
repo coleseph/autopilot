@@ -78,6 +78,13 @@
       "when": 1797649901707,
       "tag": "0010_auth_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797650407828,
+      "tag": "0011_t210_retention_purge",
+      "breakpoints": true
     }
   ]
 }
