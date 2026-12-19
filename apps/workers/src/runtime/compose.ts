@@ -16,6 +16,7 @@ import {
   runBreakglassReviews,
   type PgauditSource,
   type ReviewBroker,
+  type ScheduleSummary,
 } from '../breakglass/index.js';
 import { gmailHandlers } from '../gmail/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
@@ -72,6 +73,8 @@ export interface WorkerWiring {
     readonly source: PgauditSource;
     /** Pages on-call; the production port puts a metric or an SNS message on the alarm topic. */
     readonly page: (message: string) => void;
+    /** Called after every run, even an empty one: the heartbeat the missing-run alarm watches. */
+    readonly onRun?: (summary: ScheduleSummary) => void;
   };
   readonly notify?: NotifyDeps;
   readonly gmail?: GmailWorker;
@@ -133,7 +136,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'privacy.breakglass_review': {
             everyMs: HOUR_MS,
             run: async () => {
-              await runBreakglassReviews({
+              const summary = await runBreakglassReviews({
                 broker: breakglass.broker,
                 page: breakglass.page,
                 review: (input) =>
@@ -142,6 +145,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
                     input,
                   ),
               });
+              breakglass.onRun?.(summary);
             },
           },
         }

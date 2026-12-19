@@ -128,6 +128,7 @@ export class PlatformStack extends Stack {
       trailLogGroup: audit.trailLogGroup,
       topic: observability.topic,
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
+      reviewLogGroup: this.compute.logGroups.privacyWorkers,
     });
     // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
     breakglass.grantReviewJob(

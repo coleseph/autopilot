@@ -25,6 +25,8 @@ export interface BreakglassProps {
   readonly trailLogGroup: logs.ILogGroup;
   readonly topic: sns.ITopic;
   readonly dbInstanceResourceId: string;
+  /** The privacy workers' log group: the review job's run and page lines land here. */
+  readonly reviewLogGroup: logs.ILogGroup;
 }
 
 /**
@@ -47,6 +49,10 @@ export class Breakglass extends Construct {
   /** The review job's function: lists finished sessions and marks them reviewed; cannot issue access. */
   public readonly reviewer: lambda.Function;
   public readonly alarm: cw.Alarm;
+  /** Pages when the review job needs a person (a session it could not review, or findings). */
+  public readonly reviewPageAlarm: cw.Alarm;
+  /** Pages when the review job has not run for three hours (missing data counts as a breach). */
+  public readonly reviewHeartbeatAlarm: cw.Alarm;
 
   /**
    * What the review job's role needs: invoke the review function, and read the database's pgaudit log
@@ -309,5 +315,48 @@ export class Breakglass extends Construct {
       treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     });
     this.alarm.addAlarmAction(new cwActions.SnsAction(props.topic));
+
+    // The review job (apps/workers/src/breakglass/aws.ts) logs one `breakglass.review.run` line per run
+    // and one `breakglass.review.page` line per page. A job that never runs would otherwise be silent.
+    const reviewMetric = (name: string, event: string, metricName: string): cw.Metric => {
+      new logs.MetricFilter(this, name, {
+        logGroup: props.reviewLogGroup,
+        filterPattern: logs.FilterPattern.stringValue('$.event', '=', event),
+        metricNamespace: BREAKGLASS_NAMESPACE,
+        metricName,
+        metricValue: '1',
+      });
+      return new cw.Metric({
+        namespace: BREAKGLASS_NAMESPACE,
+        metricName,
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      });
+    };
+    this.reviewPageAlarm = new cw.Alarm(this, 'ReviewPageAlarm', {
+      alarmName: `autopilot-${envName}-BreakglassReviewPage`,
+      alarmDescription:
+        'The break-glass review needs a person: a finished session was not reviewed within 24 hours, or its ' +
+        'findings need incident response. List due sessions with the review function and see ' +
+        'docs/runbooks/incident-response.md.',
+      metric: reviewMetric('ReviewPageFilter', 'breakglass.review.page', 'BreakglassReviewPage'),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    this.reviewHeartbeatAlarm = new cw.Alarm(this, 'ReviewHeartbeatAlarm', {
+      alarmName: `autopilot-${envName}-BreakglassReviewHeartbeat`,
+      alarmDescription:
+        'The break-glass review job has not run for three hours. Sessions are going unreviewed: check the ' +
+        'privacy workers service, its scheduled jobs and BREAKGLASS_REVIEW_FUNCTION / BREAKGLASS_DB_LOG_GROUP.',
+      metric: reviewMetric('ReviewRunFilter', 'breakglass.review.run', 'BreakglassReviewRun'),
+      threshold: 1,
+      evaluationPeriods: 3,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    for (const a of [this.reviewPageAlarm, this.reviewHeartbeatAlarm])
+      a.addAlarmAction(new cwActions.SnsAction(props.topic));
   }
 }
