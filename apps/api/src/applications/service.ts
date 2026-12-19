@@ -73,7 +73,8 @@ export function createApplicationsService(): ApplicationsService {
         },
         answers: rows.map((r) => {
           // Self-ID and other sensitive intents: the value never leaves the server.
-          const sensitive = r.intentKey !== null && selfIdQuestion(r.intentKey) !== undefined;
+          const sensitive =
+            r.sensitive || (r.intentKey !== null && selfIdQuestion(r.intentKey) !== undefined);
           const needs = r.status === 'needs_you' || r.decision === 'needs_you';
           return {
             fieldLabel: draft.fieldLabels[r.fieldSignature] ?? 'Question',

@@ -89,13 +89,24 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
           ],
           skills: ['PostgreSQL'],
         },
-        fieldLabels: { sig_name: 'Full name', sig_vet: 'Veteran status', sig_new: 'Why us?' },
+        fieldLabels: {
+          sig_name: 'Full name',
+          sig_vet: 'Veteran status',
+          sig_new: 'Why us?',
+          sig_crim: 'Criminal history',
+          sig_mystery: 'Something new',
+        },
       });
     });
+    await tdb.pool.query(
+      "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('criminal_history', 1, 'Criminal history', 'high', 'S3', 'text'), ('full_name', 1, 'Full name', 'low', NULL, 'text'), ('veteran_status', 1, 'Veteran', 'high', 'S3', 'text')",
+    );
     for (const [sig, intent, decision, status, ref, value] of [
       ['sig_name', 'full_name', 'stored', 'ready', 'account:full_name', null],
       ['sig_vet', 'veteran_status', 'derive', 'ready', null, 'I am a protected veteran'],
       ['sig_new', null, 'needs_you', 'needs_you', null, null],
+      ['sig_crim', 'criminal_history', 'derive', 'ready', null, 'CONVICTION-TEXT'],
+      ['sig_mystery', 'brand_new_intent', 'derive', 'ready', null, 'MYSTERY-TEXT'],
     ] as const) {
       await tdb.pool.query(
         `INSERT INTO application_answers (user_id, application_id, field_signature, intent_key, decision, status, answer_ref, value)
@@ -123,6 +134,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
       ['Full name', 'bank'],
       ['Veteran status', 'derived'],
       ['Why us?', 'needs_you'],
+      ['Criminal history', 'derived'],
+      ['Something new', 'derived'],
     ]);
   });
 
@@ -131,6 +144,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     const vet = r?.answers.find((x) => x.fieldLabel === 'Veteran status');
     expect(vet).toMatchObject({ sensitive: true, value: null });
     expect(JSON.stringify(r)).not.toContain('protected veteran');
+    // S3 by the catalog but not self-ID, and an intent the catalog does not know: both fail closed.
+    expect(r?.answers.find((x) => x.fieldLabel === 'Criminal history')).toMatchObject({
+      sensitive: true,
+      value: null,
+    });
+    expect(r?.answers.find((x) => x.fieldLabel === 'Something new')).toMatchObject({
+      sensitive: true,
+      value: null,
+    });
+    expect(JSON.stringify(r)).not.toMatch(/CONVICTION-TEXT|MYSTERY-TEXT/);
+    expect(r?.answers.find((x) => x.fieldLabel === 'Full name')?.sensitive).toBe(false);
     expect(r?.answers.find((x) => x.fieldLabel === 'Why us?')?.value).toBeNull();
   });
 

@@ -64,6 +64,8 @@ export interface ReviewAnswerRow {
   readonly answerRef: string | null;
   readonly value: string | null;
   readonly factIds: readonly string[];
+  /** Classified S3 by the intent catalog; an intent the catalog does not know is treated as S3. */
+  readonly sensitive: boolean;
 }
 
 /** The live answer decisions for an application; superseded and skipped optional fields are left out. */
@@ -76,12 +78,18 @@ export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<
     answer_ref: string | null;
     value: string | null;
     fact_ids: string[] | null;
+    sensitive: boolean;
   }>(sql`
-    SELECT field_signature, intent_key, decision, status, answer_ref, value, fact_ids
-      FROM application_answers
-     WHERE application_id = ${applicationId}
-       AND status <> 'superseded' AND decision <> 'skip_optional'
-     ORDER BY created_at, id`);
+    SELECT a.field_signature, a.intent_key, a.decision, a.status, a.answer_ref, a.value, a.fact_ids,
+           CASE
+             WHEN a.intent_key IS NULL THEN false
+             WHEN NOT EXISTS (SELECT 1 FROM question_intents q WHERE q.key = a.intent_key) THEN true
+             ELSE EXISTS (SELECT 1 FROM question_intents q WHERE q.key = a.intent_key AND q.sensitivity = 'S3')
+           END AS sensitive
+      FROM application_answers a
+     WHERE a.application_id = ${applicationId}
+       AND a.status <> 'superseded' AND a.decision <> 'skip_optional'
+     ORDER BY a.created_at, a.id`);
   return res.rows.map((r) => ({
     fieldSignature: r.field_signature,
     intentKey: r.intent_key,
@@ -90,6 +98,7 @@ export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<
     answerRef: r.answer_ref,
     value: r.value,
     factIds: r.fact_ids ?? [],
+    sensitive: r.sensitive,
   }));
 }
 
