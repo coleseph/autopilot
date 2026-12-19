@@ -52,3 +52,12 @@ export function assertBodyClean(body: string): string {
   }
   return body;
 }
+
+/**
+ * Links are app-relative paths built from ids, so they are validated by shape. They are kept out
+ * of the body tripwire because a UUID can legitimately contain a long digit run.
+ */
+export function assertAppLink(link: string): string {
+  if (!/^\/[A-Za-z0-9/_-]*$/.test(link)) throw new UnsafeMessageError('link is not app-relative');
+  return link;
+}
