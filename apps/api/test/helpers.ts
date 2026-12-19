@@ -10,6 +10,7 @@ import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { VoiceService } from '../src/voice/types';
+import type { AnswersService } from '../src/answers/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -119,6 +120,24 @@ export const fakePreferences: PreferencesService = {
   put: () => Promise.resolve(EMPTY_PREFS),
 };
 
+/** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */
+export const fakeAnswers: AnswersService = {
+  list: () => Promise.resolve([]),
+  put: (_tx, _u, intentKey, value) =>
+    Promise.resolve({
+      intentKey,
+      label: 'Fake',
+      answerType: 'text',
+      value,
+      source: 'user',
+      confirmedAt: null,
+    }),
+  selfIdStatus: () => Promise.resolve({ questions: [], complete: false }),
+  selfIdGet: () => Promise.resolve(['decline']),
+  selfIdPut: () => Promise.resolve(),
+  selfIdComplete: () => Promise.resolve(false),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -148,6 +167,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
+    answers: fakeAnswers,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

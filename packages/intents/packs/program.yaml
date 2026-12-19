@@ -1,0 +1,113 @@
+family: program
+title: 'Program and Project Management'
+research_notes: >-
+  Forms ask for PMP or similar certifications and years managing programs of a given size.
+questions:
+  - id: program-01
+    text: 'How many years of experience do you have with program management?'
+    intent: years_experience_skill
+    topic: 'program management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with program management'
+  - id: program-02
+    text: 'How many years of experience do you have with project management?'
+    intent: years_experience_skill
+    topic: 'project management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with project management'
+  - id: program-03
+    text: 'How many years of experience do you have with Jira?'
+    intent: years_experience_skill
+    topic: 'Jira'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Jira'
+  - id: program-04
+    text: 'How many years of experience do you have with agile?'
+    intent: years_experience_skill
+    topic: 'agile'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with agile'
+  - id: program-05
+    text: 'How many years of experience do you have with risk management?'
+    intent: years_experience_skill
+    topic: 'risk management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with risk management'
+  - id: program-06
+    text: 'How many years of experience do you have with budget management?'
+    intent: years_experience_skill
+    topic: 'budget management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with budget management'
+  - id: program-07
+    text: 'Do you have experience with stakeholder management?'
+    intent: has_skill_experience
+    topic: 'stakeholder management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with stakeholder management?'
+  - id: program-08
+    text: 'Do you have experience with vendor management?'
+    intent: has_skill_experience
+    topic: 'vendor management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with vendor management?'
+  - id: program-09
+    text: 'Do you have experience with Smartsheet?'
+    intent: has_skill_experience
+    topic: 'Smartsheet'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Smartsheet?'
+  - id: program-10
+    text: 'Do you have experience with change management?'
+    intent: has_skill_experience
+    topic: 'change management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with change management?'
+  - id: program-11
+    text: 'Have you worked with program management in a production environment?'
+    intent: has_skill_experience
+    topic: 'program management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: program-12
+    text: 'Describe a project where you used project management'
+    intent: describe_project
+    topic: 'project management'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving project management'
+  - id: program-13
+    text: 'Do you hold any certifications, for example a project management certification such as PMP?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: program-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

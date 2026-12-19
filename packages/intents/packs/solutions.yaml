@@ -1,0 +1,118 @@
+family: solutions
+title: 'Solutions and Sales Engineering'
+research_notes: >-
+  Forms ask for years in pre-sales, demo experience and sometimes travel willingness (a standard intent).
+questions:
+  - id: solutions-01
+    text: 'How many years of experience do you have with sales engineering?'
+    intent: years_experience_skill
+    topic: 'sales engineering'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with sales engineering'
+  - id: solutions-02
+    text: 'How many years of experience do you have with solution architecture?'
+    intent: years_experience_skill
+    topic: 'solution architecture'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with solution architecture'
+  - id: solutions-03
+    text: 'How many years of experience do you have with technical demos?'
+    intent: years_experience_skill
+    topic: 'technical demos'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with technical demos'
+  - id: solutions-04
+    text: 'How many years of experience do you have with proof of concept?'
+    intent: years_experience_skill
+    topic: 'proof of concept'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with proof of concept'
+  - id: solutions-05
+    text: 'How many years of experience do you have with REST APIs?'
+    intent: years_experience_skill
+    topic: 'REST APIs'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with REST APIs'
+  - id: solutions-06
+    text: 'How many years of experience do you have with SQL?'
+    intent: years_experience_skill
+    topic: 'SQL'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with SQL'
+  - id: solutions-07
+    text: 'Do you have experience with cloud platforms?'
+    intent: has_skill_experience
+    topic: 'cloud platforms'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with cloud platforms?'
+  - id: solutions-08
+    text: 'Do you have experience with RFP responses?'
+    intent: has_skill_experience
+    topic: 'RFP responses'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with RFP responses?'
+  - id: solutions-09
+    text: 'Do you have experience with customer discovery?'
+    intent: has_skill_experience
+    topic: 'customer discovery'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with customer discovery?'
+  - id: solutions-10
+    text: 'Do you have experience with Python?'
+    intent: has_skill_experience
+    topic: 'Python'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Python?'
+  - id: solutions-11
+    text: 'Have you worked with sales engineering in a production environment?'
+    intent: has_skill_experience
+    topic: 'sales engineering'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: solutions-12
+    text: 'Describe a project where you used solution architecture'
+    intent: describe_project
+    topic: 'solution architecture'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving solution architecture'
+  - id: solutions-13
+    text: 'Do you hold any certifications, for example a cloud solutions certification such as AWS Solutions Architect?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: solutions-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'
+  - id: solutions-15
+    text: 'Are you willing to travel for work?'
+    intent: travel_willingness
+    answer_type: yes_no
+    help: 'Pick the amount of travel you accept; we reuse it on every application.'
