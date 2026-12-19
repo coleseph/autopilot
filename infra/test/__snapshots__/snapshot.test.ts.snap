@@ -162,6 +162,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
       },
     },
+    "KvCacheName": {
+      "Value": "autopilot-dev-kv",
+    },
+    "KvEndpoint": {
+      "Value": {
+        "Fn::GetAtt": [
+          "CacheValkey8BCB8589",
+          "Endpoint.Address",
+        ],
+      },
+    },
+    "KvUser": {
+      "Value": "autopilot-dev-api",
+    },
     "LoadBalancerDns": {
       "Value": {
         "Fn::GetAtt": [
@@ -1658,6 +1672,249 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "CacheApiUser40DD2C26": {
+      "Properties": {
+        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AuthenticationMode": {
+          "Type": "iam",
+        },
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "UserId": "autopilot-dev-api",
+        "UserName": "autopilot-dev-api",
+      },
+      "Type": "AWS::ElastiCache::User",
+    },
+    "CacheDefaultUser47D483BA": {
+      "Properties": {
+        "AccessString": "off -@all",
+        "Engine": "valkey",
+        "NoPasswordRequired": true,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "UserId": "autopilot-dev-kv-default",
+        "UserName": "default",
+      },
+      "Type": "AWS::ElastiCache::User",
+    },
+    "CacheKvNearFullD86CCC17": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Valkey data above 80% of its limit",
+        "AlarmName": "autopilot-dev-KvNearFull",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "clusterId",
+            "Value": "autopilot-dev-kv",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "BytesUsedForCache",
+        "Namespace": "AWS/ElastiCache",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 858993459.2,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CacheKvThrottled43D3D1AC": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Valkey throttled commands: raise the ECPU limit",
+        "AlarmName": "autopilot-dev-KvThrottled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "clusterId",
+            "Value": "autopilot-dev-kv",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "ThrottledCmds",
+        "Namespace": "AWS/ElastiCache",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CacheSgF4E24C5F": {
+      "Properties": {
+        "GroupDescription": "Valkey: ingress only from the API tasks on 6379",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "255.255.255.255/32",
+            "Description": "Disallow all traffic",
+            "FromPort": 252,
+            "IpProtocol": "icmp",
+            "ToPort": 86,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "CacheSgfromAutopilotdevplatformComputeApiSg2EDF325663794A3F9FC8": {
+      "Properties": {
+        "Description": "Valkey from API tasks",
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "CacheUsersB25699B6": {
+      "DependsOn": [
+        "CacheApiUser40DD2C26",
+        "CacheDefaultUser47D483BA",
+      ],
+      "Properties": {
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "UserGroupId": "autopilot-dev-kv-users",
+        "UserIds": [
+          "autopilot-dev-kv-default",
+          "autopilot-dev-api",
+        ],
+      },
+      "Type": "AWS::ElastiCache::UserGroup",
+    },
+    "CacheValkey8BCB8589": {
+      "DependsOn": [
+        "CacheUsersB25699B6",
+      ],
+      "Properties": {
+        "CacheUsageLimits": {
+          "DataStorage": {
+            "Maximum": 1,
+            "Unit": "GB",
+          },
+          "ECPUPerSecond": {
+            "Maximum": 5000,
+          },
+        },
+        "Description": "Autopilot shared auth state and rate limits (T-709)",
+        "Engine": "valkey",
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+        "MajorEngineVersion": "8",
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "CacheSgF4E24C5F",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServerlessCacheName": "autopilot-dev-kv",
+        "SnapshotRetentionLimit": 0,
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcdataSubnet1SubnetE7C988E9",
+          },
+          {
+            "Ref": "NetworkVpcdataSubnet2Subnet7A99E9BE",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "UserGroupId": "autopilot-dev-kv-users",
+      },
+      "Type": "AWS::ElastiCache::ServerlessCache",
+    },
     "ComputeApiExecutionRole0F7091E4": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -1742,6 +1999,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Resource": [
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretskvkeysecret1368CAA6",
                 },
                 {
                   "Ref": "Secretsstripesecretkey72C560D0",
@@ -1853,6 +2113,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "ToPort": 8080,
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeApiSgtoAutopilotdevplatformCacheSg791F9E2263798D3C7038": {
+      "Properties": {
+        "Description": "Valkey",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ComputeApiSgtoAutopilotdevplatformDatabaseSg5305241954323E4626D2": {
       "Properties": {
@@ -2186,6 +2467,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "elasticache:Connect",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-api",
+                {
+                  "Fn::GetAtt": [
+                    "CacheValkey8BCB8589",
+                    "ARN",
+                  ],
+                },
+              ],
+              "Sid": "KvConnect",
             },
           ],
           "Version": "2012-10-17",
@@ -4374,6 +4669,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "Rules": [
           {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
+          {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {
               "None": {},
@@ -4496,6 +4826,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCache82376DBB": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: shared KV store (rate limits, auth state)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysCacheAlias253665A5": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/cache",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCredentials92347FCD": {
       "DeletionPolicy": "Delete",
@@ -6433,6 +6820,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityKvUnavailable0E77CB7CF": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityKvUnavailable189A89E85": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityKvUnavailable25A542607": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCost0A46ADB0C": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -7062,6 +7500,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitykvunavailable615CE18F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The shared KV store is unavailable (auth fails closed)",
+        "AlarmName": "autopilot-dev-kv-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "KvUnavailable",
+        "Namespace": "Autopilot/App",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "Observabilityllmbudgetburn5FB516D6": {
       "Properties": {
         "AlarmActions": [
@@ -7606,6 +8074,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/google-oauth-client",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretskvkeysecret1368CAA6": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: kv-key-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/kv-key-secret",
         "Tags": [
           {
             "Key": "app",
@@ -9979,6 +10473,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
     },
+    "KvCacheName": {
+      "Value": "autopilot-prod-kv",
+    },
+    "KvEndpoint": {
+      "Value": {
+        "Fn::GetAtt": [
+          "CacheValkey8BCB8589",
+          "Endpoint.Address",
+        ],
+      },
+    },
+    "KvUser": {
+      "Value": "autopilot-prod-api",
+    },
     "LoadBalancerDns": {
       "Value": {
         "Fn::GetAtt": [
@@ -11485,6 +11993,252 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "CacheApiUser40DD2C26": {
+      "Properties": {
+        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AuthenticationMode": {
+          "Type": "iam",
+        },
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "UserId": "autopilot-prod-api",
+        "UserName": "autopilot-prod-api",
+      },
+      "Type": "AWS::ElastiCache::User",
+    },
+    "CacheDefaultUser47D483BA": {
+      "Properties": {
+        "AccessString": "off -@all",
+        "Engine": "valkey",
+        "NoPasswordRequired": true,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "UserId": "autopilot-prod-kv-default",
+        "UserName": "default",
+      },
+      "Type": "AWS::ElastiCache::User",
+    },
+    "CacheKvNearFullD86CCC17": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Valkey data above 80% of its limit",
+        "AlarmName": "autopilot-prod-KvNearFull",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "clusterId",
+            "Value": "autopilot-prod-kv",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "BytesUsedForCache",
+        "Namespace": "AWS/ElastiCache",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 4294967296,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CacheKvThrottled43D3D1AC": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Valkey throttled commands: raise the ECPU limit",
+        "AlarmName": "autopilot-prod-KvThrottled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "clusterId",
+            "Value": "autopilot-prod-kv",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "ThrottledCmds",
+        "Namespace": "AWS/ElastiCache",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CacheSgF4E24C5F": {
+      "Properties": {
+        "GroupDescription": "Valkey: ingress only from the API tasks on 6379",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "255.255.255.255/32",
+            "Description": "Disallow all traffic",
+            "FromPort": 252,
+            "IpProtocol": "icmp",
+            "ToPort": 86,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "CacheSgfromAutopilotprodplatformComputeApiSg765297D56379201A425E": {
+      "Properties": {
+        "Description": "Valkey from API tasks",
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "CacheUsersB25699B6": {
+      "DependsOn": [
+        "CacheApiUser40DD2C26",
+        "CacheDefaultUser47D483BA",
+      ],
+      "Properties": {
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "UserGroupId": "autopilot-prod-kv-users",
+        "UserIds": [
+          "autopilot-prod-kv-default",
+          "autopilot-prod-api",
+        ],
+      },
+      "Type": "AWS::ElastiCache::UserGroup",
+    },
+    "CacheValkey8BCB8589": {
+      "DependsOn": [
+        "CacheUsersB25699B6",
+      ],
+      "Properties": {
+        "CacheUsageLimits": {
+          "DataStorage": {
+            "Maximum": 5,
+            "Unit": "GB",
+          },
+          "ECPUPerSecond": {
+            "Maximum": 50000,
+          },
+        },
+        "Description": "Autopilot shared auth state and rate limits (T-709)",
+        "Engine": "valkey",
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+        "MajorEngineVersion": "8",
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "CacheSgF4E24C5F",
+              "GroupId",
+            ],
+          },
+        ],
+        "ServerlessCacheName": "autopilot-prod-kv",
+        "SnapshotRetentionLimit": 0,
+        "SubnetIds": [
+          {
+            "Ref": "NetworkVpcdataSubnet1SubnetE7C988E9",
+          },
+          {
+            "Ref": "NetworkVpcdataSubnet2Subnet7A99E9BE",
+          },
+          {
+            "Ref": "NetworkVpcdataSubnet3Subnet6505920D",
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "UserGroupId": "autopilot-prod-kv-users",
+      },
+      "Type": "AWS::ElastiCache::ServerlessCache",
+    },
     "ComputeApiExecutionRole0F7091E4": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -11569,6 +12323,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Resource": [
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretskvkeysecret1368CAA6",
                 },
                 {
                   "Ref": "Secretsstripesecretkey72C560D0",
@@ -11680,6 +12437,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "ToPort": 8080,
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeApiSgtoAutopilotprodplatformCacheSg85901664637949EEBA97": {
+      "Properties": {
+        "Description": "Valkey",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ComputeApiSgtoAutopilotprodplatformDatabaseSg11C0165C543212FCABBB": {
       "Properties": {
@@ -12013,6 +12791,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "elasticache:Connect",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:elasticache:us-east-1:222222222222:user:autopilot-prod-api",
+                {
+                  "Fn::GetAtt": [
+                    "CacheValkey8BCB8589",
+                    "ARN",
+                  ],
+                },
+              ],
+              "Sid": "KvConnect",
             },
           ],
           "Version": "2012-10-17",
@@ -14140,6 +14932,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "Rules": [
           {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
+          {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {
               "None": {},
@@ -14262,6 +15089,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
+    },
+    "KeysCache82376DBB": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: shared KV store (rate limits, auth state)",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysCacheAlias253665A5": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/cache",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysCache82376DBB",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCredentials92347FCD": {
       "DeletionPolicy": "Retain",
@@ -16564,6 +17448,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityKvUnavailable0E77CB7CF": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityKvUnavailable189A89E85": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityKvUnavailable25A542607": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "kv.unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "KvUnavailable",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCost0A46ADB0C": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -17193,6 +18128,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitykvunavailable615CE18F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The shared KV store is unavailable (auth fails closed)",
+        "AlarmName": "autopilot-prod-kv-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "KvUnavailable",
+        "Namespace": "Autopilot/App",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "Observabilityllmbudgetburn5FB516D6": {
       "Properties": {
         "AlarmActions": [
@@ -17742,6 +18707,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/google-oauth-client",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretskvkeysecret1368CAA6": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: kv-key-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/kv-key-secret",
         "Tags": [
           {
             "Key": "app",

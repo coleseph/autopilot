@@ -6,7 +6,8 @@
  *   2. user-less calls only for all-S0 routes
  *   3. response cache lookup (shared only for all-S0 routes, otherwise keyed by user)
  *   4. budget check against the worst-case cost; fail closed; over-budget writes a ledger row
- *   5. render prompt (untrusted fields delimited), call the transport
+ *   5. render prompt (untrusted fields delimited), call the transport through the overload
+ *      breaker and the concurrency limit, retrying only retryable error classes (resilience.ts)
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
@@ -21,10 +22,19 @@ import {
 } from './budget.js';
 import { cacheKey, type ResponseCache } from './cache.js';
 import { hashOf } from './canonical.js';
-import { LlmGatewayError } from './errors.js';
+import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
 import { costMicros, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
 import type { LlmRoute } from './route.js';
+import {
+  DEFAULT_RETRY,
+  createBreaker,
+  createLimiter,
+  retryDelay,
+  type Breaker,
+  type Limiter,
+  type RetryPolicy,
+} from './resilience.js';
 import type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 import { createDelimiter } from './untrusted.js';
 
@@ -37,6 +47,13 @@ export interface GatewayDeps {
   /** Current trace id; defaults to T-105's `currentTraceId` (null outside a span). */
   readonly traceId?: () => string | null;
   readonly now?: () => Date;
+  /** Provider failure handling (T-712). One gateway per process shares one breaker and limiter. */
+  readonly retry?: RetryPolicy;
+  readonly breaker?: Breaker;
+  readonly limiter?: Limiter;
+  /** Injected for tests; defaults to a real timer. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly random?: () => number;
 }
 
 export interface CallContext {
@@ -71,6 +88,11 @@ interface Runtime {
   readonly cache: ResponseCache | undefined;
   readonly traceId: () => string | null;
   readonly now: () => Date;
+  readonly retry: RetryPolicy;
+  readonly breaker: Breaker;
+  readonly limiter: Limiter;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly random: () => number;
 }
 
 interface Call<O> {
@@ -160,17 +182,57 @@ async function checkBudget<O>(call: Call<O>, request: TransportRequest): Promise
   }
 }
 
-async function send<O>(call: Call<O>, request: TransportRequest): Promise<TransportResponse> {
+const LEDGER_FOR: Partial<Record<LlmErrorCode, LedgerOutcome>> = {
+  replay_miss: 'replay_miss',
+  rate_limited: 'rate_limited',
+  overloaded: 'overloaded',
+  transient: 'transient',
+  permanent: 'permanent',
+};
+
+function asGatewayError(err: unknown, route: string): LlmGatewayError {
+  return err instanceof LlmGatewayError
+    ? err
+    : new LlmGatewayError('transient', 'model call failed', route, { cause: err });
+}
+
+/** One provider call through the breaker and the concurrency limit. */
+async function attempt<O>(call: Call<O>, request: TransportRequest): Promise<TransportResponse> {
+  const { rt, route } = call;
+  if (!rt.breaker.tryAcquire()) {
+    const err = new LlmGatewayError(
+      'budget_unavailable',
+      'model provider overloaded; not calling it for now',
+      route.name,
+    );
+    return fail(call, 'circuit_open', err);
+  }
   try {
-    return await call.rt.transport.send(request);
+    const response = await rt.limiter.run(() => rt.transport.send(request), route.name);
+    rt.breaker.record('ok');
+    return response;
   } catch (err) {
-    const e =
-      err instanceof LlmGatewayError
-        ? err
-        : new LlmGatewayError('transport_failed', 'model call failed', call.route.name, {
-            cause: err,
-          });
-    return fail(call, e.code === 'replay_miss' ? 'replay_miss' : 'transport_failed', e);
+    const e = asGatewayError(err, route.name);
+    rt.breaker.record(e.code === 'overloaded' ? 'overloaded' : 'other');
+    throw e;
+  }
+}
+
+/**
+ * Sends with retries for retryable classes only. A permanent error, an exhausted retry budget or a
+ * Retry-After beyond the policy ends the call with one ledger row for the last error.
+ */
+async function send<O>(call: Call<O>, request: TransportRequest): Promise<TransportResponse> {
+  for (let n = 1; ; n += 1) {
+    try {
+      return await attempt(call, request);
+    } catch (err) {
+      const e = asGatewayError(err, call.route.name);
+      if (e.code === 'budget_unavailable' || e.code === 'over_budget') throw e; // ledger written
+      const wait = retryDelay(call.rt.retry, e, n, call.rt.random);
+      if (wait === null) return fail(call, LEDGER_FOR[e.code] ?? 'transport_failed', e);
+      await call.rt.sleep(wait);
+    }
   }
 }
 
@@ -288,6 +350,16 @@ export function createGateway(deps: GatewayDeps): Gateway {
     cache: deps.cache,
     traceId: deps.traceId ?? currentTraceId,
     now: deps.now ?? (() => new Date()),
+    retry: deps.retry ?? DEFAULT_RETRY,
+    breaker: deps.breaker ?? createBreaker(),
+    limiter: deps.limiter ?? createLimiter(),
+    sleep:
+      deps.sleep ??
+      ((ms) =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, ms);
+        })),
+    random: deps.random ?? Math.random,
   };
   return {
     run: async (route, ctx, input) => execute(prepare(rt, route, ctx, input)),

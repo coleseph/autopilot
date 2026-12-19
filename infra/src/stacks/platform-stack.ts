@@ -1,5 +1,6 @@
 import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
@@ -8,6 +9,7 @@ import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
 import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
+import { Cache } from '../constructs/cache.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
@@ -19,6 +21,8 @@ import {
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
 import { AutoRunner } from '../constructs/auto-runner.js';
+import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
+import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
@@ -101,6 +105,11 @@ export class PlatformStack extends Stack {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
 
+    // Shared auth state and rate limits (T-709, ADR-0027): the API alone connects, by IAM.
+    const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
+    cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
+    cache.grantConnect(this.compute.taskRoles.api);
+
     const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
       vpc,
@@ -108,16 +117,49 @@ export class PlatformStack extends Stack {
     });
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
-    // The Auto lane runner (T-409 part 3a). Deployed only once its private attempt API URL is set.
+    // The Auto lane runner (T-409 part 3). Deployed only once its private attempt API URL is set.
+    let runnerNetwork: RunnerNetwork | undefined;
     if (config.autoRunnerApiUrl !== undefined) {
+      if (config.autoRunnerApiCertificateArn === undefined) {
+        throw new Error(
+          `Set ${config.name}AutoRunnerApiCertificateArn: the internal attempt API terminates TLS for ${config.autoRunnerApiUrl}.`,
+        );
+      }
+      const hostName = new URL(config.autoRunnerApiUrl).hostname;
+      // 3b-2: the runner lives in its own VPC (firewalled egress) and reaches the attempt API only
+      // through PrivateLink. `egressIsolated` flips in 3b-2c, after the dev soak.
+      const runnerCidr = config.name === 'prod' ? '10.31.0.0/23' : '10.30.0.0/23';
+      runnerNetwork = new RunnerNetwork(this, 'RunnerNetwork', {
+        config,
+        logKey: this.keys.telemetry,
+        cidr: runnerCidr,
+        extraDnsNames: [hostName],
+      });
+      const attemptApi = new AttemptApiEndpoint(this, 'AttemptApi', {
+        vpc,
+        runnerVpc: runnerNetwork.vpc,
+        hostName,
+        vpcCidr: config.vpcCidr,
+        runnerCidr,
+        certificateArn: config.autoRunnerApiCertificateArn,
+        accessLogs: this.storage.albLogs,
+        retainData,
+      });
+      attemptApi.allowTo(this.compute.securityGroups.api, 8080);
+      runnerNetwork.runnerSg.addEgressRule(
+        attemptApi.endpointSg,
+        ec2.Port.tcp(443),
+        'Attempt API endpoint (PrivateLink)',
+      );
       const runner = new AutoRunner(this, 'AutoRunner', {
         config,
-        vpc,
+        vpc: runnerNetwork.vpc,
         cluster: this.compute.cluster,
         secretsKey: this.keys.secrets,
         logKey: this.keys.telemetry,
         accessLogs: this.storage.accessLogs,
         attemptApiUrl: config.autoRunnerApiUrl,
+        securityGroup: runnerNetwork.runnerSg,
       });
       runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
     }
@@ -138,6 +180,8 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
+    cache.alarms(config.name, observability.topic);
+    runnerNetwork?.dropAlarm.addAlarmAction(new SnsAction(observability.topic));
     const breakglass = new Breakglass(this, 'Breakglass', {
       config,
       logKey: this.keys.telemetry,
@@ -161,6 +205,9 @@ export class PlatformStack extends Stack {
     );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
+    new CfnOutput(this, 'KvEndpoint', { value: cache.cache.attrEndpointAddress });
+    new CfnOutput(this, 'KvCacheName', { value: cache.cacheName });
+    new CfnOutput(this, 'KvUser', { value: cache.userId });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,

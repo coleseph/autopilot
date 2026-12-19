@@ -161,6 +161,7 @@ export async function upsertDiscoveredJobs(
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
+        missing_count = 0, first_missing_at = NULL,
         terms_flags = EXCLUDED.terms_flags,
         normalized_title = EXCLUDED.normalized_title,
         description_hash = EXCLUDED.description_hash,

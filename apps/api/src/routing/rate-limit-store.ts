@@ -13,6 +13,9 @@ import type { KvStore } from '../auth/types.js';
 type Result = { current: number; ttl: number };
 type Callback = (err: Error | null, res?: Result) => void;
 
+/** Rate classes that answer 503 when the shared store is down (T-709, watchdog review on #251). */
+export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set(['auth', 'llm']);
+
 /** What `child` reads from the merged per-route options: the route and its contract's class. */
 function routeOf(params: unknown): { scope: string; failClosed: boolean } {
   const info = (params as { routeInfo?: unknown } | null | undefined)?.routeInfo as
@@ -25,8 +28,9 @@ function routeOf(params: unknown): { scope: string; failClosed: boolean } {
   const m = Array.isArray(info?.method) ? info.method.join(',') : (info?.method ?? '');
   return {
     scope: `rl:${m} ${info?.url ?? ''}`,
-    // Auth routes never run on a guess: a store outage is a 503 (T-709).
-    failClosed: info?.config?.autopilotContract?.rateLimit === 'auth',
+    // Auth routes never run on a guess, and model-spend routes are the cost-abuse surface (N tasks
+    // times a local share could exceed the budget the limit protects): a store outage is a 503.
+    failClosed: FAIL_CLOSED_CLASSES.has(info?.config?.autopilotContract?.rateLimit ?? ''),
   };
 }
 

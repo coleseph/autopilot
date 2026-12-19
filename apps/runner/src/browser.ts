@@ -11,17 +11,12 @@ import {
   type Deployment,
   type GuardLogger,
 } from '@autopilot/ats-core';
+import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
 import { chromium, type Browser } from 'playwright';
 import type { OpenedPage } from './run.js';
 
-/** Vendor asset hosts a form page may load from (the proxy allowlist lists the same). */
-export const ASSET_SUFFIXES: readonly string[] = [
-  'greenhouse.io',
-  'lever.co',
-  'ashbyhq.com',
-  'gstatic.com',
-  'recaptcha.net',
-];
+/** Vendor and asset hosts a form page may load from (one source with the runner network allowlist). */
+export const ASSET_SUFFIXES: readonly string[] = AUTO_EGRESS_DOMAINS;
 
 /** True when a prod request may go ahead: https to the target host or a vendor asset host. */
 export function prodRequestAllowed(rawUrl: string, targetHost: string): boolean {

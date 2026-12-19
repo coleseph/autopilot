@@ -1,5 +1,5 @@
 /** The live transport's request shape, checked against a stub client (no network). */
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { createAnthropicTransport } from '../anthropic-transport.js';
 import type { TransportRequest } from '../transport.js';
@@ -78,12 +78,45 @@ describe('anthropic transport', () => {
     expect(response).toMatchObject({ stopReason: 'refusal', refusalCategory: 'cyber' });
   });
 
-  it('wraps SDK errors as transport_failed', async () => {
+  it('treats an unknown failure as transient', async () => {
     const client = {
-      messages: { create: () => Promise.reject(new Error('529 overloaded')) },
+      messages: { create: () => Promise.reject(new Error('socket hang up')) },
     } as unknown as Anthropic;
     await expect(createAnthropicTransport({ client }).send(request)).rejects.toMatchObject({
-      code: 'transport_failed',
+      code: 'transient',
+    });
+  });
+
+  it.each([
+    [400, 'permanent'],
+    [401, 'permanent'],
+    [404, 'permanent'],
+    [413, 'permanent'],
+    [422, 'permanent'],
+    [429, 'rate_limited'],
+    [500, 'transient'],
+    [503, 'overloaded'],
+    [529, 'overloaded'],
+  ])('classifies HTTP %i as %s and keeps Retry-After', async (status, code) => {
+    const headers = new Headers({ 'retry-after': '7' });
+    const sdkError = Anthropic.APIError.generate(status, { error: {} }, 'x', headers);
+    const client = {
+      messages: { create: () => Promise.reject(sdkError) },
+    } as unknown as Anthropic;
+    await expect(createAnthropicTransport({ client }).send(request)).rejects.toMatchObject({
+      code,
+      retryAfterMs: 7_000,
+    });
+  });
+
+  it('classifies a connection failure as transient', async () => {
+    const client = {
+      messages: {
+        create: () => Promise.reject(new Anthropic.APIConnectionError({ message: 'reset' })),
+      },
+    } as unknown as Anthropic;
+    await expect(createAnthropicTransport({ client }).send(request)).rejects.toMatchObject({
+      code: 'transient',
     });
   });
 });

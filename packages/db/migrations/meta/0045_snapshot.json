@@ -1,5 +1,5 @@
 {
-  "id": "ab1e7f65-2dcf-4e2e-a450-9ff5b916b7d4",
+  "id": "b42ee096-8f7a-4531-8144-2d5654f7cb7f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3718,6 +3718,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listing_held_at": {
+          "name": "listing_held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "discovered_via": {
           "name": "discovered_via",
           "type": "text",
@@ -4900,6 +4906,19 @@
         },
         "closed_at": {
           "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "missing_count": {
+          "name": "missing_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "first_missing_at": {
+          "name": "first_missing_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
