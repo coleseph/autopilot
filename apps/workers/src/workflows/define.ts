@@ -1,0 +1,63 @@
+/**
+ * `defineWorkflow`: the only way to register a durable workflow (T-107).
+ * - Input is parsed with a Zod schema of ids and enums (T-005 S1, TM-DB-06).
+ * - The caller's trace carrier rides in the input, so every step joins the
+ *   trace that caused it (T-105 design section 3.3).
+ * - Workflow ids are idempotency keys: starting the same id twice runs once.
+ */
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { TraceCarrierPayloadSchema } from '@autopilot/contracts';
+import { injectCarrier, withExtractedContext, type TraceCarrier } from '@autopilot/observability';
+import { z } from 'zod';
+
+export const WORKFLOW_NAME = /^[a-z][a-z0-9_.]{2,60}$/;
+
+export interface WorkflowDefinition<I> {
+  readonly name: string;
+  /** Start (or join, if the id already exists) a workflow run. Returns the workflow id. */
+  start(input: I, options: { workflowId: string }): Promise<string>;
+  /** Run to completion and return its result (tests, synchronous callers). */
+  run(input: I, options: { workflowId: string }): Promise<unknown>;
+}
+
+type Envelope<I> = { input: I; trace?: TraceCarrier | undefined };
+
+export function defineWorkflow<S extends z.ZodObject>(
+  name: string,
+  schema: S,
+  body: (input: z.infer<S>) => Promise<unknown>,
+): WorkflowDefinition<z.infer<S>> {
+  if (!WORKFLOW_NAME.test(name)) throw new Error(`invalid workflow name ${name}`);
+  const envelopeSchema = z
+    .object({ input: schema.strict(), trace: TraceCarrierPayloadSchema.optional() })
+    .strict();
+
+  const registered = DBOS.registerWorkflow(
+    async (envelope: Envelope<z.infer<S>>) => {
+      const parsed = envelopeSchema.parse(envelope) as Envelope<z.infer<S>>;
+      return withExtractedContext(parsed.trace, `workflow ${name}`, () => body(parsed.input));
+    },
+    { name },
+  );
+
+  const envelopeFor = (input: z.infer<S>): Envelope<z.infer<S>> => {
+    const trace = injectCarrier();
+    return envelopeSchema.parse({ input, ...(trace ? { trace } : {}) }) as Envelope<z.infer<S>>;
+  };
+
+  return {
+    name,
+    async start(input, { workflowId }) {
+      const handle = await DBOS.startWorkflow(registered, { workflowID: workflowId })(
+        envelopeFor(input),
+      );
+      return handle.workflowID;
+    },
+    async run(input, { workflowId }) {
+      const handle = await DBOS.startWorkflow(registered, { workflowID: workflowId })(
+        envelopeFor(input),
+      );
+      return handle.getResult();
+    },
+  };
+}

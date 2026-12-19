@@ -1,0 +1,170 @@
+/**
+ * The database half of an application state change (T-107). `applyTransition`
+ * is the only code that writes `applications.state`: it locks the row, asks
+ * `@autopilot/core` whether the edge is legal, and in the caller's transaction
+ * updates the row, appends the application_events row and enqueues the
+ * outbox side effects. Migration 0005's triggers reject any other write.
+ */
+import {
+  ActorSchema,
+  ApplicationEventSchema,
+  LaneSchema,
+  type Actor,
+  type ApplicationEvent,
+  type ApplicationState,
+  type TransitionReason,
+} from '@autopilot/contracts';
+import { transition, type TransitionResult } from '@autopilot/core';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { enqueueOutbox } from './outbox.js';
+import { applicationEvents, applications } from './schema/applying.js';
+import type { Tx } from './tx.js';
+
+export interface TraceRef {
+  /** OpenTelemetry trace id (observability `currentTraceId()`), stored on the event. */
+  readonly traceId: string | null;
+  /** W3C carrier copied into outbox payloads so workflows join the trace. */
+  readonly carrier?: { traceparent: string; tracestate?: string | undefined } | undefined;
+}
+
+export interface ApplyTransitionInput {
+  readonly applicationId: string;
+  readonly event: ApplicationEvent;
+  readonly actor: Actor;
+  readonly reason?: TransitionReason;
+  readonly trace: TraceRef;
+}
+
+export interface AppliedTransition extends TransitionResult {
+  readonly applicationId: string;
+  readonly eventId: string;
+}
+
+export class ApplicationNotFoundError extends Error {
+  constructor(readonly applicationId: string) {
+    super(`application ${applicationId} not found`);
+    this.name = 'ApplicationNotFoundError';
+  }
+}
+
+async function resumeStateOf(tx: Tx, applicationId: string): Promise<ApplicationState | undefined> {
+  const [last] = await tx
+    .select({ fromState: applicationEvents.fromState })
+    .from(applicationEvents)
+    .where(
+      and(
+        eq(applicationEvents.applicationId, applicationId),
+        eq(applicationEvents.toState, 'needs_you'),
+      ),
+    )
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  return (last?.fromState ?? undefined) as ApplicationState | undefined;
+}
+
+/**
+ * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
+ * with a user-subject scope). Throws InvalidTransitionError for an illegal edge
+ * and ApplicationNotFoundError when the row is missing or not visible.
+ */
+export async function applyTransition(
+  tx: Tx,
+  input: ApplyTransitionInput,
+): Promise<AppliedTransition> {
+  const event = ApplicationEventSchema.parse(input.event);
+  const actor = ActorSchema.parse(input.actor);
+  const [row] = await tx
+    .select({
+      id: applications.id,
+      userId: applications.userId,
+      state: applications.state,
+      lane: applications.lane,
+    })
+    .from(applications)
+    .where(eq(applications.id, input.applicationId))
+    .for('update');
+  if (row === undefined) throw new ApplicationNotFoundError(input.applicationId);
+
+  const resumeTo = event === 'resolve_needs_you' ? await resumeStateOf(tx, row.id) : undefined;
+  const result = transition(
+    {
+      id: row.id,
+      userId: row.userId,
+      state: row.state as ApplicationState,
+      lane: row.lane === null ? null : LaneSchema.parse(row.lane),
+    },
+    {
+      event,
+      actor,
+      ...(input.reason ? { reason: input.reason } : {}),
+      ...(resumeTo ? { resumeTo } : {}),
+    },
+  );
+
+  await tx.execute(sql`SELECT set_config('app.state_transition', ${row.id}, true)`);
+  await tx.update(applications).set({ state: result.to }).where(eq(applications.id, row.id));
+  await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
+
+  const eventId = await insertEvent(tx, row.userId, row.id, result, input.trace.traceId);
+  for (const effect of result.effects) {
+    await enqueueOutbox(tx, {
+      userId: row.userId,
+      topic: effect.topic,
+      payload: {
+        ...effect.payload,
+        ...(input.trace.carrier ? { trace: input.trace.carrier } : {}),
+      },
+      idempotencyKey: `${eventId}:${effect.topic}`,
+    });
+  }
+  return { ...result, applicationId: row.id, eventId };
+}
+
+async function insertEvent(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  result: TransitionResult,
+  traceId: string | null,
+): Promise<string> {
+  const [inserted] = await tx
+    .insert(applicationEvents)
+    .values({
+      userId,
+      applicationId,
+      fromState: result.from,
+      toState: result.to,
+      event: result.event,
+      actor: result.actor,
+      reason: result.reason,
+      traceId,
+    })
+    .returning({ id: applicationEvents.id });
+  if (inserted === undefined) throw new Error('application_events insert returned no row');
+  return inserted.id;
+}
+
+export interface ApplicationHead {
+  readonly state: ApplicationState;
+  /** The most recent application_events row, if any. */
+  readonly lastEvent: { readonly event: string; readonly actor: string } | null;
+}
+
+/** Current state and latest event of one application (idempotent workflow steps use this). */
+export async function readApplicationHead(
+  tx: Tx,
+  applicationId: string,
+): Promise<ApplicationHead | null> {
+  const [row] = await tx
+    .select({ state: applications.state })
+    .from(applications)
+    .where(eq(applications.id, applicationId));
+  if (row === undefined) return null;
+  const [last] = await tx
+    .select({ event: applicationEvents.event, actor: applicationEvents.actor })
+    .from(applicationEvents)
+    .where(eq(applicationEvents.applicationId, applicationId))
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  return { state: row.state as ApplicationState, lastEvent: last ?? null };
+}

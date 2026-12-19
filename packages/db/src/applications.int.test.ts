@@ -1,0 +1,234 @@
+/**
+ * T-107 integration tests (real Postgres 16): applyTransition writes the state,
+ * the event and the outbox in one transaction; direct state writes are rejected
+ * (AC 2); the outbox leases, retries and dedupes.
+ */
+import { randomUUID } from 'node:crypto';
+import { InvalidTransitionError } from '@autopilot/core';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applyTransition } from './applications.js';
+import { createDatabase, type Database } from './client.js';
+import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
+import { withSystemTx, withUserTx } from './tx.js';
+import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+
+function code(err: unknown): string | undefined {
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e.code ?? e.cause?.code;
+}
+
+describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', () => {
+  let tdb: TestDatabase;
+  let db: Database;
+  const user = randomUUID();
+  const actor = `user:${user}` as const;
+  const trace = { traceId: 'a'.repeat(32) };
+  let appId: string;
+
+  const state = async (id = appId) =>
+    (await tdb.pool.query<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))
+      .rows[0]?.state;
+  const newApp = async (lane = 'one_tap', initial = 'matched') =>
+    (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO applications (user_id, state, lane, ats) VALUES ($1, $2, $3, 'greenhouse') RETURNING id",
+        [user, initial, lane],
+      )
+    ).rows[0]?.id as string;
+  const step = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+    withUserTx(db, user, (tx) =>
+      applyTransition(tx, { applicationId: appId, event, actor, trace, ...extra }),
+    );
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    db = createDatabase(tdb.pool);
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      user,
+      `w_${user}`,
+      'person@example.test',
+    ]);
+  });
+  afterAll(async () => {
+    await tdb.drop();
+  });
+  beforeEach(async () => {
+    appId = await newApp();
+  });
+
+  it('walks the One-tap happy path and records every edge', async () => {
+    for (const e of [
+      'queue',
+      'start_draft',
+      'draft_ready',
+      'route_to_lane',
+      'start_submit',
+      'submit_succeeded',
+    ] as const) {
+      await step(e);
+    }
+    expect(await state()).toBe('submitted');
+    const events = await tdb.pool.query<{
+      from_state: string;
+      to_state: string;
+      actor: string;
+      trace_id: string;
+    }>(
+      'SELECT from_state, to_state, actor, trace_id FROM application_events WHERE application_id = $1 ORDER BY created_at, id',
+      [appId],
+    );
+    expect(events.rows.map((r) => `${r.from_state}>${r.to_state}`)).toEqual([
+      'matched>queued',
+      'queued>drafting',
+      'drafting>drafted',
+      'drafted>awaiting_review',
+      'awaiting_review>submitting',
+      'submitting>submitted',
+    ]);
+    expect(new Set(events.rows.map((r) => r.actor))).toEqual(new Set([actor]));
+    expect(events.rows.every((r) => r.trace_id === trace.traceId)).toBe(true);
+    const topics = await tdb.pool.query<{ topic: string }>(
+      "SELECT topic FROM outbox WHERE payload->>'applicationId' = $1 ORDER BY created_at, topic",
+      [appId],
+    );
+    expect(topics.rows.map((r) => r.topic).sort()).toEqual(
+      ['notify.status_change', 'workflow.draft', 'workflow.ghost_timer'].sort(),
+    );
+  });
+
+  it('rejects an illegal edge and leaves no trace of it', async () => {
+    await expect(step('submit_succeeded')).rejects.toBeInstanceOf(InvalidTransitionError);
+    expect(await state()).toBe('matched');
+    const n = await tdb.pool.query('SELECT 1 FROM application_events WHERE application_id = $1', [
+      appId,
+    ]);
+    expect(n.rowCount).toBe(0);
+  });
+
+  it('resumes needs_you to the state that raised it', async () => {
+    await step('queue');
+    await step('start_draft');
+    await step('raise_needs_you', { reason: 'unmapped_required_field' });
+    expect(await state()).toBe('needs_you');
+    await step('resolve_needs_you');
+    expect(await state()).toBe('drafting');
+  });
+
+  describe('direct writes are rejected (AC 2)', () => {
+    it('as the app role', async () => {
+      const attempt = withUserTx(db, user, (tx) =>
+        tx.execute(sql`UPDATE applications SET state = 'submitted' WHERE id = ${appId}`),
+      );
+      await expect(attempt.catch(code)).resolves.toBe('42501');
+    });
+
+    it('as the schema owner / superuser connection', async () => {
+      await expect(
+        tdb.pool
+          .query("UPDATE applications SET state = 'offer' WHERE id = $1", [appId])
+          .catch(code),
+      ).resolves.toBe('42501');
+    });
+
+    it('with the flag set for another row', async () => {
+      const other = await newApp();
+      const attempt = withUserTx(db, user, async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.state_transition', ${other}, true)`);
+        await tx.execute(sql`UPDATE applications SET state = 'queued' WHERE id = ${appId}`);
+      });
+      await expect(attempt.catch(code)).resolves.toBe('42501');
+    });
+
+    it('with the flag set but no application_events row (checked at commit)', async () => {
+      const attempt = withUserTx(db, user, async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.state_transition', ${appId}, true)`);
+        await tx.execute(sql`UPDATE applications SET state = 'queued' WHERE id = ${appId}`);
+      });
+      await expect(attempt.catch(code)).resolves.toBe('23000');
+      expect(await state()).toBe('matched');
+    });
+
+    it('when inserting a row in a non-initial state', async () => {
+      await expect(newApp('one_tap', 'submitted').catch(code)).resolves.toBe('42501');
+    });
+
+    it('other columns still update normally', async () => {
+      await withUserTx(db, user, (tx) =>
+        tx.execute(sql`UPDATE applications SET lane = 'manual' WHERE id = ${appId}`),
+      );
+      const r = await tdb.pool.query<{ lane: string }>(
+        'SELECT lane FROM applications WHERE id = $1',
+        [appId],
+      );
+      expect(r.rows[0]?.lane).toBe('manual');
+    });
+  });
+
+  describe('outbox', () => {
+    const drain = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
+      withSystemTx(db, { scope: 'outbox_drain', reason: 'test', traceId: 't' }, fn);
+
+    it('dedupes on the idempotency key and rejects non-id payload fields', async () => {
+      const key = `k-${randomUUID()}`;
+      for (let i = 0; i < 2; i += 1) {
+        await withUserTx(db, user, (tx) =>
+          enqueueOutbox(tx, {
+            userId: user,
+            topic: 'workflow.draft',
+            payload: { applicationId: appId, userId: user },
+            idempotencyKey: key,
+          }),
+        );
+      }
+      const n = await tdb.pool.query('SELECT 1 FROM outbox WHERE idempotency_key = $1', [key]);
+      expect(n.rowCount).toBe(1);
+      await expect(
+        withUserTx(db, user, (tx) =>
+          enqueueOutbox(tx, {
+            userId: user,
+            topic: 'workflow.draft',
+            payload: { applicationId: appId, userId: user, email: 'x@y.z' } as never,
+            idempotencyKey: `k-${randomUUID()}`,
+          }),
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('leases, retries with backoff and marks delivered', async () => {
+      await tdb.pool.query("UPDATE outbox SET status = 'delivered'");
+      await step('queue');
+      const first = await drain((tx) => claimOutbox(tx));
+      expect(first.map((m) => m.topic)).toEqual(['workflow.draft']);
+      expect(await drain((tx) => claimOutbox(tx))).toEqual([]); // leased
+      const [msg] = first;
+      if (msg === undefined) throw new Error('no message');
+      await drain((tx) => markOutboxFailed(tx, msg));
+      const due = await tdb.pool.query<{ secs: number }>(
+        'SELECT extract(epoch FROM available_at - now())::int AS secs FROM outbox WHERE id = $1',
+        [msg.id],
+      );
+      expect(due.rows[0]?.secs).toBeGreaterThan(20);
+      await tdb.pool.query('UPDATE outbox SET available_at = now() WHERE id = $1', [msg.id]);
+      const again = await drain((tx) => claimOutbox(tx));
+      expect(again.map((m) => [m.id, m.attempts])).toEqual([[msg.id, 2]]);
+      await drain((tx) => markOutboxDelivered(tx, [msg.id]));
+      const st = await tdb.pool.query<{ status: string }>(
+        'SELECT status FROM outbox WHERE id = $1',
+        [msg.id],
+      );
+      expect(st.rows[0]?.status).toBe('delivered');
+    });
+
+    it('a payload tampered into an invalid shape goes dead instead of being delivered', async () => {
+      await tdb.pool.query("UPDATE outbox SET status = 'delivered'");
+      await tdb.pool.query(
+        "INSERT INTO outbox (user_id, topic, payload, idempotency_key, status) VALUES ($1, 'workflow.draft', '{\"note\":\"free text\"}', $2, 'pending')",
+        [user, `bad-${randomUUID()}`],
+      );
+      expect(await drain((tx) => claimOutbox(tx))).toEqual([]);
+      const dead = await tdb.pool.query("SELECT 1 FROM outbox WHERE status = 'dead'");
+      expect(dead.rowCount).toBe(1);
+    });
+  });
+});

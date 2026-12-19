@@ -2,8 +2,21 @@
 
 Worker entrypoints, one per queue/workflow family.
 
-Status: empty skeleton (T-002). See docs/plan/04_ARCHITECTURE.md section 2.
+See docs/plan/04_ARCHITECTURE.md section 2.
 
 ## Egress guard (T-008)
 
 Call `installEgressGuard({ extraAllowedHosts })` at worker start-up before any I/O. Outside prod it wraps `fetch` and `node:http`/`node:https` so only loopback fixtures and listed hosts are reachable; real employer and job-board domains are refused even if listed. In prod it is a no-op (infra egress rules from T-006 apply).
+
+## Durable workflows (T-107, ADR-0007)
+
+`src/workflows` wraps DBOS Transact. DBOS keeps its state in the `dbos` schema of the system database (`configureEngine({ systemDatabaseUrl })`); register workflows, then `launchEngine()`, which also recovers this executor's unfinished runs.
+
+- `defineWorkflow(name, zodSchema, body)`: input is a strict Zod object of ids and enums (T-005 S1); the caller's trace carrier rides along. The workflow id is the idempotency key.
+- `step(name, fn, { retry })`: checkpointed step, 5 attempts with 2 s doubling backoff (capped at 5 min) by default. A step re-runs if the process dies before it returns, so its effects must be idempotent: use `effectKey(label)` for outbox or external keys.
+- `transitionStep(data, name, input)`: applies a state transition under system scope `workflow_step`; recognises a transition it already committed (crash between commit and checkpoint) and reports `not_applicable` when the user moved the application meanwhile.
+- `waitForUser(...)`: needs_you human wait via `DBOS.recv`; resume with `DBOS.send(workflowId, 'resolved' | 'withdraw', NEEDS_YOU_TOPIC)`.
+- `registerGhostTimer(data)`: durable sleep, then `ghost_timeout` if nothing moved the application.
+- `drainOutboxOnce(data, handlers)`: leases outbox rows (scope `outbox_drain`) and hands each to its topic handler; `startsWorkflow(topic, wf, toInput)` starts a workflow whose id is the outbox key, so redelivery never runs twice.
+
+Tests: `workflows.int.test.ts` kills a worker (SIGKILL) inside a step after its effect committed, restarts it, and checks the run completes with one event per edge and one effect, then scans the `dbos` tables for S2/S3 values; `engine.int.test.ts` covers dispatch dedupe, the ghost timer and needs_you.

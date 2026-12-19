@@ -4,7 +4,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { applications, createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  seedApplication,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
@@ -376,10 +381,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       ]);
       const src = (await mk(G, 'Caps', { dailyCap: 25, weeklyCap: 100 })).id;
       for (let i = 0; i < 20; i++)
-        await tdb.pool.query(
-          "INSERT INTO applications (user_id, profile_id, ats, state, submitted_at) VALUES ($1,$2,'greenhouse','submitted', now())",
-          [G, src],
-        );
+        await seedApplication(tdb.pool, {
+          userId: G,
+          profileId: src,
+          state: 'submitted',
+          submittedAt: new Date(),
+        });
       const allowance = async (id: string) =>
         (await call(G, 'GET', `/v1/profiles/${id}/resolved`)).json<{ allowance: { day: number } }>()
           .allowance.day;
