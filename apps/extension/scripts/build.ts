@@ -1,11 +1,12 @@
 /**
  * Builds the extension for one target (T-408 §3, §10) with esbuild: background.js, one content
- * script per adapter, and manifest.json from `manifestFor`. No minification, so the bundle test
+ * script per adapter, the side panel (sidepanel.html, sidepanel.css, panel.js) and manifest.json
+ * from `manifestFor`. No minification, so the bundle test
  * can read what ships. Usage:
  *   tsx apps/extension/scripts/build.ts --target test --api http://127.0.0.1:4000 \
  *     --app http://127.0.0.1:3000 --files http://127.0.0.1:4566 --version 0.1.0 [--out dir]
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -37,6 +38,7 @@ export async function buildExtension(o: BuildOptions): Promise<string> {
   mkdirSync(join(o.outDir, 'content'), { recursive: true });
   const entryPoints: Record<string, string> = {
     background: join(root, 'src/background/main.ts'),
+    panel: join(root, 'src/panel/main.ts'),
   };
   for (const a of ADAPTER_HOSTS)
     entryPoints[`content/${a.ats}`] = join(root, `src/content/${a.ats}.ts`);
@@ -58,6 +60,8 @@ export async function buildExtension(o: BuildOptions): Promise<string> {
       __AUTOPILOT_FILES_ORIGIN__: JSON.stringify(new URL(o.filesOrigin).origin),
     },
   });
+  for (const f of ['sidepanel.html', 'sidepanel.css'])
+    copyFileSync(join(root, 'src/panel', f), join(o.outDir, f));
   writeFileSync(join(o.outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return o.outDir;
 }

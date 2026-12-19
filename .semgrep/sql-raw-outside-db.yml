@@ -8,10 +8,14 @@ rules:
         - packages/db/**
         - tools/ci/**
         - '**/*.int.test.ts'
-    pattern-either:
-      - pattern: |-
-          sql.raw(...)
-      - pattern: |-
-          $POOL.query(...)
-      - pattern: |-
-          $CLIENT.unsafe(...)
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              sql.raw(...)
+          - pattern: |-
+              $POOL.query(...)
+          - pattern: |-
+              $CLIENT.unsafe(...)
+      # The extension's side panel asks Chrome for the active tab; it is not SQL.
+      - pattern-not: |-
+          chrome.tabs.query(...)

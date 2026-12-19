@@ -18,6 +18,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@autopilot/fixtures-ats": "workspace:*",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
   }
 }
