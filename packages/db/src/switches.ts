@@ -41,6 +41,15 @@ export async function anySwitchOn(tx: Tx, keys: readonly GlobalSwitchKey[]): Pro
   return res.rows[0]?.on === true;
 }
 
+/**
+ * The global `auto.kill` switch (T-510 CO-8), read in the caller's transaction. This is the
+ * reader behind SubmitGate's `autoKilled` and the T-409 attempt API's `autoKilled(tx)` port. A
+ * user override never counts. Callers treat a throw as on.
+ */
+export function isAutoKilled(tx: Tx): Promise<boolean> {
+  return anySwitchOn(tx, ['auto.kill']);
+}
+
 export interface SwitchChange {
   readonly key: GlobalSwitchKey;
   readonly on: boolean;
