@@ -185,7 +185,8 @@ async function sendClaimed(
         await mail.send({
           to: email,
           subject: title,
-          text: `${body}\n\n${link}`,
+          text: body,
+          link,
           idempotencyKey: row.id,
         });
       } else {

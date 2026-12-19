@@ -172,6 +172,21 @@ importers:
         specifier: 4.23.16
         version: 4.23.16
 
+  packages/agents:
+    dependencies:
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/ats-adapters: {}
 
   packages/ats-core: {}
@@ -240,7 +255,14 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/inbox: {}
+  packages/inbox:
+    dependencies:
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/intents:
     dependencies:

@@ -12,7 +12,7 @@ import type { Prompt } from './prompts.js';
 import { ROUTING_TABLE, isRouteName, type RouteName } from './routing.js';
 import { UNTRUSTED_NOTICE, type Delimiter } from './untrusted.js';
 
-/** none: never cached. per_user: cached for the same user only. shared: across users (S0 inputs only). */
+/** none: never cached (required when any input is S2). per_user: cached for the same user only. shared: across users (S0 inputs only). */
 export type CachePolicy = 'none' | 'per_user' | 'shared';
 
 export interface FieldSpec {
@@ -71,6 +71,9 @@ function checkPolicy(spec: LlmRouteSpec<unknown>, fields: Record<string, Resolve
   const allS0 = values.every((f) => f.cls === 'S0');
   if (spec.cache === 'shared' && !allS0) {
     fail(spec.name, 'a cross-user cache needs every input field to be S0 (TM-LLM-05)');
+  }
+  if (spec.cache !== 'none' && values.some((f) => f.cls === 'S2')) {
+    fail(spec.name, 'reads an S2 field, so its responses must never be cached (cache: none)');
   }
   const untrusted = values.some((f) => f.untrusted);
   if (untrusted && spec.injectionSet === undefined) {
