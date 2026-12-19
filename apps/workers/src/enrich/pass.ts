@@ -1,0 +1,299 @@
+/**
+ * Enrichment pass (T-306 section 4.2). Claim pending jobs, normalize deterministically, take the
+ * model enrichment from the shared job_enrichments table or call the gateway once per content
+ * hash, then write everything for the job in one transaction. No model call happens inside a
+ * database transaction, and no posting text is ever logged.
+ */
+import {
+  ENRICHMENT_VERSION,
+  fromModelSeniority,
+  normalizeJob,
+  placeNamesNeeded,
+  validateKnockouts,
+  validateRequirements,
+  type GeoIndex,
+  type NormalizedJobFields,
+} from '@autopilot/core';
+import {
+  applyEnrichment,
+  claimPendingJobs,
+  getEnrichment,
+  insertEnrichment,
+  loadGeoIndex,
+  mapTitleToCatalog,
+  releaseClaims,
+  type DataAccess,
+  type EnrichmentRow,
+  type PendingJob,
+  type Tx,
+} from '@autopilot/db';
+import {
+  extractKnockouts,
+  extractRequirements,
+  isLlmError,
+  type Gateway,
+  type LlmErrorCode,
+} from '@autopilot/llm-gateway';
+import { currentTraceId } from '@autopilot/observability';
+import { randomUUID } from 'node:crypto';
+
+export interface EnrichDeps {
+  readonly data: DataAccess;
+  readonly gateway: Gateway;
+}
+
+export interface EnrichOptions {
+  /** Jobs claimed per pass. */
+  readonly limit?: number;
+  /** Jobs processed in parallel (model calls are the slow part). */
+  readonly concurrency?: number;
+}
+
+export interface EnrichSummary {
+  readonly claimed: number;
+  readonly enriched: number;
+  /** Jobs served from job_enrichments without a model call. */
+  readonly cacheHits: number;
+  readonly modelCalls: number;
+  readonly costUsdMicros: number;
+  /** Jobs left pending after a gateway error (counted attempt), by error code. */
+  readonly retried: Readonly<Record<string, number>>;
+  /** The per-day budget stopped the pass; the caller pauses before the next one. */
+  readonly budgetExhausted: boolean;
+}
+
+const DEFAULT_LIMIT = 50;
+const DEFAULT_CONCURRENCY = 4;
+export const BUDGET_PAUSE_MS = 10 * 60_000;
+const ROUTE_NAMES = { requirements: 'extractRequirements', knockouts: 'extractKnockouts' } as const;
+
+function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return data.withSystemTx(
+    { scope: 'discovery', reason, traceId: currentTraceId() ?? randomUUID() },
+    fn,
+  );
+}
+
+class BudgetStop extends Error {}
+
+interface Prepared {
+  readonly job: PendingJob;
+  readonly norm: NormalizedJobFields;
+  readonly title: { titleId: string; score: number } | null;
+}
+
+function emptyEnrichment(job: PendingJob): EnrichmentRow {
+  return {
+    contentHash: job.contentHash,
+    enrichmentVersion: ENRICHMENT_VERSION,
+    requirements: [],
+    knockouts: [],
+    modelSeniority: null,
+    promptVersions: {},
+    costUsdMicros: 0,
+  };
+}
+
+/** The two model calls and their validation for one posting. Never runs inside a transaction. */
+async function callModel(
+  gateway: Gateway,
+  job: PendingJob,
+): Promise<{ row: EnrichmentRow; calls: number }> {
+  const description = job.descriptionText;
+  if (description === null || description.trim() === '') {
+    return { row: emptyEnrichment(job), calls: 0 };
+  }
+  const input = { title: job.title.slice(0, 300), description };
+  try {
+    const [req, ko] = await Promise.all([
+      gateway.run(extractRequirements, { userId: null }, input),
+      gateway.run(extractKnockouts, { userId: null }, input),
+    ]);
+    const reqs = validateRequirements(description, req.output.requirements);
+    const knockouts = validateKnockouts(description, ko.output.knockouts);
+    return {
+      row: {
+        contentHash: job.contentHash,
+        enrichmentVersion: ENRICHMENT_VERSION,
+        requirements: reqs.requirements,
+        knockouts: knockouts.knockouts,
+        modelSeniority: req.output.seniority,
+        promptVersions: {
+          [ROUTE_NAMES.requirements]: req.promptVersion,
+          [ROUTE_NAMES.knockouts]: ko.promptVersion,
+        },
+        costUsdMicros: req.costUsdMicros + ko.costUsdMicros,
+      },
+      calls: (req.cacheHit ? 0 : 1) + (ko.cacheHit ? 0 : 1),
+    };
+  } catch (err) {
+    if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable')) {
+      throw new BudgetStop();
+    }
+    throw err;
+  }
+}
+
+export async function runEnrichPass(
+  deps: EnrichDeps,
+  options: EnrichOptions = {},
+): Promise<EnrichSummary> {
+  const { data, gateway } = deps;
+  const jobs = await sys(data, 'claim pending jobs', (tx) =>
+    claimPendingJobs(tx, options.limit ?? DEFAULT_LIMIT),
+  );
+  const retried: Record<string, number> = {};
+  const totals = { enriched: 0, cacheHits: 0, modelCalls: 0, costUsdMicros: 0 };
+  let budgetExhausted = false;
+  if (jobs.length === 0) return { claimed: 0, ...totals, retried, budgetExhausted };
+
+  // Deterministic prep: one gazetteer lookup and one catalog pass for the whole batch.
+  const geo: GeoIndex = await sys(data, 'load gazetteer', (tx) =>
+    loadGeoIndex(
+      tx,
+      placeNamesNeeded(jobs.flatMap((j) => (j.location === null ? [] : [j.location]))),
+    ),
+  );
+  const normalized = jobs.map((job) => ({
+    job,
+    norm: normalizeJob(
+      {
+        title: job.title,
+        locations: job.location === null || job.location === '' ? [] : [job.location],
+        workplace: job.remoteType,
+        description: job.descriptionText,
+        comp: {
+          min: job.compMin ?? undefined,
+          max: job.compMax ?? undefined,
+          currency: job.compCurrency ?? undefined,
+        },
+      },
+      geo,
+    ),
+  }));
+  const prepared: Prepared[] = await sys(
+    data,
+    'map titles and read the enrichment cache',
+    async (tx) => {
+      const out: Prepared[] = [];
+      for (const { job, norm } of normalized) {
+        const title =
+          norm.catalogQuery === '' ? null : await mapTitleToCatalog(tx, norm.catalogQuery);
+        out.push({ job, norm, title });
+      }
+      return out;
+    },
+  );
+  const cached = await sys(data, 'read the enrichment cache', async (tx) => {
+    const map = new Map<string, EnrichmentRow>();
+    for (const hash of new Set(prepared.map((p) => p.job.contentHash))) {
+      const row = await getEnrichment(tx, hash, ENRICHMENT_VERSION);
+      if (row !== null) map.set(hash, row);
+    }
+    return map;
+  });
+
+  // One model enrichment per content hash, even when two claimed jobs share it.
+  const inflight = new Map<string, Promise<{ row: EnrichmentRow; calls: number }>>();
+  const refunded: string[] = [];
+  const failed: string[] = [];
+
+  const handle = async (p: Prepared): Promise<void> => {
+    const { job, norm } = p;
+    if (budgetExhausted) {
+      refunded.push(job.id);
+      return;
+    }
+    let enrichment = cached.get(job.contentHash) ?? null;
+    const fromCache = enrichment !== null;
+    if (enrichment === null) {
+      try {
+        let pending = inflight.get(job.contentHash);
+        const first = pending === undefined;
+        if (pending === undefined) {
+          pending = callModel(gateway, job);
+          inflight.set(job.contentHash, pending);
+        }
+        const res = await pending;
+        enrichment = res.row;
+        if (first) {
+          totals.modelCalls += res.calls;
+          totals.costUsdMicros += res.row.costUsdMicros;
+        }
+      } catch (err) {
+        if (err instanceof BudgetStop) {
+          budgetExhausted = true;
+          refunded.push(job.id);
+          return;
+        }
+        const code: LlmErrorCode | 'unexpected' = isLlmError(err) ? err.code : 'unexpected';
+        retried[code] = (retried[code] ?? 0) + 1;
+        failed.push(job.id);
+        return;
+      }
+    }
+    const shared = enrichment;
+    const modelSeniority = fromModelSeniority(shared.modelSeniority);
+    const seniority = norm.seniority ?? modelSeniority;
+    const wrote = await sys(data, 'write enrichment', async (tx) => {
+      const stored = await insertEnrichment(tx, shared);
+      return applyEnrichment(tx, {
+        jobId: job.id,
+        contentHash: job.contentHash,
+        titleId: p.title?.titleId ?? null,
+        titleMatchScore: p.title?.score ?? null,
+        seniority,
+        senioritySource:
+          norm.seniority !== null ? 'title' : modelSeniority !== null ? 'model' : 'none',
+        remoteType: norm.remoteType,
+        comp: norm.comp,
+        locations: norm.locations.map((l) => ({ ...l })),
+        enrichment: stored,
+        route: ROUTE_NAMES,
+      });
+    });
+    if (wrote) {
+      totals.enriched += 1;
+      if (fromCache) totals.cacheHits += 1;
+    }
+  };
+
+  const width = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
+  for (let i = 0; i < prepared.length; i += width) {
+    await Promise.all(prepared.slice(i, i + width).map(handle));
+  }
+  // Release the leases of jobs this pass did not finish. A budget stop is not the job's fault, so
+  // it also gives back the attempt the claim counted.
+  if (refunded.length > 0 || failed.length > 0) {
+    await sys(data, 'release claims', async (tx) => {
+      await releaseClaims(tx, refunded, { refund: true });
+      await releaseClaims(tx, failed, { refund: false });
+    });
+  }
+  return { claimed: jobs.length, ...totals, retried, budgetExhausted };
+}
+
+export interface EnrichLoopOptions extends EnrichOptions {
+  readonly sleep: (ms: number) => Promise<void>;
+  /** Stop after this many passes (backfills and tests); default unlimited until idle. */
+  readonly maxPasses?: number;
+}
+
+/** Runs passes until nothing is pending; a spent budget pauses BUDGET_PAUSE_MS before retrying. */
+export async function runEnrichUntilIdle(
+  deps: EnrichDeps,
+  options: EnrichLoopOptions,
+): Promise<EnrichSummary[]> {
+  const out: EnrichSummary[] = [];
+  const max = options.maxPasses ?? Number.POSITIVE_INFINITY;
+  while (out.length < max) {
+    const s = await runEnrichPass(deps, options);
+    out.push(s);
+    if (s.budgetExhausted) {
+      await options.sleep(BUDGET_PAUSE_MS);
+      continue;
+    }
+    if (s.claimed === 0) break;
+  }
+  return out;
+}

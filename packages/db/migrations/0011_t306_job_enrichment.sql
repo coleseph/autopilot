@@ -59,11 +59,13 @@ ALTER TABLE "jobs" ADD COLUMN "enrich_status" text DEFAULT 'pending' NOT NULL;--
 ALTER TABLE "jobs" ADD COLUMN "enrich_attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "enriched_hash" text;--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "enriched_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "jobs" ADD COLUMN "enrich_claimed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "job_locations" ADD CONSTRAINT "job_locations_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "job_locations" ADD CONSTRAINT "job_locations_geo_place_id_geo_places_id_fk" FOREIGN KEY ("geo_place_id") REFERENCES "public"."geo_places"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "geo_places_ascii_region_idx" ON "geo_places" USING btree ("ascii_name","region");--> statement-breakpoint
+CREATE INDEX "geo_places_ascii_lower_idx" ON "geo_places" USING btree (lower("ascii_name"));--> statement-breakpoint
 CREATE INDEX "geo_places_ascii_country_idx" ON "geo_places" USING btree ("ascii_name","country");--> statement-breakpoint
-CREATE UNIQUE INDEX "geo_places_identity_key" ON "geo_places" USING btree ("ascii_name","region","country","lat","lon");--> statement-breakpoint
+CREATE UNIQUE INDEX "geo_places_identity_key" ON "geo_places" USING btree ("ascii_name",coalesce("region", ''),"country","lat","lon");--> statement-breakpoint
 CREATE UNIQUE INDEX "job_enrichments_key" ON "job_enrichments" USING btree ("content_hash","enrichment_version");--> statement-breakpoint
 CREATE INDEX "job_locations_job_idx" ON "job_locations" USING btree ("job_id");--> statement-breakpoint
 CREATE INDEX "job_locations_country_region_idx" ON "job_locations" USING btree ("country","region");--> statement-breakpoint
@@ -126,7 +128,7 @@ COMMENT ON COLUMN "job_locations"."lon" IS 'class=S0 flags=';--> statement-break
 COMMENT ON COLUMN "job_locations"."kind" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "job_locations"."created_at" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "job_locations"."updated_at" IS 'class=S0 flags=';--> statement-breakpoint
-GRANT SELECT ("normalized_title", "title_match_score", "seniority_source", "comp_period", "comp_source", "description_hash", "enrich_status", "enrich_attempts", "enriched_hash", "enriched_at") ON "jobs" TO autopilot_analytics;--> statement-breakpoint
+GRANT SELECT ("normalized_title", "title_match_score", "seniority_source", "comp_period", "comp_source", "description_hash", "enrich_status", "enrich_attempts", "enriched_hash", "enriched_at", "enrich_claimed_at") ON "jobs" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "jobs"."normalized_title" IS 'class=S0 flags=U';--> statement-breakpoint
 COMMENT ON COLUMN "jobs"."title_match_score" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "jobs"."seniority_source" IS 'class=S0 flags=';--> statement-breakpoint
@@ -137,6 +139,7 @@ COMMENT ON COLUMN "jobs"."enrich_status" IS 'class=S0 flags=';--> statement-brea
 COMMENT ON COLUMN "jobs"."enrich_attempts" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "jobs"."enriched_hash" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "jobs"."enriched_at" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "jobs"."enrich_claimed_at" IS 'class=S0 flags=';--> statement-breakpoint
 GRANT SELECT ("required", "years", "content_hash") ON "job_requirements" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "job_requirements"."required" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "job_requirements"."years" IS 'class=S0 flags=';--> statement-breakpoint

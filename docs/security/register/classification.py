@@ -172,7 +172,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
     ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
-    ("enriched_hash", "S0"), ("enriched_at", "S0")))
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0")))
 table("job_locations", "Discovery", "global", "T-306", "with the job", G(
     ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
     ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))

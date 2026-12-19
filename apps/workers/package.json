@@ -15,6 +15,7 @@
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
     "@dbos-inc/dbos-sdk": "5.9.0",

@@ -121,6 +121,7 @@ export const jobs = pgTable(
     enrichAttempts: integer('enrich_attempts').default(0).notNull(), // S0
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
+    enrichClaimedAt: timestamp('enrich_claimed_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
@@ -128,7 +129,10 @@ export const jobs = pgTable(
     index('jobs_enrich_pending_idx')
       .on(t.enrichStatus, t.lastSeenAt)
       .where(sql`enrich_status = 'pending'`),
-    check('jobs_enrich_status_ck', sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`),
+    check(
+      'jobs_enrich_status_ck',
+      sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`,
+    ),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
@@ -159,8 +163,15 @@ export const geoPlaces = pgTable(
   },
   (t) => [
     index('geo_places_ascii_region_idx').on(t.asciiName, t.region),
+    index('geo_places_ascii_lower_idx').on(sql`lower(${t.asciiName})`),
     index('geo_places_ascii_country_idx').on(t.asciiName, t.country),
-    uniqueIndex('geo_places_identity_key').on(t.asciiName, t.region, t.country, t.lat, t.lon),
+    uniqueIndex('geo_places_identity_key').on(
+      t.asciiName,
+      sql`coalesce(${t.region}, '')`,
+      t.country,
+      t.lat,
+      t.lon,
+    ),
   ],
 );
 

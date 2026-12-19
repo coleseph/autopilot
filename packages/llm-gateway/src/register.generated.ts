@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'bb5a1c63486ac72af866ab4f79322110d9ab53b8c16ece5d36ef4eb568edea29';
+export const REGISTER_HASH = 'b46972fc4fecfe100bdc50a16c7c2ce4caf843be65bfe0e74cff8ed398d273ff';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -415,6 +415,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.description_hash': { cls: 'S0', flags: '' },
   'jobs.description_text': { cls: 'S0', flags: 'U' },
   'jobs.enrich_attempts': { cls: 'S0', flags: '' },
+  'jobs.enrich_claimed_at': { cls: 'S0', flags: '' },
   'jobs.enrich_status': { cls: 'S0', flags: '' },
   'jobs.enriched_at': { cls: 'S0', flags: '' },
   'jobs.enriched_hash': { cls: 'S0', flags: '' },

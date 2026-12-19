@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "seed:titles": "tsx src/seed/titles/cli.ts"
+    "seed:titles": "tsx src/seed/titles/cli.ts",
+    "seed:geo": "tsx src/seed/geo/cli.ts"
   },
   "dependencies": {
     "@autopilot/contracts": "workspace:*",

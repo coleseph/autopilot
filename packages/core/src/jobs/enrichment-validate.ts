@@ -26,6 +26,30 @@ export interface RequirementInput {
 }
 
 const CONTEXT = 80;
+const MAX_QUOTE = 300;
+
+/** Widens a match to its sentence or line so the stored quote reads as the posting does. */
+function sentenceAround(text: string, start: number, end: number): { start: number; end: number } {
+  let s = start;
+  while (s > 0 && start - s < MAX_QUOTE) {
+    const prev = text[s - 1] ?? '';
+    if (prev === '\n') break;
+    if (/[.!?]/.test(prev) && /\s/.test(text[s] ?? '')) break;
+    s -= 1;
+  }
+  while (s < start && /[\s\-*•]/.test(text[s] ?? '')) s += 1;
+  let e = end;
+  while (e < text.length && e - end < MAX_QUOTE) {
+    const ch = text[e] ?? '';
+    if (ch === '\n') break;
+    if (/[.!?]/.test(ch) && (e + 1 >= text.length || /\s/.test(text[e + 1] ?? ''))) {
+      e += 1;
+      break;
+    }
+    e += 1;
+  }
+  return { start: s, end: e };
+}
 
 /** Hits of the deterministic detector, each with its located span. */
 export function detectKnockouts(description: string): Knockout[] {
@@ -43,16 +67,21 @@ export function detectKnockouts(description: string): Knockout[] {
       const end = start + m[0].length;
       const around = description.slice(Math.max(0, start - CONTEXT), end + CONTEXT);
       const optional = OPTIONAL_CUES.test(around) && rule.kind !== 'no_sponsorship';
-      const key = `${rule.kind}:${String(start)}`;
+      const span = sentenceAround(description, start, end);
+      if (
+        out.some((o) => o.kind === rule.kind && o.quoteStart < span.end && span.start < o.quoteEnd)
+      )
+        continue;
+      const key = `${rule.kind}:${String(span.start)}`;
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
         kind: rule.kind,
-        quote: m[0],
+        quote: description.slice(span.start, span.end).trim(),
         detail: rule.detail ?? null,
         required: !optional,
-        quoteStart: start,
-        quoteEnd: end,
+        quoteStart: span.start,
+        quoteEnd: span.end,
         source: 'detector',
       });
       if (out.length >= 40) return out;

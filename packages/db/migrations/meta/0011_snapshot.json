@@ -3226,6 +3226,21 @@
           "method": "btree",
           "with": {}
         },
+        "geo_places_ascii_lower_idx": {
+          "name": "geo_places_ascii_lower_idx",
+          "columns": [
+            {
+              "expression": "lower(\"ascii_name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "geo_places_ascii_country_idx": {
           "name": "geo_places_ascii_country_idx",
           "columns": [
@@ -3257,9 +3272,9 @@
               "nulls": "last"
             },
             {
-              "expression": "region",
-              "isExpression": false,
+              "expression": "coalesce(\"region\", '')",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -4315,6 +4330,12 @@
         },
         "enriched_at": {
           "name": "enriched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enrich_claimed_at": {
+          "name": "enrich_claimed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
