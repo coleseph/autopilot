@@ -90,8 +90,8 @@ COMMENT ON COLUMN "subscriptions"."period_end" IS 'class=S1 flags=';--> statemen
 COMMENT ON COLUMN "subscriptions"."blocked_reason" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "subscriptions"."synced_at" IS 'class=S1 flags=';--> statement-breakpoint
 -- billing_customers (system): maps a Stripe customer from a webhook to its user, before the user is
--- known. The app role has no access; the worker reads it under billing_customer_lookup and writes
--- it only for the scoped user under billing_sync.
+-- known. The app role has no access. The worker reads and writes only the scoped user's row under
+-- billing_sync; the cross-user lookup is app_billing_customer_user(), which returns one user id.
 CREATE TABLE "billing_customers" (
 	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -108,8 +108,6 @@ CREATE TRIGGER "billing_customers_set_updated_at" BEFORE UPDATE ON "billing_cust
 ALTER TABLE "billing_customers" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "billing_customers" FORCE ROW LEVEL SECURITY;
---> statement-breakpoint
-CREATE POLICY "billing_customers_lookup" ON "billing_customers" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'billing_customer_lookup');
 --> statement-breakpoint
 CREATE POLICY "billing_customers_sync" ON "billing_customers" FOR ALL TO autopilot_worker
   USING (app_current_system_scope() = 'billing_sync' AND "user_id" = app_current_user_id())
@@ -153,10 +151,8 @@ ALTER TABLE "payment_fingerprints" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "payment_fingerprints" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
--- Duplicate detection must see other users' active rows for the same card, so reads are scoped to
--- billing_sync only; writes are limited to the scoped user's own rows.
-CREATE POLICY "payment_fingerprints_sync_read" ON "payment_fingerprints" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'billing_sync');
---> statement-breakpoint
+-- The worker sees and writes only the scoped user's rows. Duplicate detection across users goes
+-- through app_card_active_elsewhere(), which answers yes or no and reveals no row.
 CREATE POLICY "payment_fingerprints_sync_write" ON "payment_fingerprints" FOR ALL TO autopilot_worker
   USING (app_current_system_scope() = 'billing_sync' AND "user_id" = app_current_user_id())
   WITH CHECK (app_current_system_scope() = 'billing_sync' AND "user_id" = app_current_user_id());
@@ -187,4 +183,71 @@ ALTER TABLE "stripe_webhook_events" ADD COLUMN "customer_id" text;--> statement-
 ALTER TABLE "stripe_webhook_events" ADD COLUMN "attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 COMMENT ON COLUMN "stripe_webhook_events"."stripe_created" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "stripe_webhook_events"."customer_id" IS 'class=S2 flags=';--> statement-breakpoint
-COMMENT ON COLUMN "stripe_webhook_events"."attempts" IS 'class=S0 flags=';
+COMMENT ON COLUMN "stripe_webhook_events"."attempts" IS 'class=S0 flags=';;--> statement-breakpoint
+-- Cross-user billing lookups (definer-gate rule, see 0020): each function opens its own gate for one
+-- statement and closes it; every other gate is pinned to ''. The gate policies below are the only
+-- way the owning role reads these tables, and only while a function holds the gate open.
+CREATE POLICY "billing_customers_gate" ON "billing_customers" FOR SELECT TO autopilot_migrator
+  USING (current_setting('app.billing_lookup', true) = 'on');
+--> statement-breakpoint
+CREATE POLICY "payment_fingerprints_gate" ON "payment_fingerprints" FOR SELECT TO autopilot_migrator
+  USING (current_setting('app.billing_lookup', true) = 'on');
+--> statement-breakpoint
+-- Existing definer functions pin the new gate too, so none of them can run with it open.
+DO $$
+DECLARE f record;
+BEGIN
+  FOR f IN
+    SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.prosecdef
+       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET app.billing_lookup = %L', f.sig, '');
+  END LOOP;
+END $$;
+--> statement-breakpoint
+-- Which user owns this Stripe customer (webhook routing, T-508 section 4). One id or NULL.
+CREATE FUNCTION app_billing_customer_user(p_customer text) RETURNS uuid
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+AS $$
+DECLARE
+  v_user uuid;
+BEGIN
+  PERFORM set_config('app.billing_lookup', 'on', true);
+  SELECT "user_id" INTO v_user FROM "billing_customers" WHERE "stripe_customer_id" = p_customer;
+  PERFORM set_config('app.billing_lookup', '', true);
+  RETURN v_user;
+END $$;
+--> statement-breakpoint
+-- Does another user hold an active subscription on this card (S1, AB-06)? Yes or no only.
+CREATE FUNCTION app_card_active_elsewhere(p_hmac bytea, p_user uuid) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+AS $$
+DECLARE
+  v_found boolean;
+BEGIN
+  PERFORM set_config('app.billing_lookup', 'on', true);
+  SELECT EXISTS (
+    SELECT 1 FROM "payment_fingerprints"
+     WHERE "fingerprint_hmac" = p_hmac AND "active" AND "user_id" <> p_user
+  ) INTO v_found;
+  PERFORM set_config('app.billing_lookup', '', true);
+  RETURN v_found;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_billing_customer_user(text) FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_card_active_elsewhere(bytea, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_billing_customer_user(text) TO autopilot_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_card_active_elsewhere(bytea, uuid) TO autopilot_worker;
+--> statement-breakpoint
+-- Break-glass reads the new tables' readable columns (0031: new tables stay invisible until covered).
+SELECT app_breakglass_cover();

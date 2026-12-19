@@ -137,9 +137,11 @@ export async function lookupBillingCustomer(
   tx: Tx,
   stripeCustomerId: string,
 ): Promise<string | null> {
-  const res = await tx.execute<{ user_id: string }>(sql`
-    SELECT user_id FROM billing_customers WHERE stripe_customer_id = ${stripeCustomerId}`);
-  return res.rows[0]?.user_id ?? null;
+  // Through the definer function (migration 0032): one id, no access to the table itself.
+  const res = await tx.execute<{ id: string | null }>(
+    sql`SELECT app_billing_customer_user(${stripeCustomerId}) AS id`,
+  );
+  return res.rows[0]?.id ?? null;
 }
 
 export interface StripeEventRecord {
@@ -161,4 +163,19 @@ export async function recordStripeEvent(tx: Tx, e: StripeEventRecord): Promise<b
             ${e.customerId})
     ON CONFLICT (stripe_event_id) DO NOTHING`);
   return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * Whether another user holds an active subscription on this card (S1, AB-06), through the
+ * app_card_active_elsewhere() definer function: yes or no, no rows. Caller holds `billing_sync`.
+ */
+export async function cardActiveElsewhere(
+  tx: Tx,
+  fingerprintHmac: Uint8Array,
+  userId: string,
+): Promise<boolean> {
+  const res = await tx.execute<{ found: boolean }>(
+    sql`SELECT app_card_active_elsewhere(${Buffer.from(fingerprintHmac)}, ${userId}) AS found`,
+  );
+  return res.rows[0]?.found === true;
 }

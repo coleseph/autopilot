@@ -6,7 +6,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { entitlementsFor, FREE_ENTITLEMENTS } from '@autopilot/core';
-import { createDataAccess, saveBillingState, type DataAccess } from '@autopilot/db';
+import {
+  cardActiveElsewhere,
+  createDataAccess,
+  saveBillingState,
+  type DataAccess,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -227,18 +232,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       );
     await put(U, 'sub_fp_u');
     expect(await pgError(put(V, 'sub_fp_v'))).toMatch(/payment_fingerprints_active_key/);
-    // Visible to duplicate detection for another user, but not writable by them.
-    const seen = await data.withSystemTx(
-      { scope: 'billing_sync', userId: V, reason: 'test fingerprint', traceId: TRACE },
-      (tx) =>
-        tx.execute<{ user_id: string }>(
-          sql`SELECT user_id FROM payment_fingerprints WHERE fingerprint_hmac = ${hmac} AND active`,
-        ),
+    // Another user's session sees no foreign rows; it gets only a yes/no from the definer function.
+    const asV = <T>(fn: Parameters<DataAccess['withSystemTx']>[1]) =>
+      data.withSystemTx(
+        { scope: 'billing_sync', userId: V, reason: 'test fingerprint', traceId: TRACE },
+        fn,
+      ) as Promise<T>;
+    const seen = await asV<{ rows: unknown[] }>((tx) =>
+      tx.execute(sql`SELECT user_id FROM payment_fingerprints WHERE fingerprint_hmac = ${hmac}`),
     );
-    expect(seen.rows.map((r) => r.user_id)).toEqual([U]);
-    const changed = await data.withSystemTx(
-      { scope: 'billing_sync', userId: V, reason: 'test fingerprint', traceId: TRACE },
-      (tx) => tx.execute(sql`UPDATE payment_fingerprints SET active = false WHERE user_id = ${U}`),
+    expect(seen.rows).toEqual([]);
+    expect(await asV<boolean>((tx) => cardActiveElsewhere(tx, hmac, V))).toBe(true);
+    expect(
+      await asV<boolean>((tx) => cardActiveElsewhere(tx, Buffer.from('e'.repeat(64), 'hex'), V)),
+    ).toBe(false);
+    const changed = await asV<{ rowCount: number | null }>((tx) =>
+      tx.execute(sql`UPDATE payment_fingerprints SET active = false WHERE user_id = ${U}`),
     );
     expect(changed.rowCount).toBe(0);
   });
@@ -370,5 +379,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       });
       expect(res.statusCode).toBe(404);
     });
+  });
+
+  it('a billing_sync session reads only its own customer row; lookups go through the definer function', async () => {
+    await q('INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, $2)', [
+      U,
+      'cus_T508U',
+    ]);
+    const own = await data.withSystemTx(
+      { scope: 'billing_sync', userId: V, reason: 'test customer', traceId: TRACE },
+      (tx) => tx.execute<{ user_id: string }>(sql`SELECT user_id FROM billing_customers`),
+    );
+    expect(own.rows.every((r) => r.user_id === V)).toBe(true);
+    expect(own.rows.map((r) => r.user_id)).not.toContain(U);
+    const lookup = (customer: string) =>
+      data.withSystemTx(
+        { scope: 'billing_customer_lookup', reason: 'test lookup', traceId: TRACE },
+        async (tx) => {
+          const direct = await tx.execute(sql`SELECT user_id FROM billing_customers`);
+          expect(direct.rows).toEqual([]);
+          const r = await tx.execute<{ id: string | null }>(
+            sql`SELECT app_billing_customer_user(${customer}) AS id`,
+          );
+          return r.rows[0]?.id ?? null;
+        },
+      );
+    expect(await lookup('cus_T508U')).toBe(U);
+    expect(await lookup('cus_none')).toBeNull();
+    // The app role cannot call either function.
+    expect(
+      await pgError(
+        data.withUserTx(V, (tx) => tx.execute(sql`SELECT app_billing_customer_user('cus_T508U')`)),
+      ),
+    ).toMatch(/permission denied/);
   });
 });

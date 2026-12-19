@@ -31,8 +31,8 @@ export const SYSTEM_SCOPES = {
   matching: { subject: 'user', description: 'Score and rank jobs for a user' },
   /**
    * Billing sync for one user (T-508): writes subscriptions, entitlements, billing_customers and
-   * payment_fingerprints from state fetched from Stripe. Cross-user access is only the read of
-   * active card fingerprints (policy payment_fingerprints_sync_read) for duplicate detection.
+   * payment_fingerprints from state fetched from Stripe, for the scoped user only. Duplicate-card
+   * detection across users is the app_card_active_elsewhere() SECURITY DEFINER function (0032).
    */
   billing_sync: { subject: 'user', description: 'Sync a user’s plan and limits from Stripe' },
   /** Notifications for one user (T-509). */
@@ -66,7 +66,10 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Find Gmail connections due a sync or watch renewal',
   },
-  /** Stores a verified Stripe webhook event and maps its customer to a user (T-508). Policy: billing_customers_lookup. */
+  /**
+   * Stores a verified Stripe webhook event and maps its customer to a user (T-508). The mapping is
+   * the app_billing_customer_user() SECURITY DEFINER function (migration 0032); no cross-user policy.
+   */
   billing_customer_lookup: {
     subject: 'none',
     description: 'Record a Stripe webhook event and find which user its customer belongs to',
