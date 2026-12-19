@@ -6,6 +6,7 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
+import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
 import { applicationsReview } from './review';
 import {
   authCallback,
@@ -150,6 +151,9 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
+  'auto_attempt.bundle': autoAttemptBundle,
+  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
+  'auto_attempt.result': autoAttemptResult,
   'contacts.list': contactsList,
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,

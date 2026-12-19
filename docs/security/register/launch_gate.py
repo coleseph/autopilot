@@ -464,7 +464,9 @@ CARRYOVERS = [
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
-                "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
+                "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
+                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); left: minimum "
+                "extension version, bulk revoke, and T-409 reading auto.kill at SubmitGate."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
@@ -485,7 +487,8 @@ CARRYOVERS = [
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
                 "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job and its IAM, the bastion port forward and the SCP document "
-                "(infra/org). Left: the privacy worker's AWS clients, the heartbeat alarm, and attaching the SCP "
-                "in the organization."},
+                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
+                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
+                "organization, and the privacy worker task definition and build that wire the review (the same "
+                "worker services/task definitions gap as CO-10)."},
 ]

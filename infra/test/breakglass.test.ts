@@ -179,6 +179,34 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
     ).not.toHaveProperty('BROKER_MODE');
   });
 
+  it('pages when the review needs a person, and when it has not run for three hours', () => {
+    const alarms = all.filter(([, r]) => r.Type === 'AWS::CloudWatch::Alarm');
+    const find = (name: string) =>
+      alarms.find(([, r]) => JSON.stringify(r.Properties?.['AlarmName']).includes(name))?.[1]
+        .Properties;
+    const page = find('BreakglassReviewPage');
+    expect(page?.['MetricName']).toBe('BreakglassReviewPage');
+    expect(page?.['TreatMissingData']).toBe('notBreaching');
+    const beat = find('BreakglassReviewHeartbeat');
+    expect(beat).toMatchObject({
+      MetricName: 'BreakglassReviewRun',
+      ComparisonOperator: 'LessThanThreshold',
+      Threshold: 1,
+      EvaluationPeriods: 3,
+      TreatMissingData: 'breaching',
+    });
+    // Only prod pages: break-glass is not used in dev, where the heartbeat would alarm for ever.
+    for (const a of [page, beat])
+      if (stack.stackName.includes('prod'))
+        expect(JSON.stringify(a?.['AlarmActions'])).toContain('Topic');
+      else expect(a?.['AlarmActions']).toBeUndefined();
+    const filters = byPath('Breakglass', 'AWS::Logs::MetricFilter').map(([, r]) =>
+      JSON.stringify(r.Properties?.['FilterPattern']),
+    );
+    expect(filters.some((f) => f.includes('breakglass.review.run'))).toBe(true);
+    expect(filters.some((f) => f.includes('breakglass.review.page'))).toBe(true);
+  });
+
   it('pages on every AssumeRole of the access role', () => {
     const filter = byPath('BreakglassAssumeRoleFilter', 'AWS::Logs::MetricFilter')[0]?.[1];
     const pattern = JSON.stringify(filter?.Properties?.['FilterPattern']);
