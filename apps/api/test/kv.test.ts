@@ -110,10 +110,10 @@ describe('rate limit store', () => {
     expect((await incr(a2, 'u:1', 10)).current).toBe(3);
   });
 
-  it('an auth route fails closed when the store is down (AC 4)', async () => {
+  it.each(['auth', 'llm'])('a %s route fails closed when the store is down (AC 4)', async (c) => {
     const errors: boolean[] = [];
-    const Store = kvRateLimitStore(down(), { onStoreError: (c) => errors.push(c) });
-    await expect(incr(new Store().child(routeInfo('auth')), 'ip:1', 10)).rejects.toBeInstanceOf(
+    const Store = kvRateLimitStore(down(), { onStoreError: (e) => errors.push(e) });
+    await expect(incr(new Store().child(routeInfo(c)), 'ip:1', 10)).rejects.toBeInstanceOf(
       KvUnavailableError,
     );
     expect(errors).toEqual([true]);
