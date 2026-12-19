@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'a6872885e3579ef8639482ec449a9c2ba5cb9650c22cbc32877e6916cffac805';
+export const REGISTER_HASH = '751a13f959a59c01f78ad321e1d72ec2048a1fbac7532eef519f4796439fb1fe';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1178,6 +1178,83 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'application_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'field_signature',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'decision',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'validator_report',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'prompt_version',
         cls: 'S1',
         flags: '',
       },

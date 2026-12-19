@@ -34,6 +34,7 @@ export {
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
+export * from './application-answers.js';
 export * from './enrichment.js';
 export * from './geo.js';
 export * from './scopes.js';

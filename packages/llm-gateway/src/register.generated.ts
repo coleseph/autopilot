@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2a9b560acc323349b94075fabd66f810704d275ace8384bb7800c779786aeaf2';
+export const REGISTER_HASH = 'aaa3532ddc6f8f6ce5475669b0510295bef4dee3c6fd1e7b2af09622df6bd6d7';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -43,6 +43,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'answers.updated_at': { cls: 'S1', flags: '' },
   'answers.user_id': { cls: 'S1', flags: '' },
   'answers.value': { cls: 'S2', flags: '' },
+  'application_answers.answer_ref': { cls: 'S1', flags: '' },
+  'application_answers.application_id': { cls: 'S1', flags: '' },
+  'application_answers.created_at': { cls: 'S1', flags: '' },
+  'application_answers.decision': { cls: 'S1', flags: '' },
+  'application_answers.fact_ids': { cls: 'S1', flags: '' },
+  'application_answers.field_signature': { cls: 'S0', flags: '' },
+  'application_answers.id': { cls: 'S1', flags: '' },
+  'application_answers.intent_key': { cls: 'S0', flags: '' },
+  'application_answers.prompt_version': { cls: 'S1', flags: '' },
+  'application_answers.status': { cls: 'S1', flags: '' },
+  'application_answers.updated_at': { cls: 'S1', flags: '' },
+  'application_answers.user_id': { cls: 'S1', flags: '' },
+  'application_answers.validator_report': { cls: 'S1', flags: 'F' },
+  'application_answers.value': { cls: 'S2', flags: 'F' },
   'application_events.actor': { cls: 'S1', flags: '' },
   'application_events.application_id': { cls: 'S1', flags: '' },
   'application_events.created_at': { cls: 'S1', flags: '' },

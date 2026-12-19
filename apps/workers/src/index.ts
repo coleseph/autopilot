@@ -9,4 +9,5 @@ export * from './enrich/index.js';
 export * from './privacy/index.js';
 export * from './embed/index.js';
 export * from './resume/index.js';
+export * from './answers/index.js';
 export * from './tailor/index.js';

@@ -55,6 +55,11 @@ export {
 export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } from './route.js';
 export { ROUTING_TABLE, type RouteName } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
+export {
+  AnswerFreeTextOutput,
+  COMPOSABLE_INTENTS,
+  answerFreeText,
+} from './routes/answer-free-text.js';
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {

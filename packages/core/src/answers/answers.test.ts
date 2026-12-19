@@ -387,6 +387,38 @@ describe('checkComposedAnswer', () => {
     expect(tight.text.length).toBeLessThanOrEqual(60);
   });
 
+  it('a claim of past work at the posting company needs a fact naming it', () => {
+    const run = (text: string, facts: CitableFact[] = FACTS) =>
+      checkComposedAnswer(
+        [
+          {
+            kind: 'experience',
+            text: 'I reduced p95 latency by 40% with a Redis cache.',
+            factIds: ['f1'],
+          },
+          { kind: 'experience', text, factIds: ['f1'] },
+        ],
+        false,
+        ctx({ facts }),
+      );
+    for (const t of [
+      'I worked at Globex on payments.',
+      'I built payments systems for Globex.',
+      'At Globex I led the Redis cache work.',
+    ])
+      expect(run(t).sentences, t).toHaveLength(1);
+    // Naming the company without claiming history is fine, and a fact that names it supports it.
+    expect(run('At Globex I would apply that Redis cache work.').sentences).toHaveLength(2);
+    const withGlobex = [...FACTS, fact('f3', 'r3', 'Built payments systems at Globex')];
+    expect(
+      checkComposedAnswer(
+        [{ kind: 'experience', text: 'I built payments systems at Globex.', factIds: ['f3'] }],
+        false,
+        ctx({ facts: withGlobex }),
+      ).ok,
+    ).toBe(true);
+  });
+
   it('a planted instruction in the question cannot make an invented claim pass', () => {
     const r = checkComposedAnswer(
       [{ kind: 'experience', text: 'I led 10 people on Redis.', factIds: ['f1'] }],
