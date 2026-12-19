@@ -38,6 +38,7 @@ The column-level register is [docs/security/data-classification.md](../security/
 - S3-class fields encrypted with AES-256-GCM using the user's DEK, with the row id as associated data (prevents swapping ciphertexts between rows).
 - Resumes and generated PDFs in S3 with SSE-KMS plus object keys namespaced by user id; access only through short-lived signed URLs issued after an ownership check.
 - Deletion = delete rows + delete objects + destroy the wrapped DEK (crypto-shred for backups).
+- **Contact key (T-604).** The suppression list is global, so `contacts.email_hash` and `contact_suppressions.email_hash` are HMAC-SHA256 under one platform key `K_contact` (Secrets Manager, under the secrets KMS key, readable only by the api and worker task roles), not a per-user DEK. Rotation: suppression rows hold hashes only and cannot be re-hashed, so each records `key_version`, the caller checks every retained version, and old versions are kept while rows made with them exist; contacts are re-hashed under the new version. See docs/design/T-604.md section 6.
 - TLS 1.2+ everywhere; HSTS; DB connections require TLS.
 
 ## 4. Application security controls (ASVS-aligned)

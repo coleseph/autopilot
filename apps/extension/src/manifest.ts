@@ -1,0 +1,92 @@
+/**
+ * The extension manifest, generated per build target from this one typed source (T-408 §3).
+ *
+ * Permissions are exactly storage, sidePanel, activeTab and identity. Host access is the adapter
+ * hosts plus the API origin; non-prod adds loopback for the fixture server. There is no
+ * externally_connectable, no web_accessible_resources and no custom CSP (the MV3 default allows no
+ * remote code). manifest.test.ts pins all of this.
+ */
+import { ADAPTER_HOSTS } from '@autopilot/ats-adapters';
+import { BUILD_TARGETS, LOOPBACK_HOSTS, isBlockedHost, type BuildTarget } from './hosts.js';
+
+export const PERMISSIONS = ['storage', 'sidePanel', 'activeTab', 'identity'] as const;
+
+export interface ManifestInput {
+  readonly target: BuildTarget;
+  /** The API origin for this target, e.g. https://api.example.com. */
+  readonly apiOrigin: string;
+  /** Extension version, dotted integers. */
+  readonly version: string;
+}
+
+export interface ContentScriptEntry {
+  readonly matches: readonly string[];
+  readonly js: readonly string[];
+  readonly run_at: 'document_idle';
+  readonly all_frames: false;
+}
+
+export interface ExtensionManifest {
+  readonly manifest_version: 3;
+  readonly name: string;
+  readonly version: string;
+  readonly description: string;
+  readonly minimum_chrome_version: string;
+  readonly permissions: readonly string[];
+  readonly host_permissions: readonly string[];
+  readonly background: { readonly service_worker: string; readonly type: 'module' };
+  readonly side_panel: { readonly default_path: string };
+  readonly action: { readonly default_title: string };
+  readonly content_scripts: readonly ContentScriptEntry[];
+}
+
+const isLoopback = (host: string) => (LOOPBACK_HOSTS as readonly string[]).includes(host);
+
+/** Validates the API origin for the target and returns its match pattern. */
+export function apiMatchPattern(apiOrigin: string, target: BuildTarget): string {
+  const u = new URL(apiOrigin);
+  if (u.origin !== apiOrigin.replace(/\/$/, '')) throw new Error('apiOrigin must be a bare origin');
+  if (isBlockedHost(u.hostname)) throw new Error('apiOrigin is a blocked host');
+  const loop = isLoopback(u.hostname);
+  if (target === 'prod' && (loop || u.protocol !== 'https:')) {
+    throw new Error('prod apiOrigin must be https and not loopback');
+  }
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && loop)) {
+    throw new Error('apiOrigin must be https (http only on loopback)');
+  }
+  return `${u.protocol}//${u.hostname}/*`;
+}
+
+export function manifestFor(input: ManifestInput): ExtensionManifest {
+  const { target } = input;
+  if (!(BUILD_TARGETS as readonly string[]).includes(target)) throw new Error('unknown target');
+  if (!/^\d{1,5}(?:\.\d{1,5}){0,3}$/.test(input.version)) throw new Error('bad version');
+  const fixtures = target !== 'prod';
+  const adapterPatterns = ADAPTER_HOSTS.flatMap((a) => a.hosts.map((h) => `https://${h}/*`));
+  const hostPermissions = [
+    ...adapterPatterns,
+    apiMatchPattern(input.apiOrigin, target),
+    ...(fixtures ? LOOPBACK_HOSTS.map((h) => `http://${h}/*`) : []),
+  ];
+  return {
+    manifest_version: 3,
+    name: target === 'prod' ? 'Autopilot' : `Autopilot (${target})`,
+    version: input.version,
+    description: 'Fills job applications you approved on supported career sites. You press Submit.',
+    minimum_chrome_version: '116',
+    permissions: [...PERMISSIONS],
+    host_permissions: [...new Set(hostPermissions)],
+    background: { service_worker: 'background.js', type: 'module' },
+    side_panel: { default_path: 'sidepanel.html' },
+    action: { default_title: 'Autopilot' },
+    content_scripts: ADAPTER_HOSTS.map((a) => ({
+      matches: [
+        ...a.hosts.map((h) => `https://${h}/*`),
+        ...(fixtures ? LOOPBACK_HOSTS.map((h) => `http://${h}/${a.ats}/*`) : []),
+      ],
+      js: [`content/${a.ats}.js`],
+      run_at: 'document_idle' as const,
+      all_frames: false as const,
+    })),
+  };
+}

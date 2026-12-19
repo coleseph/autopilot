@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '69bc7e49be8f987a483ebdd8c7df6da2961c9bf1c4347f8c5c60d442dabcc249';
+export const REGISTER_HASH = '14345b3489724db0db0ba485c28eb3090951cdcf661ee8f827df6868bfb0e61b';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -162,12 +162,18 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'contact_suppressions.created_at': { cls: 'S0', flags: '' },
   'contact_suppressions.email_hash': { cls: 'S2', flags: 'H' },
   'contact_suppressions.id': { cls: 'S0', flags: '' },
+  'contact_suppressions.key_version': { cls: 'S0', flags: '' },
+  'contact_suppressions.source': { cls: 'S0', flags: '' },
   'contact_suppressions.updated_at': { cls: 'S0', flags: '' },
   'contacts.company_id': { cls: 'S0', flags: '' },
   'contacts.created_at': { cls: 'S1', flags: '' },
   'contacts.email': { cls: 'S2', flags: 'N' },
+  'contacts.email_hash': { cls: 'S2', flags: 'H' },
   'contacts.id': { cls: 'S1', flags: '' },
+  'contacts.job_id': { cls: 'S0', flags: '' },
+  'contacts.last_used_at': { cls: 'S1', flags: '' },
   'contacts.name': { cls: 'S2', flags: 'N' },
+  'contacts.role_bucket': { cls: 'S1', flags: '' },
   'contacts.role_title': { cls: 'S1', flags: 'F' },
   'contacts.source': { cls: 'S1', flags: '' },
   'contacts.source_url': { cls: 'S0', flags: '' },
@@ -447,6 +453,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.dedupe_fingerprint': { cls: 'S0', flags: '' },
   'jobs.description_hash': { cls: 'S0', flags: '' },
   'jobs.description_text': { cls: 'S0', flags: 'U' },
+  'jobs.duplicate_of': { cls: 'S0', flags: '' },
   'jobs.enrich_attempts': { cls: 'S0', flags: '' },
   'jobs.enrich_claimed_at': { cls: 'S0', flags: '' },
   'jobs.enrich_status': { cls: 'S0', flags: '' },
@@ -455,6 +462,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.external_id': { cls: 'S0', flags: '' },
   'jobs.first_seen_at': { cls: 'S0', flags: '' },
   'jobs.form_schema_id': { cls: 'S0', flags: '' },
+  'jobs.ghost_reasons': { cls: 'S0', flags: '' },
   'jobs.ghost_score': { cls: 'S0', flags: '' },
   'jobs.id': { cls: 'S0', flags: '' },
   'jobs.last_seen_at': { cls: 'S0', flags: '' },
@@ -462,6 +470,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
+  'jobs.repost_count': { cls: 'S0', flags: '' },
   'jobs.seniority': { cls: 'S0', flags: '' },
   'jobs.seniority_source': { cls: 'S0', flags: '' },
   'jobs.source_id': { cls: 'S0', flags: '' },
