@@ -76,6 +76,10 @@ describe('loadBootConfig (T-701)', () => {
   it('refuses prod until the shared KV store and the KMS signer exist, and never takes a PEM', () => {
     expect(issues(PROD_ENV)).toEqual([
       { path: 'ENV', message: 'prod needs the shared KV store (T-709)' },
+      { path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' },
+    ]);
+    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' })).toEqual([
+      'ENV',
     ]);
     expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
   });

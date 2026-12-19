@@ -193,7 +193,11 @@ function buildKeys(ctx: Ctx): Keys {
   return { kms, keyring, credentialsKeyId };
 }
 
-/** T-103. The KV store is per process until T-709 (shared store). */
+/**
+ * T-103. The KV store is per process until T-709 (shared store); config refuses prod until then.
+ * TODO(T-702): AppSecrets must carry AUTH_*_KEY, WORKOS_COOKIE_PASSWORD, the signing key and
+ * CONTACT_KEYS (infra/src/constructs/secrets.ts has none of them yet).
+ */
 function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   const { cfg } = ctx;
   if (!isLocal(cfg.ENV))
@@ -209,6 +213,9 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     localOnly(ctx, 'the fake auth provider', 'fake-auth');
     provider = new FakeProvider();
   }
+  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
+  if (cfg.ENV === 'prod')
+    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
   if (cfg.AUTH_SIGNING_KEY_PEM === undefined)
     localOnly(ctx, 'an ephemeral token signing key', 'ephemeral-signing-key');
   const signer = new LocalEs256Signer(cfg.AUTH_SIGNING_KID, cfg.AUTH_SIGNING_KEY_PEM);
@@ -405,6 +412,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     onboarding: createOnboardingService({ answers }),
+    // TODO(T-702): wire revokeSessions once IdentityStore can map a user to its WorkOS id.
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     agents: createAgentsApiService({

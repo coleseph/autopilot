@@ -46,13 +46,17 @@ Optional everywhere, all-or-nothing groups (a partly set group fails naming the 
 `ENV=prod` fails at boot until the shared KV store (T-709) and a KMS token signer exist:
 per-task memory for OAuth state, PKCE and rate limits breaks across tasks and lets limits be
 bypassed, and prod must not sign extension tokens with a PEM from the environment
-(`AUTH_SIGNING_KEY_PEM` is dev, test and staging only).
+(`AUTH_SIGNING_KEY_PEM` is dev, test and staging only; prod requires `AUTH_SIGNING_KMS_KEY_ID`
+and the KMS signer adapter, a follow-up item).
 
 Outside prod the process installs the T-008 egress guard before building any client. It allows
 WorkOS, Google OAuth and Gmail, Stripe and `*.amazonaws.com`, and always refuses real-employer
 and job-board hosts.
 
 ## Known limits (tracked)
+
+- T-702: AppSecrets must carry the `AUTH_*` keys, `WORKOS_COOKIE_PASSWORD`, the signing key and
+  `CONTACT_KEYS`; privacy deletion needs `revokeSessions` (user to WorkOS id lookup).
 
 - Auth KV and rate limits are per process until T-709; staging logs a warning at boot.
 - Feature flags come from built-in defaults (gated features off) until the feature_flags reader

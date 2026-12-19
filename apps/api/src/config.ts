@@ -77,6 +77,8 @@ export const BootSchema = ConfigSchema.extend({
   AUTH_COUNTER_KEY: secret(32),
   /** PKCS#8 PEM of the ES256 key that signs extension tokens. Dev without it: ephemeral key. */
   AUTH_SIGNING_KEY_PEM: optional(z.string().includes('PRIVATE KEY')),
+  /** Prod: the KMS asymmetric key (ECC_NIST_P256) that signs extension tokens. */
+  AUTH_SIGNING_KMS_KEY_ID: optional(z.string().min(1)),
   AUTH_SIGNING_KID: z
     .string()
     .regex(/^[A-Za-z0-9._-]{1,64}$/)
@@ -174,6 +176,8 @@ function crossChecks(raw: Record<string, string | undefined>, cfg: BootConfig) {
       // PKCE and rate limits breaks across tasks and lets limits be bypassed; prod signs tokens
       // with KMS, never a PEM from the environment.
       issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
+      if (!has('AUTH_SIGNING_KMS_KEY_ID'))
+        issues.push({ path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' });
       if (has('AUTH_SIGNING_KEY_PEM'))
         issues.push({
           path: 'AUTH_SIGNING_KEY_PEM',

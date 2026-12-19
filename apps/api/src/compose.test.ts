@@ -1,0 +1,53 @@
+/** T-701: the composition root fails closed in prod even if a config slipped past validation. */
+import { describe, expect, it } from 'vitest';
+import { composeApi, CompositionError } from './compose';
+import { loadBootConfig, type BootConfig } from './config';
+
+const k = (name: string) => `${name}-`.padEnd(40, 'k');
+const LOCAL: BootConfig = loadBootConfig({
+  ENV: 'test',
+  DATABASE_URL: 'postgres://autopilot@127.0.0.1:1/none',
+  API_ORIGIN: 'http://localhost:8080',
+  AUTH_PROVIDER: 'fake',
+  AUTH_GRANT_KEY: k('grant'),
+  AUTH_CSRF_KEY: k('csrf'),
+  AUTH_CONTEXT_KEY: k('context'),
+  AUTH_REFRESH_PEPPER: k('pepper'),
+  AUTH_COUNTER_KEY: k('counter'),
+  LOG_LEVEL: 'error',
+});
+
+describe('composeApi guards (T-701)', () => {
+  it.each(['staging', 'prod'] as const)('refuses every dev stand-in when ENV=%s', (env) => {
+    expect(() => composeApi({ ...LOCAL, ENV: env })).toThrow(CompositionError);
+  });
+
+  it('refuses prod token signing until the KMS signer exists', () => {
+    const prod: BootConfig = {
+      ...LOCAL,
+      ENV: 'prod',
+      AUTH_PROVIDER: 'workos',
+      KMS_DATA_KEY_ID: 'alias/autopilot/prod/data',
+      AWS_REGION: 'us-east-1',
+      WORKOS_API_KEY: 'workos-key-0123456789',
+      WORKOS_CLIENT_ID: 'client_0123456789',
+      WORKOS_COOKIE_PASSWORD: k('cookie'),
+      AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token',
+    };
+    expect(() => composeApi(prod)).toThrow(/KMS token signer/);
+  });
+
+  it('builds the full dev/test graph with every fallback named', () => {
+    const composed = composeApi(LOCAL);
+    expect(composed.fallbacks).toEqual([
+      'local-kms',
+      'fake-auth',
+      'ephemeral-signing-key',
+      'memory-object-store',
+      'eicar-scanner',
+      'ephemeral-contact-key',
+    ]);
+    expect(composed.integrations).toEqual({ gmail: false, stripe: false });
+    return composed.close();
+  });
+});
