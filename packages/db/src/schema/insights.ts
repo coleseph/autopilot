@@ -48,7 +48,7 @@ export const recommendations = pgTable(
     ruleKey: text('rule_key').notNull(), // S1
     payload: jsonb('payload'), // S1
     statsPayload: jsonb('stats_payload'), // S1
-    narrative: text('narrative'), // S1
+    narrative: text('narrative'), // S1 F
     status: text('status').notNull(), // S1
     ...timestamps(),
   },

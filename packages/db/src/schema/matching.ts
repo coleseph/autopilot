@@ -27,13 +27,13 @@ export const matches = pgTable(
     jobId: uuid('job_id').references(() => jobs.id), // S0
     score: doublePrecision('score'), // S1
     components: jsonb('components'), // S1
-    explanation: text('explanation'), // S1
+    explanation: text('explanation'), // S1 F
     lane: text('lane'), // S1
     laneReasons: text('lane_reasons').array(), // S1
     policyVersion: text('policy_version').notNull(), // S1
     weightsVersion: text('weights_version'), // S1
     status: text('status').notNull(), // S1
-    skipReason: text('skip_reason'), // S1
+    skipReason: text('skip_reason'), // S1 F
     ...timestamps(),
   },
   (t) => [

@@ -24,8 +24,8 @@ export const experienceItems = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    employer: text('employer'), // S1
-    title: text('title').notNull(), // S1
+    employer: text('employer'), // S1 F
+    title: text('title').notNull(), // S1 F
     startDate: date('start_date'), // S1
     endDate: date('end_date'), // S1
     location: text('location'), // S2
@@ -47,15 +47,15 @@ export const experienceFacts = pgTable(
     experienceItemId: uuid('experience_item_id').references(() => experienceItems.id, {
       onDelete: 'cascade',
     }), // S1
-    text: text('text'), // S1
+    text: text('text'), // S1 F
     metricValue: doublePrecision('metric_value'), // S1
     metricUnit: text('metric_unit'), // S1
-    tools: text('tools').array(), // S1
+    tools: text('tools').array(), // S1 F
     sourceSpan: text('source_span'), // S1
     neverUse: boolean('never_use').default(false).notNull(), // S1
     isPublic: boolean('is_public').default(false).notNull(), // S1
     userVerifiedAt: timestamp('user_verified_at', TZ), // S1
-    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }), // S1
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }), // S1 F
     ...timestamps(),
   },
   (t) => [
@@ -73,9 +73,9 @@ export const projects = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    name: text('name').notNull(), // S1
-    description: text('description'), // S1
-    url: text('url'), // S1
+    name: text('name').notNull(), // S1 F
+    description: text('description'), // S1 F
+    url: text('url'), // S1 F
     factIds: uuid('fact_ids').array(), // S1
     isPublic: boolean('is_public').default(false).notNull(), // S1
     ...timestamps(),
@@ -91,7 +91,7 @@ export const skills = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    name: text('name').notNull(), // S1
+    name: text('name').notNull(), // S1 F
     level: text('level'), // S1
     years: integer('years'), // S1
     source: text('source'), // S1
@@ -109,8 +109,8 @@ export const voiceProfile = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     sampleFileIds: uuid('sample_file_ids').array(), // S1 P
-    styleFeatures: jsonb('style_features'), // S1
-    bannedPhrases: text('banned_phrases').array(), // S1
+    styleFeatures: jsonb('style_features'), // S1 F
+    bannedPhrases: text('banned_phrases').array(), // S1 F
     ...timestamps(),
   },
   (t) => [index('voice_profile_user_idx').on(t.userId)],

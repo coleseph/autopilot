@@ -1,0 +1,140 @@
+/**
+ * Request-scoped tenant isolation (T-102).
+ *
+ * The only ways application code touches the database:
+ * - `withUserTx(db, userId, fn)`: one transaction as `autopilot_app` with
+ *   `app.user_id` set transaction-locally (SET LOCAL semantics), so RLS limits
+ *   every statement to that user's rows.
+ * - `withSystemTx(db, request, fn)`: one transaction as `autopilot_worker` for a
+ *   scope from the closed list in scopes.ts. Scopes that act for a user must
+ *   name them; every use writes an audit event in the same transaction.
+ *
+ * Rules: no third-party I/O inside either callback (lint rule
+ * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
+ * nesting, and `app.user_id` / `app.system_scope` are set nowhere else (lint).
+ */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql } from 'drizzle-orm';
+import type { Database } from './client.js';
+import { auditEvents } from './schema/platform.js';
+import {
+  isSystemScope,
+  SYSTEM_SCOPES,
+  type SubjectlessScope,
+  type SystemScope,
+  type UserSubjectScope,
+} from './scopes.js';
+
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+export type DbScope =
+  | { readonly kind: 'user'; readonly userId: string }
+  | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null };
+
+export type SystemTxRequest =
+  | {
+      readonly scope: UserSubjectScope;
+      readonly userId: string;
+      readonly reason: string;
+      readonly traceId: string;
+    }
+  | {
+      readonly scope: SubjectlessScope;
+      readonly userId?: never;
+      readonly reason: string;
+      readonly traceId: string;
+    };
+
+export class TenantScopeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TenantScopeError';
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const storage = new AsyncLocalStorage<DbScope>();
+
+function assertUuid(value: unknown, what: string): asserts value is string {
+  if (typeof value !== 'string' || !UUID.test(value))
+    throw new TenantScopeError(`${what} must be a UUID`);
+}
+
+function assertNotNested(): void {
+  const open = storage.getStore();
+  if (open) throw new TenantScopeError(`a ${open.kind} transaction is already open; do not nest`);
+}
+
+/** The scope of the database transaction running in this async context, if any. */
+export function currentDbScope(): DbScope | undefined {
+  return storage.getStore();
+}
+
+/** Call from any third-party I/O helper: throws when used inside withUserTx/withSystemTx. */
+export function assertNotInDbTx(operation: string): void {
+  const open = storage.getStore();
+  if (open) {
+    throw new TenantScopeError(
+      `${operation} is third-party I/O and must not run inside a ${open.kind} transaction`,
+    );
+  }
+}
+
+export async function withUserTx<T>(
+  db: Database,
+  userId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  assertUuid(userId, 'userId');
+  assertNotNested();
+  return storage.run({ kind: 'user', userId }, () =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
+      await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      return fn(tx);
+    }),
+  );
+}
+
+function validateSystemRequest(request: SystemTxRequest): string | null {
+  const { scope } = request as { scope: string };
+  if (!isSystemScope(scope)) throw new TenantScopeError(`unknown system scope ${scope}`);
+  if (request.reason.trim() === '')
+    throw new TenantScopeError('a system transaction needs a reason');
+  if (request.traceId.trim() === '')
+    throw new TenantScopeError('a system transaction needs a trace id');
+  const userId = (request as { userId?: unknown }).userId;
+  if (SYSTEM_SCOPES[scope].subject === 'user') {
+    assertUuid(userId, `scope ${scope} acts for one user; userId`);
+    return userId;
+  }
+  if (userId !== undefined) throw new TenantScopeError(`scope ${scope} has no subject user`);
+  return null;
+}
+
+export async function withSystemTx<T>(
+  db: Database,
+  request: SystemTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const userId = validateSystemRequest(request);
+  assertNotNested();
+  const { scope } = request;
+  return storage.run({ kind: 'system', scope, userId }, () =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE autopilot_worker`);
+      await tx.execute(sql`SELECT set_config('app.system_scope', ${scope}, true)`);
+      if (userId !== null) await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      await tx.insert(auditEvents).values({
+        userId,
+        actor: `system:${scope}`,
+        action: 'system_scope.use',
+        targetType: 'system_scope',
+        targetId: scope,
+        reason: request.reason,
+        traceId: request.traceId,
+      });
+      return fn(tx);
+    }),
+  );
+}

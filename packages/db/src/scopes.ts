@@ -1,0 +1,50 @@
+/**
+ * System-actor scopes (T-102, TM-DB-04). The only ways a worker may run a
+ * transaction that is not a user's own request. The list is closed: adding a
+ * scope is a code change reviewed like any other, and cross-user scopes need a
+ * matching policy in a migration.
+ *
+ * - `user`: the scope acts for exactly one user. The caller must name them;
+ *   app.user_id is set and the ordinary RLS policies apply.
+ * - `none`: the scope has no subject user. Only the policies created for that
+ *   scope (migration 0003) grant any rows.
+ */
+export const SYSTEM_SCOPES = {
+  /** Account deletion worker (T-210): deletes the users row, cascading. */
+  account_deletion: {
+    subject: 'user',
+    description: 'Delete a user account and everything it owns',
+  },
+  /** Auto-lane runner and fill planning on behalf of a user (T-405, T-409). */
+  application_runner: {
+    subject: 'user',
+    description: 'Prepare or submit an application for a user',
+  },
+  /** Gmail sync and triage for one connected mailbox (T-504). */
+  gmail_sync: { subject: 'user', description: 'Sync and classify one user’s job-search mail' },
+  /** Matching and ranking for one user (T-309, T-311). */
+  matching: { subject: 'user', description: 'Score and rank jobs for a user' },
+  /** Notifications for one user (T-509). */
+  notification_send: { subject: 'user', description: 'Send a notification to a user' },
+  /** Workflow steps acting for one user (T-107). */
+  workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
+  /** Finds due deletion requests across users (T-210). Policy: deletion_requests_scoped. */
+  deletion_scheduler: {
+    subject: 'none',
+    description: 'List and schedule account deletion requests',
+  },
+  /** Outbox delivery across users (T-107). Policy: outbox_drain. */
+  outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
+  /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
+  llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
+} as const;
+
+export type SystemScope = keyof typeof SYSTEM_SCOPES;
+export type UserSubjectScope = {
+  [K in SystemScope]: (typeof SYSTEM_SCOPES)[K]['subject'] extends 'user' ? K : never;
+}[SystemScope];
+export type SubjectlessScope = Exclude<SystemScope, UserSubjectScope>;
+
+export function isSystemScope(value: string): value is SystemScope {
+  return Object.hasOwn(SYSTEM_SCOPES, value);
+}

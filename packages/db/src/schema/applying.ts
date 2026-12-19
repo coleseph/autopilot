@@ -103,8 +103,8 @@ export const applicationEvents = pgTable(
     toState: text('to_state').notNull(), // S1
     event: text('event').notNull(), // S1
     actor: text('actor').notNull(), // S1
-    reason: text('reason'), // S1
-    traceId: uuid('trace_id'), // S1
+    reason: text('reason'), // S1 F
+    traceId: text('trace_id'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -133,7 +133,7 @@ export const artifacts = pgTable(
     contentSha256: text('content_sha256').notNull(), // S1
     factIds: uuid('fact_ids').array(), // S1
     promptVersion: text('prompt_version'), // S1
-    validatorReport: jsonb('validator_report'), // S1
+    validatorReport: jsonb('validator_report'), // S1 F
     ...timestamps(),
   },
   (t) => [
@@ -180,12 +180,12 @@ export const needsYouItems = pgTable(
       .references(() => applications.id, { onDelete: 'cascade' })
       .notNull(), // S1
     kind: text('kind').notNull(), // S1
-    reason: text('reason'), // S1
-    questionText: text('question_text'), // S1 U
-    context: jsonb('context'), // S1 U
-    suggestedAnswer: text('suggested_answer'), // S2
+    reason: text('reason'), // S1 F
+    questionText: text('question_text'), // S1 UF
+    context: jsonb('context'), // S1 UF
+    suggestedAnswer: text('suggested_answer'), // S2 F
     suggestedFactIds: uuid('suggested_fact_ids').array(), // S1
-    resolution: text('resolution'), // S2
+    resolution: text('resolution'), // S2 F
     resolvedAt: timestamp('resolved_at', TZ), // S1
     ...timestamps(),
   },

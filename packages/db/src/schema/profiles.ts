@@ -26,7 +26,7 @@ export const profiles = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    name: text('name').notNull(), // S1
+    name: text('name').notNull(), // S1 F
     isDefault: boolean('is_default').default(false).notNull(), // S1
     autonomy: text('autonomy'), // S1
     dailyCap: integer('daily_cap'), // S1
@@ -99,7 +99,7 @@ export const profileResumeVariants = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
     fileId: uuid('file_id'), // S2 P
-    label: text('label').notNull(), // S1
+    label: text('label').notNull(), // S1 F
     isPrimary: boolean('is_primary').default(false).notNull(), // S1
     ...timestamps(),
   },
