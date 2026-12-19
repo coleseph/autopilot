@@ -151,6 +151,7 @@ describe('submitForm', () => {
   const quiet = { info: () => undefined, warn: () => undefined };
   const gateFor = (lane: 'auto' | 'one_tap') =>
     createSubmitGate({
+      autoKilled: () => Promise.resolve(false),
       laneRecheck: () => Promise.resolve({ lane, policyVersion: 'p1' }),
       deployment: { env: 'test', isProd: false, reasons: ['test'] },
       logger: quiet,

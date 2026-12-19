@@ -45,7 +45,12 @@ function gateFor(
       ? Promise.reject(new Error('db down'))
       : Promise.resolve({ lane, policyVersion: 'lp-1' }),
   );
-  return { gate: createSubmitGate({ deployment, laneRecheck, logger }), laneRecheck, logger };
+  const autoKilled = vi.fn(() => Promise.resolve(false));
+  return {
+    gate: createSubmitGate({ deployment, autoKilled, laneRecheck, logger }),
+    laneRecheck,
+    logger,
+  };
 }
 
 function req(targetUrl: string, challengePresent = false): SubmitRequest {
@@ -143,6 +148,7 @@ describe('SubmitGate truth table', () => {
 
   it('defaults to the current process, which under test is never prod', async () => {
     const gate = createSubmitGate({
+      autoKilled: () => Promise.resolve(false),
       laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'lp-1' }),
       logger: silentLogger(),
     });
@@ -155,5 +161,54 @@ describe('SubmitGate truth table', () => {
   it('is frozen: no way to swap the deployment or add a bypass', () => {
     const { gate } = gateFor(NON_PROD['dev'] as Deployment, 'auto');
     expect(Object.isFrozen(gate)).toBe(true);
+  });
+});
+
+describe('SubmitGate auto.kill incident switch (T-510 CO-8)', () => {
+  const lane = () => Promise.resolve({ lane: 'auto' as const, policyVersion: 'lp-1' });
+  const gateWith = (deployment: Deployment, autoKilled: () => Promise<boolean>) => {
+    const laneRecheck = vi.fn(lane);
+    const logger = silentLogger();
+    return {
+      gate: createSubmitGate({ deployment, autoKilled, laneRecheck, logger }),
+      laneRecheck,
+      logger,
+    };
+  };
+
+  it.each([
+    ['prod live target', PROD, TARGETS.greenhouse],
+    ['fixture target', NON_PROD['dev'] as Deployment, TARGETS.fixture],
+  ])('refuses a %s while the switch is on, without re-checking the lane', async (_n, d, url) => {
+    const { gate, laneRecheck, logger } = gateWith(d, () => Promise.resolve(true));
+    expect(await gate.check(req(url))).toMatchObject({ allowed: false, reason: 'auto_killed' });
+    expect(laneRecheck).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      'submit_gate.refused',
+      expect.objectContaining({ reason: 'auto_killed', traceId: 'trace-1' }),
+    );
+  });
+
+  it('refuses when the switch cannot be read (fails closed)', async () => {
+    const { gate, laneRecheck } = gateWith(PROD, () => Promise.reject(new Error('db down')));
+    expect(await gate.check(req(TARGETS.lever))).toMatchObject({
+      allowed: false,
+      reason: 'kill_switch_unavailable',
+    });
+    expect(laneRecheck).not.toHaveBeenCalled();
+  });
+
+  it('allows again once the switch is off', async () => {
+    const { gate } = gateWith(PROD, () => Promise.resolve(false));
+    expect(await gate.check(req(TARGETS.ashby))).toMatchObject({ allowed: true, mode: 'live' });
+  });
+
+  it('non-prod real targets are still refused before the switch is read', async () => {
+    const autoKilled = vi.fn(() => Promise.resolve(false));
+    const { gate } = gateWith(NON_PROD['staging'] as Deployment, autoKilled);
+    expect(await gate.check(req(TARGETS.greenhouse))).toMatchObject({
+      reason: 'non_prod_environment',
+    });
+    expect(autoKilled).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,8 @@
  * - In prod it allows a live submit only for https targets on the Auto ATS
  *   allowlist, with no challenge on the page, after re-checking the lane
  *   policy at submit time (doc 04 section 6). Fixture targets are refused in prod.
+ * - The global `auto.kill` incident switch (T-510 CO-8) is read on every check,
+ *   fixture or live: while it is on, or when it cannot be read, nothing submits.
  * - Every decision is logged with its trace id. There is no bypass.
  */
 import { currentDeployment, type Deployment } from './deployment.js';
@@ -20,6 +22,12 @@ export interface LaneRecheckResult {
   readonly lane: 'auto' | 'one_tap' | 'manual';
   readonly policyVersion: string;
 }
+
+/**
+ * Reads the global `auto.kill` incident switch (T-510 CO-8). True means Auto is stopped.
+ * A rejection is treated as "on": the gate refuses rather than submit unchecked.
+ */
+export type AutoKillCheck = () => Promise<boolean>;
 
 /** Re-evaluates the lane policy for an application at submit time (T-310). */
 export type LaneRecheck = (applicationId: string) => Promise<LaneRecheckResult>;
@@ -39,6 +47,8 @@ export type RefusalReason =
   | 'insecure_target'
   | 'ats_not_allowlisted'
   | 'challenge_present'
+  | 'auto_killed'
+  | 'kill_switch_unavailable'
   | 'lane_recheck_failed'
   | 'lane_not_auto';
 
@@ -52,6 +62,8 @@ export interface SubmitGate {
 
 export interface SubmitGateDeps {
   readonly laneRecheck: LaneRecheck;
+  /** Required: there is no gate that skips the incident switch. */
+  readonly autoKilled: AutoKillCheck;
   /** Defaults to the current process; tests pass an explicit deployment. */
   readonly deployment?: Deployment;
   readonly logger?: GuardLogger;
@@ -82,9 +94,24 @@ export function checkTarget(deployment: Deployment, request: SubmitRequest): Sub
   return null;
 }
 
-async function decide(deployment: Deployment, laneRecheck: LaneRecheck, request: SubmitRequest) {
+async function decide(
+  deployment: Deployment,
+  autoKilled: AutoKillCheck,
+  laneRecheck: LaneRecheck,
+  request: SubmitRequest,
+) {
   const early = checkTarget(deployment, request);
   if (early !== null) return early;
+  let killed: boolean;
+  try {
+    killed = await autoKilled();
+  } catch (err) {
+    return refuse(
+      'kill_switch_unavailable',
+      err instanceof Error ? err.message : 'auto.kill could not be read',
+    );
+  }
+  if (killed) return refuse('auto_killed', 'the auto.kill incident switch is on');
   let lane: LaneRecheckResult;
   try {
     lane = await laneRecheck(request.applicationId);
@@ -100,10 +127,10 @@ async function decide(deployment: Deployment, laneRecheck: LaneRecheck, request:
 export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
   const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
   const logger = deps.logger ?? consoleGuardLogger;
-  const { laneRecheck } = deps;
+  const { laneRecheck, autoKilled } = deps;
   return Object.freeze({
     async check(request: SubmitRequest): Promise<SubmitDecision> {
-      const decision = await decide(deployment, laneRecheck, request);
+      const decision = await decide(deployment, autoKilled, laneRecheck, request);
       const fields = {
         traceId: request.traceId,
         applicationId: request.applicationId,
