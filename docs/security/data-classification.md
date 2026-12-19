@@ -91,10 +91,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
 | [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
 | [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
-| [`entitlements`](#entitlements) | Platform | user | yes | S1 | T-508 | with the account |
+| [`entitlements`](#entitlements) | Platform | user | yes | S1 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S2 | T-508 | 90 days |
-| [`billing_customers`](#billing_customers) | Platform | system | no | S2 | T-508 | with the account |
-| [`payment_fingerprints`](#payment_fingerprints) | Platform | system | no | S2 | T-508 | with the account |
+| [`billing_customers`](#billing_customers) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`payment_fingerprints`](#payment_fingerprints) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`feature_flags`](#feature_flags) | Platform | global | no | S0 | T-111 | kept |
 | [`feature_flag_overrides`](#feature_flag_overrides) | Platform | user | yes | S1 | T-111 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`outbox`](#outbox) | Platform | system | yes | S1 | T-107 | 7 days after delivery |
@@ -1462,7 +1462,7 @@ Card data never touches our systems (Stripe Checkout/Elements). Written only by 
 
 #### entitlements
 
-Owner **user** · RLS **yes** · item T-508 · retention: with the account
+Owner **user** · RLS **yes** · item T-508 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
 The one row the API reads for plan limits; recomputed from Stripe state, never from client input.
 
@@ -1500,7 +1500,7 @@ Owner **system** · RLS **no** · item T-508 · retention: 90 days
 
 #### billing_customers
 
-Owner **system** · RLS **no** · item T-508 · retention: with the account
+Owner **system** · RLS **no** · item T-508 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
 Maps a Stripe customer to its user so the webhook sync needs no user session.
 
@@ -1514,7 +1514,7 @@ Maps a Stripe customer to its user so the webhook sync needs no user session.
 
 #### payment_fingerprints
 
-Owner **system** · RLS **no** · item T-508 · retention: with the account
+Owner **system** · RLS **no** · item T-508 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
 One active subscription per card (AB-06): partial unique index on the active fingerprint.
 
