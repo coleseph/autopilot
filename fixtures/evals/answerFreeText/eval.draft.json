@@ -1,0 +1,32 @@
+{
+  "route": "answerFreeText",
+  "samples": {
+    "replay": 1,
+    "live": 3
+  },
+  "datasets": {
+    "golden": {
+      "file": "golden.jsonl",
+      "minCases": 40
+    }
+  },
+  "graders": [
+    {
+      "id": "schema",
+      "on": ["golden"],
+      "gate": {
+        "min": 1
+      }
+    },
+    {
+      "id": "provenance",
+      "on": ["golden"],
+      "gate": {
+        "min": 1
+      }
+    }
+  ],
+  "costCapUsd": {
+    "live": 2
+  }
+}
