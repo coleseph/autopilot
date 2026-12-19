@@ -3,18 +3,20 @@
  * user's own request writes (TM-INB-04); the outbox key is the workflow id, so a re-delivered row
  * never runs twice. A request older than `AGENT_RUN_MAX_AGE_MS` is refused (the user is no longer
  * waiting for it), and the kill switch is checked by the runner before and between steps. The
- * whole run is one step with no retries: a retry would start a second run (`runAgent` is not
- * idempotent), and drafts already written stay pending for the user either way. Runs on the
+ * whole run is one step with no retries: a retry would start a second run, and drafts already
+ * written stay pending for the user either way. A recovery after a crash mid-step starts the step
+ * again; the run carries the request key, so that start finds the first run and is refused. Runs on the
  * general role, because the outreach crawl reads hostile pages (ADR-0026).
  */
 import {
+  createDbKillSwitch,
   createDbRunStore,
   outreachPlan,
   runAgent,
   type KillSwitch,
   type RunOutcome,
 } from '@autopilot/agents';
-import type { DataAccess } from '@autopilot/db';
+import { agentRunKey, type DataAccess } from '@autopilot/db';
 import { withSpan } from '@autopilot/observability';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
@@ -34,7 +36,8 @@ export type AgentRunInput = z.infer<typeof AgentRunInput>;
 
 export interface AgentRunDeps {
   readonly data: DataAccess;
-  readonly killSwitch: KillSwitch;
+  /** Defaults to the global switches in `feature_flags` (T-510 CO-8), read as the user. */
+  readonly killSwitchFor?: (userId: string) => KillSwitch;
   /** Everything the outreach deps need except the data access, which is shared. */
   readonly outreach: Omit<OutreachRunConfig, 'data' | 'now'>;
   readonly now?: () => Date;
@@ -58,15 +61,23 @@ export async function runAgentRequest(
   if (now().getTime() - input.requestedAtMs > AGENT_RUN_MAX_AGE_MS) {
     return { status: 'stale' };
   }
+  const killSwitch = (deps.killSwitchFor ?? ((u) => createDbKillSwitch(deps.data, u)))(
+    input.userId,
+  );
   // A fresh deps value per run: its crawl budget belongs to this run only.
   const plan = outreachPlan({}, createOutreachRunDeps({ ...deps.outreach, data: deps.data, now }));
   const out = await runAgent(
     plan,
     // The web session was checked when the user asked (the API); the outbox carries no session id.
-    { userId: input.userId, sessionId: 'user_request' },
     {
-      store: createDbRunStore({ db: deps.data, killSwitch: deps.killSwitch, now }),
-      killSwitch: deps.killSwitch,
+      userId: input.userId,
+      sessionId: 'user_request',
+      // The workflow id: a recovered workflow finds its first run and does not draft again.
+      requestKey: agentRunKey(input.userId, input.agentType, new Date(input.requestedAtMs)),
+    },
+    {
+      store: createDbRunStore({ db: deps.data, killSwitch, now }),
+      killSwitch,
       now,
     },
   );

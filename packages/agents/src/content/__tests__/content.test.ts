@@ -121,7 +121,7 @@ function memoryStore() {
   const drafts: unknown[] = [];
   const ended: string[] = [];
   const store: RunStore = {
-    createRun: () => Promise.resolve('run-1'),
+    createRun: () => Promise.resolve({ runId: 'run-1', existing: false }),
     createPendingAction: (_u, _r, d) => {
       drafts.push(d);
       return Promise.resolve(`action-${String(drafts.length)}`);

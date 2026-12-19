@@ -19,6 +19,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { InterviewsService } from './interviews/types';
 import type { NeedsYouService } from './needs-you/types';
+import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
@@ -47,10 +48,19 @@ export interface Principal {
  * Resolves the caller from request headers (cookies or bearer). Cookie changes the
  * resolution wants applied (rotation, clearing) are pushed onto `cookies`.
  */
+/** Per-request facts the resolver may not take from the client (T-710). */
+export interface ResolveContext {
+  /** The server's own request id (`req.id`); never the client's `x-request-id`. */
+  readonly traceId: string;
+  /** Called when a side effect of resolving (an audit write) fails; the request carries on. */
+  readonly onSideEffectError?: (err: unknown) => void;
+}
+
 export interface PrincipalResolver {
   resolve(
     headers: Record<string, string | string[] | undefined>,
     cookies?: SetCookie[],
+    ctx?: ResolveContext,
   ): Promise<Principal | null>;
 }
 
@@ -97,6 +107,8 @@ export interface AppDeps {
   interviews: InterviewsService;
   /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */
   extension: ExtensionService;
+  /** The Auto runner's one-time-token attempt API (T-409). */
+  autoAttempt: AutoAttemptService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
   /** Plan and limits view (T-508). */

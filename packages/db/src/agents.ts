@@ -14,16 +14,45 @@ export interface AgentRunInsert {
   readonly agentType: string;
   readonly budget: Readonly<Record<string, number>>;
   readonly startedAt: Date;
+  /** The user request's outbox key (`agentRunKey`). A second insert with it returns the first run. */
+  readonly requestKey?: string | undefined;
 }
 
-export async function insertAgentRun(tx: Tx, row: AgentRunInsert): Promise<string> {
+export interface AgentRunCreated {
+  readonly id: string;
+  /** True when a run with this request key already existed; nothing was inserted. */
+  readonly existing: boolean;
+}
+
+export async function insertAgentRun(tx: Tx, row: AgentRunInsert): Promise<AgentRunCreated> {
+  const { requestKey, ...rest } = row;
   const out = await tx
     .insert(agentRuns)
-    .values({ ...row, budget: { ...row.budget }, status: 'running' })
+    .values({
+      ...rest,
+      budget: { ...row.budget },
+      status: 'running',
+      requestKey: requestKey ?? null,
+    })
+    .onConflictDoNothing({
+      target: [agentRuns.userId, agentRuns.requestKey],
+      where: sql`request_key is not null`,
+    })
     .returning({ id: agentRuns.id });
   const id = out[0]?.id;
-  if (id === undefined) throw new Error('agent run insert returned no id');
-  return id;
+  if (id !== undefined) return { id, existing: false };
+  // Only a request key can conflict; the run it names belongs to this user (RLS and the key).
+  const prior =
+    requestKey === undefined
+      ? []
+      : await tx
+          .select({ id: agentRuns.id })
+          .from(agentRuns)
+          .where(and(eq(agentRuns.userId, row.userId), eq(agentRuns.requestKey, requestKey)))
+          .limit(1);
+  const existing = prior[0]?.id;
+  if (existing === undefined) throw new Error('agent run insert returned no id');
+  return { id: existing, existing: true };
 }
 
 /** Ends a running run. A kill also expires the run's pending and approved actions. */

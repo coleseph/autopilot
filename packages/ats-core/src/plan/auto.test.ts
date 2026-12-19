@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField, FormSchema } from '../form/schema.js';
-import { autoPreflight, type AutoSettings } from './auto.js';
+import { autoPreflight, laneFormFacts, type AutoSettings } from './auto.js';
 import { buildFillPlan } from './build.js';
 import type { FieldAnswer, FileHandle, FillContext, MappingTrust, RefValue } from './types.js';
 
@@ -157,5 +157,24 @@ describe('autoPreflight', () => {
     const odd = field({ key: 'widget', family: 'unsupported' });
     const r = run(schema([NAME, odd], 'dom'), ctx([]));
     expect(reasons(r)).toEqual(['needs_you_items', 'unsupported_field', 'schema_unverified']);
+  });
+});
+
+describe('laneFormFacts', () => {
+  it('counts unanswered required fields and required fields with an untrusted mapping', () => {
+    const a = field({ key: 'a', family: 'text', required: true });
+    const b = field({ key: 'b', family: 'text', required: true });
+    const c = field({ key: 'c', family: 'text', required: true });
+    const s = schema([a, b, c]);
+    const cx = ctx([
+      ['sig:a', ans('exact')],
+      ['sig:b', ans('suggested')],
+    ]);
+    const facts = laneFormFacts(s, cx, buildFillPlan(s, cx));
+    expect(facts).toEqual({
+      unknownRequiredFields: 1,
+      untrustedRequiredFields: 1,
+      minRequiredConfidence: null,
+    });
   });
 });

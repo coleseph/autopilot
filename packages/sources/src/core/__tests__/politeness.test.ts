@@ -11,20 +11,35 @@ const sleep = (ms: number) =>
 describe('HostLimiter load test', () => {
   it('never exceeds the per-host rate or concurrency with 300 concurrent callers on 3 hosts', async () => {
     const policy = { maxConcurrent: 2, minIntervalMs: 15 };
-    const limiter = new HostLimiter(policy);
+    // One limiter and virtual clock per host (hosts are independent): real timers can fire early on a
+    // loaded CI runner (a 13.7 ms gap was seen for a 15 ms policy), which says nothing about the logic.
+    const makeClock = (): Clock => {
+      let t = 0;
+      return {
+        now: () => t,
+        // Advance after a macrotask so a caller that just acquired records its start first.
+        sleep: async (ms) => {
+          await sleep(0);
+          t += ms;
+        },
+      };
+    };
+    const hosts = ['a.example.com', 'b.example.com', 'c.example.com'];
+    const clocks = new Map(hosts.map((h) => [h, makeClock()]));
+    const limiters = new Map(hosts.map((h) => [h, new HostLimiter(policy, clocks.get(h))]));
     const starts = new Map<string, number[]>();
     const active = new Map<string, number>();
     let peak = 0;
-    const hosts = ['a.example.com', 'b.example.com', 'c.example.com'];
     const calls = Array.from({ length: 300 }, (_, i) => {
       const host = hosts[i % hosts.length] ?? 'a.example.com';
-      return limiter.run(host, async () => {
-        const now = performance.now();
+      const clock = clocks.get(host) ?? makeClock();
+      return (limiters.get(host) ?? new HostLimiter(policy)).run(host, async () => {
+        const now = clock.now();
         starts.set(host, [...(starts.get(host) ?? []), now]);
         const n = (active.get(host) ?? 0) + 1;
         active.set(host, n);
         peak = Math.max(peak, n);
-        await sleep(Math.floor(Math.random() * 40));
+        await sleep(Math.floor(Math.random() * 3));
         active.set(host, (active.get(host) ?? 1) - 1);
       });
     });
@@ -34,8 +49,7 @@ describe('HostLimiter load test', () => {
       const s = starts.get(host) ?? [];
       expect(s).toHaveLength(100);
       for (let i = 1; i < s.length; i++) {
-        // 1 ms tolerance for timer granularity.
-        expect((s[i] ?? 0) - (s[i - 1] ?? 0)).toBeGreaterThanOrEqual(policy.minIntervalMs - 1);
+        expect((s[i] ?? 0) - (s[i - 1] ?? 0)).toBeGreaterThanOrEqual(policy.minIntervalMs);
       }
     }
   }, 30_000);

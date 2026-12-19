@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7fbd90b5e4a057c7a3ba8364c8603705bdfe28d29315e01dddd57dbc6863a95e';
+export const REGISTER_HASH = 'b09cb592e8077fe1bc5a5b2f0e58e5f3a5c43cb049d75869fc835fb37a42b806';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -29,6 +29,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_runs.ended_at': { cls: 'S1', flags: '' },
   'agent_runs.id': { cls: 'S1', flags: '' },
   'agent_runs.killed_by': { cls: 'S1', flags: '' },
+  'agent_runs.request_key': { cls: 'S1', flags: '' },
   'agent_runs.started_at': { cls: 'S1', flags: '' },
   'agent_runs.status': { cls: 'S1', flags: '' },
   'agent_runs.updated_at': { cls: 'S1', flags: '' },
@@ -136,6 +137,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.trace_id': { cls: 'S1', flags: '' },
   'audit_events.updated_at': { cls: 'S1', flags: '' },
   'audit_events.user_id': { cls: 'S1', flags: '' },
+  'auto_attempts.application_id': { cls: 'S1', flags: '' },
+  'auto_attempts.created_at': { cls: 'S1', flags: '' },
+  'auto_attempts.expires_at': { cls: 'S1', flags: '' },
+  'auto_attempts.id': { cls: 'S1', flags: '' },
+  'auto_attempts.result': { cls: 'S1', flags: '' },
+  'auto_attempts.settled_at': { cls: 'S1', flags: '' },
+  'auto_attempts.state': { cls: 'S1', flags: '' },
+  'auto_attempts.submit_intent_at': { cls: 'S1', flags: '' },
+  'auto_attempts.target_host': { cls: 'S0', flags: '' },
+  'auto_attempts.task_arn': { cls: 'S0', flags: '' },
+  'auto_attempts.token_hash': { cls: 'S2', flags: '' },
+  'auto_attempts.updated_at': { cls: 'S1', flags: '' },
+  'auto_attempts.user_id': { cls: 'S1', flags: '' },
   'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
   'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
   'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },
@@ -619,6 +633,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'outcome_facts.title_family_id': { cls: 'S0', flags: '' },
   'outcome_facts.updated_at': { cls: 'S1', flags: '' },
   'outcome_facts.user_id': { cls: 'S1', flags: '' },
+  'outreach_crawls.company_id': { cls: 'S0', flags: '' },
+  'outreach_crawls.crawled_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.created_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.found': { cls: 'S1', flags: '' },
+  'outreach_crawls.id': { cls: 'S1', flags: '' },
+  'outreach_crawls.pages_read': { cls: 'S1', flags: '' },
+  'outreach_crawls.updated_at': { cls: 'S1', flags: '' },
+  'outreach_crawls.user_id': { cls: 'S1', flags: '' },
   'payment_fingerprints.active': { cls: 'S1', flags: '' },
   'payment_fingerprints.created_at': { cls: 'S0', flags: '' },
   'payment_fingerprints.fingerprint_hmac': { cls: 'S2', flags: 'H' },

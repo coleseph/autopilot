@@ -73,7 +73,7 @@ const store = (): RunStore & { drafts: unknown[] } => {
   const drafts: unknown[] = [];
   return {
     drafts,
-    createRun: () => Promise.resolve('run-1'),
+    createRun: () => Promise.resolve({ runId: 'run-1', existing: false }),
     createPendingAction: (_u, _r, d) => {
       drafts.push(d);
       return Promise.resolve(`a${String(drafts.length)}`);

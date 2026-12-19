@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'ece4bc7502ea92e0f7b7f4b54389f5e460f708b886d462a32342234d50151405';
+export const REGISTER_HASH = 'e523efe26a89cfca77830d33229fee07cf3c311aa706e1404aee1eb74788ef88';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3067,6 +3067,78 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'auto_attempts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'target_host',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'submit_intent_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'task_arn',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'result',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'gmail_connections',
     owner: 'user',
     retention: 'purged on disconnect',
@@ -3986,6 +4058,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'request_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4193,6 +4270,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'suppressed',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'outreach_crawls',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'crawled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pages_read',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found',
         cls: 'S1',
         flags: '',
       },

@@ -9,13 +9,20 @@ export {
   type ApprovalFacts,
 } from './approval.js';
 export { DraftSpec, draftTarget } from './drafts.js';
-export { createFlagKillSwitch, killFlagKey, type KillSwitch } from './kill-switch.js';
+export {
+  createDbKillSwitch,
+  createFlagKillSwitch,
+  KILL_ALL_AGENTS,
+  killFlagKey,
+  type KillSwitch,
+} from './kill-switch.js';
 export {
   runAgent,
   type AgentPlan,
   type AgentStep,
   type RunOutcome,
   type RunStore,
+  type CreatedRun,
   type StepContext,
   type StepResult,
   type UserStart,

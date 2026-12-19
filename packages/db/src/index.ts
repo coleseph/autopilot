@@ -13,6 +13,7 @@ export {
   markActionRejected,
   type AgentActionView,
   type AgentRunInsert,
+  type AgentRunCreated,
   type ApprovalCounts,
   type PendingActionInsert,
 } from './agents.js';
@@ -42,7 +43,9 @@ export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';
 export * from './insights.js';
+export * from './auto-attempts.js';
 export * from './snapshots.js';
+export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
@@ -147,4 +150,6 @@ export * from './system-checks.js';
 export * from './practice.js';
 export * from './cogs.js';
 export * from './outreach-inputs.js';
+export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
+export * from './switches.js';

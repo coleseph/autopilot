@@ -11,3 +11,5 @@ infra/cdk.context.json
 __pycache__/
 next-env.d.ts
 .next
+.next-*
+.pytest_cache

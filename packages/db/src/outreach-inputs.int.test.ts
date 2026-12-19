@@ -5,6 +5,7 @@
  * RLS isolation between users.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import {
@@ -20,6 +21,7 @@ import {
   loadSenderRow,
   loadUserContactsAt,
 } from './outreach-inputs.js';
+import { OUTREACH_CRAWL_COOLDOWN_MS, recordOutreachCrawl } from './outreach-crawls.js';
 import { withUserTx } from './tx.js';
 import {
   createTestDatabase,
@@ -30,6 +32,8 @@ import {
 } from './__tests__/db.js';
 
 const KEY = Buffer.from('k'.repeat(32));
+const NOW = new Date();
+const SINCE = { crawledSince: new Date(NOW.getTime() - OUTREACH_CRAWL_COOLDOWN_MS) };
 
 describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
   let tdb: TestDatabase;
@@ -124,7 +128,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
   });
 
   it('reads only jobs with user intent, best scored match per job, latest requirements', async () => {
-    const rows = await withUserTx(db, a, (tx) => loadProspectRows(tx, a));
+    const rows = await withUserTx(db, a, (tx) => loadProspectRows(tx, a, SINCE));
     expect(rows.map((r) => r.jobId)).toEqual([applied, saved]);
     expect(rows[0]).toMatchObject({
       companyId: company,
@@ -137,13 +141,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
       isOpen: true,
       userIntent: true,
       hasUserContact: false,
+      crawledRecently: false,
     });
     expect(rows[0]?.postedAt).toBeInstanceOf(Date);
     expect(rows[1]).toMatchObject({ requirements: [], isOpen: false, postedAt: null });
   });
 
   it('isolates users: b sees only its own intent (none)', async () => {
-    expect(await withUserTx(db, b, (tx) => loadProspectRows(tx, b))).toEqual([]);
+    expect(await withUserTx(db, b, (tx) => loadProspectRows(tx, b, SINCE))).toEqual([]);
   });
 
   it('returns the user’s own unsuppressed contacts and flags hasUserContact', async () => {
@@ -153,7 +158,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
       await persistCandidates(tx, a, [contact(2)]);
     });
     const [rows, contacts, other] = await Promise.all([
-      withUserTx(db, a, (tx) => loadProspectRows(tx, a)),
+      withUserTx(db, a, (tx) => loadProspectRows(tx, a, SINCE)),
       withUserTx(db, a, (tx) => loadUserContactsAt(tx, a, company)),
       withUserTx(db, b, (tx) => loadUserContactsAt(tx, b, company)),
     ]);
@@ -211,5 +216,51 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
     expect(await withUserTx(db, a, (tx) => loadBannedPhrases(tx, a))).toEqual(['rockstar']);
     expect(await withUserTx(db, b, (tx) => loadBannedPhrases(tx, b))).toEqual([]);
     expect(await withUserTx(db, b, (tx) => loadBannedPhrases(tx, a))).toEqual([]);
+  });
+
+  it('flags a company crawled for this user since the cutoff, and only for that user (9d)', async () => {
+    const crawl = (at: Date, pagesRead = 4) =>
+      withUserTx(db, a, (tx) =>
+        recordOutreachCrawl(tx, a, { companyId: company, crawledAt: at, pagesRead, found: 0 }),
+      );
+    const flags = async (user: string) =>
+      (await withUserTx(db, user, (tx) => loadProspectRows(tx, user, SINCE))).map(
+        (r) => r.crawledRecently,
+      );
+    // Eight days ago: outside the cooldown.
+    await crawl(new Date(NOW.getTime() - OUTREACH_CRAWL_COOLDOWN_MS - 86_400_000));
+    expect(await flags(a)).toEqual([false, false]);
+    // A crawl that found nothing still counts; the row is updated in place.
+    await crawl(new Date(NOW.getTime() - 60_000));
+    expect(await flags(a)).toEqual([true, true]);
+    const rows = await tdb.pool.query<{ n: string; found: number }>(
+      'SELECT count(*) AS n, max(found) AS found FROM outreach_crawls WHERE user_id = $1',
+      [a],
+    );
+    expect(rows.rows[0]).toEqual({ n: '1', found: 0 });
+    // b sees neither a's crawl row nor a flag from it, and cannot write a row for a.
+    await match(b, applied, 50);
+    await application(b, applied, 'submitted');
+    expect(await flags(b)).toEqual([false]);
+    expect(
+      await withUserTx(
+        db,
+        b,
+        async (tx) => (await tx.execute(sql`SELECT id FROM outreach_crawls`)).rows.length,
+      ),
+    ).toBe(0);
+    await expect(
+      withUserTx(db, b, (tx) =>
+        recordOutreachCrawl(tx, a, { companyId: company, crawledAt: NOW, pagesRead: 1, found: 0 }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('refuses a crawl row that read no page', async () => {
+    await expect(
+      withUserTx(db, a, (tx) =>
+        recordOutreachCrawl(tx, a, { companyId: company, crawledAt: NOW, pagesRead: 0, found: 0 }),
+      ),
+    ).rejects.toThrow();
   });
 });

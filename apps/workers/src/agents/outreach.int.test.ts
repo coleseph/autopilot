@@ -174,15 +174,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach run with real depend
     expect(contact.rows).toEqual([
       { name: 'Priya Nair', job_id: jobId, role_bucket: 'hiring_manager', source: 'company_page' },
     ]);
+    const crawls = await tdb.pool.query<{ pages_read: number; found: number }>(
+      'SELECT pages_read, found FROM outreach_crawls WHERE user_id = $1',
+      [user],
+    );
+    expect(crawls.rows).toEqual([{ pages_read: fetches, found: 1 }]);
+  });
+
+  it('does not crawl the company again within 7 days (9d)', async () => {
+    const { out, fetches, modelCalls } = await run(user);
+    expect([out.actionIds.length, fetches, modelCalls]).toEqual([0, 0, 0]);
+    await tdb.pool.query('DELETE FROM outreach_crawls');
   });
 
   it('never drafts to an address that opted out', async () => {
     await data.withUserTx(other, (tx) =>
       recordOptOut(tx, KEYS, 'Priya@acme.example', 'recipient_link'),
     );
-    const { out, modelCalls } = await run(user);
+    const { out, fetches, modelCalls } = await run(user);
+    expect(fetches).toBeGreaterThan(0);
     expect(out.actionIds).toEqual([]);
     expect(modelCalls).toBe(0);
+    await tdb.pool.query('DELETE FROM outreach_crawls');
   });
 
   it('another user with no intent gets no prospects, no crawl and no draft', async () => {
@@ -191,28 +204,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach run with real depend
   });
 
   it('the agent.run workflow body runs the outreach plan for a fresh request', async () => {
-    const out = await runAgentRequest(
-      {
-        data,
-        killSwitch,
-        now: () => now,
-        outreach: {
-          gateway: gateway(),
-          contactKeys: KEYS,
-          userAgent: UA,
-          optOutUrl: OPT_OUT,
-          transport: site(),
-          resolve,
-          clock: clock(),
+    const request = () =>
+      runAgentRequest(
+        {
+          data,
+          now: () => now,
+          outreach: {
+            gateway: gateway(),
+            contactKeys: KEYS,
+            userAgent: UA,
+            optOutUrl: OPT_OUT,
+            transport: site(),
+            resolve,
+            clock: clock(),
+          },
         },
-      },
-      { userId: user, agentType: 'outreach', requestedAtMs: now.getTime() },
-    );
+        { userId: user, agentType: 'outreach', requestedAtMs: now.getTime() },
+      );
+    const out = await request();
     expect(out).toMatchObject({ status: 'completed', actions: 0 });
     const runs = await tdb.pool.query(
       "SELECT status FROM agent_runs WHERE user_id = $1 AND agent_type = 'outreach'",
       [user],
     );
     expect(runs.rows.every((r: { status: string }) => r.status === 'completed')).toBe(true);
+    // The same request started again (a recovered workflow) finds its run and does nothing.
+    const again = await request();
+    expect(again).toEqual({
+      status: 'refused',
+      runId: out.status === 'stale' ? null : out.runId,
+      actions: 0,
+      costMicros: 0,
+    });
+    const keyed = await tdb.pool.query(
+      'SELECT status FROM agent_runs WHERE user_id = $1 AND request_key IS NOT NULL',
+      [user],
+    );
+    expect(keyed.rows).toEqual([{ status: 'completed' }]);
   });
 });

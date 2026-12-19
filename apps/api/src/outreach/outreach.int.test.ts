@@ -46,10 +46,10 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
     const body = { name: 'Pat Lee', email: 'Pat.Lee@Example.com' };
     expect(await data.withUserTx(a, (tx) => svc.add(tx, a, body))).toBe('added');
     expect(await data.withUserTx(a, (tx) => svc.add(tx, a, body))).toBe('duplicate');
-    const list = await data.withUserTx(a, (tx) => svc.list(tx));
+    const list = await data.withUserTx(a, (tx) => svc.list(tx, { limit: 100, offset: 0 }));
     expect(list).toHaveLength(1);
     expect(list[0]?.email).toBe('pat.lee@example.com');
-    expect(await data.withUserTx(b, (tx) => svc.list(tx))).toEqual([]);
+    expect(await data.withUserTx(b, (tx) => svc.list(tx, { limit: 100, offset: 0 }))).toEqual([]);
   });
 
   it('the public opt-out suppresses the address for every user, and answers the same for unknown ones', async () => {
@@ -86,7 +86,9 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
   it('mark-suppressed works only on the caller’s own contact', async () => {
     const svc = make();
     await data.withUserTx(a, (tx) => svc.add(tx, a, { name: 'Sam', email: 'sam@example.com' }));
-    const [sam] = (await data.withUserTx(a, (tx) => svc.list(tx))).filter((c) => c.name === 'Sam');
+    const [sam] = (
+      await data.withUserTx(a, (tx) => svc.list(tx, { limit: 100, offset: 0 }))
+    ).filter((c) => c.name === 'Sam');
     expect(sam).toBeDefined();
     const id = sam?.id ?? '';
     const foreign = await data
@@ -94,7 +96,7 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
       .catch((e: unknown) => e);
     expect((foreign as AppError).code).toBe('not_found');
     await data.withUserTx(a, (tx) => svc.markSuppressed(tx, a, id));
-    const after = await data.withUserTx(a, (tx) => svc.list(tx));
+    const after = await data.withUserTx(a, (tx) => svc.list(tx, { limit: 100, offset: 0 }));
     expect(after.find((c) => c.id === id)?.suppressed).toBe(true);
     // Now suppressed for everyone.
     expect(

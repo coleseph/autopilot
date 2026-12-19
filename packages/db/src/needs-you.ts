@@ -218,9 +218,9 @@ async function toViews(tx: Tx, rows: readonly ViewRow[]): Promise<NeedsYouView[]
 }
 
 /** Open items, oldest first (the order they blocked work in). */
-export async function listOpenNeedsYou(tx: Tx, limit = 100): Promise<NeedsYouView[]> {
+export async function listOpenNeedsYou(tx: Tx, limit = 100, offset = 0): Promise<NeedsYouView[]> {
   const res = await tx.execute<ViewRow>(sql`${VIEW_SELECT}
-    WHERE n.resolved_at IS NULL ORDER BY n.created_at, n.id LIMIT ${Math.min(Math.max(limit, 1), 200)}`);
+    WHERE n.resolved_at IS NULL ORDER BY n.created_at, n.id LIMIT ${Math.min(Math.max(limit, 1), 200)} OFFSET ${Math.max(offset, 0)}`);
   return toViews(tx, res.rows);
 }
 

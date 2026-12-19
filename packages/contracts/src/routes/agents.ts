@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, strict } from '../common';
+import { Id, Page, PageQuery, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
 /**
@@ -58,7 +58,8 @@ export const agentsActionsList = defineContract({
   id: 'agents.listActions',
   method: 'GET',
   path: '/v1/agents/actions',
-  response: z.object({ items: z.array(AgentActionView) }),
+  query: PageQuery,
+  response: Page(AgentActionView),
   auth: { kind: 'authenticated', audiences: ['web'] },
 });
 
