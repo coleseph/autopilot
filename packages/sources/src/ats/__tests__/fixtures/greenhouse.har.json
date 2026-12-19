@@ -1,0 +1,116 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-302 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "etag",
+              "value": "\"gh-1\""
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"jobs\":[{\"id\":4001,\"title\":\"Senior Backend Engineer\",\"absolute_url\":\"https://job-boards.greenhouse.io/acme/jobs/4001\",\"location\":{\"name\":\"Remote - US\"},\"first_published\":\"2026-12-01T10:00:00-05:00\",\"updated_at\":\"2026-12-10T09:00:00-05:00\",\"content\":\"&lt;p&gt;Build &amp;amp; run services.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Go or TypeScript&lt;/li&gt;&lt;li&gt;Postgres&lt;/li&gt;&lt;/ul&gt;\"},{\"id\":4002,\"title\":\"Data Analyst\",\"absolute_url\":\"https://job-boards.greenhouse.io/acme/jobs/4002\",\"location\":{\"name\":\"New York, NY\"},\"updated_at\":\"2026-12-11T09:00:00-05:00\",\"content\":\"&lt;p&gt;Analyse things.&lt;/p&gt;\"}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4001?questions=true&pay_transparency=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"id\":4001,\"questions\":[{\"label\":\"First Name\",\"required\":true,\"fields\":[{\"name\":\"first_name\",\"type\":\"input_text\",\"values\":[]}]},{\"label\":\"Resume/CV\",\"required\":true,\"fields\":[{\"name\":\"resume\",\"type\":\"input_file\",\"values\":[]},{\"name\":\"resume_text\",\"type\":\"textarea\",\"values\":[]}]},{\"label\":\"Are you legally authorized to work in the US?\",\"required\":true,\"fields\":[{\"name\":\"question_100\",\"type\":\"multi_value_single_select\",\"values\":[{\"label\":\"Yes\",\"value\":1},{\"label\":\"No\",\"value\":0}]}]},{\"label\":\"Which tools do you use?\",\"required\":false,\"fields\":[{\"name\":\"question_101\",\"type\":\"multi_value_multi_select\",\"values\":[{\"label\":\"Go\",\"value\":1},{\"label\":\"TypeScript\",\"value\":2}]}]}],\"location_questions\":[{\"label\":\"Location (City)\",\"required\":true,\"fields\":[{\"name\":\"job_application_location\",\"type\":\"input_text\",\"values\":[]}]}],\"compliance\":[{\"type\":\"eeoc\",\"description\":\"Voluntary self-identification\",\"questions\":[{\"label\":\"Gender\",\"required\":false,\"fields\":[{\"name\":\"gender\",\"type\":\"multi_value_single_select\",\"values\":[{\"label\":\"Male\",\"value\":1},{\"label\":\"Female\",\"value\":2},{\"label\":\"Decline To Self Identify\",\"value\":3}]}]},{\"label\":\"Veteran Status\",\"required\":false,\"fields\":[{\"name\":\"veteran_status\",\"type\":\"multi_value_single_select\",\"values\":[{\"label\":\"I am not a protected veteran\",\"value\":1},{\"label\":\"Decline\",\"value\":3}]}]}]}],\"demographic_questions\":{\"header\":\"Demographics\",\"questions\":[{\"id\":77,\"label\":\"Race\",\"required\":false,\"type\":\"multi_value_single_select\",\"answer_options\":[{\"id\":1,\"label\":\"Asian\"},{\"id\":2,\"label\":\"Prefer not to say\"}]}]},\"data_compliance\":[{\"type\":\"gdpr\",\"requires_consent\":true}],\"pay_input_ranges\":[{\"min_cents\":17000000,\"max_cents\":21000000,\"currency_type\":\"USD\",\"title\":\"US\",\"blurb\":\"\"},{\"min_cents\":15000000,\"max_cents\":19000000,\"currency_type\":\"USD\",\"title\":\"Other US\",\"blurb\":\"\"}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4002?questions=true&pay_transparency=true",
+          "headers": []
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"status\":404,\"error\":\"Job not found\"}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://boards-api.greenhouse.io/v1/boards/oddco/jobs?content=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"jobs\":[{\"id\":4001,\"title\":\"Senior Backend Engineer\",\"absolute_url\":\"https://job-boards.greenhouse.io/acme/jobs/4001\",\"location\":{\"name\":\"Remote - US\"},\"first_published\":\"2026-12-01T10:00:00-05:00\",\"updated_at\":\"2026-12-10T09:00:00-05:00\",\"content\":\"&lt;p&gt;Build &amp;amp; run services.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Go or TypeScript&lt;/li&gt;&lt;li&gt;Postgres&lt;/li&gt;&lt;/ul&gt;\"}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://boards-api.greenhouse.io/v1/boards/oddco/jobs/4001?questions=true&pay_transparency=true",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"questions\":[{\"label\":\"Pick a date\",\"required\":true,\"fields\":[{\"name\":\"q_date\",\"type\":\"input_date\"}]}]}"
+          }
+        }
+      }
+    ]
+  }
+}

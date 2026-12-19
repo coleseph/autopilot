@@ -7,6 +7,7 @@
  */
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
+import type { FormSchema } from '../ats/form-schema.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
 import { FetchPolicyError } from './net-policy.js';
 import type { RobotsCache } from './robots.js';
@@ -58,6 +59,8 @@ export interface SourceConnector {
   ): Promise<RawPosting>;
   /** Pure: no I/O. */
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
+  /** Pure: the application form, for ATSs whose API returns it (Greenhouse `questions=true`). */
+  formSchema?(posting: RawPosting): FormSchema | null;
 }
 
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);

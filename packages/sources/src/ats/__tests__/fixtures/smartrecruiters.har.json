@@ -1,0 +1,132 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-303 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the documented response shapes; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/acme/postings?limit=100&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"offset\":0,\"limit\":100,\"totalFound\":2,\"content\":[{\"id\":\"743000000000001\",\"uuid\":\"u1\",\"name\":\"Account Executive\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000002\",\"uuid\":\"u2\",\"name\":\"Remote Support Lead\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Lisbon\",\"country\":\"pt\",\"remote\":true}}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/acme/postings/743000000000001",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"id\":\"743000000000001\",\"applyUrl\":\"https://jobs.smartrecruiters.com/acme/743000000000001?oga=true\",\"location\":{\"city\":\"Berlin\",\"region\":\"BE\",\"country\":\"de\",\"remote\":false},\"jobAd\":{\"sections\":{\"jobDescription\":{\"text\":\"<p>Sell things.</p>\"},\"qualifications\":{\"text\":\"<ul><li>3 years</li></ul>\"},\"additionalInformation\":{\"text\":\"<p>Benefits.</p>\"}}}}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/acme/postings/743000000000002",
+          "headers": []
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"code\":\"NOT_FOUND\"}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/ghost/postings?limit=100&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"offset\":0,\"limit\":100,\"totalFound\":0,\"content\":[]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/big/postings?limit=100&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"offset\":0,\"limit\":100,\"totalFound\":103,\"content\":[{\"id\":\"743000000000001\",\"uuid\":\"u1\",\"name\":\"Role 1\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000002\",\"uuid\":\"u2\",\"name\":\"Role 2\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000003\",\"uuid\":\"u3\",\"name\":\"Role 3\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000004\",\"uuid\":\"u4\",\"name\":\"Role 4\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000005\",\"uuid\":\"u5\",\"name\":\"Role 5\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000006\",\"uuid\":\"u6\",\"name\":\"Role 6\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000007\",\"uuid\":\"u7\",\"name\":\"Role 7\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000008\",\"uuid\":\"u8\",\"name\":\"Role 8\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000009\",\"uuid\":\"u9\",\"name\":\"Role 9\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000010\",\"uuid\":\"u10\",\"name\":\"Role 10\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000011\",\"uuid\":\"u11\",\"name\":\"Role 11\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000012\",\"uuid\":\"u12\",\"name\":\"Role 12\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000013\",\"uuid\":\"u13\",\"name\":\"Role 13\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000014\",\"uuid\":\"u14\",\"name\":\"Role 14\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000015\",\"uuid\":\"u15\",\"name\":\"Role 15\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000016\",\"uuid\":\"u16\",\"name\":\"Role 16\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000017\",\"uuid\":\"u17\",\"name\":\"Role 17\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000018\",\"uuid\":\"u18\",\"name\":\"Role 18\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000019\",\"uuid\":\"u19\",\"name\":\"Role 19\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000020\",\"uuid\":\"u20\",\"name\":\"Role 20\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000021\",\"uuid\":\"u21\",\"name\":\"Role 21\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000022\",\"uuid\":\"u22\",\"name\":\"Role 22\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000023\",\"uuid\":\"u23\",\"name\":\"Role 23\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000024\",\"uuid\":\"u24\",\"name\":\"Role 24\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000025\",\"uuid\":\"u25\",\"name\":\"Role 25\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000026\",\"uuid\":\"u26\",\"name\":\"Role 26\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000027\",\"uuid\":\"u27\",\"name\":\"Role 27\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000028\",\"uuid\":\"u28\",\"name\":\"Role 28\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000029\",\"uuid\":\"u29\",\"name\":\"Role 29\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000030\",\"uuid\":\"u30\",\"name\":\"Role 30\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000031\",\"uuid\":\"u31\",\"name\":\"Role 31\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000032\",\"uuid\":\"u32\",\"name\":\"Role 32\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000033\",\"uuid\":\"u33\",\"name\":\"Role 33\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000034\",\"uuid\":\"u34\",\"name\":\"Role 34\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000035\",\"uuid\":\"u35\",\"name\":\"Role 35\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000036\",\"uuid\":\"u36\",\"name\":\"Role 36\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000037\",\"uuid\":\"u37\",\"name\":\"Role 37\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000038\",\"uuid\":\"u38\",\"name\":\"Role 38\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000039\",\"uuid\":\"u39\",\"name\":\"Role 39\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000040\",\"uuid\":\"u40\",\"name\":\"Role 40\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000041\",\"uuid\":\"u41\",\"name\":\"Role 41\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000042\",\"uuid\":\"u42\",\"name\":\"Role 42\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000043\",\"uuid\":\"u43\",\"name\":\"Role 43\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000044\",\"uuid\":\"u44\",\"name\":\"Role 44\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000045\",\"uuid\":\"u45\",\"name\":\"Role 45\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000046\",\"uuid\":\"u46\",\"name\":\"Role 46\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000047\",\"uuid\":\"u47\",\"name\":\"Role 47\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000048\",\"uuid\":\"u48\",\"name\":\"Role 48\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000049\",\"uuid\":\"u49\",\"name\":\"Role 49\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000050\",\"uuid\":\"u50\",\"name\":\"Role 50\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000051\",\"uuid\":\"u51\",\"name\":\"Role 51\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000052\",\"uuid\":\"u52\",\"name\":\"Role 52\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000053\",\"uuid\":\"u53\",\"name\":\"Role 53\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000054\",\"uuid\":\"u54\",\"name\":\"Role 54\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000055\",\"uuid\":\"u55\",\"name\":\"Role 55\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000056\",\"uuid\":\"u56\",\"name\":\"Role 56\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000057\",\"uuid\":\"u57\",\"name\":\"Role 57\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000058\",\"uuid\":\"u58\",\"name\":\"Role 58\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000059\",\"uuid\":\"u59\",\"name\":\"Role 59\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000060\",\"uuid\":\"u60\",\"name\":\"Role 60\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000061\",\"uuid\":\"u61\",\"name\":\"Role 61\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000062\",\"uuid\":\"u62\",\"name\":\"Role 62\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000063\",\"uuid\":\"u63\",\"name\":\"Role 63\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000064\",\"uuid\":\"u64\",\"name\":\"Role 64\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000065\",\"uuid\":\"u65\",\"name\":\"Role 65\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000066\",\"uuid\":\"u66\",\"name\":\"Role 66\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000067\",\"uuid\":\"u67\",\"name\":\"Role 67\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000068\",\"uuid\":\"u68\",\"name\":\"Role 68\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000069\",\"uuid\":\"u69\",\"name\":\"Role 69\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000070\",\"uuid\":\"u70\",\"name\":\"Role 70\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000071\",\"uuid\":\"u71\",\"name\":\"Role 71\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000072\",\"uuid\":\"u72\",\"name\":\"Role 72\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000073\",\"uuid\":\"u73\",\"name\":\"Role 73\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000074\",\"uuid\":\"u74\",\"name\":\"Role 74\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000075\",\"uuid\":\"u75\",\"name\":\"Role 75\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000076\",\"uuid\":\"u76\",\"name\":\"Role 76\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000077\",\"uuid\":\"u77\",\"name\":\"Role 77\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000078\",\"uuid\":\"u78\",\"name\":\"Role 78\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000079\",\"uuid\":\"u79\",\"name\":\"Role 79\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000080\",\"uuid\":\"u80\",\"name\":\"Role 80\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000081\",\"uuid\":\"u81\",\"name\":\"Role 81\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000082\",\"uuid\":\"u82\",\"name\":\"Role 82\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000083\",\"uuid\":\"u83\",\"name\":\"Role 83\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000084\",\"uuid\":\"u84\",\"name\":\"Role 84\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000085\",\"uuid\":\"u85\",\"name\":\"Role 85\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000086\",\"uuid\":\"u86\",\"name\":\"Role 86\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000087\",\"uuid\":\"u87\",\"name\":\"Role 87\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000088\",\"uuid\":\"u88\",\"name\":\"Role 88\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000089\",\"uuid\":\"u89\",\"name\":\"Role 89\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000090\",\"uuid\":\"u90\",\"name\":\"Role 90\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000091\",\"uuid\":\"u91\",\"name\":\"Role 91\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000092\",\"uuid\":\"u92\",\"name\":\"Role 92\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000093\",\"uuid\":\"u93\",\"name\":\"Role 93\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000094\",\"uuid\":\"u94\",\"name\":\"Role 94\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000095\",\"uuid\":\"u95\",\"name\":\"Role 95\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000096\",\"uuid\":\"u96\",\"name\":\"Role 96\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000097\",\"uuid\":\"u97\",\"name\":\"Role 97\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000098\",\"uuid\":\"u98\",\"name\":\"Role 98\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000099\",\"uuid\":\"u99\",\"name\":\"Role 99\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000100\",\"uuid\":\"u100\",\"name\":\"Role 100\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://api.smartrecruiters.com/v1/companies/big/postings?limit=100&offset=100",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"offset\":100,\"limit\":100,\"totalFound\":103,\"content\":[{\"id\":\"743000000000101\",\"uuid\":\"u101\",\"name\":\"Role 101\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000102\",\"uuid\":\"u102\",\"name\":\"Role 102\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}},{\"id\":\"743000000000103\",\"uuid\":\"u103\",\"name\":\"Role 103\",\"releasedDate\":\"2026-12-02T08:00:00.000Z\",\"location\":{\"city\":\"Berlin\",\"country\":\"de\",\"remote\":false}}]}"
+          }
+        }
+      }
+    ]
+  }
+}
