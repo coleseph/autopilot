@@ -41,6 +41,7 @@ export const ROUTING_TABLE = {
   prepPack: sonnet('high', 12_000),
   coachFeedback: sonnet('medium', 6_000),
   draftOutreach: sonnet('medium', 4_000),
+  draftFollowUp: sonnet('medium', 3_000),
   draftPost: sonnet('medium', 4_000),
   weeklyStrategyNarrative: {
     model: 'claude-opus-5-5',

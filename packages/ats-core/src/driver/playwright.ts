@@ -21,6 +21,25 @@ export interface PlaywrightPageLike<L = unknown> {
   screenshot(options: { fullPage: boolean; mask: L[]; animations: 'disabled' }): Promise<Buffer>;
 }
 
+export const SCREENSHOT_ATTEMPTS = 3;
+
+/** Waits for fonts and two animation frames, so layout is stable before a capture. */
+async function settle(page: PlaywrightPageLike): Promise<void> {
+  await page.waitForLoadState('load');
+  await page.evaluate(() =>
+    document.fonts.ready.then(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        }),
+    ),
+  );
+}
+
 export function createPlaywrightDriver<L>(page: PlaywrightPageLike<L>): BrowserDriver {
   return Object.freeze({
     runtime: 'playwright' as const,
@@ -49,12 +68,22 @@ export function createPlaywrightDriver<L>(page: PlaywrightPageLike<L>): BrowserD
       await page.waitForLoadState('load');
     },
     async screenshot(maskSelectors: readonly string[]) {
-      const shot = await page.screenshot({
-        fullPage: true,
-        mask: maskSelectors.map((s) => page.locator(s)),
-        animations: 'disabled',
-      });
-      return new Uint8Array(shot);
+      const mask = maskSelectors.map((s) => page.locator(s));
+      // Chromium sometimes refuses a full-page capture while layout is still settling or when the
+      // page is very tall ("Unable to capture screenshot"). Only the capture step is retried, after
+      // letting fonts and layout settle; the last attempt is the viewport, which still applies the
+      // same masks (a field outside the viewport is not in the image at all).
+      let fullPage = true;
+      for (let attempt = 0; ; attempt++) {
+        await settle(page);
+        try {
+          const shot = await page.screenshot({ fullPage, mask, animations: 'disabled' });
+          return new Uint8Array(shot);
+        } catch (e) {
+          if (attempt >= SCREENSHOT_ATTEMPTS - 1) throw e;
+          if (attempt === SCREENSHOT_ATTEMPTS - 2) fullPage = false;
+        }
+      }
     },
   });
 }

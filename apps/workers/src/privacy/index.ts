@@ -27,8 +27,9 @@ export const exportDownloadCleanupHandler = (
   }));
 
 /**
- * Outbox handlers for the export workflows (T-210). `notify.export_ready` is served by
- * `notifyHandlers`. Wire both into `drainOutboxOnce` in the worker entrypoint.
+ * Outbox handlers for the export workflows (T-210). They run only in the privacy worker service:
+ * pass them through `handlersForRole('privacy', ...)` (ADR-0026). `notify.export_ready` is served
+ * by `notifyHandlers` in the general service.
  */
 export function privacyExportHandlers(workflows: {
   readonly export: WorkflowDefinition<DataExportInput>;

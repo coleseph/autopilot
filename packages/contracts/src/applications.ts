@@ -51,6 +51,8 @@ export const APPLICATION_EVENTS = [
   'retry_submit',
   'give_up',
   'mark_submitted_manually',
+  /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
+  'undo_observed_submit',
   'raise_needs_you',
   'resolve_needs_you',
   'withdraw',
@@ -122,6 +124,8 @@ export const TraceCarrierPayloadSchema = z
 /** Outbox topics and their payload schemas. Payloads: ids and enums only. */
 /** A provider's unsigned 64-bit id as decimal digits (Gmail history ids); integer-like, not text. */
 export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
+/** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
+export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
 
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
@@ -221,6 +225,18 @@ export const OUTBOX_PAYLOADS = {
   /** The user asked to undo one triage action (T-504); the worker restores the labels. */
   'gmail.undo': z
     .object({ userId: UUID, emailEventId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-508: a verified Stripe event for this user's customer. The worker re-fetches the customer's
+   * state from Stripe; the event only says "look again". One message per event id, so every later
+   * event syncs again (the key never collapses events across time).
+   */
+  'billing.sync': z
+    .object({
+      userId: UUID,
+      stripeEventId: StripeEventIdSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
 } as const;
 export type OutboxTopic = keyof typeof OUTBOX_PAYLOADS;

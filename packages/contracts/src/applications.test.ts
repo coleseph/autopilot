@@ -1,7 +1,12 @@
 /** T-107 S1 (TM-DB-06): outbox payloads are ids and enums only, by construction. */
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { DecimalIdSchema, OUTBOX_PAYLOADS, TraceCarrierPayloadSchema } from './applications';
+import {
+  DecimalIdSchema,
+  OUTBOX_PAYLOADS,
+  StripeEventIdSchema,
+  TraceCarrierPayloadSchema,
+} from './applications';
 
 function kind(schema: z.ZodType): string {
   const def = (
@@ -10,6 +15,7 @@ function kind(schema: z.ZodType): string {
   if (def.type === 'optional' && def.innerType) return kind(def.innerType);
   if (schema === TraceCarrierPayloadSchema) return 'trace';
   if (schema === DecimalIdSchema) return 'number';
+  if (schema === StripeEventIdSchema) return 'provider-id';
   if (def.type === 'string') return def.format === 'uuid' ? 'uuid' : 'free-string';
   return def.type; // enum, number, ...
 }
@@ -19,7 +25,7 @@ describe('outbox payload schemas', () => {
     '%s carries only ids, enums, integers and the trace carrier',
     (_topic, schema) => {
       for (const [field, fieldSchema] of Object.entries(schema.shape)) {
-        expect(['uuid', 'enum', 'number', 'trace'], field).toContain(
+        expect(['uuid', 'enum', 'number', 'provider-id', 'trace'], field).toContain(
           kind(fieldSchema as z.ZodType),
         );
       }

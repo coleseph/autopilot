@@ -1,6 +1,6 @@
 # ADR-0024 — The export worker may unwrap user DEKs (decrypt only)
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0026
 - **Date:** 2026-12-19
 - **Deciders:** lane O3 under D-22 (recommended option on the decision card in the O3 thread; cole's standing rule "merge everything automatically, do not wait for me"), watchdog Opus review
 - **Source:** T-210 data export wiring; amends the T-006 infra rule "only the API can use the data (envelope) key" (TM-KEY-02)
