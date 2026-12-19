@@ -1,4 +1,5 @@
 /** Malware scanning port, an EICAR-only dev scanner and a ClamAV (clamd INSTREAM) adapter. */
+import { currentDeployment, type Deployment } from '@autopilot/ats-core';
 import net from 'node:net';
 
 export interface ScanResult {
@@ -13,17 +14,23 @@ export interface Scanner {
 /** Standard EICAR test string; harmless, recognised by every engine. */
 export const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
 
-/** Dev/test scanner. Production uses ClamdScanner; this never reports a real file as clean in prod config. */
-export const eicarScanner: Scanner = {
-  scan(bytes) {
-    const found = Buffer.from(bytes).includes(EICAR);
-    return Promise.resolve({
-      clean: !found,
-      ...(found ? { signature: 'Eicar-Test-Signature' } : {}),
-      engineVersion: 'eicar-only',
-    });
-  },
-};
+/**
+ * Dev/test scanner: reports every file without the EICAR string as clean, so it must never run in prod.
+ * Creation throws when the deployment resolves to prod (T-008 signals); production wires `clamdScanner`.
+ */
+export function createEicarScanner(deployment: Deployment = currentDeployment()): Scanner {
+  if (deployment.isProd) throw new Error('The EICAR-only scanner cannot be used in production');
+  return {
+    scan(bytes) {
+      const found = Buffer.from(bytes).includes(EICAR);
+      return Promise.resolve({
+        clean: !found,
+        ...(found ? { signature: 'Eicar-Test-Signature' } : {}),
+        engineVersion: 'eicar-only',
+      });
+    },
+  };
+}
 
 export interface ClamdOptions {
   host: string;

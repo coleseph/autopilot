@@ -5,7 +5,7 @@ import { buildApp, type BuildOptions } from '../src/app';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
-import { eicarScanner } from '../src/files/scanner';
+import { createEicarScanner } from '../src/files/scanner';
 import { defineRoute } from '../src/routing/defineRoute';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
 
@@ -46,7 +46,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     files: createFilesService({
       repo: filesRepo,
       store: new MemoryObjectStore(),
-      scanner: eicarScanner,
+      scanner: createEicarScanner(),
     }),
     config: testConfig(),
     db: okDb,

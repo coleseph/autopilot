@@ -136,6 +136,7 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
       if (!row) throw new AppError('not_found', 'Not found');
       if (row.userId !== userId || !isOwnObjectKey(userId, row.objectKey))
         throw new AppError('not_found', 'Not found');
+      if (row.dekEncrypted) throw new AppError('not_found', 'Not found'); // ciphertext: use getServerObject
       if (row.scanStatus !== 'clean') throw new AppError('conflict', 'File is not available');
       const url = await store.presignGet('clean', row.objectKey, {
         filename: safeFilename(row.originalFilename ?? 'file'),

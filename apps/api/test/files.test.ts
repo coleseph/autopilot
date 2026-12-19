@@ -1,15 +1,16 @@
+import { resolveDeployment } from '@autopilot/ats-core';
 import { UserKey } from '@autopilot/crypto';
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFilesService } from '../src/files/service';
-import { clamdScanner, EICAR, eicarScanner, type Scanner } from '../src/files/scanner';
+import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '../src/files/scanner';
 import { as, testApp, USER_A, USER_B } from './helpers';
 import { docx, makeZip, MemoryFilesRepo, MemoryObjectStore, pdf } from './files-doubles';
 
 const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-function setup(scanner: Scanner = eicarScanner) {
+function setup(scanner: Scanner = createEicarScanner()) {
   const repo = new MemoryFilesRepo();
   const store = new MemoryObjectStore();
   const svc = createFilesService({ repo, store, scanner });
@@ -276,6 +277,21 @@ describe('server-generated objects are encrypted with the user DEK (S3)', () => 
     await expect(svc.getServerObject(USER_B, id, key(USER_B))).rejects.toMatchObject({
       code: 'not_found',
     });
+  });
+});
+
+describe('scanner safety and server objects', () => {
+  it('the EICAR-only scanner refuses to be created when the deployment is prod', () => {
+    const prod = resolveDeployment({ buildTarget: 'prod', env: { AUTOPILOT_ENV: 'prod' } });
+    expect(prod.isProd).toBe(true);
+    expect(() => createEicarScanner(prod)).toThrow(/production/);
+    expect(() => createEicarScanner()).not.toThrow(); // the test process is never prod
+  });
+  it('downloadUrl refuses server-encrypted objects (served through getServerObject)', async () => {
+    const { svc } = setup();
+    const key = new UserKey(USER_A, 1, randomBytes(32));
+    const id = await svc.putServerObject(USER_A, 'export', new Uint8Array(3), key, 'e.json');
+    await expect(svc.downloadUrl(USER_A, id)).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 
