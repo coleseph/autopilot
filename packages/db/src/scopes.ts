@@ -118,6 +118,11 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Tell users that a break-glass session touched their data',
   },
+  /**
+   * Incident kill switches (T-510 CO-8): an operator turns a global switch on or off. Writes only
+   * `feature_flags` rows named in `GLOBAL_SWITCH_KEYS` (global table, no user rows).
+   */
+  ops_switch: { subject: 'none', description: 'Turn a global incident kill switch on or off' },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;
