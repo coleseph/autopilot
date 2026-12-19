@@ -1,0 +1,408 @@
+/**
+ * The admin app end to end against real Postgres: SSO (faked), the hardware-key ceremony (library
+ * faked, policy real), staff administration and the audit trail, all through the staff_* functions.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { connectSupport, type SupportConnection } from '@autopilot/db/support';
+import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildAdminApp, enrolmentCodeHash } from './app.js';
+import type { SsoIdentity, StaffSso } from './sso.js';
+import { createWebAuthn } from './webauthn.js';
+
+const AAGUID = '11111111-2222-4333-8444-555555555555';
+const ORIGIN = 'https://admin.corp.test';
+
+describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app (T-512)', () => {
+  let ctx: TestDatabase;
+  let conn: SupportConnection;
+  let clock = 1_800_000_000_000;
+  const identities = new Map<string, SsoIdentity>();
+  const idp = (over: Partial<SsoIdentity> = {}): SsoIdentity => ({
+    authSubject: 'sub-admin',
+    email: 'admin@corp.test',
+    emailVerified: true,
+    organizationId: 'org_staff',
+    authMethod: 'SSO',
+    ...over,
+  });
+  const sso: StaffSso = {
+    authorizationUrl: (state) => `https://idp.test/authorize?state=${state}`,
+    exchange: (code) => {
+      const id = identities.get(code);
+      return id ? Promise.resolve(id) : Promise.reject(new Error('bad code'));
+    },
+  };
+  // Scriptable stand-in for @simplewebauthn/server: the policy in webauthn.ts is the real one.
+  let nextFmt = 'packed';
+  let nextAaguid = AAGUID;
+  let nextCounter = 1;
+  let credN = 0;
+  const lib = {
+    generateRegistrationOptions: (o: { userName: string }) =>
+      Promise.resolve({
+        challenge: `reg-${randomBytes(6).toString('hex')}`,
+        user: { id: 'dXNlcg', name: o.userName },
+      }),
+    verifyRegistrationResponse: () => {
+      credN += 1;
+      return Promise.resolve({
+        verified: true,
+        registrationInfo: {
+          fmt: nextFmt,
+          aaguid: nextAaguid,
+          userVerified: true,
+          credential: {
+            id: `cred-${String(credN)}`,
+            publicKey: new Uint8Array([credN, 2, 3]),
+            counter: 0,
+            transports: ['usb'],
+          },
+        },
+      });
+    },
+    generateAuthenticationOptions: () =>
+      Promise.resolve({ challenge: `auth-${randomBytes(6).toString('hex')}` }),
+    verifyAuthenticationResponse: () =>
+      Promise.resolve({
+        verified: true,
+        authenticationInfo: { newCounter: nextCounter, userVerified: true },
+      }),
+  };
+
+  let app: Awaited<ReturnType<typeof buildAdminApp>>;
+  let adminId = '';
+  let agentId = '';
+
+  const cookies = new Map<string, string>();
+  const jar = () => [...cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+  const take = (res: { headers: Record<string, unknown> }) => {
+    const raw = res.headers['set-cookie'];
+    for (const c of Array.isArray(raw) ? raw : raw ? [raw] : []) {
+      const [pair = ''] = String(c).split(';');
+      const i = pair.indexOf('=');
+      const v = pair.slice(i + 1);
+      if (v === '') cookies.delete(pair.slice(0, i));
+      else cookies.set(pair.slice(0, i), v);
+    }
+  };
+  const call = async (
+    method: 'GET' | 'POST',
+    url: string,
+    opts: { body?: unknown; csrf?: string; form?: Record<string, string> } = {},
+  ) => {
+    const res = await app.inject({
+      method,
+      url,
+      headers: {
+        cookie: jar(),
+        ...(opts.csrf ? { 'x-csrf-token': opts.csrf } : {}),
+        ...(opts.form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
+      },
+      ...(opts.body !== undefined ? { payload: opts.body as object } : {}),
+      ...(opts.form ? { payload: new URLSearchParams(opts.form).toString() } : {}),
+    });
+    take(res);
+    return res;
+  };
+  const csrfFromMfa = async () =>
+    /name="csrf" content="([^"]+)"/.exec((await call('GET', '/mfa')).body)?.[1] ?? '';
+  const audit = async (action?: string) =>
+    (
+      await ctx.pool.query<{ action: string; detail: string | null }>(
+        'SELECT action, detail FROM staff_audit_events WHERE ($1::text IS NULL OR action = $1) ORDER BY created_at, id',
+        [action ?? null],
+      )
+    ).rows;
+
+  const signInThroughSso = async (code: string) => {
+    cookies.clear();
+    const login = await call('GET', '/auth/login');
+    const state = new URL(String(login.headers['location'])).searchParams.get('state') ?? '';
+    return call('GET', `/auth/callback?code=${code}&state=${state}`);
+  };
+  const enrol = async (code: string) => {
+    const csrf = await csrfFromMfa();
+    const opts = await call('POST', '/mfa/register/options', { body: { code }, csrf });
+    expect(opts.statusCode).toBe(200);
+    return call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf });
+  };
+  const keyId = async () =>
+    (
+      await ctx.pool.query<{ credential_id: string }>(
+        "SELECT k.credential_id FROM staff_security_keys k JOIN staff_users s ON s.id = k.staff_user_id WHERE s.auth_subject = 'sub-admin' AND k.revoked_at IS NULL LIMIT 1",
+      )
+    ).rows[0]?.credential_id ?? 'none';
+  const hash = (c: string) => enrolmentCodeHash(c);
+
+  beforeAll(async () => {
+    ctx = await createTestDatabase();
+    conn = connectSupport(new URL(`/${ctx.name}`, process.env['DATABASE_URL']).href, 4);
+    const ins = async (sub: string, email: string, role: string) =>
+      (
+        await ctx.pool.query<{ id: string }>(
+          'INSERT INTO staff_users (auth_subject, email, role) VALUES ($1,$2,$3) RETURNING id',
+          [sub, email, role],
+        )
+      ).rows[0]?.id ?? '';
+    adminId = await ins('sub-admin', 'admin@corp.test', 'admin');
+    agentId = await ins('sub-agent', 'agent@corp.test', 'support');
+    const another = await ins('sub-other', 'other@corp.test', 'admin');
+    // Bootstrap through the database (break-glass), as the runbook says: first admin's code, issued by another admin row.
+    for (const [who, code] of [
+      [adminId, 'ADMIN-CODE-0001'],
+      [agentId, 'AGENT-CODE-0001'],
+    ] as const) {
+      await ctx.pool.query(
+        "INSERT INTO staff_enrolments (staff_user_id, code_hash, issued_by, expires_at) VALUES ($1,$2,$3, now() + interval '1 hour')",
+        [who, hash(code), another],
+      );
+    }
+    for (const [code, id] of [
+      ['admin', idp()],
+      ['agent', idp({ authSubject: 'sub-agent', email: 'agent@corp.test' })],
+    ] as const)
+      identities.set(code, id);
+    identities.set('wrongorg', idp({ organizationId: 'org_users' }));
+    identities.set('magic', idp({ authMethod: 'MagicAuth' }));
+    identities.set('stranger', idp({ authSubject: 'sub-nobody', email: 'nobody@corp.test' }));
+    app = await buildAdminApp({
+      db: conn.db,
+      sso,
+      ssoPolicy: { staffOrganizationId: 'org_staff', emailDomain: 'corp.test' },
+      webauthn: createWebAuthn({
+        rpId: 'admin.corp.test',
+        rpName: 'x',
+        origin: ORIGIN,
+        allowedAaguids: [AAGUID],
+        lib: lib as never,
+      }),
+      sessionSecret: randomBytes(32).toString('base64'),
+      now: () => clock,
+    });
+  });
+  afterAll(async () => {
+    await app.close();
+    await conn.close();
+    await ctx.drop();
+  });
+
+  it('sends the browser to the identity provider with a sealed state cookie and refuses a replayed or forged state', async () => {
+    cookies.clear();
+    const login = await call('GET', '/auth/login');
+    expect(login.statusCode).toBe(303);
+    expect(String(login.headers['location'])).toMatch(/^https:\/\/idp\.test\/authorize\?state=/);
+    expect(cookies.has('__Host-admin_state')).toBe(true);
+    expect((await call('GET', '/auth/callback?code=admin&state=forged')).statusCode).toBe(403);
+    expect((await call('GET', '/auth/callback?code=admin')).statusCode).toBe(403);
+  });
+
+  it('refuses a wrong organization, a non-SSO login and unknown staff, and records each', async () => {
+    for (const code of ['wrongorg', 'magic', 'stranger']) {
+      expect((await signInThroughSso(code)).statusCode).toBe(403);
+      expect(cookies.has('__Host-admin_session')).toBe(false);
+    }
+    const failed = await audit('staff.sign_in_failed');
+    expect(failed.map((f) => f.detail)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('wrong_organization'),
+        expect.stringContaining('not_sso'),
+        expect.stringContaining('unknown_staff'),
+      ]),
+    );
+    expect(
+      failed.every((f) => !f.detail?.includes('nobody@') && !f.detail?.includes('sub-nobody')),
+    ).toBe(true);
+  });
+
+  it('gives an SSO-only session no access to the console', async () => {
+    expect((await signInThroughSso('admin')).statusCode).toBe(303);
+    expect((await call('GET', '/')).statusCode).toBe(303);
+    expect((await call('GET', '/staff')).statusCode).toBe(401);
+    expect((await call('GET', '/mfa')).body).toContain('Register security key');
+  });
+
+  it('enrols a key only with a valid code, the csrf token, an allowlisted AAGUID and a real attestation', async () => {
+    await signInThroughSso('admin');
+    const csrf = await csrfFromMfa();
+    expect(
+      (await call('POST', '/mfa/register/options', { body: { code: 'ADMIN-CODE-0001' } }))
+        .statusCode,
+    ).toBe(401); // no csrf
+    // Wrong code: the key is refused and nothing is stored.
+    await call('POST', '/mfa/register/options', { body: { code: 'WRONG-CODE-9999' }, csrf });
+    expect(
+      (await call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf }))
+        .statusCode,
+    ).toBe(403);
+    // Other AAGUID and none attestation.
+    nextAaguid = '99999999-2222-4333-8444-555555555555';
+    await call('POST', '/mfa/register/options', { body: { code: 'ADMIN-CODE-0001' }, csrf });
+    expect(
+      (await call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf }))
+        .statusCode,
+    ).toBe(403);
+    nextAaguid = AAGUID;
+    nextFmt = 'none';
+    await call('POST', '/mfa/register/options', { body: { code: 'ADMIN-CODE-0001' }, csrf });
+    expect(
+      (await call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf }))
+        .statusCode,
+    ).toBe(403);
+    nextFmt = 'packed';
+    // A challenge is single use.
+    expect(
+      (await call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf }))
+        .statusCode,
+    ).toBe(400);
+    // The real thing.
+    const done = await enrol('ADMIN-CODE-0001');
+    expect(done.statusCode).toBe(200);
+    expect((await ctx.pool.query('SELECT 1 FROM staff_security_keys')).rowCount).toBe(1);
+    expect((await call('GET', '/')).statusCode).toBe(200);
+    // The code cannot be used again.
+    await signInThroughSso('admin');
+    const csrf2 = await csrfFromMfa();
+    await call('POST', '/mfa/register/options', { body: { code: 'ADMIN-CODE-0001' }, csrf: csrf2 });
+    expect(
+      (await call('POST', '/mfa/register/verify', { body: { response: { id: 'x' } }, csrf: csrf2 }))
+        .statusCode,
+    ).toBe(403);
+    const actions = (await audit()).map((a) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['staff.key.enroll', 'staff.sign_in']));
+  });
+
+  it('signs in with the key, advancing the counter, and retires a key whose counter goes back', async () => {
+    await signInThroughSso('admin');
+    expect((await call('GET', '/mfa')).body).toContain('Use security key');
+    const csrf = await csrfFromMfa();
+    nextCounter = 5;
+    await call('POST', '/mfa/assert/options', { csrf });
+    expect(
+      (
+        await call('POST', '/mfa/assert/verify', {
+          body: { response: { id: await keyId() } },
+          csrf,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await call('GET', '/')).statusCode).toBe(200);
+    // Replay with a lower counter.
+    await signInThroughSso('admin');
+    const csrf2 = await csrfFromMfa();
+    nextCounter = 3;
+    await call('POST', '/mfa/assert/options', { csrf: csrf2 });
+    expect(
+      (
+        await call('POST', '/mfa/assert/verify', {
+          body: { response: { id: await keyId() } },
+          csrf: csrf2,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await audit('staff.key.clone_suspected')).length).toBe(1);
+    expect((await call('GET', '/')).statusCode).toBe(303);
+    // With its only key retired the admin must be re-enrolled.
+    expect((await call('POST', '/mfa/assert/options', { csrf: csrf2 })).statusCode).toBe(409);
+  });
+
+  it('lets an admin add staff, issue an enrolment code once, and disable; support staff cannot', async () => {
+    // Re-enrol the admin with a fresh code issued by the other admin (database).
+    await ctx.pool.query(
+      "INSERT INTO staff_enrolments (staff_user_id, code_hash, issued_by, expires_at) SELECT $1,$2,id,now()+interval '1 hour' FROM staff_users WHERE auth_subject='sub-other'",
+      [adminId, hash('ADMIN-CODE-0002')],
+    );
+    await signInThroughSso('admin');
+    expect((await enrol('ADMIN-CODE-0002')).statusCode).toBe(200);
+    const csrf =
+      (await call('GET', '/staff')).body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    expect(csrf).not.toBe('');
+    expect(
+      (
+        await call('POST', '/staff', {
+          form: { email: 'new@corp.test', authSubject: 'sub-new', role: 'support' },
+        })
+      ).statusCode,
+    ).toBe(400); // no csrf
+    expect(
+      (
+        await call('POST', '/staff', {
+          form: { _csrf: csrf, email: 'x@evil.test', authSubject: 's', role: 'support' },
+        })
+      ).statusCode,
+    ).toBe(400); // wrong domain
+    expect(
+      (
+        await call('POST', '/staff', {
+          form: { _csrf: csrf, email: 'new@corp.test', authSubject: 'sub-new', role: 'support' },
+        })
+      ).statusCode,
+    ).toBe(303);
+    expect(
+      (
+        await call('POST', '/staff', {
+          form: { _csrf: csrf, email: 'dup@corp.test', authSubject: 'sub-new', role: 'support' },
+        })
+      ).statusCode,
+    ).toBe(409);
+    const list = await call('GET', '/staff');
+    expect(list.body).toContain('new@corp.test');
+    const newId =
+      (
+        await ctx.pool.query<{ id: string }>(
+          "SELECT id FROM staff_users WHERE auth_subject='sub-new'",
+        )
+      ).rows[0]?.id ?? '';
+    const issued = await call('POST', `/staff/${newId}/enrol`, { form: { _csrf: csrf } });
+    expect(issued.statusCode).toBe(200);
+    const code = /<code>([A-Z2-9-]+)<\/code>/.exec(issued.body)?.[1] ?? '';
+    expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+    const stored = await ctx.pool.query<{ code_hash: string }>(
+      'SELECT code_hash FROM staff_enrolments WHERE staff_user_id = $1',
+      [newId],
+    );
+    expect(stored.rows[0]?.code_hash).toBe(
+      createHash('sha256').update(code.replaceAll('-', '')).digest('hex'),
+    );
+    expect((await call('GET', '/staff')).body).not.toContain(code);
+    // Disabling takes effect on the next request of that member and of any session of theirs.
+    expect(
+      (await call('POST', `/staff/${newId}/disable`, { form: { _csrf: csrf } })).statusCode,
+    ).toBe(303);
+    expect(
+      (
+        await ctx.pool.query<{ disabled_at: Date | null }>(
+          'SELECT disabled_at FROM staff_users WHERE id = $1',
+          [newId],
+        )
+      ).rows[0]?.disabled_at,
+    ).not.toBeNull();
+    // A support member signs in (own key) and is refused the staff pages.
+    await signInThroughSso('agent');
+    expect((await enrol('AGENT-CODE-0001')).statusCode).toBe(200);
+    expect((await call('GET', '/')).statusCode).toBe(200);
+    expect((await call('GET', '/staff')).statusCode).toBe(403);
+  });
+
+  it('ends a session at once when the member is disabled', async () => {
+    expect((await call('GET', '/')).statusCode).toBe(200); // the support member from the last test
+    await ctx.pool.query(
+      "UPDATE staff_users SET disabled_at = now() WHERE auth_subject = 'sub-agent'",
+    );
+    expect((await call('GET', '/')).statusCode).toBe(303);
+    expect((await call('GET', '/auth/login')).statusCode).toBe(303);
+    expect((await signInThroughSso('agent')).statusCode).toBe(403);
+  });
+
+  it('expires an idle session and sends security headers on every response', async () => {
+    await signInThroughSso('admin');
+    expect((await call('GET', '/mfa')).statusCode).toBe(200);
+    clock += 31 * 60_000;
+    const stale = await call('GET', '/mfa');
+    expect(stale.statusCode).toBe(303);
+    const res = await call('GET', '/healthz');
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+  });
+});

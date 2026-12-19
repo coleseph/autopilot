@@ -1,0 +1,547 @@
+/**
+ * The support console web app (docs/design/T-512.md sections 2 and 5). Sign-in is two steps: the
+ * company identity provider (SSO), then a hardware security key checked here. Until both pass the
+ * session has no data access. Every request looks the staff member up again, so disabling someone
+ * takes effect at once. The app holds only the `autopilot_support` login.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import formbody from '@fastify/formbody';
+import rateLimit from '@fastify/rate-limit';
+import { STAFF_ROLES, type StaffRole } from '@autopilot/contracts';
+import {
+  withStaffTx,
+  type StaffIdentity,
+  type StaffTx,
+  type SupportDatabase,
+} from '@autopilot/db/support';
+import { currentTraceId } from '@autopilot/observability';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { html, page, raw, type Raw } from './html.js';
+import { seal, sealKey, unseal } from './seal.js';
+import {
+  SESSION_COOKIE,
+  cookieHeader,
+  newSession,
+  readSession,
+  sealSession,
+  type AdminSession,
+} from './session.js';
+import { checkSsoIdentity, type SsoPolicy, type StaffSso } from './sso.js';
+import type { WebAuthn } from './webauthn.js';
+
+const STATE_COOKIE = '__Host-admin_state';
+
+export interface AdminDeps {
+  readonly db: SupportDatabase;
+  readonly sso: StaffSso;
+  readonly ssoPolicy: SsoPolicy;
+  readonly webauthn: WebAuthn;
+  readonly sessionSecret: string;
+  readonly now?: () => number;
+  readonly trustProxyHops?: number;
+}
+
+const PUBLIC = (name: string) => {
+  try {
+    return readFileSync(new URL(`../public/${name}`, import.meta.url));
+  } catch {
+    return Buffer.from('');
+  }
+};
+
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const same = (a: string, b: string) => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+function cookieOf(req: FastifyRequest, name: string): string | undefined {
+  const header = req.headers.cookie;
+  if (header === undefined) return undefined;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
+/** One-time enrolment codes look like ABCD-EFGH-IJKL-MNOP (80 bits, no look-alike characters). */
+export function newEnrolmentCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(16);
+  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  return (chars.match(/.{4}/g) ?? []).join('-');
+}
+export const hashEnrolmentCode = (code: string) =>
+  sha256(code.trim().toUpperCase().replaceAll(/[\s-]/g, ''));
+/** The code is hashed without dashes, so the same value works however it is typed. */
+export const enrolmentCodeHash = hashEnrolmentCode;
+
+/** The session without any pending WebAuthn challenge or enrolment hash (they are single use). */
+function withoutCeremony(s: AdminSession): AdminSession {
+  const copy = { ...s };
+  delete copy.challenge;
+  delete copy.enrolHash;
+  return copy;
+}
+
+interface Ctx {
+  readonly session: AdminSession;
+  readonly staff: StaffIdentity;
+}
+
+export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
+  const now = deps.now ?? Date.now;
+  const sessionKey = sealKey(deps.sessionSecret, 'session');
+  const stateKey = sealKey(deps.sessionSecret, 'state');
+  const app = Fastify({
+    trustProxy: (_addr: string, hop: number) => hop < (deps.trustProxyHops ?? 0),
+    bodyLimit: 64 * 1024,
+    logger: false,
+  });
+  await app.register(formbody);
+  await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
+  const staffTx = <T>(fn: (tx: StaffTx) => Promise<T>) =>
+    withStaffTx(deps.db, { traceId: currentTraceId() ?? randomBytes(8).toString('hex') }, fn);
+
+  app.addHook('onSend', (_req, reply, payload, done) => {
+    reply.header('cache-control', 'no-store');
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('strict-transport-security', 'max-age=63072000; includeSubDomains');
+    reply.header(
+      'content-security-policy',
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    );
+    done(null, payload);
+  });
+
+  const send = (reply: FastifyReply, status: number, body: string) =>
+    reply.code(status).type('text/html; charset=utf-8').send(body);
+  const deny = (reply: FastifyReply, status = 403) =>
+    send(
+      reply,
+      status,
+      page(
+        'Not allowed',
+        html`<h1>Not allowed</h1>
+          <p><a href="/auth/login">Sign in</a></p>`,
+      ),
+    );
+  const refresh = (reply: FastifyReply, s: AdminSession) =>
+    reply.header(
+      'set-cookie',
+      cookieHeader(SESSION_COOKIE, sealSession(sessionKey, { ...s, lastSeen: now() }), 8 * 3600),
+    );
+
+  /** The session, with a fresh staff lookup. Null means "not signed in" (the caller redirects or refuses). */
+  async function context(req: FastifyRequest, stage: 'sso' | 'full'): Promise<Ctx | null> {
+    const session = readSession(sessionKey, cookieOf(req, SESSION_COOKIE), now());
+    if (session === null) return null;
+    if (stage === 'full' && session.stage !== 'full') return null;
+    const staff = await staffTx((tx) => tx.lookup(session.authSubject));
+    if (staff === null || staff.staffId !== session.staffId) return null;
+    return { session, staff };
+  }
+
+  function csrfOk(req: FastifyRequest, s: AdminSession): boolean {
+    const header = req.headers['x-csrf-token'];
+    const body = (req.body as { _csrf?: unknown } | undefined)?._csrf;
+    const given = typeof header === 'string' ? header : typeof body === 'string' ? body : '';
+    return given !== '' && same(given, s.csrf);
+  }
+
+  const staticFiles: Record<string, [Buffer, string]> = {
+    '/static/admin.js': [PUBLIC('admin.js'), 'text/javascript; charset=utf-8'],
+    '/static/admin.css': [PUBLIC('admin.css'), 'text/css; charset=utf-8'],
+  };
+  for (const [path, [body, type]] of Object.entries(staticFiles)) {
+    app.get(path, (_req, reply) => reply.type(type).send(body));
+  }
+  app.get('/healthz', () => ({ ok: true }));
+
+  // ---- sign-in: SSO ----
+  app.get('/auth/login', (_req, reply) => {
+    const state = randomBytes(24).toString('base64url');
+    reply.header(
+      'set-cookie',
+      cookieHeader(STATE_COOKIE, seal(stateKey, { state, at: now() }), 600),
+    );
+    return reply.redirect(deps.sso.authorizationUrl(state), 303);
+  });
+
+  const CallbackQuery = z.object({
+    code: z.string().min(1).max(2048),
+    state: z.string().min(1).max(256),
+  });
+  app.get('/auth/callback', async (req, reply) => {
+    const q = CallbackQuery.safeParse(req.query);
+    const stored = unseal(stateKey, cookieOf(req, STATE_COOKIE) ?? '') as {
+      state?: string;
+      at?: number;
+    } | null;
+    reply.header('set-cookie', cookieHeader(STATE_COOKIE, '', 0));
+    if (
+      !q.success ||
+      !stored?.state ||
+      !same(stored.state, q.data.state) ||
+      now() - (stored.at ?? 0) > 600_000
+    ) {
+      return deny(reply);
+    }
+    let identity;
+    try {
+      identity = await deps.sso.exchange(q.data.code);
+    } catch {
+      return deny(reply, 502);
+    }
+    const hashed = sha256(identity.authSubject).slice(0, 12);
+    const refusal = checkSsoIdentity(identity, deps.ssoPolicy);
+    if (refusal !== null) {
+      await staffTx((tx) =>
+        tx.record(null, 'staff.sign_in_failed', `reason=${refusal} subject=${hashed}`),
+      );
+      return deny(reply);
+    }
+    const staff = await staffTx((tx) => tx.lookup(identity.authSubject));
+    if (staff === null) {
+      await staffTx((tx) =>
+        tx.record(null, 'staff.sign_in_failed', `reason=unknown_staff subject=${hashed}`),
+      );
+      return deny(reply);
+    }
+    refresh(
+      reply,
+      newSession('sso', { staffId: staff.staffId, authSubject: identity.authSubject }, now()),
+    );
+    return reply.redirect('/mfa', 303);
+  });
+
+  app.post('/auth/logout', (_req, reply) => {
+    reply.header('set-cookie', cookieHeader(SESSION_COOKIE, '', 0));
+    return reply.redirect('/auth/login', 303);
+  });
+
+  // ---- sign-in: hardware key ----
+  app.get('/mfa', async (req, reply) => {
+    const ctx = await context(req, 'sso');
+    if (ctx === null) return reply.redirect('/auth/login', 303);
+    refresh(reply, ctx.session);
+    const enrolled = ctx.staff.keyCount > 0;
+    const body = html`<h1>Security key</h1>
+      <meta name="csrf" content="${ctx.session.csrf}" />
+      <p id="status" class="note"></p>
+      ${
+        enrolled
+          ? html`<p>Use the security key registered to your account.</p>
+              <button id="assert" type="button">Use security key</button>`
+          : html`<p>
+                You have no security key yet. An admin gives you a one-time code; enter it, then
+                touch a company-issued key.
+              </p>
+              <label>One-time code <input id="code" autocomplete="off" maxlength="40" /></label>
+              <button id="register" type="button">Register security key</button>`
+      }`;
+    return send(reply, 200, page('Security key', body, '/static/admin.js'));
+  });
+
+  const jsonErr = (reply: FastifyReply, status: number) =>
+    reply.code(status).send({ error: 'refused' });
+  const OptionsBody = z.object({ code: z.string().min(8).max(64).optional() });
+  const WithResponse = z.object({ response: z.record(z.string(), z.unknown()) });
+
+  app.post(
+    '/mfa/register/options',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const ctx = await context(req, 'sso');
+      if (ctx === null || ctx.session.stage !== 'sso' || !csrfOk(req, ctx.session))
+        return jsonErr(reply, 401);
+      const body = OptionsBody.safeParse(req.body);
+      if (!body.success || body.data.code === undefined) return jsonErr(reply, 400);
+      const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
+      const { options, challenge } = await deps.webauthn.registrationOptions(
+        { staffId: ctx.staff.staffId, email: ctx.staff.email },
+        keys,
+      );
+      refresh(reply, { ...ctx.session, challenge, enrolHash: hashEnrolmentCode(body.data.code) });
+      return { options };
+    },
+  );
+
+  app.post(
+    '/mfa/register/verify',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const ctx = await context(req, 'sso');
+      if (ctx === null || ctx.session.stage !== 'sso' || !csrfOk(req, ctx.session))
+        return jsonErr(reply, 401);
+      const body = WithResponse.safeParse(req.body);
+      const { challenge, enrolHash } = ctx.session;
+      // The challenge is single use: it is cleared in the cookie whatever happens next.
+      refresh(reply, withoutCeremony(ctx.session));
+      if (!body.success || challenge === undefined || enrolHash === undefined)
+        return jsonErr(reply, 400);
+      const result = await deps.webauthn.verifyRegistration(body.data.response, challenge);
+      if (!result.ok) {
+        await staffTx((tx) =>
+          tx.record(ctx.staff.staffId, 'staff.sign_in_failed', `reason=register_${result.reason}`),
+        );
+        return jsonErr(reply, 403);
+      }
+      try {
+        await staffTx((tx) =>
+          tx.registerKey({ staffId: ctx.staff.staffId, codeHash: enrolHash, ...result.key }),
+        );
+      } catch {
+        await staffTx((tx) =>
+          tx.record(ctx.staff.staffId, 'staff.sign_in_failed', 'reason=bad_enrolment_code'),
+        );
+        return jsonErr(reply, 403);
+      }
+      await staffTx((tx) => tx.record(ctx.staff.staffId, 'staff.sign_in', 'method=enrol'));
+      refresh(
+        reply,
+        newSession(
+          'full',
+          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          now(),
+        ),
+      );
+      return { ok: true };
+    },
+  );
+
+  app.post(
+    '/mfa/assert/options',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const ctx = await context(req, 'sso');
+      if (ctx === null || ctx.session.stage !== 'sso' || !csrfOk(req, ctx.session))
+        return jsonErr(reply, 401);
+      const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
+      if (keys.length === 0) return jsonErr(reply, 409);
+      const { options, challenge } = await deps.webauthn.authenticationOptions(keys);
+      refresh(reply, { ...ctx.session, challenge });
+      return { options };
+    },
+  );
+
+  app.post(
+    '/mfa/assert/verify',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const ctx = await context(req, 'sso');
+      if (ctx === null || ctx.session.stage !== 'sso' || !csrfOk(req, ctx.session))
+        return jsonErr(reply, 401);
+      const body = WithResponse.safeParse(req.body);
+      const challenge = ctx.session.challenge;
+      refresh(reply, withoutCeremony(ctx.session));
+      if (!body.success || challenge === undefined) return jsonErr(reply, 400);
+      const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
+      const result = await deps.webauthn.verifyAuthentication(body.data.response, challenge, keys);
+      if (!result.ok) {
+        await staffTx((tx) =>
+          tx.record(ctx.staff.staffId, 'staff.sign_in_failed', 'reason=assertion'),
+        );
+        return jsonErr(reply, 403);
+      }
+      const advanced = await staffTx((tx) =>
+        tx.advanceCounter(result.credentialId, result.newCounter),
+      );
+      if (!advanced) return jsonErr(reply, 403); // the key was retired as possibly cloned (audited by the database)
+      await staffTx((tx) => tx.record(ctx.staff.staffId, 'staff.sign_in', 'method=key'));
+      refresh(
+        reply,
+        newSession(
+          'full',
+          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          now(),
+        ),
+      );
+      return { ok: true };
+    },
+  );
+
+  // ---- signed in ----
+  const layout = (ctx: Ctx, title: string, body: Raw): string =>
+    page(
+      title,
+      html`<p class="note">${ctx.staff.email} · ${ctx.staff.role}
+        <form method="post" action="/auth/logout" class="inline"><input type="hidden" name="_csrf" value="${ctx.session.csrf}"><button>Sign out</button></form></p>
+        ${body}`,
+    );
+
+  const guard = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    role?: StaffRole,
+  ): Promise<Ctx | null> => {
+    const ctx = await context(req, 'full');
+    if (ctx === null) {
+      await deny(reply, 401);
+      return null;
+    }
+    if (role !== undefined && ctx.staff.role !== role) {
+      await deny(reply, 403);
+      return null;
+    }
+    refresh(reply, ctx.session);
+    return ctx;
+  };
+
+  app.get('/', async (req, reply) => {
+    const ctx = await context(req, 'full');
+    if (ctx === null) return reply.redirect('/auth/login', 303);
+    refresh(reply, ctx.session);
+    return send(
+      reply,
+      200,
+      layout(
+        ctx,
+        'Support console',
+        html`<h1>Support console</h1>
+          <ul>
+            ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
+          </ul>`,
+      ),
+    );
+  });
+
+  // ---- staff administration (admins only) ----
+  app.get('/staff', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const staff = await staffTx((tx) => tx.listStaff(ctx.staff.staffId));
+    const rows = staff.map(
+      (s) =>
+        html`<tr>
+          <td>${s.email}</td>
+          <td>${s.role}</td>
+          <td>${s.disabledAt === null ? 'active' : 'disabled'}</td>
+          <td>${s.keyCount}</td>
+          <td>
+            ${
+              s.disabledAt === null && s.id !== ctx.staff.staffId
+                ? html`<form method="post" action="/staff/${s.id}/enrol">
+                      <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
+                        New enrolment code
+                      </button>
+                    </form>
+                    <form method="post" action="/staff/${s.id}/disable">
+                      <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
+                        Disable
+                      </button>
+                    </form>`
+                : raw('')
+            }
+          </td>
+        </tr>`,
+    );
+    return send(
+      reply,
+      200,
+      layout(
+        ctx,
+        'Staff',
+        html`<h1>Staff</h1>
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Keys</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+          <h2>Add staff</h2>
+          <form method="post" action="/staff">
+            <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+            <label>Email <input name="email" type="email" required /></label>
+            <label>Identity provider subject <input name="authSubject" required /></label>
+            <label
+              >Role
+              <select name="role">
+                ${STAFF_ROLES.map((r) => html`<option>${r}</option>`)}
+              </select></label
+            >
+            <button>Add</button>
+          </form>`,
+      ),
+    );
+  });
+
+  const CreateBody = z.object({
+    email: z.email().max(200),
+    authSubject: z.string().min(1).max(200),
+    role: z.enum(STAFF_ROLES),
+    _csrf: z.string(),
+  });
+  app.post('/staff', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const body = CreateBody.safeParse(req.body);
+    if (!csrfOk(req, ctx.session) || !body.success) return deny(reply, 400);
+    if (!body.data.email.toLowerCase().endsWith(`@${deps.ssoPolicy.emailDomain.toLowerCase()}`))
+      return deny(reply, 400);
+    try {
+      await staffTx((tx) => tx.createStaff(ctx.staff.staffId, body.data));
+    } catch {
+      return deny(reply, 409);
+    }
+    return reply.redirect('/staff', 303);
+  });
+
+  const IdParam = z.object({ id: z.uuid() });
+  app.post('/staff/:id/enrol', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const p = IdParam.safeParse(req.params);
+    if (!csrfOk(req, ctx.session) || !p.success) return deny(reply, 400);
+    const code = newEnrolmentCode();
+    try {
+      await staffTx((tx) =>
+        tx.issueEnrolment(ctx.staff.staffId, p.data.id, enrolmentCodeHash(code), 60),
+      );
+    } catch {
+      return deny(reply, 409);
+    }
+    // Shown once, here only. It is stored hashed and expires in an hour.
+    return send(
+      reply,
+      200,
+      layout(
+        ctx,
+        'Enrolment code',
+        html`<h1>Enrolment code</h1>
+          <p>Give this to the staff member in person. It works once and expires in 60 minutes.</p>
+          <p><code>${code}</code></p>
+          <p><a href="/staff">Back to staff</a></p>`,
+      ),
+    );
+  });
+
+  app.post('/staff/:id/disable', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const p = IdParam.safeParse(req.params);
+    if (!csrfOk(req, ctx.session) || !p.success) return deny(reply, 400);
+    try {
+      await staffTx((tx) => tx.disableStaff(ctx.staff.staffId, p.data.id));
+    } catch {
+      return deny(reply, 409);
+    }
+    return reply.redirect('/staff', 303);
+  });
+
+  return app;
+}
