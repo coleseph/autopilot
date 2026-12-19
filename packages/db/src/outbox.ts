@@ -78,12 +78,19 @@ export async function claimOutbox(
   return (await claimOutboxBatch(tx, limit, topics)).messages;
 }
 
+function assertLease(seconds: number): void {
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
+    throw new Error('lease must be 1..3600 seconds');
+}
+
 /** `claimOutbox`, also reporting the rows it marked dead so the drainer can log them (T-711). */
 export async function claimOutboxBatch(
   tx: Tx,
   limit = 50,
   topics?: readonly OutboxTopic[],
+  leaseSeconds = OUTBOX_LEASE_SECONDS,
 ): Promise<OutboxClaim> {
+  assertLease(leaseSeconds);
   const dead: DeadOutboxRow[] = [];
   if (topics?.length === 0) return { messages: [], dead };
   const due = or(isNull(outbox.availableAt), lte(outbox.availableAt, sql`now()`));
@@ -100,7 +107,7 @@ export async function claimOutboxBatch(
     .update(outbox)
     .set({
       attempts: sql`${outbox.attempts} + 1`,
-      availableAt: sql`now() + make_interval(secs => ${OUTBOX_LEASE_SECONDS})`,
+      availableAt: sql`now() + make_interval(secs => ${leaseSeconds})`,
     })
     .where(
       inArray(
@@ -134,6 +141,45 @@ export async function claimOutboxBatch(
     });
   }
   return { messages, dead };
+}
+
+/**
+ * Pushes a leased row's lease forward while its handler still runs (T-711), so a slow handler is
+ * never re-leased and delivered twice. Returns whether the row was still pending.
+ */
+export async function extendOutboxLease(
+  tx: Tx,
+  id: string,
+  leaseSeconds = OUTBOX_LEASE_SECONDS,
+): Promise<boolean> {
+  assertLease(leaseSeconds);
+  const rows = await tx
+    .update(outbox)
+    .set({ availableAt: sql`now() + make_interval(secs => ${leaseSeconds})` })
+    .where(and(eq(outbox.id, id), eq(outbox.status, 'pending')))
+    .returning({ id: outbox.id });
+  return rows.length > 0;
+}
+
+/**
+ * Hands leased rows back without running them (a per-topic or per-user limit was full): due again
+ * after `delaySeconds`, and the claim does not count as an attempt. Returns the rows released.
+ */
+export async function releaseOutbox(
+  tx: Tx,
+  ids: readonly string[],
+  delaySeconds = 1,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await tx
+    .update(outbox)
+    .set({
+      availableAt: sql`now() + make_interval(secs => ${delaySeconds})`,
+      attempts: sql`greatest(${outbox.attempts} - 1, 0)`,
+    })
+    .where(and(inArray(outbox.id, [...ids]), eq(outbox.status, 'pending')))
+    .returning({ id: outbox.id });
+  return rows.length;
 }
 
 export async function markOutboxDelivered(tx: Tx, ids: readonly string[]): Promise<void> {
