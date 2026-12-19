@@ -32,7 +32,7 @@ GRANT USAGE, CREATE ON SCHEMA public TO autopilot_migrator;
 --> statement-breakpoint
 -- UUID v7 (RFC 9562): 48-bit Unix ms timestamp, version 7, variant 10, random rest.
 CREATE OR REPLACE FUNCTION uuid_generate_v7() RETURNS uuid
-LANGUAGE plpgsql VOLATILE PARALLEL SAFE AS $$
+LANGUAGE plpgsql VOLATILE PARALLEL SAFE SET search_path = public, pg_temp AS $$
 DECLARE
   b bytea := uuid_send(gen_random_uuid());
   ms bigint := floor(extract(epoch FROM clock_timestamp()) * 1000);
@@ -46,12 +46,12 @@ $$;
 --> statement-breakpoint
 -- The request's user, set per transaction by withUserTx (T-102). NULL when unset, so RLS returns no rows.
 CREATE OR REPLACE FUNCTION app_current_user_id() RETURNS uuid
-LANGUAGE sql STABLE PARALLEL SAFE AS $$
+LANGUAGE sql STABLE PARALLEL SAFE SET search_path = public, pg_temp AS $$
   SELECT nullif(current_setting('app.user_id', true), '')::uuid
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION app_set_updated_at() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   NEW.updated_at := now();
   RETURN NEW;
@@ -62,7 +62,7 @@ $$;
 -- when it comes from a foreign-key cascade (trigger depth > 1), i.e. from deleting the users row,
 -- which only the worker role may do (account deletion, T-210). Direct DELETEs are rejected.
 CREATE OR REPLACE FUNCTION app_reject_mutation() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' AND pg_trigger_depth() > 1 THEN
     RETURN OLD;
@@ -74,7 +74,7 @@ $$;
 --> statement-breakpoint
 -- S3 intents (EEO, veteran, disability, criminal, DOB, IDs) may only be stored in enc_value.
 CREATE OR REPLACE FUNCTION app_reject_plaintext_s3() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF NEW.value IS NOT NULL AND EXISTS (
     SELECT 1 FROM question_intents qi WHERE qi.id = NEW.intent_id AND qi.sensitivity = 'S3'
