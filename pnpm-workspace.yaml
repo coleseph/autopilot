@@ -11,3 +11,8 @@ packages:
 # The two release-age rules are excluded in ci.yml for the same reason. Revisit before launch (T-510).
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
+
+# Next.js lists sharp (and its LGPL libvips binaries) as an optional dependency for image
+# optimisation. The app uses no next/image (apps/web sets images.unoptimized), so drop it (T-110).
+overrides:
+  sharp: '-'

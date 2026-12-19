@@ -43,3 +43,12 @@ and sends every message themselves.
   per approval, and never anything else on LinkedIn. Source:
   [Getting access to LinkedIn APIs](https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access).
   T-606 must re-check both before enabling the channel.
+
+## Content agent (`src/content`, T-606)
+
+`contentPlan({ platform, angle }, deps)` drafts one LinkedIn post or blog article from the user's own facts through the gateway route `draftPost` (Sonnet 5.5, medium effort, never cached).
+
+- **Which facts**: only facts that are `isPublic`, not `neverUse` and user-verified (`eligiblePostFacts`), at most 12, and at least 2 are needed. Private facts never reach the prompt.
+- **Provenance** (`checkPostProvenance`, runs before a draft exists): every cited fact id was supplied; every number in the post appears in a cited fact; no link, address or @-mention the facts lack; none of the user's banned phrases; platform length limits; a title for blogs; at most 3 hashtags. A failing post fails the run and creates nothing. The full claim validator (T-401) re-checks the stored draft when it lands.
+- **Publishing**: the draft is a `post` action on the `copy` channel, so it waits for the user's per-action approval (T-607) and the user posts it themselves. No social API is called. `linkedin_share` stays disabled: LinkedIn's member-share permission is open (see the channel check above), but it needs its own OAuth consent and token storage, which no item has built yet; enabling it means adding that consent flow, then the channel in `ENABLED_CHANNELS`.
+- **Blog export** (`exportBlogMarkdown`): an approved blog draft becomes a Markdown file with front matter and `draft: true`, for the portfolio site (T-605). The title is JSON-quoted so it cannot break the front matter.
