@@ -45,3 +45,11 @@ export {
 export { intentByKey, isRisky, TAXONOMY, TAXONOMY_VERSION } from './taxonomy/index.js';
 export { taxonomyExemplars } from './exemplars.js';
 export type * from './types.js';
+export {
+  loadPacks,
+  packFor,
+  PackSchema,
+  PackQuestionSchema,
+  type Pack,
+  type PackQuestion,
+} from './packs.js';

@@ -1,0 +1,113 @@
+family: people
+title: 'Recruiting and People'
+research_notes: >-
+  Forms ask for years of full-cycle recruiting, ATS tools and HR certifications (SHRM, PHR).
+questions:
+  - id: people-01
+    text: 'How many years of experience do you have with technical recruiting?'
+    intent: years_experience_skill
+    topic: 'technical recruiting'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with technical recruiting'
+  - id: people-02
+    text: 'How many years of experience do you have with full-cycle recruiting?'
+    intent: years_experience_skill
+    topic: 'full-cycle recruiting'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with full-cycle recruiting'
+  - id: people-03
+    text: 'How many years of experience do you have with sourcing?'
+    intent: years_experience_skill
+    topic: 'sourcing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with sourcing'
+  - id: people-04
+    text: 'How many years of experience do you have with Greenhouse?'
+    intent: years_experience_skill
+    topic: 'Greenhouse'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Greenhouse'
+  - id: people-05
+    text: 'How many years of experience do you have with Lever?'
+    intent: years_experience_skill
+    topic: 'Lever'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Lever'
+  - id: people-06
+    text: 'How many years of experience do you have with HRIS?'
+    intent: years_experience_skill
+    topic: 'HRIS'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with HRIS'
+  - id: people-07
+    text: 'Do you have experience with compensation?'
+    intent: has_skill_experience
+    topic: 'compensation'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with compensation?'
+  - id: people-08
+    text: 'Do you have experience with employee relations?'
+    intent: has_skill_experience
+    topic: 'employee relations'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with employee relations?'
+  - id: people-09
+    text: 'Do you have experience with Workday?'
+    intent: has_skill_experience
+    topic: 'Workday'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Workday?'
+  - id: people-10
+    text: 'Do you have experience with applicant tracking systems?'
+    intent: has_skill_experience
+    topic: 'applicant tracking systems'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with applicant tracking systems?'
+  - id: people-11
+    text: 'Have you worked with technical recruiting in a production environment?'
+    intent: has_skill_experience
+    topic: 'technical recruiting'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: people-12
+    text: 'Describe a project where you used full-cycle recruiting'
+    intent: describe_project
+    topic: 'full-cycle recruiting'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving full-cycle recruiting'
+  - id: people-13
+    text: 'Do you hold any certifications, for example an HR certification such as SHRM-CP or PHR?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: people-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

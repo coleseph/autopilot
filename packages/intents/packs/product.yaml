@@ -1,0 +1,113 @@
+family: product
+title: 'Product Management'
+research_notes: >-
+  Screeners ask for years of product management, domain experience (B2B, consumer, platform) and a project walk-through.
+questions:
+  - id: product-01
+    text: 'How many years of experience do you have with product management?'
+    intent: years_experience_skill
+    topic: 'product management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with product management'
+  - id: product-02
+    text: 'How many years of experience do you have with roadmapping?'
+    intent: years_experience_skill
+    topic: 'roadmapping'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with roadmapping'
+  - id: product-03
+    text: 'How many years of experience do you have with A/B testing?'
+    intent: years_experience_skill
+    topic: 'A/B testing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with A/B testing'
+  - id: product-04
+    text: 'How many years of experience do you have with SQL?'
+    intent: years_experience_skill
+    topic: 'SQL'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with SQL'
+  - id: product-05
+    text: 'How many years of experience do you have with user research?'
+    intent: years_experience_skill
+    topic: 'user research'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with user research'
+  - id: product-06
+    text: 'How many years of experience do you have with agile?'
+    intent: years_experience_skill
+    topic: 'agile'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with agile'
+  - id: product-07
+    text: 'Do you have experience with go-to-market?'
+    intent: has_skill_experience
+    topic: 'go-to-market'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with go-to-market?'
+  - id: product-08
+    text: 'Do you have experience with stakeholder management?'
+    intent: has_skill_experience
+    topic: 'stakeholder management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with stakeholder management?'
+  - id: product-09
+    text: 'Do you have experience with B2B SaaS?'
+    intent: has_skill_experience
+    topic: 'B2B SaaS'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with B2B SaaS?'
+  - id: product-10
+    text: 'Do you have experience with analytics?'
+    intent: has_skill_experience
+    topic: 'analytics'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with analytics?'
+  - id: product-11
+    text: 'Have you worked with product management in a production environment?'
+    intent: has_skill_experience
+    topic: 'product management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: product-12
+    text: 'Describe a project where you used roadmapping'
+    intent: describe_project
+    topic: 'roadmapping'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving roadmapping'
+  - id: product-13
+    text: 'Do you hold any certifications, for example a product management certification such as Pragmatic or CSPO?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: product-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

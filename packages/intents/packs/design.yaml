@@ -1,0 +1,113 @@
+family: design
+title: 'Design and User Research'
+research_notes: >-
+  Nearly every design form asks for a portfolio link and a project write-up; years per tool are less common.
+questions:
+  - id: design-01
+    text: 'How many years of experience do you have with Figma?'
+    intent: years_experience_skill
+    topic: 'Figma'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Figma'
+  - id: design-02
+    text: 'How many years of experience do you have with user research?'
+    intent: years_experience_skill
+    topic: 'user research'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with user research'
+  - id: design-03
+    text: 'How many years of experience do you have with interaction design?'
+    intent: years_experience_skill
+    topic: 'interaction design'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with interaction design'
+  - id: design-04
+    text: 'How many years of experience do you have with design systems?'
+    intent: years_experience_skill
+    topic: 'design systems'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with design systems'
+  - id: design-05
+    text: 'How many years of experience do you have with prototyping?'
+    intent: years_experience_skill
+    topic: 'prototyping'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with prototyping'
+  - id: design-06
+    text: 'How many years of experience do you have with usability testing?'
+    intent: years_experience_skill
+    topic: 'usability testing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with usability testing'
+  - id: design-07
+    text: 'Do you have experience with visual design?'
+    intent: has_skill_experience
+    topic: 'visual design'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with visual design?'
+  - id: design-08
+    text: 'Do you have experience with accessibility?'
+    intent: has_skill_experience
+    topic: 'accessibility'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with accessibility?'
+  - id: design-09
+    text: 'Do you have experience with Sketch?'
+    intent: has_skill_experience
+    topic: 'Sketch'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Sketch?'
+  - id: design-10
+    text: 'Do you have experience with information architecture?'
+    intent: has_skill_experience
+    topic: 'information architecture'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with information architecture?'
+  - id: design-11
+    text: 'Have you worked with Figma in a production environment?'
+    intent: has_skill_experience
+    topic: 'Figma'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: design-12
+    text: 'Describe a project where you used user research'
+    intent: describe_project
+    topic: 'user research'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving user research'
+  - id: design-13
+    text: 'Do you hold any certifications, for example a design or accessibility certification?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: design-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

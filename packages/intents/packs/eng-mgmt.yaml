@@ -1,0 +1,113 @@
+family: eng-mgmt
+title: 'Engineering Management'
+research_notes: >-
+  Screeners ask for team size and years managing managers. These are numeric fields best answered from the user's confirmed facts.
+questions:
+  - id: eng-mgmt-01
+    text: 'How many years of experience do you have with people management?'
+    intent: years_experience_skill
+    topic: 'people management'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with people management'
+  - id: eng-mgmt-02
+    text: 'How many years of experience do you have with hiring?'
+    intent: years_experience_skill
+    topic: 'hiring'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with hiring'
+  - id: eng-mgmt-03
+    text: 'How many years of experience do you have with agile delivery?'
+    intent: years_experience_skill
+    topic: 'agile delivery'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with agile delivery'
+  - id: eng-mgmt-04
+    text: 'How many years of experience do you have with roadmap planning?'
+    intent: years_experience_skill
+    topic: 'roadmap planning'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with roadmap planning'
+  - id: eng-mgmt-05
+    text: 'How many years of experience do you have with technical strategy?'
+    intent: years_experience_skill
+    topic: 'technical strategy'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with technical strategy'
+  - id: eng-mgmt-06
+    text: 'How many years of experience do you have with Python?'
+    intent: years_experience_skill
+    topic: 'Python'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Python'
+  - id: eng-mgmt-07
+    text: 'Do you have experience with cloud infrastructure?'
+    intent: has_skill_experience
+    topic: 'cloud infrastructure'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with cloud infrastructure?'
+  - id: eng-mgmt-08
+    text: 'Do you have experience with performance management?'
+    intent: has_skill_experience
+    topic: 'performance management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with performance management?'
+  - id: eng-mgmt-09
+    text: 'Do you have experience with cross-functional leadership?'
+    intent: has_skill_experience
+    topic: 'cross-functional leadership'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with cross-functional leadership?'
+  - id: eng-mgmt-10
+    text: 'Do you have experience with budgeting?'
+    intent: has_skill_experience
+    topic: 'budgeting'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with budgeting?'
+  - id: eng-mgmt-11
+    text: 'Have you worked with people management in a production environment?'
+    intent: has_skill_experience
+    topic: 'people management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: eng-mgmt-12
+    text: 'Describe a project where you used hiring'
+    intent: describe_project
+    topic: 'hiring'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving hiring'
+  - id: eng-mgmt-13
+    text: 'Do you hold any certifications, for example a leadership or management certification?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: eng-mgmt-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'
