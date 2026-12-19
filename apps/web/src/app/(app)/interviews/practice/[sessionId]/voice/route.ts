@@ -8,7 +8,11 @@ import { NextResponse } from 'next/server';
 import { sameOrigin } from '../../../../../../lib/api-origin.js';
 import { audioType } from '../../../../../../lib/practice-api.js';
 import { getSession } from '../../../../../../lib/session.js';
-import { MAX_ANSWER_SECONDS, MAX_AUDIO_BYTES } from '../../../../../../lib/voice-recorder.js';
+import {
+  MAX_ANSWER_SECONDS,
+  MAX_AUDIO_BYTES,
+  readLimited,
+} from '../../../../../../lib/voice-recorder.js';
 import { getPracticeSource } from '../../../../../../practice/source.js';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,8 +51,9 @@ export async function POST(
     return fail(422, 'invalid');
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > MAX_AUDIO_BYTES) return fail(413, 'invalid');
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_BYTES) return fail(413, 'invalid');
+  const bytes = await readLimited(request.body, MAX_AUDIO_BYTES);
+  if (bytes === null) return fail(413, 'invalid');
+  if (bytes.byteLength === 0) return fail(422, 'invalid');
 
   const res = await getPracticeSource().answerVoice(sessionId, { bytes, contentType, durationMs });
   if (!res.ok) return fail(STATUS[res.reason], res.reason);

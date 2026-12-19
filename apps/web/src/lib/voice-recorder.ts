@@ -39,3 +39,34 @@ export const MIC_TEXT: Readonly<Record<MicProblem, string>> = {
 };
 
 export const RETENTION_NOTE = 'Recordings are deleted after transcription, within 24 hours.';
+
+/**
+ * Reads a request body with a running byte count and gives up at `max`, so a chunked upload with
+ * no content-length cannot fill memory. Returns null when the body is larger than `max`.
+ */
+export async function readLimited(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+): Promise<Uint8Array | null> {
+  if (body === null) return new Uint8Array(0);
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
+}
