@@ -90,9 +90,9 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G12 Review carry-overs closed
 
-- CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.
 - CO-2: T-508: billing sync idempotency key covers only the pending window.
 - CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
+- CO-8: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.

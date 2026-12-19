@@ -134,7 +134,7 @@ TERMS = {}
 # G12: review follow-ups deferred to launch (watchdog review of #147). Open ones keep the gate red.
 # status: open | done | superseded (superseded needs "by": a gate id or carry-over id).
 CARRYOVERS = [
-    {"id": "CO-1", "sourcePr": 113, "status": "open", "fixPr": None,
+    {"id": "CO-1", "sourcePr": 113, "status": "done", "fixPr": 152,
      "summary": "T-408: undo for an extension-observed submit, as TM-EXT-06 claims."},
     {"id": "CO-2", "sourcePr": 139, "status": "open", "fixPr": None,
      "summary": "T-508: billing sync idempotency key covers only the pending window."},
@@ -148,4 +148,6 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
+    {"id": "CO-8", "sourcePr": 152, "status": "open", "fixPr": None,
+     "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
 ]
