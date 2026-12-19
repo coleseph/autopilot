@@ -11,6 +11,7 @@ import {
   BREAKGLASS_ROLE_NAME_PATTERN,
   databaseAccessScp,
   databaseAccessScpJson,
+  DEPLOY_ROLE_NAME_PATTERNS,
   TASK_ROLE_NAME_PATTERN,
 } from '../src/org-guardrails.js';
 import { asArray, build, resources, type CfnResource } from './helpers.js';
@@ -143,13 +144,46 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s bastion', (_n
 });
 
 describe('organization SCP (CO-15)', () => {
+  it('the deploy exemption matches the GitHub deploy role the CI stacks create', () => {
+    for (const { ci } of Object.values(built.stacks)) {
+      const names = resources(ci)
+        .filter(([, r]) => r.Type === 'AWS::IAM::Role')
+        .map(([, r]) => r.Properties?.['RoleName'])
+        .filter((n): n is string => typeof n === 'string');
+      expect(
+        names.some((n) => glob(DEPLOY_ROLE_NAME_PATTERNS[1]).test(n)),
+        names.join(),
+      ).toBe(true);
+    }
+  });
+
   it('the committed file is generated from org-guardrails.ts', () => {
     const file = readFileSync(new URL('../org/database-access.scp.json', import.meta.url), 'utf8');
     expect(JSON.parse(file)).toEqual(JSON.parse(databaseAccessScpJson()));
   });
 
-  it('denies database login to everyone but the app and break-glass roles, and the query editors to all', () => {
-    const [login, editors] = databaseAccessScp().Statement;
+  it('denies database login to all but the app and break-glass roles, changes to those roles to all but deploy, and the query editors to all', () => {
+    const [login, roles, editors] = databaseAccessScp().Statement;
+    expect(roles?.Action).toEqual(
+      expect.arrayContaining([
+        'iam:CreateRole',
+        'iam:UpdateAssumeRolePolicy',
+        'iam:PutRolePolicy',
+        'iam:AttachRolePolicy',
+      ]),
+    );
+    expect(roles?.Resource).toEqual([
+      'arn:aws:iam::*:role/autopilot-*-task',
+      'arn:aws:iam::*:role/autopilot-breakglass-*',
+    ]);
+    expect(roles?.Condition).toEqual({
+      ArnNotLike: {
+        'aws:PrincipalArn': [
+          'arn:aws:iam::*:role/cdk-hnb659fds-cfn-exec-role-*',
+          'arn:aws:iam::*:role/autopilot-*-github-deploy',
+        ],
+      },
+    });
     expect(login?.Action).toEqual(['rds-db:connect']);
     expect(login?.Condition).toEqual({
       ArnNotLike: {

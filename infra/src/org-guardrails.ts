@@ -11,6 +11,28 @@
 
 export const TASK_ROLE_NAME_PATTERN = 'autopilot-*-task';
 export const BREAKGLASS_ROLE_NAME_PATTERN = 'autopilot-breakglass-*';
+/**
+ * The only principals that may create or change the exempt roles: CloudFormation's execution role
+ * from the CDK bootstrap (default qualifier) and the GitHub deploy role (ci-stack.ts).
+ */
+export const DEPLOY_ROLE_NAME_PATTERNS = [
+  'cdk-hnb659fds-cfn-exec-role-*',
+  'autopilot-*-github-deploy',
+] as const;
+
+/** IAM writes that would let someone take over an exempt role's name or what it can do. */
+export const ROLE_TAMPER_ACTIONS = [
+  'iam:CreateRole',
+  'iam:DeleteRole',
+  'iam:UpdateRole',
+  'iam:UpdateAssumeRolePolicy',
+  'iam:PutRolePolicy',
+  'iam:DeleteRolePolicy',
+  'iam:AttachRolePolicy',
+  'iam:DetachRolePolicy',
+  'iam:PutRolePermissionsBoundary',
+  'iam:DeleteRolePermissionsBoundary',
+] as const;
 
 /** The fixed task role name for a Compute service (see compute.ts). */
 export function taskRoleName(envName: string, service: string): string {
@@ -21,7 +43,7 @@ interface ScpStatement {
   readonly Sid: string;
   readonly Effect: 'Deny';
   readonly Action: string[];
-  readonly Resource: '*';
+  readonly Resource: '*' | string[];
   readonly Condition?: Record<string, Record<string, string[]>>;
 }
 
@@ -45,6 +67,17 @@ export function databaseAccessScp(): ScpDocument {
           ArnNotLike: {
             'aws:PrincipalArn': [role(TASK_ROLE_NAME_PATTERN), role(BREAKGLASS_ROLE_NAME_PATTERN)],
           },
+        },
+      },
+      {
+        // The login exemption is by role name, so nobody but the deploy pipeline may create, re-trust
+        // or re-permission a role with one of those names.
+        Sid: 'DenyExemptRoleChangesExceptDeploy',
+        Effect: 'Deny',
+        Action: [...ROLE_TAMPER_ACTIONS],
+        Resource: [role(TASK_ROLE_NAME_PATTERN), role(BREAKGLASS_ROLE_NAME_PATTERN)],
+        Condition: {
+          ArnNotLike: { 'aws:PrincipalArn': DEPLOY_ROLE_NAME_PATTERNS.map(role) },
         },
       },
       {
