@@ -10,6 +10,7 @@ const RESUME = [
   'Gender: Female',
   'Veteran status: Not a protected veteran',
   'SSN 123-45-6789',
+  'Social Security Number: 900-12-3456',
   'Passport No: X1234567',
   '',
   'Senior Engineer, Initech (2019 - 2021)',
@@ -27,6 +28,9 @@ const SECRETS = [
   'Female',
   'Not a protected veteran',
   '123-45-6789',
+  '900-12-3456',
+  'SSN',
+  'Social Security',
   'X1234567',
   'www.example.test/demo',
 ];
@@ -40,7 +44,7 @@ describe('redactForModel (section 5.1)', () => {
     expect(red.text).toContain('[EMAIL]');
     expect(red.text).toContain('[PHONE]');
     expect(red.text).toContain('[ADDRESS]');
-    expect(red.text.match(/\[REDACTED\]/gu)?.length).toBe(5);
+    expect(red.text.match(/\[REDACTED\]/gu)?.length).toBe(6);
   });
 
   it('keeps work content, dates and numbers that are not phone numbers', () => {

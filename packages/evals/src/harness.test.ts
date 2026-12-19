@@ -39,6 +39,15 @@ describe('manifest', () => {
     expect(() => parseManifest(lowMatch)).toThrow();
   });
 
+  it('accepts a roles grader at 0.95 or above and rejects a lower gate (T-203 AC 2)', () => {
+    const roles = (min: number) => ({
+      ...structuredClone(base),
+      graders: [{ id: 'roles', on: ['golden'], gate: { min } }],
+    });
+    expect(parseManifest(roles(0.95)).graders[0]?.id).toBe('roles');
+    expect(() => parseManifest(roles(0.9))).toThrow(/0\.95/);
+  });
+
   it('accepts match keys and rejects keys on other graders', () => {
     const withKeys = structuredClone(base);
     (withKeys.graders[1] as { keys?: string[] }).keys = ['category'];
