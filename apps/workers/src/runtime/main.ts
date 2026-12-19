@@ -1,61 +1,92 @@
 /**
- * Process entry for both worker services (ADR-0026). The deploy composition passes `build`, which
- * creates the services for the role (database, gateway, mail, S3) and defines its workflows; this
- * file owns the boot order (see `startWorker`), the role's scheduled jobs (CO-13) and a clean stop
- * on SIGTERM.
+ * Worker process lifecycle (ADR-0026, T-701 part 1b). The entry (src/main.ts) validates the
+ * environment and composes the role's services; this file owns what happens after that:
+ *
+ * 1. `startWorker` (boot order, role checks, DBOS launch).
+ * 2. The health listener: /healthz at once, /readyz once the engine runs and the database answers.
+ * 3. The drain loop and the role's scheduled jobs (CO-13), until `stop`.
+ * 4. On stop: readyz 503, the loops finish their current pass, DBOS shuts down, then `onClose`.
  */
-import { createLogger, installCrashHandlers } from '@autopilot/observability';
+import type { Logger } from '@autopilot/observability';
 import type { ScheduledJobName } from '../workflows/roles.js';
-import { runDrainLoop, startWorker, type StartWorkerOptions } from './start.js';
+import { startHealthServer, type HealthServer } from './health.js';
+import { runDrainLoop, startWorker, type RunningWorker, type StartWorkerOptions } from './start.js';
 
 export type JobErrorReporter = (name: ScheduledJobName, err: unknown) => void;
 
-/** Logs a failed scheduled run; the job runs again on its next tick. */
-export function logJobErrors(env: StartWorkerOptions['env']): JobErrorReporter {
-  const log = createLogger({
-    service: 'workers',
-    env: env['ENV'] ?? 'dev',
-    version: env['APP_VERSION'] ?? '0.0.0',
-  });
+/**
+ * Logs a failed scheduled run with its class only (driver errors can quote query parameters); the
+ * job runs again on its next tick.
+ */
+export function logJobErrors(log: Logger): JobErrorReporter {
   return (name, err) => {
-    log.error('scheduled job failed', { component: name, outcome: 'failed', err });
+    log.error('scheduled job failed', {
+      component: name,
+      outcome: 'failed',
+      errorCode: err instanceof Error ? err.name : 'unknown',
+    });
   };
 }
 
-export async function main(
-  build: StartWorkerOptions['build'],
-  env: StartWorkerOptions['env'] = process.env,
-  onJobError: JobErrorReporter = logJobErrors(env),
-): Promise<void> {
-  const worker = await startWorker({ env, build });
-  const stop = new AbortController();
-  const log = createLogger({
-    service: 'workers',
-    env: env['ENV'] ?? 'dev',
-    version: env['APP_VERSION'] ?? '0.0.0',
-  });
-  // T-710: an unhandled rejection or uncaught exception stops the loops, lets the engine finish
-  // what it holds (bounded), and exits non-zero so the task is replaced.
-  installCrashHandlers({
-    report: ({ kind, errorClass, error }) => {
-      log.error('fatal process error', {
-        component: 'process',
-        outcome: 'failed',
-        event: kind,
-        errorCode: errorClass,
-        err: error,
-      });
-    },
-    drain: async () => {
-      stop.abort();
-      await worker.stop();
-    },
-  });
-  const onSignal = () => {
-    stop.abort();
+export interface WorkerProcessOptions extends StartWorkerOptions {
+  readonly health: { host: string; port: number; ping: () => Promise<void> };
+  readonly log: Logger;
+  /** Releases what the composition opened (database pool); runs last. */
+  readonly onClose?: () => Promise<void>;
+  /** Pause between empty drain passes. */
+  readonly idleMs?: number;
+}
+
+export interface WorkerProcess {
+  readonly worker: RunningWorker;
+  readonly health: HealthServer;
+  /** Resolves when the loops have ended and everything is closed. Idempotent. */
+  stop(): Promise<void>;
+}
+
+export async function runWorkerProcess(opts: WorkerProcessOptions): Promise<WorkerProcess> {
+  // Listen first: a liveness probe must answer while DBOS recovers workflows.
+  const health = await startHealthServer(opts.health);
+  let worker: RunningWorker;
+  try {
+    worker = await startWorker(opts);
+  } catch (err) {
+    await health.close();
+    throw err;
+  }
+  const abort = new AbortController();
+  const loops = Promise.all([
+    runDrainLoop(worker, abort.signal, opts.idleMs),
+    worker.runJobs(abort.signal, logJobErrors(opts.log)),
+  ]);
+  health.state.ready = true;
+  let stopping: Promise<void> | undefined;
+  const stop = () => {
+    stopping ??= (async () => {
+      health.state.stopping = true;
+      abort.abort();
+      try {
+        // A loop that already failed was reported below; stopping still shuts the engine down.
+        await loops.catch(() => undefined);
+        await worker.stop();
+      } finally {
+        await health.close();
+        await opts.onClose?.();
+      }
+    })();
+    return stopping;
   };
-  process.once('SIGTERM', onSignal);
-  process.once('SIGINT', onSignal);
-  await Promise.all([runDrainLoop(worker, stop.signal), worker.runJobs(stop.signal, onJobError)]);
-  await worker.stop();
+  // A loop that throws (database gone) stops the process instead of leaving it half alive.
+  loops.catch((err: unknown) => {
+    // The class only: driver errors can quote query parameters.
+    opts.log.error('worker loop failed', {
+      outcome: 'failed',
+      errorCode: err instanceof Error ? err.name : 'unknown',
+    });
+    process.exitCode = 1;
+    stop().catch(() => {
+      opts.log.error('worker stop failed', { outcome: 'failed' });
+    });
+  });
+  return { worker, health, stop };
 }

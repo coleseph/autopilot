@@ -28,6 +28,7 @@ export interface ChromeApi {
   readonly runtime: {
     readonly id: string;
     getURL(path: string): string;
+    getManifest(): { readonly version: string };
     readonly onMessage: {
       addListener(
         cb: (

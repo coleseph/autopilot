@@ -47,7 +47,6 @@ const full: WorkerWiring = {
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
     practice: def('coach.practice'),
-    autoAttempt: def('auto.attempt'),
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
@@ -92,6 +91,15 @@ describe('worker composition (ADR-0026)', () => {
       const owner = UNCONSUMED_TOPICS[topic];
       expect(handled.has(topic) !== (owner !== undefined), topic).toBe(true);
     }
+  });
+
+  it('workflow.submit is handled only when the Auto attempt workflow is wired (T-409)', () => {
+    const withAuto: WorkerWiring = {
+      data,
+      workflows: { ...full.workflows, autoAttempt: def('auto.attempt') },
+    };
+    expect(Object.keys(workerOutboxHandlers(withAuto))).toContain('workflow.submit');
+    expect(Object.keys(workerOutboxHandlers(full))).not.toContain('workflow.submit');
   });
 
   it('prepare_answers is registered when its workflow is wired (T-408)', () => {

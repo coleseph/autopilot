@@ -63,6 +63,8 @@ export const MESSAGES = {
   adapterInAdapter: 'Open the application page itself to fill it.',
   frameTooSmall: 'This form is shown too small to fill safely. Open the application page itself.',
   notVisible: 'Scroll the application form into view, then try again.',
+  outdated:
+    'This version of the extension is no longer supported. Update it to keep using Autopilot.',
 } as const;
 
 export function viewOfState(raw: unknown): PanelView {
@@ -79,6 +81,7 @@ export function statusOfPair(raw: unknown): string {
   const r = PairReply.safeParse(raw);
   if (!r.success) return MESSAGES.pairFailed;
   if (r.data.ok) return MESSAGES.paired;
+  if (r.data.reason === 'outdated') return MESSAGES.outdated;
   return r.data.reason === 'cancelled' ? MESSAGES.pairCancelled : MESSAGES.pairFailed;
 }
 
@@ -125,6 +128,7 @@ export function statusOfSave(raw: unknown): string {
   if (!r.success) return MESSAGES.saveFailed;
   if (r.data.saved) return MESSAGES.saved;
   if (r.data.error === 'not_paired') return MESSAGES.saveNotPaired;
+  if (r.data.error === 'outdated') return MESSAGES.outdated;
   if (r.data.error === 'no_application') return MESSAGES.saveNoPage;
   return MESSAGES.saveFailed;
 }

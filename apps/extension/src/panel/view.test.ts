@@ -36,6 +36,8 @@ describe('side panel view (T-408 §4)', () => {
   it('maps pairing, fill and save replies to fixed strings', () => {
     expect(statusOfPair({ ok: true })).toBe(MESSAGES.paired);
     expect(statusOfPair({ ok: false, reason: 'cancelled' })).toBe(MESSAGES.pairCancelled);
+    expect(statusOfPair({ ok: false, reason: 'outdated' })).toBe(MESSAGES.outdated);
+    expect(statusOfSave({ saved: false, error: 'outdated' })).toBe(MESSAGES.outdated);
     expect(statusOfPair({ ok: false, reason: 'state_mismatch' })).toBe(MESSAGES.pairFailed);
     expect(statusOfFill({ ok: true })).toBe(MESSAGES.fillStarted);
     expect(statusOfFill({ ok: false })).toBe(MESSAGES.fillFailed);

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-90 tables, 1002 columns: 5 S3, 69 S2, 609 S1, 319 S0.
+90 tables, 1005 columns: 5 S3, 69 S2, 609 S1, 322 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -622,6 +622,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `failure_count` | S0 |  |  |
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
+| `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -665,6 +666,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `missing_count` | S0 |  | consecutive complete listings without the job |
+| `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
 | `version` | S0 |  |  |
 | `terms_flags` | S0 |  |  |

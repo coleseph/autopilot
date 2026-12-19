@@ -40,6 +40,8 @@ export interface EnvConfig {
    * never has to carry `/v1/internal/auto-attempt/*`.
    */
   readonly autoRunnerApiUrl: string | undefined;
+  /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
+  readonly autoRunnerApiCertificateArn: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -73,6 +75,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     certificateArn: lookup(`${name}CertificateArn`),
     alertEmail: lookup(`${name}AlertEmail`),
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
+    autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
   };
   if (name === 'prod') {
     return {

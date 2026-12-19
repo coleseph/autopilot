@@ -29,6 +29,7 @@ import type { AuthedApi } from './api.js';
 import type { StorageArea } from './chrome.js';
 import { checkEmbed, type EmbedReason } from './embed.js';
 import { NotPairedError } from './tokens.js';
+import { ExtensionOutdatedError } from './api.js';
 
 /** How long after a seen submit the next page may report the outcome. */
 export const OUTCOME_WINDOW_MS = 10 * 60 * 1000;
@@ -54,7 +55,7 @@ export const Prefs = z.strictObject({ autoFillOnOpen: z.boolean() });
 export type Prefs = z.infer<typeof Prefs>;
 export const DEFAULT_PREFS: Prefs = { autoFillOnOpen: false };
 
-export type FillError = 'not_paired' | 'no_application' | 'not_ready' | 'failed';
+export type FillError = 'not_paired' | 'outdated' | 'no_application' | 'not_ready' | 'failed';
 
 export type PlanReply =
   | { readonly type: 'plan'; readonly applicationId: string; readonly plan: FillPlan }
@@ -159,6 +160,7 @@ const OUTCOME_OF: Record<'confirmation' | 'validation_errors' | 'challenge', Ext
 
 function errorOf(err: unknown): { error: FillError; state?: string } {
   if (err instanceof NotPairedError) return { error: 'not_paired' };
+  if (err instanceof ExtensionOutdatedError) return { error: 'outdated' };
   if (err instanceof ApiError && err.status === 404) return { error: 'no_application' };
   if (err instanceof ApiError && err.status === 409) return { error: 'not_ready' };
   return { error: 'failed' };
