@@ -171,6 +171,21 @@ function checkTerms(text: string, supportText: string, terms: readonly string[],
   }
 }
 
+const WORD_CHAR = /^[\p{L}\p{N}]$/u;
+const notWordChar = (c: string): boolean => !WORD_CHAR.test(c);
+
+/** Linear-time edge trims (an anchored `[...]+$` regex backtracks on long runs). */
+function trimEnd(s: string, drop: (c: string) => boolean): string {
+  let end = s.length;
+  while (end > 0 && drop(s.charAt(end - 1))) end--;
+  return s.slice(0, end);
+}
+function trimStart(s: string, drop: (c: string) => boolean): string {
+  let start = 0;
+  while (start < s.length && drop(s.charAt(start))) start++;
+  return s.slice(start);
+}
+
 /** Capitalised words, acronyms and dotted names a claim may use without a fact saying them. */
 const ENTITY_ALLOW = new Set(
   (
@@ -195,13 +210,13 @@ function checkEntities(
   const support = new Set(
     normalizeLoose(supportText)
       .split(/[^\p{L}\p{N}.&'-]+/u)
-      .flatMap((w) => [w, w.replace(/[.'-]+$/u, '')]),
+      .flatMap((w) => [w, trimEnd(w, (c) => c === '.' || c === "'" || c === '-')]),
   );
   const term = new Set(terms.map(normalizeLoose));
   const tokens = text.split(/\s+/u).filter((t) => t !== '');
   let sentenceStart = true;
   for (const raw of tokens) {
-    const word = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const word = trimEnd(trimStart(raw, notWordChar), notWordChar);
     const startsSentence = sentenceStart;
     sentenceStart = SENTENCE_END.test(raw);
     if (word === '') continue;
