@@ -22,7 +22,12 @@ const AUTO: LanePolicyInput = {
   ats: { kind: 'greenhouse', adapterReady: true },
   accountRequired: false,
   assessmentRequired: false,
-  form: { known: true, unknownRequiredFields: 0, minRequiredConfidence: 0.99 },
+  form: {
+    known: true,
+    unknownRequiredFields: 0,
+    untrustedRequiredFields: 0,
+    minRequiredConfidence: 0.99,
+  },
   riskyIntents: [{ intent: 'work_authorization.us', confirmed: true }],
   knockoutUnknowns: 0,
   daysSinceChallenge: null,
@@ -68,6 +73,11 @@ describe('lane policy: table (AC 1)', () => {
     ['auto_unavailable', 'one_tap', { ...AUTO, autoAvailable: false }],
     ['auto_not_confirmed', 'one_tap', { ...AUTO, autoConfirmed: false }],
     ['ats_not_auto', 'one_tap', { ...AUTO, ats: { kind: 'smartrecruiters', adapterReady: true } }],
+    [
+      'mapping_unconfirmed',
+      'one_tap',
+      { ...AUTO, form: { ...AUTO.form, untrustedRequiredFields: 1 } },
+    ],
     [
       'low_confidence',
       'one_tap',
@@ -189,6 +199,7 @@ const arbRandom: fc.Arbitrary<LanePolicyInput> = fc.record({
   form: fc.record({
     known: fc.boolean(),
     unknownRequiredFields: fc.integer({ min: 0, max: 5 }),
+    untrustedRequiredFields: fc.integer({ min: 0, max: 3 }),
     minRequiredConfidence: fc.option(fc.double({ min: 0, max: 1, noNaN: true }), { nil: null }),
   }),
   riskyIntents: fc.array(
@@ -234,6 +245,8 @@ describe('lane policy: properties', () => {
         expect(i.riskyIntents.every((r) => r.confirmed)).toBe(true);
         // An unread form is never Auto, at any stage.
         expect(i.form.known && i.form.unknownRequiredFields === 0).toBe(true);
+        // AB-16: a mapping nobody confirmed never submits on its own, however confident.
+        expect(i.form.untrustedRequiredFields).toBe(0);
         expect(i.form.minRequiredConfidence ?? 1).toBeGreaterThanOrEqual(AUTO_MIN_CONFIDENCE);
         expect(i.accountRequired || i.assessmentRequired).toBe(false);
         expect(i.ats.kind !== null && AUTO_ATS.has(i.ats.kind) && i.ats.adapterReady).toBe(true);
@@ -296,6 +309,10 @@ describe('lane policy: properties', () => {
       (i) => ({
         ...i,
         form: { ...i.form, unknownRequiredFields: i.form.unknownRequiredFields + 1 },
+      }),
+      (i) => ({
+        ...i,
+        form: { ...i.form, untrustedRequiredFields: i.form.untrustedRequiredFields + 1 },
       }),
       (i) => ({
         ...i,
