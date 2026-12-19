@@ -17,6 +17,7 @@ export interface ComputeProps {
     readonly objects: kms.IKey;
     readonly secrets: kms.IKey;
     readonly telemetry: kms.IKey;
+    readonly credentials: kms.IKey;
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -163,6 +164,24 @@ export class Compute extends Construct {
       }),
     );
 
+    // Gmail credentials (T-504, TM-INB-01): the API seals a refresh token at consent and can never
+    // open one. Every call must carry the row's encryption context for gmail_connections.
+    const gmailTokenContext = {
+      StringEquals: {
+        'kms:EncryptionContext:table': 'gmail_connections',
+        'kms:EncryptionContext:column': 'enc_refresh_token',
+      },
+      Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
+    };
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GmailTokenSealOnly',
+        actions: ['kms:Encrypt'],
+        resources: [keys.credentials.keyArn],
+        conditions: gmailTokenContext,
+      }),
+    );
+
     // Workers get the objects key only, and only through S3 for their buckets.
     const workers = this.mkTaskRole(
       'Workers',
@@ -183,6 +202,15 @@ export class Compute extends Construct {
       }),
     );
     workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+    // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GmailTokenOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.credentials.keyArn],
+        conditions: gmailTokenContext,
+      }),
+    );
 
     for (const role of [api, workers]) role.addToPolicy(this.denyLogTampering(props));
     return { api, workers };
