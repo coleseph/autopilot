@@ -7,6 +7,7 @@ import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
 import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
+import type { PreferencesService } from '../src/preferences/types';
 import type { VoiceService } from '../src/voice/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
@@ -77,6 +78,28 @@ export const fakeVoice: VoiceService = {
   context: () => Promise.resolve({ styleHints: [], bannedPhrases: [] }),
 };
 
+const EMPTY_PREFS = {
+  profileId: R1,
+  compFloor: null,
+  compTarget: null,
+  compCurrency: 'USD',
+  compBasis: 'base' as const,
+  locations: [],
+  workModes: [],
+  relocationOk: null,
+  companySizes: [],
+  industries: [],
+  excludedCompanies: [],
+  unresolvedCompanyNames: [],
+  visaSponsorshipNeeded: null,
+  startDate: null,
+};
+/** Static preferences service for route-level tests; the real one is exercised in preferences.int.test.ts. */
+export const fakePreferences: PreferencesService = {
+  get: () => Promise.resolve(EMPTY_PREFS),
+  put: () => Promise.resolve(EMPTY_PREFS),
+};
+
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
   const filesRepo = new MemoryFilesRepo();
   void filesRepo.insert({
@@ -104,6 +127,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     db: okDb,
     profiles: fakeProfiles,
     voice: fakeVoice,
+    preferences: fakePreferences,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

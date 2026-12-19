@@ -48,6 +48,16 @@ describe('match', () => {
     expect(matchScore({ a: 1, b: 'x' }, { a: 1, b: 'y' })).toBe(0.5);
   });
 
+  it('keys: grades only the listed output keys', () => {
+    const g = createMatchGrader(undefined, ['category']);
+    const c = { expected: { category: 'rejection', confidence: 1 } };
+    expect(g.grade(ctx(ok({ category: 'rejection', confidence: 0.62 }), c)).pass).toBe(true);
+    expect(g.grade(ctx(ok({ category: 'other', confidence: 1 }), c)).pass).toBe(false);
+    expect(
+      createMatchGrader().grade(ctx(ok({ category: 'rejection', confidence: 0.6 }), c)).score,
+    ).toBe(0.5);
+  });
+
   it('needs an expected value', () => {
     expect(createMatchGrader().grade(ctx(ok({}))).codes).toEqual(['no_expected']);
   });

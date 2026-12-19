@@ -56,6 +56,24 @@ describe('defineLlmRoute', () => {
     );
   });
 
+  it('refuses any cache for a route with an S2 input, column or derived', () => {
+    const derived = {
+      excerpt: {
+        schema: z.string(),
+        source: { derived: 'transient excerpt', cls: 'S2' as const, untrusted: true },
+      },
+    };
+    for (const cache of ['per_user', 'shared'] as const) {
+      expect(() => defineLlmRoute({ ...base, fields: derived, cache })).toThrow(/cache/);
+      const column = { q: { schema: z.string(), source: { column: 'email_rules.query' } } };
+      expect(() => defineLlmRoute({ ...base, fields: column, cache })).toThrow(/cache/);
+    }
+    expect(() => defineLlmRoute({ ...base, fields: derived, cache: 'per_user' })).toThrow(
+      /never be cached/,
+    );
+    expect(defineLlmRoute({ ...base, fields: derived, cache: 'none' }).cache).toBe('none');
+  });
+
   it('refuses a cross-user cache unless every input is S0 (S2, TM-LLM-05)', () => {
     const fields = { facts: { schema: z.string(), source: { column: 'experience_facts.text' } } };
     expect(() => defineLlmRoute({ ...base, fields, cache: 'shared' })).toThrow(/S0/);

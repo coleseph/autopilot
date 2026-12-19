@@ -30,7 +30,7 @@ export function buildGraders(manifest: Manifest, deps: GraderDeps = {}): Map<str
         grader = schemaGrader;
         break;
       case 'match':
-        grader = createMatchGrader();
+        grader = createMatchGrader(undefined, g.keys);
         break;
       case 'banned':
         grader = createBannedGrader(deps.routeBannedPhrases);

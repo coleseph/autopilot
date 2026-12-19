@@ -39,6 +39,15 @@ describe('manifest', () => {
     expect(() => parseManifest(lowMatch)).toThrow();
   });
 
+  it('accepts match keys and rejects keys on other graders', () => {
+    const withKeys = structuredClone(base);
+    (withKeys.graders[1] as { keys?: string[] }).keys = ['category'];
+    expect(parseManifest(withKeys).graders[1]?.keys).toEqual(['category']);
+    const badKeys = structuredClone(base);
+    (badKeys.graders[0] as { keys?: string[] }).keys = ['category'];
+    expect(() => parseManifest(badKeys)).toThrow(/match grader only/);
+  });
+
   it('rejects unknown graders, unknown datasets and a rubric without a name', () => {
     expect(() =>
       parseManifest({ ...base, graders: [{ id: 'vibes', on: ['golden'], gate: { min: 1 } }] }),

@@ -6,9 +6,11 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROUTING_TABLE } from '@autopilot/llm-gateway';
+import { ROUTING_TABLE, classifyEmail, type LlmRoute } from '@autopilot/llm-gateway';
 import { describe, expect, it } from 'vitest';
+import { checkMinCases, loadCases, validateAgainstRoute } from './dataset.js';
 import { parseManifest } from './manifest.js';
+import type { DatasetName } from './types.js';
 
 const ROOT = fileURLToPath(new URL('../../../fixtures/evals/', import.meta.url));
 
@@ -33,6 +35,25 @@ describe('eval coverage', () => {
     for (const route of Object.keys(ROUTING_TABLE).filter(hasManifest)) {
       const m = parseManifest(JSON.parse(readFileSync(`${ROOT}${route}/eval.json`, 'utf8')));
       expect(m.route).toBe(route);
+    }
+  });
+});
+
+/**
+ * Draft manifests (eval.draft.json) wait for their first AWS recordings; until then they are parsed
+ * and their datasets validated against the route here, so they cannot rot.
+ */
+const DRAFTS: Record<string, LlmRoute<unknown>> = { classifyEmail };
+
+describe('draft manifests', () => {
+  it.each(Object.keys(DRAFTS))('%s: draft manifest and datasets are valid', (name) => {
+    const route = DRAFTS[name] as LlmRoute<unknown>;
+    const m = parseManifest(JSON.parse(readFileSync(`${ROOT}${name}/eval.draft.json`, 'utf8')));
+    expect(m.route).toBe(name);
+    for (const [ds, spec] of Object.entries(m.datasets) as [DatasetName, { file: string }][]) {
+      const cases = loadCases(`${ROOT}${name}/${spec.file}`);
+      validateAgainstRoute(route, cases);
+      checkMinCases(m, ds, cases);
     }
   });
 });

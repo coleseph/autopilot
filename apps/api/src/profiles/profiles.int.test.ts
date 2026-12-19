@@ -23,6 +23,7 @@ import { createTestAuth } from '../../test/auth-helpers';
 import { testConfig } from '../../test/helpers';
 import { createProfilesService } from './service';
 import { createVoiceService } from '../voice/service';
+import { createPreferencesService } from '../preferences/service';
 import { assertCompanyCooldown } from './usage';
 import { INHERITANCE_SEED } from '@autopilot/core';
 
@@ -117,6 +118,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
           scanner: createEicarScanner(),
         }),
         voice: createVoiceService(),
+        preferences: createPreferencesService(),
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {

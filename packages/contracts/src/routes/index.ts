@@ -32,6 +32,7 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
+import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
@@ -42,6 +43,8 @@ export const routes = {
   'health.live': healthLive,
   'health.ready': healthReady,
   'meta.openapi': openapiDoc,
+  'preferences.get': preferencesGet,
+  'preferences.put': preferencesPut,
   'voice.get': voiceGet,
   'voice.putBannedPhrases': voiceBannedPut,
   'voice.putSamples': voiceSamplesPut,

@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildExportPlan,
+  buildManifest,
+  columnTreatment,
+  EXCLUDED_TABLES,
+  omittedEntries,
+  userOwnedTables,
+} from './export-manifest.js';
+import { REGISTER, REGISTER_HASH } from './register.generated.js';
+
+describe('export plan', () => {
+  const plan = buildExportPlan();
+
+  it('has an entry for every user-owned register table (AC 1)', () => {
+    const owned = userOwnedTables().map((t) => t.name);
+    expect(owned.length).toBeGreaterThan(40);
+    expect(plan.map((p) => p.table)).toEqual(owned);
+    expect(REGISTER.some((t) => t.owner === 'user' && t.name === 'answers')).toBe(true);
+  });
+
+  it('never plans global or system tables (no job corpus, no other users)', () => {
+    const names = new Set(plan.map((p) => p.table));
+    for (const t of REGISTER.filter((r) => r.owner !== 'user'))
+      expect(names.has(t.name)).toBe(false);
+    expect(names.has('jobs')).toBe(false);
+    expect(names.has('deletion_requests')).toBe(false);
+  });
+
+  it('omits K, H and embedding columns with a reason, and marks E columns for decryption', () => {
+    for (const t of REGISTER.filter((r) => r.owner === 'user'))
+      for (const col of t.columns) {
+        const tr = columnTreatment(col);
+        if (col.flags.includes('K'))
+          expect(tr).toMatchObject({ treatment: 'omit', reason: 'third_party_credential' });
+        else if (col.flags.includes('H'))
+          expect(tr).toMatchObject({ treatment: 'omit', reason: 'keyed_hash' });
+        else if (col.flags.includes('E')) expect(tr.treatment).toBe('decrypt');
+        else if (col.name === 'embedding') expect(tr.treatment).toBe('omit');
+        else expect(tr.treatment).toBe('plain');
+      }
+    const gmail = plan.find((p) => p.table === 'gmail_connections')?.columns ?? [];
+    expect(gmail.find((c) => c.name === 'enc_refresh_token')).toMatchObject({ treatment: 'omit' });
+    const answers = plan.find((p) => p.table === 'answers')?.columns ?? [];
+    expect(answers.find((c) => c.name === 'enc_value')).toEqual({
+      name: 'enc_value',
+      treatment: 'decrypt',
+    });
+    const users = plan.find((p) => p.table === 'users')?.columns ?? [];
+    expect(users.find((c) => c.name === 'wrapped_dek')?.treatment).toBe('omit');
+  });
+
+  it('every S3 value column is either decrypted, a pointer, or omitted: never exported as plain ciphertext', () => {
+    for (const t of REGISTER.filter((r) => r.owner === 'user'))
+      for (const col of t.columns.filter((c) => c.cls === 'S3' && c.flags.includes('E')))
+        expect(columnTreatment(col).treatment).not.toBe('plain');
+  });
+
+  it('browser traces are excluded and listed in the manifest', () => {
+    expect(EXCLUDED_TABLES.has('attempt_traces')).toBe(true);
+    expect(omittedEntries(plan)).toContainEqual({
+      table: 'attempt_traces',
+      column: null,
+      reason: 'excluded_table',
+    });
+  });
+
+  it('manifest counts only exported tables and carries the register hash', () => {
+    const m = buildManifest({
+      exportId: 'e1',
+      userId: 'u1',
+      now: new Date('2026-12-19T00:00:00Z'),
+      plan,
+      rowCounts: { answers: 3, attempt_traces: 9 },
+      files: 2,
+    });
+    expect(m.registerHash).toBe(REGISTER_HASH);
+    expect(m.tables['answers']).toBe(3);
+    expect(m.tables['profiles']).toBe(0);
+    expect(m.tables).not.toHaveProperty('attempt_traces');
+    expect(m.generatedAt).toBe('2026-12-19T00:00:00.000Z');
+  });
+});

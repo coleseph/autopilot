@@ -259,6 +259,382 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/profiles/{profileId}/preferences": {
+      "get": {
+        "operationId": "preferences.get",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profileId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "compFloor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "compTarget": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "compCurrency": { "type": "string" },
+                    "compBasis": { "type": "string", "enum": ["base", "total"] },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": { "type": "string" },
+                          "kind": { "type": "string", "enum": ["remote", "city", "state"] },
+                          "city": { "type": ["string", "null"] },
+                          "region": { "type": ["string", "null"] },
+                          "country": { "type": "string", "const": "US" },
+                          "resolved": { "type": "boolean" },
+                          "radiusMiles": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "kind",
+                          "city",
+                          "region",
+                          "country",
+                          "resolved",
+                          "radiusMiles"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "workModes": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                    },
+                    "relocationOk": { "type": ["boolean", "null"] },
+                    "companySizes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5000+"]
+                      }
+                    },
+                    "industries": { "type": "array", "items": { "type": "string" } },
+                    "excludedCompanies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unresolvedCompanyNames": { "type": "array", "items": { "type": "string" } },
+                    "visaSponsorshipNeeded": { "type": ["boolean", "null"] },
+                    "startDate": { "type": ["string", "null"] }
+                  },
+                  "required": [
+                    "profileId",
+                    "compFloor",
+                    "compTarget",
+                    "compCurrency",
+                    "compBasis",
+                    "locations",
+                    "workModes",
+                    "relocationOk",
+                    "companySizes",
+                    "industries",
+                    "excludedCompanies",
+                    "unresolvedCompanyNames",
+                    "visaSponsorshipNeeded",
+                    "startDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "profile",
+          "idParam": "profileId"
+        }
+      },
+      "put": {
+        "operationId": "preferences.put",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "compFloor": {
+                    "anyOf": [
+                      { "type": "integer", "minimum": 0, "maximum": 10000000 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "compTarget": {
+                    "anyOf": [
+                      { "type": "integer", "minimum": 0, "maximum": 10000000 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "compCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                  "compBasis": { "type": "string", "enum": ["base", "total"] },
+                  "locations": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "radiusMiles": { "type": "integer", "minimum": 0, "maximum": 200 }
+                      },
+                      "required": ["text"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "workModes": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                  },
+                  "relocationOk": { "type": ["boolean", "null"] },
+                  "companySizes": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5000+"]
+                    }
+                  },
+                  "industries": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+                  },
+                  "excludedCompanyIds": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "excludedCompanyNames": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  },
+                  "visaSponsorshipNeeded": { "type": ["boolean", "null"] },
+                  "startDate": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profileId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "compFloor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "compTarget": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "compCurrency": { "type": "string" },
+                    "compBasis": { "type": "string", "enum": ["base", "total"] },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": { "type": "string" },
+                          "kind": { "type": "string", "enum": ["remote", "city", "state"] },
+                          "city": { "type": ["string", "null"] },
+                          "region": { "type": ["string", "null"] },
+                          "country": { "type": "string", "const": "US" },
+                          "resolved": { "type": "boolean" },
+                          "radiusMiles": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "kind",
+                          "city",
+                          "region",
+                          "country",
+                          "resolved",
+                          "radiusMiles"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "workModes": {
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                    },
+                    "relocationOk": { "type": ["boolean", "null"] },
+                    "companySizes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5000+"]
+                      }
+                    },
+                    "industries": { "type": "array", "items": { "type": "string" } },
+                    "excludedCompanies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unresolvedCompanyNames": { "type": "array", "items": { "type": "string" } },
+                    "visaSponsorshipNeeded": { "type": ["boolean", "null"] },
+                    "startDate": { "type": ["string", "null"] }
+                  },
+                  "required": [
+                    "profileId",
+                    "compFloor",
+                    "compTarget",
+                    "compCurrency",
+                    "compBasis",
+                    "locations",
+                    "workModes",
+                    "relocationOk",
+                    "companySizes",
+                    "industries",
+                    "excludedCompanies",
+                    "unresolvedCompanyNames",
+                    "visaSponsorshipNeeded",
+                    "startDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "profile",
+          "idParam": "profileId"
+        }
+      }
+    },
     "/v1/voice": {
       "get": {
         "operationId": "voice.get",

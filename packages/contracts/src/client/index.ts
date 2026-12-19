@@ -56,6 +56,12 @@ export function createClient(opts: ClientOptions) {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>
         callRoute(routes['meta.openapi'], a[0], opts),
     },
+    preferences: {
+      get: (...a: ArgsTuple<R['preferences.get']>) =>
+        callRoute(routes['preferences.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['preferences.put']>) =>
+        callRoute(routes['preferences.put'], a[0], opts),
+    },
     profiles: {
       archive: (...a: ArgsTuple<R['profiles.archive']>) =>
         callRoute(routes['profiles.archive'], a[0], opts),

@@ -1,0 +1,154 @@
+import { AppError, type Preferences } from '@autopilot/contracts';
+import {
+  compRangeValid,
+  normalizeCompanyName,
+  parseLocation,
+  type PreferredLocation,
+} from '@autopilot/core';
+import { companies, profilePreferences, type Tx } from '@autopilot/db';
+import { eq, inArray } from 'drizzle-orm';
+import type { UserTx } from '../deps';
+import type { PreferencesInputValue, PreferencesService } from './types';
+
+const db = (tx: UserTx): Tx => tx as Tx;
+const DEFAULT_RADIUS = 25;
+const bad = (path: string, code: string, message: string): AppError =>
+  new AppError('invalid_request', message, [{ path, code }]);
+
+type Row = typeof profilePreferences.$inferSelect;
+
+function resolveLocations(
+  input: NonNullable<PreferencesInputValue['locations']>,
+): PreferredLocation[] {
+  return input.map((l, i) => {
+    const parsed = parseLocation(l.text);
+    if (!parsed)
+      throw bad(`locations.${String(i)}`, 'unrecognized_location', 'Unrecognized US location');
+    return { ...parsed, radiusMiles: l.radiusMiles ?? DEFAULT_RADIUS };
+  });
+}
+
+/** Names go to ids through the normalized company name; an id must exist. Returns ids and the names we could not match. */
+async function resolveCompanies(
+  tx: Tx,
+  ids: readonly string[],
+  names: readonly string[],
+): Promise<{ ids: string[]; unresolved: string[] }> {
+  const found = new Set<string>();
+  if (ids.length > 0) {
+    const rows = await tx
+      .select({ id: companies.id })
+      .from(companies)
+      .where(inArray(companies.id, [...ids]));
+    for (const r of rows) found.add(r.id);
+    if (found.size !== new Set(ids).size) {
+      throw bad('excludedCompanyIds', 'invalid_reference', 'A referenced company does not exist');
+    }
+  }
+  const unresolved: string[] = [];
+  const normalized = names
+    .map((n) => [n, normalizeCompanyName(n)] as const)
+    .filter(([, n]) => n !== '');
+  if (normalized.length > 0) {
+    const rows = await tx
+      .select({ id: companies.id, normalized: companies.normalizedName })
+      .from(companies)
+      .where(inArray(companies.normalizedName, [...new Set(normalized.map(([, n]) => n))]));
+    const byName = new Map(rows.map((r) => [r.normalized ?? '', r.id]));
+    for (const [original, n] of normalized) {
+      const id = byName.get(n);
+      if (id) found.add(id);
+      else unresolved.push(original);
+    }
+  }
+  return { ids: [...found], unresolved };
+}
+
+async function view(
+  tx: Tx,
+  profileId: string,
+  row: Row | undefined,
+  unresolved: string[],
+): Promise<Preferences> {
+  const excludedIds = row?.excludedCompanyIds ?? [];
+  const excluded =
+    excludedIds.length === 0
+      ? []
+      : await tx
+          .select({ id: companies.id, name: companies.name })
+          .from(companies)
+          .where(inArray(companies.id, excludedIds));
+  const locations = ((row?.locations as PreferredLocation[] | null) ?? []).map((l) => ({
+    text: l.text,
+    kind: l.kind,
+    city: l.city,
+    region: l.region,
+    country: l.country,
+    resolved: l.resolved,
+    radiusMiles: l.radiusMiles,
+  }));
+  return {
+    profileId,
+    compFloor: row?.compFloor ?? null,
+    compTarget: row?.compTarget ?? null,
+    compCurrency: row?.compCurrency ?? 'USD',
+    compBasis: (row?.compBasis as 'base' | 'total' | null) ?? 'base',
+    locations,
+    workModes: (row?.workModes ?? []) as Preferences['workModes'],
+    relocationOk: row?.relocationOk ?? null,
+    companySizes: (row?.companySizes ?? []) as Preferences['companySizes'],
+    industries: row?.industries ?? [],
+    excludedCompanies: excluded,
+    unresolvedCompanyNames: unresolved,
+    visaSponsorshipNeeded: row?.visaSponsorshipNeeded ?? null,
+    startDate: row?.startDate ?? null,
+  };
+}
+
+async function load(tx: Tx, profileId: string): Promise<Row | undefined> {
+  const [row] = await tx
+    .select()
+    .from(profilePreferences)
+    .where(eq(profilePreferences.profileId, profileId));
+  return row;
+}
+
+export function createPreferencesService(): PreferencesService {
+  return {
+    async get(tx, _userId, profileId) {
+      return view(db(tx), profileId, await load(db(tx), profileId), []);
+    },
+    async put(txh, userId, profileId, input) {
+      const tx = db(txh);
+      const floor = input.compFloor ?? null;
+      const target = input.compTarget ?? null;
+      if (!compRangeValid(floor, target))
+        throw bad('compFloor', 'floor_above_target', 'Floor is above target');
+      const locations = resolveLocations(input.locations ?? []);
+      const { ids, unresolved } = await resolveCompanies(
+        tx,
+        input.excludedCompanyIds ?? [],
+        input.excludedCompanyNames ?? [],
+      );
+      const values = {
+        compFloor: floor,
+        compTarget: target,
+        compCurrency: input.compCurrency ?? 'USD',
+        compBasis: input.compBasis ?? 'base',
+        locations,
+        workModes: [...new Set(input.workModes ?? [])],
+        relocationOk: input.relocationOk ?? null,
+        companySizes: [...new Set(input.companySizes ?? [])],
+        industries: [...new Set((input.industries ?? []).map((s) => s.trim()))],
+        excludedCompanyIds: ids,
+        visaSponsorshipNeeded: input.visaSponsorshipNeeded ?? null,
+        startDate: input.startDate ?? null,
+      };
+      await tx
+        .insert(profilePreferences)
+        .values({ userId, profileId, ...values })
+        .onConflictDoUpdate({ target: profilePreferences.profileId, set: values });
+      return view(tx, profileId, await load(tx, profileId), unresolved);
+    },
+  };
+}
