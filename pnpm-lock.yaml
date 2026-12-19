@@ -38,11 +38,19 @@ importers:
 
   apps/api: {}
 
-  apps/extension: {}
+  apps/extension:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
 
   apps/web: {}
 
-  apps/workers: {}
+  apps/workers:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
 
   fixtures/ats:
     dependencies:
