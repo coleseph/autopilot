@@ -10,6 +10,7 @@ import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
 import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
+import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
 import { gmailHandlers } from '../gmail/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
@@ -45,6 +46,7 @@ export interface WorkerWiring {
     readonly resumeImport?: Def<ResumeImportInput>;
     readonly matchProfile?: Def<MatchProfileInput>;
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
+    readonly prepPack?: Def<PrepPackInput>;
     readonly practice?: Def<PracticeInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
     readonly billingSync?: Def<BillingSyncInput>;
@@ -72,6 +74,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.prepareAnswers
       ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }
       : {}),
+    ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),

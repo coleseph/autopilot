@@ -127,6 +127,17 @@ export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
 /** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
 export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
 
+/** T-601 interview stages (mirrors packages/core coach STAGES; a core test keeps them equal). */
+export const PREP_STAGES = [
+  'recruiter_screen',
+  'hiring_manager',
+  'technical',
+  'onsite',
+  'unknown',
+] as const;
+export const PrepStageSchema = z.enum(PREP_STAGES);
+export type PrepStage = z.infer<typeof PrepStageSchema>;
+
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -197,6 +208,20 @@ export const OUTBOX_PAYLOADS = {
     .strict(),
   'workflow.match_profile': z
     .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-601: build (or rebuild) the interview prep pack of an application. Written when an interview
+   * item with an application is created, and when the user asks to regenerate. Ids and the stage
+   * enum only; the worker loads the posting and facts under the owner's RLS scope.
+   */
+  'workflow.prep_pack': z
+    .object({
+      userId: UUID,
+      applicationId: UUID,
+      interviewItemId: UUID,
+      stage: PrepStageSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
   'notify.needs_you': z
     .object({
