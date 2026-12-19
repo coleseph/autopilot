@@ -36,8 +36,9 @@ export const SYSTEM_SCOPES = {
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
-   * Seed and version the global question intent catalog, and read observations across users for
-   * the exemplar review queue (T-205). Policy: question_observations_intent_review (read only).
+   * Seed and version the global question intent catalog, and read the exemplar review queue
+   * (T-205). Cross-user access is only the aggregate function app_intent_exemplar_candidates
+   * (migration 0007); the scope cannot read observation rows.
    */
   intent_catalog: {
     subject: 'none',
