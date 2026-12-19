@@ -75,7 +75,10 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
       const n = await kv.incr(`optout:day:${day}`, 86_400);
       if (n > OPTOUT_DAILY_CAP) {
         // No address in the log line.
-        logger.error({ alarm: 'optout_daily_cap', count: n }, 'recipient opt-out daily cap reached');
+        logger.error(
+          { alarm: 'optout_daily_cap', count: n },
+          'recipient opt-out daily cap reached',
+        );
         throw new AppError('rate_limited', 'Too many requests; try again tomorrow');
       }
       await data.withSystemTx(

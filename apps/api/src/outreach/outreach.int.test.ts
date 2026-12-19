@@ -14,7 +14,10 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
   const b = randomUUID();
   const keys = [{ version: 1, key: new Uint8Array(32).fill(7) }];
   const errors: Record<string, unknown>[] = [];
-  const logger = { error: (o: Record<string, unknown>) => void errors.push(o), info: () => undefined };
+  const logger = {
+    error: (o: Record<string, unknown>) => void errors.push(o),
+    info: () => undefined,
+  };
   const make = (kv = new MemoryKv(() => Date.now())) =>
     createOutreachService({ data, kv, keys, logger });
   const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);
@@ -54,11 +57,15 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
     await expect(svc.optOut('nobody@example.org')).resolves.toBeUndefined();
     // Another user cannot add the opted-out address, in any casing.
     expect(
-      await data.withUserTx(b, (tx) => svc.add(tx, b, { name: 'Pat', email: 'PAT.LEE@example.com' })),
+      await data.withUserTx(b, (tx) =>
+        svc.add(tx, b, { name: 'Pat', email: 'PAT.LEE@example.com' }),
+      ),
     ).toBe('suppressed');
     // The audit row names the scope and holds no address.
-    const audit = await q(`SELECT metadata::text AS m FROM audit_events WHERE action = 'system_scope.use'`);
-    expect(audit.rows.some((r: { m: string }) => r.m.includes('contact_optout'))).toBe(true);
+    const audit = await q(
+      `SELECT target_id, reason, trace_id FROM audit_events WHERE action = 'system_scope.use'`,
+    );
+    expect(JSON.stringify(audit.rows)).toContain('contact_optout');
     expect(JSON.stringify(audit.rows)).not.toContain('pat.lee');
   });
 
