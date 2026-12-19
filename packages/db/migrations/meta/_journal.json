@@ -148,6 +148,13 @@
       "when": 1797666608005,
       "tag": "0024_t410_needs_you",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797668481239,
+      "tag": "0025_t512_support_sessions",
+      "breakpoints": true
     }
   ]
 }
