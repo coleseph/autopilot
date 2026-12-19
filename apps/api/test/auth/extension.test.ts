@@ -59,6 +59,25 @@ describe('pairing (PKCE, single use, 60 s)', () => {
     expect(again.statusCode).toBe(400);
   });
 
+  it('replaying a used code revokes the pairing it created and audits code_reuse (T-408)', async () => {
+    const stack = await makeStack();
+    const { tokens, verifier, code } = await pair(stack);
+    const ok = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: tokens.accessToken,
+    });
+    expect(ok.statusCode).toBe(200);
+    const replay = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
+      body: { code, codeVerifier: verifier },
+    });
+    expect(replay.statusCode).toBe(400);
+    const after = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: tokens.accessToken,
+    });
+    expect(after.statusCode).toBe(401);
+    expect((await refresh(stack, tokens.refreshToken)).statusCode).toBe(401);
+    expect(stack.auth.audit.events.some((e) => e.name === 'auth.extension.code_reuse')).toBe(true);
+  });
+
   it('a wrong verifier fails and also burns the code', async () => {
     const stack = await makeStack();
     const web = new Jar();

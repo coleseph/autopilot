@@ -6,6 +6,8 @@
 import { isFixtureHost, type AtsMatch } from '@autopilot/ats-core';
 
 const HOST = 'jobs.ashbyhq.com';
+/** Hostnames an Ashby application page is served from (the extension's host permissions). */
+export const ASHBY_HOSTS: readonly string[] = Object.freeze([HOST]);
 const API = 'https://api.ashbyhq.com/posting-api/job-board';
 const ORG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

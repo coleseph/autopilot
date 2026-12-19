@@ -74,6 +74,31 @@ export async function startPairing(
   return { code, expiresIn: EXTENSION_PAIRING_CODE_TTL_S };
 }
 
+/** How long a used pairing code is remembered for replay detection. */
+const USED_CODE_TTL_S = 15 * 60;
+
+/** A used code presented again: revoke the pairing it created and audit at warning level. */
+async function revokeOnCodeReuse(
+  s: AuthServices,
+  codeHash: string,
+  traceId: string,
+): Promise<void> {
+  const used = await s.kv.get(`used:pair:${codeHash}`);
+  if (used === null) return;
+  const { u, p } = JSON.parse(used) as { u: string; p: string };
+  await s.pairings.revoke(u, p);
+  await s.kv.set(`deny:pair:${p}`, '1', DENY_TTL_S);
+  await s.kv.delete(`act:pair:${p}`);
+  await s.audit.record({
+    name: 'auth.extension.code_reuse',
+    userId: u,
+    traceId,
+    subjectId: p,
+    outcome: 'denied',
+    detail: 'warning',
+  });
+}
+
 /** Step 2 (extension): exchange code plus PKCE verifier. The code is single use even when the verifier is wrong. */
 export async function completePairing(
   s: AuthServices,
@@ -81,9 +106,14 @@ export async function completePairing(
   codeVerifier: string,
   traceId: string,
 ): Promise<ExtensionTokenPair> {
-  const raw = await s.kv.take(`pair:${sha256b64u(code)}`);
+  const codeHash = sha256b64u(code);
+  const raw = await s.kv.take(`pair:${codeHash}`);
   const stored = raw ? (JSON.parse(raw) as { u: string; c: string; d: string }) : null;
-  if (!stored || !safeEqual(sha256b64u(codeVerifier), stored.c)) {
+  if (!stored) {
+    await revokeOnCodeReuse(s, codeHash, traceId);
+    throw new AppError('invalid_request', 'Pairing failed');
+  }
+  if (!safeEqual(sha256b64u(codeVerifier), stored.c)) {
     throw new AppError('invalid_request', 'Pairing failed');
   }
   const refreshToken = newRefreshToken(stored.u);
@@ -92,6 +122,12 @@ export async function completePairing(
     deviceLabel: stored.d,
     tokenHash: hashRefresh(s, refreshToken),
   });
+  // Remember which pairing this code made, so a replay (the code leaked) revokes it (T-408).
+  await s.kv.set(
+    `used:pair:${codeHash}`,
+    JSON.stringify({ u: stored.u, p: pairingId }),
+    USED_CODE_TTL_S,
+  );
   await s.audit.record({
     name: 'auth.extension.paired',
     userId: stored.u,
