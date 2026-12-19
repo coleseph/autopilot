@@ -122,6 +122,12 @@ export const jobs = pgTable(
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
     enrichClaimedAt: timestamp('enrich_claimed_at', TZ), // S0
+    /** T-307: the canonical posting this one repeats (same block, near-identical text); null for originals. */
+    duplicateOf: uuid('duplicate_of').references((): AnyPgColumn => jobs.id, {
+      onDelete: 'set null',
+    }), // S0
+    repostCount: integer('repost_count').default(0).notNull(), // S0
+    ghostReasons: text('ghost_reasons').array(), // S0
     ...timestamps(),
   },
   (t) => [
@@ -138,6 +144,18 @@ export const jobs = pgTable(
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_dedupe_idx').on(t.dedupeFingerprint),
+    index('jobs_fingerprint_block_idx').on(sql`left(${t.dedupeFingerprint}, 16)`),
+    index('jobs_duplicate_of_idx')
+      .on(t.duplicateOf)
+      .where(sql`${t.duplicateOf} is not null`),
+    check(
+      'jobs_duplicate_not_self_ck',
+      sql`${t.duplicateOf} is null or ${t.duplicateOf} <> ${t.id}`,
+    ),
+    check(
+      'jobs_ghost_score_ck',
+      sql`${t.ghostScore} is null or (${t.ghostScore} >= 0 and ${t.ghostScore} <= 1)`,
+    ),
     index('jobs_open_posted_idx')
       .on(t.postedAt)
       .where(sql`closed_at is null`),
