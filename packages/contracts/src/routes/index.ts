@@ -42,6 +42,7 @@ import {
   gmailUndo,
 } from './inbox';
 import { needsYouList, needsYouResolve } from './needs-you';
+import { queueAccept, queueList, queueSkip } from './queue';
 import { openapiDoc } from './openapi';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -109,6 +110,9 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'queue.list': queueList,
+  'queue.accept': queueAccept,
+  'queue.skip': queueSkip,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

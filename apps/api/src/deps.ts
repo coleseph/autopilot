@@ -16,6 +16,7 @@ import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { NeedsYouService } from './needs-you/types';
+import type { QueueService } from './queue/types';
 
 export interface Principal {
   userId: string;
@@ -86,6 +87,8 @@ export interface AppDeps {
   applications: ApplicationsService;
   /** Needs-you queue (T-410). */
   needsYou: NeedsYouService;
+  /** Ranked queue and caps (T-311). */
+  queue: QueueService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
 }

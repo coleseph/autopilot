@@ -25,6 +25,7 @@ import type { AnswersService } from '../src/answers/types';
 import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { NeedsYouService } from '../src/needs-you/types';
+import type { QueueService } from '../src/queue/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -260,6 +261,20 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
+export const fakeQueue: QueueService = {
+  ownsProfile: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve({ items: [], remaining: { day: 10, week: 50 }, held: [] }),
+  accept: () =>
+    Promise.resolve({
+      applicationId: R2,
+      lane: 'one_tap',
+      created: true,
+      remaining: { day: 9, week: 49 },
+    }),
+  skip: () => Promise.resolve(),
+};
+
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
@@ -313,6 +328,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     experience: fakeExperience,
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
+    queue: fakeQueue,
     outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
