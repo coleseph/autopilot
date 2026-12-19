@@ -9,6 +9,7 @@ import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
+import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
 
@@ -86,6 +87,12 @@ export class PlatformStack extends Stack {
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');
 
     new BudgetAlarms(this, 'Budget', { config, key: this.keys.telemetry });
+    new Observability(this, 'Observability', {
+      config,
+      key: this.keys.telemetry,
+      logGroups: Object.values(this.compute.logGroups),
+      loadBalancer: this.edge.loadBalancer,
+    });
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });

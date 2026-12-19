@@ -1,0 +1,89 @@
+/**
+ * Alert and metric rules (T-112). Plain data with no imports so infra (CDK) and the tests
+ * share one definition. Every rule matches JSON log lines written by this package's logger:
+ * `{ $.event = "<event>" }` is a CloudWatch Logs JSON metric filter pattern.
+ */
+export interface AlertRule {
+  readonly id: string;
+  readonly description: string;
+  /** Value of the `event` field on the log line. */
+  readonly event: string;
+  /** Alarm when at least this many matching lines occur within `periodMinutes`. */
+  readonly threshold: number;
+  readonly periodMinutes: number;
+  /** T-005 requirement this satisfies. */
+  readonly source: string;
+}
+
+export const SECURITY_ALERTS: readonly AlertRule[] = [
+  {
+    id: 'authz-denial-spike',
+    description: 'Authorization denials spiked',
+    event: 'authz.denied',
+    threshold: 20,
+    periodMinutes: 5,
+    source: 'T-005 S1',
+  },
+  {
+    id: 'rls-violation',
+    description: 'A row-level security violation was raised',
+    event: 'rls.violation',
+    threshold: 1,
+    periodMinutes: 5,
+    source: 'T-005 S1 [TM-DB]',
+  },
+  {
+    id: 'never-llm-guard-hit',
+    description: 'The LLM gateway blocked a never_llm field',
+    event: 'guard.never_llm.hit',
+    threshold: 1,
+    periodMinutes: 5,
+    source: 'T-005 S1 [TM-LLM-04]',
+  },
+  {
+    id: 'real-employer-guard-block',
+    description: 'The real-employer submission guard refused a submit',
+    event: 'guard.real_employer.block',
+    threshold: 1,
+    periodMinutes: 5,
+    source: 'T-005 S1',
+  },
+  {
+    id: 'validation-bypass-rejected',
+    description: 'A request tried to bypass server-side validation',
+    event: 'validation.rejected_bypass',
+    threshold: 5,
+    periodMinutes: 5,
+    source: 'T-005 S1',
+  },
+  {
+    id: 'llm-cap-ceiling-hit',
+    description: 'An LLM route or user hit its cap ceiling',
+    event: 'llm.cap_ceiling',
+    threshold: 1,
+    periodMinutes: 15,
+    source: 'T-005 S1 [AB-01]',
+  },
+];
+
+/** Events that feed dashboards rather than alarms. */
+export const METRIC_EVENTS = {
+  llmCall: 'llm.call',
+  queueDepth: 'queue.depth',
+  transition: 'application.transition',
+} as const;
+
+/** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */
+export const LLM_BUDGET_SHARE = 0.5;
+export const QUEUE_STUCK_SECONDS = 900;
+export const ERROR_RATE_THRESHOLD = 10;
+
+export function metricFilterPattern(event: string): string {
+  return `{ $.event = "${event}" }`;
+}
+
+/** Evaluates the one pattern shape above against a log line; used by tests as a stand-in for CloudWatch. */
+export function matchesPattern(pattern: string, line: Record<string, unknown>): boolean {
+  const m = /^\{ \$\.(\w+) = "([^"]+)" \}$/.exec(pattern);
+  return m !== null && line[m[1] as string] === m[2];
+}
