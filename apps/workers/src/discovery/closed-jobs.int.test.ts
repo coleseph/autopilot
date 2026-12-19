@@ -3,6 +3,7 @@
  * reason `job_closed`, through the state machine, for the right user only. Applications that
  * are finished, on open jobs, or already in needs_you are left alone; a second run does nothing.
  */
+import { InvalidTransitionError } from '@autopilot/core';
 import { applyTransition, createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
@@ -106,7 +107,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
     const alreadyWaiting = await app(b, closedJob, ['start_draft', 'raise_needs_you']);
 
     const first = await runClosedJobSweep({ data });
-    expect(first).toEqual({ raised: 2, skipped: 0 });
+    expect(first).toEqual({ raised: 2, skipped: 0, skippedIds: [] });
     expect(await stateOf(queuedA)).toBe('needs_you');
     expect(await stateOf(draftedB)).toBe('needs_you');
     expect(await items(queuedA)).toEqual([
@@ -126,7 +127,56 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
     );
     expect(ev.rows).toEqual([{ actor: 'worker:job_closure', reason: 'job_closed' }]);
 
-    expect(await runClosedJobSweep({ data })).toEqual({ raised: 0, skipped: 0 });
+    expect(await runClosedJobSweep({ data })).toEqual({ raised: 0, skipped: 0, skippedIds: [] });
+  });
+
+  it('skips and reports an application that moved on after the listing', async () => {
+    const racing = await app(a, closedJob, ['start_draft']);
+    const seen: string[] = [];
+    const racy: DataAccess = {
+      ...data,
+      withSystemTx: async (req, fn) => {
+        const out = await data.withSystemTx(req, fn);
+        if (req.scope === 'job_closure')
+          await data.withSystemTx(
+            { scope: 'workflow_step', userId: a, reason: 'test race', traceId: randomUUID() },
+            (tx) =>
+              applyTransition(tx, {
+                applicationId: racing,
+                event: 'withdraw',
+                actor: 'system',
+                trace: { traceId: null },
+              }),
+          );
+        return out;
+      },
+    };
+    const res = await runClosedJobSweep({ data: racy, onSkipped: (ids) => seen.push(...ids) });
+    expect(res).toMatchObject({ raised: 0, skipped: 1, skippedIds: [racing] });
+    expect(seen).toEqual([racing]);
+    expect(await items(racing)).toEqual([]);
+  });
+
+  it('leaves a workflow that holds the application a legal, quiet next step (T-706 review 3)', async () => {
+    const drafting = await app(a, closedJob, ['start_draft']);
+    await runClosedJobSweep({ data });
+    expect(await stateOf(drafting)).toBe('needs_you');
+    // The workflow's next step (transitionStep) maps this error to not_applicable and ends cleanly.
+    await expect(
+      data.withSystemTx(
+        { scope: 'workflow_step', userId: a, reason: 'test', traceId: randomUUID() },
+        (tx) =>
+          applyTransition(tx, {
+            applicationId: drafting,
+            event: 'draft_ready',
+            actor: 'worker:test',
+            trace: { traceId: null },
+          }),
+      ),
+    ).rejects.toBeInstanceOf(InvalidTransitionError);
+    expect(await items(drafting)).toHaveLength(1);
+    expect(await runClosedJobSweep({ data })).toMatchObject({ raised: 0, skipped: 0 });
+    expect(await items(drafting)).toHaveLength(1);
   });
 
   it('is refused outside the job_closure scope', async () => {

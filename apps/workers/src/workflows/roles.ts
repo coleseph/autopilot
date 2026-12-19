@@ -76,8 +76,10 @@ export const executorIdFor = (role: WorkerRole): string => `autopilot-workers-${
 
 /**
  * Scheduled jobs and the one role allowed to run each (launch gate CO-13). Every job here touches
- * user data in bulk (deletes rows, erases objects, or notifies users about access), so all of them
- * run in the privacy service and none in the service that parses hostile input. A name not listed
+ * user data in bulk (deletes rows, erases objects, or notifies users about access), so they run in
+ * the privacy service and not in the service that parses hostile input. The one exception is
+ * `discovery.closed_job_sweep`, which only moves applications through the state machine and so runs
+ * in the general service, keeping the privacy role narrow (CO-13, ADR-0024). A name not listed
  * here is refused by both roles (default deny); a new job must be added here first.
  */
 export const SCHEDULED_JOB_ROLES = Object.freeze({
@@ -87,12 +89,16 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
   'privacy.retention_purge': 'privacy',
   /** T-512 (CO-15): reviews each issued break-glass request's pgaudit lines. Wired by its item. */
   'privacy.breakglass_review': 'privacy',
-  /** T-706: every 15 min, moves applications on a closed job to needs_you (`job_closed`). */
-  'privacy.closed_job_sweep': 'privacy',
   /** T-602 (CO-14): every 15 min, deletes every version of practice audio past retention. */
   'privacy.audio_sweep': 'privacy',
   /** T-602 (AC 5): daily, records whether the AWS AI services opt-out policy is in effect. */
   'privacy.ai_optout_check': 'privacy',
+  /**
+   * T-706: every 15 min, moves applications on a closed job to needs_you (`job_closed`). Not a
+   * privacy job: it holds no data key and deletes nothing, so it stays out of the narrow privacy
+   * role and runs in the general service.
+   */
+  'discovery.closed_job_sweep': 'general',
 } as const satisfies Record<string, WorkerRole>);
 export type ScheduledJobName = keyof typeof SCHEDULED_JOB_ROLES;
 

@@ -83,8 +83,10 @@ export interface WorkerWiring {
   };
   /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
   readonly retentionPurge?: boolean;
-  /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. */
+  /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. General service only. */
   readonly closedJobSweep?: boolean;
+  /** Receives the ids of applications the closed-job sweep skipped (a persistent skip is a bug). */
+  readonly onClosedJobSkipped?: (applicationIds: readonly string[]) => void;
   /**
    * Voice practice retention (T-602, CO-14): the audio sweeper every 15 minutes and the daily AI
    * opt-out check. Both write the system checks the voice_practice flag reads, so a privacy service
@@ -143,7 +145,8 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
 
 /**
  * Every scheduled job this process can run (CO-13). Pass through `jobsForRole` before running:
- * all of them belong to the privacy role, so the general service refuses them at boot.
+ * all but `discovery.closed_job_sweep` belong to the privacy role, so the general service refuses
+ * the rest at boot.
  */
 export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
@@ -163,10 +166,13 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...(w.closedJobSweep === true
       ? {
-          'privacy.closed_job_sweep': {
+          'discovery.closed_job_sweep': {
             everyMs: CLOSED_JOB_SWEEP_EVERY_MS,
             run: async () => {
-              await runClosedJobSweep({ data: w.data });
+              await runClosedJobSweep({
+                data: w.data,
+                ...(w.onClosedJobSkipped ? { onSkipped: w.onClosedJobSkipped } : {}),
+              });
             },
           },
         }

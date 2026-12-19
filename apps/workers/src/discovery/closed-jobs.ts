@@ -4,7 +4,9 @@
  * the definer function of migration 0049 (scope `job_closure`, ids only), then moves each one to
  * needs_you with reason `job_closed` through the state machine and raises its needs-you item. The
  * per-user work runs under that user's own `workflow_step` scope. Idempotent: once an application
- * is in needs_you it no longer matches, and a lost race (the application moved on) is skipped.
+ * is in needs_you it no longer matches, and a lost race (the application moved on) is skipped and
+ * reported by id. The policy's state list is pinned to the state machine by `closed-jobs.test.ts`,
+ * so a listed row can always take `raise_needs_you`; a skip is a race, never a permanent state.
  */
 import { InvalidTransitionError } from '@autopilot/core';
 import {
@@ -23,11 +25,15 @@ export interface ClosedJobSweepSummary {
   readonly raised: number;
   /** Applications that moved on between the listing and the transition. */
   readonly skipped: number;
+  /** Ids of the skipped applications, so a row that is skipped on every run shows up. */
+  readonly skippedIds: readonly string[];
 }
 
 export async function runClosedJobSweep(deps: {
   readonly data: DataAccess;
   readonly limit?: number;
+  /** Called with the ids of applications skipped in this run (ids only, no other field). */
+  readonly onSkipped?: (applicationIds: readonly string[]) => void;
 }): Promise<ClosedJobSweepSummary> {
   const traceId = currentTraceId() ?? randomUUID();
   const due = await deps.data.withSystemTx(
@@ -35,7 +41,7 @@ export async function runClosedJobSweep(deps: {
     (tx) => listClosedJobApplications(tx, deps.limit ?? CLOSED_JOB_BATCH),
   );
   let raised = 0;
-  let skipped = 0;
+  const skippedIds: string[] = [];
   for (const item of due) {
     const done = await deps.data.withSystemTx(
       {
@@ -68,7 +74,8 @@ export async function runClosedJobSweep(deps: {
       },
     );
     if (done) raised += 1;
-    else skipped += 1;
+    else skippedIds.push(item.applicationId);
   }
-  return { raised, skipped };
+  if (skippedIds.length > 0) deps.onSkipped?.(skippedIds);
+  return { raised, skipped: skippedIds.length, skippedIds };
 }
