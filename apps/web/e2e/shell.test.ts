@@ -885,7 +885,13 @@ describe('responsive shell (T-719 part 2)', () => {
     expect(await menu.getAttribute('aria-expanded')).toBe('true');
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press('Tab');
-      expect(await drawer.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+      // The platform keeps focus inside the dialog; at the ends it may rest on the browser itself
+      // (activeElement is then the body), but never on the page behind.
+      const behind = await drawer.evaluate((d) => {
+        const a = document.activeElement;
+        return a !== null && a !== document.body && !d.contains(a);
+      });
+      expect(behind).toBe(false);
     }
     await page.keyboard.press('Escape');
     await drawer.waitFor({ state: 'hidden' });
@@ -957,8 +963,16 @@ describe('responsive shell (T-719 part 2)', () => {
     for (const path of PAGES) {
       await page.goto(base + path);
       await page.locator('h1').waitFor();
+      // Next's route announcer (a visually hidden live region) is the one framework element
+      // that sets style attributes; they are applied by script, which the CSP does not restrict.
       const styled = await page.$$eval('[style]', (els) =>
-        els.map((e) => `${e.tagName} ${e.getAttribute('style') ?? ''}`),
+        els
+          .filter((e) => {
+            const root = e.getRootNode();
+            const host = root instanceof ShadowRoot ? root.host.tagName : '';
+            return host !== 'NEXT-ROUTE-ANNOUNCER' && e.tagName !== 'NEXT-ROUTE-ANNOUNCER';
+          })
+          .map((e) => `${e.tagName} ${e.getAttribute('style') ?? ''}`),
       );
       expect(styled, path).toEqual([]);
     }
