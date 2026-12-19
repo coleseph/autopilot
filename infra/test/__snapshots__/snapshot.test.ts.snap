@@ -1066,6 +1066,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     [
                       {
                         "Fn::GetAtt": [
+                          "ComputePrivacyWorkersLogsC6077F77",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
                           "ComputeWorkersLogs2D6EAA9D",
                           "Arn",
                         ],
@@ -1119,6 +1133,363 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "Roles": [
           {
             "Ref": "ComputeExecutionRoleCE43D454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputePrivacyWorkersLogsC6077F77": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ComputePrivacyWorkersSg624A4E16": {
+      "Properties": {
+        "GroupDescription": "Privacy workers: no ingress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "HTTPS egress",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputePrivacyWorkersSgtoAutopilotdevplatformDatabaseSg530524195432B110EA37": {
+      "Properties": {
+        "Description": "Postgres",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputePrivacyWorkersSg624A4E16",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputePrivacyWorkersTaskRole48638454": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_app",
+                  ],
+                ],
+              },
+              "Sid": "RdsIamAuth",
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+                "s3:PutObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DocumentsReadWrite",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "user_dek",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysUnwrapOnly",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerPut",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
+                "arn:aws:logs:us-east-1:111111111111:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
+        "Roles": [
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
           },
         ],
       },
@@ -1219,7 +1590,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents, export, user key unwrap",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
         "Tags": [
           {
             "Key": "app",
@@ -1303,79 +1674,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
             },
             {
-              "Action": "s3:DeleteObject",
-              "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageDocumentsCD3FCE94",
-                          "Arn",
-                        ],
-                      },
-                      "/exports-tmp/*",
-                    ],
-                  ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageDocumentsCD3FCE94",
-                          "Arn",
-                        ],
-                      },
-                      "/exports/*",
-                    ],
-                  ],
-                },
-              ],
-              "Sid": "ExportObjectsDelete",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:purpose": "user_dek",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysDataA2F7C5E6",
-                  "Arn",
-                ],
-              },
-              "Sid": "EnvelopeKeysUnwrapOnly",
-            },
-            {
-              "Action": "s3:PutObject",
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    {
-                      "Fn::GetAtt": [
-                        "StorageDeletionLedgerCAA56F7C",
-                        "Arn",
-                      ],
-                    },
-                    "/deletion-ledger/*",
-                  ],
-                ],
-              },
-              "Sid": "DeletionLedgerPut",
-            },
-            {
               "Action": [
                 "kms:Decrypt",
                 "kms:GenerateDataKey",
@@ -1395,12 +1693,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StorageDocumentsCD3FCE94",
-                        "Arn",
-                      ],
-                    },
-                    {
-                      "Fn::GetAtt": [
-                        "StorageDeletionLedgerCAA56F7C",
                         "Arn",
                       ],
                     },
@@ -1624,6 +1916,52 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "DataKeyDecryptDeniedAlarm377CE494": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Denied KMS Decrypt calls from any principal: possible probing of the data key. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-DataKeyDecryptDenied",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DataKeyDecryptDenied",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DataKeyDecryptDeniedFilterCBE24687": {
+      "Properties": {
+        "FilterPattern": "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.errorCode = "AccessDenied") }",
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "DataKeyDecryptDenied",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "DatabaseParams4A0C7523": {
       "Properties": {
@@ -2050,6 +2388,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseSgfromAutopilotdevplatformComputePrivacyWorkersSg4BA113F2543288BD08C5": {
+      "Properties": {
+        "Description": "Postgres from privacy workers",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputePrivacyWorkersSg624A4E16",
             "GroupId",
           ],
         },
@@ -4188,6 +4547,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityErrors2E8B8E620": {
+      "Properties": {
+        "FilterPattern": "{ $.level = "error" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "Errors",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityFunnel0492C7D70": {
       "Properties": {
         "FilterPattern": "{ $.event = "application.transition" }",
@@ -4216,6 +4592,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "application.transition" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "ToState",
+                "Value": "$.toState",
+              },
+            ],
+            "MetricName": "Transitions",
+            "MetricNamespace": "Autopilot/Funnel",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityFunnel2CC68F8B5": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "application.transition" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4280,6 +4679,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityLlmCost218431619": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.call" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Route",
+                "Value": "$.route",
+              },
+            ],
+            "MetricName": "CostUsd",
+            "MetricNamespace": "Autopilot/LLM",
+            "MetricValue": "$.costUsd",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCostTotal035AB05DD": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -4302,6 +4724,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "llm.call" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CostUsdTotal",
+            "MetricNamespace": "Autopilot/LLM",
+            "MetricValue": "$.costUsd",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmCostTotal2D1F21436": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.call" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4348,6 +4787,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityQueueAge258A1790F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "queue.depth" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OldestAgeSeconds",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ageSeconds",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityQueueDepth07A3006D3": {
       "Properties": {
         "FilterPattern": "{ $.event = "queue.depth" }",
@@ -4370,6 +4826,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "queue.depth" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "Depth",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.queueDepth",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityQueueDepth2C44D89FA": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "queue.depth" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4416,6 +4889,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecauthzdenialspike23F42CD1B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "authz.denied" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "authz-denial-spike",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecllmcapceilinghit04A7DED95": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
@@ -4438,6 +4928,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "llm-cap-ceiling-hit",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecllmcapceilinghit22E378E21": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4484,6 +4991,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecneverllmguardhit25E04EA20": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "never-llm-guard-hit",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecrealemployerguardblock00CE1A117": {
       "Properties": {
         "FilterPattern": "{ $.event = "guard.real_employer.block" }",
@@ -4506,6 +5030,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "guard.real_employer.block" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "real-employer-guard-block",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecrealemployerguardblock252605E7C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4552,6 +5093,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecrlsviolation21D431C7B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "rls.violation" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "rls-violation",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecvalidationbypassrejected04A7CB7AF": {
       "Properties": {
         "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
@@ -4574,6 +5132,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "validation-bypass-rejected",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecvalidationbypassrejected23D058582": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -4896,6 +5471,73 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
+    },
+    "PrivacyWorkersDekUnwrapAlarm401A1F38": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0026). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-PrivacyWorkersDekUnwrap",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "PrivacyWorkersDekUnwrap",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 200,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "PrivacyWorkersDekUnwrapFilterF16829EA": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "PrivacyWorkersDekUnwrap",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "ResumeSandboxFnCF6FA554": {
       "DependsOn": [
@@ -6975,7 +7617,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmDescription": "The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), so any call is an incident: follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-WorkersDekUnwrap",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -6993,7 +7635,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Value": "dev",
           },
         ],
-        "Threshold": 200,
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -7004,17 +7646,17 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
                   "Arn",
                 ],
               },
@@ -8133,6 +8775,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     [
                       {
                         "Fn::GetAtt": [
+                          "ComputePrivacyWorkersLogsC6077F77",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
                           "ComputeWorkersLogs2D6EAA9D",
                           "Arn",
                         ],
@@ -8186,6 +8842,363 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "Roles": [
           {
             "Ref": "ComputeExecutionRoleCE43D454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputePrivacyWorkersLogsC6077F77": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "ComputePrivacyWorkersSg624A4E16": {
+      "Properties": {
+        "GroupDescription": "Privacy workers: no ingress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "HTTPS egress",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputePrivacyWorkersSgtoAutopilotprodplatformDatabaseSg11C0165C5432D3B8D620": {
+      "Properties": {
+        "Description": "Postgres",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputePrivacyWorkersSg624A4E16",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputePrivacyWorkersTaskRole48638454": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:222222222222:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:222222222222:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_app",
+                  ],
+                ],
+              },
+              "Sid": "RdsIamAuth",
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+                "s3:PutObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DocumentsReadWrite",
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "user_dek",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysUnwrapOnly",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                    "/deletion-ledger/*",
+                  ],
+                ],
+              },
+              "Sid": "DeletionLedgerPut",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDeletionLedgerCAA56F7C",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysObjectsE671E940",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:222222222222:trail/*",
+                "arn:aws:logs:us-east-1:222222222222:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
+        "Roles": [
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
           },
         ],
       },
@@ -8286,7 +9299,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents, export, user key unwrap",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
         "Tags": [
           {
             "Key": "app",
@@ -8370,79 +9383,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
             },
             {
-              "Action": "s3:DeleteObject",
-              "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageDocumentsCD3FCE94",
-                          "Arn",
-                        ],
-                      },
-                      "/exports-tmp/*",
-                    ],
-                  ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageDocumentsCD3FCE94",
-                          "Arn",
-                        ],
-                      },
-                      "/exports/*",
-                    ],
-                  ],
-                },
-              ],
-              "Sid": "ExportObjectsDelete",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:purpose": "user_dek",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysDataA2F7C5E6",
-                  "Arn",
-                ],
-              },
-              "Sid": "EnvelopeKeysUnwrapOnly",
-            },
-            {
-              "Action": "s3:PutObject",
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    {
-                      "Fn::GetAtt": [
-                        "StorageDeletionLedgerCAA56F7C",
-                        "Arn",
-                      ],
-                    },
-                    "/deletion-ledger/*",
-                  ],
-                ],
-              },
-              "Sid": "DeletionLedgerPut",
-            },
-            {
               "Action": [
                 "kms:Decrypt",
                 "kms:GenerateDataKey",
@@ -8462,12 +9402,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     {
                       "Fn::GetAtt": [
                         "StorageDocumentsCD3FCE94",
-                        "Arn",
-                      ],
-                    },
-                    {
-                      "Fn::GetAtt": [
-                        "StorageDeletionLedgerCAA56F7C",
                         "Arn",
                       ],
                     },
@@ -8691,6 +9625,52 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "DataKeyDecryptDeniedAlarm377CE494": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Denied KMS Decrypt calls from any principal: possible probing of the data key. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-DataKeyDecryptDenied",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DataKeyDecryptDenied",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DataKeyDecryptDeniedFilterCBE24687": {
+      "Properties": {
+        "FilterPattern": "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.errorCode = "AccessDenied") }",
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "DataKeyDecryptDenied",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "DatabaseParams4A0C7523": {
       "Properties": {
@@ -9126,6 +10106,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseSgfromAutopilotprodplatformComputePrivacyWorkersSg00AB233C543282A56E7C": {
+      "Properties": {
+        "Description": "Postgres from privacy workers",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputePrivacyWorkersSg624A4E16",
             "GroupId",
           ],
         },
@@ -11589,6 +12590,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityErrors2E8B8E620": {
+      "Properties": {
+        "FilterPattern": "{ $.level = "error" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "Errors",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityFunnel0492C7D70": {
       "Properties": {
         "FilterPattern": "{ $.event = "application.transition" }",
@@ -11617,6 +12635,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "application.transition" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "ToState",
+                "Value": "$.toState",
+              },
+            ],
+            "MetricName": "Transitions",
+            "MetricNamespace": "Autopilot/Funnel",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityFunnel2CC68F8B5": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "application.transition" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -11681,6 +12722,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityLlmCost218431619": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.call" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "Route",
+                "Value": "$.route",
+              },
+            ],
+            "MetricName": "CostUsd",
+            "MetricNamespace": "Autopilot/LLM",
+            "MetricValue": "$.costUsd",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCostTotal035AB05DD": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -11703,6 +12767,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "llm.call" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CostUsdTotal",
+            "MetricNamespace": "Autopilot/LLM",
+            "MetricValue": "$.costUsd",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmCostTotal2D1F21436": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.call" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -11749,6 +12830,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityQueueAge258A1790F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "queue.depth" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "OldestAgeSeconds",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ageSeconds",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityQueueDepth07A3006D3": {
       "Properties": {
         "FilterPattern": "{ $.event = "queue.depth" }",
@@ -11771,6 +12869,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "queue.depth" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "Depth",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.queueDepth",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityQueueDepth2C44D89FA": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "queue.depth" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -11817,6 +12932,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecauthzdenialspike23F42CD1B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "authz.denied" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "authz-denial-spike",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecllmcapceilinghit04A7DED95": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
@@ -11839,6 +12971,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "llm-cap-ceiling-hit",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecllmcapceilinghit22E378E21": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -11885,6 +13034,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecneverllmguardhit25E04EA20": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "never-llm-guard-hit",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecrealemployerguardblock00CE1A117": {
       "Properties": {
         "FilterPattern": "{ $.event = "guard.real_employer.block" }",
@@ -11907,6 +13073,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "guard.real_employer.block" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "real-employer-guard-block",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecrealemployerguardblock252605E7C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -11953,6 +13136,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySecrlsviolation21D431C7B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "rls.violation" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "rls-violation",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySecvalidationbypassrejected04A7CB7AF": {
       "Properties": {
         "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
@@ -11975,6 +13175,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
         "LogGroupName": {
           "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "validation-bypass-rejected",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySecvalidationbypassrejected23D058582": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
         },
         "MetricTransformations": [
           {
@@ -12297,6 +13514,73 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
+    },
+    "PrivacyWorkersDekUnwrapAlarm401A1F38": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0026). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-PrivacyWorkersDekUnwrap",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "PrivacyWorkersDekUnwrap",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 200,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "PrivacyWorkersDekUnwrapFilterF16829EA": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "PrivacyWorkersDekUnwrap",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "ResumeSandboxFnCF6FA554": {
       "DependsOn": [
@@ -14381,7 +15665,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmDescription": "The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), so any call is an incident: follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-WorkersDekUnwrap",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -14399,7 +15683,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Value": "prod",
           },
         ],
-        "Threshold": 200,
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -14410,17 +15694,17 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
                   "Arn",
                 ],
               },

@@ -16,8 +16,8 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
-| G11 | DEK unwrap isolated to a privacy worker role | blocking | 1 |
-| G12 | Review carry-overs closed | blocking | 7 |
+| G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
+| G12 | Review carry-overs closed | blocking | 9 |
 
 ## Open items
 
@@ -83,10 +83,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - casa/status.json: letterOfValidationOn not set
 - casa/status.json: restrictedScopeApprovedOn not set
 
-### G11 DEK unwrap isolated to a privacy worker role
-
-- infra policy test 'G11: the general workers role holds no data key statement' not present (design 7a)
-
 ### G12 Review carry-overs closed
 
 - CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.
@@ -96,3 +92,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
+- CO-9: Enforce workflowAllowed at registration when the worker entry point is composed: registering a disallowed workflow name throws, with a test in that PR (ADR-0026).
+- CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.

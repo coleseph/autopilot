@@ -1,0 +1,35 @@
+# ADR-0026 — DEK unwrap moves to a privacy-only worker service
+
+- **Status:** Accepted
+- **Date:** 2026-12-19
+- **Deciders:** lane O3 (T-510 design section 7a, gate G11), watchdog Opus review
+- **Source:** T-510 part 3b; supersedes ADR-0024 (takes its option 2)
+
+## Context
+
+ADR-0024 gave the general workers role `kms:Decrypt` on user DEKs so the data export could run. The same fleet parses hostile input: inbound email (T-502, T-504), crawled company pages (T-604) and ATS forms. A parser bug there would sit next to the power to unwrap any user's DEK. The watchdog's review of #145 asked for the split before launch, and T-510 made it gate G11.
+
+## Options
+
+1. Keep ADR-0024: one workers role with the grant, plus the decrypt alarm.
+2. Run the same `apps/workers` image as a second ECS service, `WORKER_ROLE=privacy`, with its own task role `PrivacyWorkers` that alone holds the grant.
+3. A separate privacy package and image.
+
+## Decision
+
+Option 2.
+
+- **Infra.** `Compute` gets a third service, `privacyWorkers`, with its own task role, security group and log group. `PrivacyWorkers` holds `EnvelopeKeysUnwrapOnly` (unchanged from ADR-0024), `ExportObjectsDelete`, `DeletionLedgerPut`, documents get and put, and the objects key through S3 for documents and the ledger. The general `Workers` role loses all three statements and the ledger key use. Three `KeyUseAlarm`s watch the data key: `PrivacyWorkersDekUnwrap` (volume, 200 an hour), `WorkersDekUnwrap` (any Decrypt by the general role, threshold 1, since it holds no grant) and `DataKeyDecryptDenied` (any AccessDenied `kms:Decrypt` in the account, since CloudTrail can omit the resource on IAM denials; a probe signal).
+- **Code.** `apps/workers/src/workflows/roles.ts`: `workerRoleFromEnv` reads `WORKER_ROLE` with no default; `handlersForRole` refuses a handler map that strays outside the role. Because `drainOutboxOnce` claims only the topics it has handlers for, that map is the topic allow-list. The privacy role owns `workflow.export` and `workflow.export_download_cleanup`; the general role owns every other topic. `workflowAllowed` keeps `account.deletion` and `privacy.*` workflows on the privacy role. Each role launches DBOS with its own executor id (`executorIdFor`), so neither service recovers the other's workflows.
+
+## Consequences
+
+- A compromised general worker can no longer unwrap DEKs, delete export objects or write the deletion ledger. The infra test "G11: the general workers role holds no data key statement" pins this.
+- The privacy service runs no parser of hostile input. Its exposure is the export and deletion code, which reads only our own rows and objects.
+- `notify.export_ready` stays on the general role: it needs no key.
+- One more Fargate service to run. The ECS service and task definitions arrive with the composition root (T-409 and the first deploy); `docs/runbooks/infra.md` lists the env vars.
+- When the S3 object eraser for account deletion is wired, its `s3:ListBucket` and per-user-prefix `s3:DeleteObject` grants go on `PrivacyWorkers`, never on `Workers`.
+
+## Unblocks
+
+T-510 gate G11.
