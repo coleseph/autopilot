@@ -635,16 +635,6 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   });
 
   // ---- break-glass: request, approve with a fresh key assertion, collect (design section 6) ----
-  const REFUSAL_TEXT: Record<string, string> = {
-    not_found: 'That request does not exist.',
-    self_approval: 'You cannot approve your own request.',
-    not_pending: 'That request is no longer waiting for approval.',
-    expired: 'That request has expired. Open a new one.',
-    not_approved: 'That request has not been approved.',
-    not_requester: 'Only the person who asked can collect the access.',
-    already_issued: 'The access was already collected. Open a new request.',
-  };
-  const refusalText = (r: string) => REFUSAL_TEXT[r] ?? 'Refused.';
   const minutesLeft = (from: number) =>
     Math.max(0, Math.ceil((from + APPROVAL_WINDOW_MS - now()) / 60_000));
 
