@@ -26,6 +26,8 @@ Option 2. High-volume routes (`extractRequirements`, `extractKnockouts`, `mapFie
 
 Downstream amendments already applied: T-106 routing table and doc 04 §8.
 
+Amendment (2026-12-19, T-113): Opus 5.5 also serves `gradeRubric`, the offline judge of the LLM evaluation harness. It only grades synthetic eval cases in the nightly and record jobs and is never called by an app, so product runtime still uses Opus for `weeklyStrategyNarrative` only. The model set stays Sonnet 5.5 and Opus 5.5.
+
 ## Unblocks
 
 T-106.

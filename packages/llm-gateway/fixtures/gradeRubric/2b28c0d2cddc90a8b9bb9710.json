@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "2b28c0d2cddc90a8b9bb9710",
+  "route": "gradeRubric",
+  "promptVersion": "grade-rubric@18423837957c",
+  "model": "claude-opus-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"criteria\":[{\"id\":\"completeness\",\"score\":2}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 900,
+      "outputTokens": 40,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
