@@ -28,6 +28,7 @@ want = {
     "packages/crypto/random.ts": "autopilot.insecure-random-in-security-paths",
     "packages/core/raw.ts": "autopilot.sql-raw-outside-db",
     "apps/api/exec.ts": "autopilot.child-process-exec",
+    "apps/workers/stripe-sdk.ts": "autopilot.stripe-sdk-boundary",
     "apps/extension/submit.ts": "autopilot.extension-no-submit",
 }
 got = {(r["path"].lstrip("./"), "autopilot." + r["check_id"].rsplit(".", 1)[-1]) for r in json.load(open(sys.argv[1]))["results"]}

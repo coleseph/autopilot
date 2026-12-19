@@ -99,6 +99,13 @@ export interface SupportTx {
     userId: string,
     reason: RevokeReason,
   ): Promise<{ revoked: number; providerUserId: string | null }>;
+  /**
+   * T-508 support path: with the user's active grant for the account scope, clears the cards of
+   * their duplicate-card-blocked subscriptions for this account and unblocks them. Audited as
+   * support.billing.allow_card. Returns how many subscriptions were unblocked. Throws 42501
+   * without a grant, 23514 without a ticket reference.
+   */
+  allowBillingCard(userId: string, grantId: string, ticketRef: string): Promise<number>;
 }
 
 function wrap(tx: SupportDbTx): SupportTx {
@@ -138,6 +145,12 @@ function wrap(tx: SupportDbTx): SupportTx {
       );
       const row = res.rows[0];
       return { revoked: row?.revoked ?? 0, providerUserId: row?.provider_user_id ?? null };
+    },
+    async allowBillingCard(userId, grantId, ticketRef) {
+      const res = await tx.execute<{ n: number }>(
+        sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
+      );
+      return res.rows[0]?.n ?? 0;
     },
   };
 }
@@ -206,6 +219,12 @@ export interface StaffTx {
     action: 'staff.sign_in' | 'staff.sign_in_failed' | 'staff.session.revoke_all',
     detail: string,
   ): Promise<void>;
+  /** Break-glass audit row (request, approve, issue). Approval needs an admin; all need a registered key. */
+  recordBreakglass(
+    actorId: string,
+    action: 'breakglass.request' | 'breakglass.approve' | 'breakglass.issue',
+    detail: string,
+  ): Promise<void>;
   /** Admin only. */
   createStaff(
     actorId: string,
@@ -263,6 +282,9 @@ function wrapStaff(tx: SupportDbTx): StaffTx {
     },
     async record(staffId, action, detail) {
       await tx.execute(sql`select staff_record(${staffId}::uuid, ${action}, ${detail})`);
+    },
+    async recordBreakglass(actorId, action, detail) {
+      await tx.execute(sql`select staff_breakglass_record(${actorId}::uuid, ${action}, ${detail})`);
     },
     async createStaff(actorId, i) {
       const res = await tx.execute<{ id: string }>(

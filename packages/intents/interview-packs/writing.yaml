@@ -1,0 +1,117 @@
+family: writing
+title: Technical Writing and Content
+research_notes:
+  Technical writing and content interviews cover samples, audience, working with experts
+  and editing (public technical writer interview guides).
+questions:
+  - id: writing-iq-01
+    text: Walk me through a writing sample and the choices you made.
+    kind: behavioral
+    competencies:
+      - communication
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-02
+    text: How do you learn a complex product well enough to document it?
+    kind: role
+    competencies:
+      - learning
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-03
+    text: How do you work with engineers who are too busy to review your drafts?
+    kind: behavioral
+    competencies:
+      - collaboration
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-04
+    text: How do you decide what to document first?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-05
+    text: How do you measure whether documentation is working?
+    kind: role
+    competencies:
+      - customer_focus
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-06
+    text: Tell me about feedback that changed how you write.
+    kind: behavioral
+    competencies:
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-07
+    text: How do you keep docs up to date as the product changes?
+    kind: role
+    competencies:
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-08
+    text: How do you write for beginners and experts at once?
+    kind: role
+    competencies:
+      - communication
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-09
+    text: Tell me about a time you had to meet a tight documentation deadline.
+    kind: behavioral
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-iq-10
+    text: Which style guide do you follow, and when do you break it?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: writing-ask-01
+    text: Who are the readers of the docs?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: writing-ask-02
+    text: How are docs reviewed and published?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-ask-03
+    text: What tools does the team write in?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-ask-04
+    text: Where do the docs fall short today?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: writing-ask-05
+    text: How do writers and engineers work together?
+    stages:
+      - hiring_manager
+      - onsite

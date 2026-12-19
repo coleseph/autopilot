@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { clearCookie, parseCookies, type CookieOptions } from '../auth/cookies';
 import type { Principal, UserTx } from '../deps';
-import { zodIssues } from '../plugins/error-handler';
+import { logSecurityEvent, zodIssues } from '../plugins/error-handler';
 import { enforceAuthn } from './authz';
 
 export class RouteRegistrationError extends Error {
@@ -196,7 +196,10 @@ export function defineRoute<const C extends RouteContract>(
           principal.userId,
           (tx) => impl.ownership?.(tx, principal, id) ?? Promise.resolve(false),
         );
-        if (!owned) throw new AppError('not_found', 'Not found');
+        if (!owned) {
+          logSecurityEvent(app, req, 'ownership_denied', { resourceKind: contract.auth.resource });
+          throw new AppError('not_found', 'Not found');
+        }
       }
       result = await impl.handler({ ...base, tx: null });
     } else if (principal && contract.auth.kind !== 'public') {
@@ -204,8 +207,12 @@ export function defineRoute<const C extends RouteContract>(
         if (contract.auth.kind === 'owner') {
           const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
           // Missing and foreign resources are indistinguishable: 404, never 403.
-          if (!(await impl.ownership?.(tx, principal, id)))
+          if (!(await impl.ownership?.(tx, principal, id))) {
+            logSecurityEvent(app, req, 'ownership_denied', {
+              resourceKind: contract.auth.resource,
+            });
             throw new AppError('not_found', 'Not found');
+          }
         }
         return impl.handler({ ...base, tx });
       });

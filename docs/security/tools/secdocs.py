@@ -26,6 +26,7 @@ def load():
         asvs=_load(REG / "asvs_map.py", "sec_asvs"),
         thr=_load(REG / "threats.py", "sec_threats"),
         acc=_load(REG / "item_security.py", "sec_item_security"),
+        sub=_load(REG / "subprocessors.py", "sec_subprocessors"),
         items={i["id"]: i for i in _load(REPO / "docs/plan/tools/items.py", "plan_items").I},
     )
 
@@ -178,6 +179,65 @@ def render_abuse(d):
     return "\n".join(o)
 
 
+def render_subprocessors(d):
+    subs = d["sub"].SUBPROCESSORS
+    o = ["# Subprocessors", "",
+         "<!-- Generated from docs/security/register/subprocessors.py by docs/security/tools/gen.py. Do not edit. -->", "",
+         "These vendors handle personal data to run Autopilot. All data stays in the United States (ADR-0016). "
+         "No vendor may train models on your data. Self-identification answers and other S3 data are encrypted with a key "
+         "specific to your account and are never sent to an AI provider.", "",
+         "| Vendor | What it does | Data it can see | Region | Training and retention |", "|---|---|---|---|---|"]
+    for s in subs:
+        if s["subprocessor"]:
+            o.append(f"| {_cell(s['name'])} | {_cell(s['purpose'])} | {_cell('; '.join(s['dataClasses']))} | {_cell(s['region'])} | "
+                     f"{_cell(s['trainingTerms'])} {_cell(s['retention'])} |")
+    srcs = [s for s in subs if not s["subprocessor"]]
+    if srcs:
+        o += ["", "## Data sources you connect", "", "| Source | What we read | Terms |", "|---|---|---|"]
+        for s in srcs:
+            o.append(f"| {_cell(s['name'])} | {_cell(s['purpose'])} | {_cell(s['trainingTerms'])} {_cell(s['retention'])} |")
+    return "\n".join(o)
+
+
+# Vendor SDKs we know of (doc 05 section 6). A name ending in "/" is a whole npm scope.
+KNOWN_VENDOR_SDKS = {
+    "@anthropic-ai/": "Anthropic", "voyageai": "Voyage AI", "@workos-inc/": "WorkOS", "stripe": "Stripe",
+    "@sentry/": "Sentry", "@aws-sdk/": "Amazon Web Services", "googleapis": "Google (Gmail)",
+    "google-auth-library": "Google (Gmail)",
+}
+
+
+def lockfile_packages(text):
+    """Package names (no versions) from the `packages:` section of a pnpm v9 lockfile."""
+    sec = text.split("\npackages:\n", 1)[1].split("\nsnapshots:\n", 1)[0] if "\npackages:\n" in text else ""
+    names = set()
+    for m in re.finditer(r"^  '?(@?[^@\s'][^@\s']*)@\d", sec, re.M):
+        names.add(m.group(1))
+    return names
+
+
+def _covers(pattern, name):
+    return name.startswith(pattern) if pattern.endswith("/") else name == pattern
+
+
+def vendor_gaps(lock_text, subs):
+    """Known vendor SDKs in the lockfile whose vendor has no row (or whose row does not list that package)."""
+    rows = {}
+    for r in subs:
+        rows[r["name"]] = r
+    gaps = []
+    for name in sorted(lockfile_packages(lock_text)):
+        for pat, vendor in KNOWN_VENDOR_SDKS.items():
+            if not _covers(pat, name):
+                continue
+            row = rows.get(vendor)
+            if row is None:
+                gaps.append(f"{name} (vendor {vendor}) has no row in register/subprocessors.py")
+            elif not any(_covers(q, name) for q in row["sdkPackages"]):
+                gaps.append(f"{name} is not in the sdkPackages of {vendor}")
+    return gaps
+
+
 def splice(text, key, body):
     b, e = BEGIN.format(key), END.format(key)
     pat = re.compile(re.escape(b) + r".*?" + re.escape(e), re.S)
@@ -194,4 +254,5 @@ def outputs(d):
         SEC / "asvs-map.md": render_asvs(d) + "\n",
         SEC / "abuse-cases.md": render_abuse(d) + "\n",
         tm_path: tm,
+        REPO / "docs/legal/subprocessors.md": render_subprocessors(d) + "\n",
     }

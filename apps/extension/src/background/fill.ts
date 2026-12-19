@@ -63,6 +63,14 @@ export interface FillDeps {
 
 const tabKey = (tabId: number) => `tab:${String(tabId)}`;
 
+function sameHost(a: string, b: string): boolean {
+  try {
+    return new URL(a).host === new URL(b).host;
+  } catch {
+    return false;
+  }
+}
+
 function withoutSubmit(t: TabState): TabState {
   const rest = { ...t };
   delete rest.submitObservedAt;
@@ -142,11 +150,15 @@ export function createFillController(deps: FillDeps) {
 
   const outcome = async (
     tabId: number,
+    url: string,
     detected: 'confirmation' | 'validation_errors' | 'challenge' | 'none',
   ) => {
     const t = await readTab(tabId);
     const seen = t.submitObservedAt;
     if (t.applicationId === undefined || seen === undefined) return { posted: false };
+    // Only the board the submit was seen on may report it (a confirmation-looking page on another
+    // allowlisted host in the same tab must not mark this application submitted).
+    if (t.url === undefined || !sameHost(t.url, url)) return { posted: false };
     if (deps.now() - seen > OUTCOME_WINDOW_MS) {
       await writeTab(tabId, withoutSubmit(t));
       return { posted: false };
@@ -182,7 +194,7 @@ export function createFillController(deps: FillDeps) {
         case 'submit.observed':
           return submitSeen(tabId);
         case 'outcome.detected':
-          return outcome(tabId, msg.outcome);
+          return outcome(tabId, url, msg.outcome);
       }
     },
 

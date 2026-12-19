@@ -1,8 +1,8 @@
 {
   "asOf": "2026-12-19",
   "blocking": [
-    "G1: 155 requirement(s) without evidence",
-    "G1: still open by owning item: T-002 2, T-003 6, T-005 4, T-006 19, T-007 1, T-008 1, T-101 3, T-102 2, T-103 58, T-104 1, T-105 12, T-106 5, T-107 4, T-108 24, T-109 12, T-110 14, T-111 4, T-112 9, T-203 2, T-204 2, T-205 1, T-301 7, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1",
+    "G1: 144 requirement(s) without evidence",
+    "G1: still open by owning item: T-002 2, T-003 6, T-005 4, T-006 19, T-007 1, T-008 1, T-101 3, T-102 1, T-103 56, T-104 1, T-105 2, T-106 5, T-107 4, T-108 23, T-109 12, T-110 14, T-111 4, T-112 3, T-203 2, T-204 2, T-205 1, T-301 7, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1",
     "G2: AWS: report not filed",
     "G2: WorkOS: report not filed",
     "G2: Anthropic: report not filed",
@@ -10,8 +10,9 @@
     "G2: Stripe: report not filed",
     "G2: Sentry: report not filed",
     "G3: pen-test report not filed",
-    "G4: docs/legal/review.json missing",
-    "G5: docs/legal/subprocessors.md missing",
+    "G4: privacy-policy: not reviewed by counsel",
+    "G4: terms-of-service: not reviewed by counsel",
+    "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
     "G8: 89 threat(s) or abuse case(s) not re-reviewed",
@@ -80,15 +81,15 @@
       "title": "External penetration test"
     },
     "G4": {
-      "blocking": 1,
+      "blocking": 3,
       "excepted": false,
       "ok": false,
       "title": "Legal review by counsel"
     },
     "G5": {
-      "blocking": 1,
+      "blocking": 0,
       "excepted": false,
-      "ok": false,
+      "ok": true,
       "title": "Subprocessor list published"
     },
     "G6": {

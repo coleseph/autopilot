@@ -1,0 +1,119 @@
+family: people
+title: Recruiting and People
+research_notes:
+  Recruiting and people-team interviews cover hiring process, candidate experience, policy
+  and confidentiality (public recruiter and HR interview guides).
+questions:
+  - id: people-iq-01
+    text: Walk me through how you fill a hard-to-hire role.
+    kind: role
+    competencies:
+      - ownership
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-02
+    text: How do you partner with a hiring manager who has unrealistic expectations?
+    kind: behavioral
+    competencies:
+      - influence
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-03
+    text: How do you give candidates a good experience, including those you reject?
+    kind: role
+    competencies:
+      - customer_focus
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-04
+    text: Tell me about a sensitive employee issue you handled.
+    kind: behavioral
+    competencies:
+      - communication
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-05
+    text: How do you reduce bias in hiring?
+    kind: role
+    competencies:
+      - technical_depth
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-06
+    text: Which recruiting metrics do you track?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-07
+    text: Tell me about a hiring process you improved.
+    kind: behavioral
+    competencies:
+      - ownership
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-08
+    text: How do you source candidates who are not actively looking?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-iq-09
+    text: How do you handle confidential information?
+    kind: role
+    competencies:
+      - ownership
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: people-iq-10
+    text: Tell me about a time you had to deliver an unpopular policy.
+    kind: behavioral
+    competencies:
+      - communication
+      - conflict
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: people-ask-01
+    text: How many open roles would I support?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: people-ask-02
+    text: What does the hiring process look like today?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-ask-03
+    text: How do hiring managers and recruiters work together?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-ask-04
+    text: What people programmes are planned this year?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: people-ask-05
+    text: What tools does the team use?
+    stages:
+      - recruiter_screen
+      - hiring_manager

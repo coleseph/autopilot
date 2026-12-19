@@ -26,6 +26,7 @@ import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
 import {
   digestContent,
+  billingBlockedContent,
   exportReadyContent,
   needsYouContent,
   NOTIFY_STATES,
@@ -303,6 +304,13 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         message.payload.userId,
         message.idempotencyKey,
         exportReadyContent(),
+      ),
+    'notify.billing_blocked': (message: OutboxMessage<'notify.billing_blocked'>) =>
+      deliverNotification(
+        deps,
+        message.payload.userId,
+        message.idempotencyKey,
+        billingBlockedContent(),
       ),
     'notify.status_change': (message: OutboxMessage<'notify.status_change'>) => {
       const p: OutboxPayload<'notify.status_change'> = message.payload;

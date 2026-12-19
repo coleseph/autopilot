@@ -148,6 +148,21 @@ describe('background fill controller (T-408 part 3b)', () => {
     expect(t.calls.map((c) => c.id)).toEqual(['extension.fill_session']);
   });
 
+  it('an outcome from another host in the same tab is ignored', async () => {
+    const t = setup({}, fillSession);
+    await t.fill.onContent(content({ type: 'plan.request' }));
+    await t.fill.onContent(content({ type: 'submit.observed' }));
+    expect(
+      await t.fill.onContent(
+        content(
+          { type: 'outcome.detected', outcome: 'confirmation' },
+          'https://jobs.ashbyhq.com/other/0b6c0d9e-1f6a-4a52-9a77-6c3f0f0f0f0f',
+        ),
+      ),
+    ).toEqual({ posted: false });
+    expect(t.calls.map((c) => c.id)).toEqual(['extension.fill_session']);
+  });
+
   it('a submit before any plan is not recorded', async () => {
     const t = setup({}, fillSession);
     expect(await t.fill.onContent(content({ type: 'submit.observed' }))).toEqual({ ok: false });

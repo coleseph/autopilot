@@ -405,6 +405,11 @@ table("payment_fingerprints", "Platform", "system", "T-508", KEEP, G(
     ("user_id", "S1"), ("stripe_subscription_id", "S2"),
     ("fingerprint_hmac", "S2", "H", "HMAC of Stripe card.fingerprint under K_billing (AB-06)"),
     ("key_version", "S0"), ("active", "S1")))
+table("billing_card_exceptions", "Platform", "system", "T-508", KEEP, G(
+    ("user_id", "S1"),
+    ("fingerprint_hmac", "S2", "H", "HMAC of a card support cleared for this account (AB-06 exception)"),
+    ("key_version", "S0"), ("ticket_ref", "S1", "", "support ticket reference"),
+    ("granted_by", "S1", "", "staff user id")))
 table("stripe_webhook_events", "Platform", "system", "T-508", "90 days", G(
     ("stripe_event_id", "S1", "", "idempotency key"), ("type", "S0"), ("payload_sha256", "S1"),
     ("processed_at", "S0"), ("stripe_created", "S0"), ("customer_id", "S2"), ("attempts", "S0")))

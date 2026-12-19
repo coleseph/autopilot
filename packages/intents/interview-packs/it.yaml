@@ -1,0 +1,119 @@
+family: it
+title: IT and Systems Administration
+research_notes:
+  IT interviews cover troubleshooting, user support, identity and device management and
+  change control (public IT administration interview guides).
+questions:
+  - id: it-iq-01
+    text: A user cannot connect to the network. Walk me through your troubleshooting.
+    kind: role
+    competencies:
+      - technical_depth
+      - customer_focus
+    stages:
+      - technical
+      - onsite
+  - id: it-iq-02
+    text: How do you manage user accounts and access when people join or leave?
+    kind: role
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: it-iq-03
+    text: Tell me about a time you handled an outage that affected many users.
+    kind: behavioral
+    competencies:
+      - failure
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-iq-04
+    text: How do you prioritise a queue of support tickets?
+    kind: role
+    competencies:
+      - prioritization
+      - customer_focus
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: it-iq-05
+    text: How do you roll out software updates to many devices safely?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: it-iq-06
+    text: Tell me about a time you explained a technical issue to a frustrated user.
+    kind: behavioral
+    competencies:
+      - customer_focus
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-iq-07
+    text: How do you back up and restore critical systems?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: it-iq-08
+    text: Describe a process you automated to save the team time.
+    kind: behavioral
+    competencies:
+      - ownership
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-iq-09
+    text: How do you keep documentation useful?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-iq-10
+    text: How do you handle a request that conflicts with security policy?
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: it-ask-01
+    text: How many users and devices does the team support?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: it-ask-02
+    text: Which systems and tools would I manage?
+    stages:
+      - technical
+      - onsite
+  - id: it-ask-03
+    text: How are support requests tracked?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-ask-04
+    text: What project would you want me to own first?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: it-ask-05
+    text: How does IT work with security?
+    stages:
+      - hiring_manager
+      - onsite
