@@ -8,6 +8,14 @@ import { Construct } from 'constructs';
 import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
 import type { EnvConfig } from '../config.js';
 
+/** Stateful rules that must come first: nothing but TCP to 443 leaves the runner VPC. */
+export const EGRESS_GUARD_RULES = [
+  'drop udp $HOME_NET any -> any any (msg:"no udp"; sid:10; rev:1;)',
+  'drop icmp $HOME_NET any -> any any (msg:"no icmp"; sid:11; rev:1;)',
+  'drop tcp $HOME_NET any -> any !443 (msg:"tcp only to 443"; sid:12; rev:1;)',
+  'drop ip $HOME_NET any -> any any (msg:"no non-tcp ip"; ip_proto:!TCP; sid:13; rev:1;)',
+].join('\n');
+
 export interface RunnerNetworkProps {
   readonly config: EnvConfig;
   readonly logKey: kms.IKey;
@@ -58,6 +66,8 @@ export class RunnerNetwork extends Construct {
   public readonly vpc: ec2.Vpc;
   public readonly firewall: nfw.CfnFirewall;
   public readonly endpointSg: ec2.SecurityGroup;
+  /** The runner task security group: 443 out only (firewall-forced) and to the endpoint SG. */
+  public readonly runnerSg: ec2.SecurityGroup;
   public readonly allowedDomains: readonly string[];
 
   constructor(scope: Construct, id: string, props: RunnerNetworkProps) {
@@ -87,6 +97,13 @@ export class RunnerNetwork extends Construct {
       allowAllOutbound: false,
     });
     this.endpointSg.addIngressRule(ec2.Peer.ipv4(props.cidr), ec2.Port.tcp(443), 'HTTPS in VPC');
+    this.runnerSg = new ec2.SecurityGroup(this, 'RunnerSg', {
+      vpc: this.vpc,
+      description: 'Auto runner tasks: no ingress; HTTPS out only (through the firewall)',
+      allowAllOutbound: false,
+    });
+    this.runnerSg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS via the firewall');
+    this.runnerSg.addEgressRule(this.endpointSg, ec2.Port.tcp(443), 'AWS endpoints in the VPC');
     const endpoints: Record<string, ec2.InterfaceVpcEndpointAwsService> = {
       Logs: ec2.InterfaceVpcEndpointAwsService.CLOUDWATCH_LOGS,
       EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,
@@ -127,14 +144,26 @@ export class RunnerNetwork extends Construct {
         rulesSource: {
           rulesSourceList: {
             generatedRulesType: 'ALLOWLIST',
-            targetTypes: ['TLS_SNI', 'HTTP_HOST'],
+            targetTypes: ['TLS_SNI'],
             targets: firewallTargets(AUTO_EGRESS_DOMAINS),
           },
         },
         statefulRuleOptions: { ruleOrder: 'STRICT_ORDER' },
       },
     });
-    // Strict-order engines drop only established flows by default, so the handshake needs a rule.
+    // Priority 0: strict order drops only ESTABLISHED flows by default, so the first packet of a
+    // UDP flow, ICMP or any non-TCP protocol (QUIC, a datagram to a public resolver) would pass.
+    // Drop everything that is not TCP to 443 before anything else can allow it.
+    const egressGuard = new nfw.CfnRuleGroup(this, 'EgressGuard', {
+      ruleGroupName: `${props.config.name}-auto-runner-guard`,
+      type: 'STATEFUL',
+      capacity: 20,
+      ruleGroup: {
+        rulesSource: { rulesString: EGRESS_GUARD_RULES },
+        statefulRuleOptions: { ruleOrder: 'STRICT_ORDER' },
+      },
+    });
+    // The handshake needs a rule too, because only established flows are dropped by default.
     const handshake = new nfw.CfnRuleGroup(this, 'Handshake', {
       ruleGroupName: `${props.config.name}-auto-runner-handshake`,
       type: 'STATEFUL',
@@ -155,6 +184,7 @@ export class RunnerNetwork extends Construct {
         statefulDefaultActions: ['aws:drop_established', 'aws:alert_established'],
         statefulEngineOptions: { ruleOrder: 'STRICT_ORDER' },
         statefulRuleGroupReferences: [
+          { resourceArn: egressGuard.attrRuleGroupArn, priority: 0 },
           { resourceArn: handshake.attrRuleGroupArn, priority: 1 },
           { resourceArn: domains.attrRuleGroupArn, priority: 2 },
         ],
