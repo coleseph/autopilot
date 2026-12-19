@@ -43,6 +43,7 @@ export default defineConfig(
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',
+      'apps/admin/public/**',
     ],
   },
   js.configs.recommended,
