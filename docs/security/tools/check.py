@@ -1,0 +1,154 @@
+"""Coverage and consistency checks for the security register (T-005).
+
+Usage: python3 docs/security/tools/check.py   (exit 1 on any failure)
+Checks T-005's acceptance criteria mechanically:
+  1. every planned table column has a class, and flags are consistent with the class
+  2. every ASVS 5.0 L1/L2 requirement maps to an existing item or is N/A with a reason
+  3. every threat and abuse case has a control and at least one existing owning item
+plus: every table in docs/plan/04_ARCHITECTURE.md section 3 is in the register, security
+acceptance criteria name existing items, and the generated markdown is up to date.
+"""
+import hashlib
+import pathlib
+import re
+import sys
+sys.dont_write_bytecode = True
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import secdocs  # noqa: E402
+
+ASVS_SHA256 = "98c8fe911b9edb403af8ee05d3ce8201ecac2659e313b053890a62847cdcf680"
+errors = []
+
+
+def err(msg):
+    errors.append(msg)
+
+
+d = secdocs.load()
+items = d["items"]
+
+# 1. classification
+names = set()
+for t in d["cls"].T:
+    if t["name"] in names:
+        err(f"duplicate table {t['name']}")
+    names.add(t["name"])
+    if t["item"] not in items:
+        err(f"{t['name']}: owning item {t['item']} not in roadmap")
+    if t["owner"] not in ("user", "global", "system"):
+        err(f"{t['name']}: bad owner {t['owner']}")
+    if not t["retention"]:
+        err(f"{t['name']}: no retention rule")
+    cols = [c["name"] for c in t["cols"]]
+    if len(cols) != len(set(cols)):
+        err(f"{t['name']}: duplicate column")
+    if t["owner"] == "user":
+        if not t["rls"]:
+            err(f"{t['name']}: user-owned table without RLS")
+        if "user_id" not in cols and t["name"] != "users":
+            err(f"{t['name']}: user-owned table without user_id")
+    for c in t["cols"]:
+        where = f"{t['name']}.{c['name']}"
+        if c["cls"] not in secdocs.CLASSES:
+            err(f"{where}: class {c['cls']!r} not in S0..S3")
+        if set(c["flags"]) - secdocs.FLAGS:
+            err(f"{where}: unknown flag in {c['flags']!r}")
+        if c["cls"] == "S3" and not ({"E", "P"} & set(c["flags"]) and ("N" in c["flags"] or "P" in c["flags"])):
+            err(f"{where}: S3 column must be E+N (or a P pointer to a DEK-encrypted object)")
+        if "E" in c["flags"] and not c["name"].startswith("enc_"):
+            err(f"{where}: E-flagged column must be named enc_*")
+        if "K" in c["flags"] and c["cls"] not in ("S2", "S3"):
+            err(f"{where}: K-flagged column must be S2 or S3")
+
+arch = (secdocs.REPO / "docs/plan/04_ARCHITECTURE.md").read_text(encoding="utf-8")
+sec3 = arch.split("## 3. Data model", 1)[1].split("\n## ", 1)[0]
+for row in sec3.splitlines():
+    if row.startswith("| ") and not row.startswith("| Domain") and not row.startswith("|---"):
+        cell = row.split("|")[2]
+        for tok in re.findall(r"`([a-z_]+)`", cell):
+            if tok in ("enc_value",):
+                continue
+            if tok not in names and not any(tok == c["name"] for t in d["cls"].T for c in t["cols"]):
+                err(f"doc 04 section 3 table `{tok}` missing from the classification register")
+
+# 2. ASVS
+raw = secdocs.ASVS_CSV.read_bytes()
+if hashlib.sha256(raw).hexdigest() != ASVS_SHA256:
+    err("asvs-5.0.0-en.csv changed; it must stay the official 5.0.0 release")
+reqs = secdocs.asvs_requirements()
+if len(reqs) != 253:
+    err(f"expected 253 L1+L2 requirements, found {len(reqs)}")
+for r in reqs:
+    its, text, na = secdocs.resolve_asvs(d["asvs"], r)
+    if its is None:
+        err(f"ASVS {r['req_id']}: not mapped and not N/A")
+        continue
+    if not text:
+        err(f"ASVS {r['req_id']}: no control text or N/A reason")
+    for i in its:
+        if i not in items:
+            err(f"ASVS {r['req_id']}: item {i} not in roadmap")
+known = {r["section_id"] for r in reqs} | {r["chapter_id"] for r in reqs} | {r["req_id"] for r in reqs}
+for k in list(d["asvs"].SECTION) + list(d["asvs"].REQ) + list(d["asvs"].NA):
+    if k not in known:
+        err(f"ASVS key {k} matches no L1/L2 requirement")
+
+# 3. threats and abuse cases
+thr = d["thr"]
+ids = set()
+for tid, comp, tb, stride, threat, control, its, resid in thr.THREATS:
+    if tid in ids:
+        err(f"duplicate threat {tid}")
+    ids.add(tid)
+    if comp not in thr.COMPONENTS:
+        err(f"{tid}: unknown component {comp}")
+    if tb not in thr.BOUNDARIES:
+        err(f"{tid}: unknown boundary {tb}")
+    if not set(stride.split(",")) <= set("STRIDE"):
+        err(f"{tid}: bad STRIDE {stride}")
+    if not control or not its:
+        err(f"{tid}: needs a control and an owning item")
+    for i in its:
+        if i not in items:
+            err(f"{tid}: item {i} not in roadmap")
+    if resid not in ("Low", "Medium", "High"):
+        err(f"{tid}: residual must be Low/Medium/High")
+for comp in thr.COMPONENTS:
+    if not any(t[1] == comp for t in thr.THREATS):
+        err(f"component {comp} has no threats")
+for a in thr.ABUSE:
+    if not a[4] or not a[5]:
+        err(f"{a[0]}: needs controls and an owning item")
+    for i in a[5]:
+        if i not in items:
+            err(f"{a[0]}: item {i} not in roadmap")
+    ids.add(a[0])
+for need in ("spam outreach", "mass applying", "scraping misuse"):
+    if not any(need in a[1].lower() for a in thr.ABUSE):
+        err(f"required abuse case missing: {need}")
+
+# security acceptance criteria
+for i, crit in d["acc"].SEC.items():
+    if i not in items:
+        err(f"security acceptance for unknown item {i}")
+    for c in crit:
+        for ref in re.findall(r"\b(TM-[A-Z]+-\d+|AB-\d+)\b", c):
+            if ref not in ids:
+                err(f"{i}: security acceptance cites unknown {ref}")
+
+for ref in set(re.findall(r"\b(TM-[A-Z]+-\d+|AB-\d+)\b", (secdocs.SEC / "threat-model.md").read_text(encoding="utf-8"))):
+    if ref not in ids:
+        err(f"threat-model.md cites unknown {ref}")
+
+# generated docs up to date
+for path, text in secdocs.outputs(d).items():
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        err(f"{path.relative_to(secdocs.REPO)} is stale; run docs/security/tools/gen.py")
+
+if errors:
+    print("\n".join("FAIL " + e for e in errors))
+    sys.exit(1)
+cols = sum(len(t["cols"]) for t in d["cls"].T)
+print(f"OK: {len(d['cls'].T)} tables / {cols} columns classified; {len(reqs)} ASVS L1+L2 requirements resolved; "
+      f"{len(thr.THREATS)} threats and {len(thr.ABUSE)} abuse cases owned; security acceptance on {len(d['acc'].SEC)} items")

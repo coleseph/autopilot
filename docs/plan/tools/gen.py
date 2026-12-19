@@ -2,7 +2,14 @@ import sys, collections
 sys.path.insert(0,__import__('os').path.dirname(__file__))
 from items import I
 import os
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '')  # docs/plan/ next to tools/
+OUT=(sys.argv[1].rstrip('/')+'/') if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '')  # docs/plan/ next to tools/
+# Security acceptance criteria from the T-005 register (docs/security/register/item_security.py), when present.
+_sec=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','security','register','item_security.py')
+if os.path.exists(_sec):
+    import importlib.util as _u
+    _sp=_u.spec_from_file_location('item_security',_sec); _m=_u.module_from_spec(_sp); _sp.loader.exec_module(_m)
+    for _i in I:
+        if _i['id'] in _m.SEC: _i['sec']=_m.SEC[_i['id']]
 byid={i['id']:i for i in I}
 for i in I:
     for d in i['deps']: assert d in byid,(i['id'],d)
@@ -36,6 +43,7 @@ o=[]
 o.append("# 08 — Implementation roadmap\n")
 o.append("Waves W0–W6, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
 o.append("**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.\n")
+o.append("**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.\n")
 cnt=collections.Counter(i['model'] for i in I)
 o.append("## Summary\n")
 o.append("| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |")
@@ -65,6 +73,7 @@ for w in range(7):
         o.append(f"- **Hot files / collision group:** `{i['hot']}`")
         o.append(f"- **Delivers:** {i['delivers']}")
         o.append("- **Acceptance criteria:** " + " ".join(f"({n+1}) {a}" for n,a in enumerate(i['acc'])))
+        if i.get('sec'): o.append("- **Security acceptance (T-005):** " + " ".join(f"(S{n+1}) {a}" for n,a in enumerate(i['sec'])))
         o.append("- **Tests:** " + " | ".join(i['tests']))
         o.append("- **Files likely affected:** " + ", ".join(f"`{f}`" for f in i['files']))
         o.append(f"- **Why this model:** {i['why']}")

@@ -1,0 +1,343 @@
+"""Data classification register (T-005).
+
+Every planned table and column, with its class (S0-S3, doc 05 section 1) and handling flags.
+This file is the contract T-101 builds the schema against: a CI test added by T-101 fails when a
+Drizzle column is missing here or carries a different class (see item_security.py, T-101).
+
+Flags (a column may carry several):
+  E  field-level encryption with the user's DEK (AES-256-GCM, row id as AAD); column named enc_*
+  K  encrypted with a dedicated KMS key separate from user DEKs (third-party credentials)
+  H  stored only as a keyed hash (HMAC-SHA-256 with a server pepper), never as plaintext
+  N  never_llm: the gateway rejects any route input containing this field
+  U  untrusted third-party text (job postings, form labels, emails, web pages): prompt-injection
+     carrier; only routes with no tools and schema-only output may read it
+  P  pointer: the column holds an object key or id; its class is the class of the referenced object
+
+Rules enforced by tools/check.py:
+  - every column has a class in S0..S3
+  - every S3 column carries E or P, and N
+  - every K column is S2 or S3
+  - every user-owned table has rls=True and a user_id column
+Logging rule (T-105): S2 values are redacted in logs and traces; S3 values and E/K/H columns are
+never logged at all, not even redacted fragments.
+"""
+
+T = []
+
+def table(name, domain, owner, item, retention, cols, rls=None, note=""):
+    """owner: user (row belongs to one user; RLS on user_id), global (shared reference data,
+    read-only to the app role), system (platform-internal; no end-user access)."""
+    T.append(dict(name=name, domain=domain, owner=owner, item=item, retention=retention,
+                  rls=(owner == "user") if rls is None else rls, note=note,
+                  cols=[dict(zip(("name", "cls", "flags", "note"), c + ("",) * (4 - len(c)))) for c in cols]))
+
+# Shorthands for columns every user-owned table carries.
+def U(*extra):
+    return [("id", "S1", "", "uuid v7"), ("user_id", "S1", "", "RLS key")] + list(extra) + [
+        ("created_at", "S1"), ("updated_at", "S1")]
+
+def G(*extra):
+    return [("id", "S0", "", "uuid v7")] + list(extra) + [("created_at", "S0"), ("updated_at", "S0")]
+
+KEEP = "until the user deletes it or the account (crypto-shred, D-16)"
+
+# ---------------------------------------------------------------- Identity
+table("users", "Identity", "user", "T-101", KEEP, [
+    ("id", "S1", "", "uuid v7; also the RLS key (policy id = app.user_id)"),
+    ("workos_user_id", "S2", "N", "WorkOS AuthKit user id, external reference (ADR-0006)"),
+    ("email", "S2", "N", "login email; also the base of the +jobs address (D-04b)"),
+    ("email_verified_at", "S1"),
+    ("display_name", "S2", "N"),
+    ("legal_name", "S2", "N", "name used on applications; resolved into fill plans, not prompts"),
+    ("phone", "S2", "N"),
+    ("wrapped_dek", "S2", "K", "user DEK wrapped by the environment KMS key; destroyed on deletion"),
+    ("dek_version", "S1"),
+    ("plus_tag", "S1", "", "default 'jobs' (D-04b)"),
+    ("status", "S1", "", "active | disabled | pending_deletion"),
+    ("deleted_at", "S1"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    note="Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.")
+table("user_settings", "Identity", "user", "T-101", KEEP, U(
+    ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
+    ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA")))
+table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
+    ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
+    ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
+    ("device_label", "S2"), ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
+    ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
+    ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),
+    ("source", "S1", "", "onboarding | settings | oauth"), ("ip_hash", "S2", "H")),
+    note="Append-only (new row per change).")
+
+# ---------------------------------------------------------------- Profiles
+table("profiles", "Profiles", "user", "T-202", KEEP, U(
+    ("name", "S1"), ("is_default", "S1"), ("autonomy", "S1", "", "manual | one_tap | auto"),
+    ("daily_cap", "S1", "", "bounded by the hard ceiling in T-311"), ("weekly_cap", "S1"),
+    ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1")))
+table("profile_titles", "Profiles", "user", "T-202", KEEP, U(
+    ("profile_id", "S1"), ("title_id", "S1", "", "FK title_catalog"), ("seniority_level_id", "S1"),
+    ("priority", "S1")))
+table("profile_preferences", "Profiles", "user", "T-204", KEEP, U(
+    ("profile_id", "S1"),
+    ("comp_floor", "S2"), ("comp_target", "S2"), ("comp_currency", "S1"), ("comp_basis", "S1", "", "base | total"),
+    ("locations", "S2", "", "jsonb: places + radius"),
+    ("home_geo", "S2", "N", "geocoded point; never leaves the matcher"),
+    ("work_modes", "S1"), ("relocation_ok", "S2"), ("company_sizes", "S1"), ("industries", "S1"),
+    ("excluded_company_ids", "S1"), ("visa_sponsorship_needed", "S2", "", "risky intent; never composed"),
+    ("start_date", "S1")))
+table("profile_resume_variants", "Profiles", "user", "T-202", KEEP, U(
+    ("profile_id", "S1"), ("file_id", "S2", "P", "FK files"), ("label", "S1"), ("is_primary", "S1")))
+table("profile_answer_overrides", "Profiles", "user", "T-202", KEEP, U(
+    ("profile_id", "S1"), ("intent_id", "S0"),
+    ("value", "S2", "", "only for intents whose sensitivity is below S3"),
+    ("enc_value", "S3", "EN", "only for S3 intents; CHECK constraint keeps value NULL then"),
+    ("confirmed_at", "S1")))
+
+# ---------------------------------------------------------------- Experience
+table("experience_items", "Experience", "user", "T-203", KEEP, U(
+    ("employer", "S1"), ("title", "S1"), ("start_date", "S1"), ("end_date", "S1"),
+    ("location", "S2"), ("employment_type", "S1"), ("source_file_id", "S2", "P")))
+table("experience_facts", "Experience", "user", "T-203", KEEP, U(
+    ("experience_item_id", "S1"), ("text", "S1"), ("metric_value", "S1"), ("metric_unit", "S1"),
+    ("tools", "S1"), ("source_span", "S1", "", "offsets into the parsed resume text"),
+    ("never_use", "S1"), ("is_public", "S1", "", "T-605 publishes only facts with is_public"),
+    ("user_verified_at", "S1"), ("embedding", "S1", "", "vector; embeddings can leak content, so S1 not S0")))
+table("projects", "Experience", "user", "T-203", KEEP, U(
+    ("name", "S1"), ("description", "S1"), ("url", "S1"), ("fact_ids", "S1"), ("is_public", "S1")))
+table("skills", "Experience", "user", "T-203", KEEP, U(
+    ("name", "S1"), ("level", "S1"), ("years", "S1"), ("source", "S1")))
+table("voice_profile", "Experience", "user", "T-209", KEEP, U(
+    ("sample_file_ids", "S1", "P"), ("style_features", "S1", "", "jsonb"), ("banned_phrases", "S1")))
+
+# ---------------------------------------------------------------- Answers
+table("question_intents", "Answers", "global", "T-205", "versioned; never deleted", G(
+    ("key", "S0"), ("version", "S0"), ("label", "S0"), ("risk_class", "S0", "", "risky intents only use confirmed answers"),
+    ("sensitivity", "S0", "", "S0..S3: decides value vs enc_value storage and never_llm"),
+    ("answer_type", "S0"), ("inheritance_rule", "S0"), ("exemplars", "S0", "", "reviewed text only; no user data")))
+table("intent_lexicon", "Answers", "global", "T-205", "versioned", G(
+    ("intent_id", "S0"), ("pattern", "S0", "", "regex built from escaped phrases only"), ("kind", "S0"),
+    ("weight", "S0"), ("version", "S0")))
+table("answers", "Answers", "user", "T-206", KEEP, U(
+    ("intent_id", "S0"),
+    ("value", "S2", "", "S1/S2 intents: work authorization, salary, notice period, links"),
+    ("enc_value", "S3", "EN", "S3 intents: EEO, veteran, disability, criminal history, DOB, government ID"),
+    ("source", "S1", "", "user | pack | composed; risky intents must be user"),
+    ("fact_ids", "S1"), ("confirmed_at", "S1")),
+    note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("question_observations", "Answers", "user", "T-205", "18 months, then aggregated", U(
+    ("application_id", "S1"), ("ats", "S0"), ("raw_text", "S1", "U", "employer-authored label, linked to the user"),
+    ("normalized_text", "S1", "U"), ("intent_id", "S0"), ("confidence", "S1"),
+    ("method", "S1", "", "lexicon | embedding | model | user")),
+    note="Promotion to a global exemplar strips the user link and needs review (AB-16).")
+
+# ---------------------------------------------------------------- Catalog (public reference data)
+table("title_catalog", "Catalog", "global", "T-201", "versioned", G(
+    ("title", "S0"), ("normalized", "S0"), ("onet_code", "S0"), ("family_id", "S0"), ("synonyms", "S0"),
+    ("source", "S0"), ("attribution", "S0")))
+table("title_families", "Catalog", "global", "T-201", "versioned", G(("name", "S0"), ("track", "S0")))
+table("title_family_question_packs", "Catalog", "global", "T-207", "versioned", G(
+    ("family_id", "S0"), ("intent_id", "S0"), ("prompt_text", "S0"), ("help_text", "S0"),
+    ("answer_type", "S0"), ("position", "S0"), ("version", "S0")))
+table("seniority_levels", "Catalog", "global", "T-201", "versioned", G(
+    ("key", "S0"), ("label", "S0"), ("rank", "S0"), ("track", "S0")))
+
+# ---------------------------------------------------------------- Discovery (public, integrity matters)
+table("companies", "Discovery", "global", "T-304", "kept; retired flag", G(
+    ("name", "S0"), ("normalized_name", "S0"), ("domain", "S0"), ("size_band", "S0"), ("industry", "S0"),
+    ("added_by_user_id", "S1", "", "never exposed to other users or in public APIs")))
+table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
+    ("company_id", "S0"), ("ats", "S0"), ("slug", "S0"), ("url", "S0"), ("health", "S0"),
+    ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
+    ("discovered_via", "S0")))
+table("job_sources", "Discovery", "global", "T-301", "kept", G(
+    ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
+    ("licence_note", "S0"), ("enabled", "S0")))
+table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for analytics", G(
+    ("source_id", "S0"), ("company_id", "S0"), ("board_id", "S0"), ("external_id", "S0"),
+    ("canonical_url", "S0", "U"), ("title", "S0", "U"), ("title_id", "S0"), ("seniority", "S0"),
+    ("location", "S0", "U"), ("remote_type", "S0"), ("comp_min", "S0"), ("comp_max", "S0"),
+    ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
+    ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
+    ("content_hash", "S0"), ("version", "S0"), ("terms_flags", "S0"), ("ghost_score", "S0"),
+    ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0")))
+table("job_raw", "Discovery", "global", "T-301", "90 days", G(
+    ("job_id", "S0"), ("payload_sha256", "S0"), ("object_key", "S0", "PU"), ("fetched_at", "S0"),
+    ("http_status", "S0"), ("etag", "S0")))
+table("job_requirements", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("kind", "S0"), ("text", "S0", "U"), ("importance", "S0"), ("route", "S0"),
+    ("prompt_version", "S0")))
+table("job_knockouts", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("kind", "S0", "", "citizenship | clearance | licence | on_site | other"),
+    ("text", "S0", "U"), ("confidence", "S0")))
+table("job_embeddings", "Discovery", "global", "T-308", "with the job", G(
+    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"), ("content_hash", "S0")))
+table("saved_links", "Discovery", "user", "T-408", KEEP, U(
+    ("url", "S1", "U", "saved from any site; resolved without fetching LinkedIn (D-11)"),
+    ("title", "S1", "U"), ("resolved_job_id", "S0"), ("resolution_status", "S1")))
+
+# ---------------------------------------------------------------- Matching
+table("matches", "Matching", "user", "T-309", "until job closes + 1 year", U(
+    ("profile_id", "S1"), ("job_id", "S0"), ("score", "S1"), ("components", "S1", "", "jsonb"),
+    ("explanation", "S1"), ("lane", "S1"), ("lane_reasons", "S1"), ("policy_version", "S1"),
+    ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1")))
+
+# ---------------------------------------------------------------- Applying
+table("applications", "Applying", "user", "T-107", KEEP, U(
+    ("profile_id", "S1"), ("job_id", "S0"), ("match_id", "S1"),
+    ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
+    ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
+    ("idempotency_key", "S1")))
+table("application_events", "Applying", "user", "T-107", KEEP, U(
+    ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
+    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1"), ("trace_id", "S1")),
+    note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
+table("artifacts", "Applying", "user", "T-411", KEEP, U(
+    ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
+    ("file_id", "S2", "P"), ("content_sha256", "S1"), ("fact_ids", "S1"), ("prompt_version", "S1"),
+    ("validator_report", "S1")))
+table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
+    ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),
+    ("form_schema_id", "S0"),
+    ("enc_answers", "S3", "EN", "exact answers submitted, including self-ID; JSON encrypted with the DEK"),
+    ("answers_digest", "S1", "", "SHA-256 of the canonical plaintext; proves immutability"),
+    ("submitted_at", "S1")),
+    note="Immutable: no UPDATE (trigger).")
+table("form_schemas", "Applying", "global", "T-405", "versioned", G(
+    ("ats", "S0"), ("signature", "S0"), ("schema", "S0", "U", "labels and options only; never user values"),
+    ("source", "S0", "", "api | dom"), ("version", "S0")),
+    note="DOM-sourced schemas come from the user's browser; strip any prefilled values before upload (TM-EXT-05).")
+table("field_mappings", "Applying", "global", "T-405", "versioned", G(
+    ("signature", "S0"), ("intent_id", "S0"), ("value_rule", "S0", "", "rule, never a user value"),
+    ("confidence", "S0"), ("method", "S0"), ("evidence_count", "S0", "", "distinct users who confirmed"),
+    ("reviewed_at", "S0")),
+    note="Shared cache: a mapping is trusted at >= 0.95 only after review or k distinct confirmations (AB-16).")
+table("needs_you_items", "Applying", "user", "T-410", "resolved items kept 1 year", U(
+    ("application_id", "S1"), ("kind", "S1"), ("reason", "S1"), ("question_text", "S1", "U"),
+    ("context", "S1", "U"), ("suggested_answer", "S2", "", "never offered for S3 or risky intents"),
+    ("suggested_fact_ids", "S1"), ("resolution", "S2"), ("resolved_at", "S1")))
+table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecycle rule", U(
+    ("application_id", "S1"), ("runtime", "S1", "", "extension | runner"),
+    ("trace_file_id", "S3", "P", "screenshots/DOM of a filled form; self-ID fields masked at capture, object encrypted with the DEK"),
+    ("outcome", "S1"), ("challenge_detected", "S1"), ("started_at", "S1"), ("ended_at", "S1")))
+
+# ---------------------------------------------------------------- Inbox
+table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(
+    ("google_sub", "S2", "N"), ("email", "S2", "N"),
+    ("enc_refresh_token", "S2", "KN", "dedicated KMS key; only the gmail worker role can decrypt"),
+    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1"), ("watch_expires_at", "S1"),
+    ("mode", "S1", "", "dry_run | active"), ("status", "S1"), ("revoked_at", "S1")))
+table("email_rules", "Inbox", "user", "T-501", KEEP, U(
+    ("kind", "S1"), ("query", "S2", "", "contains the user's plus address"), ("label", "S1"),
+    ("action", "S1"), ("version", "S1")))
+table("email_events", "Inbox", "user", "T-504", "18 months", U(
+    ("gmail_message_id", "S2"), ("gmail_thread_id", "S2"), ("sender_domain", "S1"),
+    ("sender_address", "S2", "N"), ("subject_hash", "S2", "H"),
+    ("category", "S1"), ("confidence", "S1"), ("method", "S1", "", "rule | model"),
+    ("action_taken", "S1"), ("linked_application_id", "S1"), ("received_at", "S1"), ("dry_run", "S1")),
+    note="No bodies or subjects stored (D-16). Verification-code mail is categorised and never actioned.")
+table("undo_log", "Inbox", "user", "T-504", "30 days", U(
+    ("email_event_id", "S1"), ("action", "S1"), ("labels_before", "S1"), ("labels_after", "S1"),
+    ("undone_at", "S1"), ("expires_at", "S1")))
+
+# ---------------------------------------------------------------- Insights
+table("outcome_facts", "Insights", "user", "T-507", KEEP, U(
+    ("application_id", "S1"), ("profile_id", "S1"), ("lane", "S1"), ("title_family_id", "S0"),
+    ("fit_band", "S1"), ("source", "S1"), ("posting_age_days", "S1"), ("resume_variant_id", "S1"),
+    ("cover_letter", "S1"), ("response", "S1"), ("time_to_response_h", "S1"), ("stage_reached", "S1")),
+    note="Cross-user aggregates (if ever) need k-anonymity >= 20 and an ADR.")
+table("recommendations", "Insights", "user", "T-507", "1 year", U(
+    ("rule_key", "S1"), ("payload", "S1"), ("stats_payload", "S1"), ("narrative", "S1"),
+    ("status", "S1")))
+
+# ---------------------------------------------------------------- Interviews, coach, agents
+table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
+    ("application_id", "S1"), ("email_event_id", "S1"),
+    ("scheduling_url", "S2", "U", "extracted link; opened by the user, never fetched by us"),
+    ("deadline_at", "S1"), ("status", "S1")))
+table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(
+    ("application_id", "S1"), ("questions", "S1"), ("company_brief", "S1"), ("sources", "S0", "U"),
+    ("fact_ids", "S1")))
+table("story_bank", "Coach/agents", "user", "T-601", KEEP, U(
+    ("title", "S1"), ("situation", "S1"), ("task", "S1"), ("action", "S1"), ("result", "S1"),
+    ("fact_ids", "S1"), ("question_ids", "S1")),
+    note="Free text may contain special-category details the user chose to write; excluded from analytics.")
+table("practice_sessions", "Coach/agents", "user", "T-602", "audio 24 h; rest until deleted", U(
+    ("prep_pack_id", "S1"), ("question_id", "S1"),
+    ("audio_file_id", "S2", "P", "deleted within 24 hours (D-19)"), ("audio_deleted_at", "S1"),
+    ("transcript", "S2"), ("rubric_scores", "S1"), ("feedback", "S1")))
+table("agent_runs", "Coach/agents", "user", "T-607", "1 year", U(
+    ("agent_type", "S1"), ("status", "S1"), ("budget", "S1"), ("started_at", "S1"), ("ended_at", "S1"),
+    ("killed_by", "S1")))
+table("agent_actions", "Coach/agents", "user", "T-607", "1 year", U(
+    ("run_id", "S1"), ("kind", "S1"), ("target", "S2", "", "recipient or destination"),
+    ("draft_id", "S1"), ("status", "S1", "", "pending_approval | approved | rejected | executed | expired"),
+    ("approved_at", "S1"), ("approved_session_id", "S1"), ("executed_at", "S1")))
+table("outbound_drafts", "Coach/agents", "user", "T-607", "1 year", U(
+    ("action_id", "S1"), ("channel", "S1"), ("recipient_name", "S2", "N"), ("recipient_email", "S2", "N"),
+    ("subject", "S1"), ("body", "S1"), ("fact_ids", "S1")))
+table("contacts", "Coach/agents", "user", "T-604", "1 year after last use; deleted with the user", U(
+    ("company_id", "S0"), ("name", "S2", "N", "third-party personal data"), ("role_title", "S1"),
+    ("email", "S2", "N"), ("source_url", "S0"), ("source", "S1", "", "user | company_page | github_org"),
+    ("suppressed", "S1", "", "opt-out honoured for every user")),
+    note="Data about people who are not users: minimised, never shared across users, no bulk export (AB-14).")
+table("contact_suppressions", "Coach/agents", "system", "T-604", "kept indefinitely (opt-out proof)", G(
+    ("email_hash", "S2", "H", "anyone who opted out is never drafted to again, by any user")))
+table("portfolio_sites", "Coach/agents", "user", "T-605", KEEP, U(
+    ("hostname", "S1"), ("theme", "S1"), ("published_at", "S1"), ("public_fact_ids", "S1"),
+    ("export_target", "S1")))
+
+# ---------------------------------------------------------------- Platform
+table("files", "Platform", "user", "T-109", "with the owning record", U(
+    ("purpose", "S1", "", "resume | writing_sample | audio | artifact | trace | export"),
+    ("object_key", "S2", "P", "users/<user_id>/...; class follows purpose (trace and export are S3)"),
+    ("original_filename", "S2", "U", "never used in paths; sanitised in Content-Disposition"),
+    ("mime_sniffed", "S1"), ("size_bytes", "S1"), ("sha256", "S1"),
+    ("scan_status", "S1", "", "pending | clean | quarantined"), ("scan_engine_version", "S1"),
+    ("dek_encrypted", "S1", "", "true for S3 purposes")))
+table("export_jobs", "Platform", "user", "T-210", "archive 7 days, row 1 year", U(
+    ("status", "S1"), ("file_id", "S3", "P", "contains decrypted self-ID answers; signed URL 10 min"),
+    ("expires_at", "S1")))
+table("deletion_requests", "Platform", "system", "T-210", "3 years (proof of deletion)", G(
+    ("user_id", "S1", "", "dangling after deletion; no other PII kept"), ("requested_at", "S0"),
+    ("scheduled_for", "S0"), ("completed_at", "S0"), ("status", "S0")))
+table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows deleted with the user except deletion proof", U(
+    ("actor", "S1"), ("action", "S1"), ("target_type", "S1"), ("target_id", "S1"), ("reason", "S1"),
+    ("trace_id", "S1"), ("ip_hash", "S2", "H")),
+    note="Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason.")
+table("llm_calls", "Platform", "user", "T-106", "18 months", U(
+    ("route", "S1"), ("model", "S1"), ("effort", "S1"), ("input_tokens", "S1"), ("output_tokens", "S1"),
+    ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
+    ("trace_id", "S1")),
+    note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("usage_ledger", "Platform", "user", "T-508", "7 years (billing records)", U(
+    ("meter", "S1"), ("quantity", "S1"), ("period", "S1")))
+table("subscriptions", "Platform", "user", "T-508", "7 years (billing records)", U(
+    ("stripe_customer_id", "S2"), ("stripe_subscription_id", "S2"), ("plan", "S1"), ("status", "S1"),
+    ("current_period_end", "S1")),
+    note="Card data never touches our systems (Stripe Checkout/Elements).")
+table("stripe_webhook_events", "Platform", "system", "T-508", "90 days", G(
+    ("stripe_event_id", "S1", "", "idempotency key"), ("type", "S0"), ("payload_sha256", "S1"),
+    ("processed_at", "S0")))
+table("feature_flags", "Platform", "global", "T-111", "kept", G(
+    ("key", "S0"), ("description", "S0"), ("default_value", "S0"), ("rollout", "S0")))
+table("feature_flag_overrides", "Platform", "user", "T-111", KEEP, U(
+    ("flag_key", "S0"), ("value", "S1"), ("set_by", "S1")))
+table("outbox", "Platform", "system", "T-107", "7 days after delivery", G(
+    ("user_id", "S1"), ("topic", "S0"), ("payload", "S1", "", "ids and enums only; never S2/S3 values (Zod-enforced)"),
+    ("idempotency_key", "S1"), ("status", "S0"), ("attempts", "S0"), ("available_at", "S0")),
+    rls=True, note="RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102).")
+table("dbos_workflow_state", "Platform", "system", "T-107", "30 days after completion", G(
+    ("workflow_uuid", "S1"), ("inputs", "S1", "", "ids only; never S2/S3 values"), ("outputs", "S1"),
+    ("status", "S0")),
+    rls=False, note="Represents the DBOS system schema (D-06). Workflow arguments carry ids only, so the engine's own tables never hold S2/S3 data.")
+table("notifications", "Platform", "user", "T-509", "90 days", U(
+    ("channel", "S1"), ("kind", "S1"), ("payload", "S1", "", "no S2/S3 in push or email bodies"),
+    ("dedupe_key", "S1"), ("sent_at", "S1")))
+table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
+    ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
+table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
+    ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
+table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
+    ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("reason", "S1"),
+    ("expires_at", "S1"), ("revoked_at", "S1")))
