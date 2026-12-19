@@ -1,10 +1,10 @@
 /**
  * Deletes practice audio from the two T-109 buckets (design section 3). The workers role may
  * delete only under `users/<uuid>/audio/` (infra), and this store refuses any other key too, so a
- * bug here cannot remove a document. S3 DeleteObject succeeds for a missing key, so a retry after
- * a partial failure is harmless.
+ * bug here cannot remove a document. Each delete removes every version, and deleting a version
+ * that is already gone succeeds, so a retry after a partial failure is harmless.
  */
-import { DeleteObjectCommand, ListObjectsV2Command, type S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, ListObjectVersionsCommand, type S3Client } from '@aws-sdk/client-s3';
 
 export interface AudioStore {
   /** Deletes the object in both buckets (quarantine and clean). */
@@ -28,37 +28,66 @@ export interface S3AudioStoreOptions {
   readonly cleanBucket: string;
 }
 
+interface VersionRef {
+  readonly key: string;
+  readonly versionId: string;
+  readonly lastModified: Date | undefined;
+}
+
+/** Every version and delete marker under `prefix` (both buckets are versioned). */
+async function listVersions(
+  client: Pick<S3Client, 'send'>,
+  Bucket: string,
+  Prefix: string,
+): Promise<VersionRef[]> {
+  const out: VersionRef[] = [];
+  let KeyMarker: string | undefined;
+  let VersionIdMarker: string | undefined;
+  do {
+    const page = await client.send(
+      new ListObjectVersionsCommand({ Bucket, Prefix, KeyMarker, VersionIdMarker }),
+    );
+    for (const v of [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])]) {
+      if (v.Key !== undefined && v.VersionId !== undefined)
+        out.push({ key: v.Key, versionId: v.VersionId, lastModified: v.LastModified });
+    }
+    const more = page.IsTruncated === true;
+    KeyMarker = more ? page.NextKeyMarker : undefined;
+    VersionIdMarker = more ? page.NextVersionIdMarker : undefined;
+  } while (KeyMarker !== undefined);
+  return out;
+}
+
+/**
+ * Deletes are permanent: every version and delete marker of the key goes (s3:DeleteObjectVersion),
+ * so no audio bytes linger as a noncurrent version until lifecycle catches up (CO-14, 24 h).
+ */
 export function createS3AudioStore(opts: S3AudioStoreOptions): AudioStore {
+  const purge = async (Bucket: string, refs: readonly VersionRef[]): Promise<void> => {
+    for (const r of refs)
+      await opts.client.send(
+        new DeleteObjectCommand({ Bucket, Key: r.key, VersionId: r.versionId }),
+      );
+  };
   return {
     async deleteEverywhere(objectKey) {
       if (!AUDIO_KEY.test(objectKey)) {
         throw new Error('audio store may only delete users/<uuid>/audio/<uuid> objects');
       }
       for (const Bucket of [opts.quarantineBucket, opts.cleanBucket]) {
-        await opts.client.send(new DeleteObjectCommand({ Bucket, Key: objectKey }));
+        const versions = await listVersions(opts.client, Bucket, objectKey);
+        await purge(
+          Bucket,
+          versions.filter((v) => v.key === objectKey),
+        );
       }
     },
     async deleteSttOlderThan(cutoff) {
-      let deleted = 0;
-      let token: string | undefined;
-      do {
-        const page = await opts.client.send(
-          new ListObjectsV2Command({
-            Bucket: opts.cleanBucket,
-            Prefix: 'stt/',
-            ContinuationToken: token,
-          }),
-        );
-        for (const obj of page.Contents ?? []) {
-          const key = obj.Key;
-          if (key === undefined || !STT_KEY.test(key)) continue;
-          if (obj.LastModified === undefined || obj.LastModified >= cutoff) continue;
-          await opts.client.send(new DeleteObjectCommand({ Bucket: opts.cleanBucket, Key: key }));
-          deleted += 1;
-        }
-        token = page.IsTruncated === true ? page.NextContinuationToken : undefined;
-      } while (token !== undefined);
-      return deleted;
+      const old = (await listVersions(opts.client, opts.cleanBucket, 'stt/')).filter(
+        (v) => STT_KEY.test(v.key) && v.lastModified !== undefined && v.lastModified < cutoff,
+      );
+      await purge(opts.cleanBucket, old);
+      return new Set(old.map((v) => v.key)).size;
     },
   };
 }

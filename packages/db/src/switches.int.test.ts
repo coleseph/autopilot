@@ -102,7 +102,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     expect(await read(['auto.kill'])).toBe(true);
   });
 
-  it('no role but autopilot_ops can write feature_flags, even the worker (migration 0044)', async () => {
+  it('no role but autopilot_ops can write feature_flags, even the worker (migration 0046)', async () => {
     const staffId = staff.slice('support:'.length);
     const call = `SELECT app_set_global_flag('auto.kill', 'false'::jsonb, '${staffId}', 't')`;
     for (const role of ['autopilot_app', 'autopilot_worker'] as const) {

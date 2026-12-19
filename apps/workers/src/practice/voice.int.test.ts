@@ -15,11 +15,11 @@ import { runVoicePath, type VoiceControl, type VoiceDeps } from './voice.js';
 
 const ctl: VoiceControl = { step: (_n, fn) => fn(), sleep: () => Promise.resolve() };
 
-const spoken = (n: number, text = 'word'): FakeTranscript => {
+const spoken = (n: number, text = 'word', stepMs = 400): FakeTranscript => {
   const words = Array.from({ length: n }, (_, i) => ({
     text: i === 0 ? 'Um' : text,
-    startMs: i * 400,
-    endMs: i * 400 + 300,
+    startMs: i * stepMs,
+    endMs: i * stepMs + 300,
     confidence: 0.98,
     kind: 'word' as const,
   }));
@@ -148,6 +148,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
     expect(scores.dimensions.fillers).not.toBeNull();
   });
 
+  const metered = async (id: string) =>
+    (
+      await tdb.pool.query<{ quantity: string }>(
+        "SELECT quantity FROM usage_ledger WHERE meter = 'voice_seconds' AND source_id = $1",
+        [id],
+      )
+    ).rows.map((r) => Number(r.quantity));
+
+  it('meters the transcript length when it is longer than the claimed duration', async () => {
+    const s = await session(); // claims 61 s
+    // 40 words, the last ending at 39 * 2300 + 300 = 90 000 ms.
+    const stt = new FakeSpeechToText({ transcript: () => spoken(40, 'word', 2300) });
+    const out = await runVoicePath(deps(stt), ctl, { userId: user, sessionId: s.id });
+    expect(out).toBe('ready_to_score');
+    expect(await metered(s.id)).toEqual([90]);
+  });
+
+  it('fails an answer whose real length is over 180 s, meters it, and deletes the audio', async () => {
+    const s = await session(); // claims 61 s
+    // The last word ends at 39 * 4700 + 300 = 183 600 ms.
+    const stt = new FakeSpeechToText({ transcript: () => spoken(40, 'word', 4700) });
+    const out = await runVoicePath(deps(stt), ctl, { userId: user, sessionId: s.id });
+    expect(out).toBe('failed');
+    const after = await row(s.id);
+    expect(after).toMatchObject({ status: 'failed', failure: 'too_long' });
+    expect(after?.transcript ?? null).toBeNull();
+    expect(await metered(s.id)).toEqual([184]);
+    expect(deleted).toContain(s.key);
+    expect(await fileExists(s.fileId)).toBe(false);
+    expect(stt.cleaned).toHaveLength(1);
+  });
+
   it('a replay finds nothing to do', async () => {
     const s = await session();
     const stt = new FakeSpeechToText({ transcript: () => spoken(40) });
@@ -157,15 +189,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
   });
 
   it.each([
-    ['no speech', () => spoken(0), 'no_speech'],
-    ['too short', () => spoken(5), 'too_short'],
-    ['provider failure', () => 'provider_failed' as const, 'stt_failed'],
-  ])('%s fails the session and still deletes the audio', async (_n, transcript, failure) => {
+    ['no speech', () => spoken(0), 'no_speech', [61]],
+    ['too short', () => spoken(5), 'too_short', [61]],
+    ['provider failure', () => 'provider_failed' as const, 'stt_failed', []],
+  ])('%s fails the session and still deletes the audio', async (_n, transcript, failure, usage) => {
     const s = await session();
     const stt = new FakeSpeechToText({ transcript });
     const out = await runVoicePath(deps(stt), ctl, { userId: user, sessionId: s.id });
     expect(out).toBe('failed');
     expect(await row(s.id)).toMatchObject({ status: 'failed', failure });
+    // Transcribed audio is metered even when nothing is kept; a provider failure is not.
+    expect(await metered(s.id)).toEqual(usage);
     expect(deleted).toContain(s.key);
     expect(await fileExists(s.fileId)).toBe(false);
     expect(stt.cleaned).toHaveLength(1);

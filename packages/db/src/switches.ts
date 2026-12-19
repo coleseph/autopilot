@@ -50,7 +50,7 @@ export interface SwitchChange {
 
 /**
  * Turns a switch on or off. Run inside `withOpsTx` (role `autopilot_ops`): the write and its audit
- * row happen in `app_set_global_flag`, the only writer of `feature_flags` (migration 0044).
+ * row happen in `app_set_global_flag`, the only writer of `feature_flags` (migration 0046).
  */
 export async function setGlobalSwitch(tx: Tx, change: SwitchChange): Promise<void> {
   if (!isGlobalSwitchKey(change.key)) throw new Error('unknown global switch');

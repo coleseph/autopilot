@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 8 |
+| G12 | Review carry-overs closed | blocking | 7 |
 
 ## Open items
 
@@ -89,5 +89,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, CO-8 part 3); left: minimum extension version, and T-409 reading auto.kill at SubmitGate.
 - CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
-- CO-14: T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live before the voice_practice flag can evaluate on.
-- CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job and its IAM, the bastion port forward and the SCP document (infra/org). Left: the privacy worker's AWS clients, the heartbeat alarm, and attaching the SCP in the organization.
+- CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the organization, and the privacy worker task definition and build that wire the review (the same worker services/task definitions gap as CO-10).

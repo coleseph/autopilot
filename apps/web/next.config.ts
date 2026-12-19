@@ -2,6 +2,10 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Test builds only (AUTOPILOT_E2E_BUILD=1) include the fixture data sources; inlining the value
+  // lets the bundler drop them from every other build (T-727, checked by e2e/bundle.test.ts).
+  env: { AUTOPILOT_E2E_BUILD: process.env.AUTOPILOT_E2E_BUILD === '1' ? '1' : '' },
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // No `X-Powered-By`; the security headers and the nonce CSP are set in src/proxy.ts.
   poweredByHeader: false,
   // No next/image: avoids the optional sharp/libvips (LGPL) dependency, which the licence gate refuses.

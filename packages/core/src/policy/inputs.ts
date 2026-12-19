@@ -67,3 +67,43 @@ export function matchStageLaneInput(
     fit: { score: fit.score, threshold: p.settings.fitThreshold },
   };
 }
+
+/** What the submit-stage re-check reads beyond the profile and job contexts (T-409 section 7). */
+export interface SubmitStageFacts {
+  readonly form: {
+    readonly unknownRequiredFields: number;
+    readonly untrustedRequiredFields: number;
+    readonly minRequiredConfidence: number | null;
+  };
+  readonly riskyIntents: readonly { readonly intent: string; readonly confirmed: boolean }[];
+  /** Eligibility questions the match flagged and the user has not answered. */
+  readonly knockoutUnknowns: number;
+  readonly fitScore: number | null;
+}
+
+/**
+ * Input for the `submit` stage, run again at the click with today's cap, flag and challenge
+ * history. The form is known (the runner is on it); an account or assessment wall is never
+ * assumed away here because the runner aborts on any sign-in page (challenge).
+ */
+export function submitStageLaneInput(
+  p: ProfileLaneContext,
+  job: JobLaneContext,
+  facts: SubmitStageFacts,
+): LanePolicyInput {
+  return {
+    stage: 'submit',
+    ats: { kind: job.ats, adapterReady: job.adapterReady },
+    accountRequired: false,
+    assessmentRequired: false,
+    form: { known: true, ...facts.form },
+    riskyIntents: [...facts.riskyIntents],
+    knockoutUnknowns: facts.knockoutUnknowns,
+    daysSinceChallenge: job.daysSinceChallenge,
+    autonomy: p.settings.autonomy,
+    autoAvailable: p.autoAvailable,
+    autoConfirmed: p.autoConfirmedOnProfile && p.settings.autonomy === 'auto',
+    autoCapRemaining: autoCapRemaining(p),
+    fit: { score: facts.fitScore, threshold: p.settings.fitThreshold },
+  };
+}

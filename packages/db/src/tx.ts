@@ -13,7 +13,7 @@
  *   user, for global tables (feature_flags): RLS hides every user row.
  * - `withOpsTx(db, request, fn)`: one transaction as `autopilot_ops` with scope
  *   `ops_switch`, for the operator CLIs; the connection's login must be a member of
- *   autopilot_ops (only `autopilot_ops_login` is, migration 0044).
+ *   autopilot_ops (only `autopilot_ops_login` is, migration 0046).
  *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
@@ -97,8 +97,10 @@ export async function withUserTx<T>(
   assertNotNested();
   return storage.run({ kind: 'user', userId }, () =>
     db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
-      await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      // One round trip (T-715): the role and the tenant id are both transaction-local.
+      await tx.execute(
+        sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.user_id', ${userId}, true)`,
+      );
       return fn(tx);
     }),
   );
@@ -130,9 +132,12 @@ export async function withSystemTx<T>(
   const { scope } = request;
   return storage.run({ kind: 'system', scope, userId }, () =>
     db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_worker`);
-      await tx.execute(sql`SELECT set_config('app.system_scope', ${scope}, true)`);
-      if (userId !== null) await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      // One round trip (T-715); a subjectless scope sets no user id.
+      await tx.execute(
+        userId === null
+          ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
+          : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
+      );
       await tx.insert(auditEvents).values({
         userId,
         actor: `system:${scope}`,

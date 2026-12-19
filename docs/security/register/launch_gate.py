@@ -482,13 +482,14 @@ CARRYOVERS = [
     {"id": "CO-13", "sourcePr": 181, "status": "done", "fixPr": 213,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
                 "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
-    {"id": "CO-14", "sourcePr": 190, "status": "open", "fixPr": None,
+    {"id": "CO-14", "sourcePr": 190, "status": "done", "fixPr": 226,
      "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
      "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
                 "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job and its IAM, the bastion port forward and the SCP document "
-                "(infra/org). Left: the privacy worker's AWS clients, the heartbeat alarm, and attaching the SCP "
-                "in the organization."},
+                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
+                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
+                "organization, and the privacy worker task definition and build that wire the review (the same "
+                "worker services/task definitions gap as CO-10)."},
 ]
