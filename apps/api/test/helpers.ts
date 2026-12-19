@@ -286,6 +286,7 @@ export const fakeBilling: BillingService = {
       entitlements: { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 20, agentDraftsWeek: 3 },
       subscription: null,
     }),
+  receiveStripeEvent: () => Promise.reject(new AppError('invalid_request', 'Invalid signature')),
 };
 
 export const fakeQueue: QueueService = {

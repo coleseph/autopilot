@@ -50,6 +50,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.create': { body: { name: 'Backend' } },
   'profiles.get': { params: P },
   'billing.get': {},
+  'billing.stripe_webhook': { passStatus: 400 },
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },

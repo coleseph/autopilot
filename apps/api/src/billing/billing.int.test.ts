@@ -20,11 +20,15 @@ import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
 import { createQueueService } from '../queue/service';
+import { signPayload } from '@autopilot/billing';
 import { createBillingService } from './service';
+import { createStripeWebhook } from './webhook';
 
 const U = randomUUID();
 const V = randomUUID();
 const TRACE = 'a'.repeat(32);
+const SECRET = 'whsec_test_t508';
+const logs: Record<string, unknown>[] = [];
 
 /** The Postgres message under drizzle's "Failed query" wrapper. */
 async function pgError(p: Promise<unknown>): Promise<string> {
@@ -116,7 +120,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       testDeps({
         db,
         queue: createQueueService(),
-        billing: createBillingService(),
+        billing: createBillingService({
+          webhook: createStripeWebhook({
+            data,
+            secrets: [SECRET],
+            livemode: false,
+            logger: { info: (o) => logs.push(o), error: (o) => logs.push(o) },
+          }),
+        }),
         principals: {
           resolve: (h) =>
             Promise.resolve(
@@ -230,5 +241,134 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       (tx) => tx.execute(sql`UPDATE payment_fingerprints SET active = false WHERE user_id = ${U}`),
     );
     expect(changed.rowCount).toBe(0);
+  });
+
+  describe('Stripe webhook (AC 1, TM-BIL-01)', () => {
+    const post = (payload: object, o: { secret?: string; t?: number; raw?: Buffer } = {}) => {
+      const raw = o.raw ?? Buffer.from(JSON.stringify(payload));
+      const t = o.t ?? Math.floor(Date.now() / 1000);
+      return app.inject({
+        method: 'POST',
+        url: '/v1/webhooks/stripe',
+        headers: {
+          'content-type': 'application/json',
+          'stripe-signature': `t=${String(t)},v1=${signPayload(o.secret ?? SECRET, t, raw)}`,
+        },
+        payload: raw,
+      });
+    };
+    const event = (id: string, customer: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      type: 'customer.subscription.updated',
+      created: Math.floor(Date.now() / 1000),
+      livemode: false,
+      data: { object: { id: 'sub_X', object: 'subscription', customer } },
+      ...extra,
+    });
+    const count = async (text: string, args: unknown[]) =>
+      (await q<{ n: number }>(text, args)).rows[0]?.n ?? -1;
+    const outboxFor = (user: string) =>
+      count("SELECT count(*)::int AS n FROM outbox WHERE user_id = $1 AND topic = 'billing.sync'", [
+        user,
+      ]);
+
+    beforeAll(async () => {
+      await q('INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, $2)', [
+        V,
+        'cus_T508V',
+      ]);
+    });
+
+    it('a replayed event is stored and queued once; 5 parallel posts all answer 200', async () => {
+      const e = event('evt_T508replay', 'cus_T508V');
+      const raw = Buffer.from(JSON.stringify(e));
+      const res = await Promise.all(Array.from({ length: 5 }, () => post(e, { raw })));
+      expect(res.map((r) => r.statusCode)).toEqual([200, 200, 200, 200, 200]);
+      expect(res[0]?.json()).toEqual({ received: true });
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM stripe_webhook_events WHERE stripe_event_id = $1',
+          [e.id],
+        ),
+      ).toBe(1);
+      expect(await outboxFor(V)).toBe(1);
+      const row = (
+        await q<{ payload: { stripeEventId: string; userId: string }; idempotency_key: string }>(
+          "SELECT payload, idempotency_key FROM outbox WHERE topic = 'billing.sync' AND user_id = $1",
+          [V],
+        )
+      ).rows[0];
+      expect(row).toMatchObject({
+        idempotency_key: `stripe:${e.id}`,
+        payload: { userId: V, stripeEventId: e.id },
+      });
+    });
+
+    it('a later event for the same customer queues its own sync (never collapsed)', async () => {
+      const before = await outboxFor(V);
+      expect((await post(event('evt_T508laterA', 'cus_T508V'))).statusCode).toBe(200);
+      expect((await post(event('evt_T508laterB', 'cus_T508V'))).statusCode).toBe(200);
+      expect(await outboxFor(V)).toBe(before + 2);
+    });
+
+    it('refuses a bad signature, a stale timestamp and a forged body, storing nothing', async () => {
+      const e = event('evt_T508forged', 'cus_T508V');
+      expect((await post(e, { secret: 'whsec_attacker' })).statusCode).toBe(400);
+      expect((await post(e, { t: Math.floor(Date.now() / 1000) - 3600 })).statusCode).toBe(400);
+      const signed = Buffer.from(JSON.stringify(e));
+      const t = Math.floor(Date.now() / 1000);
+      const tampered = await app.inject({
+        method: 'POST',
+        url: '/v1/webhooks/stripe',
+        headers: {
+          'content-type': 'application/json',
+          'stripe-signature': `t=${String(t)},v1=${signPayload(SECRET, t, signed)}`,
+        },
+        payload: Buffer.from(JSON.stringify({ ...e, type: 'invoice.paid' })),
+      });
+      expect(tampered.statusCode).toBe(400);
+      const unsigned = await app.inject({
+        method: 'POST',
+        url: '/v1/webhooks/stripe',
+        headers: { 'content-type': 'application/json' },
+        payload: signed,
+      });
+      expect(unsigned.statusCode).toBe(400);
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM stripe_webhook_events WHERE stripe_event_id = $1',
+          [e.id],
+        ),
+      ).toBe(0);
+      expect(logs.some((l) => l.reason === 'no_matching_signature')).toBe(true);
+    });
+
+    it('stores unknown customers and non-sync types without queueing; ignores the wrong mode', async () => {
+      const before = await outboxFor(V);
+      expect((await post(event('evt_T508unknown', 'cus_Nobody'))).statusCode).toBe(200);
+      expect(
+        (await post(event('evt_T508other', 'cus_T508V', { type: 'charge.succeeded' }))).statusCode,
+      ).toBe(200);
+      expect((await post(event('evt_T508live', 'cus_T508V', { livemode: true }))).statusCode).toBe(
+        200,
+      );
+      expect(await outboxFor(V)).toBe(before);
+      const stored = (
+        await q<{ stripe_event_id: string }>(
+          "SELECT stripe_event_id FROM stripe_webhook_events WHERE stripe_event_id IN ('evt_T508unknown', 'evt_T508other', 'evt_T508live') ORDER BY 1",
+        )
+      ).rows.map((r) => r.stripe_event_id);
+      expect(stored).toEqual(['evt_T508other', 'evt_T508unknown']);
+    });
+
+    it('other routes still parse JSON (the raw parser is scoped to the webhook)', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/queue/00000000-0000-7000-8000-000000000000/skip',
+        headers: { 'x-test-user': U, 'x-csrf-token': 'csrf-1', 'content-type': 'application/json' },
+        payload: { reason: 'not_interested' },
+      });
+      expect(res.statusCode).toBe(404);
+    });
   });
 });

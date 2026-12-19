@@ -66,10 +66,10 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Find Gmail connections due a sync or watch renewal',
   },
-  /** Maps a Stripe customer id from a webhook to its user (T-508). Policy: billing_customers_lookup. */
+  /** Stores a verified Stripe webhook event and maps its customer to a user (T-508). Policy: billing_customers_lookup. */
   billing_customer_lookup: {
     subject: 'none',
-    description: 'Find which user a Stripe customer belongs to',
+    description: 'Record a Stripe webhook event and find which user its customer belongs to',
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },

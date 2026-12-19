@@ -131,3 +131,34 @@ export async function loadGrantingSubscription(
     cancelAtPeriodEnd: r.cancel_at_period_end,
   };
 }
+
+/** The user a Stripe customer belongs to. Caller holds `withSystemTx('billing_customer_lookup')`. */
+export async function lookupBillingCustomer(
+  tx: Tx,
+  stripeCustomerId: string,
+): Promise<string | null> {
+  const res = await tx.execute<{ user_id: string }>(sql`
+    SELECT user_id FROM billing_customers WHERE stripe_customer_id = ${stripeCustomerId}`);
+  return res.rows[0]?.user_id ?? null;
+}
+
+export interface StripeEventRecord {
+  readonly stripeEventId: string;
+  readonly type: string;
+  readonly payloadSha256: string;
+  readonly stripeCreated: Date;
+  readonly customerId: string | null;
+}
+
+/**
+ * Stores a verified event once (unique stripe_event_id). Returns false for a replay. The table is
+ * system-owned without row security; only the worker role (any billing scope) can write it.
+ */
+export async function recordStripeEvent(tx: Tx, e: StripeEventRecord): Promise<boolean> {
+  const res = await tx.execute(sql`
+    INSERT INTO stripe_webhook_events (stripe_event_id, type, payload_sha256, stripe_created, customer_id)
+    VALUES (${e.stripeEventId}, ${e.type}, ${e.payloadSha256}, ${e.stripeCreated.toISOString()},
+            ${e.customerId})
+    ON CONFLICT (stripe_event_id) DO NOTHING`);
+  return (res.rowCount ?? 0) > 0;
+}
