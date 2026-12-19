@@ -15,6 +15,7 @@ import {
   ageText,
   ghostDetail,
   ghostLevel,
+  knockoutLines,
   laneLine,
   parseLane,
   splitByLane,
@@ -46,6 +47,16 @@ function Card1({ item, profile, lane }: { item: QueueItem; profile: string; lane
           {String(Math.round(item.strength.score))}. {ageText(item.ageDays)}.
         </p>
         <p>{laneLine(item)}</p>
+        {item.knockouts.length === 0 ? null : (
+          <div>
+            <p>This posting says:</p>
+            <ul>
+              {knockoutLines(item).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {ghost === 'none' ? null : (
           <p>
             <Badge>{GHOST_TEXT[ghost]}</Badge> {ghostDetail(item.ghostReasons)}

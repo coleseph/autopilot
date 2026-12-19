@@ -3256,6 +3256,28 @@
                           "ghostReasons": {
                             "type": "array",
                             "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
+                          },
+                          "knockouts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "citizenship",
+                                    "clearance",
+                                    "licence",
+                                    "on_site",
+                                    "no_sponsorship",
+                                    "other"
+                                  ]
+                                },
+                                "detail": { "type": ["string", "null"] }
+                              },
+                              "required": ["kind", "detail"],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -3269,7 +3291,8 @@
                           "laneReasons",
                           "ageDays",
                           "ghostScore",
-                          "ghostReasons"
+                          "ghostReasons",
+                          "knockouts"
                         ],
                         "additionalProperties": false
                       }
