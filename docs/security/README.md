@@ -7,6 +7,7 @@
 | [asvs-map.md](asvs-map.md) | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason |
 | [casa/](casa/README.md) | Google OAuth restricted-scope verification and CASA evidence pack for Gmail (T-513) |
 | [abuse-cases.md](abuse-cases.md) | Product misuse (mass applying, spam outreach, scraping misuse and more), each with controls and owning items |
+| [launch-gate.md](launch-gate.md) | Launch go/no-go (T-510): gates G1–G12 evaluated from `register/launch_gate.py` by `tools/launch_gate.py`; `launch-gate.json` drives public sign-up |
 
 The source of truth is the Python register in `register/`; the markdown above is generated from it.
 
@@ -15,9 +16,11 @@ register/classification.py   tables, columns, classes, flags, retention
 register/asvs_map.py         ASVS section/requirement -> items, or N/A reasons
 register/threats.py          components, trust boundaries, threats, abuse cases
 register/item_security.py    security acceptance criteria rendered into docs/plan/08 item blocks
+register/launch_gate.py      launch gate evidence, exceptions, drills, findings, terms, carry-overs (T-510)
 asvs/asvs-5.0.0-en.csv       official ASVS 5.0.0 export (OWASP, CC BY-SA 4.0), pinned by SHA-256
 tools/gen.py                 regenerate the markdown in this folder
 tools/check.py               coverage and consistency checks (exit 1 on failure)
+tools/launch_gate.py         launch gate: write report; --verify (CI); --decide (deploy)
 ```
 
 ## Workflow

@@ -1,0 +1,99 @@
+"""Launch security and compliance gate register (T-510, docs/design/T-510.md).
+
+The source of truth for whether Autopilot may open public sign-up. `tools/launch_gate.py` checks
+every row against the repository and renders docs/security/launch-gate.md and launch-gate.json.
+Edit this file, never the generated ones. Dates are ISO strings ("2027-01-31"). Reports, pen-test
+details and signatures live outside git (the private Storage/Compliance bucket and the project
+thread); this file holds only metadata.
+
+AS_OF is the date time-based rules are evaluated against in the generated files. Bump it whenever
+you record evidence, so the committed report is reproducible; the deploy step re-evaluates at the
+real date (`launch_gate.py --decide`).
+"""
+
+AS_OF = "2026-12-19"
+
+# Restore drill targets (G7). Chosen on the O3 decision card under cole's standing rule.
+RTO_MINUTES = 240
+RPO_MINUTES = 15
+
+# --------------------------------------------------------------------------------------------
+# G1: evidence per ASVS 5.0 L1/L2 requirement mapped in asvs_map.py. A requirement with no entry
+# here is pending. Kinds (design 3.1):
+#   {"kind": "test",     "path": "...", "name": "<it(...) title>"}
+#   {"kind": "policy",   "path": "infra/test/....test.ts", "name": "<it(...) title>"}
+#   {"kind": "ci",       "job": "<job key in .github/workflows/*.yml>"}
+#   {"kind": "doc",      "path": "...", "heading": "<markdown heading text>"}
+#   {"kind": "provider", "provider": "<PROVIDERS name>"}
+#   {"kind": "manual",   "verifier": "...", "on": "YYYY-MM-DD", "method": "...", "result": "pass"}
+#   {"kind": "exception","id": "<EXCEPTIONS id>"}
+EVIDENCE = {}
+
+# --------------------------------------------------------------------------------------------
+# Exceptions (design 3.4). Signed only by cole, risk low or medium, at most 180 days.
+# {"id", "scope": "V6.2.1" | "PT-3" | "G9", "reason", "compensatingControl", "risk",
+#  "signedBy": "cole", "signedOn", "expiresOn", "trackingItem", "approvalLink"}
+EXCEPTIONS = []
+
+# --------------------------------------------------------------------------------------------
+# G2: provider assurance reports. Filed in the compliance bucket by cole; metadata only here.
+# {"report": "SOC 2 Type II", "periodEnd": "YYYY-MM-DD", "filedOn": "YYYY-MM-DD", "objectKey": "..."}
+PROVIDERS = {
+    "AWS": None,
+    "WorkOS": None,
+    "Anthropic": None,
+    "Voyage": None,
+    "Stripe": None,
+    "Sentry": None,
+}
+
+# --------------------------------------------------------------------------------------------
+# G3: external penetration test (design 5). Titles only; details stay in the compliance bucket.
+PENTEST = {"vendor": None, "reportFiledOn": None}
+# {"id": "PT-1", "severity": "critical|high|medium|low|info", "title", "status": "open|fixed|accepted",
+#  "fixPr": 123, "retestedOn": "YYYY-MM-DD"}
+FINDINGS = []
+
+# --------------------------------------------------------------------------------------------
+# G6: incident response tabletop (design 7).
+TABLETOP_ON = None
+
+# --------------------------------------------------------------------------------------------
+# G7: restore drills (design 4). ledgerSource must be "object_lock": the run re-applied
+# deletions from the out-of-database Object Lock ledger (#114), not only deletion_requests.
+# {"on", "env": "staging", "rtoMinutes", "rpoMinutes", "redeletedSecondRun": 0,
+#  "ledgerSource": "object_lock", "runner", "notes"}
+DRILLS = []
+
+# --------------------------------------------------------------------------------------------
+# G8: threat model and abuse case re-review. Every TM-* and AB-* id needs a row.
+# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?}}
+THREAT_REVIEW = {}
+
+# --------------------------------------------------------------------------------------------
+# G9: terms review for every discovery source and apply adapter in the code (design 2, ADR-0010).
+# {"board:greenhouse": {"decision": "allowed|allowed_with_conditions|not_allowed",
+#                       "reviewedOn", "reviewer", "conditions"?, "keptOffBy"?}}
+# A not_allowed source may stay in the code only while a flag keeps it off: name it in keptOffBy
+# (for example "source_adzuna", default off in packages/sources/src/aggregators/registry.ts).
+TERMS = {}
+
+# --------------------------------------------------------------------------------------------
+# G12: review follow-ups deferred to launch (watchdog review of #147). Open ones keep the gate red.
+# status: open | done | superseded (superseded needs "by": a gate id or carry-over id).
+CARRYOVERS = [
+    {"id": "CO-1", "sourcePr": 113, "status": "open", "fixPr": None,
+     "summary": "T-408: undo for an extension-observed submit, as TM-EXT-06 claims."},
+    {"id": "CO-2", "sourcePr": 139, "status": "open", "fixPr": None,
+     "summary": "T-508: billing sync idempotency key covers only the pending window."},
+    {"id": "CO-3", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md)."},
+    {"id": "CO-4", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required)."},
+    {"id": "CO-5", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "T-308: 500k-job recall benchmark run on a larger box."},
+    {"id": "CO-6", "sourcePr": None, "status": "open", "fixPr": None,
+     "summary": "ATS fixture selectors verified read-only against real public pages."},
+    {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
+     "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
+]
