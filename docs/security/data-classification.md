@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-81 tables, 886 columns: 5 S3, 59 S2, 530 S1, 292 S0.
+82 tables, 895 columns: 5 S3, 61 S2, 537 S1, 292 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -62,6 +62,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_drafts`](#application_drafts) | Applying | user | yes | S2 | T-412 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_snapshots`](#application_snapshots) | Applying | user | yes | S3 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`form_schemas`](#form_schemas) | Applying | global | no | S0 | T-405 | versioned |
 | [`field_mappings`](#field_mappings) | Applying | global | no | S0 | T-405 | versioned |
@@ -897,6 +898,24 @@ Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes
 | `fact_ids` | S1 |  |  |
 | `prompt_version` | S1 |  |  |
 | `validator_report` | S1 | F |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_drafts
+
+Owner **user** · RLS **yes** · item T-412 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Written only after the provenance validator passed; edits from the review screen re-run it before saving.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `resume` | S2 | F | tailored resume document: roles and lines, each with the fact ids behind it |
+| `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
+| `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

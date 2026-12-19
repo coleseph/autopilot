@@ -15,6 +15,7 @@ import { registerExperienceRoutes } from '../experience/routes';
 import { registerApplicationRoutes } from '../applications/routes';
 import { registerInterviewRoutes } from '../interviews/routes';
 import { registerNeedsYouRoutes } from '../needs-you/routes';
+import { registerQueueRoutes } from '../queue/routes';
 import { registerOutreachRoutes } from '../outreach/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
@@ -35,5 +36,6 @@ export function registerRoutes(app: FastifyInstance): void {
   registerApplicationRoutes(app);
   registerNeedsYouRoutes(app);
   registerInterviewRoutes(app);
+  registerQueueRoutes(app);
   registerOutreachRoutes(app);
 }

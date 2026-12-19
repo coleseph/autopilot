@@ -256,6 +256,13 @@ table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
     ("file_id", "S2", "P"), ("content_sha256", "S1"), ("fact_ids", "S1"), ("prompt_version", "S1"),
     ("validator_report", "S1", "F")))
+table("application_drafts", "Applying", "user", "T-412", KEEP, U(
+    ("application_id", "S1"),
+    ("resume", "S2", "F", "tailored resume document: roles and lines, each with the fact ids behind it"),
+    ("cover_letter", "S2", "F", "cover letter text and fact ids, null until one is drafted"),
+    ("field_labels", "S1", "UF", "form field signature to the employer's label, so the review screen can name each answer"),
+    ("prompt_version", "S1")),
+    note="Written only after the provenance validator passed; edits from the review screen re-run it before saving.")
 table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),
     ("form_schema_id", "S0"),

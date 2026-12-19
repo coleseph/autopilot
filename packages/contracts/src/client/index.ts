@@ -12,6 +12,8 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      review: (...a: ArgsTuple<R['applications.review']>) =>
+        callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
     },
@@ -176,6 +178,11 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['profiles.resolved'], a[0], opts),
       update: (...a: ArgsTuple<R['profiles.update']>) =>
         callRoute(routes['profiles.update'], a[0], opts),
+    },
+    queue: {
+      accept: (...a: ArgsTuple<R['queue.accept']>) => callRoute(routes['queue.accept'], a[0], opts),
+      list: (...a: ArgsTuple<R['queue.list']>) => callRoute(routes['queue.list'], a[0], opts),
+      skip: (...a: ArgsTuple<R['queue.skip']>) => callRoute(routes['queue.skip'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

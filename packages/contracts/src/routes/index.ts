@@ -1,4 +1,5 @@
 import { applicationsSnapshot } from './applications';
+import { applicationsReview } from './review';
 import {
   authCallback,
   authDevicesList,
@@ -48,6 +49,7 @@ import {
   interviewsThankYou,
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
+import { queueAccept, queueList, queueSkip } from './queue';
 import { openapiDoc } from './openapi';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -85,6 +87,7 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.review': applicationsReview,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
@@ -119,6 +122,9 @@ export const routes = {
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
   'interviews.dismiss': interviewsDismiss,
+  'queue.list': queueList,
+  'queue.accept': queueAccept,
+  'queue.skip': queueSkip,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
