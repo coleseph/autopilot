@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "seed:titles": "tsx src/seed/titles/cli.ts"
   },
   "dependencies": {
     "@autopilot/crypto": "workspace:*",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "tsx": "^4.23.16"
   }
 }

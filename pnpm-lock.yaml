@@ -56,6 +56,9 @@ importers:
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@fastify/cors':
         specifier: ^11.4.3
         version: 11.4.3
@@ -166,6 +169,9 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
 
   packages/intents: {}
 
