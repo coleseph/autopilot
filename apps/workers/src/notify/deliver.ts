@@ -26,6 +26,7 @@ import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
 import {
   digestContent,
+  exportReadyContent,
   needsYouContent,
   NOTIFY_STATES,
   statusContent,
@@ -284,7 +285,7 @@ export async function sendDigest(deps: NotifyDeps, userId: string): Promise<'sen
   return 'sent';
 }
 
-/** Outbox handlers for the two notify topics. Wire into `drainOutboxOnce`. */
+/** Outbox handlers for the notify topics. Wire into `drainOutboxOnce`. */
 export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
   return {
     'notify.needs_you': (message: OutboxMessage<'notify.needs_you'>) => {
@@ -296,6 +297,13 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         needsYouContent(p.applicationId, p.reason),
       );
     },
+    'notify.export_ready': (message: OutboxMessage<'notify.export_ready'>) =>
+      deliverNotification(
+        deps,
+        message.payload.userId,
+        message.idempotencyKey,
+        exportReadyContent(),
+      ),
     'notify.status_change': (message: OutboxMessage<'notify.status_change'>) => {
       const p: OutboxPayload<'notify.status_change'> = message.payload;
       const toState: ApplicationState = p.toState;

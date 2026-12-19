@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
+import type { OutreachService } from './outreach/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
@@ -16,6 +17,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { ExtensionService } from './extension/types';
+import type { QueueService } from './queue/types';
 
 export interface Principal {
   userId: string;
@@ -88,4 +90,8 @@ export interface AppDeps {
   needsYou: NeedsYouService;
   /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */
   extension: ExtensionService;
+  /** Ranked queue and caps (T-311). */
+  queue: QueueService;
+  /** Outreach contacts and the public recipient opt-out (T-604). */
+  outreach: OutreachService;
 }

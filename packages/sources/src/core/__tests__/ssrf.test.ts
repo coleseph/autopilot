@@ -188,3 +188,39 @@ describe('fetcher enforces the policy on every hop', () => {
     expect(() => createSafeFetcher({ transport, userAgent: 'Mozilla/5.0' })).toThrow(/userAgent/);
   });
 });
+
+describe('allowHost', () => {
+  const resolve = tableResolver();
+  const onlyAcme = (host: string): boolean =>
+    host === 'acme.example' || host === 'www.acme.example';
+
+  it('refuses a requested host that is not allowed, before any connection', async () => {
+    const transport = fakeTransport(() => ({ status: 200, body: 'x' }));
+    const fetch = createSafeFetcher({ transport, resolve, userAgent: UA, allowHost: onlyAcme });
+    expect(await asyncCode(fetch({ url: 'https://other.example/' }))).toBe('host_not_allowed');
+    expect(transport.requests).toEqual([]);
+  });
+
+  it('refuses a redirect hop that leaves the allowed hosts, and connects to nothing there', async () => {
+    const transport = fakeTransport((req) =>
+      req.url.hostname === 'acme.example'
+        ? { status: 302, headers: { location: 'https://elsewhere.example/profile' } }
+        : { status: 200, body: 'reached' },
+    );
+    const fetch = createSafeFetcher({ transport, resolve, userAgent: UA, allowHost: onlyAcme });
+    expect(await asyncCode(fetch({ url: 'https://acme.example/team' }))).toBe('host_not_allowed');
+    expect(transport.requests.map((r) => r.url.hostname)).toEqual(['acme.example']);
+  });
+
+  it('allows a redirect between allowed hosts', async () => {
+    const transport = fakeTransport((req) =>
+      req.url.hostname === 'acme.example'
+        ? { status: 301, headers: { location: 'https://www.acme.example/team' } }
+        : { status: 200, body: 'ok' },
+    );
+    const fetch = createSafeFetcher({ transport, resolve, userAgent: UA, allowHost: onlyAcme });
+    const res = await fetch({ url: 'https://acme.example/team' });
+    expect(res.status).toBe(200);
+    expect(res.redirects).toEqual(['https://www.acme.example/team']);
+  });
+});

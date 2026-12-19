@@ -56,6 +56,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let data: DataAccess;
   let workflow: ReturnType<typeof registerMatchProfile>;
   let reranking: ReturnType<typeof registerMatchProfile>;
+  let lanes: ReturnType<typeof registerMatchProfile>;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
     transport: createReplayEmbeddingTransport(),
@@ -111,8 +112,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     return id;
   };
 
-  const run = (userId: string, profileId: string) =>
-    workflow.run({ userId, profileId }, { workflowId: `t-${randomUUID()}` });
+  const run = (userId: string, profileId: string, wf = workflow) =>
+    wf.run({ userId, profileId }, { workflowId: `t-${randomUUID()}` });
   const rows = (profileId: string, userId = A) =>
     data.withUserTx(userId, (tx) => listMatches(tx, userId, profileId));
 
@@ -192,6 +193,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       ledger: createMemoryLedger(),
     });
     reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+    lanes = registerMatchProfile(
+      {
+        data,
+        embedder,
+        now: () => NOW,
+        lane: { autoAvailable: true, readyAdapters: new Set(['greenhouse']) },
+      },
+      'lanes',
+    );
     await launchEngine();
   }, 60_000);
   afterAll(async () => {
@@ -227,14 +237,77 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       'SELECT components, explanation, policy_version, weights_version, lane FROM matches WHERE job_id = $1',
       [jobs['knockout']],
     );
+    // No board, so no ATS: the provisional lane is Manual (T-310).
     expect(stored.rows[0]).toMatchObject({
-      policy_version: 'unassigned',
+      policy_version: 'lane-v1',
       weights_version: 'fit-w1',
-      lane: null,
+      lane: 'manual',
     });
     expect(stored.rows[0]?.explanation).toMatch(/^Ruled out: requires no visa sponsorship/u);
     expect(stored.rows[0]?.components).toHaveProperty('requirementCoverage');
     expect(stored.rows[0]?.components).toHaveProperty('knockouts');
+  });
+
+  it('stores a lane, its reasons and the policy version on every match (T-310 AC 3)', async () => {
+    const lanesOf = async () =>
+      new Map(
+        (
+          await q<{ job_id: string; lane: string; lane_reasons: string[]; policy_version: string }>(
+            'SELECT job_id, lane, lane_reasons, policy_version FROM matches WHERE profile_id = $1',
+            [profileA],
+          )
+        ).rows.map((r) => [r.job_id, r] as const),
+      );
+    const good = jobs['good'] ?? '';
+    const board = await one(
+      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 't310-board') RETURNING id",
+    );
+    await q('UPDATE jobs SET board_id = $1 WHERE id = $2', [board, good]);
+    await q("UPDATE profiles SET autonomy = 'auto' WHERE id = $1", [profileA]);
+
+    await run(A, profileA, lanes);
+    let byJob = await lanesOf();
+    for (const m of byJob.values()) {
+      expect(m.policy_version).toBe('lane-v1');
+      expect(['auto', 'one_tap', 'manual']).toContain(m.lane);
+    }
+    // Every Auto condition holds except the unread form: matches are never Auto.
+    expect(byJob.get(good)).toMatchObject({ lane: 'one_tap', lane_reasons: ['form_not_checked'] });
+    expect(byJob.get(jobs['vector'] ?? '')).toMatchObject({ lane: 'manual' });
+    expect(byJob.get(jobs['vector'] ?? '')?.lane_reasons).toContain('ats_unsupported');
+
+    // A challenge on that board three days ago, and today's Auto cap used up.
+    const app = await one(
+      "INSERT INTO applications (user_id, profile_id, job_id, ats, state, lane, submitted_at) VALUES ($1,$2,$3,'greenhouse','queued','auto',$4) RETURNING id",
+      [A, profileA, good, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
+    );
+    await q(
+      "INSERT INTO attempt_traces (user_id, application_id, runtime, outcome, challenge_detected, started_at) VALUES ($1,$2,'extension','aborted',true,$3)",
+      [A, app, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
+    );
+    for (let i = 0; i < 5; i++)
+      await q(
+        "INSERT INTO applications (user_id, profile_id, ats, state, lane, submitted_at) VALUES ($1,$2,'greenhouse','queued','auto',$3)",
+        [A, profileA, NOW.toISOString()],
+      );
+    await run(A, profileA, lanes);
+    byJob = await lanesOf();
+    expect(byJob.get(good)?.lane_reasons).toEqual([
+      'form_not_checked',
+      'recent_challenge',
+      'auto_cap_reached',
+    ]);
+
+    // The default deployment settings keep Auto unavailable; the profile reset restores defaults.
+    await q('UPDATE profiles SET autonomy = NULL WHERE id = $1', [profileA]);
+    await run(A, profileA);
+    byJob = await lanesOf();
+    expect(byJob.get(good)?.lane_reasons).toEqual(
+      expect.arrayContaining(['profile_one_tap', 'auto_unavailable', 'auto_not_confirmed']),
+    );
+    await q('DELETE FROM attempt_traces WHERE user_id = $1', [A]);
+    await q('DELETE FROM applications WHERE user_id = $1', [A]);
+    await q('UPDATE jobs SET board_id = NULL WHERE id = $1', [good]);
   });
 
   it('reranks the scored top jobs only and stores the model reason (part 3)', async () => {

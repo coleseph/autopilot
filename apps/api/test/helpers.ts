@@ -18,6 +18,7 @@ import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
+import type { OutreachService } from '../src/outreach/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -25,6 +26,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { ExtensionService } from '../src/extension/types';
+import type { QueueService } from '../src/queue/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -159,6 +161,28 @@ export const fakePrivacy: PrivacyService = {
   requestDeletion: () => Promise.resolve(NO_DELETION),
   cancelDeletion: () => Promise.resolve(NO_DELETION),
   deletionStatus: () => Promise.resolve(NO_DELETION),
+  requestExport: () =>
+    Promise.resolve({
+      exportId: '0190f000-0000-7000-8000-0000000000e1',
+      status: 'queued' as const,
+      requestedAt: '2026-12-19T00:00:00.000Z',
+      expiresAt: null,
+    }),
+  exportStatus: () => Promise.resolve({ export: null }),
+  ownsExport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  downloadExport: () =>
+    Promise.resolve({
+      url: 'https://files.example.test/export.zip',
+      expiresAt: '2026-12-19T00:10:00.000Z',
+    }),
+};
+
+/** Static outreach service for route-level tests; the real one is exercised in outreach.int.test.ts. */
+export const fakeOutreach: OutreachService = {
+  list: () => Promise.resolve([]),
+  add: () => Promise.resolve('added'),
+  markSuppressed: () => Promise.resolve(),
+  optOut: () => Promise.resolve(),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
@@ -166,6 +190,22 @@ export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+  review: (_tx, _userId, applicationId) =>
+    Promise.resolve({
+      applicationId,
+      posting: { title: 'Engineer', company: 'Example', requirements: [] },
+      resume: { summary: null, sections: [], skills: [] },
+      coverLetter: null,
+      context: {
+        facts: [],
+        roles: [],
+        userSkills: [],
+        postingTerms: [],
+        bannedPhrases: [],
+        voice: null,
+      },
+      answers: [],
+    }),
 };
 
 /** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */
@@ -253,6 +293,20 @@ export const fakeExtension: ExtensionService = {
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 
+export const fakeQueue: QueueService = {
+  ownsProfile: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve({ items: [], remaining: { day: 10, week: 50 }, held: [] }),
+  accept: () =>
+    Promise.resolve({
+      applicationId: R2,
+      lane: 'one_tap',
+      created: true,
+      remaining: { day: 9, week: 49 },
+    }),
+  skip: () => Promise.resolve(),
+};
+
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
@@ -307,6 +361,8 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
     extension: fakeExtension,
+    queue: fakeQueue,
+    outreach: fakeOutreach,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

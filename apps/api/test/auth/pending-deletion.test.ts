@@ -1,6 +1,7 @@
 import type { DeletionStatus } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import type { PrivacyService } from '../../src/privacy/types';
+import { fakePrivacy } from '../helpers';
 import { Jar, makeStack, person, request, signInWithStepUp } from './flow';
 
 /** T-210: a user in the grace period must be able to sign in again, step up and cancel. */
@@ -8,6 +9,7 @@ describe('cancelling a deletion after every session was revoked', () => {
   it('sign-in and step-up still work and DELETE /v1/privacy/deletion cancels', async () => {
     let state: DeletionStatus['status'] = 'none';
     const privacy: PrivacyService = {
+      ...fakePrivacy,
       requestDeletion: () => {
         state = 'scheduled';
         return Promise.resolve({ status: state, requestedAt: null, scheduledFor: null });

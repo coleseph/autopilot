@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-81 tables, 876 columns: 5 S3, 58 S2, 525 S1, 288 S0.
+82 tables, 891 columns: 5 S3, 61 S2, 534 S1, 291 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -62,6 +62,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_drafts`](#application_drafts) | Applying | user | yes | S2 | T-412 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_snapshots`](#application_snapshots) | Applying | user | yes | S3 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`form_schemas`](#form_schemas) | Applying | global | no | S0 | T-405 | versioned |
 | [`field_mappings`](#field_mappings) | Applying | global | no | S0 | T-405 | versioned |
@@ -900,6 +901,24 @@ Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+#### application_drafts
+
+Owner **user** · RLS **yes** · item T-412 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Written only after the provenance validator passed; edits from the review screen re-run it before saving.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `resume` | S2 | F | tailored resume document: roles and lines, each with the fact ids behind it |
+| `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
+| `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
+| `prompt_version` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 #### application_snapshots
 
 Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes it or the account (crypto-shred, D-16)
@@ -1264,10 +1283,14 @@ Data about people who are not users: minimised, never shared across users, no bu
 | `company_id` | S0 |  |  |
 | `name` | S2 | N | third-party personal data |
 | `role_title` | S1 | F |  |
-| `email` | S2 | N |  |
+| `email` | S2 | N | null when the person has no published address |
+| `email_hash` | S2 | H |  |
+| `job_id` | S0 |  |  |
+| `role_bucket` | S1 |  |  |
+| `last_used_at` | S1 |  |  |
 | `source_url` | S0 |  |  |
-| `source` | S1 |  | user \| company_page \| github_org |
-| `suppressed` | S1 |  | opt-out honoured for every user |
+| `source` | S1 |  | user \| company_page (GitHub is not a source) |
+| `suppressed` | S1 |  | this user's own mark; the global list is read through app_contact_is_suppressed |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1279,6 +1302,8 @@ Owner **system** · RLS **no** · item T-604 · retention: kept indefinitely (op
 |---|---|---|---|
 | `id` | S0 |  | uuid v7 |
 | `email_hash` | S2 | H | anyone who opted out is never drafted to again, by any user |
+| `source` | S0 |  | recipient_link \| recipient_reply \| user_marked \| admin |
+| `key_version` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

@@ -15,15 +15,20 @@
  */
 import {
   applyRerank,
+  classifyLane,
+  matchStageLaneInput,
   rerankRef,
   scoreFit,
   selectForRerank,
   type FitResult,
   type JobFacts,
+  type JobLaneContext,
+  type LaneDecision,
 } from '@autopilot/core';
 import {
   loadJobFacts,
   loadJobTitles,
+  loadLaneContext,
   loadSeekerFacts,
   recallJobs,
   saveMatches,
@@ -49,8 +54,57 @@ import { step } from '../workflows/steps.js';
 export const TITLE_RECALL = 300;
 export const VECTOR_RECALL = 200;
 
+/** Lane policy settings for this deployment (T-310). */
+export interface LaneSettings {
+  /** False until T-409 passes its gate: no match is ever placed in Auto. */
+  readonly autoAvailable: boolean;
+  /** ATS kinds with a shipped fill adapter (packages/ats-adapters). */
+  readonly readyAdapters: ReadonlySet<string>;
+}
+
+export const DEFAULT_LANE_SETTINGS: LaneSettings = {
+  autoAvailable: false,
+  readyAdapters: new Set(['greenhouse']),
+};
+
+/** A job the lane loader did not find has no board, so no ATS: Manual. */
+const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
+
+/**
+ * Lane decisions for scored jobs at the `match` stage (provisional until the form is read).
+ * Without a profile context every decision fails closed to Manual.
+ */
+async function decideLanes(
+  tx: Tx,
+  input: MatchProfileInput,
+  jobs: readonly { jobId: string; result: ScoredResult }[],
+  lane: LaneSettings,
+  at: Date,
+): Promise<{ jobId: string; result: ScoredResult; lane: LaneDecision }[]> {
+  const ctx = await loadLaneContext(
+    tx,
+    input.userId,
+    input.profileId,
+    jobs.map((j) => j.jobId),
+    { now: at, autoAvailable: lane.autoAvailable, readyAdapters: lane.readyAdapters },
+  );
+  return jobs.map((j) => ({
+    ...j,
+    lane: classifyLane(
+      ctx === null
+        ? null
+        : matchStageLaneInput(ctx.profile, ctx.jobs.get(j.jobId) ?? NO_JOB_CONTEXT, {
+            score: j.result.score,
+            knockoutUnknowns: j.result.unknowns.length,
+          }),
+    ),
+  }));
+}
+
 export interface MatchDeps {
   readonly data: DataAccess;
+  /** Defaults to DEFAULT_LANE_SETTINGS (Auto off). */
+  readonly lane?: LaneSettings;
   readonly embedder: Embedder;
   /** Absent: matches stay "not reranked" (tests, or a deployment without model access). */
   readonly gateway?: Gateway;
@@ -111,6 +165,7 @@ export function rerankJobsText(
 /** `variant` only lets tests register several copies with different deps in one process. */
 export function registerMatchProfile(deps: MatchDeps, variant?: string) {
   const now = deps.now ?? (() => new Date());
+  const laneSettings = deps.lane ?? DEFAULT_LANE_SETTINGS;
   const sys = <T>(input: MatchProfileInput, name: string, fn: (tx: Tx) => Promise<T>) =>
     deps.data.withSystemTx(
       {
@@ -175,7 +230,13 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
             filtered.push({ jobId: job.jobId, reason: r.reason, weightsVersion: r.weightsVersion });
           else scored.push({ jobId: job.jobId, result: r });
         }
-        await saveMatches(tx, input.userId, input.profileId, scored, filtered);
+        await saveMatches(
+          tx,
+          input.userId,
+          input.profileId,
+          await decideLanes(tx, input, scored, laneSettings, at),
+          filtered,
+        );
         return {
           top: selectForRerank(scored),
           scored: scored.filter((s) => s.result.status === 'scored').length,
@@ -239,7 +300,13 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           // Only jobs that are still scored take the rerank; anything else was saved by step 2.
           if (r.status === 'scored') scored.push({ jobId: job.jobId, result: r });
         }
-        await saveMatches(tx, input.userId, input.profileId, scored, []);
+        await saveMatches(
+          tx,
+          input.userId,
+          input.profileId,
+          await decideLanes(tx, input, scored, laneSettings, at),
+          [],
+        );
         return scored.length;
       });
     });

@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -13,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { TZ, hmac, pk, timestamps } from './columns.js';
 import { applications } from './applying.js';
-import { companies } from './discovery.js';
+import { companies, jobs } from './discovery.js';
 import { users } from './identity.js';
 import { emailEvents } from './inbox.js';
 import { files } from './storage.js';
@@ -176,7 +177,11 @@ export const contacts = pgTable(
     companyId: uuid('company_id').references(() => companies.id), // S0
     name: text('name').notNull(), // S2 N
     roleTitle: text('role_title'), // S1 F
-    email: text('email').notNull(), // S2 N
+    email: text('email'), // S2 N (null: a person found without a published address)
+    emailHash: hmac('email_hash'), // S2 H
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }), // S0
+    roleBucket: text('role_bucket'), // S1
+    lastUsedAt: timestamp('last_used_at', TZ), // S1
     sourceUrl: text('source_url'), // S0
     source: text('source'), // S1
     suppressed: boolean('suppressed').default(false).notNull(), // S1
@@ -184,7 +189,15 @@ export const contacts = pgTable(
   },
   (t) => [
     index('contacts_user_idx').on(t.userId),
-    check('contacts_source_ck', sql`${t.source} in ('user', 'company_page', 'github_org')`),
+    uniqueIndex('contacts_user_email_hash_key')
+      .on(t.userId, t.emailHash)
+      .where(sql`${t.emailHash} IS NOT NULL`),
+    check('contacts_source_ck', sql`${t.source} IN ('user', 'company_page')`),
+    check(
+      'contacts_role_bucket_ck',
+      sql`${t.roleBucket} IS NULL OR ${t.roleBucket} IN ('hiring_manager', 'recruiter', 'team_member', 'role_address')`,
+    ),
+    check('contacts_email_hash_ck', sql`(${t.email} IS NULL) = (${t.emailHash} IS NULL)`),
   ],
 );
 
@@ -194,6 +207,8 @@ export const contactSuppressions = pgTable(
   {
     id: pk(),
     emailHash: hmac('email_hash'), // S2 H
+    source: text('source'), // S0
+    keyVersion: integer('key_version').default(1).notNull(), // S0
     ...timestamps(),
   },
   (t) => [uniqueIndex('contact_suppressions_email_hash_key').on(t.emailHash)],

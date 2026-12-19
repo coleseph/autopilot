@@ -165,6 +165,21 @@ export const OUTBOX_PAYLOADS = {
   'workflow.export': z
     .object({ exportId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-210: delete one decrypted download copy once its link has expired. The worker rebuilds the
+   * object key from these ids, so a payload can never name another object.
+   */
+  'workflow.export_download_cleanup': z
+    .object({
+      exportId: UUID,
+      userId: UUID,
+      /** Random UUID naming the staged copy (not a row id). */
+      nonce: UUID,
+      /** Epoch milliseconds after which the copy is deleted. */
+      deleteAfterMs: z.int().positive(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   'workflow.match_profile': z
     .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
@@ -175,6 +190,10 @@ export const OUTBOX_PAYLOADS = {
       reason: TransitionReasonSchema,
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /** T-210: the user's data export is ready. Ids only; the email carries no download link (AB-15). */
+  'notify.export_ready': z
+    .object({ exportId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   'notify.status_change': z
     .object({

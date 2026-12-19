@@ -1,3 +1,5 @@
+import { createFixturePipelineSource } from './pipeline/fixture.js';
+import { registerPipelineSource } from './pipeline/source.js';
 import { createFixtureReviewSource } from './review/fixture.js';
 import { registerReviewSource } from './review/source.js';
 import { e2eSessionAllowed, registerSessionSource } from './lib/session.js';
@@ -10,5 +12,6 @@ export function register(): void {
   if (e2eSessionAllowed(process.env)) {
     registerSessionSource(() => Promise.resolve({ userId: 'e2e-user', linkPending: false }));
     registerReviewSource(createFixtureReviewSource());
+    registerPipelineSource(createFixturePipelineSource());
   }
 }

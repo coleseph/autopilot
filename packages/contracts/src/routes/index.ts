@@ -1,5 +1,6 @@
 import { applicationsSnapshot } from './applications';
 import { applicationsOutcome, extensionFillSession, jobsSave } from './extension';
+import { applicationsReview } from './review';
 import {
   authCallback,
   authDevicesList,
@@ -43,7 +44,9 @@ import {
   gmailUndo,
 } from './inbox';
 import { needsYouList, needsYouResolve } from './needs-you';
+import { queueAccept, queueList, queueSkip } from './queue';
 import { openapiDoc } from './openapi';
+import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -63,7 +66,14 @@ import {
   profilesTitlesPut,
   profilesUpdate,
 } from './profiles';
-import { privacyDeletionCancel, privacyDeletionRequest, privacyDeletionStatus } from './privacy';
+import {
+  privacyDeletionCancel,
+  privacyDeletionRequest,
+  privacyDeletionStatus,
+  privacyExportDownload,
+  privacyExportRequest,
+  privacyExportStatus,
+} from './privacy';
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
@@ -75,6 +85,7 @@ export const routes = {
   'applications.outcome': applicationsOutcome,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
+  'applications.review': applicationsReview,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
@@ -98,14 +109,24 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
+  'contacts.list': contactsList,
+  'contacts.add': contactsAdd,
+  'contacts.markSuppressed': contactsMarkSuppressed,
+  'outreach.optOut': optOut,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'queue.list': queueList,
+  'queue.accept': queueAccept,
+  'queue.skip': queueSkip,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
   'privacy.cancelDeletion': privacyDeletionCancel,
   'privacy.deletionStatus': privacyDeletionStatus,
+  'privacy.requestExport': privacyExportRequest,
+  'privacy.exportStatus': privacyExportStatus,
+  'privacy.downloadExport': privacyExportDownload,
   'answers.list': answersList,
   'answers.put': answersPut,
   'selfId.status': selfIdStatus,

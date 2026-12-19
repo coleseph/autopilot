@@ -1,26 +1,71 @@
-import { AppError, type DeletionStatus } from '@autopilot/contracts';
+import { AppError, type DeletionStatus, type ExportStatus } from '@autopilot/contracts';
+import {
+  EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS,
+  EXPORT_DOWNLOAD_TTL_SECONDS,
+  EXPORT_DOWNLOADS_PER_HOUR,
+  EXPORT_TTL_DAYS,
+  exportArchiveRef,
+  exportObjectKey,
+  exportTempKey,
+} from '@autopilot/core';
 import {
   auditEvents,
   deletionRequests,
+  enqueueOutbox,
+  exportJobs,
   extensionPairings,
   profiles,
   users,
   type DataAccess,
+  type Tx,
 } from '@autopilot/db';
+import { writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import type { UserTx } from '../deps';
+import type { KeyProvider } from '../experience/types';
+import type { ObjectStore } from '../files/ports';
 import type { PrivacyService } from './types';
 
 /** Grace period before the deletion workflow may run (docs/design/T-210.md section 3.1). */
 export const GRACE_DAYS = 7;
 const ACTIVE = ['scheduled', 'running'] as const;
+/** One export request per user per this many hours (design 2.1). */
+export const EXPORT_REQUEST_WINDOW_HOURS = 24;
+const ACTIVE_EXPORT = ['queued', 'running'] as const;
+/** Outbox key per export, so a retried request never starts a second workflow. */
+export const exportOutboxKey = (exportId: string): string => `export:${exportId}`;
 
 export interface PrivacyServiceOptions {
   data: DataAccess;
   now?: () => Date;
   /** Revokes every web session of the user at the identity provider (T-103). */
   revokeSessions?: (userId: string) => Promise<void>;
+  /** Opens sealed archives for download. Without it the download route answers `unavailable`. */
+  exports?: { keys: KeyProvider; store: ObjectStore };
 }
+
+type ExportRow = typeof exportJobs.$inferSelect;
+
+const exportView = (row: ExportRow): ExportStatus => ({
+  exportId: row.id,
+  status: row.status as ExportStatus['status'],
+  requestedAt: row.createdAt.toISOString(),
+  expiresAt: row.status === 'ready' ? row.expiresAt.toISOString() : null,
+});
+
+const latestExport = async (tx: Tx, userId: string): Promise<ExportRow | undefined> =>
+  (
+    await tx
+      .select()
+      .from(exportJobs)
+      .where(eq(exportJobs.userId, userId))
+      .orderBy(desc(exportJobs.createdAt), desc(exportJobs.id))
+      .limit(1)
+  )[0];
+
+const filenameFor = (row: ExportRow): string =>
+  `autopilot-export-${row.createdAt.toISOString().slice(0, 10)}.zip`;
 
 type Row = typeof deletionRequests.$inferSelect;
 
@@ -141,5 +186,129 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
       sys<DeletionStatus>(userId, 'read deletion status', async (tx) =>
         view(await latest(tx, userId)),
       ),
+
+    requestExport: (userId) =>
+      data.withUserTx(userId, async (utx) => {
+        const tx = utx;
+        // Serialises concurrent requests from one user so the limits below cannot be raced.
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`export:${userId}`}))`);
+        const current = await latestExport(tx, userId);
+        if (current !== undefined && (ACTIVE_EXPORT as readonly string[]).includes(current.status))
+          throw new AppError('conflict', 'An export is already being prepared');
+        const at = now();
+        if (
+          current !== undefined &&
+          at.getTime() - current.createdAt.getTime() < EXPORT_REQUEST_WINDOW_HOURS * 3_600_000
+        )
+          throw new AppError('rate_limited', 'One export per 24 hours');
+        const [row] = await tx
+          .insert(exportJobs)
+          .values({
+            userId,
+            status: 'queued',
+            // Same clock as the 24-hour check above, so the window cannot drift from the DB clock.
+            createdAt: at,
+            // Provisional; the worker sets the real expiry when the archive is ready.
+            expiresAt: new Date(at.getTime() + EXPORT_TTL_DAYS * 86_400_000),
+          })
+          .returning();
+        if (row === undefined) throw new AppError('internal', 'export row not created');
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'workflow.export',
+          payload: { exportId: row.id, userId },
+          idempotencyKey: exportOutboxKey(row.id),
+        });
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'export.request',
+          target: { type: 'export', id: row.id },
+          reason: 'user_request',
+        });
+        return exportView(row);
+      }),
+
+    exportStatus: (userId) =>
+      data.withUserTx(userId, async (tx) => {
+        const row = await latestExport(tx, userId);
+        return { export: row === undefined ? null : exportView(row) };
+      }),
+
+    async ownsExport(tx: UserTx, userId: string, exportId: string) {
+      const rows = await (tx as Tx)
+        .select({ id: exportJobs.id })
+        .from(exportJobs)
+        .where(and(eq(exportJobs.id, exportId), eq(exportJobs.userId, userId)))
+        .limit(1);
+      return rows.length === 1;
+    },
+
+    async downloadExport(userId, exportId) {
+      const io = opts.exports;
+      if (io === undefined) throw new AppError('internal', 'Exports are not configured');
+      const at = now();
+      const nonce = randomUUID();
+      const linkExpiresAt = new Date(at.getTime() + EXPORT_DOWNLOAD_TTL_SECONDS * 1000);
+      // Checks, rate limit, audit and the cleanup job commit together before any copy exists, so
+      // every staged copy has a delete scheduled even if this process dies right after staging.
+      const row = await data.withUserTx(userId, async (utx) => {
+        const tx = utx;
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`export-dl:${exportId}`}))`);
+        const [r] = await tx
+          .select()
+          .from(exportJobs)
+          .where(and(eq(exportJobs.id, exportId), eq(exportJobs.userId, userId)))
+          .limit(1);
+        if (r === undefined) throw new AppError('not_found', 'Export not found');
+        if (r.status !== 'ready' || r.expiresAt.getTime() <= at.getTime())
+          throw new AppError('conflict', 'This export is not available for download');
+        const [recent] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(auditEvents)
+          .where(
+            and(
+              eq(auditEvents.userId, userId),
+              eq(auditEvents.action, 'export.download'),
+              eq(auditEvents.targetId, exportId),
+              // created_at is stamped by the database, so the window uses the database clock too.
+              gte(auditEvents.createdAt, sql`now() - interval '1 hour'`),
+            ),
+          );
+        if ((recent?.n ?? 0) >= EXPORT_DOWNLOADS_PER_HOUR)
+          throw new AppError('rate_limited', 'Too many downloads of this export; try again later');
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'workflow.export_download_cleanup',
+          payload: {
+            userId,
+            exportId,
+            nonce,
+            deleteAfterMs: linkExpiresAt.getTime() + EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS * 1000,
+          },
+          idempotencyKey: `export-dl:${exportId}:${nonce}`,
+        });
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'export.download',
+          target: { type: 'export', id: exportId },
+          reason: 'user_request',
+        });
+        return r;
+      });
+      // Key and object I/O happen outside any transaction (T-102 AC 3).
+      const key = await io.keys.get(userId);
+      const sealed = await io.store.get('clean', exportObjectKey(userId, exportId));
+      if (sealed === null) throw new AppError('conflict', 'This export is no longer available');
+      const archive = key.decrypt(exportArchiveRef(userId, exportId), sealed);
+      const tempKey = exportTempKey(userId, exportId, nonce);
+      await io.store.put('clean', tempKey, archive);
+      const url = await io.store.presignGet('clean', tempKey, {
+        filename: filenameFor(row),
+        ttlSeconds: EXPORT_DOWNLOAD_TTL_SECONDS,
+      });
+      return { url, expiresAt: linkExpiresAt.toISOString() };
+    },
   };
 }
