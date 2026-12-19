@@ -2,7 +2,8 @@
 -- Expand only: three new columns with defaults, a partial index, a gate policy and one SECURITY
 -- DEFINER function that lists, by user id only, accounts with usage still to report.
 -- meter_state: pending (to send), sent (Stripe accepted it), local (never sent: another meter, or no
--- Stripe customer, so free-plan usage stays local), expired (older than 30 days unsent; alerted).
+-- Stripe customer, so free-plan usage stays local), expired (older than 30 days unsent; alerted),
+-- voided (the act was undone before the row was sent, e.g. undo_observed_submit; never sent).
 ALTER TABLE "usage_ledger" ADD COLUMN "meter_state" text DEFAULT 'pending' NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "usage_ledger" ADD COLUMN "meter_sent_at" timestamp with time zone;
@@ -14,7 +15,7 @@ ALTER TABLE "usage_ledger" ADD COLUMN "source_id" uuid;
 CREATE UNIQUE INDEX "usage_ledger_source_key" ON "usage_ledger" USING btree ("meter", "source_id");
 --> statement-breakpoint
 ALTER TABLE "usage_ledger" ADD CONSTRAINT "usage_ledger_meter_state_ck"
-  CHECK ("meter_state" IN ('pending', 'sent', 'local', 'expired'));
+  CHECK ("meter_state" IN ('pending', 'sent', 'local', 'expired', 'voided'));
 --> statement-breakpoint
 CREATE INDEX "usage_ledger_meter_pending_idx" ON "usage_ledger" USING btree ("user_id", "created_at")
   WHERE "meter_state" = 'pending';

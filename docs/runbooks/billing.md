@@ -75,6 +75,9 @@ The `stripe.cancel` deletion hook (`stripeDeletionHook` in apps/workers/src/bill
 - `reportMeterUsage` (apps/workers/src/billing/meter.ts) runs every 10 minutes. It sends pending rows to the Stripe Meter `autopilot_applications`, using `identifier` = the row id, so Stripe drops any resend. Each customer's calls run one at a time.
 - Rows of a user with no Stripe customer (the free plan) and rows of other meters become `local` and are never sent.
 - A row still unsent after 30 days becomes `expired` and calls `onExpired`, because Stripe refuses events older than 35 days. On that alert, find out why the reporter stopped (Stripe errors in `failedUsers`, or the job not running). Expired rows are not re-sent automatically. If the usage must be billed, add it by hand as an invoice item in the Stripe dashboard.
+- An undone submit (`undo_observed_submit`) moves its still-pending row to `voided`, which is never sent. A re-submit of the same application brings the row back to `pending`. If Stripe already had the row, the undo writes the audit event `billing.usage_credit_needed` with the application as target. Credit one application to that customer by hand, as a negative invoice item or a credit note.
+- **First run.** Rows recorded before the reporter first runs are all `pending`. The first run marks anything older than 30 days `expired`, so the alarm fires once. That is expected.
+- **Scopes.** `billing_meter` only lists user ids, through `app_billing_meter_users`. Each user's rows and Stripe customer are then read and marked under `billing_sync` for that user, because `billing_customers` is visible only there.
 - **Stripe setup.** Create a Meter with event name `autopilot_applications`, sum aggregation, and customer mapping `stripe_customer_id`. The restricted key needs write access to Billing Meter Events.
 
 ## Duplicate Stripe customers

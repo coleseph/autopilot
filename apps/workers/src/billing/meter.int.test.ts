@@ -5,8 +5,19 @@
  */
 import { randomUUID } from 'node:crypto';
 import { FakeStripe } from '@autopilot/billing/testing';
-import { createDataAccess, recordUsage, type DataAccess, type UsageMeter } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  applyTransition,
+  createDataAccess,
+  recordUsage,
+  type DataAccess,
+  type UsageMeter,
+} from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  insertTestSnapshot,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { METER_EVENT_NAME, reportMeterUsage } from './meter.js';
@@ -112,6 +123,52 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
     const up = await reportMeterUsage({ data, stripe, now: () => NOW });
     expect(up).toMatchObject({ sent: 1, failedUsers: 0 });
     expect(stripe.meterEvents[0]).toMatchObject({ customerId: 'cus_meterdown', value: 1 });
+  });
+
+  it('never bills an undone submit, and bills it again once re-submitted', async () => {
+    const stripe = new FakeStripe();
+    const u = await addUser('cus_meterundo');
+    const app = (
+      await q<{ id: string }>(
+        "INSERT INTO applications (user_id, state, lane, ats) VALUES ($1, 'matched', 'one_tap', 'greenhouse') RETURNING id",
+        [u],
+      )
+    ).rows[0]?.id as string;
+    await insertTestSnapshot(tdb.pool, u, app);
+    const step = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      data.withUserTx(u, (tx) =>
+        applyTransition(tx, {
+          applicationId: app,
+          event,
+          actor: `user:${u}`,
+          trace: { traceId: 'c'.repeat(32) },
+          ...extra,
+        }),
+      );
+    const observed = () => step('mark_submitted_manually', { reason: 'extension_observed' });
+    for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const)
+      await step(e);
+    await observed();
+    await step('undo_observed_submit');
+
+    const afterUndo = await reportMeterUsage({ data, stripe, now: () => new Date() });
+    expect(afterUndo.sent).toBe(0);
+    expect(stripe.meterEvents).toEqual([]);
+    expect(await states(u)).toEqual([{ meter_state: 'voided', n: 1 }]);
+
+    await observed();
+    const resubmitted = await reportMeterUsage({ data, stripe, now: () => new Date() });
+    expect(resubmitted.sent).toBe(1);
+    expect(await states(u)).toEqual([{ meter_state: 'sent', n: 1 }]);
+
+    // Undone after Stripe has it: nothing to void, so a manual credit is audited.
+    await step('undo_observed_submit');
+    expect(await states(u)).toEqual([{ meter_state: 'sent', n: 1 }]);
+    const audit = await q<{ target_id: string }>(
+      "SELECT target_id FROM audit_events WHERE user_id = $1 AND action = 'billing.usage_credit_needed'",
+      [u],
+    );
+    expect(audit.rows).toEqual([{ target_id: app }]);
   });
 
   it('the app role cannot list other users’ usage or call the meter function', async () => {

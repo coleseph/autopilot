@@ -51,6 +51,7 @@ export const AUDIT_ACTIONS = [
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
   'billing.portal_opened',
+  'billing.usage_credit_needed',
   'support.billing.allow_card',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -108,6 +109,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
   'billing.portal_opened': 'T-508',
+  'billing.usage_credit_needed': 'T-508',
   'support.billing.allow_card': 'T-508',
 };
 

@@ -365,18 +365,51 @@ export interface UsageRecord {
 
 /**
  * Append one usage row in the caller's transaction (the same one as the act). Meters Stripe does
- * not bill stay `local`. Returns false when this act was already counted.
+ * not bill stay `local`. A row voided by an undo comes back to `pending` when the act happens
+ * again (a re-submit). Returns false when this act is already counted.
  */
 export async function recordUsage(tx: Tx, r: UsageRecord): Promise<boolean> {
   if (!Number.isSafeInteger(r.quantity) || r.quantity <= 0) throw new Error('usage quantity');
   const state = r.meter === STRIPE_REPORTED_METER ? 'pending' : 'local';
   const period = r.at.toISOString().slice(0, 7);
+  const at = r.at.toISOString();
   const res = await tx.execute(sql`
     INSERT INTO usage_ledger (user_id, meter, quantity, period, source_id, meter_state, created_at)
     VALUES (${r.userId}, ${r.meter}, ${r.quantity}, ${period}, ${r.sourceId}, ${state},
-            ${r.at.toISOString()}::timestamptz)
-    ON CONFLICT (meter, source_id) DO NOTHING`);
+            ${at}::timestamptz)
+    ON CONFLICT (meter, source_id) DO UPDATE
+       SET meter_state = excluded.meter_state, quantity = excluded.quantity,
+           period = excluded.period, created_at = excluded.created_at
+     WHERE usage_ledger.meter_state = 'voided' AND usage_ledger.user_id = excluded.user_id`);
   return (res.rowCount ?? 0) > 0;
+}
+
+export type VoidOutcome = 'voided' | 'already_sent' | 'none';
+
+/**
+ * The act was undone: a still-pending row is voided and never sent. A row Stripe already has
+ * returns `already_sent`, which the caller audits for a manual credit (runbook).
+ */
+export async function voidUsage(
+  tx: Tx,
+  userId: string,
+  meter: UsageMeter,
+  sourceId: string,
+): Promise<VoidOutcome> {
+  const res = await tx.execute<{ before: string }>(sql`
+    WITH target AS (
+      SELECT id, meter_state FROM usage_ledger
+       WHERE user_id = ${userId} AND meter = ${meter} AND source_id = ${sourceId}
+       FOR UPDATE
+    ), voided AS (
+      UPDATE usage_ledger u SET meter_state = 'voided'
+        FROM target t WHERE u.id = t.id AND t.meter_state = 'pending'
+    )
+    SELECT meter_state AS before FROM target`);
+  const before = res.rows[0]?.before;
+  if (before === 'pending') return 'voided';
+  if (before === 'sent') return 'already_sent';
+  return 'none';
 }
 
 /** User ids with usage still to report. Caller holds `billing_meter`. */
