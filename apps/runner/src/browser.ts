@@ -43,6 +43,12 @@ export interface BrowserOpts {
   readonly deployment: Deployment;
   readonly logger?: GuardLogger;
   readonly executablePath?: string;
+  /**
+   * Defines `__name` in every page. tsx and some bundlers wrap named functions with it, and
+   * Playwright serializes `page.evaluate` functions into the page, where it is missing. Dev tooling
+   * only (the soak CLI); the container's bundle is built without name keeping and never sets this.
+   */
+  readonly serializationShim?: boolean;
 }
 
 export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
@@ -53,6 +59,9 @@ export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
 }
 
 export function opener(browser: Browser, opts: BrowserOpts) {
+  // The shim injects a global into the employer's page; prod promises stock Chromium.
+  if (opts.serializationShim === true && opts.deployment.isProd)
+    throw new Error('serializationShim is not allowed in prod');
   return async (url: string, targetHost: string): Promise<OpenedPage> => {
     const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: 'block' });
     if (opts.deployment.isProd) {
@@ -62,6 +71,10 @@ export function opener(browser: Browser, opts: BrowserOpts) {
     } else {
       await installRouteGuard(context, opts.logger ? { logger: opts.logger } : {});
     }
+    if (opts.serializationShim === true)
+      await context.addInitScript(() => {
+        (globalThis as { __name?: (f: unknown) => unknown }).__name ??= (f) => f;
+      });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
     return {

@@ -45,6 +45,8 @@ export interface RotateInput {
   readonly idleMs: number;
   /** Absolute family limit measured from pairing creation (30 days). */
   readonly absoluteMs: number;
+  /** Bulk revocation floor (T-510 CO-8): a pairing created before it can no longer refresh. */
+  readonly notBefore?: Date | null;
 }
 
 /** Look up our user id for a provider user id. Runs only under the auth_identity scope; goes through app_auth_user_id(), which returns the id and nothing else. */
@@ -120,7 +122,9 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
   const familyStart = head?.createdAt
     ? new Date(head.createdAt).getTime()
     : row.createdAt.getTime();
+  const floor = input.notBefore?.getTime();
   const expired =
+    (floor !== undefined && familyStart < floor) ||
     row.expiresAt.getTime() <= nowMs ||
     nowMs - familyStart > input.absoluteMs ||
     nowMs - row.createdAt.getTime() > input.idleMs;
