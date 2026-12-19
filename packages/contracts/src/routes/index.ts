@@ -20,6 +20,12 @@ import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
 import { openapiDoc } from './openapi';
 import {
+  supportActivity,
+  supportGrantsCreate,
+  supportGrantsList,
+  supportGrantsRevoke,
+} from './support';
+import {
   profilesArchive,
   profilesCreate,
   profilesDuplicate,
@@ -82,6 +88,10 @@ export const routes = {
   'auth.extension_refresh': authExtensionRefresh,
   'auth.devices_list': authDevicesList,
   'auth.devices_revoke': authDevicesRevoke,
+  'support.grants_create': supportGrantsCreate,
+  'support.grants_list': supportGrantsList,
+  'support.grants_revoke': supportGrantsRevoke,
+  'support.activity': supportActivity,
 } as const;
 
 export type RouteId = keyof typeof routes;

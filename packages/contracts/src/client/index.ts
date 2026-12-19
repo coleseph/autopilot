@@ -94,6 +94,16 @@ export function createClient(opts: ClientOptions) {
       status: (...a: ArgsTuple<R['selfId.status']>) =>
         callRoute(routes['selfId.status'], a[0], opts),
     },
+    support: {
+      activity: (...a: ArgsTuple<R['support.activity']>) =>
+        callRoute(routes['support.activity'], a[0], opts),
+      grants_create: (...a: ArgsTuple<R['support.grants_create']>) =>
+        callRoute(routes['support.grants_create'], a[0], opts),
+      grants_list: (...a: ArgsTuple<R['support.grants_list']>) =>
+        callRoute(routes['support.grants_list'], a[0], opts),
+      grants_revoke: (...a: ArgsTuple<R['support.grants_revoke']>) =>
+        callRoute(routes['support.grants_revoke'], a[0], opts),
+    },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>
         callRoute(routes['voice.deleteSamples'], a[0], opts),

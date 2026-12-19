@@ -22,6 +22,7 @@ import type { Principal } from '../deps';
 import { createTestAuth } from '../../test/auth-helpers';
 import { fakeAnswers, testConfig } from '../../test/helpers';
 import { createProfilesService } from './service';
+import { createSupportService } from '../support/service';
 import { createVoiceService } from '../voice/service';
 import { createPreferencesService } from '../preferences/service';
 import { assertCompanyCooldown } from './usage';
@@ -111,6 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         },
         profiles: createProfilesService(),
         auth: createTestAuth().services,
+        support: createSupportService(),
         filesRepo,
         files: createFilesService({
           repo: filesRepo,
