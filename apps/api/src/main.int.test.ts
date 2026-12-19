@@ -4,12 +4,14 @@
  * environment exits non-zero naming the variable without printing its value.
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import https from 'node:https';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EXIT_CONFIG, main } from './main';
-import type { Started } from './server';
+import { EgressBlockedError } from '@autopilot/ats-core/egress';
+import { EXIT_CONFIG, main, type RunningApi } from './main';
 
 const secret = (name: string) => `${name}-`.padEnd(40, 'k');
 
@@ -33,7 +35,7 @@ function bootEnv(databaseUrl: string): Record<string, string> {
 
 describe.skipIf(DATABASE_URL === undefined)('API process boot (T-701)', () => {
   let tdb: TestDatabase;
-  let started: Started | null;
+  let started: RunningApi | null;
   let base: string;
 
   beforeAll(async () => {
@@ -72,6 +74,14 @@ describe.skipIf(DATABASE_URL === undefined)('API process boot (T-701)', () => {
       [id],
     );
     expect(rows[0]?.dek).toBe(true);
+  });
+
+  it('installs the egress guard before composing: employer hosts are refused', async () => {
+    expect(started?.egress.active).toBe(true);
+    await expect(fetch('https://boards.greenhouse.io/acme/jobs/1')).rejects.toBeInstanceOf(
+      EgressBlockedError,
+    );
+    expect(() => https.request('https://jobs.lever.co/acme')).toThrow(EgressBlockedError);
   });
 
   it('answers 503 on /readyz once draining', async () => {
@@ -154,6 +164,16 @@ describe.skipIf(DATABASE_URL === undefined)('bundled API entry (T-701 AC 1)', ()
       }
       expect(stderr).toBe('');
       expect(status).toBe(200);
+      // Model SDKs reach the bundle only through packages/llm-gateway (CLAUDE.md rule).
+      const meta = JSON.parse(readFileSync(`${ROOT}apps/api/dist/meta.json`, 'utf8')) as {
+        inputs: Record<string, { imports: { path: string }[] }>;
+      };
+      const sdk = /node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?@anthropic-ai\//;
+      const importers = Object.entries(meta.inputs)
+        .filter(([file, i]) => !sdk.test(file) && i.imports.some((x) => sdk.test(x.path)))
+        .map(([file]) => file);
+      expect(importers.length).toBeGreaterThan(0);
+      expect(importers.filter((f) => !f.startsWith('packages/llm-gateway/'))).toEqual([]);
     } finally {
       child.kill('SIGKILL');
     }

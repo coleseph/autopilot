@@ -11,7 +11,7 @@
  *
  * Usage: tsx tools/build/bundle-app.ts <api> [--target dev|staging|prod]
  */
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'esbuild';
 
@@ -60,7 +60,7 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
   mkdirSync(`${out}/assets`, { recursive: true });
   for (const a of spec.assets)
     cpSync(`${ROOT}${a.pkg}/${a.dir}`, `${out}/assets/${a.dir}`, { recursive: true });
-  await build({
+  const result = await build({
     absWorkingDir: ROOT,
     entryPoints: [spec.entry],
     outfile: `${out}/main.js`,
@@ -79,7 +79,10 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
     },
     plugins: [assetPlugin(spec.assets)],
     logLevel: 'warning',
+    // Kept beside the bundle so tests can check who imports what (e.g. model SDKs only via the gateway).
+    metafile: true,
   });
+  writeFileSync(`${out}/meta.json`, JSON.stringify(result.metafile));
   return `${out}/main.js`;
 }
 

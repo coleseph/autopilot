@@ -5,6 +5,7 @@
  * then listen. Nothing touches the network before the config is valid.
  */
 import { pathToFileURL } from 'node:url';
+import { installEgressGuard, type InstalledEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError } from '@autopilot/config';
 import { composeApi, CompositionError } from './compose.js';
 import { loadBootConfig } from './config.js';
@@ -12,6 +13,23 @@ import { start, type Started } from './server.js';
 
 /** sysexits EX_CONFIG: the orchestrator should not restart-loop on it. */
 export const EXIT_CONFIG = 78;
+
+/**
+ * Hosts the API may reach outside prod (T-008 guard): identity, Google OAuth and Gmail, Stripe
+ * and AWS. Real-employer and job-board hosts stay refused whatever is listed here.
+ */
+export const API_EGRESS_HOSTS: readonly string[] = [
+  'api.workos.com',
+  'oauth2.googleapis.com',
+  'gmail.googleapis.com',
+  'www.googleapis.com',
+  'api.stripe.com',
+  '*.amazonaws.com',
+];
+
+export interface RunningApi extends Started {
+  readonly egress: InstalledEgressGuard;
+}
 
 /** One line per bad variable: name and problem, never the value. */
 export function formatConfigError(err: ConfigError): string {
@@ -23,7 +41,7 @@ export function formatConfigError(err: ConfigError): string {
 
 export async function main(
   env: Record<string, string | undefined> = process.env,
-): Promise<Started | null> {
+): Promise<RunningApi | null> {
   let cfg;
   try {
     cfg = loadBootConfig(env);
@@ -33,18 +51,26 @@ export async function main(
     process.exitCode = EXIT_CONFIG;
     return null;
   }
+  // Before any client exists: every outbound call from here on goes through the guard.
+  const egress = installEgressGuard({ extraAllowedHosts: API_EGRESS_HOSTS });
   const composed = composeApi(cfg);
-  const started = await start(composed.deps, { onClose: () => composed.close() });
+  const started = await start(composed.deps, {
+    onClose: async () => {
+      await composed.close();
+      egress.uninstall();
+    },
+  });
   composed.deps.logger.info(
     {
       env: cfg.ENV,
+      egressGuard: egress.active,
       gmail: composed.integrations['gmail'],
       stripe: composed.integrations['stripe'],
       fallbacks: composed.fallbacks.join(','),
     },
     'api started',
   );
-  return started;
+  return { ...started, egress };
 }
 
 const entry = process.argv[1];

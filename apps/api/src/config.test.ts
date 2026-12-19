@@ -26,10 +26,10 @@ const FAKE_WEBHOOK_SECRET = ['whsec', 'y'.repeat(24)].join('_');
 const PEM = '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n';
 const CONTACT = `1:${Buffer.alloc(32, 7).toString('base64')}`;
 
-const PROD_ENV: Record<string, string> = {
+const STAGING_ENV: Record<string, string> = {
   ...DEV_ENV,
-  ENV: 'prod',
-  AUTOPILOT_ENV: 'prod',
+  ENV: 'staging',
+  AUTOPILOT_ENV: 'staging',
   AUTH_PROVIDER: 'workos',
   WORKOS_API_KEY: 'sk_example_0123456789abcdef',
   WORKOS_CLIENT_ID: 'client_0123456789',
@@ -45,6 +45,14 @@ const PROD_ENV: Record<string, string> = {
   CONTACT_KEYS: CONTACT,
 };
 
+/** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */
+const PROD_ENV: Record<string, string | undefined> = {
+  ...STAGING_ENV,
+  ENV: 'prod',
+  AUTOPILOT_ENV: 'prod',
+  AUTH_SIGNING_KEY_PEM: undefined,
+};
+
 function issues(env: Record<string, string | undefined>): { path: string; message: string }[] {
   try {
     loadBootConfig(env);
@@ -57,12 +65,19 @@ function issues(env: Record<string, string | undefined>): { path: string; messag
 const paths = (env: Record<string, string | undefined>) => issues(env).map((i) => i.path);
 
 describe('loadBootConfig (T-701)', () => {
-  it('accepts the minimal dev environment and the full prod environment', () => {
+  it('accepts the minimal dev environment and the full staging environment', () => {
     expect(loadBootConfig(DEV_ENV).AUTH_PROVIDER).toBe('fake');
-    const prod = loadBootConfig(PROD_ENV);
-    expect(prod.CONTACT_KEYS?.[0]?.version).toBe(1);
-    expect(prod.CONTACT_KEYS?.[0]?.key).toHaveLength(32);
-    expect(httpConfig(prod)).toMatchObject({ ENV: 'prod', PORT: 8080 });
+    const staging = loadBootConfig(STAGING_ENV);
+    expect(staging.CONTACT_KEYS?.[0]?.version).toBe(1);
+    expect(staging.CONTACT_KEYS?.[0]?.key).toHaveLength(32);
+    expect(httpConfig(staging)).toMatchObject({ ENV: 'staging', PORT: 8080 });
+  });
+
+  it('refuses prod until the shared KV store and the KMS signer exist, and never takes a PEM', () => {
+    expect(issues(PROD_ENV)).toEqual([
+      { path: 'ENV', message: 'prod needs the shared KV store (T-709)' },
+    ]);
+    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
   });
 
   it.each(['DATABASE_URL', 'API_ORIGIN', 'AUTH_GRANT_KEY', 'AUTH_COUNTER_KEY'])(
@@ -105,17 +120,21 @@ describe('loadBootConfig (T-701)', () => {
 
   it.each(Object.entries(GROUPS))('group %s is all-or-nothing', (_name, keys) => {
     const [first, ...rest] = keys;
-    const env = { ...DEV_ENV, AWS_REGION: 'us-east-1', [first]: PROD_ENV[first] ?? sample(first) };
+    const env = {
+      ...DEV_ENV,
+      AWS_REGION: 'us-east-1',
+      [first]: STAGING_ENV[first] ?? sample(first),
+    };
     expect(paths(env)).toEqual(rest);
   });
 
   it('requires real infrastructure outside dev and test', () => {
     for (const name of REQUIRED_OUTSIDE_DEV) {
-      const env = { ...PROD_ENV, ENV: 'staging', AUTOPILOT_ENV: 'staging', [name]: undefined };
+      const env = { ...STAGING_ENV, [name]: undefined };
       expect(paths(env)).toContain(name);
     }
-    expect(paths({ ...PROD_ENV, AUTH_PROVIDER: 'fake' })).toContain('AUTH_PROVIDER');
-    expect(paths({ ...PROD_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
+    expect(paths({ ...STAGING_ENV, AUTH_PROVIDER: 'fake' })).toContain('AUTH_PROVIDER');
+    expect(paths({ ...STAGING_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
   });
 
   it('requires ENV and AUTOPILOT_ENV to agree', () => {
@@ -128,10 +147,11 @@ describe('loadBootConfig (T-701)', () => {
       STRIPE_WEBHOOK_SECRETS: FAKE_WEBHOOK_SECRET,
     };
     expect(paths({ ...DEV_ENV, ...stripe })).toEqual(['STRIPE_SECRET_KEY']);
-    expect(paths({ ...PROD_ENV, ...stripe })).toEqual([]);
-    expect(paths({ ...PROD_ENV, ...stripe, STRIPE_SECRET_KEY: fakeStripeKey('test') })).toEqual([
+    expect(paths({ ...STAGING_ENV, ...stripe })).toEqual(['STRIPE_SECRET_KEY']);
+    expect(paths({ ...PROD_ENV, ...stripe })).not.toContain('STRIPE_SECRET_KEY');
+    expect(paths({ ...PROD_ENV, ...stripe, STRIPE_SECRET_KEY: fakeStripeKey('test') })).toContain(
       'STRIPE_SECRET_KEY',
-    ]);
+    );
   });
 
   it('refuses reusing one secret for two auth keys', () => {
@@ -153,8 +173,8 @@ describe('loadBootConfig (T-701)', () => {
       GMAIL_PUSH_SERVICE_ACCOUNT: 'push@example.iam.gserviceaccount.com',
       GMAIL_PUSH_SUBSCRIPTION: 'projects/p/subscriptions/s',
     };
-    expect(paths({ ...PROD_ENV, ...gmail })).toEqual(['KMS_CREDENTIALS_KEY_ID']);
-    expect(paths({ ...PROD_ENV, ...gmail, KMS_CREDENTIALS_KEY_ID: 'alias/c' })).toEqual([]);
+    expect(paths({ ...STAGING_ENV, ...gmail })).toEqual(['KMS_CREDENTIALS_KEY_ID']);
+    expect(paths({ ...STAGING_ENV, ...gmail, KMS_CREDENTIALS_KEY_ID: 'alias/c' })).toEqual([]);
     expect(paths({ ...DEV_ENV, ...gmail })).toEqual([]); // local KMS makes its own key
   });
 });

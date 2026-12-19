@@ -134,7 +134,8 @@ export const GROUPS = {
 } as const satisfies Record<string, readonly Key[]>;
 export type Group = keyof typeof GROUPS;
 
-/** Variables staging and prod cannot run without (beyond the always-required ones). */
+/** Variables staging and prod cannot run without (beyond the always-required ones). Prod is
+ * further refused until the shared KV store (T-709) and the KMS token signer exist. */
 export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'AWS_REGION',
   'KMS_DATA_KEY_ID',
@@ -166,7 +167,19 @@ function crossChecks(raw: Record<string, string | undefined>, cfg: BootConfig) {
     if (cfg.AUTOPILOT_ENV === undefined)
       issues.push({ path: 'AUTOPILOT_ENV', message: 'is required outside dev and test' });
     for (const k of REQUIRED_OUTSIDE_DEV)
-      if (!has(k)) issues.push({ path: k, message: 'is required outside dev and test' });
+      if (!has(k) && !(k === 'AUTH_SIGNING_KEY_PEM' && cfg.ENV === 'prod'))
+        issues.push({ path: k, message: 'is required outside dev and test' });
+    if (cfg.ENV === 'prod') {
+      // Fail closed until the pieces exist (watchdog, T-701): per-task memory for OAuth state,
+      // PKCE and rate limits breaks across tasks and lets limits be bypassed; prod signs tokens
+      // with KMS, never a PEM from the environment.
+      issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
+      if (has('AUTH_SIGNING_KEY_PEM'))
+        issues.push({
+          path: 'AUTH_SIGNING_KEY_PEM',
+          message: 'is dev, test and staging only; prod signs with KMS',
+        });
+    }
     if (cfg.AUTH_PROVIDER !== 'workos')
       issues.push({ path: 'AUTH_PROVIDER', message: 'must be workos outside dev and test' });
   } else if (cfg.AUTH_PROVIDER === 'workos') {

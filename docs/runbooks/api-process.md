@@ -41,10 +41,20 @@ Optional everywhere, all-or-nothing groups (a partly set group fails naming the 
 - Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_WEBHOOK_SECRETS`
   (comma-separated, current first). Unset: checkout and portal answer 503.
 
+## Prod is refused for now
+
+`ENV=prod` fails at boot until the shared KV store (T-709) and a KMS token signer exist:
+per-task memory for OAuth state, PKCE and rate limits breaks across tasks and lets limits be
+bypassed, and prod must not sign extension tokens with a PEM from the environment
+(`AUTH_SIGNING_KEY_PEM` is dev, test and staging only).
+
+Outside prod the process installs the T-008 egress guard before building any client. It allows
+WorkOS, Google OAuth and Gmail, Stripe and `*.amazonaws.com`, and always refuses real-employer
+and job-board hosts.
+
 ## Known limits (tracked)
 
-- Auth KV and rate limits are per process until T-709; staging and prod log a warning at boot.
+- Auth KV and rate limits are per process until T-709; staging logs a warning at boot.
 - Feature flags come from built-in defaults (gated features off) until the feature_flags reader
   lands; agent kill switches cannot be flipped at runtime yet.
-- Extension tokens are signed with a PEM key from Secrets Manager, not a KMS asymmetric key.
 - New accounts get their data key at sign-up (`provision` right after the users row).
