@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = [
   'auto.disable',
   'lane_policy.change',
   'application.submit.auto',
+  /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
+  'application.submit.anomaly',
   'agent.action.approve',
   'agent.action.reject',
   'agent.action.execute',
@@ -85,6 +87,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'auto.disable': 'T-310',
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
+  'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
   'agent.action.reject': 'T-607',
   'agent.action.execute': 'T-607',

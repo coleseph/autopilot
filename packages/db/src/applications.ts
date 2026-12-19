@@ -145,7 +145,12 @@ export async function applyTransition(
   }
 
   await tx.execute(sql`SELECT set_config('app.state_transition', ${row.id}, true)`);
-  await tx.update(applications).set({ state: result.to }).where(eq(applications.id, row.id));
+  // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
+  // entering auto_ready again can never start another runner attempt.
+  await tx
+    .update(applications)
+    .set({ state: result.to, ...(event === 'demote_lane' ? { lane: 'one_tap' } : {}) })
+    .where(eq(applications.id, row.id));
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
 
   const eventId = await insertEvent(tx, row.userId, row.id, result, input.trace.traceId);
