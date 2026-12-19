@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-77 tables, 836 columns: 5 S3, 55 S2, 514 S1, 262 S0.
+77 tables, 840 columns: 5 S3, 55 S2, 516 S1, 264 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -951,6 +951,10 @@ Owner **user** · RLS **yes** · item T-410 · retention: resolved items kept 1 
 | `suggested_fact_ids` | S1 |  |  |
 | `resolution` | S2 | F |  |
 | `resolved_at` | S1 |  |  |
+| `field_signature` | S0 |  | set on field items: the form field the item asks about |
+| `intent_key` | S0 |  |  |
+| `workflow_id` | S1 |  | set on application items: the durable workflow waiting on it |
+| `resolution_kind` | S1 |  | answered_saved \| answered_once \| done \| withdrawn |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

@@ -1,0 +1,74 @@
+import { z } from 'zod';
+import { Id, strict } from '../common';
+import { defineContract, type AuthPolicy } from '../route';
+
+/**
+ * Needs-you queue (T-410): what the system could not do on its own, with the reason and context,
+ * a suggested answer with the facts it came from, and the user's resolution. Answering the last
+ * open item of a paused application resumes it.
+ */
+const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
+const Code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
+
+export const NeedsYouItem = z.object({
+  id: Id,
+  applicationId: Id,
+  kind: z.enum(['field', 'application']),
+  /** Closed reason code (T-404 decision reasons and application transition reasons). */
+  reason: Code,
+  questionText: z.string().nullable(),
+  options: z.array(z.string()),
+  intentKey: z.string().nullable(),
+  suggestion: z
+    .object({
+      text: z.string(),
+      /** Provenance: the user's own facts the suggestion was written from. */
+      facts: z.array(z.object({ id: Id, text: z.string() })),
+    })
+    .nullable(),
+  job: z.object({ title: z.string(), company: z.string().nullable() }).nullable(),
+  /** The answer can also be saved to the answer bank for future applications. */
+  canSave: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export type NeedsYouItem = z.infer<typeof NeedsYouItem>;
+
+export const NeedsYouAction = z.enum(['answer', 'done', 'withdraw']);
+export type NeedsYouAction = z.infer<typeof NeedsYouAction>;
+
+export const NeedsYouOutcome = z.enum(['waiting', 'resuming', 'resumed', 'withdrawn', 'none']);
+export type NeedsYouOutcome = z.infer<typeof NeedsYouOutcome>;
+
+export const needsYouList = defineContract({
+  id: 'needsYou.list',
+  method: 'GET',
+  path: '/v1/needs-you',
+  response: z.object({ items: z.array(NeedsYouItem) }),
+  auth: AUTH_WEB,
+});
+
+export const needsYouResolve = defineContract({
+  id: 'needsYou.resolve',
+  method: 'POST',
+  path: '/v1/needs-you/:itemId/resolve',
+  params: strict({ itemId: Id }),
+  body: strict({
+    action: NeedsYouAction,
+    /** Required for `answer`; the user's own words for the field. */
+    text: z.string().trim().min(1).max(4000).optional(),
+    /** `answer` only: also save to the answer bank (else use once, for this application only). */
+    save: z.boolean().optional(),
+  }).superRefine((b, ctx) => {
+    if (b.action === 'answer' && b.text === undefined)
+      ctx.addIssue({ code: 'custom', path: ['text'], message: 'An answer needs text' });
+    if (b.action !== 'answer' && (b.text !== undefined || b.save !== undefined))
+      ctx.addIssue({ code: 'custom', path: ['action'], message: 'Only an answer takes text' });
+  }),
+  response: z.object({
+    itemId: Id,
+    applicationId: Id,
+    resolution: z.enum(['answered_saved', 'answered_once', 'done', 'withdrawn']),
+    outcome: NeedsYouOutcome,
+  }),
+  auth: { kind: 'owner', audiences: ['web'], resource: 'needs_you_item', idParam: 'itemId' },
+});

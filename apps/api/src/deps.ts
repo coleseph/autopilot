@@ -12,6 +12,7 @@ import type { PreferencesService } from './preferences/types';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
+import type { NeedsYouService } from './needs-you/types';
 
 export interface Principal {
   userId: string;
@@ -78,4 +79,6 @@ export interface AppDeps {
   gmail: GmailConnectService;
   answers: AnswersService;
   experience: ExperienceService;
+  /** Needs-you queue (T-410). */
+  needsYou: NeedsYouService;
 }

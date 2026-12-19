@@ -77,7 +77,8 @@ function reasonOf(err: unknown): FailureReason {
   }
 }
 
-async function call<T>(
+/** Runs typed API calls with the visitor's own cookies and CSRF token; shared by other pages' clients. */
+export async function call<T>(
   deps: SupportApiDeps,
   run: (opts: Parameters<typeof callRoute>[2]) => Promise<T>,
   extraCookies = '',

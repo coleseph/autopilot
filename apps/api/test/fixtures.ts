@@ -9,6 +9,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
+  'needsYou.list': {},
+  'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'preferences.get': { params: P },
   'preferences.put': { params: P, body: { compFloor: 100000 } },
   'privacy.requestDeletion': { body: { confirm: 'DELETE' } },

@@ -40,6 +40,7 @@ import {
   gmailStatus,
   gmailUndo,
 } from './inbox';
+import { needsYouList, needsYouResolve } from './needs-you';
 import { openapiDoc } from './openapi';
 import {
   supportActivity,
@@ -91,6 +92,8 @@ export const routes = {
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
   'meta.openapi': openapiDoc,
+  'needsYou.list': needsYouList,
+  'needsYou.resolve': needsYouResolve,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

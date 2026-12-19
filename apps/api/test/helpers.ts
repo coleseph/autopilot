@@ -21,6 +21,7 @@ import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
 import type { ExperienceService } from '../src/experience/types';
+import type { NeedsYouService } from '../src/needs-you/types';
 import { defineRoute } from '../src/routing/defineRoute';
 import { createTestAuth } from './auth-helpers';
 import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
@@ -212,6 +213,14 @@ const FAKE_ITEM = {
   facts: [],
 };
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
+/** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
+export const fakeNeedsYou: NeedsYouService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  resolve: (_tx, _u, itemId) =>
+    Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
+};
+
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
@@ -262,6 +271,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
+    needsYou: fakeNeedsYou,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {
       resolve: (h): Promise<Principal | null> => {

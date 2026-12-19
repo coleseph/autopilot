@@ -269,7 +269,10 @@ table("field_mappings", "Applying", "global", "T-405", "versioned", G(
 table("needs_you_items", "Applying", "user", "T-410", "resolved items kept 1 year", U(
     ("application_id", "S1"), ("kind", "S1"), ("reason", "S1", "F"), ("question_text", "S1", "UF"),
     ("context", "S1", "UF"), ("suggested_answer", "S2", "F", "never offered for S3 or risky intents"),
-    ("suggested_fact_ids", "S1"), ("resolution", "S2", "F"), ("resolved_at", "S1")))
+    ("suggested_fact_ids", "S1"), ("resolution", "S2", "F"), ("resolved_at", "S1"),
+    ("field_signature", "S0", "", "set on field items: the form field the item asks about"),
+    ("intent_key", "S0"), ("workflow_id", "S1", "", "set on application items: the durable workflow waiting on it"),
+    ("resolution_kind", "S1", "", "answered_saved | answered_once | done | withdrawn")))
 table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecycle rule", U(
     ("application_id", "S1"), ("runtime", "S1", "", "extension | runner"),
     ("trace_file_id", "S3", "P", "screenshots/DOM of a filled form; self-ID fields masked at capture, object encrypted with the DEK"),
