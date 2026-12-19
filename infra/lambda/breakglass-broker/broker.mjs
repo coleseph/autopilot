@@ -10,7 +10,10 @@
 export const APPROVAL_WINDOW_MS = 15 * 60_000;
 export const MAX_SESSION_MINUTES = 60;
 export const MIN_SESSION_MINUTES = 15;
-/** DynamoDB TTL: finished requests disappear after a week; the audit trail is kept elsewhere. */
+/**
+ * DynamoDB TTL: a request that was never issued disappears a week after it was made. Once issued, the
+ * item has no expiry until it is reviewed, then a week more, so an unreviewed session can never be erased.
+ */
 export const RETENTION_SECONDS = 7 * 24 * 3600;
 /** A finished session must be reviewed within this long (the review job pages when one is overdue). */
 export const REVIEW_DEADLINE_MS = 24 * 3600_000;
@@ -115,7 +118,7 @@ export function createBroker(deps) {
    */
   async function dueReviews() {
     const t = now();
-    const items = await deps.store.list();
+    const items = await deps.store.listUnreviewed();
     const due = items
       .filter((i) => i.status === 'issued' && typeof i.issuedAt === 'number')
       .filter((i) => i.reviewedAt === undefined)
@@ -143,7 +146,7 @@ export function createBroker(deps) {
     if (item.status !== 'issued' || typeof item.issuedAt !== 'number') return refuse('not_issued');
     if (item.issuedAt + item.durationMinutes * 60_000 > t) return refuse('not_ended');
     if (item.reviewedAt !== undefined) return refuse('already_reviewed');
-    const done = await deps.store.markReviewed(id, t);
+    const done = await deps.store.markReviewed(id, t, Math.floor(t / 1000) + RETENTION_SECONDS);
     return done ? ok(null) : refuse('already_reviewed');
   }
 

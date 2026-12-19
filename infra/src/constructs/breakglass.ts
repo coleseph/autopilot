@@ -48,6 +48,24 @@ export class Breakglass extends Construct {
   public readonly reviewer: lambda.Function;
   public readonly alarm: cw.Alarm;
 
+  /**
+   * What the review job's role needs: invoke the review function, and read the database's pgaudit log
+   * group, only that one (`/aws/rds/instance/<id>/postgresql`, which RDS creates).
+   */
+  grantReviewJob(role: iam.IRole, dbInstanceIdentifier: string): void {
+    this.grantReviewInvoke(role);
+    const { account, region } = Stack.of(this);
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadDatabaseAuditLog',
+        actions: ['logs:FilterLogEvents', 'logs:DescribeLogStreams'],
+        resources: [
+          `arn:aws:logs:${region}:${account}:log-group:/aws/rds/instance/${dbInstanceIdentifier}/postgresql:*`,
+        ],
+      }),
+    );
+  }
+
   /** Lets a role invoke the review function and nothing else of the break-glass set. */
   grantReviewInvoke(role: iam.IRole): void {
     role.addToPrincipalPolicy(
@@ -204,9 +222,22 @@ export class Breakglass extends Construct {
     );
     reviewerRole.addToPolicy(
       new iam.PolicyStatement({
-        sid: 'RequestTableReadAndMark',
-        actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:Scan'],
+        sid: 'RequestTableRead',
+        actions: ['dynamodb:GetItem', 'dynamodb:Scan'],
         resources: [this.table.tableArn],
+      }),
+    );
+    // Defense in depth: even a bug in the function cannot rewrite who requested or approved a session.
+    reviewerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MarkReviewedOnly',
+        actions: ['dynamodb:UpdateItem'],
+        resources: [this.table.tableArn],
+        conditions: {
+          'ForAllValues:StringEquals': {
+            'dynamodb:Attributes': ['id', 'status', 'reviewedAt', 'expiresAt'],
+          },
+        },
       }),
     );
     key.grant(reviewerRole, 'kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey');

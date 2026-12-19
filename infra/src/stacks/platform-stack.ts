@@ -138,6 +138,11 @@ export class PlatformStack extends Stack {
     });
     this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
     bastion.grantPortForward(breakglass.role);
+    // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
+    breakglass.grantReviewJob(
+      this.compute.taskRoles.privacyWorkers,
+      this.database.instance.instanceIdentifier,
+    );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });

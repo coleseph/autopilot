@@ -15,6 +15,7 @@ type Statement = {
   Action: string | string[];
   Resource?: unknown;
   Principal?: { AWS?: unknown };
+  Condition?: Record<string, Record<string, string[]>>;
 };
 const statementsOf = (r: CfnResource): Statement[] => {
   const props = r.Properties ?? {};
@@ -162,6 +163,13 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
     expect(actions.filter((a) => a.startsWith('sts:'))).toEqual([]);
     expect(actions).not.toContain('dynamodb:PutItem');
     expect(actions).toContain('dynamodb:UpdateItem');
+    const update = st.find((x) => asArray(x.Action).includes('dynamodb:UpdateItem'));
+    expect(update?.Condition?.['ForAllValues:StringEquals']?.['dynamodb:Attributes']).toEqual([
+      'id',
+      'status',
+      'reviewedAt',
+      'expiresAt',
+    ]);
     // The broker's own function must not be in review mode, and nothing but the console may invoke it.
     const broker = byPath('BreakglassBroker', 'AWS::Lambda::Function').find(
       ([, r]) => (r.Properties?.['Handler'] as string) === 'index.handler',

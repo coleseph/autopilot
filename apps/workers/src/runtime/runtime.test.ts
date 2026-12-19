@@ -48,10 +48,19 @@ const full: WorkerWiring = {
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
+  breakglassReview: {
+    broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
+    source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
+    page: () => undefined,
+  },
   notify: {} as NotifyDeps,
   gmail: {} as GmailWorker,
 };
-const WIRED_JOBS = ['privacy.deletion_scheduler', 'privacy.retention_purge'];
+const WIRED_JOBS = [
+  'privacy.breakglass_review',
+  'privacy.deletion_scheduler',
+  'privacy.retention_purge',
+];
 
 const engine = () => ({
   configure: vi.fn(),
