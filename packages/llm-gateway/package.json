@@ -9,5 +9,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/observability": "workspace:*",
+    "zod": "^3.25.76"
   }
 }

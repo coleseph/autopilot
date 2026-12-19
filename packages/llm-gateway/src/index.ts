@@ -1,1 +1,34 @@
-export {};
+// Public surface of @autopilot/llm-gateway: the only path to any model (doc 04 section 8).
+export { createAnthropicTransport, type AnthropicTransportOptions } from './anthropic-transport.js';
+export {
+  DEFAULT_LIMITS,
+  createMemoryRouteSpend,
+  type BudgetLimits,
+  type RouteSpendCounter,
+} from './budget.js';
+export { createMemoryCache, type ResponseCache } from './cache.js';
+export { createDbLedger } from './db-ledger.js';
+export { LlmGatewayError, isLlmError, type LlmErrorCode } from './errors.js';
+export type { FieldSource } from './fields.js';
+export {
+  createGateway,
+  type CallContext,
+  type Gateway,
+  type GatewayDeps,
+  type LlmResult,
+} from './gateway.js';
+export {
+  createMemoryLedger,
+  type LedgerOutcome,
+  type LedgerRow,
+  type LedgerStore,
+} from './ledger.js';
+export { resolveMode, type GatewayMode, type ModeEnv } from './mode.js';
+export { ALLOWED_MODELS, type Effort, type ModelId } from './models.js';
+export { loadPrompt } from './prompts.js';
+export { createRecordTransport, createReplayTransport } from './replay-transport.js';
+export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } from './route.js';
+export { ROUTING_TABLE, type RouteName } from './routing.js';
+export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
+export type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
+export { UNTRUSTED_NOTICE, createDelimiter } from './untrusted.js';

@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "ed240f59de1e42526b0fcbc5",
+  "route": "extractRequirements",
+  "promptVersion": "extract-requirements@258b2f1cbbbb",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"requirements\":[{\"text\":\"Kubernetes in production\",\"kind\":\"experience\",\"required\":true,\"years\":null}],\"seniority\":null}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 480,
+      "outputTokens": 120,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
