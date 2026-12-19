@@ -9,7 +9,7 @@ import {
   UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
-import { createBroker } from './broker.mjs';
+import { CONSOLE_OPS, REVIEW_OPS, createBroker } from './broker.mjs';
 
 const TABLE = process.env.TABLE_NAME;
 const ddb = new DynamoDBClient({});
@@ -103,10 +103,25 @@ const store = {
         }),
       ),
     ),
+  markReviewed: (id, now) =>
+    conditional(() =>
+      ddb.send(
+        new UpdateItemCommand({
+          TableName: TABLE,
+          Key: marshall({ id }),
+          UpdateExpression: 'SET reviewedAt = :t',
+          ConditionExpression: '#s = :issued AND attribute_not_exists(reviewedAt)',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: marshall({ ':issued': 'issued', ':t': now }),
+        }),
+      ),
+    ),
 };
 
 const broker = createBroker({
   store,
+  // BROKER_MODE is fixed by the deployment: the console's function cannot mark reviews, the review job's cannot issue.
+  ops: process.env.BROKER_MODE === 'review' ? REVIEW_OPS : CONSOLE_OPS,
   roleArn: process.env.BREAKGLASS_ROLE_ARN,
   environment: process.env.BREAKGLASS_ENVIRONMENT,
   region: process.env.AWS_REGION,
