@@ -136,6 +136,11 @@ export default async function InterviewsPage({ searchParams }: Props) {
       <>
         <h1>Interviews</h1>
         <Banner q={q} />
+        <p>
+          <Link className="ap-link-target" href="/interviews/practice">
+            Practice interview questions
+          </Link>
+        </p>
         <EmptyState
           title="No interviews yet"
           description="When an employer asks to talk, scheduling and prep show up here, along with the Coach."
@@ -148,6 +153,11 @@ export default async function InterviewsPage({ searchParams }: Props) {
     <>
       <h1>Interviews</h1>
       <p>Your interview action queue.</p>
+      <p>
+        <Link className="ap-link-target" href="/interviews/practice">
+          Practice interview questions
+        </Link>
+      </p>
       <Banner q={q} />
       {BUCKETS.map((b) => {
         const rows = items.filter((i) => bucketOf(factsOf(i, now)) === b.id);
