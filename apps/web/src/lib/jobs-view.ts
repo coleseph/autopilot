@@ -91,6 +91,24 @@ export function ghostDetail(reasons: readonly string[]): string {
   return parts.join(', ');
 }
 
+export const KNOCKOUT_TEXT: Record<QueueItem['knockouts'][number]['kind'], string> = {
+  citizenship: 'Requires citizenship or a specific work authorization',
+  clearance: 'Requires a security clearance',
+  licence: 'Requires a licence or certification',
+  on_site: 'Requires working on site',
+  no_sponsorship: 'Does not sponsor visas',
+  other: 'Has a requirement worth checking',
+};
+
+/** One line per requirement the posting states, for the user to check before applying. */
+export function knockoutLines(item: Pick<QueueItem, 'knockouts'>): string[] {
+  return item.knockouts.map((k) =>
+    k.detail === null || k.detail.trim() === ''
+      ? KNOCKOUT_TEXT[k.kind]
+      : `${KNOCKOUT_TEXT[k.kind]}: ${k.detail.trim()}`,
+  );
+}
+
 export function ageText(days: number | null): string {
   if (days === null) return 'Posting date unknown';
   if (days === 0) return 'Posted today';
