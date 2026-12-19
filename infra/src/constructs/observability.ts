@@ -167,6 +167,13 @@ export class Observability extends Construct {
       dimensions: { ToState: '$.toState' },
     });
 
+    filter(
+      'KvUnavailable',
+      metricFilterPattern(METRIC_EVENTS.kvUnavailable),
+      NS.app,
+      'KvUnavailable',
+    );
+
     const errors = new cw.Metric({
       namespace: NS.app,
       metricName: 'Errors',
@@ -177,6 +184,18 @@ export class Observability extends Construct {
       threshold: ERROR_RATE_THRESHOLD,
       description: 'Application error rate is high',
     });
+
+    // The shared store (ADR-0027) is failing: auth routes are answering 503.
+    alarm(
+      'kv-unavailable',
+      new cw.Metric({
+        namespace: NS.app,
+        metricName: 'KvUnavailable',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      { threshold: 5, description: 'The shared KV store is unavailable (auth fails closed)' },
+    );
 
     const alb5xx = props.loadBalancer.metrics.httpCodeElb(elbv2Code5xx(), {
       period: Duration.minutes(5),

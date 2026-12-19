@@ -79,6 +79,17 @@ export class FakeProvider implements AuthProvider {
     });
   }
 
+  /**
+   * Test hook: a provider refresh. A new access token is minted (`createdAt` = its iat) but
+   * `authTime` stays: WorkOS "advances [auth_time] only from an active authentication, not from a
+   * refresh" (docs/authkit/reauthentication).
+   */
+  refreshSession(sid: string): void {
+    const s = this.sessions.get(sid);
+    const nowS = Math.floor(this.now() / 1000);
+    if (s) this.sessions.set(sid, { ...s, createdAt: nowS, lastActiveAt: nowS });
+  }
+
   /** Test hook: age a session as if it was created or last authenticated earlier. */
   patchSession(sid: string, patch: Partial<ProviderSession>): void {
     const s = this.sessions.get(sid);

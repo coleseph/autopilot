@@ -1,6 +1,12 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
 export * from './auth-repo.js';
-export { createDataAccess, type DataAccess, type DataAccessHandle } from './access.js';
+export {
+  createDataAccess,
+  createOpsDataAccess,
+  type DataAccess,
+  type DataAccessHandle,
+  type OpsDataAccess,
+} from './access.js';
 export {
   approvalCounts,
   endAgentRun,
@@ -64,6 +70,7 @@ export {
   currentDbScope,
   TenantScopeError,
   type DbScope,
+  type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
 } from './tx.js';
@@ -132,6 +139,7 @@ export {
 } from './gmail.js';
 export * from './experience.js';
 export * from './dedupe.js';
+export * from './job-closure.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
@@ -154,3 +162,4 @@ export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
+export * from './not-before.js';

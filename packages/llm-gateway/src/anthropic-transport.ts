@@ -13,6 +13,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { LlmGatewayError } from './errors.js';
+import { classifyHttpStatus, retryAfterMs } from './resilience.js';
 import type {
   ModelTransport,
   StopReason,
@@ -24,6 +25,25 @@ export interface AnthropicTransportOptions {
   /** Injected for tests; production builds it from the secret manager (never from code). */
   readonly client?: Anthropic;
   readonly timeoutMs?: number;
+}
+
+/**
+ * Turns an SDK failure into a typed gateway error. The SDK's own retries are off (`maxRetries: 0`)
+ * so the gateway sees every attempt: it owns retries, backoff and the overload breaker.
+ */
+export function toGatewayError(err: unknown, route: string): LlmGatewayError {
+  if (err instanceof LlmGatewayError) return err;
+  if (err instanceof Anthropic.APIError) {
+    const headers = err.headers as Headers | undefined;
+    const httpStatus = err.status as number | undefined;
+    const code = classifyHttpStatus(httpStatus);
+    const status = httpStatus === undefined ? 'no response' : `HTTP ${String(httpStatus)}`;
+    return new LlmGatewayError(code, `model call failed (${status})`, route, {
+      cause: err,
+      retryAfterMs: headers === undefined ? undefined : retryAfterMs((n) => headers.get(n)),
+    });
+  }
+  return new LlmGatewayError('transient', 'model call failed', route, { cause: err });
 }
 
 const KNOWN_STOPS = new Set<string>([
@@ -56,7 +76,8 @@ function toResponse(message: Anthropic.Message): TransportResponse {
 }
 
 export function createAnthropicTransport(options: AnthropicTransportOptions = {}): ModelTransport {
-  const client = options.client ?? new Anthropic({ timeout: options.timeoutMs ?? 120_000 });
+  const client =
+    options.client ?? new Anthropic({ timeout: options.timeoutMs ?? 120_000, maxRetries: 0 });
   return {
     kind: 'live',
     async send(request: TransportRequest): Promise<TransportResponse> {
@@ -73,9 +94,7 @@ export function createAnthropicTransport(options: AnthropicTransportOptions = {}
         });
         return toResponse(message);
       } catch (err) {
-        throw new LlmGatewayError('transport_failed', 'model call failed', request.route, {
-          cause: err,
-        });
+        throw toGatewayError(err, request.route);
       }
     },
   };

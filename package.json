@@ -30,7 +30,8 @@
     "billing:cogs": "tsx apps/workers/src/billing/cogs-cli.ts",
     "speech:bakeoff": "tsx packages/speech/bakeoff/live.ts",
     "build:apps": "tsx tools/build/bundle-app.ts api",
-    "ops:switch": "tsx apps/workers/src/ops/switch.ts"
+    "ops:switch": "tsx apps/workers/src/ops/switch.ts",
+    "ops:revoke": "tsx apps/workers/src/ops/revoke.ts"
   },
   "devDependencies": {
     "@autopilot/contracts": "workspace:*",

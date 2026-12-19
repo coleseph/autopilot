@@ -67,12 +67,19 @@ export class MemoryPairings implements PairingStore {
     userId: string;
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
+    notBefore?: Date | null;
   }): Promise<RotateOutcome> {
     const t = this.now();
     const hash = Buffer.from(input.presentedHash).toString('hex');
     const row = this.rows.find((r) => r.hash === hash && r.userId === input.userId);
     if (!row || row.revokedAt !== undefined) return Promise.resolve({ kind: 'invalid' });
     if (row.expiresAt <= t || t - row.createdAt > IDLE_MS)
+      return Promise.resolve({ kind: 'invalid' });
+    // Bulk revocation floor (T-510 CO-8): the pairing started with its family's first row.
+    const familyStart = Math.min(
+      ...this.rows.filter((r) => r.familyId === row.familyId).map((r) => r.createdAt),
+    );
+    if (input.notBefore && familyStart < input.notBefore.getTime())
       return Promise.resolve({ kind: 'invalid' });
     const successor = (ttl: number | null) => {
       const rest = { ...row };

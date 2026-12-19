@@ -1,7 +1,7 @@
 /**
  * Operator CLI for the global incident kill switches (T-510 CO-8). Usage:
  *
- *   DATABASE_URL=<ops connection> pnpm ops:switch on|off <switch> --staff <staff uuid>
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:switch on|off <switch> --staff <staff uuid>
  *
  * Runs one `ops_switch` system transaction: the switch row and its audit event commit together,
  * under the operator's `support:<uuid>` actor with reason `incident`. `status` prints every switch.
@@ -10,11 +10,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   anySwitchOn,
-  createDataAccess,
+  createOpsDataAccess,
   GLOBAL_SWITCH_KEYS,
   isGlobalSwitchKey,
   setGlobalSwitch,
-  type DataAccess,
+  type OpsDataAccess,
   type GlobalSwitchKey,
 } from '@autopilot/db';
 
@@ -41,32 +41,29 @@ export function parseSwitchArgs(argv: readonly string[]): SwitchCommand {
 }
 
 export async function runSwitchCommand(
-  data: DataAccess,
+  data: OpsDataAccess,
   cmd: SwitchCommand,
 ): Promise<Record<GlobalSwitchKey, boolean>> {
   const traceId = `ops-switch:${randomUUID()}`;
-  return data.withSystemTx(
-    { scope: 'ops_switch', reason: 'incident kill switch', traceId },
-    async (tx) => {
-      if (cmd.kind === 'set')
-        await setGlobalSwitch(tx, {
-          key: cmd.key,
-          on: cmd.on,
-          actor: `support:${cmd.staffId}`,
-          traceId,
-        });
-      const out = {} as Record<GlobalSwitchKey, boolean>;
-      for (const k of GLOBAL_SWITCH_KEYS) out[k] = await anySwitchOn(tx, [k]);
-      return out;
-    },
-  );
+  return data.withOpsTx({ reason: 'incident kill switch', traceId }, async (tx) => {
+    if (cmd.kind === 'set')
+      await setGlobalSwitch(tx, {
+        key: cmd.key,
+        on: cmd.on,
+        actor: `support:${cmd.staffId}`,
+        traceId,
+      });
+    const out = {} as Record<GlobalSwitchKey, boolean>;
+    for (const k of GLOBAL_SWITCH_KEYS) out[k] = await anySwitchOn(tx, [k]);
+    return out;
+  });
 }
 
 async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
   if (url === undefined || url === '') throw new Error('DATABASE_URL is required');
   const cmd = parseSwitchArgs(process.argv.slice(2));
-  const data = createDataAccess({ connectionString: url, max: 1 });
+  const data = createOpsDataAccess({ connectionString: url, max: 1 });
   try {
     const state = await runSwitchCommand(data, cmd);
     for (const [k, on] of Object.entries(state))

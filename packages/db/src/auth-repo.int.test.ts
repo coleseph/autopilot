@@ -81,6 +81,24 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
     expect((await rotate(a, 'e1', 'e2', at(8 * DAY))).kind).toBe('invalid');
   });
 
+  it('a pairings floor kills a family created before it, not one created after (CO-8)', async () => {
+    await pair(a, 'f1');
+    const rotateWith = (from: string, to: string, notBefore: Date) =>
+      withUserTx(db, a, (tx) =>
+        rotateRefreshToken(tx, {
+          presentedHash: h(from),
+          nextHash: h(to),
+          now: at(1000),
+          notBefore,
+          ...lim,
+        }),
+      );
+    // Floor an hour back: the pairing is newer, so it keeps working.
+    expect((await rotateWith('f1', 'f2', new Date(Date.now() - 3_600_000))).kind).toBe('ok');
+    // Floor a minute ahead: the family started earlier, so its refresh is refused.
+    expect((await rotateWith('f2', 'f3', new Date(Date.now() + 60_000))).kind).toBe('invalid');
+  });
+
   it('lists and revokes only the caller’s devices; RLS hides other users', async () => {
     const ref = await pair(b, 'b1');
     const mine = await withUserTx(db, b, (tx) => listDevices(tx, at(1000)));

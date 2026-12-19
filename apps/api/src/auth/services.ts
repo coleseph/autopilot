@@ -1,6 +1,7 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
 import type { DeviceSummary } from '@autopilot/contracts';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
+import type { FloorGate } from './not-before.js';
 import type { AuditSink, AuthProvider, Clock, KvStore } from './types.js';
 
 export interface AuthSecrets {
@@ -44,6 +45,8 @@ export interface PairingStore {
     userId: string;
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
+    /** Bulk revocation floor: a pairing created before it cannot refresh (T-510 CO-8). */
+    notBefore?: Date | null;
   }): Promise<RotateOutcome>;
   list(userId: string): Promise<DeviceSummary[]>;
   revoke(userId: string, pairingId: string): Promise<boolean>;
@@ -64,6 +67,8 @@ export interface AuthServices {
   /** Where the provider sends the browser back (our /v1/auth/callback behind the web origin). */
   readonly redirectUri: string;
   readonly now: Clock;
+  /** Bulk revocation floors (T-510 CO-8 part 3). Left out (tests, dev): no floors. */
+  readonly floors?: FloorGate;
 }
 
 export const EXTENSION_AUDIENCE = 'autopilot-extension';
