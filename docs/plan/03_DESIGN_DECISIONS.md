@@ -142,6 +142,9 @@ Decisions are grouped: **A. Product decisions** (change what users get; cole sho
 
 ---
 
+### D-22 — How runner PRs merge
+- **Status: ACCEPTED 2026-12-19 by cole — auto-merge when checks pass.** Runners squash-merge their own PRs once required checks pass; PRs flagged for Opus review (or touching an invariant carrier) also need the watchdog's approval. cole reviews after the fact; reverts via PR. Details in doc 11.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

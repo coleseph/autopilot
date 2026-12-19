@@ -76,14 +76,14 @@ item(id="T-102", wave=1, lane="S", model="O", review=False, size="M", pri="CRITI
  tests=["Drift test","Negative isolation tests for every table"],
  files=["packages/db/src/tx.ts","packages/db/test/rls-drift.test.ts"],
  why="A missed scope is a silent cross-user leak.")
-item(id="T-103", wave=1, lane="S", model="OS", review=True, size="L", pri="CRITICAL", deps=["T-101","T-108"], dec=[], hot="apps/api/auth",
+item(id="T-103", wave=1, lane="S", model="OS", review=True, size="L", pri="CRITICAL", deps=["T-101","T-102","T-108"], dec=[], hot="apps/api/auth",
  title="Authentication, sessions and step-up MFA",
  delivers="Integration with the chosen provider: passkeys, email magic link, Google sign-in; session handling with rotation and revoke; step-up MFA for export, delete, enabling Auto, approving agents; account lockout and rate limits; extension pairing tokens (short-lived, audience-bound).",
  acc=["Sensitive actions demand fresh MFA","Sessions list and revoke work","Extension token cannot call web-only routes","ASVS V6/V7 items for L2 checked"],
  tests=["Integration auth flow tests","Authorization matrix covers every route"],
  files=["apps/api/src/auth/*","apps/web/app/(auth)/*","packages/contracts/src/auth.ts"],
  why="Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.")
-item(id="T-104", wave=1, lane="S", model="O", review=False, size="M", pri="CRITICAL", deps=["T-101","T-006"], dec=[], hot="packages/crypto",
+item(id="T-104", wave=1, lane="S", model="O", review=False, size="M", pri="CRITICAL", deps=["T-101","T-102","T-006"], dec=[], hot="packages/crypto",
  title="Field-level encryption and key management",
  delivers="Per-user DEK wrapped by KMS, AES-256-GCM helpers with row-id associated data, typed `Encrypted<T>` column codec, key caching with TTL, rotation procedure, crypto-shred on deletion, S3 object key namespacing and signed-URL service with ownership check.",
  acc=["S3-class answers are ciphertext in the DB","Swapping ciphertext between rows fails to decrypt","Deleting a user destroys the DEK and later reads fail","Local KMS emulator used in tests"],
@@ -162,7 +162,7 @@ item(id="T-201", wave=2, lane="D", model="S", review=False, size="M", pri="HIGH"
  tests=["Search relevance test set (50 queries)"],
  files=["packages/db/seed/titles/*","apps/api/src/catalog/*"],
  why="Data import and search; bounded.")
-item(id="T-202", wave=2, lane="U", model="OS", review=True, size="M", pri="HIGH", deps=["T-101","T-108"], dec=[], hot="apps/api/profiles",
+item(id="T-202", wave=2, lane="U", model="OS", review=True, size="M", pri="HIGH", deps=["T-101","T-102","T-108"], dec=[], hot="apps/api/profiles",
  title="Profiles (personas) with inheritance",
  delivers="Profiles API and model per D-12: titles, seniority, resume variants, targets, autonomy, caps, answer overrides; a single resolver `resolveForProfile(user, profile, key)` implementing inheritance; duplicate-profile; cross-profile company dedupe rule.",
  acc=["Resolver precedence tested for every answer intent class","Same company not applied to from two profiles within 7 days"],

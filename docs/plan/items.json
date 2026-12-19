@@ -319,6 +319,7 @@
   "pri": "CRITICAL",
   "deps": [
    "T-101",
+   "T-102",
    "T-108"
   ],
   "dec": [],
@@ -341,7 +342,7 @@
    "packages/contracts/src/auth.ts"
   ],
   "why": "Opus designs the session and step-up model; Sonnet wires the provider SDK and screens.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-104",
@@ -353,6 +354,7 @@
   "pri": "CRITICAL",
   "deps": [
    "T-101",
+   "T-102",
    "T-006"
   ],
   "dec": [],
@@ -374,7 +376,7 @@
    "packages/db/src/codecs/encrypted.ts"
   ],
   "why": "Cryptography and key handling; correctness is silent.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-105",
@@ -532,7 +534,7 @@
    "apps/workers/src/scan/*"
   ],
   "why": "Bounded service; Opus review because it touches crypto/storage boundaries.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-110",
@@ -692,6 +694,7 @@
   "pri": "HIGH",
   "deps": [
    "T-101",
+   "T-102",
    "T-108"
   ],
   "dec": [],
@@ -711,7 +714,7 @@
    "apps/api/src/profiles/*"
   ],
   "why": "Inheritance rules are a design call; implementation is CRUD.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-203",
@@ -744,7 +747,7 @@
    "apps/api/src/experience/*"
   ],
   "why": "Opus designs the fact schema and provenance; Sonnet builds the pipeline.",
-  "round": 5
+  "round": 6
  },
  {
   "id": "T-204",
@@ -774,7 +777,7 @@
    "packages/contracts/src/preferences.ts"
   ],
   "why": "Well-specified CRUD.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-205",
@@ -956,7 +959,7 @@
    "apps/workers/src/retention/*"
   ],
   "why": "Opus designs completeness and shredding; Sonnet implements.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-301",
@@ -1698,7 +1701,7 @@
    "apps/web/app/inbox/*"
   ],
   "why": "Pure, well-specified.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-502",
@@ -2064,7 +2067,7 @@
    "apps/admin/**"
   ],
   "why": "Insider-access control; Opus design.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-601",
@@ -2245,7 +2248,7 @@
    "apps/workers/src/site/*"
   ],
   "why": "Bounded.",
-  "round": 6
+  "round": 7
  },
  {
   "id": "T-606",
