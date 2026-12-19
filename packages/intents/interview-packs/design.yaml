@@ -1,0 +1,118 @@
+family: design
+title: Design and User Research
+research_notes:
+  Design interviews centre on portfolio walkthroughs, process, critique and research (public
+  product design interview guides).
+questions:
+  - id: design-iq-01
+    text: Walk me through a project in your portfolio from problem to outcome.
+    kind: behavioral
+    competencies:
+      - ownership
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-02
+    text: How do you decide when a design is ready to hand off?
+    kind: role
+    competencies:
+      - prioritization
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-03
+    text: Tell me about a time research changed your design direction.
+    kind: behavioral
+    competencies:
+      - customer_focus
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-04
+    text: How do you respond to critique you disagree with?
+    kind: behavioral
+    competencies:
+      - conflict
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-05
+    text: How would you redesign the onboarding of a product you know?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - onsite
+  - id: design-iq-06
+    text: How do you measure whether a design worked?
+    kind: role
+    competencies:
+      - customer_focus
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-07
+    text: How do you work with engineers on constraints?
+    kind: role
+    competencies:
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-08
+    text: How do you make designs accessible?
+    kind: role
+    competencies:
+      - customer_focus
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-09
+    text: Tell me about a time you had to design with very little time.
+    kind: behavioral
+    competencies:
+      - prioritization
+      - ambiguity
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-iq-10
+    text: How do you plan a round of user research?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: design-ask-01
+    text: How is design involved in deciding what to build?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-ask-02
+    text: Is there a design system, and who maintains it?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-ask-03
+    text: How often do designers talk to users?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-ask-04
+    text: How are design reviews run?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: design-ask-05
+    text: What would you want redesigned first?
+    stages:
+      - hiring_manager
+      - onsite

@@ -1,0 +1,118 @@
+family: data-science
+title: Data Science and Analytics
+research_notes:
+  Data science and analytics interviews mix statistics, experiment design, SQL and business
+  case questions (public analytics interview guides).
+questions:
+  - id: data-science-iq-01
+    text: How would you design an A/B test for a new feature?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-science-iq-02
+    text: A key metric dropped 10% overnight. How do you investigate?
+    kind: role
+    competencies:
+      - technical_depth
+      - ambiguity
+    stages:
+      - technical
+      - onsite
+  - id: data-science-iq-03
+    text: Tell me about an analysis that changed a decision.
+    kind: behavioral
+    competencies:
+      - influence
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-iq-04
+    text: How do you choose the right metric for a product goal?
+    kind: role
+    competencies:
+      - technical_depth
+      - prioritization
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: data-science-iq-05
+    text: Explain a statistical concept you use often to a non-technical audience.
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-iq-06
+    text: Tell me about a time your results were inconclusive. What did you report?
+    kind: behavioral
+    competencies:
+      - communication
+      - ambiguity
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-iq-07
+    text: How do you handle missing or biased data?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: data-science-iq-08
+    text: Describe a time you had to push back on a stakeholder's interpretation of data.
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-iq-09
+    text: How do you decide whether a result is practically significant?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-science-iq-10
+    text: Walk me through a dashboard or model you built and who used it.
+    kind: behavioral
+    competencies:
+      - customer_focus
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: data-science-ask-01
+    text: Which decisions does this team's analysis feed into?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-ask-02
+    text: How are experiments run and reviewed?
+    stages:
+      - technical
+      - onsite
+  - id: data-science-ask-03
+    text: What data tools and sources would I use?
+    stages:
+      - technical
+      - onsite
+  - id: data-science-ask-04
+    text: How do analysts and product managers work together?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-science-ask-05
+    text: What question would you want answered in my first month?
+    stages:
+      - hiring_manager
+      - onsite

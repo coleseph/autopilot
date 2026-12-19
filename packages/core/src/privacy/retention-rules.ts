@@ -408,6 +408,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'billing_card_exceptions',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'stripe_webhook_events',
     register: '90 days',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 90, unit: 'days' } },

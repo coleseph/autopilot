@@ -1,0 +1,119 @@
+family: sales
+title: Sales and Business Development
+research_notes:
+  Sales interviews cover pipeline, discovery, objection handling and quota attainment (public
+  sales interview guides).
+questions:
+  - id: sales-iq-01
+    text: Walk me through how you run a discovery call.
+    kind: role
+    competencies:
+      - customer_focus
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-02
+    text: Tell me about a deal you won that looked lost.
+    kind: behavioral
+    competencies:
+      - influence
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-03
+    text: How do you build and manage your pipeline?
+    kind: role
+    competencies:
+      - prioritization
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-04
+    text: How do you handle a pricing objection?
+    kind: role
+    competencies:
+      - influence
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-05
+    text: Tell me about a deal you lost. What did you learn?
+    kind: behavioral
+    competencies:
+      - failure
+      - learning
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-06
+    text: Sell me something you use every day.
+    kind: role
+    competencies:
+      - communication
+      - influence
+    stages:
+      - onsite
+  - id: sales-iq-07
+    text: How have you performed against quota?
+    kind: motivation
+    competencies:
+      - ownership
+      - motivation
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: sales-iq-08
+    text: How do you work with sales engineers or customer success?
+    kind: behavioral
+    competencies:
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-09
+    text: How do you research a prospect before outreach?
+    kind: role
+    competencies:
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-iq-10
+    text: Tell me about a time you had to manage a difficult customer.
+    kind: behavioral
+    competencies:
+      - conflict
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+asks:
+  - id: sales-ask-01
+    text: How is quota set, and what share of the team hits it?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: sales-ask-02
+    text: What does the sales cycle look like?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: sales-ask-03
+    text: Where do leads come from?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-ask-04
+    text: What makes top performers here successful?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: sales-ask-05
+    text: What sales tools does the team use?
+    stages:
+      - hiring_manager
+      - onsite

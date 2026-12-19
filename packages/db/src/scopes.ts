@@ -74,6 +74,14 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Record a Stripe webhook event and find which user its customer belongs to',
   },
+  /**
+   * Nightly billing reconcile (T-508): lists the user ids to re-sync from Stripe through the
+   * app_billing_reconcile_users() SECURITY DEFINER function (migration 0034); no cross-user policy.
+   */
+  billing_reconcile: {
+    subject: 'none',
+    description: 'List accounts whose plan should be re-checked with Stripe',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**

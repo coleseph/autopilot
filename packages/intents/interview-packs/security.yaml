@@ -1,0 +1,117 @@
+family: security
+title: Security Engineering
+research_notes:
+  Security interviews cover threat modelling, incident response, secure design and working
+  with engineering teams (public security engineering interview guides).
+questions:
+  - id: security-iq-01
+    text: How would you threat-model a new login flow?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: security-iq-02
+    text: Walk me through how you would respond to a suspected credential leak.
+    kind: role
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: security-iq-03
+    text: Tell me about a vulnerability you found or fixed.
+    kind: behavioral
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: security-iq-04
+    text: How do you get engineering teams to fix security issues?
+    kind: behavioral
+    competencies:
+      - influence
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: security-iq-05
+    text: How would you secure a service that stores sensitive personal data?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: security-iq-06
+    text: How do you prioritise a backlog of security findings?
+    kind: role
+    competencies:
+      - prioritization
+    stages:
+      - hiring_manager
+      - technical
+      - onsite
+  - id: security-iq-07
+    text: Explain a common web vulnerability and how to prevent it.
+    kind: role
+    competencies:
+      - technical_depth
+      - communication
+    stages:
+      - technical
+  - id: security-iq-08
+    text: Tell me about a time security and delivery speed were in tension.
+    kind: behavioral
+    competencies:
+      - conflict
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: security-iq-09
+    text: How do you design logging that helps an investigation without leaking secrets?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: security-iq-10
+    text: How do you keep up with new threats?
+    kind: motivation
+    competencies:
+      - learning
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: security-ask-01
+    text: How is security work prioritised against product work?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: security-ask-02
+    text: What does incident response look like today?
+    stages:
+      - technical
+      - onsite
+  - id: security-ask-03
+    text: Which compliance programmes does the team support?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: security-ask-04
+    text: How do engineers request security reviews?
+    stages:
+      - technical
+      - onsite
+  - id: security-ask-05
+    text: What is the biggest security risk you want addressed?
+    stages:
+      - hiring_manager
+      - onsite

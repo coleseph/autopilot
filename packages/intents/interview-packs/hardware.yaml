@@ -1,0 +1,117 @@
+family: hardware
+title: Hardware and Embedded Engineering
+research_notes:
+  Hardware and embedded interviews cover circuit and firmware fundamentals, debugging and
+  design trade-offs (public embedded interview guides).
+questions:
+  - id: hardware-iq-01
+    text: Walk me through how you would bring up a new board.
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: hardware-iq-02
+    text: How do you debug an intermittent hardware fault?
+    kind: role
+    competencies:
+      - technical_depth
+      - failure
+    stages:
+      - technical
+      - onsite
+  - id: hardware-iq-03
+    text: Tell me about a design trade-off between power, cost and performance.
+    kind: behavioral
+    competencies:
+      - prioritization
+      - technical_depth
+    stages:
+      - hiring_manager
+      - onsite
+  - id: hardware-iq-04
+    text: How do you handle interrupts and timing in firmware?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: hardware-iq-05
+    text: Tell me about a hardware issue found late in a project.
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: hardware-iq-06
+    text: How do you validate a design before manufacturing?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: hardware-iq-07
+    text: How do you work with suppliers or manufacturing partners?
+    kind: behavioral
+    competencies:
+      - collaboration
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: hardware-iq-08
+    text: Describe how you choose components for a design.
+    kind: role
+    competencies:
+      - technical_depth
+      - prioritization
+    stages:
+      - technical
+      - onsite
+  - id: hardware-iq-09
+    text: How do you test firmware updates safely in the field?
+    kind: role
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - technical
+      - onsite
+  - id: hardware-iq-10
+    text: Walk me through a schematic or system you designed.
+    kind: behavioral
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+asks:
+  - id: hardware-ask-01
+    text: Where is the product in its lifecycle right now?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: hardware-ask-02
+    text: What test and lab equipment does the team use?
+    stages:
+      - technical
+      - onsite
+  - id: hardware-ask-03
+    text: How do hardware and firmware teams coordinate?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: hardware-ask-04
+    text: What has been the hardest technical problem recently?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: hardware-ask-05
+    text: How are design reviews run?
+    stages:
+      - technical
+      - onsite
