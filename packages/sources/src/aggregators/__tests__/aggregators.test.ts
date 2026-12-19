@@ -11,12 +11,12 @@ import {
   arbeitnowConnector,
   createAdzunaConnector,
   hnConnector,
-  htmlToText,
   isAggregatorEnabled,
   museConnector,
   renderAttribution,
   usajobsConnector,
 } from '../index.js';
+import { htmlToText } from '../text.js';
 
 function first<T>(xs: readonly T[]): T {
   const x = xs[0];
