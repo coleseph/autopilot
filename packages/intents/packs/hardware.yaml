@@ -1,0 +1,118 @@
+family: hardware
+title: 'Hardware and Embedded Engineering'
+research_notes: >-
+  Forms ask for years with languages and toolchains, and sometimes export-control or clearance questions (risky intents, stored answers only).
+questions:
+  - id: hardware-01
+    text: 'How many years of experience do you have with C?'
+    intent: years_experience_skill
+    topic: 'C'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with C'
+  - id: hardware-02
+    text: 'How many years of experience do you have with C++?'
+    intent: years_experience_skill
+    topic: 'C++'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with C++'
+  - id: hardware-03
+    text: 'How many years of experience do you have with embedded systems?'
+    intent: years_experience_skill
+    topic: 'embedded systems'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with embedded systems'
+  - id: hardware-04
+    text: 'How many years of experience do you have with RTOS?'
+    intent: years_experience_skill
+    topic: 'RTOS'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with RTOS'
+  - id: hardware-05
+    text: 'How many years of experience do you have with FPGA?'
+    intent: years_experience_skill
+    topic: 'FPGA'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with FPGA'
+  - id: hardware-06
+    text: 'How many years of experience do you have with PCB design?'
+    intent: years_experience_skill
+    topic: 'PCB design'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with PCB design'
+  - id: hardware-07
+    text: 'Do you have experience with Verilog?'
+    intent: has_skill_experience
+    topic: 'Verilog'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Verilog?'
+  - id: hardware-08
+    text: 'Do you have experience with Python?'
+    intent: has_skill_experience
+    topic: 'Python'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with Python?'
+  - id: hardware-09
+    text: 'Do you have experience with firmware?'
+    intent: has_skill_experience
+    topic: 'firmware'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with firmware?'
+  - id: hardware-10
+    text: 'Do you have experience with signal processing?'
+    intent: has_skill_experience
+    topic: 'signal processing'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with signal processing?'
+  - id: hardware-11
+    text: 'Have you worked with C in a production environment?'
+    intent: has_skill_experience
+    topic: 'C'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: hardware-12
+    text: 'Describe a project where you used C++'
+    intent: describe_project
+    topic: 'C++'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving C++'
+  - id: hardware-13
+    text: 'Do you hold any certifications, for example a hardware or safety certification?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: hardware-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'
+  - id: hardware-15
+    text: 'Do you currently hold an active security clearance?'
+    intent: security_clearance
+    answer_type: single_select
+    help: 'Only an answer you have confirmed is used. We never guess about clearances.'

@@ -62,6 +62,14 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'ResumeSandbox/Role',
+    ids: (c) => [
+      res('*'), // ec2:CreateNetworkInterface and friends: Lambda VPC attachment, no resource-level ARNs
+      res(`${c.arnOf('ResumeSandbox/Logs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
     path: 'GithubDeployRole',
     ids: (c) => [
       res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),

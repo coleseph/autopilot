@@ -12,6 +12,7 @@ export { LlmGatewayError, isLlmError, type LlmErrorCode } from './errors.js';
 export type { FieldSource } from './fields.js';
 export {
   createGateway,
+  fixtureKeyFor,
   type CallContext,
   type Gateway,
   type GatewayDeps,
@@ -26,7 +27,13 @@ export {
 export { resolveMode, type GatewayMode, type ModeEnv } from './mode.js';
 export { ALLOWED_MODELS, type Effort, type ModelId } from './models.js';
 export { loadPrompt } from './prompts.js';
-export { createRecordTransport, createReplayTransport } from './replay-transport.js';
+export {
+  FixtureSchema,
+  createRecordTransport,
+  createReplayTransport,
+  fixturePath,
+  type Fixture,
+} from './replay-transport.js';
 export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } from './route.js';
 export { ROUTING_TABLE, type RouteName } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
@@ -37,6 +44,13 @@ export {
   KnockoutKind,
   extractKnockouts,
 } from './routes/extract-knockouts.js';
+export {
+  ParseResumeOutput,
+  ResumeFact,
+  ResumeRole,
+  ResumeYearMonth,
+  parseResume,
+} from './routes/parse-resume.js';
 export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,

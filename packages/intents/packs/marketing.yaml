@@ -1,0 +1,113 @@
+family: marketing
+title: 'Marketing'
+research_notes: >-
+  Screeners ask for years per channel or tool and a portfolio or campaign write-up.
+questions:
+  - id: marketing-01
+    text: 'How many years of experience do you have with SEO?'
+    intent: years_experience_skill
+    topic: 'SEO'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with SEO'
+  - id: marketing-02
+    text: 'How many years of experience do you have with content marketing?'
+    intent: years_experience_skill
+    topic: 'content marketing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with content marketing'
+  - id: marketing-03
+    text: 'How many years of experience do you have with Google Analytics?'
+    intent: years_experience_skill
+    topic: 'Google Analytics'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Google Analytics'
+  - id: marketing-04
+    text: 'How many years of experience do you have with HubSpot?'
+    intent: years_experience_skill
+    topic: 'HubSpot'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with HubSpot'
+  - id: marketing-05
+    text: 'How many years of experience do you have with paid advertising?'
+    intent: years_experience_skill
+    topic: 'paid advertising'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with paid advertising'
+  - id: marketing-06
+    text: 'How many years of experience do you have with email marketing?'
+    intent: years_experience_skill
+    topic: 'email marketing'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with email marketing'
+  - id: marketing-07
+    text: 'Do you have experience with product marketing?'
+    intent: has_skill_experience
+    topic: 'product marketing'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with product marketing?'
+  - id: marketing-08
+    text: 'Do you have experience with marketing automation?'
+    intent: has_skill_experience
+    topic: 'marketing automation'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with marketing automation?'
+  - id: marketing-09
+    text: 'Do you have experience with social media marketing?'
+    intent: has_skill_experience
+    topic: 'social media marketing'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with social media marketing?'
+  - id: marketing-10
+    text: 'Do you have experience with SQL?'
+    intent: has_skill_experience
+    topic: 'SQL'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with SQL?'
+  - id: marketing-11
+    text: 'Have you worked with SEO in a production environment?'
+    intent: has_skill_experience
+    topic: 'SEO'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: marketing-12
+    text: 'Describe a project where you used content marketing'
+    intent: describe_project
+    topic: 'content marketing'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving content marketing'
+  - id: marketing-13
+    text: 'Do you hold any certifications, for example a marketing certification such as HubSpot or Google?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: marketing-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

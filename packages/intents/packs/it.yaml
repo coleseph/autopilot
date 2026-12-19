@@ -1,0 +1,113 @@
+family: it
+title: 'IT and Systems Administration'
+research_notes: >-
+  Forms ask for years with specific platforms and certifications like CompTIA or Microsoft.
+questions:
+  - id: it-01
+    text: 'How many years of experience do you have with Windows Server?'
+    intent: years_experience_skill
+    topic: 'Windows Server'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Windows Server'
+  - id: it-02
+    text: 'How many years of experience do you have with Active Directory?'
+    intent: years_experience_skill
+    topic: 'Active Directory'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Active Directory'
+  - id: it-03
+    text: 'How many years of experience do you have with Linux?'
+    intent: years_experience_skill
+    topic: 'Linux'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Linux'
+  - id: it-04
+    text: 'How many years of experience do you have with Microsoft 365?'
+    intent: years_experience_skill
+    topic: 'Microsoft 365'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with Microsoft 365'
+  - id: it-05
+    text: 'How many years of experience do you have with networking?'
+    intent: years_experience_skill
+    topic: 'networking'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with networking'
+  - id: it-06
+    text: 'How many years of experience do you have with VMware?'
+    intent: years_experience_skill
+    topic: 'VMware'
+    answer_type: number
+    help: 'A number of years. Count work and substantial project time only; we fill it from your confirmed profile facts and ask you when unsure.'
+    variants:
+      - 'Years of experience with VMware'
+  - id: it-07
+    text: 'Do you have experience with PowerShell?'
+    intent: has_skill_experience
+    topic: 'PowerShell'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with PowerShell?'
+  - id: it-08
+    text: 'Do you have experience with ServiceNow?'
+    intent: has_skill_experience
+    topic: 'ServiceNow'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with ServiceNow?'
+  - id: it-09
+    text: 'Do you have experience with help desk?'
+    intent: has_skill_experience
+    topic: 'help desk'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with help desk?'
+  - id: it-10
+    text: 'Do you have experience with endpoint management?'
+    intent: has_skill_experience
+    topic: 'endpoint management'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+    variants:
+      - 'Do you have professional experience with endpoint management?'
+  - id: it-11
+    text: 'Have you worked with Windows Server in a production environment?'
+    intent: has_skill_experience
+    topic: 'Windows Server'
+    answer_type: yes_no
+    help: 'Yes or no. Say yes only if you have really used it; your confirmed facts decide, and we will not guess.'
+  - id: it-12
+    text: 'Describe a project where you used Active Directory'
+    intent: describe_project
+    topic: 'Active Directory'
+    answer_type: long_text
+    help: 'A short write-up of one real project. We draft it from your fact list and you approve it before it is used.'
+    variants:
+      - 'Tell us about a project you are proud of involving Active Directory'
+  - id: it-13
+    text: 'Do you hold any certifications, for example an IT certification such as CompTIA A+ or Microsoft?'
+    intent: certifications
+    answer_type: long_text
+    help: 'List certifications you hold. We only list ones in your profile, with the issuing body.'
+    variants:
+      - 'List any relevant certifications'
+  - id: it-14
+    text: 'Portfolio link'
+    intent: portfolio_url
+    answer_type: url
+    help: 'Your portfolio or personal site link, if you have one.'
+    variants:
+      - 'Portfolio URL'

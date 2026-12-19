@@ -4,6 +4,7 @@ export * from './graders/banned.js';
 export * from './graders/injection.js';
 export * from './graders/match.js';
 export * from './graders/provenance.js';
+export * from './graders/roles.js';
 export * from './graders/rubric.js';
 export * from './graders/schema.js';
 export * from './history.js';

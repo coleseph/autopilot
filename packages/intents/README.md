@@ -51,3 +51,17 @@ allows boards-api.greenhouse.io, and its labelled sample should then be added to
 `seedIntentCatalog` writes taxonomy version 1 to `question_intents` and `intent_lexicon` in the
 `intent_catalog` system scope; `runConsensusPromotion` reads the review queue
 (`listExemplarCandidates`) and writes version n+1 of an intent for each promoted exemplar.
+
+## Question packs (T-207)
+
+`packs/<family>.yaml` holds the screener questions typical of each launch title family (the 20
+families in `@autopilot/db` `FAMILIES`): 10 to 20 questions each, every one mapped to a taxonomy
+intent with its answer type, a skill topic where it names one, help text, optional alternative
+phrasings and short research notes. `loadPacks()` validates them. `packs.test.ts` runs every
+question and variant through the real deterministic matcher and requires the declared intent, so a
+pack can never promise a mapping the matcher would not make. Packs hold no S3 intents.
+
+Scope notes: the roadmap says 40 families, but T-201 defines 20 launch families, so there are 20
+packs. The T-205 seed set is labelled by intent, not family, so the 80% coverage check is measured
+at intent level (the test prints the figure). Gaps found while writing (for example sales quota
+attainment) are listed in each pack's notes as candidates for new taxonomy intents.

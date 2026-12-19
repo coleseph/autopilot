@@ -25,7 +25,7 @@ interface Hit {
 
 // Lines whose label marks S3 or S3-adjacent personal data; the whole line goes.
 const S3_LINE =
-  /^(?:- )?(?:gender|sex|marital status|nationality|religion|ethnicity|race|disability|disabilities|veteran(?: status)?|visa(?: status)?|date of birth|d\.?o\.?b\.?|born|age)\b.*$/gimu;
+  /^(?:- )?(?:gender|sex|marital status|nationality|religion|ethnicity|race|disability|disabilities|veteran(?: status)?|visa(?: status)?|ssn|social security(?: number| no\.?)?|social insurance number|date of birth|d\.?o\.?b\.?|born|age)\b.*$/gimu;
 const SSN = /\b\d{3}-\d{2}-\d{4}\b/gu;
 const ID_NUMBER =
   /\b(?:ssn|sin|nino|passport(?: no\.?| number)?|national id(?: number)?|id number|driver'?s licen[cs]e(?: no\.?| number)?)(?:[ \t]*[:#])?[ \t]*[A-Z0-9][A-Z0-9 -]{4,18}[A-Z0-9]\b/giu;

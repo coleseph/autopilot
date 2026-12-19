@@ -202,6 +202,52 @@ describe('validateProposal (section 7)', () => {
     expect(out.roles[0]?.end).toBeNull();
   });
 
+  it('keeps the month of ISO year-month dates (2021-03) and dotted ones (03.2021)', () => {
+    const text = normalizeResumeText(
+      [
+        'Jane Example',
+        '',
+        'Globex | Data Analyst | 2021-03 – 2023-11',
+        '- Built dashboards',
+        'Initech | Analyst | 04.2018 – 02.2021',
+        '- Wrote reports',
+      ].join('\n'),
+    );
+    const r = redactForModel(text, findResumeName(text)?.span);
+    const out = validateProposal(
+      proposal({
+        roles: [
+          role({
+            employer: 'Globex',
+            title: 'Data Analyst',
+            headerQuote: 'Globex | Data Analyst | 2021-03 – 2023-11',
+            start: { year: 2021, month: 3 },
+            end: { year: 2023, month: 11 },
+          }),
+          role({
+            employer: 'Initech',
+            title: 'Analyst',
+            headerQuote: 'Initech | Analyst | 04.2018 – 02.2021',
+            start: { year: 2018, month: 4 },
+            end: { year: 2021, month: 2 },
+          }),
+        ],
+      }),
+      r,
+      text,
+    );
+    expect(out.roles.map((x) => [x.start, x.end])).toEqual([
+      [
+        { date: '2021-03-01', precision: 'month' },
+        { date: '2023-11-01', precision: 'month' },
+      ],
+      [
+        { date: '2018-04-01', precision: 'month' },
+        { date: '2021-02-01', precision: 'month' },
+      ],
+    ]);
+  });
+
   it('restores project URLs from placeholders and keeps only skills present in their quote', () => {
     const urlKey =
       [...red.urls.entries()].find(([, v]) => v === 'https://ledgerly.test')?.[0] ?? null;

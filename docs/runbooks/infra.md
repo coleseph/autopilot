@@ -42,6 +42,21 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
    Same for `voyage-api-key`, `workos-api-key`, `google-oauth-client`. Rotate vendor keys at the vendor at least every 90 days and on any suspected leak, then put the new value. The database master secret rotates automatically every 30 days.
 
+5. **Bootstrap the resume extractor image** (T-203). The platform stack points the `ResumeSandbox` Lambda at ECR repository `autopilot/resume-extract`, tag `bootstrap`, and does not create the repository, so create it and push one image before the first deploy:
+
+   ```sh
+   aws ecr create-repository --repository-name autopilot/resume-extract \
+     --image-tag-mutability IMMUTABLE --image-scanning-configuration scanOnPush=true \
+     --encryption-configuration encryptionType=KMS
+   pnpm --filter @autopilot/workers exec tsx src/resume/sandbox/build-lambda.ts
+   docker build --platform linux/arm64 -f apps/workers/src/resume/sandbox/Dockerfile -t resume-extract .
+   aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+   docker tag resume-extract <account>.dkr.ecr.<region>.amazonaws.com/autopilot/resume-extract:bootstrap
+   docker push <account>.dkr.ecr.<region>.amazonaws.com/autopilot/resume-extract:bootstrap
+   ```
+
+   Later images get a new immutable tag per release; the Dockerfile pins the base image by digest, so bump that digest deliberately when the Lambda Node.js base image ships a security fix.
+
 ## Deploys
 
 - `main` deploys **dev** automatically after the scan job passes (`.github/workflows/infra.yml`), once `AWS_DEV_ACCOUNT_ID` is set. Until then the deploy job is skipped.
