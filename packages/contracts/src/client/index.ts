@@ -54,6 +54,9 @@ export function createClient(opts: ClientOptions) {
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
+    billing: {
+      get: (...a: ArgsTuple<R['billing.get']>) => callRoute(routes['billing.get'], a[0], opts),
+    },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),

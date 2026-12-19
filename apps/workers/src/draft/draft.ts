@@ -1,0 +1,100 @@
+/**
+ * Draft step (T-412 production data). Tailors the resume and, when the application has a profile,
+ * the cover letter for one application, then stores both as the application's draft so the review
+ * screen can show them. Nothing is stored unless the tailored resume passed the provenance
+ * validator; a cover letter that cannot be written does not block the resume. Failures are
+ * `needs_you` outcomes, never a half-written draft. No resume or letter text is logged.
+ *
+ * The application workflow calls this once per application before it moves the application to
+ * review; it is safe to call again (one draft per application, the latest run wins).
+ */
+import { type DataAccess, loadApplicationTarget, saveApplicationDraft } from '@autopilot/db';
+import { withSpan } from '@autopilot/observability';
+import {
+  composeCoverLetterForJob,
+  type CoverDeps,
+  type CoverOutcome,
+  type CoverRequest,
+} from '../cover/cover.js';
+import {
+  tailorResumeForJob,
+  type TailorDeps,
+  type TailorNeedsYouReason,
+  type TailorOutcome,
+} from '../tailor/tailor.js';
+
+export interface DraftDeps extends TailorDeps, CoverDeps {
+  readonly data: DataAccess;
+  /** Overridable for tests; default to the real steps. */
+  readonly tailor?: (
+    deps: TailorDeps,
+    req: { readonly userId: string; readonly jobId: string },
+  ) => Promise<TailorOutcome>;
+  readonly cover?: (deps: CoverDeps, req: CoverRequest) => Promise<CoverOutcome>;
+}
+
+export interface DraftRequest {
+  readonly userId: string;
+  readonly applicationId: string;
+  /** Name for the cover letter sign-off (the user's preferred name); null signs off without one. */
+  readonly signoffName: string | null;
+  /** Form field signature to the employer's label, from the form schema the answers were prepared for. */
+  readonly fieldLabels?: Readonly<Record<string, string>>;
+}
+
+export type DraftNeedsYouReason = TailorNeedsYouReason | 'application_not_found' | 'no_job';
+
+export type DraftOutcome =
+  | {
+      readonly kind: 'ok';
+      /** 'none' when the application has no profile or the letter could not be written. */
+      readonly cover: 'drafted' | 'none';
+      readonly coverRequiresApproval: boolean;
+      readonly promptVersion: string;
+    }
+  | { readonly kind: 'needs_you'; readonly reason: DraftNeedsYouReason };
+
+export function draftApplication(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
+  return withSpan('draft.application', () => run(deps, req), { applicationId: req.applicationId });
+}
+
+async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
+  const target = await deps.data.withUserTx(req.userId, (tx) =>
+    loadApplicationTarget(tx, req.applicationId),
+  );
+  if (target === null) return { kind: 'needs_you', reason: 'application_not_found' };
+  if (target.jobId === null) return { kind: 'needs_you', reason: 'no_job' };
+
+  const tailor = deps.tailor ?? tailorResumeForJob;
+  const resume = await tailor(deps, { userId: req.userId, jobId: target.jobId });
+  if (resume.kind !== 'ok') return { kind: 'needs_you', reason: resume.reason };
+
+  let letter: CoverOutcome | null = null;
+  if (target.profileId !== null) {
+    const cover = deps.cover ?? composeCoverLetterForJob;
+    letter = await cover(deps, {
+      userId: req.userId,
+      jobId: target.jobId,
+      profileId: target.profileId,
+      signoffName: req.signoffName,
+    });
+  }
+  const written = letter?.kind === 'ok' ? letter : null;
+
+  await deps.data.withUserTx(req.userId, (tx) =>
+    saveApplicationDraft(tx, {
+      userId: req.userId,
+      applicationId: req.applicationId,
+      resume: resume.doc,
+      coverLetter: written === null ? null : { text: written.text, factIds: [...written.factIds] },
+      fieldLabels: req.fieldLabels ?? {},
+      promptVersion: resume.promptVersion,
+    }),
+  );
+  return {
+    kind: 'ok',
+    cover: written === null ? 'none' : 'drafted',
+    coverRequiresApproval: written?.requiresApproval ?? false,
+    promptVersion: resume.promptVersion,
+  };
+}

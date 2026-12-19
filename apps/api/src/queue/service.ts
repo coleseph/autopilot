@@ -5,10 +5,22 @@
  * profile caps, per-board daily limit), then the insert and the `queue` transition. Concurrent
  * accepts therefore cannot exceed a cap (AC 1, AB-01).
  */
-import { AppError } from '@autopilot/contracts';
+import { AppError, type QueueItem } from '@autopilot/contracts';
+
+type KnockoutKind = QueueItem['knockouts'][number]['kind'];
+const KNOCKOUT_KINDS: readonly string[] = [
+  'citizenship',
+  'clearance',
+  'licence',
+  'on_site',
+  'no_sponsorship',
+  'other',
+];
 import {
   capAllowance,
   capDecision,
+  type Entitlements,
+  type Limits,
   effectiveThreshold,
   LIMITS_VERSION,
   rankQueue,
@@ -16,6 +28,7 @@ import {
 import {
   applicationForMatch,
   hasApplicationForJob,
+  loadEntitlements,
   loadProfileSettings,
   loadQueueCandidates,
   loadQueueMatch,
@@ -41,12 +54,20 @@ const CAP_MESSAGE = {
 
 type Clock = () => Date;
 
+/** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
+const planLimits = (e: Entitlements): Limits => ({
+  hardDaily: e.dailyCap,
+  hardWeekly: e.weeklyCap,
+});
+
 async function remaining(tx: Tx, userId: string, profileId: string, caps: Window, now: Clock) {
+  const limits = planLimits(await loadEntitlements(tx, userId));
   const usage = await loadReservationUsage(tx, userId, profileId, null, now());
   const left = capAllowance(
     { dailyCap: caps.day, weeklyCap: caps.week },
     usage.profile,
     usage.user,
+    limits,
   );
   return { day: left.day, week: left.week };
 }
@@ -70,6 +91,14 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
         strength: { score: i.strength.score, factors: { ...i.strength.factors } },
         lane: i.lane ?? 'manual',
         laneReasons: [...(row?.laneReasons ?? [])],
+        ageDays: i.daysSincePosting,
+        ghostScore: row?.ghostScore ?? null,
+        ghostReasons: [...(row?.ghostReasons ?? [])],
+        knockouts: (row?.knockouts ?? []).flatMap((k) =>
+          KNOCKOUT_KINDS.includes(k.kind)
+            ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
+            : [],
+        ),
       };
     }),
     remaining: await remaining(
@@ -132,7 +161,8 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         now(),
       );
       const usage = await loadReservationUsage(t, userId, match.profileId, match.boardId, now());
-      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage);
+      const limits = planLimits(await loadEntitlements(t, userId));
+      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage, limits);
       if (!decision.ok)
         throw new AppError('rate_limited', CAP_MESSAGE[decision.reason], [
           { path: 'cap', code: `${decision.reason}@limits-v${String(LIMITS_VERSION)}` },

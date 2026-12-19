@@ -28,6 +28,18 @@ export const QueueItem = z.object({
   lane: LaneSchema,
   /** T-310 reason codes, in rule order; empty only for Auto. */
   laneReasons: z.array(Code),
+  /** Days since the posting appeared; null when unknown. */
+  ageDays: z.int().min(0).nullable(),
+  /** T-307 ghost-risk score, 0 to 1; null before the job has been scored. */
+  ghostScore: z.number().min(0).max(1).nullable(),
+  ghostReasons: z.array(Code),
+  /** What the posting requires (work authorization, clearance, on-site, ...), for the user to check. */
+  knockouts: z.array(
+    z.object({
+      kind: z.enum(['citizenship', 'clearance', 'licence', 'on_site', 'no_sponsorship', 'other']),
+      detail: z.string().nullable(),
+    }),
+  ),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 
