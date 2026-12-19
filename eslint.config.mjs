@@ -37,6 +37,7 @@ export default defineConfig(
       'docs/plan/**',
       'tools/boundaries/fixtures/**',
       '**/*.cjs',
+      '**/cdk.out/**',
     ],
   },
   js.configs.recommended,

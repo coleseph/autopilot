@@ -1,0 +1,141 @@
+import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import type * as s3 from 'aws-cdk-lib/aws-s3';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
+import { Construct } from 'constructs';
+import type { EnvConfig } from '../config.js';
+
+export interface EdgeProps {
+  readonly config: EnvConfig;
+  readonly vpc: ec2.IVpc;
+  readonly accessLogs: s3.IBucket;
+  readonly logKey: kms.IKey;
+}
+
+/**
+ * Public entry: an internet-facing ALB that accepts only HTTPS on 443 (no port
+ * 80 listener at all), protected by a regional WAF. The web app's CloudFront
+ * distribution (OpenNext) gets its own global WAF when it lands.
+ */
+export class Edge extends Construct {
+  public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
+  public readonly securityGroup: ec2.SecurityGroup;
+  public readonly listener: elbv2.ApplicationListener | undefined;
+  public readonly webAcl: wafv2.CfnWebACL;
+
+  constructor(scope: Construct, id: string, props: EdgeProps) {
+    super(scope, id);
+    const { config, vpc } = props;
+
+    this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
+      vpc,
+      description: 'Public load balancer: HTTPS 443 from the internet',
+      allowAllOutbound: false,
+    });
+    this.securityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS from internet');
+
+    this.loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'Alb', {
+      vpc,
+      internetFacing: true,
+      securityGroup: this.securityGroup,
+      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
+      dropInvalidHeaderFields: true,
+      deletionProtection: config.retainData,
+      idleTimeout: Duration.seconds(60),
+    });
+    this.loadBalancer.logAccessLogs(props.accessLogs, 'alb');
+
+    if (config.certificateArn !== undefined) {
+      this.listener = this.loadBalancer.addListener('Https', {
+        port: 443,
+        protocol: elbv2.ApplicationProtocol.HTTPS,
+        open: false,
+        sslPolicy: elbv2.SslPolicy.RECOMMENDED_TLS,
+        certificates: [acm.Certificate.fromCertificateArn(this, 'Cert', config.certificateArn)],
+        defaultAction: elbv2.ListenerAction.fixedResponse(503, {
+          contentType: 'text/plain',
+          messageBody: 'Service not deployed',
+        }),
+      });
+    }
+
+    this.webAcl = this.createWebAcl(config.name);
+    new wafv2.CfnWebACLAssociation(this, 'WebAclAssociation', {
+      resourceArn: this.loadBalancer.loadBalancerArn,
+      webAclArn: this.webAcl.attrArn,
+    });
+
+    this.enableWafLogging(config, props.logKey);
+  }
+
+  private createWebAcl(envName: string): wafv2.CfnWebACL {
+    return new wafv2.CfnWebACL(this, 'WebAcl', {
+      scope: 'REGIONAL',
+      defaultAction: { allow: {} },
+      visibilityConfig: metric(`autopilot-${envName}-alb`),
+      rules: [
+        managedRule('AWSManagedRulesAmazonIpReputationList', 0),
+        managedRule('AWSManagedRulesCommonRuleSet', 1),
+        managedRule('AWSManagedRulesKnownBadInputsRuleSet', 2),
+        managedRule('AWSManagedRulesSQLiRuleSet', 3),
+        {
+          name: 'RateLimitPerIp',
+          priority: 10,
+          action: { block: {} },
+          statement: { rateBasedStatement: { limit: 2000, aggregateKeyType: 'IP' } },
+          visibilityConfig: metric('RateLimitPerIp'),
+        },
+      ],
+    });
+  }
+
+  private enableWafLogging(config: EnvConfig, logKey: kms.IKey): void {
+    // WAF requires the log group name to start with aws-waf-logs-.
+    const wafLogs = new logs.LogGroup(this, 'WafLogs', {
+      logGroupName: `aws-waf-logs-autopilot-${config.name}`,
+      retention: logs.RetentionDays.THREE_MONTHS,
+      encryptionKey: logKey,
+      removalPolicy: config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+    new wafv2.CfnLoggingConfiguration(this, 'WafLogging', {
+      resourceArn: this.webAcl.attrArn,
+      // WAF wants the bare log-group ARN, without the trailing ':*'.
+      logDestinationConfigs: [
+        Stack.of(this).formatArn({
+          service: 'logs',
+          resource: 'log-group',
+          resourceName: wafLogs.logGroupName,
+          arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+        }),
+      ],
+      redactedFields: [
+        { singleHeader: { Name: 'authorization' } },
+        { singleHeader: { Name: 'cookie' } },
+      ],
+    });
+  }
+
+  /** Let the load balancer reach one service security group on its port. */
+  public allowTo(target: ec2.ISecurityGroup, port: number, description: string): void {
+    this.securityGroup.addEgressRule(target, ec2.Port.tcp(port), description);
+    target.addIngressRule(this.securityGroup, ec2.Port.tcp(port), description);
+  }
+}
+
+function metric(name: string): wafv2.CfnWebACL.VisibilityConfigProperty {
+  return { metricName: name, cloudWatchMetricsEnabled: true, sampledRequestsEnabled: true };
+}
+
+function managedRule(name: string, priority: number): wafv2.CfnWebACL.RuleProperty {
+  return {
+    name,
+    priority,
+    overrideAction: { none: {} },
+    statement: { managedRuleGroupStatement: { vendorName: 'AWS', name } },
+    visibilityConfig: metric(name),
+  };
+}

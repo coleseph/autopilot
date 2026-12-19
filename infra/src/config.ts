@@ -1,0 +1,103 @@
+/**
+ * Per-environment settings. Account ids are never committed: they come from
+ * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
+ * synth without them still works for tests and policy scans.
+ */
+export type EnvName = 'dev' | 'prod';
+
+export interface EnvConfig {
+  readonly name: EnvName;
+  /** US regions only (ADR-0016). */
+  readonly region: string;
+  readonly account: string | undefined;
+  readonly vpcCidr: string;
+  /** Fixed AZ names so synth never needs an account lookup (CI synths without credentials). */
+  readonly availabilityZones: string[];
+  readonly natGateways: number;
+  readonly db: {
+    readonly instanceClass: string;
+    readonly allocatedStorageGiB: number;
+    readonly maxAllocatedStorageGiB: number;
+    readonly multiAz: boolean;
+    readonly backupRetentionDays: number;
+    readonly deletionProtection: boolean;
+  };
+  /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
+  readonly monthlyBudgetUsd: number;
+  /** Optional ACM certificate for the public HTTPS listener. */
+  readonly certificateArn: string | undefined;
+  /** Optional email for budget alarms (confirmed by the recipient). */
+  readonly alertEmail: string | undefined;
+  /** Object Lock on log buckets: governance in dev (admins can lift it), compliance in prod. */
+  readonly logLock: { readonly mode: 'governance' | 'compliance'; readonly days: number };
+  /** Retain stateful resources on stack deletion. */
+  readonly retainData: boolean;
+}
+
+export const GITHUB_REPO = 'coleseph/autopilot';
+
+/** Retention rules from ADR-0016 and ADR-0017. */
+export const RETENTION = {
+  traceDays: 30,
+  practiceAudioDays: 1,
+  accessLogDays: 365,
+  appLogDays: 90,
+} as const;
+
+const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2']);
+
+export type Lookup = (key: string) => string | undefined;
+
+export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
+  const region = lookup(`${name}Region`) ?? 'us-east-1';
+  if (!US_REGIONS.has(region)) {
+    throw new Error(`Region ${region} is not allowed: US regions only (ADR-0016).`);
+  }
+  const base = {
+    name,
+    region,
+    account: lookup(`${name}Account`),
+    certificateArn: lookup(`${name}CertificateArn`),
+    alertEmail: lookup(`${name}AlertEmail`),
+  };
+  if (name === 'prod') {
+    return {
+      ...base,
+      vpcCidr: '10.20.0.0/16',
+      availabilityZones: azs(region, 3),
+      natGateways: 3,
+      db: {
+        instanceClass: 'm7g.large',
+        allocatedStorageGiB: 50,
+        maxAllocatedStorageGiB: 500,
+        multiAz: true,
+        backupRetentionDays: 30,
+        deletionProtection: true,
+      },
+      monthlyBudgetUsd: 1000,
+      logLock: { mode: 'compliance', days: 365 },
+      retainData: true,
+    };
+  }
+  return {
+    ...base,
+    vpcCidr: '10.10.0.0/16',
+    availabilityZones: azs(region, 2),
+    natGateways: 1,
+    db: {
+      instanceClass: 't4g.medium',
+      allocatedStorageGiB: 20,
+      maxAllocatedStorageGiB: 100,
+      multiAz: false,
+      backupRetentionDays: 7,
+      deletionProtection: true,
+    },
+    monthlyBudgetUsd: 150,
+    logLock: { mode: 'governance', days: 30 },
+    retainData: false,
+  };
+}
+
+function azs(region: string, count: number): string[] {
+  return ['a', 'b', 'c'].slice(0, count).map((suffix) => `${region}${suffix}`);
+}
