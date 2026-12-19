@@ -48,10 +48,19 @@ export interface Principal {
  * Resolves the caller from request headers (cookies or bearer). Cookie changes the
  * resolution wants applied (rotation, clearing) are pushed onto `cookies`.
  */
+/** Per-request facts the resolver may not take from the client (T-710). */
+export interface ResolveContext {
+  /** The server's own request id (`req.id`); never the client's `x-request-id`. */
+  readonly traceId: string;
+  /** Called when a side effect of resolving (an audit write) fails; the request carries on. */
+  readonly onSideEffectError?: (err: unknown) => void;
+}
+
 export interface PrincipalResolver {
   resolve(
     headers: Record<string, string | string[] | undefined>,
     cookies?: SetCookie[],
+    ctx?: ResolveContext,
   ): Promise<Principal | null>;
 }
 
