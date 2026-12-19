@@ -190,6 +190,14 @@ describe('headers and CSP', () => {
     expect(html).toContain(`nonce="${nonce ?? 'missing'}"`);
   });
 
+  it('T-510: test for ASVS V14.3.2 authenticated pages are served no-store', async () => {
+    for (const path of ['/', '/agents', '/applications']) {
+      const res = await fetch(`${base}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control') ?? '').toContain('no-store');
+    }
+  });
+
   it('a new nonce is issued per request', async () => {
     const a = (await fetch(`${base}/`)).headers.get('content-security-policy');
     const b = (await fetch(`${base}/`)).headers.get('content-security-policy');
