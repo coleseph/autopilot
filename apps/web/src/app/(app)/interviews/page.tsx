@@ -58,7 +58,7 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
       {i.applicationId === null ? (
         <p>Interview request</p>
       ) : (
-        <Link href={`/applications/${i.applicationId}`}>
+        <Link className="ap-link-target" href={`/applications/${i.applicationId}`}>
           Interview request: open the application
         </Link>
       )}
@@ -84,7 +84,12 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
         ) : null
       ) : (
         <p>
-          <a href={i.schedulingUrl} rel="noopener noreferrer" target="_blank">
+          <a
+            className="ap-link-target"
+            href={i.schedulingUrl}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
             Pick a time with {i.provider ?? 'the scheduler'} (opens in a new tab)
           </a>
         </p>
@@ -95,7 +100,7 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
           <input type="hidden" name="action" value="schedule" />
           <input type="hidden" name="offset" value="0" />
           <label htmlFor={pick}>Interview time (UTC)</label>
-          <input id={pick} name="when" type="datetime-local" required />
+          <input className="ap-input" id={pick} name="when" type="datetime-local" required />
           <Button type="submit" variant="secondary">
             Save the time
           </Button>
