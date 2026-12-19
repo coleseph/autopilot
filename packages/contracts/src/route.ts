@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 export type Audience = 'web' | 'extension';
 export type ResourceKind = string;
-export type RateClass = 'default' | 'auth' | 'upload' | 'llm' | 'none';
+export type RateClass = 'default' | 'auth' | 'upload' | 'llm' | 'optout' | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Every route declares one; there is no default (T-108 section 2). */
@@ -44,6 +44,7 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/openapi.json',
   '/v1/auth/*',
   '/v1/webhooks/gmail',
+  '/v1/optout',
 ] as const;
 
 /**

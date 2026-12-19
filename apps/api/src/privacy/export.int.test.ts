@@ -154,6 +154,33 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
       [a],
     );
     expect(audit.rows).toEqual([{ n: 1 }]);
+    // The copy's delete is scheduled with the download, for the copy it staged, after the link dies.
+    const nonce = last?.key.split('/').at(-1)?.replace('.zip', '');
+    const cleanup = await q(
+      `SELECT payload FROM outbox WHERE user_id = $1 AND topic = 'workflow.export_download_cleanup'`,
+      [a],
+    );
+    expect(cleanup.rows).toEqual([
+      {
+        payload: {
+          userId: a,
+          exportId: id,
+          nonce,
+          deleteAfterMs: clock.getTime() + 900_000,
+        },
+      },
+    ]);
+
+    // Five downloads per export per hour; each one stages a copy.
+    for (let i = 0; i < 4; i++) await svc().downloadExport(a, id);
+    const staged = presigned.length;
+    await expect(svc().downloadExport(a, id)).rejects.toMatchObject({ code: 'rate_limited' });
+    expect(presigned.length).toBe(staged);
+    const scheduled = await q(
+      `SELECT count(*)::int AS n FROM outbox WHERE user_id = $1 AND topic = 'workflow.export_download_cleanup'`,
+      [a],
+    );
+    expect(scheduled.rows).toEqual([{ n: 5 }]);
 
     clock = new Date(expiresAt.getTime() + 1);
     await expect(svc().downloadExport(a, id)).rejects.toMatchObject({ code: 'conflict' });

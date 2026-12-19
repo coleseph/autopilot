@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '14345b3489724db0db0ba485c28eb3090951cdcf661ee8f827df6868bfb0e61b';
+export const REGISTER_HASH = 'cc635cc98550d4b022c41b9a1d4f8657bed19f3f0956b5d0bebad798ea5ff692';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -57,6 +57,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_answers.user_id': { cls: 'S1', flags: '' },
   'application_answers.validator_report': { cls: 'S1', flags: 'F' },
   'application_answers.value': { cls: 'S2', flags: 'F' },
+  'application_drafts.application_id': { cls: 'S1', flags: '' },
+  'application_drafts.cover_letter': { cls: 'S2', flags: 'F' },
+  'application_drafts.created_at': { cls: 'S1', flags: '' },
+  'application_drafts.field_labels': { cls: 'S1', flags: 'UF' },
+  'application_drafts.id': { cls: 'S1', flags: '' },
+  'application_drafts.prompt_version': { cls: 'S1', flags: '' },
+  'application_drafts.resume': { cls: 'S2', flags: 'F' },
+  'application_drafts.updated_at': { cls: 'S1', flags: '' },
+  'application_drafts.user_id': { cls: 'S1', flags: '' },
   'application_events.actor': { cls: 'S1', flags: '' },
   'application_events.application_id': { cls: 'S1', flags: '' },
   'application_events.created_at': { cls: 'S1', flags: '' },
