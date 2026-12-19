@@ -41,6 +41,8 @@ export const MESSAGES = {
   saveNotPaired: 'Connect first to save jobs.',
   saveFailed: 'Could not save this job.',
   failed: 'Something went wrong. Try again.',
+  outdated:
+    'This version of the extension is no longer supported. Update it to keep using Autopilot.',
 } as const;
 
 export function viewOfState(raw: unknown): PanelView {
@@ -57,6 +59,7 @@ export function statusOfPair(raw: unknown): string {
   const r = PairReply.safeParse(raw);
   if (!r.success) return MESSAGES.pairFailed;
   if (r.data.ok) return MESSAGES.paired;
+  if (r.data.reason === 'outdated') return MESSAGES.outdated;
   return r.data.reason === 'cancelled' ? MESSAGES.pairCancelled : MESSAGES.pairFailed;
 }
 
@@ -70,6 +73,7 @@ export function statusOfSave(raw: unknown): string {
   if (!r.success) return MESSAGES.saveFailed;
   if (r.data.saved) return MESSAGES.saved;
   if (r.data.error === 'not_paired') return MESSAGES.saveNotPaired;
+  if (r.data.error === 'outdated') return MESSAGES.outdated;
   if (r.data.error === 'no_application') return MESSAGES.saveNoPage;
   return MESSAGES.saveFailed;
 }
