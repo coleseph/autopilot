@@ -126,6 +126,14 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
           .returning();
         // Auto stays off (design 3.1); only the account state is restored.
         await tx.update(users).set({ status: 'active' }).where(eq(users.id, userId));
+        await tx.insert(auditEvents).values({
+          userId,
+          actor: `user:${userId}`,
+          action: 'account.delete.cancel',
+          targetType: 'user',
+          targetId: userId,
+          reason: 'user_request',
+        });
         return view(row);
       }),
 
