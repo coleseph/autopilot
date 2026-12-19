@@ -9,12 +9,23 @@ import {
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
+  storyOwned,
+  type StoryEdit,
   type Tx,
 } from '@autopilot/db';
 import type { UserTx } from '../deps';
-import type { InterviewResult, InterviewsService } from './types';
+import { editOwnStory, hideOwnStory, readPrepPack, regeneratePrepPack } from './prep';
+import type { InterviewResult, InterviewsService, StoryEditBody } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
+
+/** Keeps only the parts the request named (an absent key is unchanged, null clears it). */
+function storyEdit(body: StoryEditBody): StoryEdit {
+  const out: Record<string, string | null> = {};
+  for (const k of ['title', 'situation', 'task', 'action', 'result'] as const)
+    if (body[k] !== undefined) out[k] = body[k];
+  return out;
+}
 
 function done(itemId: string, ok: boolean, status: InterviewResult['status']): InterviewResult {
   if (!ok) throw new AppError('conflict', 'This interview cannot be changed that way right now');
@@ -57,5 +68,13 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
     async dismiss(tx, userId, itemId) {
       return done(itemId, await dismissInterviewItem(db(tx), userId, itemId), 'dismissed');
     },
+
+    prepPack: (tx, userId, itemId) => readPrepPack(db(tx), userId, itemId),
+    regeneratePrepPack: (tx, userId, itemId, stage) =>
+      regeneratePrepPack(db(tx), userId, itemId, stage),
+    ownsStory: (tx, userId, storyId) => storyOwned(db(tx), userId, storyId),
+    editStory: (tx, userId, storyId, body) =>
+      editOwnStory(db(tx), userId, storyId, storyEdit(body)),
+    hideStory: (tx, userId, storyId) => hideOwnStory(db(tx), userId, storyId),
   };
 }

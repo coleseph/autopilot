@@ -2,15 +2,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
+import { savePrepPack, type PrepPackWrite } from './prep-packs.js';
 import {
   hideStoriesWithUncitableFacts,
   listStories,
-  savePrepPack,
   storyKeyOf,
   upsertStories,
-  type PrepPackWrite,
   type StoryWrite,
-} from './prep-packs.js';
+} from './story-bank.js';
 import { withUserTx } from './tx.js';
 import {
   createTestDatabase,
