@@ -1,7 +1,7 @@
 import { ApiError, type RouteContract } from '@autopilot/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthedApi } from './api.js';
-import { OUTCOME_WINDOW_MS, createFillController, type FillDeps } from './fill.js';
+import { OUTCOME_WINDOW_MS, createFillController, toBase64, type FillDeps } from './fill.js';
 import { fakeArea } from './test-helpers.js';
 import { NotPairedError } from './tokens.js';
 
@@ -26,6 +26,26 @@ const PLAN = {
   complete: true,
 };
 
+const FILES = 'https://files.autopilot.example';
+const FILE_ID = '0190a0b0-0000-7000-8000-0000000000f1';
+const OTHER_FILE = '0190a0b0-0000-7000-8000-0000000000f2';
+const BYTES = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55]); // %PDF-1.7
+const PLAN_WITH_FILE = {
+  ...PLAN,
+  ops: [
+    ...PLAN.ops,
+    {
+      signature: 'gh:resume',
+      label: 'Resume',
+      sensitivity: 'S2',
+      source: 'account',
+      factIds: [],
+      kind: 'attach',
+      file: { fileId: FILE_ID, name: 'cv.pdf', mimeType: 'application/pdf', size: BYTES.length },
+    },
+  ],
+};
+
 type Call = { id: string; args: unknown };
 
 function setup(over: Partial<FillDeps> = {}, reply: (id: string) => unknown = () => ({})) {
@@ -47,6 +67,8 @@ function setup(over: Partial<FillDeps> = {}, reply: (id: string) => unknown = ()
     local,
     sendToTab,
     now: () => clock,
+    fetch: vi.fn<typeof fetch>(() => Promise.reject(new Error('no fetch'))),
+    filesOrigin: FILES,
     ...over,
   });
   return {
@@ -201,5 +223,122 @@ describe('background fill controller (T-408 part 3b)', () => {
     expect(t.sendToTab).toHaveBeenCalledWith(7, { type: 'fill.start' });
     t.sendToTab.mockRejectedValueOnce(new Error('no receiver'));
     expect(await t.fill.fill(7)).toEqual({ ok: false });
+  });
+
+  describe('resume files (§18)', () => {
+    it('toBase64 matches the platform encoder across chunk boundaries', () => {
+      const big = new Uint8Array(100_000).map((_, i) => (i * 7) % 256);
+      expect(toBase64(big)).toBe(Buffer.from(big).toString('base64'));
+    });
+
+    const withFile =
+      (url = `${FILES}/u/resume/${FILE_ID}?sig=x`, size = BYTES.length) =>
+      (id: string) =>
+        id === 'extension.fill_session'
+          ? { ...(fillSession(id) as object), plan: PLAN_WITH_FILE }
+          : id === 'applications.file'
+            ? { url, expiresInSeconds: 300, name: 'cv.pdf', mimeType: 'application/pdf', size }
+            : {};
+    const okFetch = () =>
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(
+          new Response(BYTES, { headers: { 'content-length': String(BYTES.length) } }),
+        ),
+      );
+
+    it('fetches only a file the current plan attaches, without cookies or redirects', async () => {
+      const fetch = okFetch();
+      const t = setup({ fetch }, withFile());
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      const r = await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }));
+      expect(r).toEqual({ type: 'file', base64: btoa('%PDF-1.7') });
+      expect(t.calls.at(-1)).toEqual({
+        id: 'applications.file',
+        args: { params: { applicationId: APP }, body: { fileId: FILE_ID } },
+      });
+      expect(fetch).toHaveBeenCalledWith(
+        `${FILES}/u/resume/${FILE_ID}?sig=x`,
+        expect.objectContaining({ credentials: 'omit', redirect: 'error', cache: 'no-store' }),
+      );
+      // Only ids reach storage, never the bytes.
+      expect(JSON.stringify([...t.session.data.values()])).not.toContain(btoa('%PDF-1.7'));
+    });
+
+    it('refuses a file id the plan does not attach, before any API call', async () => {
+      const t = setup({ fetch: okFetch() }, withFile());
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      const r = await t.fill.onContent(content({ type: 'file.request', fileId: OTHER_FILE }));
+      expect(r).toEqual({ error: 'not_allowed' });
+      expect(t.calls.map((c) => c.id)).toEqual(['extension.fill_session']);
+    });
+
+    it('refuses without a plan, and on another host in the same tab', async () => {
+      const t = setup({ fetch: okFetch() }, withFile());
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'not_allowed',
+      });
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      const r = await t.fill.onContent(
+        content({ type: 'file.request', fileId: FILE_ID }, 'https://jobs.lever.co/acme/1'),
+      );
+      expect(r).toEqual({ error: 'not_allowed' });
+    });
+
+    it('a new plan without the file revokes it', async () => {
+      let plan: object = PLAN_WITH_FILE;
+      const t = setup({ fetch: okFetch() }, (id) =>
+        id === 'extension.fill_session' ? { ...(fillSession(id) as object), plan } : {},
+      );
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      plan = PLAN;
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'not_allowed',
+      });
+    });
+
+    it.each([
+      ['another origin', `https://evil.example/${FILE_ID}`],
+      ['the API origin', `https://api.autopilot.example/${FILE_ID}`],
+      ['http on the files host', `http://files.autopilot.example/${FILE_ID}`],
+    ])('refuses a download URL on %s', async (_what, url) => {
+      const fetch = okFetch();
+      const t = setup({ fetch }, withFile(url));
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'failed',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('refuses bytes that differ from the reported size or exceed 10 MiB', async () => {
+      const t = setup({ fetch: okFetch() }, withFile(undefined, BYTES.length + 1));
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'failed',
+      });
+      const big = vi.fn<typeof fetch>(() =>
+        Promise.resolve(
+          new Response(BYTES, { headers: { 'content-length': String(11 * 1024 * 1024) } }),
+        ),
+      );
+      const u = setup({ fetch: big }, withFile());
+      await u.fill.onContent(content({ type: 'plan.request' }));
+      expect(await u.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'failed',
+      });
+    });
+
+    it('maps API refusals to closed codes', async () => {
+      const t = setup({ fetch: okFetch() }, (id) =>
+        id === 'applications.file'
+          ? new ApiError(404, { error: { code: 'not_found', message: 'x', traceId: 't' } })
+          : { ...(fillSession(id) as object), plan: PLAN_WITH_FILE },
+      );
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'no_application',
+      });
+    });
   });
 });

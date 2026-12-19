@@ -21,11 +21,13 @@ import {
   type AtsKind,
   type BrowserDriver,
   type DomSnapshot,
+  type FileHandle,
   type FillResult,
   type PageSpec,
+  type UploadFile,
 } from '@autopilot/ats-core';
 import { z } from 'zod';
-import type { ContentMessage, FillSummary } from '../messages.js';
+import { FileReply, MAX_FILE_BYTES, type ContentMessage, type FillSummary } from '../messages.js';
 import { drawOverlay, type Mark } from './overlay.js';
 
 /** What a content script needs from an adapter: parsing, steps and page markers. No submit. */
@@ -93,6 +95,14 @@ export function detectOutcome(
   return 'none';
 }
 
+/** Decodes base64 to bytes (atob is available in content scripts and in Node). */
+export function fromBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 export function startContent(spec: ContentSpec, env: ContentEnv) {
   const { document: doc, runtime } = env;
   let filling = false;
@@ -104,6 +114,20 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
     } catch {
       return undefined;
     }
+  };
+
+  /**
+   * A resume the plan attaches, through the background (which checks the id against the plan).
+   * Any refusal or size mismatch rejects, and the field is left to the user.
+   */
+  const loadFile = async (file: FileHandle): Promise<UploadFile> => {
+    const reply = FileReply.safeParse(await send({ type: 'file.request', fileId: file.fileId }));
+    if (!reply.success || !('base64' in reply.data)) throw new Error('file unavailable');
+    const bytes = fromBase64(reply.data.base64);
+    if (bytes.length !== file.size || bytes.length > MAX_FILE_BYTES) {
+      throw new Error('file size mismatch');
+    }
+    return { name: file.name, mimeType: file.mimeType, bytes };
   };
 
   /** Records the user's own submit. Passive: never prevents, never dispatches. */
@@ -136,8 +160,7 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
       const driver = (env.driver ?? createDomDriver)(doc);
       const result = await executeFillPlan(driver, plan, spec, {
         traceId: env.traceId(),
-        // Resume files are attached by the user for now; a failed load leaves the field to them.
-        loadFile: () => Promise.reject(new Error('file transfer unavailable')),
+        loadFile,
       });
       const marks: Mark[] = [
         ...result.filled.map((signature) => ({ signature, kind: 'filled' as const })),

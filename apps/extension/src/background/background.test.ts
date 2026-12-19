@@ -17,6 +17,7 @@ const config = {
   target: 'test' as const,
   apiOrigin: 'https://api.autopilot.example',
   appOrigin: 'https://app.autopilot.example',
+  filesOrigin: 'https://files.autopilot.example',
 };
 const tokens = (n: number) => ({
   accessToken: `a${n}`,

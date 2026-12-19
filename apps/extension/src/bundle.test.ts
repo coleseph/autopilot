@@ -32,6 +32,7 @@ describe('built bundles (T-408 §8)', () => {
       target: 'prod',
       apiOrigin: 'https://api.autopilot.example',
       appOrigin: 'https://app.autopilot.example',
+      filesOrigin: 'https://files.autopilot.example',
       version: '1.0.0',
       outDir: dir,
     });
