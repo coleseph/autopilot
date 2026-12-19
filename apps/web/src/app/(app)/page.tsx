@@ -1,18 +1,213 @@
-import { EmptyState } from '@autopilot/ui';
+import type { NeedsYouItem } from '@autopilot/contracts';
+import { Badge, Button, Card, EmptyState, ErrorState, VisuallyHidden } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { NAV_SECTIONS } from '../../lib/nav.js';
+import { loadNeedsYou } from '../../lib/needs-you-api.js';
+import {
+  itemHeading,
+  OUTCOME_TEXT,
+  reasonText,
+  RESOLVE_FAILURE_TEXT,
+} from '../../lib/needs-you-view.js';
+import { resolveNeedsYouAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Today' };
+export const dynamic = 'force-dynamic';
 const today = NAV_SECTIONS[0];
 
-export default function TodayPage() {
+interface Props {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const one = (v: string | string[] | undefined): string | undefined =>
+  typeof v === 'string' ? v : undefined;
+
+function Banner({ error, notice }: { error: string | undefined; notice: string | undefined }) {
+  if (error !== undefined) {
+    const text = Object.hasOwn(RESOLVE_FAILURE_TEXT, error)
+      ? RESOLVE_FAILURE_TEXT[error as keyof typeof RESOLVE_FAILURE_TEXT]
+      : RESOLVE_FAILURE_TEXT.unavailable;
+    return <p role="alert">{text}</p>;
+  }
+  if (notice !== undefined && Object.hasOwn(OUTCOME_TEXT, notice))
+    return <p role="status">{OUTCOME_TEXT[notice as keyof typeof OUTCOME_TEXT]}</p>;
+  return null;
+}
+
+function AnswerField({ item }: { item: NeedsYouItem }) {
+  const id = `answer-${item.id}`;
+  if (item.options.length > 0) {
+    return (
+      <label htmlFor={id}>
+        Your answer{' '}
+        <select id={id} name="text" required defaultValue="">
+          <option value="" disabled>
+            Choose one
+          </option>
+          {item.options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <>
+      <label htmlFor={id}>Your answer</label>
+      <textarea
+        id={id}
+        name="text"
+        rows={4}
+        maxLength={4000}
+        required
+        defaultValue={item.suggestion?.text ?? ''}
+      />
+    </>
+  );
+}
+
+function Suggestion({ item }: { item: NeedsYouItem }) {
+  if (item.suggestion === null) return null;
+  return (
+    <details>
+      <summary>Suggested answer, from your experience</summary>
+      <p>{item.suggestion.text}</p>
+      {item.suggestion.facts.length > 0 ? (
+        <>
+          <p>Based on:</p>
+          <ul>
+            {item.suggestion.facts.map((f) => (
+              <li key={f.id}>{f.text}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </details>
+  );
+}
+
+function FieldItem({ item }: { item: NeedsYouItem }) {
+  return (
+    <form action={resolveNeedsYouAction}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <p>
+        <strong>{item.questionText ?? 'A question on the form'}</strong>
+      </p>
+      <Suggestion item={item} />
+      <AnswerField item={item} />
+      <fieldset>
+        <legend>Use this answer</legend>
+        {item.canSave ? (
+          <label>
+            <input type="radio" name="save" value="save" defaultChecked /> Save to my answers for
+            future applications
+          </label>
+        ) : null}
+        <label>
+          <input type="radio" name="save" value="once" defaultChecked={!item.canSave} /> For this
+          application only
+        </label>
+      </fieldset>
+      <Button type="submit" name="action" value="answer">
+        Use this answer
+      </Button>
+    </form>
+  );
+}
+
+/** Self-ID (S3) questions are never typed here: they are set, encrypted, on the self-ID screen. */
+function SensitiveItem({ item }: { item: NeedsYouItem }) {
+  return (
+    <form action={resolveNeedsYouAction}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <p>
+        <strong>{item.questionText ?? 'A voluntary self-identification question'}</strong>
+      </p>
+      <p>
+        This is a voluntary self-identification question. Set your answer, or choose not to say, on
+        the <Link href="/answers">self-ID screen</Link>, where it is stored encrypted. Then come
+        back and mark this done.
+      </p>
+      <Button type="submit" name="action" value="done">
+        I have set it
+      </Button>
+    </form>
+  );
+}
+
+function Item({ item }: { item: NeedsYouItem }) {
+  const headingId = `item-${item.id}`;
+  return (
+    <li>
+      <Card aria-labelledby={headingId} role="group">
+        <h3 id={headingId}>{itemHeading(item)}</h3>
+        <Badge tone="attention">Needs you</Badge> <span>{reasonText(item.reason)}</span>
+        {item.sensitive ? (
+          <SensitiveItem item={item} />
+        ) : item.kind === 'field' ? (
+          <FieldItem item={item} />
+        ) : (
+          <form action={resolveNeedsYouAction}>
+            <input type="hidden" name="itemId" value={item.id} />
+            <Button type="submit" name="action" value="done">
+              I have done it
+            </Button>
+          </form>
+        )}
+        <form action={resolveNeedsYouAction}>
+          <input type="hidden" name="itemId" value={item.id} />
+          <Button type="submit" name="action" value="withdraw" variant="secondary">
+            Withdraw this application
+          </Button>
+        </form>
+      </Card>
+    </li>
+  );
+}
+
+export default async function TodayPage({ searchParams }: Props) {
+  const q = await searchParams;
+  const jar = await cookies();
+  const res = await loadNeedsYou({
+    apiOrigin: process.env.API_INTERNAL_ORIGIN,
+    cookieHeader: jar
+      .getAll()
+      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+      .join('; '),
+  });
+  const empty = (
+    <EmptyState
+      title={today?.emptyTitle ?? 'Nothing needs you right now'}
+      description={today?.emptyDescription ?? ''}
+    />
+  );
   return (
     <>
       <h1>Today</h1>
-      <EmptyState
-        title={today?.emptyTitle ?? 'Nothing needs you right now'}
-        description={today?.emptyDescription ?? ''}
-      />
+      <Banner error={one(q.error)} notice={one(q.notice)} />
+      <section aria-labelledby="needs-you-heading">
+        <h2 id="needs-you-heading">
+          <VisuallyHidden>Needs you</VisuallyHidden>
+        </h2>
+        {!res.ok ? (
+          <ErrorState
+            title="Could not load what needs you"
+            description={RESOLVE_FAILURE_TEXT[res.reason]}
+          />
+        ) : res.value.length === 0 ? (
+          empty
+        ) : (
+          <ul>
+            {res.value.map((item) => (
+              <Item key={item.id} item={item} />
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }
