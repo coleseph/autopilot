@@ -308,6 +308,15 @@ export async function activeAttemptOf(
   return row === undefined ? null : { ...row, state: row.state as AttemptState };
 }
 
+/** When the attempt was issued: the runner trace's start (the report time is not). */
+export async function attemptStartedAt(tx: Tx, attemptId: string): Promise<Date | null> {
+  const rows = await tx
+    .select({ at: autoAttempts.createdAt })
+    .from(autoAttempts)
+    .where(eq(autoAttempts.id, attemptId));
+  return rows[0]?.at ?? null;
+}
+
 export type RunnerOutcome =
   'submitted' | 'refused' | 'challenge' | 'aborted' | 'failed' | 'unknown';
 

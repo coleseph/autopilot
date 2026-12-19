@@ -3047,7 +3047,7 @@
                   "needsYou": { "type": "integer", "minimum": 0, "maximum": 1000 },
                   "issues": { "type": "integer", "minimum": 0, "maximum": 1000 },
                   "reasons": {
-                    "maxItems": 14,
+                    "maxItems": 20,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -3065,7 +3065,8 @@
                         "host_changed",
                         "form_unavailable",
                         "file_unavailable",
-                        "unavailable"
+                        "unavailable",
+                        "submit_without_intent"
                       ]
                     }
                   }

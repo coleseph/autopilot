@@ -364,11 +364,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     await post('bundle', token);
     expect((await post('result', token, RESULT)).statusCode).toBe(200);
     expect(await stateOf(appId)).toBe('auto_ready');
-    const row = await q<{ result: { outcome: string } }>(
+    const row = await q<{ result: { outcome: string; reasons: string[] } }>(
       'SELECT result FROM auto_attempts WHERE id = $1',
       [attemptId],
     );
-    expect(row[0]?.result.outcome).toBe('failed');
+    // Its own refusal, so the orchestrator never retries it, and an audit row records it.
+    expect(row[0]?.result).toMatchObject({
+      outcome: 'refused',
+      reasons: ['submit_without_intent'],
+    });
+    const audit = await q<{ action: string }>(
+      'SELECT action FROM audit_events WHERE target_id = $1',
+      [appId],
+    );
+    expect(audit).toEqual([{ action: 'application.submit.anomaly' }]);
   });
 
   it('flags a challenge on the trace so the board cooldown applies', async () => {

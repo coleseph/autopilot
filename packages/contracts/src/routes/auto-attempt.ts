@@ -32,6 +32,8 @@ export const AUTO_REFUSAL_REASONS = [
   'form_unavailable',
   'file_unavailable',
   'unavailable',
+  // The runner reported a submit it never passed the click gate for (set by the server only).
+  'submit_without_intent',
 ] as const;
 export type AutoRefusalReason = (typeof AUTO_REFUSAL_REASONS)[number];
 
@@ -99,7 +101,7 @@ export const AutoAttemptResultBody = strict({
   needsYou: z.int().min(0).max(1000),
   issues: z.int().min(0).max(1000),
   /** Set by the server when it refused the attempt; the runner sends none. */
-  reasons: z.array(z.enum(AUTO_REFUSAL_REASONS)).max(14).optional(),
+  reasons: z.array(z.enum(AUTO_REFUSAL_REASONS)).max(20).optional(),
 });
 export type AutoAttemptResultBody = z.infer<typeof AutoAttemptResultBody>;
 

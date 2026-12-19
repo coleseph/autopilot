@@ -323,6 +323,12 @@ async function decide(
     await move(deps, ctl, input, `demote_challenge_${k}`, 'demote_lane', 'captcha_or_login_wall');
     return 'demoted';
   }
+  if (f.reasons.includes('submit_without_intent')) {
+    // The runner claimed a submit it never passed the click gate for. The employer may already
+    // have the application, so: no retry, and the lane is demoted to One-tap (the API audited it).
+    await move(deps, ctl, input, `anomaly_${k}`, 'demote_lane', 'lane_policy');
+    return 'demoted';
+  }
   if (f.outcome === 'refused') {
     // `not_ready` means the application moved on meanwhile: nothing to demote.
     if (!f.reasons.every((r) => r === 'not_ready'))

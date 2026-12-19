@@ -37,6 +37,7 @@ import {
   loadLaneContext,
   loadSubmitFacts,
   parseAttemptToken,
+  attemptStartedAt,
   recordRunnerTrace,
   peekAttempt,
   settleWithToken,
@@ -222,7 +223,10 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     };
   }
 
-  async function submitIntent(authorization: string | undefined): Promise<IntentDecision> {
+  async function submitIntent(
+    authorization: string | undefined,
+    traceId: string,
+  ): Promise<IntentDecision> {
     const token = tokenOf(authorization);
     // KMS is I/O: fetch the key before the transaction (the plan decrypt needs it).
     const key = await opts.keys.get(token.userId);
@@ -272,7 +276,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           event: 'start_submit',
           actor: 'worker:auto_runner',
           reason: 'lane_policy',
-          trace: { traceId: null },
+          trace: { traceId },
         });
       } catch (err) {
         // The row is locked and `auto_ready` was checked above, so this is a race with a user
@@ -287,6 +291,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   async function result(
     authorization: string | undefined,
     body: Parameters<AutoAttemptService['result']>[1],
+    traceId: string,
   ): Promise<void> {
     const token = tokenOf(authorization);
     // The data key is I/O: fetch it before the transaction. Only a submit needs it (snapshot).
@@ -296,8 +301,13 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       // A "submitted" report is believed only after the click gate passed for this attempt.
       const clicked =
         body.outcome === 'submitted' && (await peekAttempt(tx, token, 'submit_intent'));
-      const stored =
-        body.outcome === 'submitted' && !clicked ? { ...body, outcome: 'failed' as const } : body;
+      // A submit report that never passed the click gate is an anomaly (a bug or a compromised
+      // container): the employer may already have the application, so it is stored as its own
+      // refusal, audited, and never retried (the orchestrator reads the reason).
+      const anomaly = body.outcome === 'submitted' && !clicked;
+      const stored = anomaly
+        ? { ...body, outcome: 'refused' as const, reasons: ['submit_without_intent' as const] }
+        : body;
       const settled = await settleWithToken(tx, token, stored);
       if (settled === null) throw unauthorized();
       await recordRunnerTrace(tx, {
@@ -305,8 +315,15 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         applicationId: settled.applicationId,
         outcome: stored.outcome,
         challengeDetected: stored.outcome === 'challenge' || stored.challenge !== null,
-        startedAt: now(),
+        startedAt: (await attemptStartedAt(tx, settled.attemptId)) ?? now(),
       });
+      if (anomaly)
+        await writeAudit(tx, {
+          userId: settled.userId,
+          actor: 'system:auto_runner',
+          action: 'application.submit.anomaly',
+          target: { type: 'application', id: settled.applicationId },
+        });
       if (stored.outcome !== 'submitted' || key === null) return;
       const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
       await snapshotSubmittedApplication(
@@ -320,7 +337,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         applicationId: settled.applicationId,
         event: 'submit_succeeded',
         actor: 'worker:auto_runner',
-        trace: { traceId: null },
+        trace: { traceId },
       });
       await writeAudit(tx, {
         userId: settled.userId,

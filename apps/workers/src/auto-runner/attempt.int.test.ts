@@ -290,6 +290,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
     expect(await stateOf(id)).toBe('awaiting_review');
   });
 
+  it('a submit report without the click gate is never retried', async () => {
+    reset();
+    const id = await newApp();
+    // What the attempt API stores when a runner claims a submit it never passed the gate for.
+    scripts = [
+      runner({
+        click: false,
+        report: { ...result('refused'), reasons: ['submit_without_intent'] },
+      }),
+      runner({ click: false, report: result('submitted') }),
+    ];
+    expect(await run(id)).toBe('demoted');
+    expect(launches).toBe(1);
+    expect(await laneOf(id)).toBe('one_tap');
+  });
+
   it('skips an application that is no longer auto_ready', async () => {
     reset();
     const id = await newApp();
