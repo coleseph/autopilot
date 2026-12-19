@@ -169,6 +169,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
       [u],
     );
     expect(audit.rows).toEqual([{ target_id: app }]);
+
+    // Submitted for real again: the flagged credit is cancelled, once, and nothing is re-sent.
+    await observed();
+    const cancelled = await q<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE user_id = $1 AND action = 'billing.usage_credit_cancelled'",
+      [u],
+    );
+    expect(cancelled.rows[0]?.n).toBe(1);
+    expect((await reportMeterUsage({ data, stripe, now: () => new Date() })).sent).toBe(0);
   });
 
   it('the app role cannot list other users’ usage or call the meter function', async () => {

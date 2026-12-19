@@ -89,3 +89,40 @@ The database still links exactly one customer. To clean up:
 1. In Stripe, open the customer that is not in `billing_customers` for that user.
 2. Check that it has no subscription or payment.
 3. Delete it. If it has a subscription, handle it as a support case instead.
+
+## Stripe account setup (once per mode)
+
+Do this in test mode first, then repeat it in live mode.
+
+1. **Product and price.** Create the product "Autopilot Pro" with a recurring monthly price whose lookup key is `autopilot_pro_monthly`. The amount is cole's pricing decision (D-20); see the COGS report below.
+2. **Meter.** Create the Meter described under Usage metering.
+3. **Customer Portal.** Turn on cancel and payment-method update, and turn off plan switching (only one plan exists).
+4. **Restricted key.** Create a restricted key with these permissions:
+   - write: Customers, Checkout Sessions, Customer Portal, Subscriptions, Refunds, Billing Meter Events;
+   - read: Payment Methods, Invoices, Invoice Payments, Prices.
+
+   Store it as `autopilot/<env>/stripe-secret-key`.
+
+5. **Webhook endpoint.** Point it at `https://<api>/v1/webhooks/stripe` with the events listed in the design (section 4). Store its signing secret as `stripe-webhook-secret`.
+6. **K_billing.** Generate a 32-byte random value and store it as `stripe-billing-hmac-key`. See "K_billing rotation".
+7. **Live suite.** Add the test-mode restricted key as the repository secret `STRIPE_TEST_SECRET_KEY`. The nightly `stripe-live` job in scheduled-security.yml then runs packages/billing/src/stripe.live.test.ts. The suite refuses any key that is not a test-mode key.
+
+Which service may read which secret is fixed by `SECRETS_BY_SERVICE` (infra/src/constructs/compute.ts, ADR-0026). The privacy workers hold the Stripe key only to cancel subscriptions at account deletion.
+
+## COGS report (pricing input, D-20)
+
+`DATABASE_URL=<analytics login> pnpm billing:cogs --from=2026-11-01 --to=2026-12-01 [--csv]`
+
+The report runs as `autopilot_analytics` in a read-only transaction. It prints Markdown by default, or CSV with `--csv`, and contains:
+
+- the model cost per submitted application (p50, p90 and mean, by lane and ATS);
+- the cost per active user per month (model, embeddings, and voice at the Transcribe list price in `TRANSCRIBE_USD_PER_MINUTE`);
+- the shared enrichment cost.
+
+Groups with fewer than 10 users are dropped. The output contains no ids.
+
+Run it after a month of real use, and before setting the price. Check the Transcribe constant against the AWS price page first.
+
+## Usage credits after an undo
+
+`billing.usage_credit_needed` means Stripe already counted a submit that the user then undid, so credit one application by hand. If the user submits the same application again, `billing.usage_credit_cancelled` is written for it. Skip the credit when an application has an equal number of both events.

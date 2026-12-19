@@ -1082,6 +1082,129 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "ComputeApiExecutionRole0F7091E4": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (Api): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeApiExecutionRoleDefaultPolicy03E9BC0C": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeApiLogsD9ACDEB7",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsstripewebhooksecretBF919555",
+                },
+                {
+                  "Ref": "Secretsworkosapikey6CE1ECE5",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeApiExecutionRoleDefaultPolicy03E9BC0C",
+        "Roles": [
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
     "ComputeApiLogsD9ACDEB7": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -1515,7 +1638,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::Logs::LogGroup",
       "UpdateReplacePolicy": "Delete",
     },
-    "ComputeExecutionRoleCE43D454": {
+    "ComputePrivacyWorkersExecutionRole012A5C0C": {
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
@@ -1537,7 +1660,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "ECS task execution: image pull, logs, secret injection",
+        "Description": "ECS task execution (PrivacyWorkers): image pull, logs, its own secrets",
         "Tags": [
           {
             "Key": "app",
@@ -1551,7 +1674,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::IAM::Role",
     },
-    "ComputeExecutionRoleDefaultPolicy29213E53": {
+    "ComputePrivacyWorkersExecutionRoleDefaultPolicy394EC855": {
       "Properties": {
         "PolicyDocument": {
           "Statement": [
@@ -1575,50 +1698,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "logs:PutLogEvents",
               ],
               "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputeApiLogsD9ACDEB7",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputePrivacyWorkersLogsC6077F77",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
                   ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputePrivacyWorkersLogsC6077F77",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
-                  ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputeWorkersLogs2D6EAA9D",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
-                  ],
-                },
-              ],
+                ],
+              },
             },
             {
               "Action": [
@@ -1628,22 +1721,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Effect": "Allow",
               "Resource": [
                 {
-                  "Ref": "Secretsanthropicapikey30DB3C6A",
-                },
-                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
-                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
-                },
-                {
                   "Ref": "Secretsstripesecretkey72C560D0",
-                },
-                {
-                  "Ref": "SecretsstripewebhooksecretBF919555",
-                },
-                {
-                  "Ref": "SecretsvoyageapikeyBD8ECAFD",
                 },
                 {
                   "Ref": "Secretsworkosapikey6CE1ECE5",
@@ -1668,10 +1749,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ComputeExecutionRoleDefaultPolicy29213E53",
+        "PolicyName": "ComputePrivacyWorkersExecutionRoleDefaultPolicy394EC855",
         "Roles": [
           {
-            "Ref": "ComputeExecutionRoleCE43D454",
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
           },
         ],
       },
@@ -2029,6 +2110,132 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "Roles": [
           {
             "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputeWorkersExecutionRole4EA4A6FC": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (Workers): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeWorkersExecutionRoleDefaultPolicy0B866C86": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeWorkersLogs2D6EAA9D",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsanthropicapikey30DB3C6A",
+                },
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsvoyageapikeyBD8ECAFD",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeWorkersExecutionRoleDefaultPolicy0B866C86",
+        "Roles": [
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
           },
         ],
       },
@@ -9408,6 +9615,129 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "ComputeApiExecutionRole0F7091E4": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:222222222222:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (Api): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeApiExecutionRoleDefaultPolicy03E9BC0C": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeApiLogsD9ACDEB7",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsstripewebhooksecretBF919555",
+                },
+                {
+                  "Ref": "Secretsworkosapikey6CE1ECE5",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeApiExecutionRoleDefaultPolicy03E9BC0C",
+        "Roles": [
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
     "ComputeApiLogsD9ACDEB7": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -9841,7 +10171,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Type": "AWS::Logs::LogGroup",
       "UpdateReplacePolicy": "Retain",
     },
-    "ComputeExecutionRoleCE43D454": {
+    "ComputePrivacyWorkersExecutionRole012A5C0C": {
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
@@ -9863,7 +10193,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "ECS task execution: image pull, logs, secret injection",
+        "Description": "ECS task execution (PrivacyWorkers): image pull, logs, its own secrets",
         "Tags": [
           {
             "Key": "app",
@@ -9877,7 +10207,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::IAM::Role",
     },
-    "ComputeExecutionRoleDefaultPolicy29213E53": {
+    "ComputePrivacyWorkersExecutionRoleDefaultPolicy394EC855": {
       "Properties": {
         "PolicyDocument": {
           "Statement": [
@@ -9901,50 +10231,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "logs:PutLogEvents",
               ],
               "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputeApiLogsD9ACDEB7",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputePrivacyWorkersLogsC6077F77",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
                   ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputePrivacyWorkersLogsC6077F77",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
-                  ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "ComputeWorkersLogs2D6EAA9D",
-                          "Arn",
-                        ],
-                      },
-                      ":*",
-                    ],
-                  ],
-                },
-              ],
+                ],
+              },
             },
             {
               "Action": [
@@ -9954,22 +10254,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Effect": "Allow",
               "Resource": [
                 {
-                  "Ref": "Secretsanthropicapikey30DB3C6A",
-                },
-                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
-                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
-                },
-                {
                   "Ref": "Secretsstripesecretkey72C560D0",
-                },
-                {
-                  "Ref": "SecretsstripewebhooksecretBF919555",
-                },
-                {
-                  "Ref": "SecretsvoyageapikeyBD8ECAFD",
                 },
                 {
                   "Ref": "Secretsworkosapikey6CE1ECE5",
@@ -9994,10 +10282,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ComputeExecutionRoleDefaultPolicy29213E53",
+        "PolicyName": "ComputePrivacyWorkersExecutionRoleDefaultPolicy394EC855",
         "Roles": [
           {
-            "Ref": "ComputeExecutionRoleCE43D454",
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
           },
         ],
       },
@@ -10355,6 +10643,132 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "Roles": [
           {
             "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputeWorkersExecutionRole4EA4A6FC": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:222222222222:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (Workers): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeWorkersExecutionRoleDefaultPolicy0B866C86": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeWorkersLogs2D6EAA9D",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsanthropicapikey30DB3C6A",
+                },
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsstripebillinghmackey1C89AAB3",
+                },
+                {
+                  "Ref": "Secretsstripesecretkey72C560D0",
+                },
+                {
+                  "Ref": "SecretsvoyageapikeyBD8ECAFD",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeWorkersExecutionRoleDefaultPolicy0B866C86",
+        "Roles": [
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
           },
         ],
       },
