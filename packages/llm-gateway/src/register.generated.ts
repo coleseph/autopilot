@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '54a7a367367ebeb1f0ccd756df20bfef6c8dc7d19ba208e2f381bb67ca024576';
+export const REGISTER_HASH = 'b09cb592e8077fe1bc5a5b2f0e58e5f3a5c43cb049d75869fc835fb37a42b806';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -137,6 +137,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.trace_id': { cls: 'S1', flags: '' },
   'audit_events.updated_at': { cls: 'S1', flags: '' },
   'audit_events.user_id': { cls: 'S1', flags: '' },
+  'auto_attempts.application_id': { cls: 'S1', flags: '' },
+  'auto_attempts.created_at': { cls: 'S1', flags: '' },
+  'auto_attempts.expires_at': { cls: 'S1', flags: '' },
+  'auto_attempts.id': { cls: 'S1', flags: '' },
+  'auto_attempts.result': { cls: 'S1', flags: '' },
+  'auto_attempts.settled_at': { cls: 'S1', flags: '' },
+  'auto_attempts.state': { cls: 'S1', flags: '' },
+  'auto_attempts.submit_intent_at': { cls: 'S1', flags: '' },
+  'auto_attempts.target_host': { cls: 'S0', flags: '' },
+  'auto_attempts.task_arn': { cls: 'S0', flags: '' },
+  'auto_attempts.token_hash': { cls: 'S2', flags: '' },
+  'auto_attempts.updated_at': { cls: 'S1', flags: '' },
+  'auto_attempts.user_id': { cls: 'S1', flags: '' },
   'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
   'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
   'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },

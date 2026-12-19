@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'bff9f9fe5c30c01c6a1b6df8d62c99ea81fe199cb05dd847eea7a8fb6d97cfc2';
+export const REGISTER_HASH = 'e523efe26a89cfca77830d33229fee07cf3c311aa706e1404aee1eb74788ef88';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3051,6 +3051,78 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'ended_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'auto_attempts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'target_host',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'submit_intent_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'task_arn',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'result',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
         cls: 'S1',
         flags: '',
       },

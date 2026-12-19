@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-89 tables, 989 columns: 5 S3, 68 S2, 599 S1, 317 S0.
+90 tables, 1002 columns: 5 S3, 69 S2, 609 S1, 319 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -68,6 +68,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`field_mappings`](#field_mappings) | Applying | global | no | S0 | T-405 | versioned |
 | [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
+| [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`email_events`](#email_events) | Inbox | user | yes | S2 | T-504 | 18 months |
@@ -1022,6 +1023,26 @@ Owner **user** · RLS **yes** · item T-405 · retention: 30 days (D-16), S3 lif
 | `challenge_detected` | S1 |  |  |
 | `started_at` | S1 |  |  |
 | `ended_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### auto_attempts
+
+Owner **user** · RLS **yes** · item T-409 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `token_hash` | S2 |  | sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes |
+| `target_host` | S0 |  | the one ATS host the runner may reach |
+| `state` | S1 |  | issued \| bundle_served \| submit_intent \| settled \| expired |
+| `submit_intent_at` | S1 |  | set when the click gate passed; after it the attempt is never retried |
+| `task_arn` | S0 |  | the runner task, for the stop event |
+| `result` | S1 |  | closed shape: outcome, challenge kind, counts; no field values |
+| `expires_at` | S1 |  |  |
+| `settled_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

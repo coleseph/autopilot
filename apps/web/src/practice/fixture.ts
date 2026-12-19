@@ -20,6 +20,13 @@ const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
 
 export function createFixturePracticeSource(): PracticeSource {
   const sessions = new Map<string, PracticeSessionView>();
+  let consented = false;
+  const voice = () => ({
+    available: true,
+    consented,
+    secondsLeft: 600,
+    maxAnswerSeconds: 180 as const,
+  });
   let n = 0;
   const nextId = () => `018f0000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
   return {
@@ -34,12 +41,32 @@ export function createFixturePracticeSource(): PracticeSource {
           })),
         ),
       ),
-    create: (key) => {
+    voiceStatus: () => Promise.resolve(ok(voice())),
+    setConsent: (granted) => {
+      consented = granted;
+      return Promise.resolve(ok(voice()));
+    },
+    answerVoice: (id, audio) => {
+      const s = sessions.get(id);
+      if (!s || s.mode !== 'voice') return Promise.resolve({ ok: false, reason: 'not_found' });
+      if (s.status !== 'awaiting_answer' || audio.bytes.byteLength === 0)
+        return Promise.resolve({ ok: false, reason: 'invalid' });
+      const done: PracticeSessionView = {
+        ...s,
+        status: 'scoring',
+        transcript: null,
+      };
+      sessions.set(id, done);
+      return Promise.resolve(ok(done));
+    },
+    create: (key, mode = 'text') => {
+      if (mode === 'voice' && !consented)
+        return Promise.resolve({ ok: false, reason: 'not_found' });
       const q = QUESTIONS.find((x) => x.key === key);
       if (!q) return Promise.resolve({ ok: false, reason: 'invalid' });
       const s: PracticeSessionView = {
         id: nextId(),
-        mode: 'text',
+        mode,
         status: 'awaiting_answer',
         failure: null,
         questionKey: q.key,
