@@ -8,6 +8,9 @@ import { checkBrief, type BriefClaim, type BriefSource } from '@autopilot/core';
 import type { OtherPosting, PrepJob } from '@autopilot/db';
 import { BRIEF_ROUTE_LIMITS, companyBrief, isLlmError, type Gateway } from '@autopilot/llm-gateway';
 
+/** A bare hostname: no scheme, path, port, `@` or whitespace (registry data becomes a link). */
+const BARE_HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/iu;
+
 export type BriefOutcome = 'ready' | 'thin' | 'unavailable';
 export type BriefReason = 'no_company' | 'no_sources' | 'refused' | 'over_budget' | 'failed';
 
@@ -72,7 +75,7 @@ export function briefSources(
       id: 's6',
       kind: 'company',
       jobId: null,
-      url: c.domain === null ? null : `https://${c.domain}`,
+      url: c.domain !== null && BARE_HOST.test(c.domain) ? `https://${c.domain}` : null,
       title: c.name,
     });
   }
