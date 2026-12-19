@@ -16,9 +16,30 @@ import {
   authStepUpChallenge,
   authStepUpVerify,
 } from './auth';
-import { experienceImportsCreate, experienceImportsGet } from './experience';
+import {
+  experienceFactCreate,
+  experienceFactDelete,
+  experienceFactSource,
+  experienceFactUpdate,
+  experienceGet,
+  experienceImportsCreate,
+  experienceImportsGet,
+  experienceItemCreate,
+  experienceItemDelete,
+  experienceItemUpdate,
+} from './experience';
 import { filesComplete, filesCreateUpload, filesDownload } from './files';
 import { healthLive, healthReady } from './health';
+import {
+  gmailActivity,
+  gmailConnectComplete,
+  gmailConnectStart,
+  gmailDisconnect,
+  gmailModePut,
+  gmailPush,
+  gmailStatus,
+  gmailUndo,
+} from './inbox';
 import { openapiDoc } from './openapi';
 import {
   supportActivity,
@@ -48,11 +69,27 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 export const routes = {
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
+  'experience.get': experienceGet,
+  'experience.factSource': experienceFactSource,
+  'experience.factUpdate': experienceFactUpdate,
+  'experience.factDelete': experienceFactDelete,
+  'experience.factCreate': experienceFactCreate,
+  'experience.itemCreate': experienceItemCreate,
+  'experience.itemUpdate': experienceItemUpdate,
+  'experience.itemDelete': experienceItemDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
+  'inbox.gmail_status': gmailStatus,
+  'inbox.gmail_connect_start': gmailConnectStart,
+  'inbox.gmail_connect_complete': gmailConnectComplete,
+  'inbox.gmail_mode_put': gmailModePut,
+  'inbox.gmail_activity': gmailActivity,
+  'inbox.gmail_undo': gmailUndo,
+  'inbox.gmail_disconnect': gmailDisconnect,
+  'inbox.gmail_push': gmailPush,
   'meta.openapi': openapiDoc,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
