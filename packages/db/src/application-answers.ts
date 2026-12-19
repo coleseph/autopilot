@@ -25,23 +25,36 @@ export interface ApplicationAnswerRow {
   readonly promptVersion: string | null;
 }
 
+/** The application does not exist or is not the user's. */
+export class ApplicationNotOwnedError extends Error {
+  constructor() {
+    super('application not found for this user');
+    this.name = 'ApplicationNotOwnedError';
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** One row per (application, field): a re-run replaces the earlier decision. */
+/** One row per (application, field): a re-run replaces the earlier decision. Throws ApplicationNotOwnedError for another user's application. */
 export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): Promise<void> {
   if (!row.factIds.every((id) => UUID.test(id))) throw new Error('fact ids must be uuids');
   const factIds = row.factIds.length === 0 ? null : `{${row.factIds.join(',')}}`;
-  await tx.execute(sql`
+  // The application must be the user's: a foreign key ignores RLS, so ownership is checked here
+  // and the row is only written when the application belongs to `userId`.
+  const res = await tx.execute(sql`
     INSERT INTO application_answers
       (user_id, application_id, field_signature, intent_key, decision, status, answer_ref, value,
        fact_ids, validator_report, prompt_version)
-    VALUES (${row.userId}, ${row.applicationId}, ${row.fieldSignature}, ${row.intentKey},
-            ${row.decision}, ${row.status}, ${row.answerRef}, ${row.value},
-            ${factIds}::uuid[], ${JSON.stringify(row.validatorReport)}::jsonb, ${row.promptVersion})
+    SELECT a.user_id, a.id, ${row.fieldSignature}, ${row.intentKey}, ${row.decision},
+           ${row.status}, ${row.answerRef}, ${row.value}, ${factIds}::uuid[],
+           ${JSON.stringify(row.validatorReport)}::jsonb, ${row.promptVersion}
+      FROM applications a
+     WHERE a.id = ${row.applicationId} AND a.user_id = ${row.userId}
     ON CONFLICT (application_id, field_signature) DO UPDATE SET
       intent_key = EXCLUDED.intent_key, decision = EXCLUDED.decision, status = EXCLUDED.status,
       answer_ref = EXCLUDED.answer_ref, value = EXCLUDED.value, fact_ids = EXCLUDED.fact_ids,
       validator_report = EXCLUDED.validator_report, prompt_version = EXCLUDED.prompt_version`);
+  if ((res.rowCount ?? 0) === 0) throw new ApplicationNotOwnedError();
 }
 
 export interface ReadyAnswer {
