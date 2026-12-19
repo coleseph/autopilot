@@ -38,6 +38,7 @@ export const DEFAULT_CHANNELS: Record<Kind, Record<Channel, boolean>> = {
   status_change: { email: false, push: false },
   digest: { email: true, push: false },
   export_ready: { email: true, push: false },
+  billing_blocked: { email: true, push: false },
 };
 export const DEFAULT_QUIET: QuietHours = { enabled: true, start: '22:00', end: '07:00' };
 export const DEFAULT_TIMEZONE = 'UTC';

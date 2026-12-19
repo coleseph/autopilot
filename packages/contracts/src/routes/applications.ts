@@ -49,3 +49,17 @@ export const applicationsSnapshot = defineContract({
   response: ApplicationSnapshotView,
   auth: applicationOwner,
 });
+
+/**
+ * Prepare an application's answers again (T-408 part 3a-2), for example after the user added a
+ * missing answer. Only in `awaiting_review` or `manual_prep`; anything else is a 409. Asking twice
+ * with nothing changed queues nothing (`unchanged`).
+ */
+export const applicationsPrepareAnswers = defineContract({
+  id: 'applications.prepare_answers',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/answers/prepare',
+  params: strict({ applicationId: Id }),
+  response: z.object({ result: z.enum(['queued', 'unchanged']) }),
+  auth: applicationOwner,
+});

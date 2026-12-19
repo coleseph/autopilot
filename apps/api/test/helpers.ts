@@ -192,6 +192,7 @@ export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+  prepareAnswers: () => Promise.resolve('queued'),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -311,6 +312,7 @@ export const fakeExtension: ExtensionService = {
     }),
   outcome: () => Promise.resolve({ state: 'submitted', changed: true }),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  undoObservedSubmit: () => Promise.resolve({ state: 'awaiting_review' }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 

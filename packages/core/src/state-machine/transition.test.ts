@@ -28,6 +28,7 @@ const inputFor = (event: ApplicationEvent) => ({
   actor,
   ...(event === 'raise_needs_you' ? { reason: 'missing_answer' as const } : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
+  ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
 });
 
 describe('exhaustive transition table (AC 1)', () => {
@@ -137,6 +138,33 @@ describe('guards', () => {
   });
 });
 
+describe('undo_observed_submit (T-408)', () => {
+  it('returns a submitted application to the state it came from', () => {
+    for (const undoTo of ['awaiting_review', 'manual_prep'] as const) {
+      const r = transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo });
+      expect(r.to).toBe(undoTo);
+      expect(r.effects.some((e) => e.topic === 'workflow.ghost_timer')).toBe(false);
+    }
+  });
+
+  it.each([
+    ['no prior state', { actor }],
+    ['a non-fill target', { actor, undoTo: 'drafted' as const }],
+    ['a system actor', { actor: 'system' as const, undoTo: 'awaiting_review' as const }],
+    [
+      'a worker actor',
+      { actor: 'worker:ghost_timer' as const, undoTo: 'awaiting_review' as const },
+    ],
+  ])('refuses %s', (_n, rest) => {
+    try {
+      transition(app('submitted'), { event: 'undo_observed_submit', ...rest });
+      expect.unreachable();
+    } catch (err) {
+      expect((err as InvalidTransitionError).code).toBe('undo_not_allowed');
+    }
+  });
+});
+
 describe('graph properties', () => {
   const outgoing = (s: ApplicationState) =>
     APPLICATION_EVENTS.filter((e) => TRANSITIONS[e].from.includes(s));
@@ -195,5 +223,21 @@ describe('side effects', () => {
     expect(
       transition(app('submitting'), inputFor('submit_succeeded')).effects.map((f) => f.topic),
     ).toEqual(['workflow.ghost_timer', 'notify.status_change']);
+  });
+
+  it('entering awaiting_review or manual_prep from drafted prepares answers (T-408)', () => {
+    const topics = (s: ApplicationState, lane: ApplicationRef['lane'], e: ApplicationEvent) =>
+      transition(app(s, lane), inputFor(e)).effects.map((f) => f.topic);
+    expect(topics('drafted', 'one_tap', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'manual', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'auto', 'route_to_lane')).not.toContain('workflow.prepare_answers');
+    // A resume after needs-you keeps the answers the user just gave.
+    const resumed = transition(app('needs_you'), {
+      event: 'resolve_needs_you',
+      actor,
+      resumeTo: 'awaiting_review',
+    });
+    expect(resumed.to).toBe('awaiting_review');
+    expect(resumed.effects.map((f) => f.topic)).not.toContain('workflow.prepare_answers');
   });
 });

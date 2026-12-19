@@ -195,6 +195,9 @@ importers:
       '@autopilot/ats-core':
         specifier: workspace:*
         version: link:../../packages/ats-core
+      '@autopilot/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -210,6 +213,9 @@ importers:
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
+      '@autopilot/intents':
+        specifier: workspace:*
+        version: link:../../packages/intents
       '@autopilot/llm-gateway':
         specifier: workspace:*
         version: link:../../packages/llm-gateway
@@ -346,6 +352,9 @@ importers:
 
   packages/billing:
     dependencies:
+      stripe:
+        specifier: 23.4.0
+        version: 23.4.0(@types/node@26.6.12)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3118,6 +3127,15 @@ packages:
     resolution: {integrity: sha512-vavAMRXOgBVNF6nyEEmL3DBK19iRpDcoIwW+swQ+CbGiu7lju6t+JklA1MHweoWtadgt4ISVUsXLyDq34ddcwA==}
     engines: {node: '>=4'}
 
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   styled-jsx@5.1.6:
     resolution: {integrity: sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA==}
     engines: {node: '>= 12.0.0'}
@@ -5722,6 +5740,10 @@ snapshots:
       ansi-regex: 5.0.1
 
   strip-bom@3.0.0: {}
+
+  stripe@23.4.0(@types/node@26.6.12):
+    optionalDependencies:
+      '@types/node': 26.6.12
 
   styled-jsx@5.1.6(react@19.3.1):
     dependencies:

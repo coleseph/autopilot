@@ -99,7 +99,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       [appId],
     );
     expect(topics.rows.map((r) => r.topic).sort()).toEqual(
-      ['notify.status_change', 'workflow.draft', 'workflow.ghost_timer'].sort(),
+      [
+        'notify.status_change',
+        'workflow.draft',
+        'workflow.ghost_timer',
+        'workflow.prepare_answers',
+      ].sort(),
     );
   });
 

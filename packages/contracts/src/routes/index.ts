@@ -1,5 +1,10 @@
-import { applicationsSnapshot } from './applications';
-import { applicationsOutcome, extensionFillSession, jobsSave } from './extension';
+import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
+import {
+  applicationsOutcome,
+  applicationsUndoSubmit,
+  extensionFillSession,
+  jobsSave,
+} from './extension';
 import { applicationsReview } from './review';
 import {
   authCallback,
@@ -89,7 +94,9 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
+  'applications.undo_submit': applicationsUndoSubmit,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,

@@ -14,10 +14,14 @@ export function createClient(opts: ClientOptions) {
     applications: {
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
+      prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
+        callRoute(routes['applications.prepare_answers'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
+      undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>
+        callRoute(routes['applications.undo_submit'], a[0], opts),
     },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>

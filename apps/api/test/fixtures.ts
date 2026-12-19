@@ -31,10 +31,12 @@ export const fixtures: Record<string, RouteFixture> = {
   'privacy.exportStatus': {},
   'privacy.downloadExport': { params: { exportId: R1 } },
   'applications.snapshot': { params: { applicationId: R1 } },
+  'applications.prepare_answers': { params: { applicationId: R1 } },
   'applications.outcome': {
     params: { applicationId: R1 },
     body: { outcome: 'submitted', filled: 3, needsYou: 0, issues: 0 },
   },
+  'applications.undo_submit': { params: { applicationId: R1 } },
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },
