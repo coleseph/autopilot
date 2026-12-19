@@ -45,6 +45,7 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/v1/auth/*',
   '/v1/webhooks/gmail',
   '/v1/optout',
+  '/v1/webhooks/stripe',
 ] as const;
 
 /**
@@ -53,3 +54,9 @@ export const PUBLIC_PATH_ALLOWLIST = [
  * no other route ever sees it.
  */
 export const EXTERNAL_BEARER_PATHS = ['/v1/webhooks/gmail'] as const;
+
+/**
+ * Public paths whose callers sign the exact request bytes (Stripe, T-508). The body is not parsed:
+ * the handler receives the raw bytes and the named signature header, and verifies them itself.
+ */
+export const RAW_BODY_PATHS = { '/v1/webhooks/stripe': 'stripe-signature' } as const;
