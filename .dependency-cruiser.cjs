@@ -49,6 +49,12 @@ module.exports = {
   options: {
     doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,
+    // Workspace packages export TypeScript sources ("exports": {".": "./src/index.ts"}).
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default'],
+      extensions: ['.ts', '.js', '.mjs', '.cjs', '.json'],
+    },
     exclude: { path: '(^|/)(dist|node_modules)/' },
   },
 };
