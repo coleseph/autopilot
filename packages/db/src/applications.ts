@@ -64,6 +64,37 @@ async function resumeStateOf(tx: Tx, applicationId: string): Promise<Application
 }
 
 /**
+ * The state an observed submit can be undone to (T-408): only when the latest event of the
+ * application is `mark_submitted_manually` with reason `extension_observed`, by the same user
+ * who now asks. Any later event (an email signal, an acknowledgement) closes the window.
+ */
+async function undoStateOf(
+  tx: Tx,
+  applicationId: string,
+  actor: Actor,
+): Promise<ApplicationState | undefined> {
+  const [last] = await tx
+    .select({
+      event: applicationEvents.event,
+      reason: applicationEvents.reason,
+      actor: applicationEvents.actor,
+      fromState: applicationEvents.fromState,
+    })
+    .from(applicationEvents)
+    .where(eq(applicationEvents.applicationId, applicationId))
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  if (
+    last?.event !== 'mark_submitted_manually' ||
+    last.reason !== 'extension_observed' ||
+    last.actor !== actor
+  ) {
+    return undefined;
+  }
+  return (last.fromState ?? undefined) as ApplicationState | undefined;
+}
+
+/**
  * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
  * with a user-subject scope). Throws InvalidTransitionError for an illegal edge
  * and ApplicationNotFoundError when the row is missing or not visible.
@@ -87,6 +118,8 @@ export async function applyTransition(
   if (row === undefined) throw new ApplicationNotFoundError(input.applicationId);
 
   const resumeTo = event === 'resolve_needs_you' ? await resumeStateOf(tx, row.id) : undefined;
+  const undoTo =
+    event === 'undo_observed_submit' ? await undoStateOf(tx, row.id, actor) : undefined;
   const result = transition(
     {
       id: row.id,
@@ -99,6 +132,7 @@ export async function applyTransition(
       actor,
       ...(input.reason ? { reason: input.reason } : {}),
       ...(resumeTo ? { resumeTo } : {}),
+      ...(undoTo ? { undoTo } : {}),
     },
   );
 
