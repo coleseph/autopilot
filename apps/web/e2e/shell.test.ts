@@ -109,6 +109,37 @@ describe('shell pages', () => {
   });
 });
 
+describe('today dashboard (T-511)', () => {
+  it('shows each queue, links ready applications to review, and shows the insight card', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(base);
+    await page.locator('h1').waitFor();
+    const headings = await page.$$eval('main > section[aria-labelledby]', (els) =>
+      els.map(
+        (el) => document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent,
+      ),
+    );
+    expect(headings).toEqual([
+      'Needs you',
+      'Ready to review',
+      'Interviews to schedule',
+      'Follow-ups due',
+      "This week's insight",
+    ]);
+    const ready = FIXTURE_PIPELINE.find((a) => a.state === 'awaiting_review');
+    expect(ready).toBeDefined();
+    const href = await page
+      .locator('section[aria-labelledby="one-tap-heading"] a')
+      .first()
+      .getAttribute('href');
+    expect(href).toBe(`/review/${ready?.id ?? ''}`);
+    expect(await page.locator('section[aria-labelledby="insight-heading"]').innerText()).toContain(
+      'Fresh postings are replying more often',
+    );
+    await page.close();
+  });
+});
+
 describe('navigation', () => {
   it('lists the sections of doc 07 section 2 in order and marks the current one', async () => {
     const page = await (await browser.newContext()).newPage();

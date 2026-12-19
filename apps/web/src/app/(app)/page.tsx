@@ -11,6 +11,14 @@ import {
   reasonText,
   RESOLVE_FAILURE_TEXT,
 } from '../../lib/needs-you-view.js';
+import {
+  InsightUnavailableError,
+  getInsightSource,
+  type InsightCard,
+} from '../../today/insight.js';
+import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/source.js';
+import { InsightSection, QueueSection, QueueUnavailable } from '../../today/sections.js';
+import { buildToday, type TodayView } from '../../today/view.js';
 import { resolveNeedsYouAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Today' };
@@ -185,6 +193,20 @@ export default async function TodayPage({ searchParams }: Props) {
       description={today?.emptyDescription ?? ''}
     />
   );
+  let view: TodayView | null = null;
+  try {
+    view = buildToday(await getPipelineSource().list(), new Date());
+  } catch (e) {
+    if (!(e instanceof PipelineUnavailableError)) throw e;
+  }
+  let card: InsightCard | null = null;
+  let insightFailed = false;
+  try {
+    card = await getInsightSource().top();
+  } catch (e) {
+    if (!(e instanceof InsightUnavailableError)) throw e;
+    insightFailed = true;
+  }
   return (
     <>
       <h1>Today</h1>
@@ -208,6 +230,41 @@ export default async function TodayPage({ searchParams }: Props) {
           </ul>
         )}
       </section>
+      {view === null ? (
+        <>
+          <QueueUnavailable id="one-tap-heading" heading="Ready to review" />
+          <QueueUnavailable id="interviews-heading" heading="Interviews to schedule" />
+          <QueueUnavailable id="follow-ups-heading" heading="Follow-ups due" />
+        </>
+      ) : (
+        <>
+          <QueueSection
+            id="one-tap-heading"
+            heading="Ready to review"
+            section={view.oneTap}
+            action="Review"
+            emptyTitle="Nothing to review"
+            emptyDescription="One-tap applications that are ready for your approval appear here."
+          />
+          <QueueSection
+            id="interviews-heading"
+            heading="Interviews to schedule"
+            section={view.interviews}
+            action="Open"
+            emptyTitle="No interviews waiting"
+            emptyDescription="When a company asks to interview you, it appears here."
+          />
+          <QueueSection
+            id="follow-ups-heading"
+            heading="Follow-ups due"
+            section={view.followUps}
+            action="Open"
+            emptyTitle="No follow-ups due"
+            emptyDescription="Applications with no reply after a week appear here."
+          />
+        </>
+      )}
+      <InsightSection card={card} failed={insightFailed} />
     </>
   );
 }
