@@ -35,6 +35,14 @@ export const SYSTEM_SCOPES = {
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
+  /**
+   * Seed and version the global question intent catalog, and read observations across users for
+   * the exemplar review queue (T-205). Policy: question_observations_intent_review (read only).
+   */
+  intent_catalog: {
+    subject: 'none',
+    description: 'Version the question intent catalog and review exemplar candidates',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

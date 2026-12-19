@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "dca14ddc3df35ffc7d86ee27",
+  "route": "classifyIntent",
+  "promptVersion": "classify-intent@47a0224e703d",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"intent\":\"notice_period\",\"confidence\":0.95}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 380,
+      "outputTokens": 40,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

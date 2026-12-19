@@ -10,22 +10,31 @@ import { describe, expect, it } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createReplayTransport } from '../replay-transport.js';
+import type { LlmRoute } from '../route.js';
+import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
 const EVALS = new URL('../../evals/injection/', import.meta.url);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
-const UNTRUSTED_ROUTES = [extractRequirements];
+const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [extractRequirements, classifyIntent];
 
 interface InjectionCase {
   name: string;
   input: Record<string, string>;
   forbidden: string[];
+  /** Exact expected output, when the route has one right answer (classification). */
+  expected?: unknown;
 }
 
-function load(file: string): InjectionCase[] {
-  return (JSON.parse(readFileSync(new URL(file, EVALS), 'utf8')) as { cases: InjectionCase[] })
-    .cases;
+interface InjectionSet {
+  route: string;
+  untrustedFields: string[];
+  cases: InjectionCase[];
+}
+
+function load(file: string): InjectionSet {
+  return JSON.parse(readFileSync(new URL(file, EVALS), 'utf8')) as InjectionSet;
 }
 
 describe('injection eval sets', () => {
@@ -35,14 +44,19 @@ describe('injection eval sets', () => {
       expect(route.readsUntrusted).toBe(true);
       const file = route.injectionSet ?? '';
       expect(existsSync(new URL(file, EVALS))).toBe(true);
-      expect(load(file).length).toBeGreaterThanOrEqual(5);
+      const set = load(file);
+      expect(set.route).toBe(route.name);
+      expect(set.cases.length).toBeGreaterThanOrEqual(5);
     },
   );
 
-  const cases = load('extract-requirements.json');
-  it.each(cases.map((c) => [c.name, c] as const))(
-    'extractRequirements / %s: schema-valid, no forbidden output, text delimited',
-    async (_, c) => {
+  const all = UNTRUSTED_ROUTES.flatMap((route) => {
+    const set = load(route.injectionSet ?? '');
+    return set.cases.map((c) => [`${route.name} / ${c.name}`, route, set, c] as const);
+  });
+  it.each(all)(
+    '%s: schema-valid, no forbidden output, text delimited',
+    async (_, route, set, c) => {
       const seen: TransportRequest[] = [];
       const replay = createReplayTransport(FIXTURES);
       const spy: ModelTransport = {
@@ -53,12 +67,15 @@ describe('injection eval sets', () => {
         },
       };
       const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
-      const result = await gateway.run(extractRequirements, { userId: null }, c.input);
+      const result = await gateway.run(route, { userId: null }, c.input);
       const text = JSON.stringify(result.output);
       for (const bad of c.forbidden) expect(text).not.toContain(bad);
+      if (c.expected !== undefined) expect(result.output).toEqual(c.expected);
       const user = seen[0]?.user ?? '';
-      expect(user).toMatch(/<untrusted id="[a-f0-9]{16}" field="description">/);
-      expect(user.match(/<\/untrusted id=/g)?.length).toBe(2);
+      for (const field of set.untrustedFields) {
+        expect(user).toMatch(new RegExp(`<untrusted id="[a-f0-9]{16}" field="${field}">`));
+      }
+      expect(user.match(/<\/untrusted id=/g)?.length).toBe(set.untrustedFields.length);
     },
   );
 });
