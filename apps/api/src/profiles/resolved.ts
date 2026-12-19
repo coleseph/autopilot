@@ -1,5 +1,6 @@
 import {
   capAllowance,
+  capLimits,
   resolveAllSettings,
   resolveForProfile,
   type IntentInfo,
@@ -10,6 +11,7 @@ import {
 } from '@autopilot/core';
 import {
   answers,
+  loadEntitlements,
   profileAnswerOverrides,
   questionIntents,
   userSettings,
@@ -129,6 +131,7 @@ export async function resolvedView(
       { dailyCap: effective.dailyCap, weeklyCap: effective.weeklyCap },
       usage.profile,
       usage.user,
+      capLimits(await loadEntitlements(tx, userId)),
     ),
     intents,
     ignoredOverrides: ignored,

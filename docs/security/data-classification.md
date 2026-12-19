@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-82 tables, 891 columns: 5 S3, 61 S2, 534 S1, 291 S0.
+85 tables, 925 columns: 5 S3, 66 S2, 555 S1, 299 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -91,7 +91,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
 | [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
 | [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
-| [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S1 | T-508 | 90 days |
+| [`entitlements`](#entitlements) | Platform | user | yes | S1 | T-508 | with the account |
+| [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S2 | T-508 | 90 days |
+| [`billing_customers`](#billing_customers) | Platform | system | no | S2 | T-508 | with the account |
+| [`payment_fingerprints`](#payment_fingerprints) | Platform | system | no | S2 | T-508 | with the account |
 | [`feature_flags`](#feature_flags) | Platform | global | no | S0 | T-111 | kept |
 | [`feature_flag_overrides`](#feature_flag_overrides) | Platform | user | yes | S1 | T-111 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`outbox`](#outbox) | Platform | system | yes | S1 | T-107 | 7 days after delivery |
@@ -1436,7 +1439,7 @@ Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing recor
 
 Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing records)
 
-Card data never touches our systems (Stripe Checkout/Elements).
+Card data never touches our systems (Stripe Checkout/Elements). Written only by the billing sync (scope billing_sync).
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -1447,6 +1450,34 @@ Card data never touches our systems (Stripe Checkout/Elements).
 | `plan` | S1 |  |  |
 | `status` | S1 |  |  |
 | `current_period_end` | S1 |  |  |
+| `price_lookup_key` | S1 |  |  |
+| `stripe_status` | S1 |  |  |
+| `cancel_at_period_end` | S1 |  |  |
+| `period_end` | S1 |  |  |
+| `fingerprint_hmac` | S2 |  | hex HMAC of Stripe's card fingerprint, never the fingerprint |
+| `blocked_reason` | S1 |  |  |
+| `synced_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### entitlements
+
+Owner **user** · RLS **yes** · item T-508 · retention: with the account
+
+The one row the API reads for plan limits; recomputed from Stripe state, never from client input.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `plan_key` | S1 |  |  |
+| `catalog_version` | S1 |  |  |
+| `daily_cap` | S1 |  |  |
+| `weekly_cap` | S1 |  |  |
+| `voice_minutes_month` | S1 |  |  |
+| `agent_drafts_week` | S1 |  |  |
+| `source` | S1 |  |  |
+| `computed_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1461,6 +1492,39 @@ Owner **system** · RLS **no** · item T-508 · retention: 90 days
 | `type` | S0 |  |  |
 | `payload_sha256` | S1 |  |  |
 | `processed_at` | S0 |  |  |
+| `stripe_created` | S0 |  |  |
+| `customer_id` | S2 |  |  |
+| `attempts` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### billing_customers
+
+Owner **system** · RLS **no** · item T-508 · retention: with the account
+
+Maps a Stripe customer to its user so the webhook sync needs no user session.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stripe_customer_id` | S2 |  |  |
+| `user_id` | S1 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### payment_fingerprints
+
+Owner **system** · RLS **no** · item T-508 · retention: with the account
+
+One active subscription per card (AB-06): partial unique index on the active fingerprint.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `fingerprint_hmac` | S2 |  | hex HMAC of Stripe's card fingerprint |
+| `user_id` | S1 |  |  |
+| `stripe_subscription_id` | S2 |  |  |
+| `active` | S1 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

@@ -5,7 +5,8 @@
  * (AC 2). Skipped when DATABASE_URL is unset.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { freeEntitlements, PLAN_CATALOG } from '@autopilot/core';
+import { createDataAccess, writeEntitlements, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -22,6 +23,7 @@ import { createQueueService } from './service';
 const A = randomUUID();
 const B = randomUUID();
 const C = randomUUID();
+const D = randomUUID();
 
 interface ListOut {
   items: { matchId: string; jobId: string; lane: string; strength: { score: number } }[];
@@ -37,6 +39,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     tdb.pool.query<T>(text, args);
   const one = async (text: string, args: unknown[] = []) =>
     (await q<{ id: string }>(text, args)).rows[0]?.id ?? '';
+
+  /** What the billing sync does: write the user's entitlements row under the billing_sync scope. */
+  const setPlan = (user: string, plan: 'free' | 'pro') =>
+    data.withSystemTx(
+      { scope: 'billing_sync', userId: user, reason: 'test plan change', traceId: 't-plan' },
+      (tx) =>
+        writeEntitlements(
+          tx,
+          user,
+          plan === 'free'
+            ? freeEntitlements()
+            : {
+                ...PLAN_CATALOG.plans.pro,
+                planKey: 'pro',
+                catalogVersion: PLAN_CATALOG.version,
+                source: 'stripe',
+              },
+        ),
+    );
 
   const call = (user: string, method: 'GET' | 'POST', url: string, body?: object) =>
     app.inject({
@@ -89,12 +110,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
       [A, 'a'],
       [B, 'b'],
       [C, 'c'],
+      [D, 'd'],
     ] as const)
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
         `w_${n}`,
         `${n}@x.test`,
       ]);
+    // The cap tests below need the paid plan's ceilings; user D stays on the free default (no row).
+    for (const id of [A, B, C]) await setPlan(id, 'pro');
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),
@@ -294,6 +318,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     expect(row.rows[0]).toEqual({ status: 'skipped', skip_reason: 'wrong_level' });
     const list = (await call(B, 'GET', `/v1/profiles/${p}/queue`)).json<ListOut>();
     expect(list.items.map((i) => i.matchId)).not.toContain(s);
+  });
+
+  it('T-508 AC 2: entitlements bound the caps server-side, and a plan change takes effect at the next accept', async () => {
+    const p = await profile(D, 'Free', 10);
+    const ids = await Promise.all(Array.from({ length: 5 }, () => match(D, p)));
+    const codes: number[] = [];
+    for (const id of ids.slice(0, 4))
+      codes.push((await call(D, 'POST', `/v1/queue/${id}/accept`)).statusCode);
+    // No entitlements row means the free plan: 3 a day, whatever the profile says.
+    expect(codes).toEqual([200, 200, 200, 429]);
+    expect((await call(D, 'GET', `/v1/profiles/${p}/queue`)).json<ListOut>().remaining.day).toBe(0);
+    // The billing sync moves the user to pro; the next accept sees the higher ceiling.
+    await setPlan(D, 'pro');
+    expect((await call(D, 'POST', `/v1/queue/${ids[3] ?? ''}/accept`)).statusCode).toBe(200);
+    // And back down: new accepts see the lower ceiling at once.
+    await setPlan(D, 'free');
+    expect((await call(D, 'POST', `/v1/queue/${ids[4] ?? ''}/accept`)).statusCode).toBe(429);
   });
 
   it('AC 2: listing a 300-job queue has p95 under 300 ms', async () => {

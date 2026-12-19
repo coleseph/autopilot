@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'b1751191bd70c84a216040676b351412132a3f9b4ff3b60dde8ad9189c7758e8';
+export const REGISTER_HASH = '29bf5f68960d5e04d84dd3f22c849f97388748351686a304b0b012ac320061e4';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4461,6 +4461,108 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'price_lookup_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancel_at_period_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'period_end',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'blocked_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'synced_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'entitlements',
+    owner: 'user',
+    retention: 'with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'plan_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'catalog_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'daily_cap',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'weekly_cap',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'voice_minutes_month',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'agent_drafts_week',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'computed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4500,6 +4602,95 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'processed_at',
         cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stripe_created',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'customer_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'attempts',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'billing_customers',
+    owner: 'system',
+    retention: 'with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stripe_customer_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'payment_fingerprints',
+    owner: 'system',
+    retention: 'with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'active',
+        cls: 'S1',
         flags: '',
       },
       {

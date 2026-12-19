@@ -1,7 +1,8 @@
 /**
  * RLS drift detection (T-102). A table with a user_id column (or `users`) must:
  * - have row-level security enabled and forced;
- * - either give `autopilot_app` exactly the user-isolation policy, or give the app
+ * - either give `autopilot_app` exactly the user-isolation policy (a read-only user table, where the
+ *   app role cannot write, needs only a SELECT policy keyed to the user), or give the app
  *   role no privileges on it at all (system tables such as deletion_requests);
  * - have no policy for app/worker that is not tied to app_current_user_id() or a
  *   system scope (app_current_system_scope());
@@ -20,6 +21,7 @@ interface TableRow {
   rls: boolean;
   force: boolean;
   app_privileged: boolean;
+  app_writes: boolean;
 }
 
 interface PolicyRow {
@@ -33,7 +35,8 @@ interface PolicyRow {
 
 const TABLES = `
   SELECT c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS force,
-         has_table_privilege('autopilot_app', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS app_privileged
+         has_table_privilege('autopilot_app', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS app_privileged,
+         has_table_privilege('autopilot_app', c.oid, 'INSERT, UPDATE, DELETE') AS app_writes
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
      AND (c.relname = 'users' OR EXISTS (
@@ -60,13 +63,14 @@ function policyProblems(p: PolicyRow): string[] {
   return out;
 }
 
-function hasAppIsolation(policies: PolicyRow[]): boolean {
+function hasAppIsolation(policies: PolicyRow[], appWrites: boolean): boolean {
   return policies.some(
     (p) =>
       p.roles.includes('autopilot_app') &&
-      p.cmd === 'ALL' &&
       USER_KEY.test(p.qual ?? '') &&
-      USER_KEY.test(p.with_check ?? ''),
+      (appWrites
+        ? p.cmd === 'ALL' && USER_KEY.test(p.with_check ?? '')
+        : p.cmd === 'ALL' || p.cmd === 'SELECT'),
   );
 }
 
@@ -78,7 +82,7 @@ export async function findRlsDrift(client: pg.ClientBase): Promise<DriftIssue[]>
     const mine = policies.filter((p) => p.table === t.table);
     if (!t.rls) issues.push({ table: t.table, problem: 'row-level security is not enabled' });
     if (!t.force) issues.push({ table: t.table, problem: 'row-level security is not forced' });
-    if (t.app_privileged && !hasAppIsolation(mine)) {
+    if (t.app_privileged && !hasAppIsolation(mine, t.app_writes)) {
       issues.push({
         table: t.table,
         problem: 'app role has privileges but no user-isolation policy',

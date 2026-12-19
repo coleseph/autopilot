@@ -79,6 +79,24 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Record a recipient’s opt-out from outreach by address hash',
   },
+  /**
+   * Writes one user's subscriptions and entitlements from re-read Stripe state (T-508, TM-BIL-02).
+   * The only way to write either table: policies subscriptions_billing_write and entitlements_billing_write.
+   */
+  billing_sync: {
+    subject: 'user',
+    description: 'Recompute and store one user’s plan from Stripe state',
+  },
+  /** Verified Stripe webhook: stores the event id and finds the user of a Stripe customer (T-508). Policy: billing_customers_lookup. */
+  billing_webhook: {
+    subject: 'none',
+    description: 'Record a verified Stripe event and find its customer’s user',
+  },
+  /** Checkout links a new Stripe customer to the signed-in user (T-508). Policy: billing_customers_link. */
+  billing_customer_link: {
+    subject: 'user',
+    description: 'Link a Stripe customer to one user at checkout',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

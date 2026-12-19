@@ -1,7 +1,13 @@
-import { AppError, type Profile } from '@autopilot/contracts';
-import { isAccountPlusAddress, MAX_ACTIVE_PROFILES, MAX_TITLES_PER_PROFILE } from '@autopilot/core';
+import { AppError, type FieldIssue, type Profile } from '@autopilot/contracts';
+import {
+  isAccountPlusAddress,
+  LIMITS_VERSION,
+  MAX_ACTIVE_PROFILES,
+  MAX_TITLES_PER_PROFILE,
+} from '@autopilot/core';
 import {
   auditEvents,
+  loadEntitlements,
   profileAnswerOverrides,
   profilePreferences,
   profileResumeVariants,
@@ -107,6 +113,30 @@ async function checkContactEmail(tx: Tx, userId: string, email: string | null | 
     );
 }
 
+/**
+ * A profile cap may not exceed what the user's plan allows (T-508, TM-BIL-02). Entitlements come from the
+ * database row the billing sync writes, never from the request.
+ */
+async function assertWithinPlan(
+  tx: Tx,
+  userId: string,
+  caps: { dailyCap?: number | null | undefined; weeklyCap?: number | null | undefined },
+): Promise<void> {
+  if (
+    (caps.dailyCap === undefined || caps.dailyCap === null) &&
+    (caps.weeklyCap === undefined || caps.weeklyCap === null)
+  )
+    return;
+  const plan = await loadEntitlements(tx, userId);
+  const over: FieldIssue[] = [];
+  if (caps.dailyCap !== undefined && caps.dailyCap !== null && caps.dailyCap > plan.dailyCap)
+    over.push({ path: 'dailyCap', code: `plan_limit@limits-v${String(LIMITS_VERSION)}` });
+  if (caps.weeklyCap !== undefined && caps.weeklyCap !== null && caps.weeklyCap > plan.weeklyCap)
+    over.push({ path: 'weeklyCap', code: `plan_limit@limits-v${String(LIMITS_VERSION)}` });
+  if (over.length > 0)
+    throw new AppError('invalid_request', 'That limit is above what your plan allows', over);
+}
+
 function titleRows(userId: string, profileId: string, titles: TitleInput[]) {
   const ids = titles.map((t) => t.titleId);
   if (new Set(ids).size !== ids.length)
@@ -146,6 +176,7 @@ async function create(tx: Tx, c: ProfileCtx, input: CreateProfileInput): Promise
   if (active.length >= MAX_ACTIVE_PROFILES)
     throw new AppError('conflict', `At most ${MAX_ACTIVE_PROFILES} active profiles`);
   await checkContactEmail(tx, c.userId, input.contactEmailOverride);
+  await assertWithinPlan(tx, c.userId, input);
   const [row] = await tx
     .insert(profiles)
     .values({
@@ -171,6 +202,7 @@ async function update(tx: Tx, c: ProfileCtx, id: string, input: UpdateProfileInp
   const before = await loadRow(tx, c.userId, id);
   if (before.archivedAt) throw new AppError('conflict', 'Profile is archived');
   await checkContactEmail(tx, c.userId, input.contactEmailOverride);
+  await assertWithinPlan(tx, c.userId, input);
   const patch = Object.fromEntries(
     Object.entries(input).filter(([, v]) => v !== undefined),
   ) as Partial<typeof profiles.$inferInsert>;

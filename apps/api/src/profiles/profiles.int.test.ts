@@ -42,6 +42,8 @@ import { INHERITANCE_SEED } from '@autopilot/core';
 const A = randomUUID();
 const B = randomUUID();
 const CSRF = 'csrf-1';
+const PRO_ROW =
+  "INSERT INTO entitlements (user_id, plan_key, catalog_version, daily_cap, weekly_cap, voice_minutes_month, agent_drafts_week, source) VALUES ($1, 'pro', 1, 25, 100, 300, 20, 'stripe') ON CONFLICT (user_id) DO NOTHING";
 
 describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)', () => {
   let tdb: TestDatabase;
@@ -84,6 +86,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         `w_${n}`,
         `${n}@example.com`,
       ]);
+    // The cap tests assume the paid plan's ceilings; the T-508 test below drops B to the free default.
+    for (const u of [A, B]) await tdb.pool.query(PRO_ROW, [u]);
     for (const i of INHERITANCE_SEED) {
       const r = await tdb.pool.query<{ id: string }>(
         `INSERT INTO question_intents (key, version, label, risk_class, sensitivity, inheritance_rule)
@@ -203,6 +207,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       expect(
         (await call(B, 'PATCH', `/v1/profiles/${p.id}`, { contactEmailOverride: bad })).statusCode,
       ).toBe(400);
+  });
+
+  it('T-508: a profile cap above the plan is refused from the entitlements row, never from the request', async () => {
+    // No entitlements row is the free plan: 3 a day, 10 a week.
+    await tdb.pool.query('DELETE FROM entitlements WHERE user_id = $1', [B]);
+    const p = await mk(B, 'Plan limits');
+    const over = await call(B, 'PATCH', `/v1/profiles/${p.id}`, { dailyCap: 4, weeklyCap: 11 });
+    expect(over.statusCode).toBe(400);
+    expect(
+      over.json<{ error: { details: { path: string; code: string }[] } }>().error.details,
+    ).toEqual([
+      { path: 'dailyCap', code: 'plan_limit@limits-v1' },
+      { path: 'weeklyCap', code: 'plan_limit@limits-v1' },
+    ]);
+    expect(
+      (await call(B, 'PATCH', `/v1/profiles/${p.id}`, { dailyCap: 3, weeklyCap: 10 })).statusCode,
+    ).toBe(200);
+    // Creating one above the plan is refused the same way.
+    const created = await call(B, 'POST', '/v1/profiles', { name: 'Too big', dailyCap: 20 });
+    expect(created.statusCode).toBe(400);
+    // The paid plan raises the limit once the sync has written it.
+    await tdb.pool.query(PRO_ROW, [B]);
+    expect(
+      (await call(B, 'PATCH', `/v1/profiles/${p.id}`, { dailyCap: 20, weeklyCap: 60 })).statusCode,
+    ).toBe(200);
   });
 
   it('DB and API reject fit_threshold 40 and daily_cap 50', async () => {
@@ -423,6 +452,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         'w_g',
         'g@example.com',
       ]);
+      await tdb.pool.query(PRO_ROW, [G]);
       const src = (await mk(G, 'Caps', { dailyCap: 25, weeklyCap: 100 })).id;
       for (let i = 0; i < 20; i++)
         await seedApplication(tdb.pool, {

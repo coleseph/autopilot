@@ -123,10 +123,80 @@ export const subscriptions = pgTable(
     stripeSubscriptionId: text('stripe_subscription_id'), // S2
     plan: text('plan'), // S1
     status: text('status').notNull(), // S1
-    currentPeriodEnd: text('current_period_end'), // S1
+    currentPeriodEnd: text('current_period_end'), // S1 (kept, unread: use periodEnd)
+    priceLookupKey: text('price_lookup_key'), // S1
+    stripeStatus: text('stripe_status'), // S1
+    cancelAtPeriodEnd: boolean('cancel_at_period_end').default(false).notNull(), // S1
+    periodEnd: timestamp('period_end', TZ), // S1
+    fingerprintHmac: text('fingerprint_hmac'), // S2 (hex HMAC of the card fingerprint)
+    blockedReason: text('blocked_reason'), // S1
+    syncedAt: timestamp('synced_at', TZ), // S1
     ...timestamps(),
   },
-  (t) => [index('subscriptions_user_idx').on(t.userId)],
+  (t) => [
+    index('subscriptions_user_idx').on(t.userId),
+    uniqueIndex('subscriptions_stripe_subscription_key').on(t.stripeSubscriptionId),
+  ],
+);
+
+/** billing_customers (system, T-508). Retention: with the account. Maps a Stripe customer to its user for the webhook sync. */
+export const billingCustomers = pgTable('billing_customers', {
+  id: pk(),
+  stripeCustomerId: text('stripe_customer_id').notNull().unique(), // S2
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }), // S1
+  ...timestamps(),
+});
+
+/** entitlements (user, T-508). Retention: with the account. The one row the API reads; only the billing sync writes it. */
+export const entitlements = pgTable(
+  'entitlements',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    planKey: text('plan_key').notNull(), // S1
+    catalogVersion: integer('catalog_version').notNull(), // S1
+    dailyCap: integer('daily_cap').notNull(), // S1
+    weeklyCap: integer('weekly_cap').notNull(), // S1
+    voiceMinutesMonth: integer('voice_minutes_month').notNull(), // S1
+    agentDraftsWeek: integer('agent_drafts_week').notNull(), // S1
+    source: text('source').notNull(), // S1
+    computedAt: timestamp('computed_at', TZ).notNull().defaultNow(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    check('entitlements_source_ck', sql`${t.source} in ('stripe', 'free_default')`),
+    check(
+      'entitlements_caps_ck',
+      sql`${t.dailyCap} >= 0 and ${t.weeklyCap} >= 0 and ${t.voiceMinutesMonth} >= 0 and ${t.agentDraftsWeek} >= 0`,
+    ),
+  ],
+);
+
+/** payment_fingerprints (system, T-508). Retention: with the account. One active subscription per card (S1, AB-06). */
+export const paymentFingerprints = pgTable(
+  'payment_fingerprints',
+  {
+    id: pk(),
+    fingerprintHmac: text('fingerprint_hmac').notNull(), // S2
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    stripeSubscriptionId: text('stripe_subscription_id').notNull(), // S2
+    active: boolean('active').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('payment_fingerprints_active_key')
+      .on(t.fingerprintHmac)
+      .where(sql`${t.active}`),
+    uniqueIndex('payment_fingerprints_subscription_key').on(t.stripeSubscriptionId),
+  ],
 );
 
 /** stripe_webhook_events (system, T-508). Retention: 90 days. */
@@ -138,6 +208,9 @@ export const stripeWebhookEvents = pgTable(
     type: text('type'), // S0
     payloadSha256: text('payload_sha256').notNull(), // S1
     processedAt: timestamp('processed_at', TZ), // S0
+    stripeCreated: timestamp('stripe_created', TZ), // S0
+    customerId: text('customer_id'), // S2
+    attempts: integer('attempts').default(0).notNull(), // S0
     ...timestamps(),
   },
   (t) => [uniqueIndex('stripe_webhook_events_event_key').on(t.stripeEventId)],
