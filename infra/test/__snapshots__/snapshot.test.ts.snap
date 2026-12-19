@@ -427,6 +427,446 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "BreakglassAccessRole94136F1E": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "sts:AssumeRole",
+                "sts:TagSession",
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "BreakglassBrokerRole0CAC5706",
+                    "Arn",
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass: read-only database login for an approved incident; no key use",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-breakglass-dev",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassAccessRoleDefaultPolicy3686A5BE": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_breakglass_login",
+                  ],
+                ],
+              },
+              "Sid": "ReadOnlyDatabaseLogin",
+            },
+            {
+              "Action": [
+                "kms:CreateGrant",
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:ReEncryptFrom",
+                "kms:ReEncryptTo",
+              ],
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "NoKeyUse",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassAccessRoleDefaultPolicy3686A5BE",
+        "Roles": [
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassAssumeRoleAlarm841A9B8C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Break-glass access was issued. Match it to an approved request (staff audit: breakglass.issue) and an incident; if there is none, treat it as a compromise of the broker.",
+        "AlarmName": "autopilot-dev-BreakglassAssumeRole",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "BreakglassAssumeRole",
+        "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassAssumeRoleFilterC5E04E2B": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "sts.amazonaws.com") && ($.eventName = "AssumeRole") && ($.requestParameters.roleArn = "",
+              {
+                "Fn::GetAtt": [
+                  "BreakglassAccessRole94136F1E",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassAssumeRole",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "BreakglassBrokerB9E7C786": {
+      "DependsOn": [
+        "BreakglassBrokerRoleDefaultPolicy5E65914D",
+        "BreakglassBrokerRole0CAC5706",
+      ],
+      "Properties": {
+        "Architectures": [
+          "arm64",
+        ],
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+          "S3Key": "5a052f8807fa8ae66c475c9972bdab281cba5a4dd6ba2993c6ae5a598c823d66.zip",
+        },
+        "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
+        "Environment": {
+          "Variables": {
+            "BREAKGLASS_ENVIRONMENT": "staging",
+            "BREAKGLASS_ROLE_ARN": {
+              "Fn::GetAtt": [
+                "BreakglassAccessRole94136F1E",
+                "Arn",
+              ],
+            },
+            "TABLE_NAME": {
+              "Ref": "BreakglassRequests9EF5B2E6",
+            },
+          },
+        },
+        "Handler": "index.handler",
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "BreakglassBrokerLogsCE52D761",
+          },
+        },
+        "MemorySize": 256,
+        "ReservedConcurrentExecutions": 5,
+        "Role": {
+          "Fn::GetAtt": [
+            "BreakglassBrokerRole0CAC5706",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs26.x",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Timeout": 15,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "BreakglassBrokerEventInvokeConfig5A98B1C8": {
+      "Properties": {
+        "FunctionName": {
+          "Ref": "BreakglassBrokerB9E7C786",
+        },
+        "MaximumRetryAttempts": 0,
+        "Qualifier": "$LATEST",
+      },
+      "Type": "AWS::Lambda::EventInvokeConfig",
+    },
+    "BreakglassBrokerLogsCE52D761": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "BreakglassBrokerRole0CAC5706": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass broker: its own table and AssumeRole of the access role only",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassBrokerRoleDefaultPolicy5E65914D": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "BreakglassBrokerLogsCE52D761",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "BreakglassBrokerLogsCE52D761",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "OwnLogsOnly",
+            },
+            {
+              "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:Scan",
+                "dynamodb:UpdateItem",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassRequests9EF5B2E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "RequestTable",
+            },
+            {
+              "Action": [
+                "sts:AssumeRole",
+                "sts:TagSession",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassAccessRole94136F1E",
+                  "Arn",
+                ],
+              },
+              "Sid": "AssumeAccessRole",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassBrokerRoleDefaultPolicy5E65914D",
+        "Roles": [
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassConsoleRoleC4E1D787": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Admin console task: may invoke the break-glass broker, nothing else here",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassConsoleRoleDefaultPolicyA16E5725": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassBrokerB9E7C786",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeBreakglassBroker",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassConsoleRoleDefaultPolicyA16E5725",
+        "Roles": [
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassRequests9EF5B2E6": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "id",
+            "AttributeType": "S",
+          },
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "DeletionProtectionEnabled": false,
+        "KeySchema": [
+          {
+            "AttributeName": "id",
+            "KeyType": "HASH",
+          },
+        ],
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true,
+        },
+        "SSESpecification": {
+          "SSEEnabled": true,
+        },
+        "TableName": "autopilot-dev-breakglass-requests",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "expiresAt",
+          "Enabled": true,
+        },
+      },
+      "Type": "AWS::DynamoDB::Table",
+      "UpdateReplacePolicy": "Delete",
+    },
     "BudgetMonthlyF064B293": {
       "Properties": {
         "Budget": {
@@ -8222,6 +8662,446 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
+    },
+    "BreakglassAccessRole94136F1E": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "sts:AssumeRole",
+                "sts:TagSession",
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "BreakglassBrokerRole0CAC5706",
+                    "Arn",
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass: read-only database login for an approved incident; no key use",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-breakglass-prod",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassAccessRoleDefaultPolicy3686A5BE": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:222222222222:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_breakglass_login",
+                  ],
+                ],
+              },
+              "Sid": "ReadOnlyDatabaseLogin",
+            },
+            {
+              "Action": [
+                "kms:CreateGrant",
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:ReEncryptFrom",
+                "kms:ReEncryptTo",
+              ],
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "NoKeyUse",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassAccessRoleDefaultPolicy3686A5BE",
+        "Roles": [
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassAssumeRoleAlarm841A9B8C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Break-glass access was issued. Match it to an approved request (staff audit: breakglass.issue) and an incident; if there is none, treat it as a compromise of the broker.",
+        "AlarmName": "autopilot-prod-BreakglassAssumeRole",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "BreakglassAssumeRole",
+        "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "BreakglassAssumeRoleFilterC5E04E2B": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "sts.amazonaws.com") && ($.eventName = "AssumeRole") && ($.requestParameters.roleArn = "",
+              {
+                "Fn::GetAtt": [
+                  "BreakglassAccessRole94136F1E",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "BreakglassAssumeRole",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "BreakglassBrokerB9E7C786": {
+      "DependsOn": [
+        "BreakglassBrokerRoleDefaultPolicy5E65914D",
+        "BreakglassBrokerRole0CAC5706",
+      ],
+      "Properties": {
+        "Architectures": [
+          "arm64",
+        ],
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-222222222222-us-east-1",
+          "S3Key": "5a052f8807fa8ae66c475c9972bdab281cba5a4dd6ba2993c6ae5a598c823d66.zip",
+        },
+        "Description": "T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role",
+        "Environment": {
+          "Variables": {
+            "BREAKGLASS_ENVIRONMENT": "prod",
+            "BREAKGLASS_ROLE_ARN": {
+              "Fn::GetAtt": [
+                "BreakglassAccessRole94136F1E",
+                "Arn",
+              ],
+            },
+            "TABLE_NAME": {
+              "Ref": "BreakglassRequests9EF5B2E6",
+            },
+          },
+        },
+        "Handler": "index.handler",
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "BreakglassBrokerLogsCE52D761",
+          },
+        },
+        "MemorySize": 256,
+        "ReservedConcurrentExecutions": 5,
+        "Role": {
+          "Fn::GetAtt": [
+            "BreakglassBrokerRole0CAC5706",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs26.x",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Timeout": 15,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "BreakglassBrokerEventInvokeConfig5A98B1C8": {
+      "Properties": {
+        "FunctionName": {
+          "Ref": "BreakglassBrokerB9E7C786",
+        },
+        "MaximumRetryAttempts": 0,
+        "Qualifier": "$LATEST",
+      },
+      "Type": "AWS::Lambda::EventInvokeConfig",
+    },
+    "BreakglassBrokerLogsCE52D761": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "BreakglassBrokerRole0CAC5706": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Break-glass broker: its own table and AssumeRole of the access role only",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassBrokerRoleDefaultPolicy5E65914D": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "BreakglassBrokerLogsCE52D761",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "BreakglassBrokerLogsCE52D761",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "OwnLogsOnly",
+            },
+            {
+              "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:Scan",
+                "dynamodb:UpdateItem",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassRequests9EF5B2E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "RequestTable",
+            },
+            {
+              "Action": [
+                "sts:AssumeRole",
+                "sts:TagSession",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassAccessRole94136F1E",
+                  "Arn",
+                ],
+              },
+              "Sid": "AssumeAccessRole",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassBrokerRoleDefaultPolicy5E65914D",
+        "Roles": [
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassConsoleRoleC4E1D787": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Admin console task: may invoke the break-glass broker, nothing else here",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "BreakglassConsoleRoleDefaultPolicyA16E5725": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "BreakglassBrokerB9E7C786",
+                  "Arn",
+                ],
+              },
+              "Sid": "InvokeBreakglassBroker",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "BreakglassConsoleRoleDefaultPolicyA16E5725",
+        "Roles": [
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "BreakglassRequests9EF5B2E6": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "id",
+            "AttributeType": "S",
+          },
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "DeletionProtectionEnabled": true,
+        "KeySchema": [
+          {
+            "AttributeName": "id",
+            "KeyType": "HASH",
+          },
+        ],
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true,
+        },
+        "SSESpecification": {
+          "SSEEnabled": true,
+        },
+        "TableName": "autopilot-prod-breakglass-requests",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "expiresAt",
+          "Enabled": true,
+        },
+      },
+      "Type": "AWS::DynamoDB::Table",
+      "UpdateReplacePolicy": "Retain",
     },
     "BudgetMonthlyF064B293": {
       "Properties": {

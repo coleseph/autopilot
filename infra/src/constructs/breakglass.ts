@@ -1,0 +1,197 @@
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as cw from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import type * as sns from 'aws-cdk-lib/aws-sns';
+import { Construct } from 'constructs';
+import type { EnvConfig } from '../config.js';
+
+export const BREAKGLASS_NAMESPACE = 'Autopilot/Security';
+export const BREAKGLASS_DB_LOGIN = 'autopilot_breakglass_login';
+/** AWS caps a role session that one role assumes from another at one hour (role chaining). */
+export const BREAKGLASS_MAX_SESSION = Duration.hours(1);
+
+export interface BreakglassProps {
+  readonly config: EnvConfig;
+  /** The telemetry key, for the broker's log group. */
+  readonly logKey: kms.IKey;
+  /** CloudWatch Logs copy of the account trail, for the AssumeRole alarm. */
+  readonly trailLogGroup: logs.ILogGroup;
+  readonly topic: sns.ITopic;
+  readonly dbInstanceResourceId: string;
+}
+
+/**
+ * Break-glass access (docs/design/T-512.md section 6, AB-13). Three principals and one table:
+ * - `broker`: a Lambda that owns the request table and is the only principal the access role trusts;
+ * - `role` (`autopilot-breakglass-<env>`): can connect to the database as the read-only
+ *   `autopilot_breakglass_login` and nothing else, with an explicit deny on every KMS use so S3 and E
+ *   class columns stay ciphertext whatever is added later;
+ * - `consoleRole`: what the admin console runs as; it may invoke the broker and nothing else here.
+ * An alarm pages on every AssumeRole of the access role.
+ *
+ * Not here yet: the network path to the database (a bastion with SSM Session Manager) and the
+ * account-level deny of every other `rds-db:connect` (an organization SCP; docs/runbooks/infra.md).
+ */
+export class Breakglass extends Construct {
+  public readonly table: dynamodb.Table;
+  public readonly broker: lambda.Function;
+  public readonly role: iam.Role;
+  public readonly consoleRole: iam.Role;
+  public readonly alarm: cw.Alarm;
+
+  constructor(scope: Construct, id: string, props: BreakglassProps) {
+    super(scope, id);
+    const { account, region } = Stack.of(this);
+    const removal = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
+    const envName = props.config.name;
+
+    // Requests hold incident ids, staff ids and emails: no user data, so the AWS-managed key is
+    // enough, and the broker needs no grant on the user data key (whose Decrypts are alarmed).
+    this.table = new dynamodb.Table(this, 'Requests', {
+      tableName: `autopilot-${envName}-breakglass-requests`,
+      partitionKey: { name: 'id', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      timeToLiveAttribute: 'expiresAt',
+      deletionProtection: props.config.retainData,
+      removalPolicy: removal,
+    });
+
+    const logGroup = new logs.LogGroup(this, 'BrokerLogs', {
+      retention: logs.RetentionDays.ONE_YEAR,
+      encryptionKey: props.logKey,
+      removalPolicy: removal,
+    });
+    const brokerRole = new iam.Role(this, 'BrokerRole', {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      description: 'Break-glass broker: its own table and AssumeRole of the access role only',
+    });
+    brokerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'OwnLogsOnly',
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [logGroup.logGroupArn, `${logGroup.logGroupArn}:*`],
+      }),
+    );
+    brokerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RequestTable',
+        actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Scan'],
+        resources: [this.table.tableArn],
+      }),
+    );
+
+    this.role = new iam.Role(this, 'AccessRole', {
+      roleName: `autopilot-breakglass-${envName}`,
+      description: 'Break-glass: read-only database login for an approved incident; no key use',
+      assumedBy: new iam.ArnPrincipal(brokerRole.roleArn).withSessionTags(),
+      maxSessionDuration: BREAKGLASS_MAX_SESSION,
+    });
+    this.role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadOnlyDatabaseLogin',
+        actions: ['rds-db:connect'],
+        resources: [
+          `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/${BREAKGLASS_DB_LOGIN}`,
+        ],
+      }),
+    );
+    this.role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'NoKeyUse',
+        effect: iam.Effect.DENY,
+        actions: [
+          'kms:Decrypt',
+          'kms:Encrypt',
+          'kms:ReEncryptFrom',
+          'kms:ReEncryptTo',
+          'kms:GenerateDataKey',
+          'kms:GenerateDataKeyWithoutPlaintext',
+          'kms:CreateGrant',
+        ],
+        resources: ['*'],
+      }),
+    );
+    brokerRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AssumeAccessRole',
+        actions: ['sts:AssumeRole', 'sts:TagSession'],
+        resources: [this.role.roleArn],
+      }),
+    );
+
+    this.broker = new lambda.Function(this, 'Broker', {
+      description:
+        'T-512 break-glass broker: requests, approvals and the only AssumeRole of the access role',
+      runtime: lambda.Runtime.NODEJS_26_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '../../lambda/breakglass-broker'),
+        { exclude: ['*.d.mts'] },
+      ),
+      role: brokerRole,
+      memorySize: 256,
+      timeout: Duration.seconds(15),
+      reservedConcurrentExecutions: 5,
+      logGroup,
+      retryAttempts: 0,
+      environment: {
+        TABLE_NAME: this.table.tableName,
+        BREAKGLASS_ROLE_ARN: this.role.roleArn,
+        BREAKGLASS_ENVIRONMENT: envName === 'prod' ? 'prod' : 'staging',
+      },
+    });
+
+    this.consoleRole = new iam.Role(this, 'ConsoleRole', {
+      assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
+      description: 'Admin console task: may invoke the break-glass broker, nothing else here',
+    });
+    this.consoleRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'InvokeBreakglassBroker',
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.broker.functionArn],
+      }),
+    );
+
+    // Every AssumeRole of the access role pages: it should be rare and always have an incident.
+    const metricName = 'BreakglassAssumeRole';
+    new logs.MetricFilter(this, 'AssumeRoleFilter', {
+      logGroup: props.trailLogGroup,
+      filterPattern: logs.FilterPattern.all(
+        logs.FilterPattern.stringValue('$.eventSource', '=', 'sts.amazonaws.com'),
+        logs.FilterPattern.stringValue('$.eventName', '=', 'AssumeRole'),
+        logs.FilterPattern.stringValue('$.requestParameters.roleArn', '=', this.role.roleArn),
+      ),
+      metricNamespace: BREAKGLASS_NAMESPACE,
+      metricName,
+      metricValue: '1',
+    });
+    this.alarm = new cw.Alarm(this, 'AssumeRoleAlarm', {
+      alarmName: `autopilot-${envName}-${metricName}`,
+      alarmDescription:
+        'Break-glass access was issued. Match it to an approved request (staff audit: breakglass.issue) ' +
+        'and an incident; if there is none, treat it as a compromise of the broker.',
+      metric: new cw.Metric({
+        namespace: BREAKGLASS_NAMESPACE,
+        metricName,
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    this.alarm.addAlarmAction(new cwActions.SnsAction(props.topic));
+  }
+}

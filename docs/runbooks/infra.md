@@ -94,4 +94,21 @@ Dev data stores are destroyed with the stack, except Postgres (final snapshot; d
 - Infra grants `rds_iam` to `autopilot_breakglass_login` (no password) and the broker's IAM policy connects as that user. Nothing else may be a member of the group. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_breakglass';` lists only that login.
 - `pgaudit` must be in `shared_preload_libraries` and `CREATE EXTENSION pgaudit` run, or the log setting does nothing.
 - A table created after the migration is invisible to the role until a later migration runs `SELECT app_breakglass_cover();` (idempotent). New user tables should call it in the same migration.
+
+### Break-glass access (T-512 2c-2b)
+
+`infra/src/constructs/breakglass.ts` creates, per environment: the DynamoDB table `autopilot-<env>-breakglass-requests` (items expire after 7 days), the `Broker` Lambda (`infra/lambda/breakglass-broker`, plain ESM on the Lambda runtime's own AWS SDK), the access role `autopilot-breakglass-<env>`, a `ConsoleRole` for the admin console task, and the `BreakglassAssumeRole` alarm.
+
+- The access role trusts only the broker's execution role. It allows `rds-db:connect` as `autopilot_breakglass_login` and nothing else, and carries an explicit deny on KMS use, so S3 and E-class columns stay ciphertext.
+- A session lasts at most one hour. AWS caps a role session that one role assumes from another at an hour, and the broker is a Lambda role; the console and the broker both refuse a longer request, so a longer incident needs a second request.
+- The admin console runs as `ConsoleRole` (attach it to the admin service's task definition when that service is deployed) and calls the broker with `lambda:InvokeFunction`. Nothing else may invoke it.
+- The alarm fires on any AssumeRole of the access role. Match the page to a `breakglass.issue` row in the staff audit and an incident; with neither, treat it as a broker compromise (rotate by deleting the role's trust, then investigate).
+- Environment label: the broker for `dev` serves `staging` requests and the broker for `prod` serves `prod`.
+
+Still to do at deploy time:
+
+- A network path to the database for the session (a bastion reached with SSM Session Manager). The role has no SSM permission yet, so no access can be used until that exists.
+- An organization SCP that denies `rds-db:connect` to every principal except the app task roles and `autopilot-breakglass-*`:
+  `{"Effect":"Deny","Action":"rds-db:connect","Resource":"*","Condition":{"ArnNotLike":{"aws:PrincipalArn":["arn:aws:iam::*:role/autopilot-breakglass-*","arn:aws:iam::*:role/Autopilot-*-platform-Compute*TaskRole*"]}}}`. Check the task-role pattern against the deployed names before applying.
+- Wire `createLambdaBroker` (apps/admin/src/breakglass-lambda.ts) into the admin server with a `lambda:Invoke` call and the function name.
 - Writes are deliberately not available yet; a write request path needs its own design pass.

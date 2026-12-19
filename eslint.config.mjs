@@ -123,6 +123,10 @@ export default defineConfig(
     },
   },
   {
+    files: ['infra/lambda/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly' } },
+  },
+  {
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },
