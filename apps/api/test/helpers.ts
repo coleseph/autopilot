@@ -165,11 +165,49 @@ const FAKE_IMPORT = {
   stats: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
+const FAKE_FACT = {
+  id: R1,
+  itemId: null,
+  text: 'Shipped it',
+  metric: null,
+  tools: [],
+  origin: 'user' as const,
+  verified: true,
+  neverUse: false,
+  isPublic: false,
+  isNew: false,
+  userEdited: false,
+  hasSource: false,
+};
+const FAKE_ITEM = {
+  id: R1,
+  kind: 'role' as const,
+  origin: 'user' as const,
+  employer: null,
+  title: 'Engineer',
+  location: null,
+  employmentType: null,
+  start: null,
+  end: null,
+  isCurrent: false,
+  facts: [],
+};
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 export const fakeExperience: ExperienceService = {
   ownsImport: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   createImport: () => Promise.resolve(FAKE_IMPORT),
   getImport: () => Promise.resolve(FAKE_IMPORT),
+  ownsFact: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  ownsItem: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  bank: () =>
+    Promise.resolve({ items: [], otherFacts: [], projects: [], skills: [], latestImportId: null }),
+  factSource: () => Promise.resolve({ importId: R1, before: '', quote: 'q', after: '' }),
+  updateFact: () => Promise.resolve(FAKE_FACT),
+  deleteFact: () => Promise.resolve(),
+  createFact: () => Promise.resolve(FAKE_FACT),
+  createItem: () => Promise.resolve(FAKE_ITEM),
+  updateItem: () => Promise.resolve(FAKE_ITEM),
+  deleteItem: () => Promise.resolve(),
 };
 
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {

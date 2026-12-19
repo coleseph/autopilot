@@ -45,10 +45,26 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
     experience: {
+      factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
+        callRoute(routes['experience.factCreate'], a[0], opts),
+      factDelete: (...a: ArgsTuple<R['experience.factDelete']>) =>
+        callRoute(routes['experience.factDelete'], a[0], opts),
+      factSource: (...a: ArgsTuple<R['experience.factSource']>) =>
+        callRoute(routes['experience.factSource'], a[0], opts),
+      factUpdate: (...a: ArgsTuple<R['experience.factUpdate']>) =>
+        callRoute(routes['experience.factUpdate'], a[0], opts),
+      get: (...a: ArgsTuple<R['experience.get']>) =>
+        callRoute(routes['experience.get'], a[0], opts),
       importsCreate: (...a: ArgsTuple<R['experience.importsCreate']>) =>
         callRoute(routes['experience.importsCreate'], a[0], opts),
       importsGet: (...a: ArgsTuple<R['experience.importsGet']>) =>
         callRoute(routes['experience.importsGet'], a[0], opts),
+      itemCreate: (...a: ArgsTuple<R['experience.itemCreate']>) =>
+        callRoute(routes['experience.itemCreate'], a[0], opts),
+      itemDelete: (...a: ArgsTuple<R['experience.itemDelete']>) =>
+        callRoute(routes['experience.itemDelete'], a[0], opts),
+      itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
+        callRoute(routes['experience.itemUpdate'], a[0], opts),
     },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
