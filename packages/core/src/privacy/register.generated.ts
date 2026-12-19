@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'a9dc20a6ba7401e5ac7b54a1ffaaf2615634563225e61b59740d0569849fb7b6';
+export const REGISTER_HASH = '9402b63e312a7f272afa23c0876d4c65c61b3d67c901249315abec5e6217ef69';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4718,6 +4718,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'active',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'billing_card_exceptions',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ticket_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'granted_by',
         cls: 'S1',
         flags: '',
       },

@@ -22,8 +22,8 @@ import {
   type SubscriptionState,
 } from '@autopilot/core';
 import {
-  FINGERPRINT_KEY_VERSION,
-  fingerprintHmac,
+  fingerprintHashes,
+  type FingerprintKey,
   type StripePort,
   type StripeSubscriptionSnapshot,
 } from '@autopilot/billing';
@@ -56,8 +56,11 @@ export type BillingSyncInput = z.infer<typeof BillingSyncInput>;
 export interface BillingSyncDeps {
   readonly data: DataAccess;
   readonly stripe: StripePort;
-  /** K_billing (secret `stripe-billing-hmac-key`), at least 32 bytes. */
-  readonly fingerprintKey: Uint8Array;
+  /**
+   * Every retained K_billing (secret `stripe-billing-hmac-key`), each at least 32 bytes. The
+   * highest version hashes new rows; all of them are checked for duplicates.
+   */
+  readonly fingerprintKeys: readonly FingerprintKey[];
   readonly now?: () => Date;
 }
 
@@ -103,7 +106,7 @@ export function registerBillingSync(deps: BillingSyncDeps, variant?: string) {
     subs: readonly StripeSubscriptionSnapshot[],
   ) =>
     sys(input, 'save', (tx) =>
-      saveSyncedState(tx, { ...input, customerId, subs, at: now(), key: deps.fingerprintKey }),
+      saveSyncedState(tx, { ...input, customerId, subs, at: now(), keys: deps.fingerprintKeys }),
     );
 
   /** Step 1. Counts only. */
@@ -168,7 +171,7 @@ interface SyncRun extends BillingSyncInput {
   readonly customerId: string;
   readonly subs: readonly StripeSubscriptionSnapshot[];
   readonly at: Date;
-  readonly key: Uint8Array;
+  readonly keys: readonly FingerprintKey[];
 }
 
 /** Claims cards for the granting subscriptions; returns each one's outcome. */
@@ -188,8 +191,7 @@ async function claimCards(
       s.id,
       await claimPaymentFingerprint(tx, run.userId, {
         stripeSubscriptionId: s.id,
-        fingerprintHmac: fingerprintHmac(run.key, s.cardFingerprint),
-        keyVersion: FINGERPRINT_KEY_VERSION,
+        hashes: fingerprintHashes(run.keys, s.cardFingerprint),
         wantsActive,
       }),
     );

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  fingerprintHashes,
   fingerprintHmac,
   StripeCustomerIdSchema,
   StripeSubscriptionIdSchema,
@@ -72,5 +73,37 @@ describe('FakeStripe', () => {
     expect((await s.listSubscriptions('cus_1')).map((x) => x.id)).toEqual(['sub_1']);
     s.failWith = new Error('down');
     await expect(s.listSubscriptions('cus_1')).rejects.toThrow('down');
+  });
+});
+
+describe('fingerprintHashes (key rotation)', () => {
+  it('returns the card under every key, current (highest) version first', () => {
+    const v1 = randomBytes(32);
+    const v2 = randomBytes(32);
+    const out = fingerprintHashes(
+      [
+        { version: 1, key: v1 },
+        { version: 2, key: v2 },
+      ],
+      'card1',
+    );
+    expect(out.map((h) => h.keyVersion)).toEqual([2, 1]);
+    expect(out[0]?.hmac).toEqual(fingerprintHmac(v2, 'card1'));
+    expect(out[1]?.hmac).toEqual(fingerprintHmac(v1, 'card1'));
+  });
+
+  it('refuses no keys, too many keys and duplicate versions', () => {
+    expect(() => fingerprintHashes([], 'card1')).toThrow();
+    const many = Array.from({ length: 9 }, (_, i) => ({ version: i + 1, key: randomBytes(32) }));
+    expect(() => fingerprintHashes(many, 'card1')).toThrow();
+    expect(() =>
+      fingerprintHashes(
+        [
+          { version: 1, key: randomBytes(32) },
+          { version: 1, key: randomBytes(32) },
+        ],
+        'card1',
+      ),
+    ).toThrow(/distinct/u);
   });
 });
