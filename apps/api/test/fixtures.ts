@@ -5,6 +5,10 @@ import type { RouteFixture } from './authz-matrix';
 const P = { profileId: R1 };
 const OVERRIDE = { profileId: R1, intentKey: 'salary_expectation' };
 export const fixtures: Record<string, RouteFixture> = {
+  'voice.get': {},
+  'voice.putBannedPhrases': { body: { phrases: ['synergy'] } },
+  'voice.putSamples': { body: { samples: ['x'.repeat(60)] } },
+  'voice.deleteSamples': {},
   'profiles.list': {},
   'profiles.create': { body: { name: 'Backend' } },
   'profiles.get': { params: P },

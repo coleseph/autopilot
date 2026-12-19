@@ -259,6 +259,383 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/voice": {
+      "get": {
+        "operationId": "voice.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "styleFeatures": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "wordCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reliable": { "type": "boolean" },
+                            "avgSentenceWords": { "type": "number" },
+                            "avgWordLength": { "type": "number" },
+                            "contractionsPer100": { "type": "number" },
+                            "firstPersonPer100": { "type": "number" },
+                            "questionsPer100Sentences": { "type": "number" },
+                            "exclamationsPer100Sentences": { "type": "number" },
+                            "bulletLineShare": { "type": "number" },
+                            "usesEmDash": { "type": "boolean" },
+                            "formality": {
+                              "type": "string",
+                              "enum": ["casual", "neutral", "formal"]
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "sampleCount",
+                            "wordCount",
+                            "reliable",
+                            "avgSentenceWords",
+                            "avgWordLength",
+                            "contractionsPer100",
+                            "firstPersonPer100",
+                            "questionsPer100Sentences",
+                            "exclamationsPer100Sentences",
+                            "bulletLineShare",
+                            "usesEmDash",
+                            "formality"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "userBannedPhrases": { "type": "array", "items": { "type": "string" } },
+                    "globalBannedPhrases": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": ["styleFeatures", "userBannedPhrases", "globalBannedPhrases"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/voice/banned-phrases": {
+      "put": {
+        "operationId": "voice.putBannedPhrases",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phrases": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": { "type": "string", "maxLength": 200 }
+                  }
+                },
+                "required": ["phrases"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "styleFeatures": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "wordCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reliable": { "type": "boolean" },
+                            "avgSentenceWords": { "type": "number" },
+                            "avgWordLength": { "type": "number" },
+                            "contractionsPer100": { "type": "number" },
+                            "firstPersonPer100": { "type": "number" },
+                            "questionsPer100Sentences": { "type": "number" },
+                            "exclamationsPer100Sentences": { "type": "number" },
+                            "bulletLineShare": { "type": "number" },
+                            "usesEmDash": { "type": "boolean" },
+                            "formality": {
+                              "type": "string",
+                              "enum": ["casual", "neutral", "formal"]
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "sampleCount",
+                            "wordCount",
+                            "reliable",
+                            "avgSentenceWords",
+                            "avgWordLength",
+                            "contractionsPer100",
+                            "firstPersonPer100",
+                            "questionsPer100Sentences",
+                            "exclamationsPer100Sentences",
+                            "bulletLineShare",
+                            "usesEmDash",
+                            "formality"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "userBannedPhrases": { "type": "array", "items": { "type": "string" } },
+                    "globalBannedPhrases": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": ["styleFeatures", "userBannedPhrases", "globalBannedPhrases"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/voice/samples": {
+      "put": {
+        "operationId": "voice.putSamples",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "samples": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 50, "maxLength": 20000 }
+                  }
+                },
+                "required": ["samples"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "styleFeatures": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "wordCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reliable": { "type": "boolean" },
+                            "avgSentenceWords": { "type": "number" },
+                            "avgWordLength": { "type": "number" },
+                            "contractionsPer100": { "type": "number" },
+                            "firstPersonPer100": { "type": "number" },
+                            "questionsPer100Sentences": { "type": "number" },
+                            "exclamationsPer100Sentences": { "type": "number" },
+                            "bulletLineShare": { "type": "number" },
+                            "usesEmDash": { "type": "boolean" },
+                            "formality": {
+                              "type": "string",
+                              "enum": ["casual", "neutral", "formal"]
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "sampleCount",
+                            "wordCount",
+                            "reliable",
+                            "avgSentenceWords",
+                            "avgWordLength",
+                            "contractionsPer100",
+                            "firstPersonPer100",
+                            "questionsPer100Sentences",
+                            "exclamationsPer100Sentences",
+                            "bulletLineShare",
+                            "usesEmDash",
+                            "formality"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "userBannedPhrases": { "type": "array", "items": { "type": "string" } },
+                    "globalBannedPhrases": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": ["styleFeatures", "userBannedPhrases", "globalBannedPhrases"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "voice.deleteSamples",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "styleFeatures": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "wordCount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reliable": { "type": "boolean" },
+                            "avgSentenceWords": { "type": "number" },
+                            "avgWordLength": { "type": "number" },
+                            "contractionsPer100": { "type": "number" },
+                            "firstPersonPer100": { "type": "number" },
+                            "questionsPer100Sentences": { "type": "number" },
+                            "exclamationsPer100Sentences": { "type": "number" },
+                            "bulletLineShare": { "type": "number" },
+                            "usesEmDash": { "type": "boolean" },
+                            "formality": {
+                              "type": "string",
+                              "enum": ["casual", "neutral", "formal"]
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "sampleCount",
+                            "wordCount",
+                            "reliable",
+                            "avgSentenceWords",
+                            "avgWordLength",
+                            "contractionsPer100",
+                            "firstPersonPer100",
+                            "questionsPer100Sentences",
+                            "exclamationsPer100Sentences",
+                            "bulletLineShare",
+                            "usesEmDash",
+                            "formality"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "userBannedPhrases": { "type": "array", "items": { "type": "string" } },
+                    "globalBannedPhrases": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": ["styleFeatures", "userBannedPhrases", "globalBannedPhrases"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/profiles": {
       "get": {
         "operationId": "profiles.list",
