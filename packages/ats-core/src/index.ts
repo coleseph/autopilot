@@ -13,3 +13,4 @@ export * from './run/trace.js';
 export * from './run/execute.js';
 export * from './run/submit.js';
 export * from './adapter.js';
+export * from './plan/wire.js';

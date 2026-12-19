@@ -58,7 +58,16 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   },
   {
     path: 'Compute/WorkersTaskRole',
-    ids: (c) => [res(`${c.arnOf('Storage/Documents')}/*`), res(`${c.arnOf('Storage/Traces')}/*`)],
+    ids: (c) => [
+      res(`${c.arnOf('Storage/Documents')}/*`),
+      res(`${c.arnOf('Storage/Traces')}/*`),
+      res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Storage/RestoreOperatorRole',
+    ids: (c) => [res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`)],
     reason: RESOURCE_SCOPED,
   },
   {

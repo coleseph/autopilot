@@ -10,3 +10,5 @@ Next.js 16 App Router UI (T-110). No business logic: it calls the API through th
 - **Build**: `next build --webpack` (the repo imports TypeScript with `.js` specifiers; webpack maps them via `extensionAlias`, Turbopack does not). `images.unoptimized` and an override of `sharp` keep the LGPL libvips binaries out of the lockfile.
 
 Tests: `src/lib/lib.test.ts` (unit) and `e2e/shell.test.ts` (production build, Chromium, axe WCAG 2.2 AA on every shell page, CSP headers and nonce, keyboard order, auth guard). The e2e runs in the `fixtures-e2e` job via `pnpm test:e2e`.
+
+- **Extension pairing** (T-408): `/extension/pair` approves a browser-extension pairing with step-up and then redirects to the extension's `https://<ext-id>.chromiumapp.org/pair`. `EXTENSION_REDIRECT_URIS` (server-only, comma separated) lists the exact redirect URIs allowed; with it unset, every pairing request is refused.

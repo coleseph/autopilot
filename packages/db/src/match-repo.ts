@@ -288,6 +288,22 @@ export async function loadJobFacts(tx: Tx, jobIds: readonly string[]): Promise<J
   }));
 }
 
+/** Job titles (S0, public posting text) for the rerank prompt. Unknown ids are skipped. */
+export async function loadJobTitles(
+  tx: Tx,
+  jobIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (jobIds.length === 0) return new Map();
+  const ids = sql.join(
+    jobIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const rows = await tx.execute<{ id: string; title: string }>(
+    sql`SELECT id, title FROM jobs WHERE id IN (${ids})`,
+  );
+  return new Map(rows.rows.map((r) => [r.id, r.title]));
+}
+
 export type ScoredResult = Exclude<FitResult, { status: 'filtered' }>;
 
 /**
