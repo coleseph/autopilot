@@ -60,8 +60,8 @@ describe('built bundles (T-408 §8)', () => {
 
   it('the side panel loads its script from a file and never renders HTML from data', () => {
     const html = files['sidepanel.html'] ?? '';
-    expect(html).toMatch(/<script type="module" src="panel\.js"><\/script>/);
-    expect(html.replace(/<script[^>]*src="panel\.js"><\/script>/, '')).not.toMatch(/<script/i);
+    // Exactly one script element, and it is the panel bundle loaded from a file.
+    expect(html.match(/<script\b[^>]*>/gi)).toEqual(['<script type="module" src="panel.js">']);
     expect(html).not.toMatch(/\son[a-z]+=/i);
     expect(files['panel.js']).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   });
