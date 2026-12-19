@@ -1,0 +1,47 @@
+import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import type { AtsAdapter } from '@autopilot/ats-core';
+import type { KeyProvider } from '../answers/types';
+
+/** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
+type UserTx = object;
+
+export type IntentDecision =
+  | { readonly allowed: true; readonly policyVersion: string }
+  | { readonly allowed: false; readonly reason: 'kill_switch' | 'lane_not_auto' | 'not_ready' };
+
+/**
+ * The Auto runner's API seam (T-409). Every method takes the raw `Authorization` header: the
+ * one-time attempt token is the only credential, and a missing, malformed, replayed, expired or
+ * wrong token all answer the same 401.
+ */
+export interface AutoAttemptService {
+  bundle(authorization: string | undefined, traceId: string): Promise<AutoBundle>;
+  submitIntent(authorization: string | undefined, traceId: string): Promise<IntentDecision>;
+  result(authorization: string | undefined, body: AutoAttemptResultBody): Promise<void>;
+}
+
+/** A file the plan attaches, read from the clean bucket by the file service (owner only). */
+export interface AttachedFile {
+  readonly bytes: Uint8Array;
+  readonly name: string;
+  readonly mimeType: string;
+}
+
+export interface AutoAttemptOptions {
+  readonly db: { withUserTx<T>(userId: string, fn: (tx: UserTx) => Promise<T>): Promise<T> };
+  readonly keys: KeyProvider;
+  /** Adapters whose pages the runner may fill. */
+  readonly adapters: readonly Pick<AtsAdapter, 'ats' | 'detect'>[];
+  /** Reads a resume the plan attaches. Returns null for any file the user does not own. */
+  readFile(userId: string, fileId: string): Promise<AttachedFile | null>;
+  /** `feature_flags.auto_runner` (off for everyone until the go-live gate passes). */
+  autoAvailable(userId: string): Promise<boolean>;
+  /**
+   * The global `auto.kill` switch (T-510). Required, and a throw counts as on: Auto never submits
+   * when the switch cannot be read.
+   */
+  autoKilled(tx: UserTx): Promise<boolean>;
+  /** Fixture hosts (tests, staging) are accepted as targets only when this is set. */
+  readonly allowFixtureHosts?: boolean;
+  readonly now?: () => Date;
+}
