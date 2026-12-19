@@ -16,6 +16,7 @@ export {
 export { GhostTimerInput, registerGhostTimer } from './ghost.js';
 export {
   drainOutboxOnce,
+  forwardNeedsYouResolution,
   startsWorkflow,
   type DrainResult,
   type OutboxHandler,
