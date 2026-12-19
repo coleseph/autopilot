@@ -45,9 +45,8 @@ describe('worker composition (T-701 AC 2)', () => {
     for (const topic of OUTBOX_TOPICS) {
       const roles = [general, privacy].filter((r) => r.topics.includes(topic)).length;
       const unconsumed = UNCONSUMED_TOPICS[topic] !== undefined;
-      // Known gaps, each logged at boot: notifications have no production sender until T-717, and
-      // the Auto submit workflow has no runner launcher until T-409 builds it.
-      const later = topic.startsWith('notify.') || topic === 'workflow.submit';
+      // Notifications have no production sender until T-717 (logged at boot).
+      const later = topic.startsWith('notify.');
       expect(roles, topic).toBe(unconsumed || later ? 0 : 1);
     }
   });
@@ -67,7 +66,6 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
     expect(general.composed.disabled).toEqual([
-      'workflow.submit (no runner launcher yet, T-409)',
       'notify.* (senders are T-717)',
       'workflow.resume_import (fails closed until the import key)',
     ]);

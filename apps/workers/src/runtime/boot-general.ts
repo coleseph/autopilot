@@ -166,9 +166,7 @@ function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
 }
 
 export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
-  // T-409: the Auto submit workflow needs the ECS runner launcher, which does not exist yet; Auto
-  // stays off (auto_runner flag) and workflow.submit stays pending until it does.
-  ctx.disabled.push('workflow.submit (no runner launcher yet, T-409)');
+  // workflow.submit is in UNCONSUMED_TOPICS (T-409): no ECS runner launcher or autoAvailable yet.
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   const voice = buildVoice(ctx);

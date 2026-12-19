@@ -59,8 +59,9 @@ configured` with what stays off):
 - Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
   every import ends `extraction_failed` without reading the file, until the
   dedicated import key lands (watchdog decision, option b).
-- The Auto submit workflow (`workflow.submit`) is not composed: it needs the ECS
-  runner launcher (T-409), and Auto is off for everyone (`auto_runner`) until then.
+- The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
+  T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
+  everyone (`auto_runner`) until then.
 - Notifications have no production sender until T-717; outside dev and test the
   `notify.*` topics stay pending.
 
@@ -87,4 +88,7 @@ staging the outreach agent's crawl is blocked by design.
 Account deletion erases every version under `users/`, `exports/`, `exports-tmp/`,
 `traces/` and `audio/` followed by the user id, in the documents, quarantine and
 traces buckets (`AccountDeletionObjects`, `AccountDeletionListVersions` on the
-privacy role; prefixes in `infra/src/constructs/storage.ts`).
+privacy role; prefixes in `infra/src/constructs/storage.ts`, pinned equal to the
+worker's list by an infra test). None of the three buckets has Object Lock, which
+would make a version undeletable and the deletion step retry forever; the infra test
+fails if one gains it (that bucket would need a crypto-shred path instead).
