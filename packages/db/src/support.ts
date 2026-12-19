@@ -206,6 +206,12 @@ export interface StaffTx {
     action: 'staff.sign_in' | 'staff.sign_in_failed' | 'staff.session.revoke_all',
     detail: string,
   ): Promise<void>;
+  /** Break-glass audit row (request, approve, issue). Approval needs an admin; all need a registered key. */
+  recordBreakglass(
+    actorId: string,
+    action: 'breakglass.request' | 'breakglass.approve' | 'breakglass.issue',
+    detail: string,
+  ): Promise<void>;
   /** Admin only. */
   createStaff(
     actorId: string,
@@ -263,6 +269,9 @@ function wrapStaff(tx: SupportDbTx): StaffTx {
     },
     async record(staffId, action, detail) {
       await tx.execute(sql`select staff_record(${staffId}::uuid, ${action}, ${detail})`);
+    },
+    async recordBreakglass(actorId, action, detail) {
+      await tx.execute(sql`select staff_breakglass_record(${actorId}::uuid, ${action}, ${detail})`);
     },
     async createStaff(actorId, i) {
       const res = await tx.execute<{ id: string }>(

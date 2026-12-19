@@ -81,4 +81,22 @@
       say('Sign-in with the security key failed.', true);
     }
   });
+  document.querySelectorAll('.approve-bg').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const id = btn.dataset.id;
+        say('Touch your security key when it lights up.');
+        const { options } = await post('/breakglass/' + id + '/approve/options');
+        options.challenge = b64uToBytes(options.challenge);
+        (options.allowCredentials ?? []).forEach((c) => {
+          c.id = b64uToBytes(c.id);
+        });
+        const got = await navigator.credentials.get({ publicKey: options });
+        await post('/breakglass/' + id + '/approve/verify', { response: cred(got) });
+        go('/breakglass');
+      } catch (e) {
+        say('Approval failed. The request may have expired, or you may be its requester.', true);
+      }
+    });
+  });
 })();
