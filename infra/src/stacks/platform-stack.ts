@@ -7,6 +7,7 @@ import { BudgetAlarms } from '../constructs/budget.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
+import { KeyUseAlarm } from '../constructs/key-use-alarm.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
@@ -45,8 +46,9 @@ export class PlatformStack extends Stack {
       logKey: this.keys.telemetry,
       retainData,
     });
-    new Audit(this, 'Audit', {
+    const audit = new Audit(this, 'Audit', {
       envName: config.name,
+      retainData,
       logArchive: this.storage.logArchive,
       key: this.keys.telemetry,
       dataBuckets: [
@@ -54,6 +56,7 @@ export class PlatformStack extends Stack {
         this.storage.traces,
         this.storage.practiceAudio,
         this.storage.deletionLedger,
+        this.storage.compliance,
       ],
     });
     const secrets = new AppSecrets(this, 'Secrets', {
@@ -100,11 +103,18 @@ export class PlatformStack extends Stack {
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');
 
     new BudgetAlarms(this, 'Budget', { config, key: this.keys.telemetry });
-    new Observability(this, 'Observability', {
+    const observability = new Observability(this, 'Observability', {
       config,
       key: this.keys.telemetry,
       logGroups: Object.values(this.compute.logGroups),
       loadBalancer: this.edge.loadBalancer,
+    });
+    new KeyUseAlarm(this, 'WorkersDekUnwrap', {
+      envName: config.name,
+      trailLogGroup: audit.trailLogGroup,
+      dataKey: this.keys.data,
+      role: this.compute.taskRoles.workers,
+      topic: observability.topic,
     });
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });

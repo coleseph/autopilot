@@ -606,3 +606,21 @@ describe('applications pipeline (T-505)', () => {
     await page.close();
   });
 });
+
+describe('interview queue (T-506)', () => {
+  it('shows the three buckets, links only verified senders, and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews`);
+    await page.locator('h1').waitFor();
+    for (const h of [/Ready to schedule/, /Upcoming/, /Follow-ups/])
+      expect(await page.getByRole('heading', { name: h }).count()).toBe(1);
+    const links = await page.locator('main a[target="_blank"]').count();
+    expect(links).toBe(3);
+    expect(await page.locator('main').innerText()).toContain('could not verify the sender');
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.close();
+  });
+});

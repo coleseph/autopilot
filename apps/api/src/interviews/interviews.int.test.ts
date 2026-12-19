@@ -1,0 +1,138 @@
+/** T-506 interview queue routes against real Postgres: list, moves, ownership (404, never 403). Skipped when DATABASE_URL is unset. */
+import { randomUUID } from 'node:crypto';
+import { createDataAccess, insertInterviewItem, type DataAccess } from '@autopilot/db';
+import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDeps } from '../../test/helpers';
+import { buildApp } from '../app';
+import type { Database } from '../deps';
+import { createInterviewsService } from './service';
+
+const A = randomUUID();
+const B = randomUUID();
+
+describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgres)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  let app: FastifyInstance;
+  let itemId = '';
+
+  const call = (user: string, method: string, url: string, body?: object) =>
+    app.inject({
+      method: method as 'GET',
+      url,
+      headers: { 'x-test-user': user, 'x-csrf-token': 'csrf-1' },
+      ...(body ? { payload: body } : {}),
+    });
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    const url = new URL(DATABASE_URL ?? '');
+    url.pathname = `/${tdb.name}`;
+    data = createDataAccess({ connectionString: url.href });
+    for (const [id, n] of [
+      [A, 'a'],
+      [B, 'b'],
+    ] as const)
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        id,
+        `w_${n}`,
+        `${n}@x.test`,
+      ]);
+    const ev = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO email_events (user_id, gmail_message_id, category) VALUES ($1, 'm1', 'interview_scheduling') RETURNING id",
+      [A],
+    );
+    itemId =
+      (await data.withUserTx(A, (tx) =>
+        insertInterviewItem(tx, {
+          userId: A,
+          emailEventId: ev.rows[0]?.id ?? '',
+          applicationId: null,
+          schedulingUrl: 'https://calendly.com/x/30min',
+          provider: 'calendly',
+          senderVerified: true,
+          replyBy: new Date('2026-12-22T23:59:59Z'),
+        }),
+      )) ?? '';
+    const db: Database = {
+      withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
+      ping: () => Promise.resolve(),
+    };
+    app = await buildApp(
+      testDeps({
+        db,
+        interviews: createInterviewsService(),
+        principals: {
+          resolve: (h) =>
+            Promise.resolve(
+              typeof h['x-test-user'] === 'string'
+                ? {
+                    userId: h['x-test-user'],
+                    audience: 'web' as const,
+                    csrfToken: 'csrf-1',
+                    authTime: Math.floor(Date.now() / 1000),
+                  }
+                : null,
+            ),
+        },
+      }),
+    );
+  });
+  afterAll(async () => {
+    await app.close();
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('lists only the caller own items, with the link and reply-by', async () => {
+    const res = await call(A, 'GET', '/v1/interviews');
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<{ items: { id: string; schedulingUrl: string; status: string }[] }>();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      id: itemId,
+      schedulingUrl: 'https://calendly.com/x/30min',
+      status: 'to_schedule',
+    });
+    expect((await call(B, 'GET', '/v1/interviews')).json<{ items: unknown[] }>().items).toEqual([]);
+  });
+
+  it('another user gets 404 on every id route, and nothing changes', async () => {
+    for (const [path, body] of [
+      ['schedule', { scheduledAt: '2026-12-30T15:00:00.000Z' }],
+      ['thank-you', undefined],
+      ['dismiss', undefined],
+    ] as const)
+      expect((await call(B, 'POST', `/v1/interviews/${itemId}/${path}`, body)).statusCode).toBe(
+        404,
+      );
+    expect(
+      (await call(A, 'GET', '/v1/interviews')).json<{ items: { status: string }[] }>().items[0]
+        ?.status,
+    ).toBe('to_schedule');
+  });
+
+  it('thank-you before scheduling is a conflict; schedule then thank-you finishes the item', async () => {
+    expect((await call(A, 'POST', `/v1/interviews/${itemId}/thank-you`)).statusCode).toBe(409);
+    const s = await call(A, 'POST', `/v1/interviews/${itemId}/schedule`, {
+      scheduledAt: '2026-12-30T15:00:00.000Z',
+    });
+    expect(s.statusCode, s.body).toBe(200);
+    expect(s.json()).toEqual({ itemId, status: 'scheduled' });
+    expect((await call(A, 'POST', `/v1/interviews/${itemId}/thank-you`)).json()).toEqual({
+      itemId,
+      status: 'done',
+    });
+    expect((await call(A, 'GET', '/v1/interviews')).json<{ items: unknown[] }>().items).toEqual([]);
+    expect((await call(A, 'POST', `/v1/interviews/${itemId}/dismiss`)).statusCode).toBe(409);
+  });
+
+  it('rejects a malformed time', async () => {
+    expect(
+      (await call(A, 'POST', `/v1/interviews/${itemId}/schedule`, { scheduledAt: 'tomorrow' }))
+        .statusCode,
+    ).toBe(400);
+  });
+});

@@ -48,6 +48,12 @@ import {
   gmailStatus,
   gmailUndo,
 } from './inbox';
+import {
+  interviewsDismiss,
+  interviewsList,
+  interviewsSchedule,
+  interviewsThankYou,
+} from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingGet } from './billing';
@@ -123,6 +129,10 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'interviews.list': interviewsList,
+  'interviews.schedule': interviewsSchedule,
+  'interviews.thankYou': interviewsThankYou,
+  'interviews.dismiss': interviewsDismiss,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
