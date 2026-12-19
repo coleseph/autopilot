@@ -24,7 +24,7 @@ describe('sealed values', () => {
 
 describe('admin session', () => {
   const key = sealKey(secret, 'session');
-  const who = { staffId: '3f0c2a64-6f5e-4f33-9d0e-0a6d1d1f3b11', authSubject: 'sub' };
+  const who = { staffId: '3f0c2a64-6f5e-4f33-9d0e-0a6d1d1f3b11', authSubject: 'sub', epoch: 0 };
   it('expires after 30 idle minutes and 8 hours in total', () => {
     const s = newSession('full', who, 1_000_000);
     const token = sealSession(key, s);
