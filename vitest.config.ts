@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // The web app's tsconfig keeps JSX for Next; tests render it with the automatic runtime.
+        oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'unit',
           include: ['**/*.test.{ts,tsx}'],

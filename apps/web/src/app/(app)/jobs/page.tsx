@@ -2,7 +2,6 @@ import type { QueueItem } from '@autopilot/contracts';
 import { Badge, Button, Card, EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
 import { loadFeed, loadProfiles } from '../../../lib/jobs-api.js';
 import {
   FAILURE_TEXT,
@@ -22,6 +21,7 @@ import {
   type FeedLane,
 } from '../../../lib/jobs-view.js';
 import { acceptAction, skipAction } from './actions.js';
+import { serverDeps } from '../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -93,14 +93,7 @@ function Card1({ item, profile, lane }: { item: QueueItem; profile: string; lane
 
 export default async function JobsPage({ searchParams }: Props) {
   const q = await searchParams;
-  const jar = await cookies();
-  const deps = {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  const deps = await serverDeps();
   const error = one(q.error);
   const notice = one(q.notice);
   const banner =

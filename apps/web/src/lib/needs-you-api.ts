@@ -10,12 +10,17 @@ import {
   type NeedsYouItem,
   type NeedsYouOutcome,
 } from '@autopilot/contracts';
+import { LIST_PAGE_SIZE } from './page-size.js';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type ApiDeps = SupportApiDeps;
 
 export function loadNeedsYou(deps: ApiDeps): Promise<Outcome<readonly NeedsYouItem[]>> {
-  return call(deps, async (opts) => (await callRoute(needsYouList, undefined, opts)).items);
+  return call(
+    deps,
+    async (opts) =>
+      (await callRoute(needsYouList, { query: { limit: LIST_PAGE_SIZE } }, opts)).items,
+  );
 }
 
 export interface ResolveInput {

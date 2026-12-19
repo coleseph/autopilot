@@ -11,10 +11,10 @@ import {
   type ApplicationDetailView,
   type ApplicationListItem,
 } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import { call, type SupportApiDeps } from '../lib/support-api.js';
 import { PipelineUnavailableError, type PipelineSource } from './source-types.js';
 import { STATE_LABEL, type PipelineApplication } from './view.js';
+import { serverDeps } from '../lib/server-api.js';
 
 /** Pages read per request of the board: 10 x 50 applications; the Applications page says when cut. */
 export const MAX_PAGES = 10;
@@ -75,14 +75,7 @@ export function fromDetail(d: ApplicationDetailView): PipelineApplication {
 }
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 export function createApiPipelineSource(): PipelineSource {

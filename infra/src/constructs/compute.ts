@@ -48,7 +48,13 @@ export type ServiceName = 'api' | 'workers' | 'privacyWorkers';
  */
 export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> = {
   // Sign-in, Gmail consent, Checkout and the Customer Portal, Stripe webhook verification.
-  api: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key', 'stripe-webhook-secret'],
+  api: [
+    'workos-api-key',
+    'google-oauth-client',
+    'stripe-secret-key',
+    'stripe-webhook-secret',
+    'kv-key-secret',
+  ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [
     'anthropic-api-key',

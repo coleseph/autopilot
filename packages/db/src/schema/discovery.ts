@@ -1,6 +1,7 @@
 /** Domain: discovery (doc 04 section 3). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
 import {
+  smallint,
   type AnyPgColumn,
   bigint,
   boolean,
@@ -73,6 +74,7 @@ export const companyBoards = pgTable(
     etag: text('etag'), // S0
     failureCount: integer('failure_count').default(0).notNull(), // S0
     retiredAt: timestamp('retired_at', TZ), // S0
+    listingHeldAt: timestamp('listing_held_at', TZ), // S0
     discoveredVia: text('discovered_via'), // S0
     ...timestamps(),
   },
@@ -105,6 +107,8 @@ export const jobs = pgTable(
     firstSeenAt: timestamp('first_seen_at', TZ), // S0
     lastSeenAt: timestamp('last_seen_at', TZ), // S0
     closedAt: timestamp('closed_at', TZ), // S0
+    missingCount: smallint('missing_count').default(0).notNull(), // S0
+    firstMissingAt: timestamp('first_missing_at', TZ), // S0
     contentHash: text('content_hash'), // S0
     version: integer('version'), // S0
     termsFlags: jsonb('terms_flags').notNull(), // S0

@@ -20,9 +20,9 @@
 Option 1.
 
 - **Store.** `apps/api/src/auth/kv-valkey.ts` implements `KvStore` on the `ioredis` client (Valkey speaks the same protocol). `incr` and the rate-limit `hit` are single-key Lua scripts (`INCR` plus `EXPIRE`/`PEXPIRE` on the first hit), `take` is `GETDEL` and `setNx` is `SET NX EX`, so every operation is atomic and cluster-mode safe.
-- **Keys.** `hashKeys` turns every logical key into `ap:` + HMAC-SHA256(key secret, key). No user id, pairing id, email, IP or token reaches the store. The key secret is its own 32-byte secret.
+- **Keys.** `hashKeys` turns every logical key into `ap:` + HMAC-SHA256(key secret, key). No user id, pairing id, email, IP or token reaches the store. The key secret is its own 32-byte secret. Values may hold ids such as a user id (private subnet, TLS, IAM auth, short TTLs), but never a token, secret, code or any S2 or S3 field in clear.
 - **Rate limits.** `kvRateLimitStore` is the `@fastify/rate-limit` store. It keeps one fixed window per route and caller in the same store, so a limit of N holds at N across tasks.
-- **Fail closed.** No command is retried, and each command has a 500 ms deadline, including while the client reconnects. Every failure becomes `KvUnavailableError`, an `unavailable` AppError (503). Anything that needs auth state therefore ends in 503 and grants nothing: pairing, token exchange, extension bearer tokens, step-up and lockout. `auth`-class routes also get the store error from the rate limiter. Other routes fall back to a strict local limit, a quarter of their normal limit per task. Each failure is logged as `kv.unavailable`, so an outage is visible.
+- **Fail closed.** No command is retried, and each command has a 500 ms deadline, including while the client reconnects. Every failure becomes `KvUnavailableError`, an `unavailable` AppError (503). Anything that needs auth state therefore ends in 503 and grants nothing: pairing, token exchange, extension bearer tokens, step-up and lockout. `auth`- and `llm`-class routes also get the store error from the rate limiter (`llm` because model spend is the cost-abuse surface, and N tasks each allowing a local share could exceed the budget the limit protects). Other routes fall back to a strict local limit, a quarter of their normal limit per task. Each failure is logged as `kv.unavailable`, so an outage is visible.
 - **Infra (T-709 part 2).**
   - A `Cache` construct with a serverless Valkey cache in the private isolated subnets.
   - A security group open only to the API service on 6379.
@@ -37,6 +37,12 @@ Option 1.
 - One more managed service. Its cost is small at our size, and it puts no load on Postgres.
 - Tests run the same `KvStore` contract against `MemoryKv` and a real Valkey (a CI service container), so the two cannot drift.
 - T-714 (the shared per-host crawl budget) uses the same store.
+
+## Wiring (part 2)
+
+- Infra: `infra/src/constructs/cache.ts` (`Cache`). Stack outputs `KvEndpoint`, `KvCacheName` and `KvUser`; the secret `kv-key-secret` (32 random bytes) goes to the API task only.
+- The API connects with `createValkeyKvWithIam({ url: 'rediss://<KvEndpoint>:6379', keySecret, username: <KvUser>, refreshMs, token: iamTokenProvider({ cacheName, userId: <KvUser>, region }) })` (`apps/api/src/auth/kv-iam.ts`). Tokens last 15 minutes and are refreshed with `AUTH` every 10; connections live up to 12 hours and reconnect with a fresh token.
+- The Valkey user may run only the commands in `KV_COMMANDS`, on keys `ap:*`; the `default` user is disabled.
 
 ## Unblocks
 
