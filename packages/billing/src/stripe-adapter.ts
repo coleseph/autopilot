@@ -10,8 +10,10 @@ import Stripe from 'stripe';
 import {
   IdempotencyKeySchema,
   STRIPE_HOSTED_URL,
+  MeterIdentifierSchema,
   StripeCustomerIdSchema,
   StripeSubscriptionIdSchema,
+  UserIdSchema,
   type RefundOutcome,
   type StripePort,
   type StripeSubscriptionSnapshot,
@@ -169,6 +171,35 @@ export function createStripeAdapter(options: StripeAdapterOptions): StripePort {
         return_url: returnUrl,
       });
       return hosted(session.url);
+    },
+
+    async reportMeterEvent(e) {
+      if (!Number.isSafeInteger(e.value) || e.value <= 0) throw new Error('meter value');
+      await stripe.billing.meterEvents.create(
+        {
+          event_name: e.eventName,
+          payload: {
+            stripe_customer_id: StripeCustomerIdSchema.parse(e.customerId),
+            value: String(e.value),
+          },
+          identifier: MeterIdentifierSchema.parse(e.identifier),
+          timestamp: Math.floor(e.timestamp.getTime() / 1000),
+        },
+        { idempotencyKey: `autopilot:meter:${e.identifier}` },
+      );
+    },
+
+    async customersForUser(userId) {
+      const user = UserIdSchema.parse(userId);
+      const out: string[] = [];
+      // Search is eventually consistent (about a minute), which a nightly reconcile tolerates.
+      for await (const c of stripe.customers.search({
+        query: `metadata['user_id']:'${user}'`,
+        limit: PAGE,
+      })) {
+        out.push(StripeCustomerIdSchema.parse(c.id));
+      }
+      return out;
     },
   };
 }

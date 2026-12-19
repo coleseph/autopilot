@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-86 tables, 938 columns: 5 S3, 67 S2, 561 S1, 305 S0.
+86 tables, 941 columns: 5 S3, 67 S2, 564 S1, 305 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1437,6 +1437,9 @@ Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing recor
 | `meter` | S1 |  |  |
 | `quantity` | S1 |  |  |
 | `period` | S1 |  |  |
+| `meter_state` | S1 |  |  |
+| `meter_sent_at` | S1 |  |  |
+| `source_id` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

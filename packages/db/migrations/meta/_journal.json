@@ -232,6 +232,13 @@
       "when": 1797687969615,
       "tag": "0036_t604_contacts_validate",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797689202822,
+      "tag": "0037_t508_usage_meter",
+      "breakpoints": true
     }
   ]
 }

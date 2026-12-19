@@ -106,9 +106,24 @@ export const usageLedger = pgTable(
     meter: text('meter').notNull(), // S1
     quantity: bigint('quantity', { mode: 'number' }).notNull(), // S1
     period: text('period'), // S1
+    /** pending | sent | local | expired (T-508 part 3b, migration 0037). */
+    meterState: text('meter_state').notNull().default('pending'), // S1
+    meterSentAt: timestamp('meter_sent_at', TZ), // S1
+    /** The act this row counts (application id); one row per (meter, act). */
+    sourceId: uuid('source_id'), // S1
     ...timestamps(),
   },
-  (t) => [index('usage_ledger_user_idx').on(t.userId)],
+  (t) => [
+    index('usage_ledger_user_idx').on(t.userId),
+    uniqueIndex('usage_ledger_source_key').on(t.meter, t.sourceId),
+    index('usage_ledger_meter_pending_idx')
+      .on(t.userId, t.createdAt)
+      .where(sql`${t.meterState} = 'pending'`),
+    check(
+      'usage_ledger_meter_state_ck',
+      sql`${t.meterState} IN ('pending', 'sent', 'local', 'expired')`,
+    ),
+  ],
 );
 
 /** subscriptions (user, T-508). Retention: 7 years (billing records). Card data never touches our systems (Stripe Checkout/Elements). */

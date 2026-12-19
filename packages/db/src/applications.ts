@@ -16,6 +16,7 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { recordUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
@@ -154,6 +155,16 @@ export async function applyTransition(
         ...(input.trace.carrier ? { trace: input.trace.carrier } : {}),
       },
       idempotencyKey: `${eventId}:${effect.topic}`,
+    });
+  }
+  if (result.to === 'submitted') {
+    // Metered in the same transaction as the act (T-508 section 8); once per application.
+    await recordUsage(tx, {
+      userId: row.userId,
+      meter: 'applications_submitted',
+      quantity: 1,
+      sourceId: row.id,
+      at: new Date(),
     });
   }
   return { ...result, applicationId: row.id, eventId };
