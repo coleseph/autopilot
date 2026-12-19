@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "turbo run typecheck",
-    "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js .",
+    "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run --project unit --passWithNoTests",
