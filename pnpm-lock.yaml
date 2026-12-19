@@ -281,6 +281,9 @@ importers:
       '@aws-sdk/client-cloudwatch-logs':
         specifier: ^3.1194.0
         version: 3.1194.0
+      '@aws-sdk/client-ecs':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@aws-sdk/client-lambda':
         specifier: ^3.1194.0
         version: 3.1194.0
@@ -666,6 +669,10 @@ packages:
 
   '@aws-sdk/client-cloudwatch-logs@3.1194.0':
     resolution: {integrity: sha512-faYFApqYJt7ZyNW5JamGOcmt4TJ5rLizdOkg40+Yk/Ys9nlIXLKwTFvy+vVpWNTMtxxNJNnQlzKvFOpB9kNvPA==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-ecs@3.1194.0':
+    resolution: {integrity: sha512-jdswih5e/LmMbI+AERdGW4d8x8c241EIY33NjDzRZSwWLCuHESPWWcwi3z9eWxZDGwR/ZRI99IJGHn1KrC7ojA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-kms@3.1194.0':
@@ -3534,6 +3541,17 @@ snapshots:
       tslib: 2.9.1
 
   '@aws-sdk/client-cloudwatch-logs@3.1194.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.3
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-ecs@3.1194.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/credential-provider-node': 3.973.2

@@ -268,6 +268,15 @@ export class AutoRunner extends Construct {
     );
     principal.addToPrincipalPolicy(
       new iam.PolicyStatement({
+        sid: 'ListAttemptEnvFileVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: [this.handoff.bucketArn],
+        // Release lists the versions of one attempt's file to delete every one of them.
+        conditions: { StringLike: { 's3:prefix': `${HANDOFF_PREFIX}*` } },
+      }),
+    );
+    principal.addToPrincipalPolicy(
+      new iam.PolicyStatement({
         sid: 'HandOffAttemptEnvFile',
         actions: ['s3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion'],
         resources: [this.handoff.arnForObjects(`${HANDOFF_PREFIX}*`)],

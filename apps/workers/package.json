@@ -25,6 +25,7 @@
     "@autopilot/sources": "workspace:*",
     "@autopilot/speech": "workspace:*",
     "@aws-sdk/client-cloudwatch-logs": "^3.1194.0",
+    "@aws-sdk/client-ecs": "^3.1194.0",
     "@aws-sdk/client-lambda": "^3.1194.0",
     "@aws-sdk/client-s3": "^3.1194.0",
     "@dbos-inc/dbos-sdk": "5.9.0",
