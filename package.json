@@ -29,13 +29,16 @@
     "privacy:reapply-deletions": "tsx apps/workers/src/privacy/reapply-cli.ts",
     "billing:cogs": "tsx apps/workers/src/billing/cogs-cli.ts",
     "speech:bakeoff": "tsx packages/speech/bakeoff/live.ts",
-    "ops:switch": "tsx apps/workers/src/ops/switch.ts"
+    "ops:switch": "tsx apps/workers/src/ops/switch.ts",
+    "load": "tsx tools/load/run.ts"
   },
   "devDependencies": {
     "@autopilot/contracts": "workspace:*",
     "@eslint/js": "^10.0.1",
+    "@types/autocannon": "^7.12.7",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "autocannon": "^9.0.0",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
     "pg": "^8.23.1",
