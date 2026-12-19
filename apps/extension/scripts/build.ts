@@ -3,7 +3,7 @@
  * script per adapter, and manifest.json from `manifestFor`. No minification, so the bundle test
  * can read what ships. Usage:
  *   tsx apps/extension/scripts/build.ts --target test --api http://127.0.0.1:4000 \
- *     --app http://127.0.0.1:3000 --version 0.1.0 [--out dir]
+ *     --app http://127.0.0.1:3000 --files http://127.0.0.1:4566 --version 0.1.0 [--out dir]
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -20,12 +20,18 @@ export interface BuildOptions {
   readonly target: BuildTarget;
   readonly apiOrigin: string;
   readonly appOrigin: string;
+  readonly filesOrigin: string;
   readonly version: string;
   readonly outDir: string;
 }
 
 export async function buildExtension(o: BuildOptions): Promise<string> {
-  const manifest = manifestFor({ target: o.target, apiOrigin: o.apiOrigin, version: o.version });
+  const manifest = manifestFor({
+    target: o.target,
+    apiOrigin: o.apiOrigin,
+    filesOrigin: o.filesOrigin,
+    version: o.version,
+  });
   new URL(o.appOrigin);
   rmSync(o.outDir, { recursive: true, force: true });
   mkdirSync(join(o.outDir, 'content'), { recursive: true });
@@ -49,6 +55,7 @@ export async function buildExtension(o: BuildOptions): Promise<string> {
       __AUTOPILOT_BUILD_TARGET__: JSON.stringify(o.target),
       __AUTOPILOT_API_ORIGIN__: JSON.stringify(o.apiOrigin),
       __AUTOPILOT_APP_ORIGIN__: JSON.stringify(o.appOrigin),
+      __AUTOPILOT_FILES_ORIGIN__: JSON.stringify(new URL(o.filesOrigin).origin),
     },
   });
   writeFileSync(join(o.outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -61,18 +68,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       target: { type: 'string' },
       api: { type: 'string' },
       app: { type: 'string' },
+      files: { type: 'string' },
       version: { type: 'string', default: '0.1.0' },
       out: { type: 'string' },
     },
   });
   const target = values.target ?? '';
   if (!(BUILD_TARGETS as readonly string[]).includes(target)) throw new Error('--target required');
-  if (values.api === undefined || values.app === undefined)
-    throw new Error('--api and --app required');
+  if (values.api === undefined || values.app === undefined || values.files === undefined)
+    throw new Error('--api, --app and --files required');
   const out = await buildExtension({
     target: target as BuildTarget,
     apiOrigin: values.api,
     appOrigin: values.app,
+    filesOrigin: values.files,
     version: values.version,
     outDir: resolve(values.out ?? join(root, 'dist', target)),
   });

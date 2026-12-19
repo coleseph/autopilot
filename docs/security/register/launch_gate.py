@@ -479,4 +479,7 @@ CARRYOVERS = [
     {"id": "CO-13", "sourcePr": 181, "status": "open", "fixPr": None,
      "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
                 "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
+    {"id": "CO-14", "sourcePr": 190, "status": "open", "fixPr": None,
+     "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
+                "before the voice_practice flag can evaluate on."},
 ]

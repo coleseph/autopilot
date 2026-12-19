@@ -84,7 +84,7 @@ export const SYSTEM_SCOPES = {
   },
   /**
    * Stripe meter reporter (T-508 section 8): lists user ids with usage still to report through the
-   * app_billing_meter_users() SECURITY DEFINER function (migration 0037); no cross-user policy.
+   * app_billing_meter_users() SECURITY DEFINER function (migration 0038); no cross-user policy.
    * Each user's rows are then read and marked under `billing_sync` for that user.
    */
   billing_meter: {

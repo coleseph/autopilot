@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-86 tables, 941 columns: 5 S3, 67 S2, 564 S1, 305 S0.
+88 tables, 966 columns: 5 S3, 68 S2, 581 S1, 312 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -78,6 +78,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
+| [`practice_schedule`](#practice_schedule) | Coach/agents | user | yes | S1 | T-602 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`system_checks`](#system_checks) | Platform | global | no | S0 | T-602 | overwritten by each check |
 | [`agent_runs`](#agent_runs) | Coach/agents | user | yes | S1 | T-607 | 1 year |
 | [`agent_actions`](#agent_actions) | Coach/agents | user | yes | S2 | T-607 | 1 year |
 | [`outbound_drafts`](#outbound_drafts) | Coach/agents | user | yes | S2 | T-607 | 1 year |
@@ -1221,8 +1223,51 @@ Owner **user** · RLS **yes** · item T-602 · retention: audio 24 h; rest until
 | `transcript` | S2 | F |  |
 | `rubric_scores` | S1 |  |  |
 | `feedback` | S1 | F |  |
+| `mode` | S1 |  | voice \| text |
+| `status` | S1 |  | awaiting_answer \| transcribing \| scoring \| done \| failed |
+| `question_key` | S1 |  | pack:<id> \| req:<id> \| common:<id> |
+| `question_text` | S1 | F | from our packs and templates only |
+| `duration_ms` | S1 |  |  |
+| `metrics` | S1 |  | numbers only: speaking time, words, pace, filler counts |
+| `judgement` | S2 | F | the model's categories and transcript quotes; the per-user score cache |
+| `score_key` | S0 |  | hash of rubric version, prompt version, question and transcript |
+| `rubric_version` | S0 |  |  |
+| `stt_provider` | S0 |  |  |
+| `stt_job_id` | S1 |  | random provider job name; carries no user or session id |
+| `failure` | S1 |  | stt_failed \| too_short \| too_long \| no_speech \| score_unavailable |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### practice_schedule
+
+Owner **user** · RLS **yes** · item T-602 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S1 |  |  |
+| `box` | S1 |  | Leitner box 1 to 5 |
+| `due_at` | S1 |  |  |
+| `last_score` | S1 |  |  |
+| `last_session_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Platform
+
+#### system_checks
+
+Owner **global** · RLS **no** · item T-602 · retention: overwritten by each check
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `name` | S0 |  | e.g. aws_ai_opt_out |
+| `ok` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `detail_code` | S0 |  |  |
+
+### Coach/agents
 
 #### agent_runs
 
