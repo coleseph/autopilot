@@ -16,6 +16,16 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.putOverride': { params: OVERRIDE, body: { value: '150000' } },
   'profiles.deleteOverride': { params: OVERRIDE },
   'profiles.resolved': { params: P },
+  'files.createUpload': {
+    body: {
+      purpose: 'resume',
+      filename: 'cv.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1000,
+    },
+  },
+  'files.complete': { params: { id: R1 } },
+  'files.download': { params: { id: R1 } },
 };
 
 export const demoFixtures: Record<string, RouteFixture> = {

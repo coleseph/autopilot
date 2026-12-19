@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>
+  <title>Mail Filters</title>
+  <entry>
+    <category term='filter'></category>
+    <title>Mail Filter</title>
+    <content></content>
+    <apps:property name='hasTheWord' value='to:(you+jobs@gmail.com)'/>
+    <apps:property name='label' value='Autopilot'/>
+    <apps:property name='shouldNeverSpam' value='true'/>
+  </entry>
+  <entry>
+    <category term='filter'></category>
+    <title>Mail Filter</title>
+    <content></content>
+    <apps:property name='hasTheWord' value='from:(greenhouse-mail.io OR greenhouse.io OR hire.lever.co OR lever.co OR ashbyhq.com OR smartrecruiters.com OR workable.com OR recruitee.com OR jobvite.com OR icims.com OR teamtailor.com OR breezy.hr OR bamboohr.com)'/>
+    <apps:property name='label' value='Autopilot'/>
+    <apps:property name='shouldNeverSpam' value='true'/>
+  </entry>
+  <entry>
+    <category term='filter'></category>
+    <title>Mail Filter</title>
+    <content></content>
+    <apps:property name='hasTheWord' value='to:(you+jobs@gmail.com) (&quot;we have decided not to move forward&quot; OR &quot;decided to move forward with other candidates&quot; OR &quot;not moving forward with your application&quot; OR &quot;will not be moving forward&quot; OR &quot;we will not be proceeding&quot; OR &quot;we regret to inform you&quot; OR &quot;position has been filled&quot; OR &quot;not been selected&quot; OR &quot;no longer being considered&quot; OR &quot;chosen to pursue other candidates&quot;)'/>
+    <apps:property name='label' value='Autopilot/Closed'/>
+    <apps:property name='shouldSkipInbox' value='true'/>
+  </entry>
+</feed>

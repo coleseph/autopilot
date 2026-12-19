@@ -19,3 +19,21 @@ export {
   type SystemTxRequest,
   type Tx,
 } from './tx.js';
+export {
+  applyTransition,
+  ApplicationNotFoundError,
+  readApplicationHead,
+  type ApplicationHead,
+  type AppliedTransition,
+  type ApplyTransitionInput,
+  type TraceRef,
+} from './applications.js';
+export {
+  claimOutbox,
+  enqueueOutbox,
+  markOutboxDelivered,
+  markOutboxFailed,
+  OUTBOX_LEASE_SECONDS,
+  OUTBOX_MAX_ATTEMPTS,
+  type OutboxMessage,
+} from './outbox.js';

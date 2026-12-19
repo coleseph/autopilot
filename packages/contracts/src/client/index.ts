@@ -6,6 +6,14 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    files: {
+      complete: (...a: ArgsTuple<R['files.complete']>) =>
+        callRoute(routes['files.complete'], a[0], opts),
+      createUpload: (...a: ArgsTuple<R['files.createUpload']>) =>
+        callRoute(routes['files.createUpload'], a[0], opts),
+      download: (...a: ArgsTuple<R['files.download']>) =>
+        callRoute(routes['files.download'], a[0], opts),
+    },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
       ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),

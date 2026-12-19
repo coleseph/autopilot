@@ -1,0 +1,163 @@
+/**
+ * Application lifecycle contracts (T-107, doc 04 section 4): states, events,
+ * actors, outbox topics and workflow inputs. Every payload here is ids and
+ * enums only (T-005 S1, TM-DB-06): no field can carry free text, so the
+ * outbox and the DBOS system tables never hold S2/S3 values.
+ */
+import { z } from 'zod';
+
+export const APPLICATION_STATES = [
+  'discovered',
+  'matched',
+  'skipped',
+  'queued',
+  'drafting',
+  'drafted',
+  'awaiting_review',
+  'auto_ready',
+  'manual_prep',
+  'needs_you',
+  'submitting',
+  'submitted',
+  'failed_retryable',
+  'failed_final',
+  'acknowledged',
+  'assessment',
+  'interview_requested',
+  'interviewing',
+  'rejected',
+  'offer',
+  'ghosted',
+  'withdrawn',
+] as const;
+export type ApplicationState = (typeof APPLICATION_STATES)[number];
+export const ApplicationStateSchema = z.enum(APPLICATION_STATES);
+
+export const LANES = ['auto', 'one_tap', 'manual'] as const;
+export type Lane = (typeof LANES)[number];
+export const LaneSchema = z.enum(LANES);
+
+export const APPLICATION_EVENTS = [
+  'match',
+  'skip',
+  'queue',
+  'start_draft',
+  'draft_ready',
+  'route_to_lane',
+  'start_submit',
+  'submit_succeeded',
+  'submit_failed_retryable',
+  'submit_failed_final',
+  'retry_submit',
+  'give_up',
+  'mark_submitted_manually',
+  'raise_needs_you',
+  'resolve_needs_you',
+  'withdraw',
+  'acknowledge',
+  'assessment_received',
+  'interview_requested',
+  'interview_scheduled',
+  'rejected',
+  'offer_received',
+  'ghost_timeout',
+] as const;
+export type ApplicationEvent = (typeof APPLICATION_EVENTS)[number];
+export const ApplicationEventSchema = z.enum(APPLICATION_EVENTS);
+
+/** Initial states a new applications row may be inserted with (DB trigger enforces the same list). */
+export const INITIAL_STATES = [
+  'discovered',
+  'matched',
+  'queued',
+] as const satisfies readonly ApplicationState[];
+
+const UUID = z.uuid();
+const NAME = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
+
+/**
+ * Who caused a transition (written to application_events.actor):
+ * `user:<uuid>`, `system`, `worker:<name>` or `agent:<name>`.
+ */
+export const ActorSchema = z.union([
+  z.templateLiteral(['user:', UUID]),
+  z.literal('system'),
+  z.templateLiteral(['worker:', NAME]),
+  z.templateLiteral(['agent:', NAME]),
+]);
+export type Actor = z.infer<typeof ActorSchema>;
+
+/** Reason codes for application_events.reason: a closed enum, never free text. */
+export const TRANSITION_REASONS = [
+  'user_action',
+  'lane_policy',
+  'captcha_or_login_wall',
+  'unmapped_required_field',
+  'missing_answer',
+  'knockout_question',
+  'ats_error',
+  'network_error',
+  'retries_exhausted',
+  'email_signal',
+  'no_response_timeout',
+  'job_closed',
+] as const;
+export type TransitionReason = (typeof TRANSITION_REASONS)[number];
+export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
+
+/** Trace carrier (T-105 design section 3.3): W3C headers only. */
+export const TraceCarrierPayloadSchema = z
+  .object({
+    traceparent: z.string().regex(/^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/),
+    tracestate: z
+      .string()
+      .max(512)
+      .regex(/^[\x20-\x7e]*$/)
+      .optional(),
+  })
+  .strict();
+
+/** Outbox topics and their payload schemas. Payloads: ids and enums only. */
+export const OUTBOX_PAYLOADS = {
+  'workflow.draft': z
+    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  'workflow.submit': z
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      lane: LaneSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  'workflow.ghost_timer': z
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      days: z.int().min(1).max(365),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  'notify.needs_you': z
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      reason: TransitionReasonSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  'notify.status_change': z
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      toState: ApplicationStateSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+} as const;
+export type OutboxTopic = keyof typeof OUTBOX_PAYLOADS;
+export const OUTBOX_TOPICS = Object.keys(OUTBOX_PAYLOADS) as OutboxTopic[];
+export type OutboxPayload<T extends OutboxTopic> = z.infer<(typeof OUTBOX_PAYLOADS)[T]>;
+
+/** Days without any signal before a submitted application becomes `ghosted`. */
+export const GHOST_AFTER_DAYS = 30;

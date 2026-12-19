@@ -132,7 +132,18 @@ export function defineRoute<const C extends RouteContract>(
       setStatus: (code: number) => void reply.status(code),
     } as unknown as Omit<HandlerContext<C>, 'tx'>;
     let result: unknown;
-    if (principal && contract.auth.kind !== 'public') {
+    if (principal && contract.auth.kind !== 'public' && contract.externalIo) {
+      // Ownership in a short transaction; the handler (external I/O) runs after it closes.
+      if (contract.auth.kind === 'owner') {
+        const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
+        const owned = await app.autopilot.db.withUserTx(
+          principal.userId,
+          (tx) => impl.ownership?.(tx, principal, id) ?? Promise.resolve(false),
+        );
+        if (!owned) throw new AppError('not_found', 'Not found');
+      }
+      result = await impl.handler({ ...base, tx: null });
+    } else if (principal && contract.auth.kind !== 'public') {
       result = await app.autopilot.db.withUserTx(principal.userId, async (tx) => {
         if (contract.auth.kind === 'owner') {
           const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';

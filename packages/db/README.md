@@ -40,3 +40,10 @@ DATABASE_URL=... pnpm --filter @autopilot/db seed:titles -- --onet-dir ./onet --
 ```
 
 Idempotent (upsert on `title_catalog_title_source_key`). Titles are folded with `normalizeTitle` (shared with search in `apps/api/src/catalog`). Run as the worker or migrator role.
+
+## Application state and outbox (T-107)
+
+- `applyTransition(tx, { applicationId, event, actor, reason?, trace })` is the only writer of `applications.state`: it locks the row, validates the edge with `@autopilot/core`, updates the state, appends `application_events` and enqueues the side effects in the caller's transaction.
+- Migration 0006: `applications_state_guard` rejects any state change unless `app.state_transition` names that row (set only by `applyTransition`), and new rows must start in discovered, matched or queued; the deferred `applications_state_event` trigger rejects, at commit, a state change without its matching `application_events` row.
+- Outbox (`src/outbox.ts`): `enqueueOutbox` validates payloads against `OUTBOX_PAYLOADS` (ids and enums only) and dedupes on the key; `claimOutbox` leases rows for 5 minutes with `SKIP LOCKED`, sends invalid rows to `dead`; `markOutboxFailed` backs off 30 s doubling to 1 h, dead after 8 attempts.
+- `@autopilot/db/testing` exports the throwaway-database helper for other packages' integration tests.

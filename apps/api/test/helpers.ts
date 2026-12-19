@@ -4,8 +4,11 @@ import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
+import { createFilesService } from '../src/files/service';
+import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
 import { defineRoute } from '../src/routing/defineRoute';
+import { MemoryFilesRepo, MemoryObjectStore } from './files-doubles';
 
 export const USER_A = '018f0000-0000-7000-8000-00000000000a';
 export const USER_B = '018f0000-0000-7000-8000-00000000000b';
@@ -63,7 +66,27 @@ export const fakeProfiles: ProfilesService = {
 };
 
 export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
+  const filesRepo = new MemoryFilesRepo();
+  void filesRepo.insert({
+    id: R1,
+    userId: USER_A,
+    purpose: 'resume',
+    objectKey: `users/${USER_A}/resume/${R1}`,
+    originalFilename: 'cv.pdf',
+    mimeSniffed: 'application/pdf',
+    sizeBytes: 10,
+    sha256: 'a'.repeat(64),
+    scanStatus: 'clean',
+    scanEngineVersion: 'test',
+    dekEncrypted: false,
+  });
   return {
+    filesRepo,
+    files: createFilesService({
+      repo: filesRepo,
+      store: new MemoryObjectStore(),
+      scanner: createEicarScanner(),
+    }),
     config: testConfig(),
     db: okDb,
     profiles: fakeProfiles,

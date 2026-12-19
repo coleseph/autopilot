@@ -1,5 +1,7 @@
 import type { Audience } from '@autopilot/contracts';
 import type { Config } from './config';
+import type { FilesRepo } from './files/ports';
+import type { FilesService } from './files/service';
 import type { ProfilesService } from './profiles/types';
 
 export interface Principal {
@@ -33,6 +35,9 @@ export interface Logger {
 }
 
 export interface AppDeps {
+  files: FilesService;
+  /** Ownership lookups for file routes (RLS-scoped, own short transaction). */
+  filesRepo: FilesRepo;
   config: Config;
   principals: PrincipalResolver;
   db: Database;

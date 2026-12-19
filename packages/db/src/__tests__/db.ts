@@ -82,3 +82,49 @@ export async function sqlState(
     return (err as { code?: string }).code ?? 'unknown';
   }
 }
+
+/**
+ * Test-only: creates an application already in `state` (T-107). New rows may start only in an
+ * initial state, so this inserts a queued row and then moves it the way applyTransition does
+ * (flag + matching application_events row in one transaction), with event `test_seed`.
+ */
+export async function seedApplication(
+  pool: pg.Pool,
+  row: {
+    userId: string;
+    state: string;
+    profileId?: string;
+    lane?: string;
+    submittedAt?: Date;
+  },
+): Promise<string> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string }>(
+      "INSERT INTO applications (user_id, profile_id, lane, ats, state) VALUES ($1, $2, $3, 'greenhouse', 'queued') RETURNING id",
+      [row.userId, row.profileId ?? null, row.lane ?? null],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) throw new Error('seedApplication: insert returned no row');
+    if (row.state !== 'queued') {
+      await client.query("SELECT set_config('app.state_transition', $1, true)", [id]);
+      await client.query('UPDATE applications SET state = $2, submitted_at = $3 WHERE id = $1', [
+        id,
+        row.state,
+        row.submittedAt ?? null,
+      ]);
+      await client.query(
+        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'queued', $3, 'test_seed', 'system')",
+        [row.userId, id, row.state],
+      );
+    }
+    await client.query('COMMIT');
+    return id;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

@@ -11,9 +11,13 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
+    "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "drizzle-orm": "0.45.4",
