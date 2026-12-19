@@ -1,0 +1,273 @@
+/**
+ * Data export archive (T-210 part 5, docs/design/T-210.md section 2): collect every user-owned
+ * table from the register-derived plan under the user's own RLS scope, decrypt the `E` columns
+ * with the user's DEK, build `manifest.json` + `tables/<table>.json` as a ZIP, encrypt the archive
+ * with the same DEK and store it at `exports/<userId>/<exportId>.zip.enc`.
+ *
+ * Fails closed: if the DEK cannot be unwrapped or any value fails to decrypt, the export is
+ * `failed` and nothing is stored (design 4: never ship ciphertext or blanks). The key is fetched
+ * before any transaction (KMS is I/O), and no transaction is held across the store call.
+ */
+import {
+  buildExportPlan,
+  buildManifest,
+  EXPORT_CONTEXT_TABLES,
+  type ExportManifest,
+  type ExportTablePlan,
+} from '@autopilot/core';
+import type { UserKey, UserKeyring } from '@autopilot/crypto';
+import { decryptField, exportJobs, type DataAccess, type Tx } from '@autopilot/db';
+import { currentTraceId } from '@autopilot/observability';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { buildZip, type ZipEntry } from './zip.js';
+
+export interface ExportStore {
+  /** Writes the sealed archive (SSE-KMS on top in S3). */
+  put(objectKey: string, body: Uint8Array): Promise<void>;
+}
+
+export interface ExportDeps {
+  readonly data: DataAccess;
+  readonly keyring: Pick<UserKeyring, 'get'>;
+  readonly store: ExportStore;
+  readonly now?: () => Date;
+  /** Defaults to the register-derived plan; tests may narrow it. */
+  readonly plan?: readonly ExportTablePlan[];
+}
+
+export type ExportRow = Record<string, unknown>;
+
+export const EXPORT_PAGE_SIZE = 1_000;
+export const EXPORT_TTL_DAYS = 7;
+const IDENT = /^[a-z_][a-z0-9_]{0,62}$/u;
+
+export const exportObjectKey = (userId: string, exportId: string): string =>
+  `exports/${userId}/${exportId}.zip.enc`;
+
+/** FieldRef binding the sealed archive to its user and export (AAD), like every DEK ciphertext. */
+export const exportArchiveRef = (userId: string, exportId: string) =>
+  ({ userId, table: 'export_jobs', column: 'archive', rowId: exportId }) as const;
+
+export class ExportNotAllowedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ExportNotAllowedError';
+  }
+}
+
+const scope = (reason: string, userId: string) => ({
+  scope: 'workflow_step' as const,
+  userId,
+  reason,
+  traceId: currentTraceId() ?? randomUUID(),
+});
+
+/** Step 1: `queued` (or a retried `running`) becomes `running`; anything else is refused. */
+export async function startExport(
+  deps: ExportDeps,
+  userId: string,
+  exportId: string,
+): Promise<void> {
+  const rows = await deps.data.withSystemTx(scope('start export', userId), (tx) =>
+    tx
+      .update(exportJobs)
+      .set({ status: 'running' })
+      .where(
+        and(
+          eq(exportJobs.id, exportId),
+          eq(exportJobs.userId, userId),
+          inArray(exportJobs.status, ['queued', 'running']),
+        ),
+      )
+      .returning({ id: exportJobs.id }),
+  );
+  if (rows.length === 0) throw new ExportNotAllowedError('export is not queued');
+}
+
+function plainValue(v: unknown): unknown {
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === 'bigint') return v.toString();
+  if (Buffer.isBuffer(v)) return { base64: v.toString('base64') };
+  return v;
+}
+
+async function collectTable(
+  tx: Tx,
+  key: UserKey,
+  userId: string,
+  t: ExportTablePlan,
+): Promise<ExportRow[]> {
+  if (!IDENT.test(t.table)) throw new Error(`bad table name ${t.table}`);
+  const kept = t.columns.filter((c) => c.treatment !== 'omit');
+  for (const c of kept) if (!IDENT.test(c.name)) throw new Error(`bad column name ${c.name}`);
+  const names = [...new Set(['id', ...kept.map((c) => c.name)])];
+  const owner = t.table === 'users' ? 'id' : 'user_id';
+  const select = sql.join(
+    names.map((n) => sql.identifier(n)),
+    sql`, `,
+  );
+  const out: ExportRow[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const page: { rows: ExportRow[] } = await tx.execute<ExportRow>(sql`
+      SELECT ${select} FROM ${sql.identifier(t.table)}
+       WHERE ${sql.identifier(owner)} = ${userId}
+         ${after === null ? sql`` : sql`AND id > ${after}`}
+       ORDER BY id LIMIT ${EXPORT_PAGE_SIZE}`);
+    for (const row of page.rows) {
+      const rowId = String(row['id']);
+      const clean: ExportRow = {};
+      for (const c of kept) {
+        const v = row[c.name];
+        if (c.treatment === 'decrypt') {
+          clean[c.name] =
+            v === null || v === undefined
+              ? null
+              : decryptField(
+                  key,
+                  { userId, table: t.table, column: c.name, rowId },
+                  v as Uint8Array,
+                );
+        } else {
+          clean[c.name] = plainValue(v);
+        }
+      }
+      if (!kept.some((c) => c.name === 'id')) clean['id'] = rowId;
+      out.push(clean);
+    }
+    if (page.rows.length < EXPORT_PAGE_SIZE) return out;
+    after = String(page.rows.at(-1)?.['id']);
+  }
+}
+
+/** Job context next to the user's own applications and matches only (AB-03, AB-15). */
+async function addJobContext(tx: Tx, rows: ExportRow[]): Promise<void> {
+  const ids = [...new Set(rows.map((r) => r['job_id']).filter((v) => typeof v === 'string'))];
+  if (ids.length === 0) return;
+  const res = await tx.execute<{
+    id: string;
+    title: string;
+    canonical_url: string | null;
+    company: string | null;
+  }>(sql`
+    SELECT j.id, j.title, j.canonical_url, c.name AS company
+      FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+     WHERE j.id = ANY(${`{${ids.join(',')}}`}::uuid[])`);
+  const byId = new Map(res.rows.map((j) => [j.id, j]));
+  for (const r of rows) {
+    const j = typeof r['job_id'] === 'string' ? byId.get(r['job_id']) : undefined;
+    r['job'] =
+      j === undefined
+        ? null
+        : { jobId: j.id, title: j.title, companyName: j.company, canonicalUrl: j.canonical_url };
+  }
+}
+
+/** Step 2: every planned table, one short transaction per table. */
+export async function collectExport(
+  deps: ExportDeps,
+  key: UserKey,
+  userId: string,
+): Promise<Map<string, ExportRow[]>> {
+  const plan = deps.plan ?? buildExportPlan();
+  const tables = new Map<string, ExportRow[]>();
+  for (const t of plan) {
+    if (t.excluded !== undefined) continue;
+    const rows = await deps.data.withSystemTx(scope(`export ${t.table}`, userId), async (tx) => {
+      const collected = await collectTable(tx, key, userId, t);
+      if (EXPORT_CONTEXT_TABLES.includes(t.table)) await addJobContext(tx, collected);
+      return collected;
+    });
+    tables.set(t.table, rows);
+  }
+  return tables;
+}
+
+export function buildExportArchive(args: {
+  exportId: string;
+  userId: string;
+  now: Date;
+  plan: readonly ExportTablePlan[];
+  tables: ReadonlyMap<string, readonly ExportRow[]>;
+}): { archive: Uint8Array; manifest: ExportManifest } {
+  const rowCounts: Record<string, number> = {};
+  const entries: ZipEntry[] = [];
+  const enc = new TextEncoder();
+  for (const [table, rows] of [...args.tables].sort(([a], [b]) => a.localeCompare(b))) {
+    rowCounts[table] = rows.length;
+    entries.push({ name: `tables/${table}.json`, data: enc.encode(JSON.stringify(rows, null, 1)) });
+  }
+  const manifest = buildManifest({
+    exportId: args.exportId,
+    userId: args.userId,
+    now: args.now,
+    plan: args.plan,
+    rowCounts,
+    files: 0,
+  });
+  entries.unshift({ name: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 2)) });
+  return { archive: buildZip(entries), manifest };
+}
+
+export async function markExportReady(
+  deps: ExportDeps,
+  userId: string,
+  exportId: string,
+): Promise<Date> {
+  const expiresAt = new Date((deps.now?.() ?? new Date()).getTime() + EXPORT_TTL_DAYS * 86_400_000);
+  await deps.data.withSystemTx(scope('export ready', userId), (tx) =>
+    tx
+      .update(exportJobs)
+      .set({ status: 'ready', expiresAt })
+      .where(and(eq(exportJobs.id, exportId), eq(exportJobs.status, 'running'))),
+  );
+  return expiresAt;
+}
+
+export async function markExportFailed(
+  deps: ExportDeps,
+  userId: string,
+  exportId: string,
+): Promise<void> {
+  await deps.data.withSystemTx(scope('export failed', userId), (tx) =>
+    tx
+      .update(exportJobs)
+      .set({ status: 'failed' })
+      .where(and(eq(exportJobs.id, exportId), eq(exportJobs.status, 'running'))),
+  );
+}
+
+export interface ExportResult {
+  readonly objectKey: string;
+  readonly manifest: ExportManifest;
+  readonly expiresAt: Date;
+}
+
+/** Collect, archive, seal and store one export; on any failure the job is `failed` and nothing is stored. */
+export async function runExport(
+  deps: ExportDeps,
+  userId: string,
+  exportId: string,
+): Promise<ExportResult> {
+  await startExport(deps, userId, exportId);
+  try {
+    const key = await deps.keyring.get(userId);
+    const tables = await collectExport(deps, key, userId);
+    const { archive, manifest } = buildExportArchive({
+      exportId,
+      userId,
+      now: deps.now?.() ?? new Date(),
+      plan: deps.plan ?? buildExportPlan(),
+      tables,
+    });
+    const sealed = key.encrypt(exportArchiveRef(userId, exportId), archive);
+    const objectKey = exportObjectKey(userId, exportId);
+    await deps.store.put(objectKey, sealed);
+    const expiresAt = await markExportReady(deps, userId, exportId);
+    return { objectKey, manifest, expiresAt };
+  } catch (err) {
+    await markExportFailed(deps, userId, exportId);
+    throw err;
+  }
+}

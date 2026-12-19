@@ -20,6 +20,7 @@
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@dbos-inc/dbos-sdk": "5.9.0",
     "drizzle-orm": "0.45.4",
     "pdfjs-dist": "6.5.438",
