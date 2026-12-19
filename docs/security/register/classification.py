@@ -82,7 +82,8 @@ table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal
 table("profiles", "Profiles", "user", "T-202", KEEP, U(
     ("name", "S1", "F"), ("is_default", "S1"), ("autonomy", "S1", "", "manual | one_tap | auto"),
     ("daily_cap", "S1", "", "bounded by the hard ceiling in T-311"), ("weekly_cap", "S1"),
-    ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1")))
+    ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1"),
+    ("cover_template_approved_at", "S1", "", "set when the user approves the first cover letter written for this profile (T-403)")))
 table("profile_titles", "Profiles", "user", "T-202", KEEP, U(
     ("profile_id", "S1"), ("title_id", "S1", "", "FK title_catalog"), ("seniority_level_id", "S1"),
     ("priority", "S1")))

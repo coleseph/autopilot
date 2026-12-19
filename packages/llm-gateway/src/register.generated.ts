@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'aaa3532ddc6f8f6ce5475669b0510295bef4dee3c6fd1e7b2af09622df6bd6d7';
+export const REGISTER_HASH = '4621e6c5fc2d9c1ee49ba4e98d202564f24cb77cc568e982cf2eeba72025844c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -634,6 +634,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profiles.archived_at': { cls: 'S1', flags: '' },
   'profiles.autonomy': { cls: 'S1', flags: '' },
   'profiles.contact_email_override': { cls: 'S2', flags: 'N' },
+  'profiles.cover_template_approved_at': { cls: 'S1', flags: '' },
   'profiles.created_at': { cls: 'S1', flags: '' },
   'profiles.daily_cap': { cls: 'S1', flags: '' },
   'profiles.fit_threshold': { cls: 'S1', flags: '' },

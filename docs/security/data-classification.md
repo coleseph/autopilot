@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-77 tables, 836 columns: 5 S3, 55 S2, 514 S1, 262 S0.
+77 tables, 837 columns: 5 S3, 55 S2, 515 S1, 262 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -200,6 +200,7 @@ Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes
 | `fit_threshold` | S1 |  |  |
 | `contact_email_override` | S2 | N |  |
 | `archived_at` | S1 |  |  |
+| `cover_template_approved_at` | S1 |  | set when the user approves the first cover letter written for this profile (T-403) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
