@@ -63,7 +63,6 @@ export function normalizeType(raw: string): string {
     .replace(/^timestamp(\(\d\))? without time zone$/, 'timestamp')
     .replace(/^character varying/, 'varchar')
     .replace(/^character\(/, 'char(')
-    .replace(/^double precision$/, 'double precision')
     .replace(/\s+/g, ' ')
     .trim();
 }
