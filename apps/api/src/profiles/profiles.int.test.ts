@@ -24,6 +24,7 @@ import { createTestAuth } from '../../test/auth-helpers';
 import {
   fakeAnswers,
   fakeExperience,
+  fakeInterviews,
   fakeExtension,
   fakeNeedsYou,
   fakeQueue,
@@ -141,6 +142,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         experience: fakeExperience,
         applications: createApplicationsService(),
         needsYou: fakeNeedsYou,
+        interviews: fakeInterviews,
         extension: fakeExtension,
         queue: fakeQueue,
         billing: fakeBilling,

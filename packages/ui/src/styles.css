@@ -220,3 +220,15 @@ body {
     padding: var(--ap-space-3);
   }
 }
+
+/* Links and inputs inside lists of actions: at least 24px tall with room around them (WCAG 2.2 target size). */
+.ap-link-target {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--ap-space-1, 4px) 0;
+}
+.ap-input {
+  min-height: 44px;
+  padding: 0 var(--ap-space-2);
+  font: inherit;
+}

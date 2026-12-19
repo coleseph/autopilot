@@ -3,8 +3,9 @@
  * body or sender address is ever written (TM-INB-02). Cross-user questions go through the
  * SECURITY DEFINER functions in migration 0020 and return a count or user ids, never rows.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Ciphertext } from '@autopilot/crypto';
+import { interviewItems } from './schema/coach.js';
 import { emailEvents, gmailConnections, undoLog } from './schema/inbox.js';
 import type { Tx } from './tx.js';
 
@@ -140,6 +141,10 @@ export async function updateGmailConnection(
 /** Purges everything derived from the mailbox (AC 3): undo log, events and the connection row. */
 export async function deleteGmailData(tx: Tx, userId: string): Promise<void> {
   await tx.delete(undoLog).where(eq(undoLog.userId, userId));
+  // Interview items made from mailbox events go with them (they reference email_events).
+  await tx
+    .delete(interviewItems)
+    .where(and(eq(interviewItems.userId, userId), isNotNull(interviewItems.emailEventId)));
   await tx.delete(emailEvents).where(eq(emailEvents.userId, userId));
   await tx.delete(gmailConnections).where(eq(gmailConnections.userId, userId));
 }

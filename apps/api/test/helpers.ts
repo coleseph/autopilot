@@ -24,6 +24,7 @@ import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
 import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
+import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
@@ -279,6 +280,14 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
+export const fakeInterviews: InterviewsService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
+  thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
+  dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
+};
+
 export const fakeBilling: BillingService = {
   get: () =>
     Promise.resolve({
@@ -371,6 +380,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     experience: fakeExperience,
     applications: fakeApplications,
     needsYou: fakeNeedsYou,
+    interviews: fakeInterviews,
     extension: fakeExtension,
     queue: fakeQueue,
     billing: fakeBilling,

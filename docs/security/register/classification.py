@@ -326,7 +326,8 @@ table("recommendations", "Insights", "user", "T-507", "1 year", U(
 table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
     ("application_id", "S1"), ("email_event_id", "S1"),
     ("scheduling_url", "S2", "U", "extracted link; opened by the user, never fetched by us"),
-    ("deadline_at", "S1"), ("status", "S1")))
+    ("deadline_at", "S1", "", "reply-by time from the email"), ("status", "S1"),
+    ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1")))
 table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(
     ("application_id", "S1"), ("questions", "S1", "F"), ("company_brief", "S1", "F"), ("sources", "S0", "U"),
     ("fact_ids", "S1")))

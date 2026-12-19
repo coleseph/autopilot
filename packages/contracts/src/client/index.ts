@@ -117,6 +117,16 @@ export function createClient(opts: ClientOptions) {
       gmail_undo: (...a: ArgsTuple<R['inbox.gmail_undo']>) =>
         callRoute(routes['inbox.gmail_undo'], a[0], opts),
     },
+    interviews: {
+      dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>
+        callRoute(routes['interviews.dismiss'], a[0], opts),
+      list: (...a: ArgsTuple<R['interviews.list']>) =>
+        callRoute(routes['interviews.list'], a[0], opts),
+      schedule: (...a: ArgsTuple<R['interviews.schedule']>) =>
+        callRoute(routes['interviews.schedule'], a[0], opts),
+      thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
+        callRoute(routes['interviews.thankYou'], a[0], opts),
+    },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
     },

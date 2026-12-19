@@ -12,6 +12,7 @@ export * from './routes/openapi';
 export * from './routes/profiles';
 export * from './routes/support';
 export * from './routes/needs-you';
+export * from './routes/interviews';
 export * from './routes/extension';
 export * from './routes/queue';
 export * from './routes/billing';
