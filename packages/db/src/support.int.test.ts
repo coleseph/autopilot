@@ -418,6 +418,60 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
     }
   });
 
+  it('every other migrator-owned definer function pins the support gates closed (catalog test)', async () => {
+    const { rows } = await tdb.pool.query<{ proname: string; proconfig: string[] | null }>(
+      `select p.proname, p.proconfig from pg_proc p join pg_roles r on r.oid = p.proowner
+       where p.prosecdef and r.rolname = 'autopilot_migrator'
+         and p.proname not like 'support\\_%' and p.proname <> 'app_support_authorize'`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const cfg = r.proconfig ?? [];
+      for (const g of ['app.support_user', 'app.support_scope', 'app.support_check']) {
+        expect(cfg, `${r.proname} must pin ${g}`).toContain(`${g}=`);
+      }
+    }
+  });
+
+  it('forged gate settings from another role open nothing in a pinned definer function', async () => {
+    const q = (t: string) => tdb.pool.query(t);
+    await q(`create function t512_probe_open() returns bigint language sql security definer volatile
+      set search_path = public as $$ select count(*) from applications $$`);
+    await q(`create function t512_probe_pinned() returns bigint language sql security definer volatile
+      set search_path = public set app.support_user to '' set app.support_scope to '' set app.support_check to ''
+      as $$ select count(*) from applications $$`);
+    for (const f of ['t512_probe_open', 't512_probe_pinned']) {
+      await q(`alter function ${f}() owner to autopilot_migrator`);
+      await q(`grant execute on function ${f}() to autopilot_app`);
+    }
+    const forged = (fn: string) =>
+      asRole(tdb.pool, 'autopilot_app', userB, async (c) => {
+        await c.query(
+          "select set_config('app.support_user', $1, true), set_config('app.support_scope', 'applications_summary', true), set_config('app.support_check', 'on', true)",
+          [userA],
+        );
+        const r = await c.query<{ n: string }>(`select ${fn}() as n`);
+        return Number(r.rows[0]?.n);
+      });
+    try {
+      // The unpinned function shows why pinning is required: the forged gate opens user A's rows to it.
+      expect(await forged('t512_probe_open')).toBeGreaterThan(0);
+      expect(await forged('t512_probe_pinned')).toBe(0);
+      // The real definer functions the app and worker can run are pinned the same way.
+      const pinned = await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+        await c.query(
+          "select set_config('app.support_user', $1, true), set_config('app.support_scope', 'account', true)",
+          [userA],
+        );
+        const r = await c.query<{ id: string | null }>("select app_auth_user_id('w_b') as id");
+        return r.rows[0]?.id;
+      });
+      expect(pinned).toBe(userB);
+    } finally {
+      for (const f of ['t512_probe_open', 't512_probe_pinned']) await q(`drop function ${f}()`);
+    }
+  });
+
   it('no staff account exists after migrations (no default accounts)', async () => {
     const fresh = await createTestDatabase();
     try {

@@ -372,3 +372,20 @@ REVOKE ALL ON FUNCTION app_support_authorize(uuid, uuid, text), app_support_clos
 GRANT EXECUTE ON FUNCTION support_read_account(uuid, uuid), support_read_applications_summary(uuid, uuid),
   support_read_inbox_summary(uuid, uuid), support_read_agent_activity(uuid, uuid),
   support_read_profile_structure(uuid, uuid), support_list_grants(), support_revoke_sessions(uuid, text) TO autopilot_support;
+
+--> statement-breakpoint
+-- The support gates are transaction-local settings that any role can set, and the policies above apply
+-- to every function owned by autopilot_migrator. So every OTHER migrator-owned SECURITY DEFINER function
+-- pins the gates closed for its own duration (a function-level SET overrides the caller's value). A catalog
+-- test fails CI for any definer function that forgets.
+ALTER FUNCTION app_auth_user_id(text) SET app.support_user TO '';
+--> statement-breakpoint
+ALTER FUNCTION app_auth_user_id(text) SET app.support_scope TO '';
+--> statement-breakpoint
+ALTER FUNCTION app_auth_user_id(text) SET app.support_check TO '';
+--> statement-breakpoint
+ALTER FUNCTION app_intent_exemplar_candidates(timestamptz, integer, integer, integer) SET app.support_user TO '';
+--> statement-breakpoint
+ALTER FUNCTION app_intent_exemplar_candidates(timestamptz, integer, integer, integer) SET app.support_scope TO '';
+--> statement-breakpoint
+ALTER FUNCTION app_intent_exemplar_candidates(timestamptz, integer, integer, integer) SET app.support_check TO '';

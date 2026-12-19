@@ -138,6 +138,8 @@ export async function withSupportTx<T>(
   fn: (tx: SupportTx) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    // The functions are executable by this role only; every call runs as it, whatever login role the pool uses.
+    await tx.execute(sql`set local role autopilot_support`);
     await tx.execute(sql`select set_config('app.staff_id', ${staff.staffId}, true)`);
     await tx.execute(sql`select set_config('app.trace_id', ${staff.traceId}, true)`);
     return fn(wrap(tx));
