@@ -70,5 +70,20 @@ export class Keys extends Construct {
         conditions: { StringEquals: { 'aws:SourceAccount': account } },
       }),
     );
+    // Without this, CloudWatch alarms cannot publish to the KMS-encrypted alarm topic and fail silently.
+    this.telemetry.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowCloudWatchAlarmsToPublish',
+        principals: [new iam.ServicePrincipal('cloudwatch.amazonaws.com')],
+        actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+        resources: ['*'],
+        conditions: {
+          StringEquals: { 'aws:SourceAccount': account },
+          ArnLike: {
+            'aws:SourceArn': `arn:aws:cloudwatch:${region}:${account}:alarm:autopilot-${props.envName}-*`,
+          },
+        },
+      }),
+    );
   }
 }
