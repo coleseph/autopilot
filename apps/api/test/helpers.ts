@@ -238,6 +238,25 @@ export const fakeAgents: AgentsApiService = {
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
 export const fakeApplications: ApplicationsService = {
+  list: () => Promise.resolve({ items: [], nextCursor: null, total: 0 }),
+  detail: (_tx, userId, id) =>
+    Promise.resolve(
+      OWNERS[id] === userId
+        ? {
+            id,
+            title: 'Engineer',
+            company: 'Example',
+            profile: 'Backend',
+            state: 'queued' as const,
+            lane: null,
+            updatedAt: new Date(0).toISOString(),
+            strength: null,
+            strengthParts: [],
+            timeline: [],
+            emails: [],
+          }
+        : null,
+    ),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),

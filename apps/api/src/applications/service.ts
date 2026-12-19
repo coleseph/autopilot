@@ -1,7 +1,13 @@
-import type { ApplicationReview, ApplicationSnapshotView } from '@autopilot/contracts';
+import type {
+  ApplicationDetailView,
+  ApplicationReview,
+  ApplicationSnapshotView,
+} from '@autopilot/contracts';
 import {
   applications,
+  getApplicationDetail,
   getCoverApproval,
+  listApplications,
   listArtifacts,
   listReviewAnswers,
   loadApplicationDraft,
@@ -31,6 +37,28 @@ export function createApplicationsService(): ApplicationsService {
   };
   return {
     ownsApplication: owns,
+    async list(tx, userId, filter) {
+      const page = await listApplications(db(tx), userId, filter);
+      return {
+        items: page.items.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })),
+        nextCursor: page.nextCursor,
+        total: page.total,
+      };
+    },
+    async detail(tx, userId, applicationId) {
+      const r = await getApplicationDetail(db(tx), userId, applicationId);
+      if (r === null) return null;
+      return {
+        ...r,
+        updatedAt: r.updatedAt.toISOString(),
+        strengthParts: r.strengthParts as ApplicationDetailView['strengthParts'],
+        timeline: r.timeline.map((e) => ({ ...e, at: e.at.toISOString() })),
+        emails: r.emails.map((e) => ({
+          ...e,
+          receivedAt: e.receivedAt === null ? null : e.receivedAt.toISOString(),
+        })),
+      };
+    },
     prepareAnswers: (tx, userId, applicationId) =>
       requestAnswerPrep(db(tx), userId, applicationId, injectCarrier()),
     async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
