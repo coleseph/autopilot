@@ -28,6 +28,8 @@ export interface ProspectJobInput {
   readonly userIntent: boolean;
   /** The user added a contact at this company themselves. */
   readonly hasUserContact: boolean;
+  /** This user's agent crawled the company's pages within the cooldown (T-604 9d): no crawl. */
+  readonly crawledRecently?: boolean;
 }
 
 export interface Prospect {
@@ -38,6 +40,7 @@ export interface Prospect {
   readonly title: string;
   readonly requirements: readonly string[];
   readonly strength: number;
+  readonly crawledRecently?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -68,6 +71,7 @@ export function eligibleProspects(
       title: j.title,
       requirements: j.requirements.slice(0, 5),
       strength: score,
+      crawledRecently: j.crawledRecently === true,
     });
   }
   return out
