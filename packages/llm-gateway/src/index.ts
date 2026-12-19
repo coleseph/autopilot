@@ -62,6 +62,7 @@ export {
 } from './routes/answer-free-text.js';
 export { COVER_LIMITS, CoverLetterOutput, coverLetter } from './routes/cover-letter.js';
 export { DraftOutreachOutput, OUTREACH_LIMITS, draftOutreach } from './routes/draft-outreach.js';
+export { DraftFollowUpOutput, FOLLOW_UP_LIMITS, draftFollowUp } from './routes/draft-follow-up.js';
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {

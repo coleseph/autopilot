@@ -355,6 +355,49 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     ]);
   });
 
+  it('undo: only the owner, only while the observed submit is the latest event', async () => {
+    const post = (user: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/applications/${appA}/undo-submit`,
+        headers: { 'x-test-user': user, 'x-test-audience': 'extension' },
+      });
+    expect((await post(B)).statusCode).toBe(404);
+    const undone = await post(A);
+    expect(undone.json()).toEqual({ state: 'awaiting_review' });
+    const ev = await q<{ event: string; actor: string }>(
+      'SELECT event, actor FROM application_events WHERE application_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1',
+      [appA],
+    );
+    expect(ev[0]).toEqual({ event: 'undo_observed_submit', actor: `user:${A}` });
+    expect(
+      await q(
+        "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'application.submit.undo'",
+        [A],
+      ),
+    ).toHaveLength(1);
+    // Nothing to undo now.
+    expect((await post(A)).statusCode).toBe(409);
+    // Submit again, then a later event (an employer acknowledgement) closes the window.
+    const again = await call(A, `/v1/applications/${appA}/outcome`, {
+      outcome: 'submitted',
+      filled: 2,
+      needsYou: 0,
+      issues: 0,
+    });
+    expect(again.json()).toEqual({ state: 'submitted', changed: true });
+    await data.withUserTx(A, (tx) =>
+      applyTransition(tx, {
+        applicationId: appA,
+        event: 'acknowledge',
+        actor: 'system',
+        trace: { traceId: null },
+      }),
+    );
+    const late = await post(A);
+    expect(late.statusCode).toBe(409);
+  });
+
   it('saves a job: URL (no fragment) and title only, once per URL, per user', async () => {
     const first = await call(A, '/v1/jobs/save', { url: URL_OK, title: '  Engineer  ' });
     const second = await call(A, '/v1/jobs/save', {

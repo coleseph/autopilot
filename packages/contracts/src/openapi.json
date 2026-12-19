@@ -251,6 +251,79 @@
         }
       }
     },
+    "/v1/applications/{applicationId}/undo-submit": {
+      "post": {
+        "operationId": "applications.undo_submit",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "discovered",
+                        "matched",
+                        "skipped",
+                        "queued",
+                        "drafting",
+                        "drafted",
+                        "awaiting_review",
+                        "auto_ready",
+                        "manual_prep",
+                        "needs_you",
+                        "submitting",
+                        "submitted",
+                        "failed_retryable",
+                        "failed_final",
+                        "acknowledged",
+                        "assessment",
+                        "interview_requested",
+                        "interviewing",
+                        "rejected",
+                        "offer",
+                        "ghosted",
+                        "withdrawn"
+                      ]
+                    }
+                  },
+                  "required": ["state"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web", "extension"],
+          "resource": "application",
+          "idParam": "applicationId"
+        }
+      }
+    },
     "/v1/extension/fill-session": {
       "post": {
         "operationId": "extension.fill_session",
@@ -3878,6 +3951,34 @@
         },
         "security": [{ "cookieSession": [] }],
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/webhooks/stripe": {
+      "post": {
+        "operationId": "billing.stripe_webhook",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "received": { "type": "boolean", "const": true } },
+                  "required": ["received"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
       }
     },
     "/v1/profiles/{profileId}/preferences": {

@@ -18,6 +18,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
+      undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>
+        callRoute(routes['applications.undo_submit'], a[0], opts),
     },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>
@@ -54,6 +56,8 @@ export function createClient(opts: ClientOptions) {
     },
     billing: {
       get: (...a: ArgsTuple<R['billing.get']>) => callRoute(routes['billing.get'], a[0], opts),
+      stripe_webhook: (...a: ArgsTuple<R['billing.stripe_webhook']>) =>
+        callRoute(routes['billing.stripe_webhook'], a[0], opts),
     },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),

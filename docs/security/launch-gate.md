@@ -16,16 +16,16 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
-| G11 | DEK unwrap isolated to a privacy worker role | blocking | 1 |
-| G12 | Review carry-overs closed | blocking | 7 |
+| G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
+| G12 | Review carry-overs closed | blocking | 9 |
 
 ## Open items
 
 ### G1 ASVS L1 + L2 verified
 
-- 21/218 mapped requirements evidenced; 35 N/A
-- 197 requirement(s) without evidence
-- still open by owning item: T-002 2, T-003 6, T-005 4, T-006 25, T-007 1, T-008 2, T-101 3, T-102 4, T-103 79, T-104 1, T-105 13, T-106 7, T-107 4, T-108 47, T-109 13, T-110 19, T-111 4, T-112 10, T-203 2, T-204 2, T-205 1, T-301 7, T-310 1, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+- 63/218 mapped requirements evidenced; 35 N/A
+- 155 requirement(s) without evidence
+- still open by owning item: T-002 2, T-003 6, T-005 4, T-006 19, T-007 1, T-008 1, T-101 3, T-102 2, T-103 58, T-104 1, T-105 12, T-106 5, T-107 4, T-108 24, T-109 12, T-110 14, T-111 4, T-112 9, T-203 2, T-204 2, T-205 1, T-301 7, T-311 5, T-402 2, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
 
 ### G2 Provider assurance reports filed
 
@@ -83,16 +83,14 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - casa/status.json: letterOfValidationOn not set
 - casa/status.json: restrictedScopeApprovedOn not set
 
-### G11 DEK unwrap isolated to a privacy worker role
-
-- infra policy test 'G11: the general workers role holds no data key statement' not present (design 7a)
-
 ### G12 Review carry-overs closed
 
-- CO-1: T-408: undo for an extension-observed submit, as TM-EXT-06 claims.
 - CO-2: T-508: billing sync idempotency key covers only the pending window.
 - CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause.
+- CO-9: Enforce workflowAllowed at registration when the worker entry point is composed: registering a disallowed workflow name throws, with a test in that PR (ADR-0026).
+- CO-10: When the ECS services exist, the G11 check also asserts the privacy service uses PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general.
+- CO-12: T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one.

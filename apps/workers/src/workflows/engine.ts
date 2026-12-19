@@ -11,6 +11,8 @@ export interface EngineOptions {
   readonly systemDatabaseUrl: string;
   readonly name?: string;
   readonly logLevel?: 'error' | 'warn' | 'info' | 'debug';
+  /** Per worker role (`executorIdFor`), so a service recovers only workflows it registered. */
+  readonly executorId?: string;
 }
 
 export function configureEngine(options: EngineOptions): void {
@@ -18,6 +20,7 @@ export function configureEngine(options: EngineOptions): void {
     name: options.name ?? 'autopilot',
     systemDatabaseUrl: options.systemDatabaseUrl,
     logLevel: options.logLevel ?? 'warn',
+    ...(options.executorId === undefined ? {} : { executorID: options.executorId }),
   });
 }
 

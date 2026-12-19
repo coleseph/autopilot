@@ -22,3 +22,14 @@ export {
   type OutboxHandler,
   type OutboxHandlers,
 } from './dispatcher.js';
+export {
+  executorIdFor,
+  handlersForRole,
+  PRIVACY_TOPICS,
+  PRIVACY_WORKFLOW_PREFIXES,
+  topicAllowed,
+  workerRoleFromEnv,
+  workflowAllowed,
+  WorkerRole,
+  WorkerRoleError,
+} from './roles.js';

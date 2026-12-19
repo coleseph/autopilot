@@ -24,6 +24,7 @@ import {
   type RefValue,
 } from '@autopilot/ats-core';
 import { AppError, type ApplicationState } from '@autopilot/contracts';
+import { InvalidTransitionError } from '@autopilot/core';
 import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
@@ -280,6 +281,34 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         }
         return recordObservedSubmit(tx, userId, applicationId, row.formSchemaId, key);
       });
+    },
+
+    async undoObservedSubmit(t, userId, applicationId) {
+      const tx = db(t);
+      try {
+        const res = await applyTransition(tx, {
+          applicationId,
+          event: 'undo_observed_submit',
+          actor: `user:${userId}`,
+          reason: 'user_action',
+          trace: { traceId: null },
+        });
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'application.submit.undo',
+          target: { type: 'application', id: applicationId },
+        });
+        return { state: res.to };
+      } catch (err) {
+        if (err instanceof InvalidTransitionError) {
+          throw new AppError('conflict', 'This submit can no longer be undone', [
+            { path: 'state', code: err.code },
+          ]);
+        }
+        if (err instanceof ApplicationNotFoundError) throw new AppError('not_found', 'Not found');
+        throw err;
+      }
     },
 
     saveJob: (tx, userId, url, title) => {
