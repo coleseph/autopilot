@@ -290,6 +290,7 @@ export const fakeExtension: ExtensionService = {
     }),
   outcome: () => Promise.resolve({ state: 'submitted', changed: true }),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  undoObservedSubmit: () => Promise.resolve({ state: 'awaiting_review' }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 

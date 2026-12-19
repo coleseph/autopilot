@@ -37,7 +37,7 @@ export const LANE_TARGET: Record<Lane, ApplicationState> = {
  * Edge targets: a fixed state, `lane` (resolved from the application's lane),
  * or `resume` (back to the state that raised needs_you).
  */
-export type Target = ApplicationState | 'lane' | 'resume';
+export type Target = ApplicationState | 'lane' | 'resume' | 'undo';
 
 export interface Edge {
   readonly from: readonly ApplicationState[];
@@ -61,6 +61,9 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   give_up: { from: ['failed_retryable'], to: 'failed_final' },
   // Extension-first (ADR-0002) and Manual lane: the user submits on the ATS page.
   mark_submitted_manually: { from: ['awaiting_review', 'manual_prep'], to: 'submitted' },
+  // T-408: back to where an extension-observed submit came from. The database half only offers
+  // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
+  undo_observed_submit: { from: ['submitted'], to: 'undo' },
   raise_needs_you: { from: PRE_SUBMIT_STATES, to: 'needs_you' },
   resolve_needs_you: { from: ['needs_you'], to: 'resume' },
   // The user may withdraw anything still open, except mid-submit.

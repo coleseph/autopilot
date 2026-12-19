@@ -121,7 +121,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-EXT-03 | TB2 | S | Stolen extension token used to call the API from elsewhere. | 15-minute audience-bound tokens, refresh rotation with reuse detection, extension tokens rejected by web-only routes, device list with revoke. | T-103 | Low |
 | TM-EXT-04 | TB9 | T,E | Malicious extension update or compromised store account ships code to every user. | MV3 with no remote code, store 2FA, release from CI only with signed provenance, CODEOWNERS on apps/extension, minimal host permissions. | T-408, T-003 | Medium |
 | TM-EXT-05 | TB3 | I | DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values. | Schema extraction keeps labels/options/types only; values stripped and a test asserts no value attributes leave the client. | T-405, T-408 | Low |
-| TM-EXT-06 | TB3 | R | Extension clicks submit, or user disputes that they submitted. | Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user. | T-408, T-411 | Low |
+| TM-EXT-06 | TB3 | R | Extension clicks submit, or user disputes that they submitted. | Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user (undo_observed_submit, audited as application.submit.undo, only while it is the latest event). | T-408, T-411 | Low |
 
 ### API: API (Fastify) behind ALB + WAF
 

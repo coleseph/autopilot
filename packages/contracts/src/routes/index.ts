@@ -1,5 +1,10 @@
 import { applicationsSnapshot } from './applications';
-import { applicationsOutcome, extensionFillSession, jobsSave } from './extension';
+import {
+  applicationsOutcome,
+  applicationsUndoSubmit,
+  extensionFillSession,
+  jobsSave,
+} from './extension';
 import { applicationsReview } from './review';
 import {
   authCallback,
@@ -83,6 +88,7 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
   'applications.outcome': applicationsOutcome,
+  'applications.undo_submit': applicationsUndoSubmit,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
