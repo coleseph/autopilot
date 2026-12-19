@@ -11,7 +11,7 @@ import {
 
 const GENDER: FormField = {
   key: 'job_application[gender]',
-  signature: 'gh:gender',
+  signature: 'gh:eeo-1',
   label: 'Gender',
   family: 'single',
   answerType: 'single_select',
@@ -26,7 +26,7 @@ const GENDER: FormField = {
 };
 const VETERAN_CUSTOM: FormField = {
   key: 'question_7',
-  signature: 'gh:veteran-custom',
+  signature: 'gh:custom-7',
   label: 'Are you a protected veteran?',
   description: 'As defined by VEVRAA.',
   family: 'single',
@@ -82,7 +82,7 @@ const row = (
 describe('fieldShapeOf', () => {
   it('carries no values, only the shape T-404 decides on', () => {
     expect(fieldShapeOf(VETERAN_CUSTOM)).toEqual({
-      signature: 'gh:veteran-custom',
+      signature: 'gh:custom-7',
       type: 'yes_no',
       required: true,
       questionText: 'Are you a protected veteran?\nAs defined by VEVRAA.',
@@ -113,8 +113,8 @@ describe('fillContextFromAnswers', () => {
     ['r:v', { value: 'No', sensitivity: 'S3' as const, intent: 'veteran_status' }],
   ]);
   const answers = [
-    row({ fieldSignature: 'gh:gender', intentKey: 'eeo_gender', answerRef: 'r:g' }),
-    row({ fieldSignature: 'gh:veteran-custom', intentKey: 'veteran_status', answerRef: 'r:v' }),
+    row({ fieldSignature: 'gh:eeo-1', intentKey: 'eeo_gender', answerRef: 'r:g' }),
+    row({ fieldSignature: 'gh:custom-7', intentKey: 'veteran_status', answerRef: 'r:v' }),
     row({
       fieldSignature: 'gh:source',
       intentKey: 'how_did_you_hear',
@@ -128,16 +128,13 @@ describe('fillContextFromAnswers', () => {
   it('fixed vendor names are exact; a confident but unreviewed cache row is not', () => {
     const ctx = fillContextFromAnswers(schema, answers, {
       mappings: new Map([
-        [
-          'gh:veteran-custom',
-          mapping({ signature: 'gh:veteran-custom', intentKey: 'veteran_status' }),
-        ],
+        ['gh:custom-7', mapping({ signature: 'gh:custom-7', intentKey: 'veteran_status' })],
       ]),
       refs,
       files: new Map(),
     });
-    expect(ctx.answers.get('gh:gender')?.exact).toBe(true);
-    expect(ctx.answers.get('gh:veteran-custom')?.exact).toBe(false);
+    expect(ctx.answers.get('gh:eeo-1')?.exact).toBe(true);
+    expect(ctx.answers.get('gh:custom-7')?.exact).toBe(false);
     expect(ctx.answers.has('gh:gone')).toBe(false);
     expect(ctx.answers.get('gh:source')?.prepared).toEqual({
       kind: 'value',
@@ -146,41 +143,41 @@ describe('fillContextFromAnswers', () => {
       factIds: ['f1'],
     });
     const plan = buildFillPlan(schema, ctx);
-    expect(plan.ops.map((o) => o.signature)).toEqual(['gh:gender', 'gh:source']);
+    expect(plan.ops.map((o) => o.signature)).toEqual(['gh:eeo-1', 'gh:source']);
     expect(plan.needsYou).toEqual([
-      expect.objectContaining({ signature: 'gh:veteran-custom', reason: 's3_not_exact' }),
+      expect.objectContaining({ signature: 'gh:custom-7', reason: 's3_not_exact' }),
     ]);
   });
 
   it('a reviewed cache row makes a custom question exact, so its S3 answer fills', () => {
     const ctx = fillContextFromAnswers(schema, answers, {
       mappings: new Map([
-        ['gh:veteran-custom', mapping({ intentKey: 'veteran_status', reviewed: true })],
+        ['gh:custom-7', mapping({ intentKey: 'veteran_status', reviewed: true })],
       ]),
       refs,
       files: new Map(),
     });
-    expect(ctx.answers.get('gh:veteran-custom')?.exact).toBe(true);
-    expect(buildFillPlan(schema, ctx).ops.map((o) => o.signature)).toContain('gh:veteran-custom');
+    expect(ctx.answers.get('gh:custom-7')?.exact).toBe(true);
+    expect(buildFillPlan(schema, ctx).ops.map((o) => o.signature)).toContain('gh:custom-7');
   });
 
   it('a reviewed row for another intent, or a vendor field with another intent, is not exact', () => {
     const ctx = fillContextFromAnswers(
       schema,
       [
-        row({ fieldSignature: 'gh:gender', intentKey: 'eeo_race', answerRef: 'r:g' }),
-        row({ fieldSignature: 'gh:veteran-custom', intentKey: 'veteran_status', answerRef: 'r:v' }),
+        row({ fieldSignature: 'gh:eeo-1', intentKey: 'eeo_race', answerRef: 'r:g' }),
+        row({ fieldSignature: 'gh:custom-7', intentKey: 'veteran_status', answerRef: 'r:v' }),
       ],
       {
         mappings: new Map([
-          ['gh:veteran-custom', mapping({ intentKey: 'disability_status', reviewed: true })],
+          ['gh:custom-7', mapping({ intentKey: 'disability_status', reviewed: true })],
         ]),
         refs,
         files: new Map(),
       },
     );
-    expect(ctx.answers.get('gh:gender')?.exact).toBe(false);
-    expect(ctx.answers.get('gh:veteran-custom')?.exact).toBe(false);
+    expect(ctx.answers.get('gh:eeo-1')?.exact).toBe(false);
+    expect(ctx.answers.get('gh:custom-7')?.exact).toBe(false);
   });
 
   it('maps unknown stored sources to user_answer and refless rows to needs-you', () => {
@@ -188,7 +185,7 @@ describe('fillContextFromAnswers', () => {
       schema,
       [
         row({ fieldSignature: 'gh:source', source: 'weird', answerRef: 'r' }),
-        row({ fieldSignature: 'gh:gender', answerRef: null }),
+        row({ fieldSignature: 'gh:eeo-1', answerRef: null }),
       ],
       { mappings: new Map(), refs, files: new Map() },
     );
@@ -197,7 +194,7 @@ describe('fillContextFromAnswers', () => {
       ref: 'r',
       source: 'user_answer',
     });
-    expect(ctx.answers.get('gh:gender')?.prepared).toEqual({
+    expect(ctx.answers.get('gh:eeo-1')?.prepared).toEqual({
       kind: 'needs_you',
       reason: 'ref_missing',
     });
