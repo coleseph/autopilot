@@ -1,6 +1,7 @@
 /** Domain: discovery (doc 04 section 3). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   doublePrecision,
@@ -18,6 +19,10 @@ import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
 import { users } from './identity.js';
 
+/** Keys every terms_flags object must carry (T-301; full shape is TermsFlagsSchema in contracts). */
+const termsFlagsCheck = (col: AnyPgColumn) =>
+  sql`jsonb_typeof(${col}) = 'object' and ${col} ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']`;
+
 /** job_sources (global, T-301). Retention: kept. */
 export const jobSources = pgTable(
   'job_sources',
@@ -25,12 +30,15 @@ export const jobSources = pgTable(
     id: pk(),
     key: text('key').notNull(), // S0
     name: text('name').notNull(), // S0
-    termsFlags: jsonb('terms_flags'), // S0
+    termsFlags: jsonb('terms_flags').notNull(), // S0
     licenceNote: text('licence_note'), // S0
     enabled: boolean('enabled').default(true).notNull(), // S0
     ...timestamps(),
   },
-  (t) => [uniqueIndex('job_sources_key_key').on(t.key)],
+  (t) => [
+    uniqueIndex('job_sources_key_key').on(t.key),
+    check('job_sources_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
+  ],
 );
 
 /** companies (global, T-304). Retention: kept; retired flag. */
@@ -97,7 +105,7 @@ export const jobs = pgTable(
     closedAt: timestamp('closed_at', TZ), // S0
     contentHash: text('content_hash'), // S0
     version: integer('version'), // S0
-    termsFlags: jsonb('terms_flags'), // S0
+    termsFlags: jsonb('terms_flags').notNull(), // S0
     ghostScore: doublePrecision('ghost_score'), // S0
     dedupeFingerprint: text('dedupe_fingerprint'), // S0
     formSchemaId: uuid('form_schema_id'), // S0
@@ -111,6 +119,7 @@ export const jobs = pgTable(
       .on(t.postedAt)
       .where(sql`closed_at is null`),
     index('jobs_title_idx').on(t.titleId),
+    check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
   ],
 );
 

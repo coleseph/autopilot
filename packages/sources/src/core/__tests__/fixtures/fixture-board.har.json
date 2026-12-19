@@ -1,0 +1,96 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-301 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording in HAR 1.2 format for the fixture connector; not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://board.fixture-ats.test/api/acme/jobs",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "etag",
+              "value": "\"rev-1\""
+            }
+          ],
+          "content": {
+            "mimeType": "application/json",
+            "text": "{\"jobs\": [{\"id\": \"101\", \"title\": \"Backend Engineer\", \"url\": \"https://board.fixture-ats.test/acme/jobs/101\", \"location\": \"Remote, US\", \"remote\": true}, {\"id\": \"102\", \"title\": \"Data Analyst\", \"url\": \"https://board.fixture-ats.test/acme/jobs/102\", \"location\": \"Austin, TX\", \"remote\": false}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://board.fixture-ats.test/api/acme/jobs",
+          "headers": [
+            {
+              "name": "If-None-Match",
+              "value": "\"rev-1\""
+            }
+          ]
+        },
+        "response": {
+          "status": 304,
+          "headers": [
+            {
+              "name": "etag",
+              "value": "\"rev-1\""
+            }
+          ],
+          "content": {}
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://board.fixture-ats.test/api/broken/jobs",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "content": {
+            "text": "{\"jobs\":[{\"id\":\"1\",\"title\":\"\",\"url\":\"http://insecure.test/1\"}]}"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://careers.fixture-co.test/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "text": "User-agent: *\nDisallow: /jobs\n"
+          }
+        }
+      }
+    ]
+  }
+}

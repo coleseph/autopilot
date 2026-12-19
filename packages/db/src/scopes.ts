@@ -33,6 +33,8 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'List and schedule account deletion requests',
   },
+  /** Board refresh and job storage (T-301). Global tables only; no user rows. */
+  discovery: { subject: 'none', description: 'Refresh public job boards and store postings' },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
