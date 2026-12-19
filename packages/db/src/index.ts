@@ -77,6 +77,7 @@ export {
   type DueBoard,
   type JobSourceDef,
 } from './discovery.js';
+export * from './retention.js';
 export {
   boardHealthCounts,
   countCompaniesAddedBy,
