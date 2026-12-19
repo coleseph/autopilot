@@ -23,9 +23,9 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G1 ASVS L1 + L2 verified
 
-- 98/218 mapped requirements evidenced; 35 N/A
-- 120 requirement(s) without evidence
-- still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 56, T-104 1, T-105 2, T-106 3, T-107 2, T-108 21, T-109 2, T-110 14, T-111 4, T-112 3, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 5, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+- 107/218 mapped requirements evidenced; 35 N/A
+- 111 requirement(s) without evidence
+- still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 56, T-104 1, T-105 2, T-106 3, T-107 2, T-108 18, T-109 1, T-110 5, T-111 4, T-112 2, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 2, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
 
 ### G2 Provider assurance reports filed
 
