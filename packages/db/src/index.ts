@@ -4,6 +4,18 @@ export { createDataAccess, type DataAccess } from './access.js';
 export type { PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
+export {
+  appendIntentExemplar,
+  insertIntentVersion,
+  insertQuestionObservation,
+  latestIntents,
+  listExemplarCandidates,
+  type CandidateQuery,
+  type CatalogIntent,
+  type ExemplarCandidateRow,
+  type IntentVersionRow,
+  type ObservationInsert,
+} from './intents.js';
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
 export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
