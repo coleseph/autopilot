@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '69bc7e49be8f987a483ebdd8c7df6da2961c9bf1c4347f8c5c60d442dabcc249';
+export const REGISTER_HASH = '9b2ff611034d692cbc29306a67269306fa3d2c4954088e57bacbdb2a4a760ecf';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -162,12 +162,18 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'contact_suppressions.created_at': { cls: 'S0', flags: '' },
   'contact_suppressions.email_hash': { cls: 'S2', flags: 'H' },
   'contact_suppressions.id': { cls: 'S0', flags: '' },
+  'contact_suppressions.key_version': { cls: 'S0', flags: '' },
+  'contact_suppressions.source': { cls: 'S0', flags: '' },
   'contact_suppressions.updated_at': { cls: 'S0', flags: '' },
   'contacts.company_id': { cls: 'S0', flags: '' },
   'contacts.created_at': { cls: 'S1', flags: '' },
   'contacts.email': { cls: 'S2', flags: 'N' },
+  'contacts.email_hash': { cls: 'S2', flags: 'H' },
   'contacts.id': { cls: 'S1', flags: '' },
+  'contacts.job_id': { cls: 'S0', flags: '' },
+  'contacts.last_used_at': { cls: 'S1', flags: '' },
   'contacts.name': { cls: 'S2', flags: 'N' },
+  'contacts.role_bucket': { cls: 'S1', flags: '' },
   'contacts.role_title': { cls: 'S1', flags: 'F' },
   'contacts.source': { cls: 'S1', flags: '' },
   'contacts.source_url': { cls: 'S0', flags: '' },
