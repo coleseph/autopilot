@@ -51,7 +51,12 @@ export function matchStageLaneInput(
     ats: { kind: job.ats, adapterReady: job.adapterReady },
     accountRequired: false,
     assessmentRequired: false,
-    form: { known: false, unknownRequiredFields: 0, minRequiredConfidence: null },
+    form: {
+      known: false,
+      unknownRequiredFields: 0,
+      untrustedRequiredFields: 0,
+      minRequiredConfidence: null,
+    },
     riskyIntents: [],
     knockoutUnknowns: fit.knockoutUnknowns,
     daysSinceChallenge: job.daysSinceChallenge,
