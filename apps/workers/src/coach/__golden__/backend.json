@@ -1,0 +1,183 @@
+{
+  "status": "ready",
+  "storiesOutcome": {
+    "dropped": 0,
+    "outcome": "ok"
+  },
+  "questions": [
+    {
+      "key": "pack:swe-iq-04",
+      "kind": "behavioral",
+      "text": "Tell me about the hardest bug you have tracked down.",
+      "stories": [
+        "Checkout latency",
+        "Monolith to Go services"
+      ]
+    },
+    {
+      "key": "pack:swe-iq-05",
+      "kind": "behavioral",
+      "text": "Tell me about a time you made a trade-off between speed and quality.",
+      "stories": [
+        "Checkout latency",
+        "Monolith to Go services"
+      ]
+    },
+    {
+      "key": "pack:swe-iq-09",
+      "kind": "behavioral",
+      "text": "Tell me about a time you reduced technical debt. How did you justify it?",
+      "stories": [
+        "Payments on-call"
+      ]
+    },
+    {
+      "key": "pack:common-iq-05",
+      "kind": "behavioral",
+      "text": "Tell me about a project you are most proud of.",
+      "stories": [
+        "Checkout latency",
+        "Monolith to Go services"
+      ]
+    },
+    {
+      "key": "pack:swe-iq-01",
+      "kind": "role",
+      "text": "How would you design a URL shortener that handles millions of requests a day?",
+      "stories": [
+        "Checkout latency",
+        "Monolith to Go services"
+      ]
+    },
+    {
+      "key": "pack:swe-iq-02",
+      "kind": "role",
+      "text": "Walk me through how you would debug a service whose latency suddenly doubled.",
+      "stories": []
+    },
+    {
+      "key": "pack:swe-iq-03",
+      "kind": "role",
+      "text": "How do you decide when code is ready to ship?",
+      "stories": [
+        "Payments on-call"
+      ]
+    },
+    {
+      "key": "pack:swe-iq-06",
+      "kind": "role",
+      "text": "How do you approach reviewing someone else's code?",
+      "stories": []
+    },
+    {
+      "key": "req:Go",
+      "kind": "role",
+      "text": "Walk me through a project where you used Go. What would you do differently?",
+      "stories": []
+    },
+    {
+      "key": "req:Kafka",
+      "kind": "role",
+      "text": "Walk me through a project where you used Kafka. What would you do differently?",
+      "stories": []
+    },
+    {
+      "key": "req:Terraform",
+      "kind": "role",
+      "text": "Walk me through a project where you used Terraform. What would you do differently?",
+      "stories": []
+    }
+  ],
+  "asks": [
+    "ask:swe-ask-01",
+    "ask:swe-ask-02",
+    "ask:swe-ask-03",
+    "ask:swe-ask-04",
+    "ask:swe-ask-05"
+  ],
+  "gaps": [
+    {
+      "kind": "requirement_unmet",
+      "term": "Terraform",
+      "requirementId": "req:Terraform"
+    },
+    {
+      "kind": "no_result",
+      "storyId": "Monolith to Go services"
+    },
+    {
+      "kind": "no_result",
+      "storyId": "Payments on-call"
+    }
+  ],
+  "stories": [
+    {
+      "title": "Checkout latency",
+      "competencies": [
+        "technical_depth",
+        "ownership"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Reduced p95 checkout latency by moving hot reads to a Redis cache.",
+      "result": "p95 checkout latency fell by 40%.",
+      "facts": [
+        "fact0"
+      ]
+    },
+    {
+      "title": "Monolith to Go services",
+      "competencies": [
+        "leadership",
+        "technical_depth"
+      ],
+      "situation": null,
+      "task": null,
+      "action": "Led the migration of 12 services to Go and Kafka consumers.",
+      "result": null,
+      "facts": [
+        "fact1"
+      ]
+    },
+    {
+      "title": "Payments on-call",
+      "competencies": [
+        "ownership",
+        "prioritization"
+      ],
+      "situation": null,
+      "task": "Ran the on-call rotation for the payments team.",
+      "action": "Cut pages for the payments team by half.",
+      "result": null,
+      "facts": [
+        "fact2"
+      ]
+    }
+  ],
+  "brief": {
+    "status": "ready",
+    "claims": [
+      {
+        "text": "Initech builds payroll software for 3,000 small businesses.",
+        "topic": "product",
+        "sourceIds": [
+          "s1"
+        ]
+      },
+      {
+        "text": "The platform team runs Go services on Postgres and Kafka.",
+        "topic": "stack",
+        "sourceIds": [
+          "s1"
+        ]
+      },
+      {
+        "text": "The role owns reliability for the payments path.",
+        "topic": "team",
+        "sourceIds": [
+          "s1"
+        ]
+      }
+    ]
+  }
+}

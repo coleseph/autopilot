@@ -1,13 +1,13 @@
 /**
- * Interview prep packs and the STAR story bank (T-601 design §5.4, §7.1, §8). Reads and writes run
+ * Interview prep packs (T-601 design §7.1, §8); the story bank is in story-bank.ts. Reads and writes run
  * inside the user's RLS transaction (`withUserTx`, or `withSystemTx` scope `workflow_step` with the
  * user's id). Pure data access: nothing here calls a model.
  */
-import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { PrepStage } from '@autopilot/contracts';
+import type { OutboxPayload, PrepStage } from '@autopilot/contracts';
 import { enqueueOutbox } from './outbox.js';
 import { FAMILIES } from './seed/titles/families.js';
+import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 /** Sources older than this are not used for the brief (design §7.1). */
@@ -151,151 +151,6 @@ export async function loadOtherPostings(
   }));
 }
 
-/** `ARRAY[...]::uuid[]` (or an empty uuid[]) as bound parameters. */
-const uuidArray = (ids: readonly string[]) =>
-  ids.length === 0
-    ? sql`'{}'::uuid[]`
-    : sql`${sql.raw('ARRAY[')}${sql.join(
-        ids.map((x) => sql`${x}`),
-        sql`, `,
-      )}${sql.raw(']::uuid[]')}`;
-
-/** `ARRAY[...]::text[]` (or an empty text[]) as bound parameters. */
-const textArray = (xs: readonly string[]) =>
-  xs.length === 0
-    ? sql`'{}'::text[]`
-    : sql`${sql.raw('ARRAY[')}${sql.join(
-        xs.map((x) => sql`${x}`),
-        sql`, `,
-      )}${sql.raw(']::text[]')}`;
-
-/** Content key of a story: the same item and fact set give the same key (design §5.4). */
-export function storyKeyOf(itemId: string, factIds: readonly string[]): string {
-  return createHash('sha256')
-    .update(`${itemId}|${[...factIds].sort().join(',')}`)
-    .digest('hex');
-}
-
-export interface StoryWrite {
-  readonly itemId: string;
-  readonly title: string;
-  readonly competencies: readonly string[];
-  readonly situation: string | null;
-  readonly task: string | null;
-  readonly action: string;
-  readonly result: string | null;
-  readonly factIds: readonly string[];
-}
-
-/**
- * Inserts stories, or refreshes an existing story with the same content key. A story the user
- * edited is never overwritten. Throws when the item is not the user's, or a cited fact is not a
- * citable fact of that item. Returns the story ids in input order.
- */
-export async function upsertStories(
-  tx: Tx,
-  userId: string,
-  stories: readonly StoryWrite[],
-): Promise<string[]> {
-  const ids: string[] = [];
-  for (const s of stories) {
-    if (s.factIds.length === 0) throw new Error('a story must cite at least one fact');
-    const key = storyKeyOf(s.itemId, s.factIds);
-    const facts = uuidArray(s.factIds);
-    // FK checks ignore RLS: the item and every cited fact must be this user's own, the facts must
-    // belong to the item and still be citable. Otherwise nothing is written and this throws.
-    const r = await tx.execute<{ id: string }>(sql`
-      INSERT INTO story_bank (user_id, item_id, story_key, title, competencies, situation, task,
-                              action, result, fact_ids)
-      SELECT ${userId}, ${s.itemId}, ${key}, ${s.title}, ${textArray(s.competencies)},
-             ${s.situation}, ${s.task}, ${s.action}, ${s.result}, ${facts}
-       WHERE EXISTS (SELECT 1 FROM experience_items i
-                      WHERE i.id = ${s.itemId} AND i.user_id = ${userId})
-         AND NOT EXISTS (
-               SELECT unnest(${facts})
-               EXCEPT
-               SELECT f.id FROM experience_facts f
-                WHERE f.user_id = ${userId} AND f.experience_item_id = ${s.itemId}
-                  AND f.user_verified_at IS NOT NULL AND f.never_use = false)
-      ON CONFLICT (user_id, story_key) WHERE story_key IS NOT NULL DO UPDATE
-         SET title = CASE WHEN story_bank.edited_at IS NULL THEN excluded.title ELSE story_bank.title END,
-             competencies = CASE WHEN story_bank.edited_at IS NULL THEN excluded.competencies ELSE story_bank.competencies END,
-             situation = CASE WHEN story_bank.edited_at IS NULL THEN excluded.situation ELSE story_bank.situation END,
-             task = CASE WHEN story_bank.edited_at IS NULL THEN excluded.task ELSE story_bank.task END,
-             action = CASE WHEN story_bank.edited_at IS NULL THEN excluded.action ELSE story_bank.action END,
-             result = CASE WHEN story_bank.edited_at IS NULL THEN excluded.result ELSE story_bank.result END
-      RETURNING id`);
-    const id = r.rows[0]?.id;
-    if (id === undefined)
-      throw new Error("story refused: the item or a cited fact is not the user's citable fact");
-    ids.push(id);
-  }
-  return ids;
-}
-
-export interface StoryRow {
-  readonly id: string;
-  readonly itemId: string | null;
-  readonly title: string;
-  readonly competencies: string[];
-  readonly situation: string | null;
-  readonly task: string | null;
-  readonly action: string;
-  readonly result: string | null;
-  readonly factIds: string[];
-  readonly questionIds: string[];
-  readonly editedAt: string | null;
-}
-
-/** The user's visible stories (not hidden), oldest first. */
-export async function listStories(tx: Tx, userId: string): Promise<StoryRow[]> {
-  const r = await tx.execute<{
-    id: string;
-    item_id: string | null;
-    title: string;
-    competencies: string[] | null;
-    situation: string | null;
-    task: string | null;
-    action: string;
-    result: string | null;
-    fact_ids: string[];
-    question_ids: string[] | null;
-    edited_at: string | null;
-  }>(sql`
-    SELECT id, item_id, title, competencies, situation, task, action, result, fact_ids,
-           question_ids, edited_at::text AS edited_at
-      FROM story_bank
-     WHERE user_id = ${userId} AND hidden_at IS NULL
-     ORDER BY created_at, id`);
-  return r.rows.map((x) => ({
-    id: x.id,
-    itemId: x.item_id,
-    title: x.title,
-    competencies: x.competencies ?? [],
-    situation: x.situation,
-    task: x.task,
-    action: x.action,
-    result: x.result,
-    factIds: x.fact_ids,
-    questionIds: x.question_ids ?? [],
-    editedAt: x.edited_at,
-  }));
-}
-
-/** Hides every visible story that cites a fact no longer citable (unverified or never-use). */
-export async function hideStoriesWithUncitableFacts(tx: Tx, userId: string): Promise<number> {
-  const r = await tx.execute(sql`
-    UPDATE story_bank s SET hidden_at = now()
-     WHERE s.user_id = ${userId} AND s.hidden_at IS NULL
-       AND EXISTS (
-         SELECT 1 FROM unnest(s.fact_ids) AS fid
-          WHERE NOT EXISTS (
-            SELECT 1 FROM experience_facts f
-             WHERE f.id = fid AND f.user_id = ${userId}
-               AND f.user_verified_at IS NOT NULL AND f.never_use = false))`);
-  return r.rowCount ?? 0;
-}
-
 export interface PrepPackWrite {
   readonly applicationId: string;
   readonly interviewItemId: string | null;
@@ -348,25 +203,13 @@ export async function savePrepPack(tx: Tx, userId: string, p: PrepPackWrite): Pr
   return id;
 }
 
-/** Records which questions each story answers (mirror of the pack's map, design §6). */
-export async function setStoryQuestions(
-  tx: Tx,
-  userId: string,
-  questionIdsByStory: ReadonlyMap<string, readonly string[]>,
-): Promise<void> {
-  for (const [storyId, qids] of questionIdsByStory) {
-    const arr = uuidArray(qids);
-    await tx.execute(
-      sql`UPDATE story_bank SET question_ids = ${arr} WHERE id = ${storyId} AND user_id = ${userId}`,
-    );
-  }
-}
-
 export interface PrepPackRequest {
   readonly userId: string;
   readonly applicationId: string;
   readonly interviewItemId: string;
   readonly stage: PrepStage;
+  /** The caller's W3C trace carrier, so the build joins the request's trace. */
+  readonly trace?: OutboxPayload<'workflow.prep_pack'>['trace'];
 }
 
 /**
@@ -383,6 +226,7 @@ export async function enqueuePrepPack(tx: Tx, req: PrepPackRequest, key: string)
       applicationId: req.applicationId,
       interviewItemId: req.interviewItemId,
       stage: req.stage,
+      ...(req.trace === undefined ? {} : { trace: req.trace }),
     },
     idempotencyKey: `prep_pack:${req.interviewItemId}:${key}`,
   });
@@ -414,5 +258,95 @@ export async function auditPrepPack(
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
     VALUES (${userId}, 'system:coach', 'prep_pack.generated', 'prep_pack', ${packId}, ${reason},
+            ${traceId})`);
+}
+
+/** The item's application id; null when the item is not the user's or has no application. */
+export async function interviewItemApplication(
+  tx: Tx,
+  userId: string,
+  itemId: string,
+): Promise<{ readonly applicationId: string | null } | null> {
+  const r = await tx.execute<{ application_id: string | null }>(sql`
+    SELECT application_id FROM interview_items WHERE id = ${itemId} AND user_id = ${userId}`);
+  const row = r.rows[0];
+  return row === undefined ? null : { applicationId: row.application_id };
+}
+
+export interface PrepPackRow {
+  readonly id: string;
+  readonly stage: string;
+  readonly status: string;
+  readonly questions: unknown;
+  readonly sources: unknown;
+  readonly briefStatus: string | null;
+  readonly brief: unknown;
+  readonly updatedAt: Date;
+}
+
+/** The application's pack, or null when none was built yet. */
+export async function getPrepPack(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<PrepPackRow | null> {
+  const r = await tx.execute<{
+    id: string;
+    stage: string;
+    status: string;
+    questions: unknown;
+    sources: unknown;
+    brief_status: string | null;
+    brief: unknown;
+    updated_at: string;
+  }>(sql`
+    SELECT id, stage, status, questions, sources, brief_status, brief, updated_at::text AS updated_at
+      FROM prep_packs WHERE user_id = ${userId} AND application_id = ${applicationId}`);
+  const x = r.rows[0];
+  if (x === undefined) return null;
+  return {
+    id: x.id,
+    stage: x.stage,
+    status: x.status,
+    questions: x.questions,
+    sources: x.sources,
+    briefStatus: x.brief_status,
+    brief: x.brief,
+    updatedAt: new Date(x.updated_at),
+  };
+}
+
+/** Marks the application's pack as being rebuilt (the UI disables "Regenerate"). */
+export async function markPrepPackBuilding(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<void> {
+  await tx.execute(sql`
+    UPDATE prep_packs SET status = 'building'
+     WHERE user_id = ${userId} AND application_id = ${applicationId}`);
+}
+
+/** Regeneration requests for an item in the last 24 hours, on the database clock (design §2). */
+export async function prepRequestsToday(tx: Tx, userId: string, itemId: string): Promise<number> {
+  const r = await tx.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM audit_events
+     WHERE user_id = ${userId} AND action = 'prep_pack.requested' AND target_id = ${itemId}
+       AND created_at > now() - interval '1 day'`);
+  return r.rows[0]?.n ?? 0;
+}
+
+/** A user's own action on interview prep (design §10): ids only, no text. */
+export async function auditCoachAction(
+  tx: Tx,
+  userId: string,
+  action: 'prep_pack.requested' | 'story.edited' | 'story.hidden',
+  targetType: 'interview_item' | 'story',
+  targetId: string,
+  traceId: string | null,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    VALUES (${userId}, ${`user:${userId}`}, ${action}, ${targetType}, ${targetId}, 'user_request',
             ${traceId})`);
 }
