@@ -114,8 +114,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-507 outcome analytics', () => {
       db,
       a,
       async (tx) =>
-        (await tx.execute<{ n: number }>('select count(*)::int as n from outcome_facts' as never))
-          .rows[0]?.n,
+        (await tx.execute<{ n: number }>('select count(*)::int as n from outcome_facts')).rows[0]
+          ?.n,
     );
     expect(seen).toBe(4);
   });
