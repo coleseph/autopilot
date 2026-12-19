@@ -7,6 +7,7 @@ export * from './routes/health';
 export * from './routes/files';
 export * from './routes/openapi';
 export * from './routes/profiles';
+export * from './routes/voice';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

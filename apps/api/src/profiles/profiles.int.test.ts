@@ -20,6 +20,7 @@ import { buildApp } from '../app';
 import type { Principal } from '../deps';
 import { testConfig } from '../../test/helpers';
 import { createProfilesService } from './service';
+import { createVoiceService } from '../voice/service';
 import { assertCompanyCooldown } from './usage';
 import { INHERITANCE_SEED } from '@autopilot/core';
 
@@ -112,6 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
           store: new MemoryObjectStore(),
           scanner: createEicarScanner(),
         }),
+        voice: createVoiceService(),
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {
