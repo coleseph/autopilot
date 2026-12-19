@@ -182,7 +182,11 @@ export async function loadSeekerFacts(
   };
 }
 
-/** Open, enriched jobs mapped to one of `titleIds`, newest first. */
+/**
+ * Open, enriched jobs mapped to one of `titleIds`, newest first. Each title reads its own top
+ * `limit` straight off `jobs_title_recall_idx` (already in order), and the per-title heads are
+ * merged: the work is titles x limit rows, not every job of every title (T-715).
+ */
 export async function titleCandidates(
   tx: Tx,
   titleIds: readonly string[],
@@ -194,9 +198,15 @@ export async function titleCandidates(
     sql`, `,
   );
   const res = await tx.execute<{ id: string }>(sql`
-    SELECT id FROM jobs
-    WHERE closed_at IS NULL AND enrich_status = 'done' AND title_id IN (${ids})
-    ORDER BY last_seen_at DESC NULLS LAST, id
+    SELECT j.id
+    FROM unnest(ARRAY[${ids}]) AS t(title_id)
+    CROSS JOIN LATERAL (
+      SELECT id, last_seen_at FROM jobs
+      WHERE title_id = t.title_id AND closed_at IS NULL AND enrich_status = 'done'
+      ORDER BY last_seen_at DESC NULLS LAST, id
+      LIMIT ${limit}
+    ) j
+    ORDER BY j.last_seen_at DESC NULLS LAST, j.id
     LIMIT ${limit}`);
   return res.rows.map((r) => r.id);
 }

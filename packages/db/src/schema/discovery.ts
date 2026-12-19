@@ -160,6 +160,9 @@ export const jobs = pgTable(
       .on(t.postedAt)
       .where(sql`closed_at is null`),
     index('jobs_title_idx').on(t.titleId),
+    index('jobs_title_recall_idx')
+      .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
+      .where(sql`closed_at is null and enrich_status = 'done'`),
     check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
   ],
 );
