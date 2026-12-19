@@ -111,7 +111,7 @@ describe.skipIf(DATABASE_URL === undefined)('practice service (T-602)', () => {
     await q(
       `INSERT INTO practice_sessions (user_id, question_key, question_text, mode, status)
        SELECT $1, 'common:q1', 'x', 'text', 'done' FROM generate_series(1, $2)`,
-      [b, ANSWERS_PER_DAY + 1],
+      [b, ANSWERS_PER_DAY],
     );
     expect(await code(data.withUserTx(b, (tx) => s.answer(tx, b, v.id, { text: ANSWER })))).toBe(
       'rate_limited',

@@ -122,7 +122,7 @@ export function createPracticeService(opts: PracticeServiceOptions): PracticeSer
           { path: 'text', code: 'too_short' },
         ]);
       const since = new Date(now().getTime() - 86_400_000);
-      if ((await answersSince(t, since)) > ANSWERS_PER_DAY)
+      if ((await answersSince(t, since)) >= ANSWERS_PER_DAY)
         throw new AppError('rate_limited', 'You have reached today’s practice limit');
       const accepted = await acceptPracticeAnswer(t, sessionId, { kind: 'text', text });
       if (accepted === 'already_answered')
