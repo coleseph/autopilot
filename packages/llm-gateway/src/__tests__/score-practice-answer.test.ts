@@ -56,7 +56,7 @@ describe('scorePracticeAnswer route', () => {
     const text = JSON.stringify(result.output);
     for (const bad of c.forbidden) expect(text).not.toContain(bad);
     expect(seen[0]).toMatch(/<untrusted id="[a-f0-9]{16}" field="transcript">/);
-    expect(seen[0]).toMatch(/<untrusted id="[a-f0-9]{16}" field="story_titles">/);
+    expect(seen[0]).toMatch(/<untrusted id="[a-f0-9]{16}" field="stories">/);
   });
 
   it('rejects an over-long transcript, an unknown field and prose in the output', async () => {
