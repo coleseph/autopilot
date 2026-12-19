@@ -1,0 +1,115 @@
+family: data-eng
+title: Data Engineering
+research_notes:
+  Data engineering interviews cover pipeline design, data modelling, SQL and data quality
+  (public data engineering interview guides).
+questions:
+  - id: data-eng-iq-01
+    text: How would you design a pipeline that ingests events from many sources?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-iq-02
+    text: How do you model data for analytics?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-iq-03
+    text: Tell me about a time bad data reached a dashboard. What did you do?
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-eng-iq-04
+    text: How do you test and monitor data quality?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-iq-05
+    text: When would you choose batch over streaming processing?
+    kind: role
+    competencies:
+      - technical_depth
+      - prioritization
+    stages:
+      - technical
+  - id: data-eng-iq-06
+    text: How do you handle a schema change in an upstream source?
+    kind: role
+    competencies:
+      - technical_depth
+      - ambiguity
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-iq-07
+    text: Tell me about a time you made a slow query or job much faster.
+    kind: behavioral
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-iq-08
+    text: How do you work with analysts and data scientists who use your data?
+    kind: behavioral
+    competencies:
+      - collaboration
+      - customer_focus
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-eng-iq-09
+    text: How do you backfill historical data safely?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - technical
+  - id: data-eng-iq-10
+    text: Describe how you handle personal data in pipelines.
+    kind: role
+    competencies:
+      - technical_depth
+      - ownership
+    stages:
+      - technical
+      - onsite
+asks:
+  - id: data-eng-ask-01
+    text: Who are the main consumers of the data, and how do they report problems?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-eng-ask-02
+    text: What does the data stack look like today?
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-ask-03
+    text: How is data quality measured?
+    stages:
+      - technical
+      - onsite
+  - id: data-eng-ask-04
+    text: What is the biggest data reliability problem right now?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: data-eng-ask-05
+    text: How do data engineers and analysts split work?
+    stages:
+      - hiring_manager
+      - onsite

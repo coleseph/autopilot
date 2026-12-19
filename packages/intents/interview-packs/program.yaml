@@ -1,0 +1,120 @@
+family: program
+title: Program and Project Management
+research_notes:
+  Program management interviews focus on planning, risk, coordination across teams and communication
+  (public program manager interview guides).
+questions:
+  - id: program-iq-01
+    text: How do you plan a project that spans several teams?
+    kind: role
+    competencies:
+      - prioritization
+      - collaboration
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-02
+    text: Tell me about a project that slipped. What did you do?
+    kind: behavioral
+    competencies:
+      - failure
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-03
+    text: How do you track and communicate risks?
+    kind: role
+    competencies:
+      - communication
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-04
+    text: Tell me about a time two teams had conflicting priorities.
+    kind: behavioral
+    competencies:
+      - conflict
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-05
+    text: How do you run an effective status meeting?
+    kind: role
+    competencies:
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-06
+    text: How do you decide when to escalate an issue?
+    kind: role
+    competencies:
+      - prioritization
+      - communication
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-07
+    text: Tell me about a process you introduced that teams actually adopted.
+    kind: behavioral
+    competencies:
+      - influence
+      - ownership
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-08
+    text: How do you handle a scope change late in a project?
+    kind: role
+    competencies:
+      - ambiguity
+      - prioritization
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-09
+    text: Describe how you report progress to executives.
+    kind: role
+    competencies:
+      - communication
+      - influence
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-iq-10
+    text: What tools do you use to plan and track work, and why?
+    kind: role
+    competencies:
+      - technical_depth
+    stages:
+      - recruiter_screen
+      - hiring_manager
+asks:
+  - id: program-ask-01
+    text: Which programmes would I own first?
+    stages:
+      - recruiter_screen
+      - hiring_manager
+  - id: program-ask-02
+    text: How are cross-team dependencies managed today?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-ask-03
+    text: Who are the main stakeholders?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-ask-04
+    text: How is programme success measured?
+    stages:
+      - hiring_manager
+      - onsite
+  - id: program-ask-05
+    text: What planning cadence does the organisation use?
+    stages:
+      - hiring_manager
+      - onsite
