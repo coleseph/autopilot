@@ -2,7 +2,7 @@
 -- The retention job (apps/workers/src/retention) runs under system scope `retention_purge` as
 -- autopilot_worker. That scope sees and deletes only rows that are already due under the register
 -- rule; it has no INSERT or UPDATE path and no user subject. Generated from RETENTION_RULES by
--- tools/privacy/gen-retention-migration.ts; apps/workers/src/retention/migration.test.ts fails on drift.
+-- tools/privacy/gen-retention-migration.ts; `pnpm gen:privacy:check` (part of verify) fails on drift.
 -- Tables without RLS (job_raw, stripe_webhook_events) are covered by the worker's table grants.
 --
 -- audit_events is append-only. The trigger now also lets a DELETE through when the transaction

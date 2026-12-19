@@ -1,9 +1,10 @@
 /**
  * Prints the T-210 retention policies as SQL from the retention rules (docs/design/T-210.md §4).
- * packages/db/migrations/0010_t210_retention_purge.sql embeds this output verbatim between its
+ * packages/db/migrations/<n>_t210_retention_purge.sql embeds this output verbatim between its
  * BEGIN/END GENERATED markers; apps/workers/src/retention/migration.test.ts fails on drift.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RETENTION_RULES, purgeSpecs } from '../../packages/core/src/privacy/index.ts';
 
@@ -25,8 +26,11 @@ export function generatedPolicies(): string {
   return out.join('\n--> statement-breakpoint\n');
 }
 
-const MIGRATION = fileURLToPath(
-  new URL('../../packages/db/migrations/0010_t210_retention_purge.sql', import.meta.url),
+const MIGRATIONS = fileURLToPath(new URL('../../packages/db/migrations/', import.meta.url));
+/** Found by suffix so a renumbering (two items taking the same number) needs no edit here. */
+const MIGRATION = join(
+  MIGRATIONS,
+  readdirSync(MIGRATIONS).find((f) => f.endsWith('_t210_retention_purge.sql')) ?? 'missing.sql',
 );
 const BEGIN = '-- BEGIN GENERATED\n';
 const END = '\n-- END GENERATED';
