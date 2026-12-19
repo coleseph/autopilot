@@ -1,0 +1,47 @@
+{
+  "route": "draftOutreach",
+  "samples": {
+    "replay": 1,
+    "live": 3
+  },
+  "datasets": {
+    "golden": {
+      "file": "golden.jsonl",
+      "minCases": 20
+    }
+  },
+  "graders": [
+    {
+      "id": "schema",
+      "on": ["golden"],
+      "gate": {
+        "min": 1
+      }
+    },
+    {
+      "id": "provenance",
+      "on": ["golden"],
+      "gate": {
+        "min": 1
+      }
+    },
+    {
+      "id": "banned",
+      "on": ["golden"],
+      "gate": {
+        "min": 1
+      }
+    },
+    {
+      "id": "rubric",
+      "rubric": "outreach-note",
+      "on": ["golden"],
+      "gate": {
+        "min": 0.8
+      }
+    }
+  ],
+  "costCapUsd": {
+    "live": 2
+  }
+}

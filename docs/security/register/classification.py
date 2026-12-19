@@ -455,7 +455,8 @@ table("notifications", "Platform", "user", "T-509", "90 days", U(
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
-    ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
+    ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
+    ("session_epoch", "S0", "", "raised to end every session of the member")))
 table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
     ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
     ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))

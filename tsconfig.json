@@ -59,6 +59,9 @@
       "path": "packages/billing"
     },
     {
+      "path": "packages/speech"
+    },
+    {
       "path": "packages/observability"
     },
     {

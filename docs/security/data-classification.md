@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-88 tables, 979 columns: 5 S3, 68 S2, 591 S1, 315 S0.
+88 tables, 980 columns: 5 S3, 68 S2, 591 S1, 316 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1710,6 +1710,7 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `email` | S2 |  |  |
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
+| `session_epoch` | S0 |  | raised to end every session of the member |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

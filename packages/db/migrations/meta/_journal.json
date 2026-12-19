@@ -264,8 +264,15 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1797692219552,
-      "tag": "0041_t411_snapshot_attempts",
+      "when": 1797699836000,
+      "tag": "0041_t512_staff_session_epoch",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797701433480,
+      "tag": "0042_t411_snapshot_attempts",
       "breakpoints": true
     }
   ]

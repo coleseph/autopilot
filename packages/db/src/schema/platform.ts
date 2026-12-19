@@ -360,6 +360,7 @@ export const staffUsers = pgTable(
     email: text('email').notNull(), // S2
     role: text('role'), // S0
     disabledAt: timestamp('disabled_at', TZ), // S0
+    sessionEpoch: integer('session_epoch').notNull().default(0), // S0
     ...timestamps(),
   },
   (t) => [
