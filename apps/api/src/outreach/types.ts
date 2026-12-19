@@ -1,4 +1,5 @@
 import type { ContactView } from '@autopilot/contracts';
+import type { PageRequest } from '../routing/paging';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -12,7 +13,8 @@ export interface AddContactBody {
 
 /** The seam outreach routes use (T-604); tests inject a fake. */
 export interface OutreachService {
-  list(tx: UserTx): Promise<ContactView[]>;
+  /** Up to `page.limit + 1` rows from `page.offset`; the route trims and makes the cursor. */
+  list(tx: UserTx, page: PageRequest): Promise<ContactView[]>;
   add(
     tx: UserTx,
     userId: string,

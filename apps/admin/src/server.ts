@@ -40,7 +40,8 @@ export async function start(): Promise<void> {
       void app
         .close()
         .then(() => conn.close())
-        .then(() => process.exit(0)),
+        .then(() => process.exit(0))
+        .catch(() => process.exit(1)),
   );
   await app.listen({ host: config.HOST, port: config.PORT });
 }

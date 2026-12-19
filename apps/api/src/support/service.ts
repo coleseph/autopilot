@@ -105,12 +105,14 @@ export function createSupportService(): SupportService {
       return toGrant(row);
     },
 
-    async list(tx, userId, now) {
+    async list(tx, userId, now, page) {
       const rows = await db(tx)
         .select()
         .from(supportAccessGrants)
         .where(active(userId, now))
-        .orderBy(desc(supportAccessGrants.createdAt));
+        .orderBy(desc(supportAccessGrants.createdAt), supportAccessGrants.id)
+        .limit(page.limit + 1)
+        .offset(page.offset);
       return rows.map(toGrant);
     },
 
