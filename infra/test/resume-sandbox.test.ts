@@ -85,7 +85,8 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))(
       const invokers = all.filter(
         ([, r]) =>
           r.Type === 'AWS::IAM::Policy' &&
-          JSON.stringify(r.Properties).includes('lambda:InvokeFunction'),
+          JSON.stringify(r.Properties).includes('lambda:InvokeFunction') &&
+          JSON.stringify(r.Properties).includes('ResumeSandboxFn'),
       );
       expect(invokers.map(([id]) => id)).toEqual([
         expect.stringMatching(/^ComputeWorkersTaskRole/u),

@@ -26,6 +26,8 @@ export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/inbox';
 export * from './routes/outreach';
+export * from './routes/practice';
+export * from './routes/agents';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
 
 import { routes } from './routes/index';

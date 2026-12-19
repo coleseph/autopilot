@@ -16,8 +16,10 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
+import { auditEvents } from './schema/platform.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import type { Tx } from './tx.js';
 
@@ -60,7 +62,9 @@ async function resumeStateOf(tx: Tx, applicationId: string): Promise<Application
     )
     .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
     .limit(1);
-  return (last?.fromState ?? undefined) as ApplicationState | undefined;
+  const from = (last?.fromState ?? undefined) as ApplicationState | undefined;
+  // submit_interrupted (T-409) leaves `submitting`: the user finishes it as One-tap, never Auto.
+  return from === 'submitting' ? 'awaiting_review' : from;
 }
 
 /**
@@ -155,6 +159,40 @@ export async function applyTransition(
       },
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
+  }
+  if (result.to === 'submitted') {
+    // Metered in the same transaction as the act (T-508 section 8); once per application.
+    const counted = await recordUsage(tx, {
+      userId: row.userId,
+      meter: 'applications_submitted',
+      quantity: 1,
+      sourceId: row.id,
+      at: new Date(),
+    });
+    // Already billed, then undone (credit flagged), now submitted again: cancel that credit.
+    if (!counted) {
+      await cancelOpenUsageCredit(tx, {
+        userId: row.userId,
+        applicationId: row.id,
+        actor,
+        traceId: input.trace.traceId,
+      });
+    }
+  }
+  if (result.event === 'undo_observed_submit') {
+    // The submit did not really happen: it must not be billed (T-508).
+    const voided = await voidUsage(tx, row.userId, 'applications_submitted', row.id);
+    if (voided === 'already_sent') {
+      await tx.insert(auditEvents).values({
+        userId: row.userId,
+        actor: result.actor,
+        action: 'billing.usage_credit_needed',
+        targetType: 'application',
+        targetId: row.id,
+        reason: 'policy',
+        traceId: input.trace.traceId,
+      });
+    }
   }
   return { ...result, applicationId: row.id, eventId };
 }

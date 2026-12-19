@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '425bbee7d515110f56639fa057737b75ef1413d67d7fa0879a50a83e8cd3e2c7';
+export const REGISTER_HASH = 'ece4bc7502ea92e0f7b7f4b54389f5e460f708b886d462a32342234d50151405';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2792,6 +2792,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'attempt',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -3601,6 +3606,41 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'stage',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'brief_status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'brief',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'prompt_versions',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pack_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -3659,6 +3699,31 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'question_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'story_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'competencies',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'hidden_at',
         cls: 'S1',
         flags: '',
       },
@@ -3725,6 +3790,66 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'F',
       },
       {
+        name: 'mode',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_text',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'duration_ms',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'metrics',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'judgement',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'score_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'rubric_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stt_provider',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stt_job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'failure',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -3732,6 +3857,85 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'practice_schedule',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'box',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_score',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'system_checks',
+    owner: 'global',
+    retention: 'overwritten by each check',
+    columns: [
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ok',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_code',
+        cls: 'S0',
         flags: '',
       },
     ],
@@ -4429,6 +4633,21 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'meter_state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'meter_sent_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4658,6 +4877,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'active',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'billing_card_exceptions',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ticket_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'granted_by',
         cls: 'S1',
         flags: '',
       },
@@ -5034,6 +5300,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'disabled_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'session_epoch',
         cls: 'S0',
         flags: '',
       },

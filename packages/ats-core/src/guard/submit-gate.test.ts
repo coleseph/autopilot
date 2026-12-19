@@ -45,7 +45,16 @@ function gateFor(
       ? Promise.reject(new Error('db down'))
       : Promise.resolve({ lane, policyVersion: 'lp-1' }),
   );
-  return { gate: createSubmitGate({ deployment, laneRecheck, logger }), laneRecheck, logger };
+  return {
+    gate: createSubmitGate({
+      deployment,
+      laneRecheck,
+      autoKilled: () => Promise.resolve(false),
+      logger,
+    }),
+    laneRecheck,
+    logger,
+  };
 }
 
 function req(targetUrl: string, challengePresent = false): SubmitRequest {
@@ -141,8 +150,61 @@ describe('SubmitGate truth table', () => {
     );
   });
 
+  describe('auto.kill (T-409, CO-8)', () => {
+    const killGate = (autoKilled: () => Promise<boolean>) => {
+      const laneRecheck = vi.fn(() =>
+        Promise.resolve({ lane: 'auto' as const, policyVersion: 'lp-1' }),
+      );
+      return {
+        laneRecheck,
+        gate: createSubmitGate({
+          deployment: PROD,
+          laneRecheck,
+          autoKilled,
+          logger: silentLogger(),
+        }),
+      };
+    };
+
+    it('refuses when the switch is on, before the lane re-check', async () => {
+      const { gate, laneRecheck } = killGate(() => Promise.resolve(true));
+      expect(await gate.check(req(TARGETS.greenhouse))).toMatchObject({
+        allowed: false,
+        reason: 'kill_switch_on',
+      });
+      expect(laneRecheck).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when the switch cannot be read', async () => {
+      const { gate, laneRecheck } = killGate(() => Promise.reject(new Error('db down')));
+      expect(await gate.check(req(TARGETS.greenhouse))).toMatchObject({
+        allowed: false,
+        reason: 'kill_switch_unreadable',
+      });
+      expect(laneRecheck).not.toHaveBeenCalled();
+    });
+
+    it('allows when the switch is off and everything else passes', async () => {
+      const { gate } = killGate(() => Promise.resolve(false));
+      expect(await gate.check(req(TARGETS.greenhouse))).toMatchObject({ allowed: true });
+    });
+
+    it('still refuses a non-prod target first', async () => {
+      const gate = createSubmitGate({
+        deployment: Object.values(NON_PROD)[0] as Deployment,
+        laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'lp-1' }),
+        autoKilled: () => Promise.resolve(true),
+        logger: silentLogger(),
+      });
+      expect(await gate.check(req(TARGETS.greenhouse))).toMatchObject({
+        reason: 'non_prod_environment',
+      });
+    });
+  });
+
   it('defaults to the current process, which under test is never prod', async () => {
     const gate = createSubmitGate({
+      autoKilled: () => Promise.resolve(false),
       laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'lp-1' }),
       logger: silentLogger(),
     });

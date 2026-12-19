@@ -4,3 +4,5 @@ One per worker or operational procedure.
 
 - [restore.md](restore.md): after a database restore, re-apply completed account deletions before taking traffic (T-210).
 - [incident-response.md](incident-response.md): severity, roles, first hour, containment playbooks, evidence, notification and post-incident review (T-510 G6).
+- [billing.md](billing.md): duplicate-card blocks and the support path, K_billing rotation, nightly reconcile (T-508).
+- [extension-release.md](extension-release.md): one-time store and environment setup, and each browser extension release (T-408).

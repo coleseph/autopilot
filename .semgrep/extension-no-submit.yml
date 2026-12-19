@@ -1,0 +1,17 @@
+rules:
+  - id: autopilot.extension-no-submit
+    message: >-
+      The browser extension never submits, presses or dispatches a form submit (T-408 §8, AC 1).
+      The user presses the site's own Submit button.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      include:
+        - apps/extension/**
+        - extension-no-submit.ts
+    pattern-either:
+      - pattern: $X.submit(...)
+      - pattern: $X.requestSubmit(...)
+      - pattern: submitForm(...)
+      - pattern: new SubmitEvent(...)
+      - pattern: $X.dispatchEvent(new Event("submit", ...))

@@ -16,6 +16,7 @@ export {
   type ApprovalCounts,
   type PendingActionInsert,
 } from './agents.js';
+export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
 export type { PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
@@ -42,6 +43,7 @@ export * from './enrichment.js';
 export * from './geo.js';
 export * from './insights.js';
 export * from './snapshots.js';
+export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
 export * from './schema/index.js';
@@ -133,7 +135,16 @@ export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
 export * from './fill-session.js';
+export * from './answer-prep.js';
 export * from './lanes.js';
 export * from './interview-items.js';
+export * from './prep-packs.js';
+export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
+export * from './audio-sweep.js';
+export * from './system-checks.js';
+export * from './practice.js';
+export * from './cogs.js';
+export * from './outreach-inputs.js';
+export * from './agent-run-request.js';

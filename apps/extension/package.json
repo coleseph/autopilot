@@ -8,12 +8,18 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build": "tsx scripts/build.ts"
   },
   "dependencies": {
     "@autopilot/ats-adapters": "workspace:*",
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@autopilot/fixtures-ats": "workspace:*",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
   }
 }

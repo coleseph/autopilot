@@ -174,7 +174,134 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "identity policies list exact actions"},
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres only accepts connections from the app security groups"},
     ],
-      "V8.4.1": [
+      # V3.7.1 (supported client technologies) and V1.1.1 (single decode) have no test yet. Owners: T-110
+    # for V3.7.1 (a browserslist/engines check in apps/web), T-108 for V1.1.1 (a double-encoding case in
+    # apps/api/test/behaviour.test.ts).
+    "V3.5.5": [
+        {"kind": "test", "path": "apps/extension/src/bundle.test.ts", "name": "no bundle contains %j"},
+        {"kind": "test", "path": "apps/extension/src/manifest.test.ts", "name": "has no externally_connectable, web_accessible_resources or custom CSP"},
+    ],
+    "V3.4.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V3.4.6": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+    ],
+    "V14.2.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "allows no third-party origins (no scripts or trackers, T-005 S1)"},
+    ],
+    "V14.3.1": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "logout clears local, session, IndexedDB and Cache storage"},
+    ],
+    "V14.3.2": [
+        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
+    ],
+    "V14.3.3": [
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "no source file outside client-cache.ts and the sign-out button reads or writes browser storage"},
+    ],
+    "V3.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.1": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V3.2.2 and V1.2.1 text reaches the page through React, never a raw HTML sink"},
+    ],
+    "V1.2.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-web.test.ts", "name": "T-510: test for ASVS V1.2.2 an untrusted link must be https before the page renders it"},
+    ],
+    "V1.2.4": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.2.5": [
+        {"kind": "ci", "job": "semgrep"},
+    ],
+    "V1.3.6": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "never opens a connection to a host resolving to a private address"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V13.2.5": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a requested host that is not allowed, before any connection"},
+    ],
+    "V15.3.2": [
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "follows at most 3 redirects"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
+    ],
+    "V1.5.1": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects XXE before parsing and never touches the target (S1)"},
+    ],
+    "V15.2.2": [
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "rejects inputs over 4 MiB and empty inputs"},
+        {"kind": "test", "path": "apps/workers/src/resume/sandbox/sandbox.test.ts", "name": "kills a run past the wall-clock limit"},
+    ],
+    "V15.1.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a high 31 days old"},
+    ],
+    "V15.1.2": [
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V15.2.1": [
+        {"kind": "test", "path": "tools/ci/osv-sla.test.ts", "name": "fails a critical 8 days old"},
+        {"kind": "ci", "job": "deps"},
+    ],
+    "V14.1.1": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V14.1.2": [
+        {"kind": "doc", "path": "docs/security/data-classification.md", "heading": "1. Classes and handling rules"},
+    ],
+    "V2.3.1": [
+        {"kind": "test", "path": "packages/core/src/state-machine/transition.test.ts", "name": "%s + %s: allowed exactly when the table lists it"},
+    ],
+    "V2.3.3": [
+        {"kind": "test", "path": "packages/observability/src/audit.int.test.ts", "name": "rolls back with the action"},
+    ],
+    "V1.3.4": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+    ],
+    "V5.1.1": [
+        {"kind": "doc", "path": "docs/runbooks/file-uploads.md", "heading": "Policy per purpose (ASVS V5.1.1; source: `apps/api/src/files/policy.ts`)"},
+    ],
+    "V5.2.1": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "declared type must match extension and be allowed for the purpose"},
+    ],
+    "V5.2.2": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "mismatched extension/content is rejected and the object is removed (AC 2)"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+    ],
+    "V5.2.3": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "DOCX: valid is accepted; zip bomb, too many entries, macros and path traversal are rejected"},
+    ],
+    "V5.3.1": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "clean PDF is released from quarantine and downloadable as an attachment"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "downloadUrl refuses server-encrypted objects (served through getServerObject)"},
+    ],
+    "V5.3.2": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "object keys never contain the user-supplied file name"},
+    ],
+    "V5.4.1": [
+        {"kind": "test", "path": "apps/api/test/files-disposition.test.ts", "name": "T-510: test for ASVS V5.4.1 a user-submitted name is reduced to a safe base name before it is stored"},
+    ],
+    "V5.4.2": [
+        {"kind": "test", "path": "apps/api/test/files-disposition.test.ts", "name": "T-510: test for ASVS V5.4.2 the name in Content-Disposition is RFC 6266 and 8187 encoded"},
+    ],
+    "V5.4.3": [
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "EICAR test file is quarantined and never served (AC 1)"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "a scanner failure fails closed: the file stays pending in quarantine"},
+    ],
+    # V16.3.2-4: denials are log-only by design. The `authz-denial-spike` alarm reads the `authz.denied`
+    # log line, so a scan cannot flood audit_events; the catalog action of that name is not emitted.
+    "V16.3.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.2 an ownership failure is logged as ownership_denied while the 404 stays identical"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.2 a failed authorization is logged with route, actor and trace id"},
+    ],
+    "V16.3.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.3 input validation bypass attempts are logged without their content"},
+    ],
+    "V16.3.4": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "T-510: test for ASVS V16.3.4 an unexpected error is logged server-side with its trace id"},
+    ],
+    "V8.4.1": [
         {"kind": "test", "path": "packages/db/src/tx.int.test.ts", "name": "a user-subject scope must name the user, and then sees only that user"},
         {"kind": "test", "path": "packages/db/src/tx.int.test.ts", "name": "fails on a user table added without a policy, and on a permissive policy"},
         {"kind": "test", "path": "packages/db/src/tx.int.test.ts", "name": "the migrated schema has no drift"},
@@ -323,7 +450,7 @@ TERMS = {}
 CARRYOVERS = [
     {"id": "CO-1", "sourcePr": 113, "status": "done", "fixPr": 152,
      "summary": "T-408: undo for an extension-observed submit, as TM-EXT-06 claims."},
-    {"id": "CO-2", "sourcePr": 139, "status": "open", "fixPr": None,
+    {"id": "CO-2", "sourcePr": 139, "status": "done", "fixPr": 150,
      "summary": "T-508: billing sync idempotency key covers only the pending window."},
     {"id": "CO-3", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md)."},
@@ -338,7 +465,7 @@ CARRYOVERS = [
     {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
                 "bulk session and pairing revoke, global Auto off, agents and outreach pause."},
-    {"id": "CO-9", "sourcePr": 161, "status": "open", "fixPr": None,
+    {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
     {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
@@ -347,6 +474,18 @@ CARRYOVERS = [
                 "WORKER_ROLE=general."},
     {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
-    {"id": "CO-12", "sourcePr": 152, "status": "open", "fixPr": None,
+    {"id": "CO-12", "sourcePr": 152, "status": "done", "fixPr": 208,
      "summary": "T-411: after an undo and re-submit the voided first snapshot is kept; void it on undo and record the new one."},
+    {"id": "CO-13", "sourcePr": 181, "status": "done", "fixPr": 213,
+     "summary": "Deploy composition: scheduled privacy jobs (deletion engine, retention purge) run only "
+                "in the privacy worker role, with a boot assertion like handlersForRole for job names."},
+    {"id": "CO-14", "sourcePr": 190, "status": "done", "fixPr": 226,
+     "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
+                "before the voice_practice flag can evaluate on."},
+    {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
+     "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
+                "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
+                "hourly privacy.breakglass_review job and its IAM, the bastion port forward and the SCP document "
+                "(infra/org). Left: the privacy worker's AWS clients, the heartbeat alarm, and attaching the SCP "
+                "in the organization."},
 ]

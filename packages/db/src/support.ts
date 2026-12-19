@@ -99,6 +99,13 @@ export interface SupportTx {
     userId: string,
     reason: RevokeReason,
   ): Promise<{ revoked: number; providerUserId: string | null }>;
+  /**
+   * T-508 support path: with the user's active grant for the account scope, clears the cards of
+   * their duplicate-card-blocked subscriptions for this account and unblocks them. Audited as
+   * support.billing.allow_card. Returns how many subscriptions were unblocked. Throws 42501
+   * without a grant, 23514 without a ticket reference.
+   */
+  allowBillingCard(userId: string, grantId: string, ticketRef: string): Promise<number>;
 }
 
 function wrap(tx: SupportDbTx): SupportTx {
@@ -139,6 +146,12 @@ function wrap(tx: SupportDbTx): SupportTx {
       const row = res.rows[0];
       return { revoked: row?.revoked ?? 0, providerUserId: row?.provider_user_id ?? null };
     },
+    async allowBillingCard(userId, grantId, ticketRef) {
+      const res = await tx.execute<{ n: number }>(
+        sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
+      );
+      return res.rows[0]?.n ?? 0;
+    },
   };
 }
 
@@ -167,6 +180,8 @@ export interface StaffIdentity {
   readonly email: string;
   /** Active hardware keys; zero means the member must enrol before signing in. */
   readonly keyCount: number;
+  /** Raised to end every session of this member; a session cookie holds the value it was issued at. */
+  readonly sessionEpoch: number;
 }
 
 export interface StaffKeyRecord {
@@ -212,6 +227,8 @@ export interface StaffTx {
     action: 'breakglass.request' | 'breakglass.approve' | 'breakglass.issue',
     detail: string,
   ): Promise<void>;
+  /** Ends every session of `targetId`: yourself, or anyone when the actor is an admin with a key. Returns the new epoch. */
+  signOutAll(actorId: string, targetId: string): Promise<number>;
   /** Admin only. */
   createStaff(
     actorId: string,
@@ -235,10 +252,17 @@ function wrapStaff(tx: SupportDbTx): StaffTx {
         role: StaffRole;
         email: string;
         key_count: number;
+        session_epoch: number;
       }>(sql`select * from staff_lookup(${authSubject})`);
       const r = res.rows[0];
       return r
-        ? { staffId: r.staff_id, role: r.role, email: r.email, keyCount: r.key_count }
+        ? {
+            staffId: r.staff_id,
+            role: r.role,
+            email: r.email,
+            keyCount: r.key_count,
+            sessionEpoch: r.session_epoch,
+          }
         : null;
     },
     async keys(staffId) {
@@ -272,6 +296,12 @@ function wrapStaff(tx: SupportDbTx): StaffTx {
     },
     async recordBreakglass(actorId, action, detail) {
       await tx.execute(sql`select staff_breakglass_record(${actorId}::uuid, ${action}, ${detail})`);
+    },
+    async signOutAll(actorId, targetId) {
+      const res = await tx.execute<{ epoch: number }>(
+        sql`select staff_sign_out_all(${actorId}::uuid, ${targetId}::uuid) as epoch`,
+      );
+      return res.rows[0]?.epoch ?? 0;
     },
     async createStaff(actorId, i) {
       const res = await tx.execute<{ id: string }>(

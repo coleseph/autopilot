@@ -3,7 +3,13 @@
  * every write, with idempotency keys honored the way Stripe honors them: a repeated key repeats
  * nothing.
  */
-import type { RefundOutcome, StripePort, StripeSubscriptionSnapshot } from './port.js';
+import type {
+  CheckoutInput,
+  MeterEventInput,
+  RefundOutcome,
+  StripePort,
+  StripeSubscriptionSnapshot,
+} from './port.js';
 
 export interface FakeStripeCall {
   readonly op: 'cancel' | 'refund';
@@ -16,6 +22,19 @@ export class FakeStripe implements StripePort {
   private readonly paid = new Set<string>();
   private readonly seenKeys = new Set<string>();
   readonly calls: FakeStripeCall[] = [];
+  /** Customers by idempotency key, and every checkout and portal request, for assertions. */
+  readonly customers = new Map<string, { id: string; userId: string }>();
+  readonly checkouts: CheckoutInput[] = [];
+  readonly portals: { customerId: string; returnUrl: string }[] = [];
+  /** Meter events Stripe accepted (deduped by identifier, as Stripe does). */
+  readonly meterEvents: MeterEventInput[] = [];
+  /** Highest number of meter calls in flight for one customer at once. */
+  maxMeterInFlight = 0;
+  private readonly meterInFlight = new Map<string, number>();
+  /** Extra customers that carry a user's metadata (orphans from an expired idempotency key). */
+  readonly extraCustomers: { id: string; userId: string }[] = [];
+  /** Lookup keys with an active price. */
+  prices = new Set(['autopilot_pro_monthly']);
   /** Number of list calls, so tests can check a sync read Stripe. */
   listCount = 0;
   /** When set, every call rejects with this error (Stripe down). */
@@ -59,5 +78,53 @@ export class FakeStripe implements StripePort {
     this.paid.delete(subscriptionId);
     this.calls.push({ op: 'refund', subscriptionId, idempotencyKey });
     return Promise.resolve('refunded');
+  }
+
+  createCustomer(userId: string, idempotencyKey: string): Promise<string> {
+    if (this.failWith !== null) return Promise.reject(this.failWith);
+    const seen = this.customers.get(idempotencyKey);
+    if (seen !== undefined) return Promise.resolve(seen.id);
+    const id = `cus_fake${String(this.customers.size + 1)}`;
+    this.customers.set(idempotencyKey, { id, userId });
+    return Promise.resolve(id);
+  }
+
+  createCheckoutSession(input: CheckoutInput): Promise<string> {
+    if (this.failWith !== null) return Promise.reject(this.failWith);
+    if (!this.prices.has(input.priceLookupKey)) {
+      return Promise.reject(new Error('no active price for the lookup key'));
+    }
+    this.checkouts.push(input);
+    return Promise.resolve(
+      `https://checkout.stripe.com/c/pay/cs_test_${String(this.checkouts.length)}`,
+    );
+  }
+
+  createPortalSession(customerId: string, returnUrl: string): Promise<string> {
+    if (this.failWith !== null) return Promise.reject(this.failWith);
+    this.portals.push({ customerId, returnUrl });
+    return Promise.resolve(
+      `https://billing.stripe.com/p/session/test_${String(this.portals.length)}`,
+    );
+  }
+
+  async reportMeterEvent(event: MeterEventInput): Promise<void> {
+    if (this.failWith !== null) throw this.failWith;
+    const n = (this.meterInFlight.get(event.customerId) ?? 0) + 1;
+    this.meterInFlight.set(event.customerId, n);
+    this.maxMeterInFlight = Math.max(this.maxMeterInFlight, n);
+    try {
+      await new Promise((r) => setTimeout(r, 1));
+      if (!this.meterEvents.some((e) => e.identifier === event.identifier))
+        this.meterEvents.push(event);
+    } finally {
+      this.meterInFlight.set(event.customerId, (this.meterInFlight.get(event.customerId) ?? 1) - 1);
+    }
+  }
+
+  customersForUser(userId: string): Promise<readonly string[]> {
+    if (this.failWith !== null) return Promise.reject(this.failWith);
+    const all = [...this.customers.values(), ...this.extraCustomers];
+    return Promise.resolve(all.filter((c) => c.userId === userId).map((c) => c.id));
   }
 }

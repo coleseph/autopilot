@@ -42,4 +42,8 @@ describe('dependency-cruiser boundary rules', () => {
     const r = cruise('bad');
     expect(r.out).toContain('admin-imports-only-support-db');
   });
+
+  it('fails when the extension reaches the submit step or server packages (T-408)', () => {
+    expect(cruise('bad').out).toContain('extension-never-submits');
+  });
 });

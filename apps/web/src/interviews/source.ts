@@ -4,12 +4,16 @@
  * (instrumentation.ts). When the API cannot be reached the page shows an error state, never
  * invented data.
  */
-import type { InterviewItem } from '@autopilot/contracts';
+import type { InterviewItem, PrepPack } from '@autopilot/contracts';
 import { cookies } from 'next/headers';
 import { loadInterviews } from '../lib/interviews-api.js';
+import { loadPrepPack } from '../lib/prep-api.js';
+import type { SupportApiDeps } from '../lib/support-api.js';
 
 export interface InterviewSource {
   list(): Promise<readonly InterviewItem[]>;
+  /** T-601: the item's prep pack. Throws InterviewsUnavailableError; null when not found. */
+  prepPack(itemId: string): Promise<PrepPack | null>;
 }
 
 const KEY = Symbol.for('autopilot.web.interviewSource');
@@ -25,18 +29,28 @@ export class InterviewsUnavailableError extends Error {
   }
 }
 
+async function deps(): Promise<SupportApiDeps> {
+  const jar = await cookies();
+  return {
+    apiOrigin: process.env.API_INTERNAL_ORIGIN,
+    cookieHeader: jar
+      .getAll()
+      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+      .join('; '),
+  };
+}
+
 const apiSource: InterviewSource = {
   async list() {
-    const jar = await cookies();
-    const res = await loadInterviews({
-      apiOrigin: process.env.API_INTERNAL_ORIGIN,
-      cookieHeader: jar
-        .getAll()
-        .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-        .join('; '),
-    });
+    const res = await loadInterviews(await deps());
     if (!res.ok) throw new InterviewsUnavailableError();
     return res.value;
+  },
+  async prepPack(itemId) {
+    const res = await loadPrepPack(await deps(), itemId);
+    if (res.ok) return res.value;
+    if (res.reason === 'not_found') return null;
+    throw new InterviewsUnavailableError();
   },
 };
 

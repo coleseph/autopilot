@@ -24,12 +24,21 @@ export class MemoryFilesRepo implements FilesRepo {
 /** In-memory object store with the same contract as the S3 adapter (fake signed URLs on the files hostname). */
 export class MemoryObjectStore implements ObjectStore {
   objects = new Map<string, Uint8Array>();
+  /** Tags set when each object was written (`bucket:key`), and tags signed into issued upload URLs. */
+  tags = new Map<string, Readonly<Record<string, string>>>();
+  signedTags = new Map<string, Readonly<Record<string, string>>>();
   private k = (b: Bucket, key: string) => `${b}:${key}`;
   presignPut(
     bucket: Bucket,
     key: string,
-    o: { contentType: string; sizeBytes: number; ttlSeconds: number },
+    o: {
+      contentType: string;
+      sizeBytes: number;
+      ttlSeconds: number;
+      tags?: Readonly<Record<string, string>>;
+    },
   ) {
+    if (o.tags) this.signedTags.set(this.k(bucket, key), o.tags);
     return Promise.resolve({
       url: `https://uploads.files.test/${bucket}/${key}?X-Expires=${o.ttlSeconds}`,
       headers: { 'content-type': o.contentType, 'content-length': String(o.sizeBytes) },
@@ -43,8 +52,14 @@ export class MemoryObjectStore implements ObjectStore {
   get(bucket: Bucket, key: string) {
     return Promise.resolve(this.objects.get(this.k(bucket, key)) ?? null);
   }
-  put(bucket: Bucket, key: string, bytes: Uint8Array) {
+  put(
+    bucket: Bucket,
+    key: string,
+    bytes: Uint8Array,
+    opts?: { tags?: Readonly<Record<string, string>> },
+  ) {
     this.objects.set(this.k(bucket, key), bytes);
+    if (opts?.tags) this.tags.set(this.k(bucket, key), opts.tags);
     return Promise.resolve();
   }
   delete(bucket: Bucket, key: string) {

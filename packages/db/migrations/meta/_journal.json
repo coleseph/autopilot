@@ -218,6 +218,69 @@
       "when": 1797685638769,
       "tag": "0034_t512_breakglass_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797687270303,
+      "tag": "0035_t508_billing_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797687969615,
+      "tag": "0036_t604_contacts_validate",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797689463274,
+      "tag": "0037_t602_practice",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797690664201,
+      "tag": "0038_t601_prep_packs",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797691375114,
+      "tag": "0039_t512_breakglass_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797692159552,
+      "tag": "0040_t508_usage_meter",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797699836000,
+      "tag": "0041_t512_staff_session_epoch",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797701433480,
+      "tag": "0042_t411_snapshot_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797702283523,
+      "tag": "0043_t602_audio_sweep",
+      "breakpoints": true
     }
   ]
 }

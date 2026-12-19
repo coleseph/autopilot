@@ -35,7 +35,13 @@ export interface ObjectStore {
   presignPut(
     bucket: Bucket,
     key: string,
-    opts: { contentType: string; sizeBytes: number; ttlSeconds: number },
+    opts: {
+      contentType: string;
+      sizeBytes: number;
+      ttlSeconds: number;
+      /** Object tags, signed into the URL as `x-amz-tagging` (the client must send the header). */
+      tags?: Readonly<Record<string, string>>;
+    },
   ): Promise<PresignedPut>;
   /** Download URL on the separate files hostname, forced to `Content-Disposition: attachment`. */
   presignGet(
@@ -44,6 +50,11 @@ export interface ObjectStore {
     opts: { filename: string; ttlSeconds: number },
   ): Promise<string>;
   get(bucket: Bucket, key: string): Promise<Uint8Array | null>;
-  put(bucket: Bucket, key: string, bytes: Uint8Array): Promise<void>;
+  put(
+    bucket: Bucket,
+    key: string,
+    bytes: Uint8Array,
+    opts?: { tags?: Readonly<Record<string, string>> },
+  ): Promise<void>;
   delete(bucket: Bucket, key: string): Promise<void>;
 }

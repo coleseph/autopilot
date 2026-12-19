@@ -19,6 +19,8 @@ import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { OutreachService } from '../src/outreach/types';
+import type { PracticeService } from '../src/practice/types';
+import type { AgentsApiService } from '../src/agents/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -49,6 +51,8 @@ export const okDb: Database = {
 };
 
 export const errors: unknown[] = [];
+/** Warn-level security events (ASVS V16.3). */
+export const warnings: Record<string, unknown>[] = [];
 
 const FAKE_PROFILE: Profile = {
   id: R1,
@@ -184,7 +188,52 @@ export const fakeOutreach: OutreachService = {
   list: () => Promise.resolve([]),
   add: () => Promise.resolve('added'),
   markSuppressed: () => Promise.resolve(),
+  startRun: () => Promise.resolve('queued'),
   optOut: () => Promise.resolve(),
+};
+
+/** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
+const PRACTICE_VIEW = {
+  id: R1,
+  mode: 'text' as const,
+  status: 'awaiting_answer' as const,
+  failure: null,
+  questionKey: 'common:q1',
+  questionText: 'Tell me about a time you led a project.',
+  transcript: null,
+  score: null,
+  createdAt: '2026-12-19T00:00:00.000Z',
+};
+export const fakePractice: PracticeService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(PRACTICE_VIEW),
+  answer: () => Promise.resolve(PRACTICE_VIEW),
+  get: () => Promise.resolve(PRACTICE_VIEW),
+  delete: () => Promise.resolve(),
+  queue: () => Promise.resolve([]),
+  voiceStatus: () =>
+    Promise.resolve({
+      available: false,
+      consented: false,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+  setVoiceConsent: () =>
+    Promise.resolve({
+      available: false,
+      consented: true,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+};
+
+/** Static agents service for route-level tests; the real one is exercised in actions.int.test.ts. */
+export const fakeAgents: AgentsApiService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve([]),
+  approve: () => Promise.resolve(),
+  reject: () => Promise.resolve(),
+  execute: () => Promise.resolve({ channel: 'copy', text: 'Thanks for your time.' }),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
@@ -192,6 +241,7 @@ export const fakeApplications: ApplicationsService = {
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+  prepareAnswers: () => Promise.resolve('queued'),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -286,6 +336,36 @@ export const fakeInterviews: InterviewsService = {
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
+  prepPack: (_tx, _u, itemId) =>
+    Promise.resolve({
+      itemId,
+      applicationId: null,
+      status: 'needs_link' as const,
+      stage: 'unknown' as const,
+      questions: [],
+      asks: [],
+      gaps: [],
+      stories: [],
+      storiesOutcome: null,
+      brief: { status: null, claims: [], sources: [] },
+      updatedAt: null,
+    }),
+  regeneratePrepPack: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'building' as const }),
+  ownsStory: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  editStory: (_tx, _u, storyId) =>
+    Promise.resolve({
+      id: storyId,
+      title: 'Story',
+      competencies: [],
+      situation: null,
+      task: null,
+      action: 'Did it.',
+      result: null,
+      factIds: [],
+      facts: [],
+      edited: true,
+    }),
+  hideStory: (_tx, _u, storyId) => Promise.resolve({ storyId, hidden: true as const }),
 };
 
 export const fakeBilling: BillingService = {
@@ -297,6 +377,8 @@ export const fakeBilling: BillingService = {
       subscription: null,
     }),
   receiveStripeEvent: () => Promise.reject(new AppError('invalid_request', 'Invalid signature')),
+  checkout: () => Promise.resolve({ url: 'https://checkout.stripe.com/c/pay/cs_test_fixture' }),
+  portal: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/test_fixture' }),
 };
 
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
@@ -312,6 +394,14 @@ export const fakeExtension: ExtensionService = {
   outcome: () => Promise.resolve({ state: 'submitted', changed: true }),
   ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   undoObservedSubmit: () => Promise.resolve({ state: 'awaiting_review' }),
+  resumeFile: () =>
+    Promise.resolve({
+      url: 'https://files.example.test/resume?sig=x',
+      expiresInSeconds: 300,
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      size: 1024,
+    }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 
@@ -387,7 +477,13 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
-    logger: { error: (o) => void errors.push(o), info: () => undefined },
+    practice: fakePractice,
+    agents: fakeAgents,
+    logger: {
+      error: (o) => void errors.push(o),
+      warn: (o) => void warnings.push(o),
+      info: () => undefined,
+    },
     principals: {
       resolve: (h): Promise<Principal | null> => {
         const user = h['x-test-user'];

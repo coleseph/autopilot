@@ -74,6 +74,33 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Record a Stripe webhook event and find which user its customer belongs to',
   },
+  /**
+   * Nightly billing reconcile (T-508): lists the user ids to re-sync from Stripe through the
+   * app_billing_reconcile_users() SECURITY DEFINER function (migration 0035); no cross-user policy.
+   */
+  billing_reconcile: {
+    subject: 'none',
+    description: 'List accounts whose plan should be re-checked with Stripe',
+  },
+  /**
+   * Stripe meter reporter (T-508 section 8): lists user ids with usage still to report through the
+   * app_billing_meter_users() SECURITY DEFINER function (migration 0040); no cross-user policy.
+   * Each user's rows are then read and marked under `billing_sync` for that user.
+   */
+  billing_meter: {
+    subject: 'none',
+    description: 'List accounts with usage still to report to Stripe',
+  },
+  /**
+   * Audio sweeper and voice health checks (T-602 sections 3 and 4): finds practice audio files older than 23 h 30 min across
+   * users and clears the session link, then deletes the file row, through the
+   * app_audio_sweep_due() and app_audio_sweep_done() SECURITY DEFINER functions (migration 0043);
+   * no cross-user policy for the worker.
+   */
+  audio_sweep: {
+    subject: 'none',
+    description: 'Delete practice audio that is about to pass 24 hours; record voice health checks',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
@@ -92,6 +119,14 @@ export const SYSTEM_SCOPES = {
   contact_optout: {
     subject: 'none',
     description: 'Record a recipient’s opt-out from outreach by address hash',
+  },
+  /**
+   * Break-glass review (T-512): records `breakglass.use` in the audit log of each user a break-glass
+   * session touched, through app_breakglass_record_use() (migration 0040); no cross-user policy.
+   */
+  breakglass_review: {
+    subject: 'none',
+    description: 'Tell users that a break-glass session touched their data',
   },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },

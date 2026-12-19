@@ -19,6 +19,7 @@ export const DEFINER_GATES = [
   'app.support_user',
   'app.support_scope',
   'app.support_check',
+  'app.audio_sweep',
 ] as const;
 
 /**

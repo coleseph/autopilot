@@ -70,3 +70,28 @@ jobs:
           existing="$(gh issue list --label security --state open --search "CASA revalidation due in:title" --json number --jq '.[0].number // empty')"
           body="Google OAuth reverification and the CASA reassessment are due within a month (12 months after the Letter of Validation). Follow docs/runbooks/casa-revalidation.md. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "CASA revalidation due" --label security --body "$body"; fi
+
+  # T-508: the Stripe adapter against Stripe TEST mode (packages/billing/src/stripe.live.test.ts).
+  # Skipped until the repository secret STRIPE_TEST_SECRET_KEY (a test-mode restricted key) exists.
+  stripe-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 api.stripe.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.STRIPE_TEST_SECRET_KEY != ''
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        if: env.STRIPE_TEST_SECRET_KEY != ''
+      - name: Stripe test-mode suite
+        if: env.STRIPE_TEST_SECRET_KEY != ''
+        run: pnpm exec vitest run --project unit packages/billing/src/stripe.live.test.ts

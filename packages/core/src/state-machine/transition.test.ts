@@ -26,7 +26,9 @@ const app = (
 const inputFor = (event: ApplicationEvent) => ({
   event,
   actor,
-  ...(event === 'raise_needs_you' ? { reason: 'missing_answer' as const } : {}),
+  ...(event === 'raise_needs_you' || event === 'submit_interrupted'
+    ? { reason: 'missing_answer' as const }
+    : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
   ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
 });
@@ -165,6 +167,40 @@ describe('undo_observed_submit (T-408)', () => {
   });
 });
 
+describe('submit_interrupted (T-409)', () => {
+  it('moves submitting to needs_you with a notification and needs a reason', () => {
+    const r = transition(app('submitting', 'auto'), {
+      event: 'submit_interrupted',
+      actor,
+      reason: 'captcha_or_login_wall',
+    });
+    expect(r.to).toBe('needs_you');
+    expect(r.effects.map((e) => e.topic)).toContain('notify.needs_you');
+    expect(() =>
+      transition(app('submitting', 'auto'), { event: 'submit_interrupted', actor }),
+    ).toThrow(/reason_required/);
+  });
+
+  it('is allowed from submitting only', () => {
+    for (const s of APPLICATION_STATES) {
+      if (s === 'submitting') continue;
+      expect(() =>
+        transition(app(s, 'auto'), { event: 'submit_interrupted', actor, reason: 'ats_error' }),
+      ).toThrow();
+    }
+  });
+
+  it('cannot resume into submitting', () => {
+    expect(() =>
+      transition(app('needs_you', 'auto'), {
+        event: 'resolve_needs_you',
+        actor,
+        resumeTo: 'submitting',
+      }),
+    ).toThrow(/resume_state_invalid/);
+  });
+});
+
 describe('graph properties', () => {
   const outgoing = (s: ApplicationState) =>
     APPLICATION_EVENTS.filter((e) => TRANSITIONS[e].from.includes(s));
@@ -223,5 +259,21 @@ describe('side effects', () => {
     expect(
       transition(app('submitting'), inputFor('submit_succeeded')).effects.map((f) => f.topic),
     ).toEqual(['workflow.ghost_timer', 'notify.status_change']);
+  });
+
+  it('entering awaiting_review or manual_prep from drafted prepares answers (T-408)', () => {
+    const topics = (s: ApplicationState, lane: ApplicationRef['lane'], e: ApplicationEvent) =>
+      transition(app(s, lane), inputFor(e)).effects.map((f) => f.topic);
+    expect(topics('drafted', 'one_tap', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'manual', 'route_to_lane')).toContain('workflow.prepare_answers');
+    expect(topics('drafted', 'auto', 'route_to_lane')).not.toContain('workflow.prepare_answers');
+    // A resume after needs-you keeps the answers the user just gave.
+    const resumed = transition(app('needs_you'), {
+      event: 'resolve_needs_you',
+      actor,
+      resumeTo: 'awaiting_review',
+    });
+    expect(resumed.to).toBe('awaiting_review');
+    expect(resumed.effects.map((f) => f.topic)).not.toContain('workflow.prepare_answers');
   });
 });

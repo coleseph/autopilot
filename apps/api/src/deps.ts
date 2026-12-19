@@ -7,6 +7,8 @@ import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
 import type { OutreachService } from './outreach/types';
+import type { PracticeService } from './practice/types';
+import type { AgentsApiService } from './agents/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
@@ -65,6 +67,7 @@ export interface Database {
 /** T-105 supplies the redacting logger. Never pass S2/S3 values. */
 export interface Logger {
   error(obj: Record<string, unknown>, msg: string): void;
+  warn(obj: Record<string, unknown>, msg: string): void;
   info(obj: Record<string, unknown>, msg: string): void;
 }
 
@@ -100,4 +103,8 @@ export interface AppDeps {
   billing: BillingService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
+  /** Interview practice sessions and the review queue (T-602). */
+  practice: PracticeService;
+  /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */
+  agents: AgentsApiService;
 }

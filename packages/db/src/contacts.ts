@@ -238,3 +238,12 @@ export async function getOwnContactAddress(
 export async function flagContactSuppressed(tx: Tx, contactId: string): Promise<void> {
   await tx.execute(sql`UPDATE contacts SET suppressed = true WHERE id = ${contactId}`);
 }
+
+/**
+ * Records that a contact was used (a draft was approved for them). The register's retention is
+ * "1 year after last use"; the purge reads updated_at, which the contacts_set_updated_at trigger
+ * moves with this write.
+ */
+export async function markContactUsed(tx: Tx, contactId: string): Promise<void> {
+  await tx.execute(sql`UPDATE contacts SET last_used_at = now() WHERE id = ${contactId}`);
+}

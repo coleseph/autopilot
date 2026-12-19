@@ -89,6 +89,36 @@ export const applicationsUndoSubmit = defineContract({
   },
 });
 
+/** Largest resume the extension will carry into a form (matches FillPlan's file handle cap). */
+export const MAX_EXTENSION_FILE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * A short-lived download URL for a resume the application's plan attaches (T-408 §18). The file
+ * must be a clean resume of the caller that a ready answer of this application references; any
+ * other file id is 404. The extension checks the URL's origin against its build-time files origin.
+ */
+export const applicationsFile = defineContract({
+  id: 'applications.file',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/file',
+  params: strict({ applicationId: Id }),
+  body: strict({ fileId: Id }),
+  response: z.object({
+    url: z.url(),
+    expiresInSeconds: z.number().int().positive(),
+    name: z.string().min(1).max(255),
+    mimeType: z.string().min(1).max(127),
+    size: z.number().int().nonnegative().max(MAX_EXTENSION_FILE_BYTES),
+  }),
+  auth: {
+    kind: 'owner',
+    audiences: ['extension'],
+    resource: 'application',
+    idParam: 'applicationId',
+  },
+  externalIo: true,
+});
+
 export const jobsSave = defineContract({
   id: 'jobs.save',
   method: 'POST',

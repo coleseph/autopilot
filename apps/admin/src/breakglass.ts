@@ -12,7 +12,8 @@ import { z } from 'zod';
 
 export const BREAKGLASS_ENVIRONMENTS = ['staging', 'prod'] as const;
 export const MIN_DURATION_MINUTES = 15;
-export const MAX_DURATION_MINUTES = 120;
+/** AWS caps a chained role session (a Lambda role assuming another role) at one hour; a longer incident needs a second request. */
+export const MAX_DURATION_MINUTES = 60;
 /** A request must be approved within this long, and approved credentials collected within this long. */
 export const APPROVAL_WINDOW_MS = 15 * 60_000;
 

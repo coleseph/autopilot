@@ -19,6 +19,7 @@ import {
   FIXTURE_FIRST_COVER_ID,
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
+import { FIXTURE_PREP_PACK } from '../src/interviews/fixture.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -188,6 +189,14 @@ describe('headers and CSP', () => {
     const nonce = /nonce-([A-Za-z0-9+/=]+)/.exec(csp)?.[1];
     const html = await res.text();
     expect(html).toContain(`nonce="${nonce ?? 'missing'}"`);
+  });
+
+  it('T-510: test for ASVS V14.3.2 authenticated pages are served no-store', async () => {
+    for (const path of ['/', '/agents', '/applications']) {
+      const res = await fetch(`${base}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control') ?? '').toContain('no-store');
+    }
   });
 
   it('a new nonce is issued per request', async () => {
@@ -628,6 +637,152 @@ describe('interview queue (T-506)', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.close();
+  });
+
+  it('prep pack (T-601): every tab renders with no axe violations, and the queue links to it', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('link', { name: 'Prep for this interview' }).count()).toBe(5);
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    const axe = async () =>
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze()
+      ).violations.map((v) => `${v.id}: ${v.help}`);
+    const expected: Record<string, string> = {
+      questions: 'Stories to use: Checkout latency',
+      stories: 'Your words',
+      gaps: 'The posting asks for Terraform',
+      ask: 'How does the team handle on-call?',
+      company: 'The platform team runs Go services on Postgres and Kafka. [1][2]',
+    };
+    for (const [tab, text] of Object.entries(expected)) {
+      await page.goto(`${prep}?tab=${tab}`);
+      await page.locator('h1').waitFor();
+      expect(
+        await page
+          .locator('nav[aria-label="Prep sections"] [aria-current="page"]')
+          .getAttribute('href'),
+      ).toBe(`/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=${tab}`);
+      expect(await page.locator('main').innerText()).toContain(text);
+      expect(await axe(), tab).toEqual([]);
+    }
+    expect(await page.getByRole('button', { name: 'Rebuild for this stage' }).isEnabled()).toBe(
+      true,
+    );
+    await page.close();
+  });
+
+  it('prep pack (T-601): rebuilding is disabled while a build runs; an unknown id shows not found', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002/prep`);
+    await page.locator('h1').waitFor();
+    expect(await page.locator('main').innerText()).toContain('being rebuilt');
+    expect(await page.getByRole('button', { name: 'Rebuilding…' }).isDisabled()).toBe(true);
+    // The app layout streams, so the status is already sent; the not-found page is what shows.
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000099/prep`);
+    await page.getByText('Page not found').waitFor();
+    await page.close();
+  });
+});
+
+describe('interview practice (T-602 part 4)', () => {
+  const axeAll = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('lists questions, scores a typed answer with highlighted quotes, deletes it, and never asks for the mic (AC 3, AC 4)', async () => {
+    const context = await browser.newContext();
+    const prompts: string[] = [];
+    await context.exposeBinding('__micAsked', (_s, name: string) => void prompts.push(name));
+    await context.addInitScript(() => {
+      const md = navigator.mediaDevices as MediaDevices | undefined;
+      if (md)
+        md.getUserMedia = () => {
+          (window as unknown as { __micAsked(n: string): unknown }).__micAsked('getUserMedia');
+          return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+        };
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/interviews/practice`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('button', { name: 'Practice this question' }).count()).toBe(3);
+    expect(await axeAll(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Practice this question' }).first().click();
+    await page.waitForURL(/\/interviews\/practice\/[0-9a-f-]{36}$/);
+    await page.getByLabel('Your answer').waitFor();
+    await page.waitForFunction(() => document.title !== ''); // metadata streams after the shell
+    expect(await axeAll(page)).toEqual([]);
+
+    // Too short: a clear error, nothing scored.
+    await page.getByLabel('Your answer').fill('Too short.');
+    await page.getByRole('button', { name: 'Get feedback' }).click();
+    await page.locator('main [role="alert"]').waitFor();
+    expect(await page.locator('main [role="alert"]').innerText()).toContain('at least 15 words');
+
+    const answer =
+      'On my last team I disagreed with a teammate about the rollout plan so I wrote down both options and we tested them together and chose the safer one and errors fell by forty percent.';
+    await page.getByLabel('Your answer').fill(answer);
+    await page.getByRole('button', { name: 'Get feedback' }).click();
+    await page.getByRole('heading', { name: 'Your feedback' }).waitFor();
+    await page.waitForFunction(() => document.title !== '');
+    expect(await page.locator('mark').count()).toBe(1);
+    expect(await page.locator('[data-testid="transcript"]').innerText()).toBe(answer);
+    expect(await axeAll(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Delete this practice' }).click();
+    await page.waitForURL(/\/interviews\/practice\?notice=deleted/);
+    expect(await page.locator('main [role="status"]').innerText()).toContain('deleted');
+    expect(prompts).toEqual([]);
+    await page.close();
+    await context.close();
+  });
+
+  it('an unknown session id shows not found', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/practice/018f0000-0000-7000-8000-00000000ffff`);
+    await page.locator('h1, h2').first().waitFor();
+    expect(await page.locator('main').innerText()).toContain('Page not found');
+    await page.close();
+  });
+});
+
+describe('outreach contacts and opt-out (T-604)', () => {
+  const axe = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('the contacts page has its add form, an honest unavailable state, and no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/contacts`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('heading', { name: 'Add a contact' }).count()).toBe(1);
+    expect(await page.locator('main').innerText()).toContain('Could not load your contacts');
+    expect(await axe(page)).toEqual([]);
+    await page.close();
+  });
+
+  it('the opt-out page needs no session, rejects a bad address, and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/optout`);
+    await page.locator('h1').waitFor();
+    expect(new URL(page.url()).pathname).toBe('/optout');
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('Your email address').fill('not-an-address@x');
+    await page.getByRole('button', { name: 'Stop emails to this address' }).click();
+    await page.waitForURL(/\/optout\?result=/);
+    expect(await page.locator('main').innerText()).toMatch(/unavailable|valid email/);
+    expect(await axe(page)).toEqual([]);
     await page.close();
   });
 });

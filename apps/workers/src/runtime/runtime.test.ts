@@ -1,0 +1,275 @@
+import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
+import type { DataAccess } from '@autopilot/db';
+import type { GmailWorker } from '@autopilot/inbox';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { NotifyDeps } from '../notify/index.js';
+import {
+  defineWorkflow,
+  restrictWorkflowRegistration,
+  WorkflowNotAllowedError,
+  type WorkflowDefinition,
+} from '../workflows/define.js';
+import {
+  jobAllowed,
+  jobsForRole,
+  PRIVACY_TOPICS,
+  SCHEDULED_JOB_ROLES,
+  workflowAllowed,
+  WorkerRoleError,
+} from '../workflows/roles.js';
+import { runScheduledJobs, type ScheduledJob } from '../workflows/scheduled.js';
+import {
+  UNCONSUMED_TOPICS,
+  workerOutboxHandlers,
+  workerScheduledJobs,
+  type WorkerWiring,
+} from './compose.js';
+import { roleHandlers, roleJobs, runDrainLoop, startWorker } from './start.js';
+import { z } from 'zod';
+
+const def = <I>(name: string): WorkflowDefinition<I> => ({
+  name,
+  start: () => Promise.resolve(name),
+  run: () => Promise.resolve(null),
+});
+const data = {} as DataAccess;
+const full: WorkerWiring = {
+  data,
+  workflows: {
+    resumeImport: def('resume.import'),
+    matchProfile: def('match.profile'),
+    prepareAnswers: def('application.prepare_answers'),
+    agentRun: def('agent.run'),
+    prepPack: def('coach.prep_pack'),
+    ghostTimer: def('application.ghost_timer'),
+    billingSync: def('billing.sync'),
+    dataExport: def('privacy.export'),
+    exportDownloadCleanup: def('privacy.export_download_cleanup'),
+    practice: def('coach.practice'),
+    accountDeletion: def('account.deletion'),
+  },
+  retentionPurge: true,
+  practiceAudio: {
+    store: {
+      deleteEverywhere: () => Promise.resolve(),
+      deleteSttOlderThan: () => Promise.resolve(0),
+    },
+    organizations: { send: () => Promise.resolve({}) } as never,
+  },
+  breakglassReview: {
+    broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
+    source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
+    page: () => undefined,
+  },
+  notify: {} as NotifyDeps,
+  gmail: {} as GmailWorker,
+};
+const WIRED_JOBS = [
+  'privacy.ai_optout_check',
+  'privacy.audio_sweep',
+  'privacy.breakglass_review',
+  'privacy.deletion_scheduler',
+  'privacy.retention_purge',
+];
+
+const engine = () => ({
+  configure: vi.fn(),
+  launch: vi.fn(() => Promise.resolve()),
+  shutdown: vi.fn(() => Promise.resolve()),
+});
+const ENV = { DATABASE_URL: 'postgres://x/y' };
+
+afterEach(() => {
+  restrictWorkflowRegistration(null);
+});
+
+describe('worker composition (ADR-0026)', () => {
+  it('every outbox topic is handled, or listed as unconsumed with its owner', () => {
+    const handled = new Set(Object.keys(workerOutboxHandlers(full)));
+    for (const topic of OUTBOX_TOPICS) {
+      const owner = UNCONSUMED_TOPICS[topic];
+      expect(handled.has(topic) !== (owner !== undefined), topic).toBe(true);
+    }
+  });
+
+  it('prepare_answers is registered when its workflow is wired (T-408)', () => {
+    expect(Object.keys(workerOutboxHandlers(full))).toContain('workflow.prepare_answers');
+    expect(Object.keys(workerOutboxHandlers({ data }))).not.toContain('workflow.prepare_answers');
+  });
+
+  it('agent_run is registered when its workflow is wired, on the general role only (T-604)', () => {
+    expect(Object.keys(workerOutboxHandlers(full))).toContain('workflow.agent_run');
+    expect(Object.keys(workerOutboxHandlers({ data }))).not.toContain('workflow.agent_run');
+    const all = workerOutboxHandlers(full);
+    expect(Object.keys(roleHandlers('general', all))).toContain('workflow.agent_run');
+    expect(Object.keys(roleHandlers('privacy', all))).not.toContain('workflow.agent_run');
+  });
+
+  it('each role keeps only its own topics', () => {
+    const all = workerOutboxHandlers(full);
+    const general = Object.keys(roleHandlers('general', all)) as OutboxTopic[];
+    const privacy = Object.keys(roleHandlers('privacy', all)).sort();
+    expect(privacy).toEqual([...PRIVACY_TOPICS].sort());
+    for (const t of PRIVACY_TOPICS) expect(general).not.toContain(t);
+    expect(general).toContain('workflow.prepare_answers');
+    expect(general).toContain('workflow.prep_pack');
+  });
+});
+
+describe('startWorker (ADR-0026)', () => {
+  it('needs WORKER_ROLE and a database before building anything', async () => {
+    const build = vi.fn(() => full);
+    await expect(startWorker({ env: ENV, build, engine: engine() })).rejects.toThrow(
+      WorkerRoleError,
+    );
+    await expect(
+      startWorker({ env: { WORKER_ROLE: 'general' }, build, engine: engine() }),
+    ).rejects.toThrow(/DATABASE_URL/);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('general: own executor id, no privacy topics, privacy workflows refused', async () => {
+    const e = engine();
+    const w = await startWorker({
+      env: { ...ENV, WORKER_ROLE: 'general' },
+      build: () => full,
+      engine: e,
+    });
+    expect(e.configure).toHaveBeenCalledWith({
+      systemDatabaseUrl: 'postgres://x/y',
+      executorId: 'autopilot-workers-general',
+    });
+    expect(w.topics).toContain('workflow.prepare_answers');
+    for (const t of PRIVACY_TOPICS) expect(w.topics).not.toContain(t);
+    expect(() => defineWorkflow('account.deletion', z.object({}), () => Promise.resolve())).toThrow(
+      WorkflowNotAllowedError,
+    );
+    expect(() => defineWorkflow('privacy.export', z.object({}), () => Promise.resolve())).toThrow(
+      WorkflowNotAllowedError,
+    );
+  });
+
+  it('privacy: only export topics, and general workflows refused at registration', async () => {
+    const e = engine();
+    await expect(
+      startWorker({
+        env: { ...ENV, WORKER_ROLE: 'privacy' },
+        build: () => {
+          defineWorkflow('application.prepare_answers', z.object({}), () => Promise.resolve());
+          return full;
+        },
+        engine: e,
+      }),
+    ).rejects.toThrow(WorkflowNotAllowedError);
+    expect(e.launch).not.toHaveBeenCalled();
+    const w = await startWorker({
+      env: { ...ENV, WORKER_ROLE: 'privacy' },
+      build: () => full,
+      engine: e,
+    });
+    expect([...w.topics].sort()).toEqual([...PRIVACY_TOPICS].sort());
+    expect(e.configure).toHaveBeenLastCalledWith({
+      systemDatabaseUrl: 'postgres://x/y',
+      executorId: 'autopilot-workers-privacy',
+    });
+  });
+
+  it('in production, defining a workflow before the role guard is set fails closed', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      expect(() => defineWorkflow('test.unguarded', z.object({}), () => Promise.resolve())).toThrow(
+        WorkflowNotAllowedError,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('the drain loop stops on abort and idles between empty passes', async () => {
+    const stop = new AbortController();
+    let n = 0;
+    const drainOnce = vi.fn(() => {
+      n += 1;
+      if (n === 3) stop.abort();
+      return Promise.resolve({ delivered: n === 1 ? 1 : 0, failed: 0 });
+    });
+    await runDrainLoop({ drainOnce }, stop.signal, 1);
+    expect(drainOnce).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('scheduled jobs run only in the privacy role (CO-13)', () => {
+  const job: ScheduledJob = { everyMs: 1, run: () => Promise.resolve() };
+
+  it('every scheduled job belongs to the privacy role and is a privacy workflow name', () => {
+    for (const [name, role] of Object.entries(SCHEDULED_JOB_ROLES)) {
+      expect(role, name).toBe('privacy');
+      expect(workflowAllowed('privacy', name), name).toBe(true);
+      expect(workflowAllowed('general', name), name).toBe(false);
+    }
+  });
+
+  it('the general role refuses every privacy job at boot', () => {
+    for (const name of Object.keys(SCHEDULED_JOB_ROLES)) {
+      expect(jobAllowed('general', name), name).toBe(false);
+      expect(() => jobsForRole('general', { [name]: job })).toThrow(WorkerRoleError);
+      expect(jobsForRole('privacy', { [name]: job })).toEqual({ [name]: job });
+    }
+    expect(jobsForRole('general', {})).toEqual({});
+  });
+
+  it('a job name not in the register is refused by both roles (default deny)', () => {
+    for (const role of ['general', 'privacy'] as const) {
+      expect(jobAllowed(role, 'privacy.unlisted')).toBe(false);
+      expect(jobAllowed(role, 'toString')).toBe(false);
+      expect(() => jobsForRole(role, { 'privacy.unlisted': job })).toThrow(WorkerRoleError);
+    }
+  });
+
+  it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {
+    const jobs = workerScheduledJobs(full);
+    expect(jobs['privacy.audio_sweep']?.everyMs).toBe(15 * 60_000);
+    expect(jobs['privacy.ai_optout_check']?.everyMs).toBe(24 * 60 * 60_000);
+    const withoutAudio: WorkerWiring = { data, retentionPurge: true };
+    expect(Object.keys(workerScheduledJobs(withoutAudio))).toEqual(['privacy.retention_purge']);
+  });
+
+  it('scheduled jobs are wired only when their deps are given', () => {
+    expect(Object.keys(workerScheduledJobs(full)).sort()).toEqual(WIRED_JOBS);
+    expect(workerScheduledJobs({ data })).toEqual({});
+    expect(roleJobs('general', workerScheduledJobs(full))).toEqual({});
+  });
+
+  it('startWorker: general runs no jobs even when the composition offers them; privacy runs both', async () => {
+    const general = await startWorker({
+      env: { ...ENV, WORKER_ROLE: 'general' },
+      build: () => full,
+      engine: engine(),
+    });
+    expect(general.jobs).toEqual([]);
+    const privacy = await startWorker({
+      env: { ...ENV, WORKER_ROLE: 'privacy' },
+      build: () => full,
+      engine: engine(),
+    });
+    expect([...privacy.jobs].sort()).toEqual(WIRED_JOBS);
+  });
+
+  it('runs each job at once and on its interval, reports a failed run, and stops on abort', async () => {
+    const stop = new AbortController();
+    let n = 0;
+    const ticking: ScheduledJob = {
+      everyMs: 1,
+      run: () => {
+        n += 1;
+        if (n === 3) stop.abort();
+        return n === 2 ? Promise.reject(new Error('boom')) : Promise.resolve();
+      },
+    };
+    const onError = vi.fn();
+    await runScheduledJobs({ 'privacy.retention_purge': ticking }, stop.signal, onError);
+    expect(n).toBe(3);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith('privacy.retention_purge', expect.any(Error));
+  });
+});

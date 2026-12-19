@@ -16,6 +16,7 @@ import { TZ, hmac, pk, timestamps } from './columns.js';
 import { applications } from './applying.js';
 import { companies, jobs } from './discovery.js';
 import { users } from './identity.js';
+import { experienceItems } from './experience.js';
 import { emailEvents } from './inbox.js';
 import { files } from './storage.js';
 
@@ -68,12 +69,36 @@ export const prepPacks = pgTable(
       onDelete: 'cascade',
     }), // S1
     questions: jsonb('questions'), // S1 F
+    /** Unused since T-601 part 3 (claims live in `brief`); dropped by a later contract step. */
     companyBrief: text('company_brief'), // S1 F
     sources: jsonb('sources'), // S0 U
     factIds: uuid('fact_ids').array(), // S1
+    interviewItemId: uuid('interview_item_id').references(() => interviewItems.id, {
+      onDelete: 'set null',
+    }), // S1
+    stage: text('stage').default('unknown').notNull(), // S1
+    status: text('status').default('building').notNull(), // S1
+    briefStatus: text('brief_status'), // S1
+    brief: jsonb('brief'), // S1 F
+    promptVersions: jsonb('prompt_versions'), // S0
+    packVersion: integer('pack_version'), // S0
     ...timestamps(),
   },
-  (t) => [index('prep_packs_user_idx').on(t.userId)],
+  (t) => [
+    index('prep_packs_user_idx').on(t.userId),
+    uniqueIndex('prep_packs_user_application_key')
+      .on(t.userId, t.applicationId)
+      .where(sql`application_id is not null`),
+    check(
+      'prep_packs_stage_ck',
+      sql`${t.stage} in ('recruiter_screen', 'hiring_manager', 'technical', 'onsite', 'unknown')`,
+    ),
+    check('prep_packs_status_ck', sql`${t.status} in ('building', 'ready', 'partial', 'failed')`),
+    check(
+      'prep_packs_brief_status_ck',
+      sql`${t.briefStatus} is null or ${t.briefStatus} in ('ready', 'unavailable', 'thin')`,
+    ),
+  ],
 );
 
 /** story_bank (user, T-601). Retention: until the user deletes it or the account (crypto-shred, D-16). Free text may contain special-category details the user chose to write; excluded from analytics. */
@@ -91,9 +116,24 @@ export const storyBank = pgTable(
     result: text('result'), // S1 F
     factIds: uuid('fact_ids').array(), // S1
     questionIds: uuid('question_ids').array(), // S1
+    itemId: uuid('item_id').references(() => experienceItems.id, { onDelete: 'cascade' }), // S1
+    storyKey: text('story_key'), // S0
+    competencies: text('competencies').array(), // S1
+    editedAt: timestamp('edited_at', TZ), // S1
+    hiddenAt: timestamp('hidden_at', TZ), // S1
     ...timestamps(),
   },
-  (t) => [index('story_bank_user_idx').on(t.userId)],
+  (t) => [
+    index('story_bank_user_idx').on(t.userId),
+    uniqueIndex('story_bank_user_story_key')
+      .on(t.userId, t.storyKey)
+      .where(sql`story_key is not null`),
+    // AC 1 (T-601): a story always cites at least one fact.
+    check(
+      'story_bank_cites_facts_ck',
+      sql`${t.factIds} is not null and cardinality(${t.factIds}) > 0`,
+    ),
+  ],
 );
 
 /** practice_sessions (user, T-602). Retention: audio 24 h; rest until deleted. */
@@ -111,9 +151,95 @@ export const practiceSessions = pgTable(
     transcript: text('transcript'), // S2 F
     rubricScores: jsonb('rubric_scores'), // S1
     feedback: text('feedback'), // S1 F
+    mode: text('mode'), // S1
+    status: text('status').notNull().default('awaiting_answer'), // S1
+    questionKey: text('question_key'), // S1
+    questionText: text('question_text'), // S1 F
+    durationMs: integer('duration_ms'), // S1
+    metrics: jsonb('metrics'), // S1
+    judgement: jsonb('judgement'), // S2 F
+    scoreKey: text('score_key'), // S0
+    rubricVersion: integer('rubric_version'), // S0
+    sttProvider: text('stt_provider'), // S0
+    sttJobId: uuid('stt_job_id'), // S1
+    failure: text('failure'), // S1
     ...timestamps(),
   },
-  (t) => [index('practice_sessions_user_idx').on(t.userId)],
+  (t) => [
+    index('practice_sessions_user_idx').on(t.userId),
+    index('practice_sessions_score_key_idx').on(t.userId, t.scoreKey, t.rubricVersion),
+    uniqueIndex('practice_sessions_audio_file_key')
+      .on(t.audioFileId)
+      .where(sql`${t.audioFileId} IS NOT NULL`),
+    check('practice_sessions_mode_ck', sql`${t.mode} IS NULL OR ${t.mode} IN ('voice', 'text')`),
+    check(
+      'practice_sessions_status_ck',
+      sql`${t.status} IN ('awaiting_answer', 'transcribing', 'scoring', 'done', 'failed')`,
+    ),
+    check(
+      'practice_sessions_failure_ck',
+      sql`${t.failure} IS NULL OR ${t.failure} IN ('stt_failed', 'too_short', 'too_long', 'no_speech', 'score_unavailable')`,
+    ),
+    check(
+      'practice_sessions_question_key_ck',
+      sql`${t.questionKey} IS NULL OR ${t.questionKey} ~ '^(pack|req|common):[A-Za-z0-9_-]{1,64}$'`,
+    ),
+    check(
+      'practice_sessions_question_text_ck',
+      sql`${t.questionText} IS NULL OR char_length(${t.questionText}) <= 400`,
+    ),
+    check(
+      'practice_sessions_duration_ck',
+      sql`${t.durationMs} IS NULL OR ${t.durationMs} BETWEEN 0 AND 180000`,
+    ),
+  ],
+);
+
+/** practice_schedule (user, T-602). Leitner box per question. Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const practiceSchedule = pgTable(
+  'practice_schedule',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    questionKey: text('question_key').notNull(), // S1
+    box: integer('box').notNull(), // S1
+    dueAt: timestamp('due_at', TZ).notNull(), // S1
+    lastScore: integer('last_score').notNull(), // S1
+    lastSessionId: uuid('last_session_id').references(() => practiceSessions.id, {
+      onDelete: 'set null',
+    }), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('practice_schedule_user_question_key').on(t.userId, t.questionKey),
+    index('practice_schedule_due_idx').on(t.userId, t.dueAt),
+    check('practice_schedule_box_ck', sql`${t.box} BETWEEN 1 AND 5`),
+    check('practice_schedule_score_ck', sql`${t.lastScore} BETWEEN 0 AND 100`),
+    check(
+      'practice_schedule_question_key_ck',
+      sql`${t.questionKey} ~ '^(pack|req|common):[A-Za-z0-9_-]{1,64}$'`,
+    ),
+  ],
+);
+
+/** system_checks (global, T-602). Worker-written health facts the feature flags read (the AI opt-out check). */
+export const systemChecks = pgTable(
+  'system_checks',
+  {
+    name: text('name').primaryKey(), // S0
+    ok: boolean('ok').notNull(), // S0
+    checkedAt: timestamp('checked_at', TZ).notNull(), // S0
+    detailCode: text('detail_code'), // S0
+  },
+  (t) => [
+    check('system_checks_name_ck', sql`${t.name} ~ '^[a-z][a-z0-9_]{0,63}$'`),
+    check(
+      'system_checks_detail_ck',
+      sql`${t.detailCode} IS NULL OR ${t.detailCode} ~ '^[a-z][a-z0-9_]{0,63}$'`,
+    ),
+  ],
 );
 
 /** agent_runs (user, T-607). Retention: 1 year. */

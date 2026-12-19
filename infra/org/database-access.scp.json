@@ -1,0 +1,53 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyDatabaseLoginExceptAppAndBreakglass",
+      "Effect": "Deny",
+      "Action": ["rds-db:connect"],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/autopilot-*-task",
+            "arn:aws:iam::*:role/autopilot-breakglass-*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyExemptRoleChangesExceptDeploy",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/autopilot-*-task",
+        "arn:aws:iam::*:role/autopilot-breakglass-*"
+      ],
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/cdk-hnb659fds-cfn-exec-role-*",
+            "arn:aws:iam::*:role/autopilot-*-github-deploy"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyConsoleQueryEditors",
+      "Effect": "Deny",
+      "Action": ["rds-data:*", "sqlworkbench:*", "dbqms:*"],
+      "Resource": "*"
+    }
+  ]
+}

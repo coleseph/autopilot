@@ -40,6 +40,10 @@ export interface ChromeApi {
   readonly identity: {
     launchWebAuthFlow(opts: { url: string; interactive: boolean }): Promise<string | undefined>;
   };
+  /** Only `sendMessage`, which needs no `tabs` permission. */
+  readonly tabs: {
+    sendMessage(tabId: number, msg: unknown): Promise<unknown>;
+  };
   readonly sidePanel?: {
     setPanelBehavior(opts: { openPanelOnActionClick: boolean }): Promise<void>;
   };

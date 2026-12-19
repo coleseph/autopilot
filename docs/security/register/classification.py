@@ -268,7 +268,8 @@ table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("form_schema_id", "S0"),
     ("enc_answers", "S3", "EN", "exact answers submitted, including self-ID; JSON encrypted with the DEK"),
     ("answers_digest", "S1", "", "SHA-256 of the canonical plaintext; proves immutability"),
-    ("submitted_at", "S1")),
+    ("submitted_at", "S1"),
+    ("attempt", "S1", "", "1 + undone observed submits; the undone attempt stays as history (T-510 CO-12)")),
     note="Immutable: no UPDATE (trigger).")
 table("form_schemas", "Applying", "global", "T-405", "versioned", G(
     ("ats", "S0"), ("signature", "S0"), ("schema", "S0", "U", "labels and options only; never user values"),
@@ -329,16 +330,38 @@ table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
     ("deadline_at", "S1", "", "reply-by time from the email"), ("status", "S1"),
     ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1")))
 table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(
-    ("application_id", "S1"), ("questions", "S1", "F"), ("company_brief", "S1", "F"), ("sources", "S0", "U"),
-    ("fact_ids", "S1")))
+    ("application_id", "S1"), ("questions", "S1", "F", "selected questions, story map, gaps and asks"),
+    ("company_brief", "S1", "F", "unused since T-601 part 3; dropped by a later contract step"),
+    ("sources", "S0", "U", "brief sources: posting and company ids, URLs, titles"),
+    ("fact_ids", "S1"), ("interview_item_id", "S1"), ("stage", "S1"), ("status", "S1"),
+    ("brief_status", "S1"), ("brief", "S1", "F", "company brief claims, each with source ids (T-601 AC 2)"),
+    ("prompt_versions", "S0"), ("pack_version", "S0")))
 table("story_bank", "Coach/agents", "user", "T-601", KEEP, U(
     ("title", "S1", "F"), ("situation", "S1", "F"), ("task", "S1", "F"), ("action", "S1", "F"), ("result", "S1", "F"),
-    ("fact_ids", "S1"), ("question_ids", "S1")),
+    ("fact_ids", "S1", "", "never empty (story_bank_cites_facts_ck, T-601 AC 1)"), ("question_ids", "S1"),
+    ("item_id", "S1"), ("story_key", "S0", "", "sha256 of item id and sorted fact ids"),
+    ("competencies", "S1"), ("edited_at", "S1"), ("hidden_at", "S1")),
     note="Free text may contain special-category details the user chose to write; excluded from analytics.", analytics=False)
 table("practice_sessions", "Coach/agents", "user", "T-602", "audio 24 h; rest until deleted", U(
     ("prep_pack_id", "S1"), ("question_id", "S1"),
     ("audio_file_id", "S2", "P", "deleted within 24 hours (D-19)"), ("audio_deleted_at", "S1"),
-    ("transcript", "S2", "F"), ("rubric_scores", "S1"), ("feedback", "S1", "F")))
+    ("transcript", "S2", "F"), ("rubric_scores", "S1"), ("feedback", "S1", "F"),
+    ("mode", "S1", "", "voice | text"),
+    ("status", "S1", "", "awaiting_answer | transcribing | scoring | done | failed"),
+    ("question_key", "S1", "", "pack:<id> | req:<id> | common:<id>"),
+    ("question_text", "S1", "F", "from our packs and templates only"),
+    ("duration_ms", "S1"), ("metrics", "S1", "", "numbers only: speaking time, words, pace, filler counts"),
+    ("judgement", "S2", "F", "the model's categories and transcript quotes; the per-user score cache"),
+    ("score_key", "S0", "", "hash of rubric version, prompt version, question and transcript"),
+    ("rubric_version", "S0"), ("stt_provider", "S0"),
+    ("stt_job_id", "S1", "", "random provider job name; carries no user or session id"),
+    ("failure", "S1", "", "stt_failed | too_short | too_long | no_speech | score_unavailable")))
+table("practice_schedule", "Coach/agents", "user", "T-602", KEEP, U(
+    ("question_key", "S1"), ("box", "S1", "", "Leitner box 1 to 5"), ("due_at", "S1"),
+    ("last_score", "S1"), ("last_session_id", "S1")))
+table("system_checks", "Platform", "global", "T-602", "overwritten by each check", [
+    ("name", "S0", "", "e.g. aws_ai_opt_out"), ("ok", "S0"), ("checked_at", "S0"),
+    ("detail_code", "S0")])
 table("agent_runs", "Coach/agents", "user", "T-607", "1 year", U(
     ("agent_type", "S1"), ("status", "S1"), ("budget", "S1"), ("started_at", "S1"), ("ended_at", "S1"),
     ("killed_by", "S1")))
@@ -387,7 +410,8 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
 table("usage_ledger", "Platform", "user", "T-508", "7 years (billing records)", U(
-    ("meter", "S1"), ("quantity", "S1"), ("period", "S1")))
+    ("meter", "S1"), ("quantity", "S1"), ("period", "S1"), ("meter_state", "S1"),
+    ("meter_sent_at", "S1"), ("source_id", "S1")))
 table("subscriptions", "Platform", "user", "T-508", "7 years (billing records)", U(
     ("stripe_customer_id", "S2"), ("stripe_subscription_id", "S2"), ("plan", "S1"), ("status", "S1"),
     ("current_period_end", "S1", "", "superseded by period_end (T-508); dropped in a contract step"),
@@ -405,6 +429,11 @@ table("payment_fingerprints", "Platform", "system", "T-508", KEEP, G(
     ("user_id", "S1"), ("stripe_subscription_id", "S2"),
     ("fingerprint_hmac", "S2", "H", "HMAC of Stripe card.fingerprint under K_billing (AB-06)"),
     ("key_version", "S0"), ("active", "S1")))
+table("billing_card_exceptions", "Platform", "system", "T-508", KEEP, G(
+    ("user_id", "S1"),
+    ("fingerprint_hmac", "S2", "H", "HMAC of a card support cleared for this account (AB-06 exception)"),
+    ("key_version", "S0"), ("ticket_ref", "S1", "", "support ticket reference"),
+    ("granted_by", "S1", "", "staff user id")))
 table("stripe_webhook_events", "Platform", "system", "T-508", "90 days", G(
     ("stripe_event_id", "S1", "", "idempotency key"), ("type", "S0"), ("payload_sha256", "S1"),
     ("processed_at", "S0"), ("stripe_created", "S0"), ("customer_id", "S2"), ("attempts", "S0")))
@@ -426,7 +455,8 @@ table("notifications", "Platform", "user", "T-509", "90 days", U(
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
-    ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0")))
+    ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
+    ("session_epoch", "S0", "", "raised to end every session of the member")))
 table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
     ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
     ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))

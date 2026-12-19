@@ -38,9 +38,11 @@ export const ROUTING_TABLE = {
   tailorResume: sonnet('high', 12_000),
   answerFreeText: sonnet('medium', 4_000),
   coverLetter: sonnet('high', 6_000),
-  prepPack: sonnet('high', 12_000),
+  draftStarStories: sonnet('high', 8_000),
+  companyBrief: sonnet('medium', 2_000),
   coachFeedback: sonnet('medium', 6_000),
   draftOutreach: sonnet('medium', 4_000),
+  scorePracticeAnswer: sonnetLow(1_500, false),
   draftFollowUp: sonnet('medium', 3_000),
   draftPost: sonnet('medium', 4_000),
   weeklyStrategyNarrative: {

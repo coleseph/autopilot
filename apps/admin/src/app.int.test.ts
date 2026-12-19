@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAdminApp, enrolmentCodeHash } from './app.js';
 import type { SsoIdentity, StaffSso } from './sso.js';
 import { createWebAuthn } from './webauthn.js';
+import { attestationWithChain } from './webauthn.fixture.js';
 
 const AAGUID = '11111111-2222-4333-8444-555555555555';
 const ORIGIN = 'https://admin.corp.test';
@@ -50,6 +51,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
         verified: true,
         registrationInfo: {
           fmt: nextFmt,
+          attestationObject: attestationWithChain(),
           aaguid: nextAaguid,
           userVerified: true,
           credential: {
@@ -321,8 +323,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     ).toBe(403);
     expect((await audit('staff.key.clone_suspected')).length).toBe(1);
     expect((await call('GET', '/')).statusCode).toBe(303);
-    // With its only key retired the admin must be re-enrolled.
-    expect((await call('POST', '/mfa/assert/options', { csrf: csrf2 })).statusCode).toBe(409);
+    // The retirement ended every session of the admin (the session epoch moved on) ...
+    expect((await call('POST', '/mfa/assert/options', { csrf: csrf2 })).statusCode).toBe(401);
+    // ... and with its only key retired the admin must be re-enrolled.
+    await signInThroughSso('admin');
+    const csrf3 = await csrfFromMfa();
+    expect((await call('POST', '/mfa/assert/options', { csrf: csrf3 })).statusCode).toBe(409);
   });
 
   it('lets an admin add staff, issue an enrolment code once, and disable; support staff cannot', async () => {
@@ -468,6 +474,49 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
         })
       ).statusCode,
     ).toBe(404);
+
+    // T-508: lifting a duplicate-card block needs the user's grant, a ticket and csrf.
+    await ctx.pool.query(
+      `INSERT INTO subscriptions (user_id, stripe_customer_id, stripe_subscription_id, status, blocked_reason)
+       VALUES ($1, 'cus_adm', 'sub_adm1', 'canceled', 'duplicate_payment_method')`,
+      [consumer],
+    );
+    await ctx.pool.query(
+      "INSERT INTO payment_fingerprints (user_id, stripe_subscription_id, fingerprint_hmac, active) VALUES ($1, 'sub_adm1', '\\x01', false)",
+      [consumer],
+    );
+    const billingCsrf =
+      (await call('GET', '/billing')).body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const allowForm = { userId: consumer, grantId, ticketRef: 'SUP-7' };
+    expect((await call('POST', '/billing/allow-card', { form: allowForm })).statusCode).toBe(400);
+    expect(
+      (
+        await call('POST', '/billing/allow-card', {
+          form: { ...allowForm, ticketRef: 'no ticket', _csrf: billingCsrf },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await call('POST', '/billing/allow-card', {
+          form: {
+            ...allowForm,
+            grantId: '6a1a6f0e-1b0e-4a6e-9a3e-0c6f2f1b7aff',
+            _csrf: billingCsrf,
+          },
+        })
+      ).statusCode,
+    ).toBe(404);
+    const allowed = await call('POST', '/billing/allow-card', {
+      form: { ...allowForm, _csrf: billingCsrf },
+    });
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.body).toContain('1 blocked subscription');
+    const lifted = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'support.billing.allow_card' AND reason = 'support_ticket'",
+      [consumer],
+    );
+    expect(lifted.rowCount).toBe(1);
   });
 
   it('expires an idle session and sends security headers on every response', async () => {

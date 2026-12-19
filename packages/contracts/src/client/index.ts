@@ -7,13 +7,27 @@ type R = typeof routes;
 
 export function createClient(opts: ClientOptions) {
   return {
+    agents: {
+      approveAction: (...a: ArgsTuple<R['agents.approveAction']>) =>
+        callRoute(routes['agents.approveAction'], a[0], opts),
+      executeAction: (...a: ArgsTuple<R['agents.executeAction']>) =>
+        callRoute(routes['agents.executeAction'], a[0], opts),
+      listActions: (...a: ArgsTuple<R['agents.listActions']>) =>
+        callRoute(routes['agents.listActions'], a[0], opts),
+      rejectAction: (...a: ArgsTuple<R['agents.rejectAction']>) =>
+        callRoute(routes['agents.rejectAction'], a[0], opts),
+    },
     answers: {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      file: (...a: ArgsTuple<R['applications.file']>) =>
+        callRoute(routes['applications.file'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
+      prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
+        callRoute(routes['applications.prepare_answers'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
@@ -55,7 +69,11 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
     billing: {
+      checkout: (...a: ArgsTuple<R['billing.checkout']>) =>
+        callRoute(routes['billing.checkout'], a[0], opts),
       get: (...a: ArgsTuple<R['billing.get']>) => callRoute(routes['billing.get'], a[0], opts),
+      portal: (...a: ArgsTuple<R['billing.portal']>) =>
+        callRoute(routes['billing.portal'], a[0], opts),
       stripe_webhook: (...a: ArgsTuple<R['billing.stripe_webhook']>) =>
         callRoute(routes['billing.stripe_webhook'], a[0], opts),
     },
@@ -126,6 +144,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['interviews.dismiss'], a[0], opts),
       list: (...a: ArgsTuple<R['interviews.list']>) =>
         callRoute(routes['interviews.list'], a[0], opts),
+      prepPack: (...a: ArgsTuple<R['interviews.prepPack']>) =>
+        callRoute(routes['interviews.prepPack'], a[0], opts),
+      prepPackRegenerate: (...a: ArgsTuple<R['interviews.prepPackRegenerate']>) =>
+        callRoute(routes['interviews.prepPackRegenerate'], a[0], opts),
       schedule: (...a: ArgsTuple<R['interviews.schedule']>) =>
         callRoute(routes['interviews.schedule'], a[0], opts),
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
@@ -152,6 +174,23 @@ export function createClient(opts: ClientOptions) {
     outreach: {
       optOut: (...a: ArgsTuple<R['outreach.optOut']>) =>
         callRoute(routes['outreach.optOut'], a[0], opts),
+      startRun: (...a: ArgsTuple<R['outreach.startRun']>) =>
+        callRoute(routes['outreach.startRun'], a[0], opts),
+    },
+    practice: {
+      answer: (...a: ArgsTuple<R['practice.answer']>) =>
+        callRoute(routes['practice.answer'], a[0], opts),
+      create: (...a: ArgsTuple<R['practice.create']>) =>
+        callRoute(routes['practice.create'], a[0], opts),
+      delete: (...a: ArgsTuple<R['practice.delete']>) =>
+        callRoute(routes['practice.delete'], a[0], opts),
+      get: (...a: ArgsTuple<R['practice.get']>) => callRoute(routes['practice.get'], a[0], opts),
+      queue: (...a: ArgsTuple<R['practice.queue']>) =>
+        callRoute(routes['practice.queue'], a[0], opts),
+      voiceConsent: (...a: ArgsTuple<R['practice.voiceConsent']>) =>
+        callRoute(routes['practice.voiceConsent'], a[0], opts),
+      voiceStatus: (...a: ArgsTuple<R['practice.voiceStatus']>) =>
+        callRoute(routes['practice.voiceStatus'], a[0], opts),
     },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>
@@ -205,6 +244,10 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
       status: (...a: ArgsTuple<R['selfId.status']>) =>
         callRoute(routes['selfId.status'], a[0], opts),
+    },
+    stories: {
+      edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
+      hide: (...a: ArgsTuple<R['stories.hide']>) => callRoute(routes['stories.hide'], a[0], opts),
     },
     support: {
       activity: (...a: ArgsTuple<R['support.activity']>) =>

@@ -8,6 +8,7 @@ import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
+import { recordUsage } from './billing.js';
 import { createDatabase, type Database } from './client.js';
 import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
 import { withSystemTx, withUserTx } from './tx.js';
@@ -62,6 +63,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     appId = await newApp();
   });
 
+  it('submit_interrupted hands an Auto application back as One-tap, never Auto (T-409)', async () => {
+    const id = await newApp('auto');
+    const run = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, { applicationId: id, event, actor, trace, ...extra }),
+      );
+    for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const) await run(e);
+    expect(await state(id)).toBe('auto_ready');
+    await run('start_submit');
+    await run('submit_interrupted', { reason: 'captcha_or_login_wall' });
+    expect(await state(id)).toBe('needs_you');
+    await run('resolve_needs_you');
+    expect(await state(id)).toBe('awaiting_review');
+  });
+
   it('walks the One-tap happy path and records every edge', async () => {
     await insertTestSnapshot(tdb.pool, user, appId);
     for (const e of [
@@ -99,8 +115,44 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       [appId],
     );
     expect(topics.rows.map((r) => r.topic).sort()).toEqual(
-      ['notify.status_change', 'workflow.draft', 'workflow.ghost_timer'].sort(),
+      [
+        'notify.status_change',
+        'workflow.draft',
+        'workflow.ghost_timer',
+        'workflow.prepare_answers',
+      ].sort(),
     );
+  });
+
+  it('meters a submit once per application, in the same transaction (T-508)', async () => {
+    await insertTestSnapshot(tdb.pool, user, appId);
+    for (const e of [
+      'queue',
+      'start_draft',
+      'draft_ready',
+      'route_to_lane',
+      'start_submit',
+      'submit_succeeded',
+    ] as const) {
+      await step(e);
+    }
+    const rows = await tdb.pool.query<{ meter: string; quantity: string; meter_state: string }>(
+      'SELECT meter, quantity::text, meter_state FROM usage_ledger WHERE source_id = $1',
+      [appId],
+    );
+    expect(rows.rows).toEqual([
+      { meter: 'applications_submitted', quantity: '1', meter_state: 'pending' },
+    ]);
+    const again = await withUserTx(db, user, (tx) =>
+      recordUsage(tx, {
+        userId: user,
+        meter: 'applications_submitted',
+        quantity: 1,
+        sourceId: appId,
+        at: new Date(),
+      }),
+    );
+    expect(again).toBe(false);
   });
 
   it('applies inside a savepoint (nested transaction) too', async () => {

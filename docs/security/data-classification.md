@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-85 tables, 930 columns: 5 S3, 66 S2, 558 S1, 301 S0.
+88 tables, 980 columns: 5 S3, 68 S2, 591 S1, 316 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -78,6 +78,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
+| [`practice_schedule`](#practice_schedule) | Coach/agents | user | yes | S1 | T-602 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`system_checks`](#system_checks) | Platform | global | no | S0 | T-602 | overwritten by each check |
 | [`agent_runs`](#agent_runs) | Coach/agents | user | yes | S1 | T-607 | 1 year |
 | [`agent_actions`](#agent_actions) | Coach/agents | user | yes | S2 | T-607 | 1 year |
 | [`outbound_drafts`](#outbound_drafts) | Coach/agents | user | yes | S2 | T-607 | 1 year |
@@ -94,6 +96,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`entitlements`](#entitlements) | Platform | user | yes | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`billing_customers`](#billing_customers) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`payment_fingerprints`](#payment_fingerprints) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`billing_card_exceptions`](#billing_card_exceptions) | Platform | system | no | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S2 | T-508 | 90 days |
 | [`feature_flags`](#feature_flags) | Platform | global | no | S0 | T-111 | kept |
 | [`feature_flag_overrides`](#feature_flag_overrides) | Platform | user | yes | S1 | T-111 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -939,6 +942,7 @@ Immutable: no UPDATE (trigger).
 | `enc_answers` | S3 | EN | exact answers submitted, including self-ID; JSON encrypted with the DEK |
 | `answers_digest` | S1 |  | SHA-256 of the canonical plaintext; proves immutability |
 | `submitted_at` | S1 |  |  |
+| `attempt` | S1 |  | 1 + undone observed submits; the undone attempt stays as history (T-510 CO-12) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1178,10 +1182,17 @@ Owner **user** · RLS **yes** · item T-601 · retention: until the user deletes
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
 | `application_id` | S1 |  |  |
-| `questions` | S1 | F |  |
-| `company_brief` | S1 | F |  |
-| `sources` | S0 | U |  |
+| `questions` | S1 | F | selected questions, story map, gaps and asks |
+| `company_brief` | S1 | F | unused since T-601 part 3; dropped by a later contract step |
+| `sources` | S0 | U | brief sources: posting and company ids, URLs, titles |
 | `fact_ids` | S1 |  |  |
+| `interview_item_id` | S1 |  |  |
+| `stage` | S1 |  |  |
+| `status` | S1 |  |  |
+| `brief_status` | S1 |  |  |
+| `brief` | S1 | F | company brief claims, each with source ids (T-601 AC 2) |
+| `prompt_versions` | S0 |  |  |
+| `pack_version` | S0 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1200,8 +1211,13 @@ Free text may contain special-category details the user chose to write; excluded
 | `task` | S1 | F |  |
 | `action` | S1 | F |  |
 | `result` | S1 | F |  |
-| `fact_ids` | S1 |  |  |
+| `fact_ids` | S1 |  | never empty (story_bank_cites_facts_ck, T-601 AC 1) |
 | `question_ids` | S1 |  |  |
+| `item_id` | S1 |  |  |
+| `story_key` | S0 |  | sha256 of item id and sorted fact ids |
+| `competencies` | S1 |  |  |
+| `edited_at` | S1 |  |  |
+| `hidden_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1220,8 +1236,51 @@ Owner **user** · RLS **yes** · item T-602 · retention: audio 24 h; rest until
 | `transcript` | S2 | F |  |
 | `rubric_scores` | S1 |  |  |
 | `feedback` | S1 | F |  |
+| `mode` | S1 |  | voice \| text |
+| `status` | S1 |  | awaiting_answer \| transcribing \| scoring \| done \| failed |
+| `question_key` | S1 |  | pack:<id> \| req:<id> \| common:<id> |
+| `question_text` | S1 | F | from our packs and templates only |
+| `duration_ms` | S1 |  |  |
+| `metrics` | S1 |  | numbers only: speaking time, words, pace, filler counts |
+| `judgement` | S2 | F | the model's categories and transcript quotes; the per-user score cache |
+| `score_key` | S0 |  | hash of rubric version, prompt version, question and transcript |
+| `rubric_version` | S0 |  |  |
+| `stt_provider` | S0 |  |  |
+| `stt_job_id` | S1 |  | random provider job name; carries no user or session id |
+| `failure` | S1 |  | stt_failed \| too_short \| too_long \| no_speech \| score_unavailable |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### practice_schedule
+
+Owner **user** · RLS **yes** · item T-602 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S1 |  |  |
+| `box` | S1 |  | Leitner box 1 to 5 |
+| `due_at` | S1 |  |  |
+| `last_score` | S1 |  |  |
+| `last_session_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Platform
+
+#### system_checks
+
+Owner **global** · RLS **no** · item T-602 · retention: overwritten by each check
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `name` | S0 |  | e.g. aws_ai_opt_out |
+| `ok` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `detail_code` | S0 |  |  |
+
+### Coach/agents
 
 #### agent_runs
 
@@ -1436,6 +1495,9 @@ Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing recor
 | `meter` | S1 |  |  |
 | `quantity` | S1 |  |  |
 | `period` | S1 |  |  |
+| `meter_state` | S1 |  |  |
+| `meter_sent_at` | S1 |  |  |
+| `source_id` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1509,6 +1571,21 @@ Owner **system** · RLS **no** · item T-508 · retention: until the user delete
 | `fingerprint_hmac` | S2 | H | HMAC of Stripe card.fingerprint under K_billing (AB-06) |
 | `key_version` | S0 |  |  |
 | `active` | S1 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### billing_card_exceptions
+
+Owner **system** · RLS **no** · item T-508 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  |  |
+| `fingerprint_hmac` | S2 | H | HMAC of a card support cleared for this account (AB-06 exception) |
+| `key_version` | S0 |  |  |
+| `ticket_ref` | S1 |  | support ticket reference |
+| `granted_by` | S1 |  | staff user id |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1633,6 +1710,7 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `email` | S2 |  |  |
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
+| `session_epoch` | S0 |  | raised to end every session of the member |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

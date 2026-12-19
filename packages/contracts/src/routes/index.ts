@@ -1,5 +1,6 @@
-import { applicationsSnapshot } from './applications';
+import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
 import {
+  applicationsFile,
   applicationsOutcome,
   applicationsUndoSubmit,
   extensionFillSession,
@@ -51,14 +52,39 @@ import {
 import {
   interviewsDismiss,
   interviewsList,
+  interviewsPrepPack,
+  interviewsPrepPackRegenerate,
   interviewsSchedule,
   interviewsThankYou,
+  storiesEdit,
+  storiesHide,
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
-import { billingGet, billingStripeWebhook } from './billing';
+import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
-import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
+import {
+  practiceAnswer,
+  practiceCreate,
+  practiceDelete,
+  practiceGet,
+  practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
+} from './practice';
+import {
+  agentsActionApprove,
+  agentsActionExecute,
+  agentsActionReject,
+  agentsActionsList,
+} from './agents';
+import {
+  contactsAdd,
+  contactsList,
+  contactsMarkSuppressed,
+  optOut,
+  outreachRunsStart,
+} from './outreach';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -94,8 +120,10 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
+  'applications.file': applicationsFile,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
@@ -126,6 +154,18 @@ export const routes = {
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
+  'outreach.startRun': outreachRunsStart,
+  'practice.create': practiceCreate,
+  'practice.answer': practiceAnswer,
+  'practice.get': practiceGet,
+  'practice.delete': practiceDelete,
+  'practice.queue': practiceQueue,
+  'agents.listActions': agentsActionsList,
+  'agents.approveAction': agentsActionApprove,
+  'agents.rejectAction': agentsActionReject,
+  'agents.executeAction': agentsActionExecute,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
@@ -133,11 +173,17 @@ export const routes = {
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
   'interviews.dismiss': interviewsDismiss,
+  'interviews.prepPack': interviewsPrepPack,
+  'interviews.prepPackRegenerate': interviewsPrepPackRegenerate,
+  'stories.edit': storiesEdit,
+  'stories.hide': storiesHide,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
   'billing.get': billingGet,
   'billing.stripe_webhook': billingStripeWebhook,
+  'billing.checkout': billingCheckout,
+  'billing.portal': billingPortal,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

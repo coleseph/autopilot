@@ -54,6 +54,8 @@ export const APPLICATION_EVENTS = [
   /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
   'undo_observed_submit',
   'raise_needs_you',
+  /** The Auto runner clicked submit and then met a challenge (T-409 section 12): hand to the user. */
+  'submit_interrupted',
   'resolve_needs_you',
   'withdraw',
   'acknowledge',
@@ -105,6 +107,8 @@ export const TRANSITION_REASONS = [
   'job_closed',
   /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
   'extension_observed',
+  /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
+  'outcome_unknown',
 ] as const;
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
@@ -127,6 +131,17 @@ export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
 /** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
 export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
 
+/** T-601 interview stages (mirrors packages/core coach STAGES; a core test keeps them equal). */
+export const PREP_STAGES = [
+  'recruiter_screen',
+  'hiring_manager',
+  'technical',
+  'onsite',
+  'unknown',
+] as const;
+export const PrepStageSchema = z.enum(PREP_STAGES);
+export type PrepStage = z.infer<typeof PrepStageSchema>;
+
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -139,6 +154,26 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /**
+   * T-408 part 3a-2: prepare the form answers of an application that entered review
+   * (`awaiting_review`) or manual prep (`manual_prep`). Ids only; the worker loads the rest.
+   */
+  'workflow.prepare_answers': z
+    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-604 part 9b: run an agent the user started (TM-INB-04: only from the user's own request,
+   * checked at the API with the web session). `requestedAtMs` lets the worker refuse a stale run.
+   * The session id stays out: payloads carry ids and enums only.
+   */
+  'workflow.agent_run': z
+    .object({
+      userId: UUID,
+      agentType: z.enum(['outreach']),
+      requestedAtMs: z.int().min(0),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   'workflow.ghost_timer': z
     .object({
       applicationId: UUID,
@@ -146,6 +181,10 @@ export const OUTBOX_PAYLOADS = {
       days: z.int().min(1).max(365),
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /** T-602: score one practice answer (text, or voice once the speech adapter lands); ids only. */
+  'workflow.practice': z
+    .object({ sessionId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   /** T-203: one resume import; the workflow loads everything else under the owner's RLS scope. */
   'workflow.resume_import': z
@@ -186,6 +225,20 @@ export const OUTBOX_PAYLOADS = {
     .strict(),
   'workflow.match_profile': z
     .object({ userId: UUID, profileId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-601: build (or rebuild) the interview prep pack of an application. Written when an interview
+   * item with an application is created, and when the user asks to regenerate. Ids and the stage
+   * enum only; the worker loads the posting and facts under the owner's RLS scope.
+   */
+  'workflow.prep_pack': z
+    .object({
+      userId: UUID,
+      applicationId: UUID,
+      interviewItemId: UUID,
+      stage: PrepStageSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
   'notify.needs_you': z
     .object({

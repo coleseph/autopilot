@@ -1,46 +1,86 @@
 /**
- * draftOutreach golden set (T-604), checked without a model: 20 distinct cases over five personas and
- * the four recipient buckets; every input parses against the route; every ideal output parses against
- * the output schema, has exactly one greeting token, stays within 120 words, cites only supplied
- * facts, and carries no address, link or recipient name; the files on disk are current. The ideal
- * outputs also pass the outreach checks in packages/agents (outreach/__tests__/golden.test.ts).
+ * draftOutreach golden set (T-604 §12 test 13), checked without a model:
+ * - every ideal note passes `checkOutreachDraft` with the context the plan passes;
+ * - planted fabrications, links, addresses and extra tokens are refused in every case;
+ * - inputs and outputs parse against the route's schemas; the files on disk are not stale.
  */
-import { DraftOutreachOutput, draftOutreach } from '@autopilot/llm-gateway';
+import { checkOutreachDraft, DEFAULT_ASK } from '@autopilot/agents';
+import { draftOutreach, DraftOutreachOutput } from '@autopilot/llm-gateway';
 import { describe, expect, it } from 'vitest';
-import { PERSONA_KEYS } from './answer-free-text.js';
-import { ASK_SENTENCE, DEFAULT_ASK, goldenCases, wordCount } from './draft-outreach.js';
-import { staleDraftOutreachFiles } from './write-draft-outreach.js';
+import { checkFactIds } from '../graders/provenance.js';
+import { Manifest } from '../manifest.js';
+import {
+  ASK_OF,
+  BUCKETS,
+  goldenCases,
+  MAX_WORDS,
+  PERSONA_KEYS,
+  wordCount,
+  type OutreachCase,
+} from './draft-outreach.js';
+import { draftOutreachFiles, staleDraftOutreachFiles } from './write-draft-outreach.js';
 
 const cases = goldenCases();
+const check = (c: OutreachCase, body: string, factIds = c.expected.factIds) =>
+  checkOutreachDraft(
+    { subject: c.expected.subject, body, factIds },
+    c.input.facts,
+    c.context,
+    c.input.bannedPhrases,
+  );
 
 describe('draftOutreach golden set', () => {
-  it('has 20 distinct cases covering every persona and every recipient bucket', () => {
+  it('has 20 distinct cases covering every persona and bucket', () => {
     expect(cases).toHaveLength(20);
     expect(new Set(cases.map((c) => c.id)).size).toBe(20);
-    for (const p of PERSONA_KEYS) expect(cases.filter((c) => c.persona === p)).toHaveLength(4);
-    expect(new Set(cases.map((c) => c.input.recipient.bucket)).size).toBe(4);
+    for (const p of PERSONA_KEYS)
+      for (const b of BUCKETS)
+        expect(cases.filter((c) => c.persona === p && c.bucket === b)).toHaveLength(1);
+  });
+
+  it('uses the plan’s default ask for each bucket', () => {
+    expect(ASK_OF).toEqual(DEFAULT_ASK);
   });
 
   it.each(cases.map((c) => [c.id, c] as const))(
-    '%s: input and ideal output are valid',
+    '%s: the ideal note passes the checker, cites supplied facts, fits the limits',
     (_id, c) => {
+      expect(check(c, c.expected.body)).toEqual([]);
+      expect(checkFactIds(c.expected, c.input.facts)).toEqual([]);
+      expect(wordCount(c.expected.body)).toBeLessThanOrEqual(MAX_WORDS);
+      expect(c.expected.body.match(/\{\{first_name\}\}/g)).toHaveLength(1);
       expect(() => draftOutreach.input.parse(c.input)).not.toThrow();
-      const out = DraftOutreachOutput.parse(c.expected);
-      const body = out.body;
-      expect(body.split('{{first_name}}').length - 1).toBe(1);
-      expect(body.startsWith('Hi {{first_name}},')).toBe(true);
-      expect(wordCount(body.replace('{{first_name}}', ''))).toBeLessThanOrEqual(120);
-      expect(body).toContain(ASK_SENTENCE[DEFAULT_ASK[c.input.recipient.bucket]]);
-      expect(c.input.ask).toBe(DEFAULT_ASK[c.input.recipient.bucket]);
-      const supplied = new Set(c.input.facts.map((f) => f.id));
-      for (const id of out.factIds) expect(supplied.has(id)).toBe(true);
-      expect(`${out.subject}\n${body}`).not.toMatch(/@|https?:|www\./);
-      // The model never sees the recipient's name or address.
-      expect(Object.keys(c.input.recipient).sort()).toEqual(['bucket', 'roleTitle']);
+      expect(() => DraftOutreachOutput.parse(c.expected)).not.toThrow();
+      // The model never sees a recipient name or address.
+      expect(JSON.stringify(c.input)).not.toMatch(/@|https?:/);
     },
   );
 
-  it('the files on disk are current', () => {
+  it.each(cases.map((c) => [c.id, c] as const))(
+    '%s: invented claims, links, addresses and extra tokens are refused',
+    (_id, c) => {
+      const add = (s: string) => c.expected.body.replace('Thank you', `${s} Thank you`);
+      expect(check(c, add('I led a team of 37 engineers.'))).toContain('unsupported_number');
+      expect(check(c, add('I also worked at Globex.'))).toContain('unsupported_term');
+      expect(check(c, add('See https://example.com/me.'))).toContain('address_or_link');
+      expect(check(c, add('Write to me at me@example.com.'))).toContain('address_or_link');
+      expect(check(c, add('Regards, {{sender_name}}.'))).toContain('stray_token');
+      expect(check(c, c.expected.body, ['0190f000-0000-7000-8000-00000000dead'])).toContain(
+        'unknown_fact',
+      );
+    },
+  );
+
+  it('the manifest parses and gates the rubric at 0.8 and the hard graders at 1', () => {
+    const raw = [...draftOutreachFiles()].find(([p]) => p.endsWith('eval.draft.json'))?.[1];
+    const m = Manifest.parse(JSON.parse(raw ?? '{}'));
+    expect(m.route).toBe('draftOutreach');
+    expect(m.graders.find((g) => g.id === 'rubric')?.gate.min).toBe(0.8);
+    for (const id of ['schema', 'provenance', 'banned'])
+      expect(m.graders.find((g) => g.id === id)?.gate.min).toBe(1);
+  });
+
+  it('files on disk are current', () => {
     expect(staleDraftOutreachFiles()).toEqual([]);
   });
 });

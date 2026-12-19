@@ -164,7 +164,9 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     if (session === null) return null;
     if (stage === 'full' && session.stage !== 'full') return null;
     const staff = await staffTx((tx) => tx.lookup(session.authSubject));
-    if (staff === null || staff.staffId !== session.staffId) return null;
+    // A bumped epoch ends every session issued before it ("sign out everywhere", a retired cloned key).
+    if (staff === null || staff.staffId !== session.staffId || staff.sessionEpoch !== session.epoch)
+      return null;
     return { session, staff };
   }
 
@@ -236,7 +238,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     }
     refresh(
       reply,
-      newSession('sso', { staffId: staff.staffId, authSubject: identity.authSubject }, now()),
+      newSession(
+        'sso',
+        { staffId: staff.staffId, authSubject: identity.authSubject, epoch: staff.sessionEpoch },
+        now(),
+      ),
     );
     return reply.redirect('/mfa', 303);
   });
@@ -328,7 +334,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         newSession(
           'full',
-          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          {
+            staffId: ctx.staff.staffId,
+            authSubject: ctx.session.authSubject,
+            epoch: ctx.staff.sessionEpoch,
+          },
           now(),
         ),
       );
@@ -379,7 +389,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         newSession(
           'full',
-          { staffId: ctx.staff.staffId, authSubject: ctx.session.authSubject },
+          {
+            staffId: ctx.staff.staffId,
+            authSubject: ctx.session.authSubject,
+            epoch: ctx.staff.sessionEpoch,
+          },
           now(),
         ),
       );
@@ -429,9 +443,14 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
           <ul>
             <li><a href="/grants">Access grants</a></li>
             <li><a href="/sessions">End a user's sessions</a></li>
+            <li><a href="/billing">Allow a blocked card</a></li>
             ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
             ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
-          </ul>`,
+          </ul>
+          <form method="post" action="/signout-all">
+            <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+            <button>Sign out of every session</button>
+          </form>`,
       ),
     );
   });
@@ -634,6 +653,69 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
     );
   });
 
+  // ---- support: lift a duplicate-card block (T-508, needs the user's account grant) ----
+  app.get('/billing', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    return send(reply, 200, billingPage(ctx, null));
+  });
+
+  const billingPage = (ctx: Ctx, outcome: Raw | null): string =>
+    layout(
+      ctx,
+      'Allow a blocked card',
+      html`<h1>Allow a card that was blocked as a duplicate</h1>
+        <p class="note">
+          Use this only after you have confirmed, on the user's ticket, that the card may pay for
+          more than one account (for example a shared household card). The user must have given you
+          an access grant for their account. The block is lifted and their next subscription on that
+          card is allowed. It is recorded in their audit log, which they can see.
+        </p>
+        ${outcome ?? raw('')}
+        <form method="post" action="/billing/allow-card">
+          <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+          <label>User id <input name="userId" required pattern="[0-9a-fA-F-]{36}" /></label>
+          <label>Grant id <input name="grantId" required pattern="[0-9a-fA-F-]{36}" /></label>
+          <label
+            >Ticket <input name="ticketRef" required pattern="[A-Za-z0-9-]{1,40}" maxlength="40"
+          /></label>
+          <button>Allow the card</button>
+        </form>`,
+    );
+
+  const AllowCardBody = z.object({
+    userId: z.uuid(),
+    grantId: z.uuid(),
+    ticketRef: z.string().regex(/^[A-Za-z0-9-]{1,40}$/u),
+    _csrf: z.string(),
+  });
+  app.post('/billing/allow-card', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    const body = AllowCardBody.safeParse(req.body);
+    if (!csrfOk(req, ctx.session) || !body.success) return deny(reply, 400);
+    let unblocked: number;
+    try {
+      unblocked = await supportTx(ctx, (tx) =>
+        tx.allowBillingCard(body.data.userId, body.data.grantId, body.data.ticketRef),
+      );
+    } catch {
+      // No grant, an expired grant or another member's grant: one answer, no detail.
+      return deny(reply, 404);
+    }
+    return send(
+      reply,
+      200,
+      billingPage(
+        ctx,
+        html`<p class="ok">
+          Done. ${unblocked} blocked subscription(s) lifted. The user can subscribe again with the
+          same card.
+        </p>`,
+      ),
+    );
+  });
+
   // ---- break-glass: request, approve with a fresh key assertion, collect (design section 6) ----
   const minutesLeft = (from: number) =>
     Math.max(0, Math.ceil((from + APPROVAL_WINDOW_MS - now()) / 60_000));
@@ -701,8 +783,8 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
             </select>
           </label>
           <label
-            >Minutes (15 to 120)
-            <input name="durationMinutes" type="number" min="15" max="120" value="60" required
+            >Minutes (15 to 60)
+            <input name="durationMinutes" type="number" min="15" max="60" value="60" required
           /></label>
           <button>Request access</button>
         </form>
@@ -748,7 +830,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
         reply,
         400,
         html`<p class="error">
-          Check the incident id, reason (at least 10 characters), environment and length (15 to 120
+          Check the incident id, reason (at least 10 characters), environment and length (15 to 60
           minutes).
         </p>`,
       );
@@ -939,6 +1021,11 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
                         New enrolment code
                       </button>
                     </form>
+                    <form method="post" action="/staff/${s.id}/signout-all">
+                      <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
+                        Sign out everywhere
+                      </button>
+                    </form>
                     <form method="post" action="/staff/${s.id}/disable">
                       <input type="hidden" name="_csrf" value="${ctx.session.csrf}" /><button>
                         Disable
@@ -1035,6 +1122,30 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
           <p><a href="/staff">Back to staff</a></p>`,
       ),
     );
+  });
+
+  // Ends every session of the member: the epoch in their cookies no longer matches.
+  app.post('/signout-all', async (req, reply) => {
+    const ctx = await guard(req, reply);
+    if (ctx === null) return reply;
+    if (!csrfOk(req, ctx.session)) return deny(reply, 400);
+    await staffTx((tx) => tx.signOutAll(ctx.staff.staffId, ctx.staff.staffId));
+    reply.header('set-cookie', cookieHeader(SESSION_COOKIE, '', 0));
+    return reply.redirect('/auth/login', 303);
+  });
+
+  app.post('/staff/:id/signout-all', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const p = IdParam.safeParse(req.params);
+    if (!csrfOk(req, ctx.session) || !p.success) return deny(reply, 400);
+    try {
+      await staffTx((tx) => tx.signOutAll(ctx.staff.staffId, p.data.id));
+    } catch {
+      return deny(reply, 409);
+    }
+    // Signing yourself out leaves this cookie stale too; the next request sends you to sign in.
+    return reply.redirect('/staff', 303);
   });
 
   app.post('/staff/:id/disable', async (req, reply) => {

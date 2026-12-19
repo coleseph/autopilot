@@ -1,6 +1,8 @@
 import { createFixtureInterviewSource } from './interviews/fixture.js';
 import { registerInterviewSource } from './interviews/source.js';
 import { createFixtureInsightSource, registerInsightSource } from './today/insight.js';
+import { createFixturePracticeSource } from './practice/fixture.js';
+import { registerPracticeSource } from './practice/source.js';
 import { createFixturePipelineSource } from './pipeline/fixture.js';
 import { registerPipelineSource } from './pipeline/source.js';
 import { createFixtureReviewSource } from './review/fixture.js';
@@ -17,6 +19,7 @@ export function register(): void {
     registerReviewSource(createFixtureReviewSource());
     registerPipelineSource(createFixturePipelineSource());
     registerInterviewSource(createFixtureInterviewSource());
+    registerPracticeSource(createFixturePracticeSource());
     registerInsightSource(createFixtureInsightSource());
   }
 }

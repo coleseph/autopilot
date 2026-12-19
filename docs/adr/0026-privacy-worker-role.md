@@ -27,9 +27,22 @@ Option 2.
 - A compromised general worker can no longer unwrap DEKs, delete export objects or write the deletion ledger. The infra test "G11: the general workers role holds no data key statement" pins this.
 - The privacy service runs no parser of hostile input. Its exposure is the export and deletion code, which reads only our own rows and objects.
 - `notify.export_ready` stays on the general role: it needs no key.
+- `workflow.agent_run` (T-604, the `agent.run` workflow) is on the general role: the outreach crawl parses hostile company pages, so it must never run where a DEK can be unwrapped. It starts only from the user's own request (TM-INB-04); the compose test pins the topic to the general role.
 - One more Fargate service to run. The ECS service and task definitions arrive with the composition root (T-409 and the first deploy); `docs/runbooks/infra.md` lists the env vars.
 - When the S3 object eraser for account deletion is wired, its `s3:ListBucket` and per-user-prefix `s3:DeleteObject` grants go on `PrivacyWorkers`, never on `Workers`.
 
 ## Unblocks
 
 T-510 gate G11.
+
+## Refinement (T-508, 2026-12-19): Stripe secrets by role
+
+Account deletion runs on the privacy role (`workflowAllowed` keeps `account.deletion` there), so the `stripe.cancel` deletion hook runs on `PrivacyWorkers` and that role needs the Stripe API key. Each Stripe secret goes only to the roles below:
+
+| Secret                    | api                             | workers                                | privacyWorkers                    |
+| ------------------------- | ------------------------------- | -------------------------------------- | --------------------------------- |
+| `stripe-secret-key`       | yes (Checkout, Customer Portal) | yes (`billing.sync`, meter, reconcile) | yes (`stripe.cancel` at deletion) |
+| `stripe-webhook-secret`   | yes (webhook verification)      | no                                     | no                                |
+| `stripe-billing-hmac-key` | no                              | yes (card fingerprint HMAC)            | no                                |
+
+The privacy role uses the key only to list and cancel subscriptions. It never sees card data or `K_billing`. Each service has its own ECS execution role (`Compute/<Service>ExecutionRole`) that can read only the secrets in its column. The map is `SECRETS_BY_SERVICE` in infra/src/constructs/compute.ts, which also covers the non-Stripe secrets, and the infra policy test "each execution role injects only its own secrets" pins it (T-508 part 3c).

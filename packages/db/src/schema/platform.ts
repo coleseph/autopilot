@@ -106,9 +106,24 @@ export const usageLedger = pgTable(
     meter: text('meter').notNull(), // S1
     quantity: bigint('quantity', { mode: 'number' }).notNull(), // S1
     period: text('period'), // S1
+    /** pending | sent | local | expired | voided (T-508 part 3b, migration 0040). */
+    meterState: text('meter_state').notNull().default('pending'), // S1
+    meterSentAt: timestamp('meter_sent_at', TZ), // S1
+    /** The act this row counts (application id); one row per (meter, act). */
+    sourceId: uuid('source_id'), // S1
     ...timestamps(),
   },
-  (t) => [index('usage_ledger_user_idx').on(t.userId)],
+  (t) => [
+    index('usage_ledger_user_idx').on(t.userId),
+    uniqueIndex('usage_ledger_source_key').on(t.meter, t.sourceId),
+    index('usage_ledger_meter_pending_idx')
+      .on(t.userId, t.createdAt)
+      .where(sql`${t.meterState} = 'pending'`),
+    check(
+      'usage_ledger_meter_state_ck',
+      sql`${t.meterState} IN ('pending', 'sent', 'local', 'expired', 'voided')`,
+    ),
+  ],
 );
 
 /** subscriptions (user, T-508). Retention: 7 years (billing records). Card data never touches our systems (Stripe Checkout/Elements). */
@@ -207,6 +222,26 @@ export const paymentFingerprints = pgTable(
       .on(t.fingerprintHmac)
       .where(sql`${t.active}`),
     index('payment_fingerprints_user_idx').on(t.userId),
+  ],
+);
+
+/** T-508 part 2c: cards support cleared for one account after a duplicate-card block. */
+export const billingCardExceptions = pgTable(
+  'billing_card_exceptions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    fingerprintHmac: hmac('fingerprint_hmac').notNull(), // S2 H
+    keyVersion: integer('key_version').notNull(), // S0
+    ticketRef: text('ticket_ref').notNull(), // S1
+    grantedBy: uuid('granted_by').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('billing_card_exceptions_user_card_key').on(t.userId, t.fingerprintHmac),
+    check('billing_card_exceptions_ticket_ck', sql`${t.ticketRef} ~ '^[A-Za-z0-9-]{1,40}$'`),
   ],
 );
 
@@ -325,6 +360,7 @@ export const staffUsers = pgTable(
     email: text('email').notNull(), // S2
     role: text('role'), // S0
     disabledAt: timestamp('disabled_at', TZ), // S0
+    sessionEpoch: integer('session_epoch').notNull().default(0), // S0
     ...timestamps(),
   },
   (t) => [

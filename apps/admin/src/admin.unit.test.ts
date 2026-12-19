@@ -5,7 +5,14 @@ import { esc, html } from './html.js';
 import { seal, sealKey, unseal } from './seal.js';
 import { ABSOLUTE_MS, IDLE_MS, newSession, readSession, sealSession } from './session.js';
 import { checkSsoIdentity, createWorkOsSso, type SsoIdentity } from './sso.js';
-import { createWebAuthn, type StoredKey } from './webauthn.js';
+import {
+  createWebAuthn,
+  FIDO_MDS_SERVER,
+  hasCertificateChain,
+  initFidoMetadata,
+  type StoredKey,
+} from './webauthn.js';
+import { attestationWithChain, selfAttestation } from './webauthn.fixture.js';
 
 const secret = randomBytes(32).toString('base64');
 const AAGUID = '11111111-2222-4333-8444-555555555555';
@@ -24,7 +31,7 @@ describe('sealed values', () => {
 
 describe('admin session', () => {
   const key = sealKey(secret, 'session');
-  const who = { staffId: '3f0c2a64-6f5e-4f33-9d0e-0a6d1d1f3b11', authSubject: 'sub' };
+  const who = { staffId: '3f0c2a64-6f5e-4f33-9d0e-0a6d1d1f3b11', authSubject: 'sub', epoch: 0 };
   it('expires after 30 idle minutes and 8 hours in total', () => {
     const s = newSession('full', who, 1_000_000);
     const token = sealSession(key, s);
@@ -130,6 +137,7 @@ describe('webauthn policy', () => {
     verified: true,
     registrationInfo: {
       fmt: 'packed',
+      attestationObject: attestationWithChain(),
       aaguid: AAGUID,
       userVerified: true,
       credential: {
@@ -179,6 +187,31 @@ describe('webauthn policy', () => {
       ok: false,
       reason: 'not_verified',
     });
+  });
+  it('refuses self attestation and a missing or broken attestation object', async () => {
+    for (const attestationObject of [selfAttestation(), undefined, new Uint8Array([0xff])]) {
+      expect(await make(info({ attestationObject })).verifyRegistration({}, 'c')).toEqual({
+        ok: false,
+        reason: 'no_certificate_chain',
+      });
+    }
+    expect(hasCertificateChain(attestationWithChain())).toBe(true);
+  });
+  it('puts the library metadata service in strict mode, and fails when it cannot load', async () => {
+    const calls: unknown[] = [];
+    await initFidoMetadata(undefined, {
+      initialize: (o) => {
+        calls.push(o);
+        return Promise.resolve();
+      },
+    });
+    expect(calls).toEqual([{ mdsServers: [FIDO_MDS_SERVER], verificationMode: 'strict' }]);
+    await expect(
+      initFidoMetadata(['https://mds.test/'], {
+        initialize: () => Promise.reject(new Error('down')),
+      }),
+    ).rejects.toThrow('down');
+    await expect(initFidoMetadata([], { initialize: () => Promise.resolve() })).rejects.toThrow();
   });
   it('treats a library error as a refusal and ignores a credential that is not registered', async () => {
     const throwing = createWebAuthn({

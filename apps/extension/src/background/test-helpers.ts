@@ -55,6 +55,8 @@ export type Listener = (
 export function fakeChrome(
   launch: (opts: { url: string; interactive: boolean }) => Promise<string | undefined> = () =>
     Promise.resolve(undefined),
+  tabMessages: (tabId: number, msg: unknown) => Promise<unknown> = () =>
+    Promise.reject(new Error('no content script')),
 ) {
   const listeners: Listener[] = [];
   const session = fakeSession();
@@ -71,6 +73,7 @@ export function fakeChrome(
     },
     storage: { session, local },
     identity: { launchWebAuthFlow: launch },
+    tabs: { sendMessage: (tabId, msg) => tabMessages(tabId, msg) },
     sidePanel: { setPanelBehavior: () => Promise.resolve() },
   };
   return { chrome, listeners, session, local };
