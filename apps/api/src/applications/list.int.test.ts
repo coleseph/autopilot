@@ -123,6 +123,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-707 applications list and detail'
     expect(await data.withUserTx(b, (tx) => svc.detail(tx, b, detailId))).toBeNull();
   });
 
+  it('caps the detail emails at 100, newest first', async () => {
+    await tdb.pool.query(
+      `INSERT INTO email_events (user_id, gmail_message_id, category, linked_application_id, received_at)
+       SELECT $1, 'cap' || n, 'other', $2, '2026-11-01T00:00:00Z'::timestamptz + n * interval '1 minute'
+         FROM generate_series(1, 120) n`,
+      [a, detailId],
+    );
+    const d = await data.withUserTx(a, (tx) => svc.detail(tx, a, detailId));
+    expect(d?.emails).toHaveLength(100);
+    await tdb.pool.query(`DELETE FROM email_events WHERE gmail_message_id LIKE 'cap%'`);
+  });
+
   it('rejects a malformed cursor', async () => {
     await expect(
       data.withUserTx(a, (tx) => svc.list(tx, a, { cursor: 'not-a-cursor' })),
