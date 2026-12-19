@@ -103,7 +103,8 @@ function claimGroupsIn(s: string): Set<string> {
  * other written-out number does count. Digits always count.
  */
 function claimedNumbers(text: string): number[] {
-  return numbersIn(text.replace(/(?<![\p{L}\p{N}])one(?![\p{L}\p{N}])/giu, ''));
+  // Split rather than strip, so the pieces are scanned separately and nothing is rejoined.
+  return text.split(/(?<![\p{L}\p{N}])one(?![\p{L}\p{N}])/iu).flatMap((part) => numbersIn(part));
 }
 
 export interface ClaimCheckOptions {
