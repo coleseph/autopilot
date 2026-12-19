@@ -165,6 +165,17 @@ export function createClient(opts: ClientOptions) {
       optOut: (...a: ArgsTuple<R['outreach.optOut']>) =>
         callRoute(routes['outreach.optOut'], a[0], opts),
     },
+    practice: {
+      answer: (...a: ArgsTuple<R['practice.answer']>) =>
+        callRoute(routes['practice.answer'], a[0], opts),
+      create: (...a: ArgsTuple<R['practice.create']>) =>
+        callRoute(routes['practice.create'], a[0], opts),
+      delete: (...a: ArgsTuple<R['practice.delete']>) =>
+        callRoute(routes['practice.delete'], a[0], opts),
+      get: (...a: ArgsTuple<R['practice.get']>) => callRoute(routes['practice.get'], a[0], opts),
+      queue: (...a: ArgsTuple<R['practice.queue']>) =>
+        callRoute(routes['practice.queue'], a[0], opts),
+    },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>
         callRoute(routes['preferences.get'], a[0], opts),

@@ -165,6 +165,10 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /** T-602: score one practice answer (text, or voice once the speech adapter lands); ids only. */
+  'workflow.practice': z
+    .object({ sessionId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   /** T-203: one resume import; the workflow loads everything else under the owner's RLS scope. */
   'workflow.resume_import': z
     .object({ importId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })

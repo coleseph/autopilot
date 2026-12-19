@@ -9,7 +9,11 @@ MV3 browser extension (T-408, design in docs/design/T-408.md): fills application
 - `src/messages.ts`: the Zod unions for every internal message (64 KiB inbound cap).
 - `src/background/` (invariant carrier): `accept.ts` (the message guard), `tokens.ts` (tokens in `storage.session` only, single-flight refresh), `pairing.ts` + `pkce.ts` (pairing via `chrome.identity.launchWebAuthFlow`), `api.ts` (bearer client), `index.ts` (wiring; only `runtime.onMessage`, never `onMessageExternal`).
 
-The build (bundles, `sidepanel.html`, content scripts) arrives in part 3.
+## Build and test
+
+- `pnpm --filter @autopilot/extension build --target test --api <origin> --app <origin> --files <origin>` writes `dist/<target>/` (`background.js`, `content/<ats>.js`, `panel.js`, `sidepanel.html`, `sidepanel.css`, `manifest.json`). `--files` is the origin presigned resume downloads come from.
+- `src/panel/`: the side panel (fixed strings, `textContent` only).
+- `e2e/extension.e2e.test.ts` loads the built extension unpacked in Chromium against the fixtures (`pnpm test:e2e`).
 
 ## Pairing
 

@@ -173,6 +173,8 @@ export interface Completion {
   readonly scoreKey: string;
   readonly rubricVersion: number;
   readonly sttProvider: string | null;
+  /** Set when the session finished without the model's judgement (`score_unavailable`). */
+  readonly failure?: PracticeFailure | null;
 }
 
 export async function completePracticeSession(tx: Tx, id: string, c: Completion): Promise<void> {
@@ -182,7 +184,7 @@ export async function completePracticeSession(tx: Tx, id: string, c: Completion)
            judgement = ${c.judgement === null ? null : JSON.stringify(c.judgement)}::jsonb,
            rubric_scores = ${JSON.stringify(c.rubricScores)}::jsonb, feedback = ${c.feedback},
            score_key = ${c.scoreKey}, rubric_version = ${c.rubricVersion},
-           stt_provider = ${c.sttProvider}, status = 'done', failure = NULL
+           stt_provider = ${c.sttProvider}, status = 'done', failure = ${c.failure ?? null}
      WHERE id = ${id}`);
 }
 
@@ -276,4 +278,38 @@ export async function practisedKeys(tx: Tx): Promise<string[]> {
     sql`SELECT question_key FROM practice_schedule`,
   );
   return res.rows.map((r) => r.question_key);
+}
+
+export interface PrepQuestion {
+  readonly id: string;
+  readonly text: string;
+  readonly origin: 'pack' | 'req';
+}
+
+/**
+ * Questions in this user's prep packs (T-601 stores `{ v: 1, questions: [{ id, text, origin }] }`).
+ * The text is ours (reviewed packs and our templates), never posting text on its own.
+ */
+export async function listPrepQuestions(tx: Tx, limit = 60): Promise<PrepQuestion[]> {
+  const res = await tx.execute<{ id: string; text: string; origin: string | null }>(sql`
+    SELECT q->>'id' AS id, q->>'text' AS text, q->>'origin' AS origin
+      FROM prep_packs p, jsonb_array_elements(COALESCE(p.questions->'questions', '[]'::jsonb)) q
+     WHERE q->>'id' IS NOT NULL AND q->>'text' IS NOT NULL
+     ORDER BY p.created_at DESC LIMIT ${limit}`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    text: r.text.slice(0, 400),
+    origin: r.origin === 'req' ? 'req' : 'pack',
+  }));
+}
+
+export async function findPrepQuestion(tx: Tx, questionId: string): Promise<PrepQuestion | null> {
+  const res = await tx.execute<{ id: string; text: string; origin: string | null }>(sql`
+    SELECT q->>'id' AS id, q->>'text' AS text, q->>'origin' AS origin
+      FROM prep_packs p, jsonb_array_elements(COALESCE(p.questions->'questions', '[]'::jsonb)) q
+     WHERE q->>'id' = ${questionId} LIMIT 1`);
+  const r = res.rows[0];
+  return r
+    ? { id: r.id, text: r.text.slice(0, 400), origin: r.origin === 'req' ? 'req' : 'pack' }
+    : null;
 }

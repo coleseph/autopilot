@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { MESSAGES, statusOfFill, statusOfPair, statusOfSave, viewOfState } from './view.js';
+
+describe('side panel view (T-408 §4)', () => {
+  it('shows connect when unpaired and the fill hint when paired', () => {
+    expect(viewOfState({ paired: false, prefs: { autoFillOnOpen: false } })).toEqual({
+      paired: false,
+      autoFillOnOpen: false,
+      status: MESSAGES.unpaired,
+    });
+    expect(viewOfState({ paired: true, prefs: { autoFillOnOpen: true } })).toEqual({
+      paired: true,
+      autoFillOnOpen: true,
+      status: MESSAGES.ready,
+    });
+  });
+
+  it('a malformed or failed reply shows a fixed message and nothing from the reply', () => {
+    for (const raw of [undefined, { error: 'rejected' }, { paired: 'yes' }, '<img onerror=x>']) {
+      expect(viewOfState(raw)).toEqual({
+        paired: false,
+        autoFillOnOpen: false,
+        status: MESSAGES.failed,
+      });
+    }
+    expect(statusOfSave({ saved: false, error: '<b>x</b>'.repeat(20) })).toBe(MESSAGES.saveFailed);
+  });
+
+  it('maps pairing, fill and save replies to fixed strings', () => {
+    expect(statusOfPair({ ok: true })).toBe(MESSAGES.paired);
+    expect(statusOfPair({ ok: false, reason: 'cancelled' })).toBe(MESSAGES.pairCancelled);
+    expect(statusOfPair({ ok: false, reason: 'state_mismatch' })).toBe(MESSAGES.pairFailed);
+    expect(statusOfFill({ ok: true })).toBe(MESSAGES.fillStarted);
+    expect(statusOfFill({ ok: false })).toBe(MESSAGES.fillFailed);
+    expect(statusOfSave({ saved: true })).toBe(MESSAGES.saved);
+    expect(statusOfSave({ saved: false, error: 'not_paired' })).toBe(MESSAGES.saveNotPaired);
+    expect(statusOfSave({ saved: false, error: 'no_application' })).toBe(MESSAGES.saveNoPage);
+  });
+
+  it('every message is plain text', () => {
+    for (const m of Object.values(MESSAGES)) expect(m).not.toMatch(/[<>&]/);
+  });
+});
