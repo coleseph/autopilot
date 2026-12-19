@@ -155,10 +155,12 @@ export async function refresh(
   if (!userId) return reject();
   await assertNotLocked(s, RULES.extensionRefresh, userId);
   const next = newRefreshToken(userId);
+  const floor = (await s.floors?.())?.pairings ?? null;
   const result = await s.pairings.rotate({
     userId,
     presentedHash: hashRefresh(s, presented),
     nextHash: hashRefresh(s, next),
+    notBefore: floor === null ? null : new Date(floor * 1000),
   });
   if (result.kind === 'invalid') {
     await recordFailure(s, RULES.extensionRefresh, userId, (seconds) =>
@@ -209,6 +211,9 @@ export async function verifyAccessToken(
     nowSeconds: Math.floor(s.now() / 1000),
   });
   if (!claims || typeof claims.sub !== 'string' || typeof claims.pid !== 'string') return null;
+  // Bulk revocation (T-510 CO-8): tokens issued before the pairings floor stop at once.
+  const floor = (await s.floors?.())?.pairings ?? null;
+  if (floor !== null && (typeof claims.iat !== 'number' || claims.iat < floor)) return null;
   if ((await s.kv.get(`deny:pair:${claims.pid}`)) !== null) return null;
   const cacheKey = `act:pair:${claims.pid}`;
   if ((await s.kv.get(cacheKey)) === null) {
