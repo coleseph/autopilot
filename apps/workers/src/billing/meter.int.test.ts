@@ -171,7 +171,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
     );
     expect(audit.rows).toEqual([{ target_id: app }]);
 
-    // Submitted for real again: the flagged credit is cancelled, once, and nothing is re-sent.
+    // Submitted for real again (a third attempt, with its own snapshot): the flagged credit is
+    // cancelled, once, and nothing is re-sent.
+    await insertTestSnapshot(tdb.pool, u, app);
     await observed();
     const cancelled = await q<{ n: number }>(
       "SELECT count(*)::int AS n FROM audit_events WHERE user_id = $1 AND action = 'billing.usage_credit_cancelled'",
