@@ -100,12 +100,14 @@ describe('auto runner hand-off', () => {
         'TagRunnerTasksAtLaunch',
         'PassRunnerExecutionRole',
         'HandOffAttemptEnvFile',
+        'ListAttemptEnvFileVersions',
         'EncryptAttemptEnvFile',
       ].includes(s.Sid ?? ''),
     );
     expect(statements.map((s) => s.Sid).sort()).toEqual([
       'EncryptAttemptEnvFile',
       'HandOffAttemptEnvFile',
+      'ListAttemptEnvFileVersions',
       'PassRunnerExecutionRole',
       'RunAutoRunner',
       'StopAutoRunner',
@@ -114,6 +116,8 @@ describe('auto runner hand-off', () => {
     ]);
     const handoff = statements.find((s) => s.Sid === 'HandOffAttemptEnvFile');
     expect(asArray(handoff?.Action)).not.toContain('s3:GetObject');
+    const list = statements.find((s) => s.Sid === 'ListAttemptEnvFileVersions');
+    expect(JSON.stringify(list?.Condition)).toMatch(/s3:prefix/u);
     const kms = statements.find((s) => s.Sid === 'EncryptAttemptEnvFile');
     expect(asArray(kms?.Action)).not.toContain('kms:Decrypt');
   });
