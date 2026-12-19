@@ -395,6 +395,37 @@ describe('T-005 security acceptance', () => {
     });
   });
 
+  it('T-510 7a: any data-key Decrypt by the general workers pages at once (watchdog on #156)', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('"WorkersDekUnwrap"'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('ComputeWorkersTaskRole');
+    expect(pattern).toContain('KeysData');
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'WorkersDekUnwrap',
+      Threshold: 1,
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('T-510 7a: denied Decrypt calls on the data key from any role page as probes', () => {
+    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('DataKeyDecryptDenied'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('AccessDenied');
+    expect(pattern).toContain('KeysData');
+    expect(pattern).not.toContain('sessionIssuer');
+    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'DataKeyDecryptDenied',
+      Period: 3600,
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
   it('T-210: only privacy workers delete documents, and only under the export prefixes', () => {
     expect(
       policyOf(prod, 'Workers').some(

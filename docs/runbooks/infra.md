@@ -76,7 +76,7 @@ When the API and worker entrypoints are composed:
   - `WORKER_ROLE=privacy` (task role `PrivacyWorkers`): register `registerDataExport(deps)`, `registerExportDownloadCleanup(deps)` and `registerAccountDeletion(deps)` with `store: createS3ExportStore({ client, bucket: <documents bucket> })`, and drain `handlersForRole('privacy', privacyExportHandlers({...}))`.
   - `WORKER_ROLE=general` (task role `Workers`): everything else, including `notifyHandlers(...)` (which serves `notify.export_ready`), drained through `handlersForRole('general', ...)`.
   - Both: `configureEngine({ ..., executorId: executorIdFor(role) })`, and register only workflows for which `workflowAllowed(role, name)` is true.
-- IAM (ADR-0024, ADR-0026): only `PrivacyWorkers` may `kms:Decrypt` user DEKs, delete under `exports/` and `exports-tmp/`, and put deletion-ledger entries. The general `Workers` role holds no data-key statement. The `PrivacyWorkersDekUnwrap` alarm pages on unusual unwrap volume.
+- IAM (ADR-0024, ADR-0026): only `PrivacyWorkers` may `kms:Decrypt` user DEKs, delete under `exports/` and `exports-tmp/`, and put deletion-ledger entries. The general `Workers` role holds no data-key statement. `PrivacyWorkersDekUnwrap` pages on unusual unwrap volume, `WorkersDekUnwrap` on any Decrypt by the general role, and `DataKeyDecryptDenied` on denied probes.
 
 ## Deploys
 

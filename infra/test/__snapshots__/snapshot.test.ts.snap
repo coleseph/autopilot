@@ -1917,6 +1917,66 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::IAM::Role",
     },
+    "DataKeyDecryptDeniedAlarm377CE494": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Denied Decrypt calls on the data key from any principal: possible probing. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-DataKeyDecryptDenied",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DataKeyDecryptDenied",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DataKeyDecryptDeniedFilterCBE24687": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.errorCode = "AccessDenied") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "DataKeyDecryptDenied",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "DatabaseParams4A0C7523": {
       "Properties": {
         "Description": "Autopilot Postgres: TLS required, statement logging for DDL",
@@ -5429,7 +5489,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0026). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-PrivacyWorkersDekUnwrap",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -5458,17 +5518,17 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
-              {
-                "Fn::GetAtt": [
-                  "ComputePrivacyWorkersTaskRole48638454",
-                  "Arn",
-                ],
-              },
-              "") && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
@@ -7560,6 +7620,73 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::S3::BucketPolicy",
     },
+    "WorkersDekUnwrapAlarm75F901F7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), so any call is an incident: follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-WorkersDekUnwrap",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkersDekUnwrap",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "WorkersDekUnwrapFilter8372841A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "WorkersDekUnwrap",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
   },
   "Rules": {
     "CheckBootstrapVersion": {
@@ -9508,6 +9635,66 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "DataKeyDecryptDeniedAlarm377CE494": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Denied Decrypt calls on the data key from any principal: possible probing. Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-DataKeyDecryptDenied",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DataKeyDecryptDenied",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DataKeyDecryptDeniedFilterCBE24687": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.errorCode = "AccessDenied") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "DataKeyDecryptDenied",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "DatabaseParams4A0C7523": {
       "Properties": {
@@ -13355,7 +13542,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
+        "AlarmDescription": "Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0026). Check running exports and deletions; if unexplained, follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-PrivacyWorkersDekUnwrap",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -13384,17 +13571,17 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
-              {
-                "Fn::GetAtt": [
-                  "ComputePrivacyWorkersTaskRole48638454",
-                  "Arn",
-                ],
-              },
-              "") && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
@@ -15490,6 +15677,73 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+    },
+    "WorkersDekUnwrapAlarm75F901F7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), so any call is an incident: follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-WorkersDekUnwrap",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkersDekUnwrap",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "WorkersDekUnwrapFilter8372841A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn = "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "WorkersDekUnwrap",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
   },
   "Rules": {
