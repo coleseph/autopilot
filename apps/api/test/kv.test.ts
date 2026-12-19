@@ -74,7 +74,14 @@ const down = (): KvStore => {
 type Res = { current: number; ttl: number };
 function incr(store: { incr: (...a: never[]) => void }, k: string, max: number) {
   return new Promise<Res>((resolve, reject) => {
-    (store.incr as (k: string, cb: (e: Error | null, r?: Res) => void, w: number, m: number) => void)(
+    (
+      store.incr as (
+        k: string,
+        cb: (e: Error | null, r?: Res) => void,
+        w: number,
+        m: number,
+      ) => void
+    )(
       k,
       (e, r) => {
         if (e) reject(e);

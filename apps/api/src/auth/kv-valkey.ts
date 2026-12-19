@@ -35,7 +35,8 @@ end
 return {n, ttl}`;
 
 function positiveInt(n: number, what: string): number {
-  if (!Number.isSafeInteger(n) || n <= 0) throw new RangeError(`${what} must be a positive integer`);
+  if (!Number.isSafeInteger(n) || n <= 0)
+    throw new RangeError(`${what} must be a positive integer`);
   return n;
 }
 
@@ -71,7 +72,9 @@ export class ValkeyKv implements KvStore {
 
   async setNx(key: string, value: string, ttlSeconds: number): Promise<boolean> {
     const ttl = positiveInt(ttlSeconds, 'ttl');
-    return (await call(() => this.client.set(key, value, 'EX', ttl, 'NX'), this.timeoutMs)) === 'OK';
+    return (
+      (await call(() => this.client.set(key, value, 'EX', ttl, 'NX'), this.timeoutMs)) === 'OK'
+    );
   }
 
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
@@ -94,8 +97,10 @@ export class ValkeyKv implements KvStore {
 
   async hit(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }> {
     const ms = positiveInt(windowMs, 'window');
-    const out = (await call(() => this.client.eval(HIT, 1, key, ms), this.timeoutMs)) as [number, number];
-    return { count: Number(out[0]), ttlMs: Number(out[1]) };
+    const out: unknown = await call(() => this.client.eval(HIT, 1, key, ms), this.timeoutMs);
+    const [count, ttlMs]: unknown[] = Array.isArray(out) ? (out as unknown[]) : [];
+    if (typeof count !== 'number' || typeof ttlMs !== 'number') throw new KvUnavailableError();
+    return { count, ttlMs };
   }
 }
 

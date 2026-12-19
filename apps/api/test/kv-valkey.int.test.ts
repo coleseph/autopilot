@@ -17,7 +17,7 @@ import { describeKvContract } from './kv-contract';
 
 const URL_ = process.env['VALKEY_URL'];
 const SECRET = randomBytes(32);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const b64u = (b: Buffer) => b.toString('base64url');
 
 describe.skipIf(URL_ === undefined)('T-709 shared store on Valkey', () => {
@@ -41,7 +41,10 @@ describe.skipIf(URL_ === undefined)('T-709 shared store on Valkey', () => {
 
   describeKvContract('valkey', () => {
     const client = new Redis(url, { enableOfflineQueue: true });
-    closers.push(() => Promise.resolve(client.disconnect()));
+    closers.push(() => {
+      client.disconnect();
+      return Promise.resolve();
+    });
     return { kv: new ValkeyKv(client), wait: sleep };
   });
 

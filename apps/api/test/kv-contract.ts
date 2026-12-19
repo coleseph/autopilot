@@ -55,7 +55,9 @@ export function describeKvContract(name: string, make: () => KvUnderTest): void 
       const { kv } = make();
       const k = key('incr');
       const counts = await all(50, () => kv.incr(k, 60));
-      expect([...counts].sort((a, b) => a - b)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
+      expect([...counts].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 50 }, (_, i) => i + 1),
+      );
     });
 
     it('hit counts in one window and reports the time left in it', async () => {
