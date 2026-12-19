@@ -1,0 +1,56 @@
+# Branch protection for `main` (applied by cole)
+
+T-003 adds the workflows, but only the repository owner can change branch protection. Apply this once, after the first green `ci` run (so the check names exist). Because one aggregate job (`ci-ok`) fans in every other job, adding a job later never needs a settings change.
+
+## Settings (Settings > Branches > Branch protection rule for `main`)
+
+- Require a pull request before merging.
+  - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it).
+  - Require review from Code Owners (see `.github/CODEOWNERS`; the security-sensitive paths are listed there).
+- Require status checks to pass: **`ci-ok`** and **`CodeQL`**. Require branches to be up to date (strict).
+- Require linear history (squash merges only).
+- Do not allow force pushes or deletions. Include administrators.
+- Secret scanning and push protection stay on (already enabled).
+- Dependabot: `.github/dependabot.yml` covers `github-actions` and `npm`; also enable Dependabot security updates in Settings > Code security.
+
+## One-shot equivalent
+
+```bash
+gh api -X PUT repos/coleseph/autopilot/branches/main/protection --input - <<'JSON'
+{
+  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL"] },
+  "enforce_admins": true,
+  "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": true },
+  "restrictions": null,
+  "required_linear_history": true,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+JSON
+```
+
+## What the gates are
+
+| Check            | Fails the PR when                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `ci-ok`          | any job below is not successful                                                                         |
+| `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
+| `typecheck`      | `pnpm typecheck` fails                                                                                  |
+| `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
+| `unit`           | Vitest unit project fails                                                                               |
+| `integration`    | tests fail against Postgres 16 + pgvector (the service is pinned by digest), or an outbound call works  |
+| `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                 |
+| `gitleaks`       | a secret appears in the PR's commit range                                                               |
+| `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence |
+| `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                |
+| `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                |
+| `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                           |
+| `rls-drift`      | placeholder until T-102 replaces it                                                                     |
+| `authz-matrix`   | placeholder until T-108 replaces it                                                                     |
+
+## Maintaining the gates
+
+- Tool versions and checksums live in `tools/ci/versions.env`; `tools/ci/install-tools.sh` verifies each download.
+- To bump an action, resolve the new tag to a commit SHA (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`) and keep the `# vX.Y.Z` comment. Dependabot does this weekly.
+- Custom Semgrep rules live in `.semgrep/<rule>.yml` with a sibling `<rule>.ts` of `// ruleid:` and `// ok:` cases. The S3 field rules are generated from the classification register: run `python3 tools/ci/gen-s3-fields.py` after the register changes.
+- Run all gate self-tests locally with `pnpm ci:selftest` (needs `gitleaks` and `semgrep` on PATH).

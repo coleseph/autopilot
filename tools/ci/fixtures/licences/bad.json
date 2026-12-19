@@ -1,0 +1,5 @@
+{
+  "GPL-3.0": [{ "name": "gpl-pkg", "versions": ["1.0.0"] }],
+  "AGPL-3.0": [{ "name": "agpl-pkg", "versions": ["2.0.0"] }],
+  "MIT": [{ "name": "ok", "versions": ["1.0.0"] }]
+}

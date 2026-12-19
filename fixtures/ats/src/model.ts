@@ -47,7 +47,7 @@ export const FieldDefSchema = z
   .refine(
     (f) => !['select', 'multiselect', 'radio'].includes(f.kind) || (f.options?.length ?? 0) > 0,
     {
-      message: 'choice fields need options',
+      error: 'choice fields need options',
     },
   );
 export type FieldDef = z.infer<typeof FieldDefSchema>;

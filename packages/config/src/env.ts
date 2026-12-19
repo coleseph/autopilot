@@ -20,7 +20,7 @@ const boolFlag = z
 const schema = z
   .object({
     ENV: z.enum(ENVIRONMENTS),
-    DATABASE_URL: z.string().url(),
+    DATABASE_URL: z.url(),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     DEBUG: boolFlag,
@@ -34,7 +34,7 @@ const schema = z
     for (const key of PROD_FORBIDDEN_FLAGS) {
       if (cfg[key]) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: [key],
           message: `${key} must not be enabled when ENV=prod`,
         });

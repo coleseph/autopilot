@@ -36,6 +36,8 @@ export default defineConfig(
       '**/node_modules/**',
       'docs/plan/**',
       'tools/boundaries/fixtures/**',
+      'tools/ci/fixtures/**',
+      '.semgrep/**',
       '**/*.cjs',
       'packages/observability/src/classification.generated.ts',
       '**/cdk.out/**',
