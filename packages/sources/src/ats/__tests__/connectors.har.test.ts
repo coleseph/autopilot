@@ -56,9 +56,16 @@ async function tick(name: string, b: BoardRef) {
 }
 
 describe('registry', () => {
-  it('serves the three ATSs with valid terms flags and licence notes', () => {
+  it('serves the six ATSs with valid terms flags and licence notes', () => {
     const reg = boardConnectors();
-    expect(reg.sources().map((s) => s.key)).toEqual(['greenhouse_api', 'lever_api', 'ashby_api']);
+    expect(reg.sources().map((s) => s.key)).toEqual([
+      'greenhouse_api',
+      'lever_api',
+      'ashby_api',
+      'smartrecruiters_api',
+      'recruitee_api',
+      'workable_api',
+    ]);
     for (const s of reg.sources()) expect(TermsFlagsSchema.parse(s.terms).source).toBe(s.key);
   });
 });

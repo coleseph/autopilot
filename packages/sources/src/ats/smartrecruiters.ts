@@ -1,0 +1,147 @@
+/**
+ * SmartRecruiters Posting API connector (T-303, doc 02 R-1).
+ *
+ *   list:   GET api.smartrecruiters.com/v1/companies/{co}/postings?limit=100&offset=N
+ *   detail: GET .../postings/{id}   (descriptions need this second call)
+ *
+ * Quirks: pages hold at most 100 postings, so the list walks pages (bounded at
+ * MAX_PAGES); an unknown company answers 200 with zero results, which is an empty
+ * board, not an error. Whole-list ETags don't apply to a paged list, so none is kept.
+ */
+import { z } from 'zod';
+import type {
+  BoardRef,
+  DiscoveryClient,
+  ListResult,
+  NormalizedJob,
+  RawPosting,
+  SourceConnector,
+} from '../core/connector.js';
+import { assertSlug, defined, jsonBody, parseDate, publicApiTerms } from './common.js';
+import { htmlToText } from './html.js';
+
+export const SMARTRECRUITERS_SOURCE = 'smartrecruiters_api';
+const HOST = 'https://api.smartrecruiters.com';
+const PAGE = 100;
+export const SMARTRECRUITERS_MAX_PAGES = 50;
+
+const Location = z
+  .looseObject({
+    city: z.string().nullish(),
+    region: z.string().nullish(),
+    country: z.string().nullish(),
+    remote: z.boolean().nullish(),
+    hybrid: z.boolean().nullish(),
+  })
+  .nullish();
+const ListItem = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  releasedDate: z.string().nullish(),
+  location: Location,
+});
+const Page = z.looseObject({
+  offset: z.number().int().nonnegative().nullish(),
+  totalFound: z.number().int().nonnegative(),
+  content: z.array(ListItem),
+});
+const Section = z.looseObject({ text: z.string().nullish() }).nullish();
+const Detail = z.looseObject({
+  applyUrl: z.string().nullish(),
+  location: Location,
+  jobAd: z
+    .looseObject({
+      sections: z
+        .looseObject({
+          jobDescription: Section,
+          qualifications: Section,
+          additionalInformation: Section,
+        })
+        .nullish(),
+    })
+    .nullish(),
+});
+
+interface Payload {
+  readonly company: string;
+  readonly item: z.infer<typeof ListItem>;
+  readonly detail?: z.infer<typeof Detail>;
+}
+const payload = (p: RawPosting): Payload => p.payload as Payload;
+
+function locationText(loc: z.infer<typeof Location>): string | undefined {
+  const parts = [loc?.city, loc?.region, loc?.country?.toUpperCase()].filter(
+    (x): x is string => typeof x === 'string' && x !== '',
+  );
+  return parts.length === 0 ? undefined : parts.join(', ').slice(0, 300);
+}
+
+export const smartrecruitersConnector: SourceConnector = {
+  ats: 'smartrecruiters',
+  mode: 'api',
+  source: {
+    key: SMARTRECRUITERS_SOURCE,
+    name: 'SmartRecruiters Posting API',
+    licenceNote:
+      'Public read-only Posting API for published jobs, no key for GET (developers.smartrecruiters.com). Postings are the employer’s own public listings.',
+    terms: publicApiTerms(SMARTRECRUITERS_SOURCE),
+  },
+
+  async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
+    const company = assertSlug(board.slug);
+    const postings: RawPosting[] = [];
+    for (let page = 0; page < SMARTRECRUITERS_MAX_PAGES; page++) {
+      const offset = page * PAGE;
+      const res = await client.fetch(
+        {
+          url: `${HOST}/v1/companies/${company}/postings?limit=${String(PAGE)}&offset=${String(offset)}`,
+          accept: 'application/json',
+        },
+        signal,
+      );
+      const body = Page.parse(jsonBody(res, 'smartrecruiters list'));
+      for (const item of body.content) {
+        postings.push({
+          externalId: item.id,
+          url: `https://jobs.smartrecruiters.com/${company}/${encodeURIComponent(item.id)}`,
+          payload: { company, item } satisfies Payload,
+        });
+      }
+      if (body.content.length === 0 || offset + body.content.length >= body.totalFound) break;
+    }
+    return { notModified: false, postings };
+  },
+
+  async fetchDetail(posting, client, signal) {
+    const { company, item } = payload(posting);
+    const res = await client.fetch(
+      {
+        url: `${HOST}/v1/companies/${assertSlug(company)}/postings/${encodeURIComponent(item.id)}`,
+        accept: 'application/json',
+      },
+      signal,
+    );
+    if (res.status === 404) return posting; // closed since the list call
+    const detail = Detail.parse(jsonBody(res, 'smartrecruiters detail'));
+    return { ...posting, payload: { company, item, detail } satisfies Payload };
+  },
+
+  normalize(posting): NormalizedJob {
+    const { item, detail } = payload(posting);
+    const loc = detail?.location ?? item.location;
+    const s = detail?.jobAd?.sections;
+    const html = [s?.jobDescription?.text, s?.qualifications?.text, s?.additionalInformation?.text]
+      .filter((x): x is string => typeof x === 'string' && x !== '')
+      .join('\n');
+    return defined({
+      externalId: item.id,
+      canonicalUrl: posting.url,
+      applyUrl: detail?.applyUrl ?? undefined,
+      title: item.name,
+      location: locationText(loc),
+      remoteType: loc?.remote === true ? 'remote' : loc?.hybrid === true ? 'hybrid' : undefined,
+      descriptionText: html === '' ? undefined : htmlToText(html),
+      postedAt: parseDate(item.releasedDate),
+    });
+  },
+};
