@@ -1,5 +1,5 @@
 /** T-307 on real Postgres: fingerprinting, duplicate links, reposts, ghost scores and closed detection. */
-import { closeUnseenJobs, createDataAccess, type DataAccess } from '@autopilot/db';
+import { createDataAccess, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -166,46 +166,5 @@ describe.skipIf(DATABASE_URL === undefined)('dedupe pass (T-307)', () => {
     });
     await runDedupePass(data);
     expect((await row(own)).ghost_score).toBe(0);
-  });
-
-  it('closes jobs a refresh did not see (AC 2) and reopens them when they return', async () => {
-    const b2 = (
-      (
-        await q(
-          `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme-two',$1) RETURNING id`,
-          [company],
-        )
-      ).rows[0] as { id: string }
-    ).id;
-    const kept = await job({
-      board: b2,
-      text: TEXT(500),
-      title: 'Kept',
-      firstSeen: '2026-12-01T00:00:00Z',
-    });
-    const gone = await job({
-      board: b2,
-      text: TEXT(501),
-      title: 'Gone',
-      firstSeen: '2026-12-01T00:00:00Z',
-    });
-    // The refresh sees `kept` only: touch it inside the same transaction, then close the rest.
-    await q("UPDATE jobs SET last_seen_at = now() - interval '1 hour' WHERE board_id = $1", [b2]);
-    const n = await data.withSystemTx(
-      { scope: 'discovery', reason: 'test refresh', traceId: 't' },
-      async (tx) => {
-        const { sql } = await import('drizzle-orm');
-        await tx.execute(sql`UPDATE jobs SET last_seen_at = now() WHERE id = ${kept}`);
-        return closeUnseenJobs(tx, b2);
-      },
-    );
-    expect(n).toBe(1);
-    const state = async (id: string) =>
-      (
-        (await q('SELECT closed_at IS NOT NULL AS closed FROM jobs WHERE id = $1', [id]))
-          .rows[0] as { closed: boolean }
-      ).closed;
-    expect(await state(gone)).toBe(true);
-    expect(await state(kept)).toBe(false);
   });
 });

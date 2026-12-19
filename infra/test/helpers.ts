@@ -29,3 +29,13 @@ export function asArray<T>(v: T | T[] | undefined): T[] {
   if (v === undefined) return [];
   return Array.isArray(v) ? v : [v];
 }
+
+/** Context that deploys the Auto runner stack in dev (runner VPC, firewalls, attempt API). */
+export const RUNNER_CONTEXT: Record<string, string> = {
+  ...TEST_CONTEXT,
+  devAutoRunnerApiUrl: 'https://api.internal.example',
+  devAutoRunnerApiCertificateArn:
+    'arn:aws:acm:us-east-1:111111111111:certificate/11111111-1111-1111-1111-111111111111',
+  prodAutoRunnerApiCertificateArn:
+    'arn:aws:acm:us-east-1:222222222222:certificate/22222222-2222-2222-2222-222222222222',
+};
