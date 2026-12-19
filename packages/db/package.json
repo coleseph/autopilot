@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/crypto": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },
