@@ -132,5 +132,6 @@ export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
+export * from './fill-session.js';
 export * from './lanes.js';
 export * from './queue.js';

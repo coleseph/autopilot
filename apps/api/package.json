@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/ats-adapters": "workspace:*",
     "@autopilot/agents": "workspace:*",
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
