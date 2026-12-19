@@ -39,6 +39,9 @@ export const matches = pgTable(
   (t) => [
     uniqueIndex('matches_profile_job_key').on(t.profileId, t.jobId),
     index('matches_user_profile_score_idx').on(t.userId, t.profileId, t.score),
+    index('matches_queue_idx')
+      .on(t.userId, t.profileId, t.score.desc(), t.jobId)
+      .where(sql`status = 'scored' and score is not null`),
     check('matches_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
   ],
 );

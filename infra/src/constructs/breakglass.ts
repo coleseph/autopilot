@@ -356,7 +356,9 @@ export class Breakglass extends Construct {
       comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
       treatMissingData: cw.TreatMissingData.BREACHING,
     });
-    for (const a of [this.reviewPageAlarm, this.reviewHeartbeatAlarm])
-      a.addAlarmAction(new cwActions.SnsAction(props.topic));
+    // Break-glass is not used outside prod, so in dev the heartbeat would alarm for ever: no action there.
+    if (envName === 'prod')
+      for (const a of [this.reviewPageAlarm, this.reviewHeartbeatAlarm])
+        a.addAlarmAction(new cwActions.SnsAction(props.topic));
   }
 }
