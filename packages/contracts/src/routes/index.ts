@@ -51,8 +51,12 @@ import {
 import {
   interviewsDismiss,
   interviewsList,
+  interviewsPrepPack,
+  interviewsPrepPackRegenerate,
   interviewsSchedule,
   interviewsThankYou,
+  storiesEdit,
+  storiesHide,
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
@@ -134,6 +138,10 @@ export const routes = {
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
   'interviews.dismiss': interviewsDismiss,
+  'interviews.prepPack': interviewsPrepPack,
+  'interviews.prepPackRegenerate': interviewsPrepPackRegenerate,
+  'stories.edit': storiesEdit,
+  'stories.hide': storiesHide,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,

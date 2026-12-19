@@ -289,6 +289,35 @@ export const fakeInterviews: InterviewsService = {
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
+  prepPack: (_tx, _u, itemId) =>
+    Promise.resolve({
+      itemId,
+      applicationId: null,
+      status: 'needs_link' as const,
+      stage: 'unknown' as const,
+      questions: [],
+      asks: [],
+      gaps: [],
+      stories: [],
+      storiesOutcome: null,
+      brief: { status: null, claims: [], sources: [] },
+      updatedAt: null,
+    }),
+  regeneratePrepPack: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'building' as const }),
+  ownsStory: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  editStory: (_tx, _u, storyId) =>
+    Promise.resolve({
+      id: storyId,
+      title: 'Story',
+      competencies: [],
+      situation: null,
+      task: null,
+      action: 'Did it.',
+      result: null,
+      factIds: [],
+      edited: true,
+    }),
+  hideStory: (_tx, _u, storyId) => Promise.resolve({ storyId, hidden: true as const }),
 };
 
 export const fakeBilling: BillingService = {

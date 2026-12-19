@@ -1,4 +1,4 @@
-import type { InterviewItem } from '@autopilot/contracts';
+import type { InterviewItem, PrepPack, PrepStory } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -14,4 +14,28 @@ export interface InterviewsService {
   schedule(tx: UserTx, userId: string, itemId: string, scheduledAt: Date): Promise<InterviewResult>;
   thankYou(tx: UserTx, userId: string, itemId: string): Promise<InterviewResult>;
   dismiss(tx: UserTx, userId: string, itemId: string): Promise<InterviewResult>;
+  /** T-601: the item's prep pack, with the user's visible stories. */
+  prepPack(tx: UserTx, userId: string, itemId: string): Promise<PrepPack>;
+  /** T-601: rebuild the pack for a stage; rate limited per item (design §2). */
+  regeneratePrepPack(
+    tx: UserTx,
+    userId: string,
+    itemId: string,
+    stage: PrepPack['stage'],
+  ): Promise<{ itemId: string; status: 'building' }>;
+  ownsStory(tx: UserTx, userId: string, storyId: string): Promise<boolean>;
+  editStory(tx: UserTx, userId: string, storyId: string, edit: StoryEditBody): Promise<PrepStory>;
+  hideStory(
+    tx: UserTx,
+    userId: string,
+    storyId: string,
+  ): Promise<{ storyId: string; hidden: true }>;
+}
+
+export interface StoryEditBody {
+  readonly title?: string | undefined;
+  readonly situation?: string | null | undefined;
+  readonly task?: string | null | undefined;
+  readonly action?: string | undefined;
+  readonly result?: string | null | undefined;
 }

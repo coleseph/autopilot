@@ -132,6 +132,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['interviews.dismiss'], a[0], opts),
       list: (...a: ArgsTuple<R['interviews.list']>) =>
         callRoute(routes['interviews.list'], a[0], opts),
+      prepPack: (...a: ArgsTuple<R['interviews.prepPack']>) =>
+        callRoute(routes['interviews.prepPack'], a[0], opts),
+      prepPackRegenerate: (...a: ArgsTuple<R['interviews.prepPackRegenerate']>) =>
+        callRoute(routes['interviews.prepPackRegenerate'], a[0], opts),
       schedule: (...a: ArgsTuple<R['interviews.schedule']>) =>
         callRoute(routes['interviews.schedule'], a[0], opts),
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
@@ -211,6 +215,10 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
       status: (...a: ArgsTuple<R['selfId.status']>) =>
         callRoute(routes['selfId.status'], a[0], opts),
+    },
+    stories: {
+      edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
+      hide: (...a: ArgsTuple<R['stories.hide']>) => callRoute(routes['stories.hide'], a[0], opts),
     },
     support: {
       activity: (...a: ArgsTuple<R['support.activity']>) =>
