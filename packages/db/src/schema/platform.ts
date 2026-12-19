@@ -1,0 +1,256 @@
+/** Domain: platform (doc 04 section 3). Classes from docs/security/register/classification.py. */
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
+import { users } from './identity.js';
+import { files } from './storage.js';
+
+/** export_jobs (user, T-210). Retention: archive 7 days, row 1 year. */
+export const exportJobs = pgTable(
+  'export_jobs',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    status: text('status').notNull(), // S1
+    fileId: uuid('file_id').references(() => files.id), // S3 P
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [index('export_jobs_user_idx').on(t.userId)],
+);
+
+/** deletion_requests (system, T-210). Retention: 3 years (proof of deletion). */
+export const deletionRequests = pgTable(
+  'deletion_requests',
+  {
+    id: pk(),
+    userId: uuid('user_id'), // S1
+    requestedAt: timestamp('requested_at', TZ), // S0
+    scheduledFor: text('scheduled_for'), // S0
+    completedAt: timestamp('completed_at', TZ), // S0
+    status: text('status').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [index('deletion_requests_status_idx').on(t.status, t.scheduledFor)],
+);
+
+/** audit_events (user, T-105). user_id is NULL only for system-actor events without a subject user (T-102). Retention: 3 years; user-subject rows deleted with the user except deletion proof. Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason. */
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: pk(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // S1
+    actor: text('actor').notNull(), // S1
+    action: text('action').notNull(), // S1
+    targetType: text('target_type'), // S1
+    targetId: text('target_id'), // S1
+    reason: text('reason'), // S1 F
+    traceId: text('trace_id'), // S1
+    ipHash: hmac('ip_hash'), // S2 H
+    ...timestamps(),
+  },
+  (t) => [index('audit_events_user_created_idx').on(t.userId, t.createdAt)],
+);
+
+/** llm_calls (user, T-106). Retention: 18 months. No prompt or completion text in prod. user_id NULL for shared job-enrichment calls. */
+export const llmCalls = pgTable(
+  'llm_calls',
+  {
+    id: pk(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // S1
+    route: text('route'), // S1
+    model: text('model'), // S1
+    effort: text('effort'), // S1
+    inputTokens: bigint('input_tokens', { mode: 'number' }), // S1
+    outputTokens: bigint('output_tokens', { mode: 'number' }), // S1
+    costUsdMicros: bigint('cost_usd_micros', { mode: 'number' }), // S1
+    promptVersion: text('prompt_version'), // S1
+    cacheHit: boolean('cache_hit').default(false).notNull(), // S1
+    outcome: text('outcome'), // S1
+    traceId: text('trace_id'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
+);
+
+/** usage_ledger (user, T-508). Retention: 7 years (billing records). */
+export const usageLedger = pgTable(
+  'usage_ledger',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    meter: text('meter').notNull(), // S1
+    quantity: bigint('quantity', { mode: 'number' }).notNull(), // S1
+    period: text('period'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('usage_ledger_user_idx').on(t.userId)],
+);
+
+/** subscriptions (user, T-508). Retention: 7 years (billing records). Card data never touches our systems (Stripe Checkout/Elements). */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    stripeCustomerId: text('stripe_customer_id'), // S2
+    stripeSubscriptionId: text('stripe_subscription_id'), // S2
+    plan: text('plan'), // S1
+    status: text('status').notNull(), // S1
+    currentPeriodEnd: text('current_period_end'), // S1
+    ...timestamps(),
+  },
+  (t) => [index('subscriptions_user_idx').on(t.userId)],
+);
+
+/** stripe_webhook_events (system, T-508). Retention: 90 days. */
+export const stripeWebhookEvents = pgTable(
+  'stripe_webhook_events',
+  {
+    id: pk(),
+    stripeEventId: text('stripe_event_id'), // S1
+    type: text('type'), // S0
+    payloadSha256: text('payload_sha256').notNull(), // S1
+    processedAt: timestamp('processed_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('stripe_webhook_events_event_key').on(t.stripeEventId)],
+);
+
+/** feature_flags (global, T-111). Retention: kept. */
+export const featureFlags = pgTable(
+  'feature_flags',
+  {
+    id: pk(),
+    key: text('key').notNull(), // S0
+    description: text('description'), // S0
+    defaultValue: jsonb('default_value'), // S0
+    rollout: jsonb('rollout'), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('feature_flags_key_key').on(t.key)],
+);
+
+/** feature_flag_overrides (user, T-111). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const featureFlagOverrides = pgTable(
+  'feature_flag_overrides',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    flagKey: text('flag_key').notNull(), // S0
+    value: text('value'), // S1
+    setBy: text('set_by'), // S1
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('feature_flag_overrides_user_flag_key').on(t.userId, t.flagKey)],
+);
+
+/** outbox (system, T-107). Retention: 7 days after delivery. RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102). */
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    topic: text('topic').notNull(), // S0
+    payload: jsonb('payload'), // S1
+    idempotencyKey: text('idempotency_key'), // S1
+    status: text('status').notNull(), // S0
+    attempts: integer('attempts').default(0).notNull(), // S0
+    availableAt: timestamp('available_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    index('outbox_user_idx').on(t.userId),
+    uniqueIndex('outbox_idempotency_key_key').on(t.idempotencyKey),
+    index('outbox_pending_idx')
+      .on(t.availableAt)
+      .where(sql`status = 'pending'`),
+  ],
+);
+
+/** notifications (user, T-509). Retention: 90 days. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    channel: text('channel').notNull(), // S1
+    kind: text('kind').notNull(), // S1
+    payload: jsonb('payload'), // S1
+    dedupeKey: text('dedupe_key'), // S1
+    sentAt: timestamp('sent_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('notifications_user_dedupe_key').on(t.userId, t.dedupeKey)],
+);
+
+/** push_subscriptions (user, T-509). Retention: until revoked or expired. */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    endpoint: text('endpoint'), // S2
+    p256dh: text('p256dh'), // S2
+    encAuthSecret: ciphertext('enc_auth_secret'), // S2 K
+    ...timestamps(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** staff_users (system, T-512). Retention: employment + 1 year. */
+export const staffUsers = pgTable(
+  'staff_users',
+  {
+    id: pk(),
+    authSubject: text('auth_subject'), // S2
+    email: text('email').notNull(), // S2
+    role: text('role'), // S0
+    disabledAt: timestamp('disabled_at', TZ), // S0
+    ...timestamps(),
+  },
+  () => [],
+);
+
+/** support_access_grants (user, T-512). Retention: 3 years. */
+export const supportAccessGrants = pgTable(
+  'support_access_grants',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    staffUserId: uuid('staff_user_id').references(() => staffUsers.id), // S1
+    scope: text('scope'), // S1
+    reason: text('reason'), // S1 F
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    revokedAt: timestamp('revoked_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [index('support_access_grants_user_idx').on(t.userId)],
+);

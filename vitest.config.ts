@@ -23,13 +23,15 @@ export default defineConfig({
         },
       },
       {
+        // Real Postgres 16 + pgvector via DATABASE_URL (docs/design/T-003.md section 7).
         test: {
           name: 'integration',
           include: ['**/*.int.test.ts'],
           exclude,
           pool: 'forks',
           fileParallelism: false,
-          testTimeout: 30_000,
+          testTimeout: 60_000,
+          hookTimeout: 120_000,
         },
       },
     ],

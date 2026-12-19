@@ -5,5 +5,7 @@ dist
 coverage
 .env*
 !.env.example
+cdk.out
+infra/cdk.context.json
 .local
 __pycache__/

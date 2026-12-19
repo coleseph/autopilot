@@ -1,0 +1,74 @@
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import { Construct } from 'constructs';
+
+export interface KeysProps {
+  readonly envName: string;
+  readonly retainData: boolean;
+}
+
+/**
+ * One customer-managed key per data class so a grant on one never opens
+ * another (doc 05 §3). All rotate yearly. Per-user envelope keys (T-104) are
+ * wrapped by `data`.
+ */
+export class Keys extends Construct {
+  /** RDS storage, snapshots, Performance Insights; wraps per-user DEKs. */
+  public readonly data: kms.Key;
+  /** S3 objects: resumes, snapshots, traces, practice audio. */
+  public readonly objects: kms.Key;
+  /** Secrets Manager values. */
+  public readonly secrets: kms.Key;
+  /** CloudWatch Logs, SNS alarm topics. */
+  public readonly telemetry: kms.Key;
+
+  constructor(scope: Construct, id: string, props: KeysProps) {
+    super(scope, id);
+    const removalPolicy = props.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
+    const make = (name: string, description: string): kms.Key =>
+      new kms.Key(this, name, {
+        alias: `alias/autopilot/${props.envName}/${name.toLowerCase()}`,
+        description: `Autopilot ${props.envName}: ${description}`,
+        enableKeyRotation: true,
+        rotationPeriod: Duration.days(365),
+        pendingWindow: Duration.days(30),
+        removalPolicy,
+      });
+    this.data = make('Data', 'database storage and per-user envelope keys');
+    this.objects = make('Objects', 'S3 object encryption');
+    this.secrets = make('Secrets', 'Secrets Manager values');
+    this.telemetry = make('Telemetry', 'CloudWatch Logs and alarm topics');
+
+    const { region, account } = Stack.of(this);
+    this.telemetry.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowCloudWatchLogs',
+        principals: [new iam.ServicePrincipal(`logs.${region}.amazonaws.com`)],
+        actions: [
+          'kms:Encrypt',
+          'kms:Decrypt',
+          'kms:ReEncryptFrom',
+          'kms:ReEncryptTo',
+          'kms:GenerateDataKey',
+          'kms:DescribeKey',
+        ],
+        resources: ['*'],
+        conditions: {
+          ArnLike: {
+            'kms:EncryptionContext:aws:logs:arn': `arn:aws:logs:${region}:${account}:log-group:*`,
+          },
+        },
+      }),
+    );
+    this.telemetry.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowBudgetsToPublishAlarms',
+        principals: [new iam.ServicePrincipal('budgets.amazonaws.com')],
+        actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'aws:SourceAccount': account } },
+      }),
+    );
+  }
+}

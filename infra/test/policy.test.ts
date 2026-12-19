@@ -1,0 +1,347 @@
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config.js';
+import { allStacks, asArray, build, resources } from './helpers.js';
+
+const built = build();
+const stacks = allStacks(built);
+const OPEN = new Set(['0.0.0.0/0', '::/0']);
+
+type Rule = {
+  CidrIp?: string;
+  CidrIpv6?: string;
+  FromPort?: number;
+  ToPort?: number;
+  GroupId?: unknown;
+};
+type Statement = {
+  Effect: string;
+  Action?: string | string[];
+  NotAction?: unknown;
+  Principal?: unknown;
+};
+
+function statementsOf(props: Record<string, unknown>): Statement[] {
+  const docs: unknown[] = [];
+  if (props.PolicyDocument) docs.push(props.PolicyDocument);
+  for (const p of asArray(props.Policies as { PolicyDocument: unknown }[] | undefined))
+    docs.push(p.PolicyDocument);
+  return docs.flatMap((d) => asArray((d as { Statement: Statement | Statement[] }).Statement));
+}
+
+describe('AC2: no security group open to the internet except the load balancer on 443', () => {
+  it.each(stacks.map((s) => [s.stackName, s] as const))('%s', (_name, stack) => {
+    const offenders: string[] = [];
+    for (const [id, res] of resources(stack)) {
+      const rules: Rule[] =
+        res.Type === 'AWS::EC2::SecurityGroup'
+          ? asArray(res.Properties?.SecurityGroupIngress as Rule[] | undefined)
+          : res.Type === 'AWS::EC2::SecurityGroupIngress'
+            ? [res.Properties as Rule]
+            : [];
+      for (const r of rules) {
+        if (!OPEN.has(r.CidrIp ?? '') && !OPEN.has(r.CidrIpv6 ?? '')) continue;
+        const isAlb443 = id.startsWith('EdgeSg') && r.FromPort === 443 && r.ToPort === 443;
+        if (!isAlb443) offenders.push(`${id} ${JSON.stringify(r)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('the load balancer security group does allow 443 from the internet', () => {
+    Template.fromStack(built.stacks.prod.platform).hasResourceProperties(
+      'AWS::EC2::SecurityGroup',
+      {
+        GroupDescription: 'Public load balancer: HTTPS 443 from the internet',
+        SecurityGroupIngress: [
+          { CidrIp: '0.0.0.0/0', FromPort: 443, ToPort: 443, IpProtocol: 'tcp' },
+        ],
+      },
+    );
+  });
+});
+
+describe('AC3: IAM review — no wildcard actions', () => {
+  it.each(stacks.map((s) => [s.stackName, s] as const))(
+    '%s identity policies list exact actions',
+    (_n, stack) => {
+      const offenders: string[] = [];
+      for (const [id, res] of resources(stack)) {
+        if (!['AWS::IAM::Policy', 'AWS::IAM::Role', 'AWS::IAM::ManagedPolicy'].includes(res.Type))
+          continue;
+        for (const st of statementsOf(res.Properties ?? {})) {
+          if (st.NotAction !== undefined) offenders.push(`${id}: NotAction`);
+          for (const a of asArray(st.Action)) {
+            if (st.Effect === 'Allow' && a.includes('*')) offenders.push(`${id}: ${a}`);
+          }
+        }
+      }
+      expect(offenders).toEqual([]);
+    },
+  );
+
+  it.each(stacks.map((s) => [s.stackName, s] as const))(
+    '%s KMS key policies give kms:* only to the account root',
+    (_n, stack) => {
+      for (const [id, res] of resources(stack)) {
+        if (res.Type !== 'AWS::KMS::Key') continue;
+        for (const st of asArray(
+          (res.Properties?.KeyPolicy as { Statement: Statement[] }).Statement,
+        )) {
+          const wild = asArray(st.Action).some((a) => a.includes('*'));
+          if (!wild) continue;
+          expect(JSON.stringify(st.Principal), id).toMatch(/:root/);
+        }
+      }
+    },
+  );
+});
+
+describe('data stores', () => {
+  const platform = Template.fromStack(built.stacks.prod.platform);
+
+  it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
+    const buckets = platform.findResources('AWS::S3::Bucket');
+    expect(Object.keys(buckets)).toHaveLength(6);
+    for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
+      expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      });
+      expect(b.Properties.VersioningConfiguration).toEqual({ Status: 'Enabled' });
+      expect(b.Properties.BucketEncryption).toBeDefined();
+    }
+    const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
+    expect(policies).toHaveLength(6);
+    for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
+  });
+
+  it('data buckets use SSE-KMS with a customer key', () => {
+    const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
+      JSON.stringify(b).includes('aws:kms'),
+    );
+    expect(kms).toHaveLength(4);
+  });
+
+  it('traces expire after 30 days and practice audio after 1, including old versions', () => {
+    platform.hasResourceProperties('AWS::S3::Bucket', {
+      LifecycleConfiguration: {
+        Rules: [
+          {},
+          {},
+          {
+            Id: 'expire-traces',
+            ExpirationInDays: 30,
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+          },
+        ],
+      },
+    });
+    platform.hasResourceProperties('AWS::S3::Bucket', {
+      LifecycleConfiguration: {
+        Rules: [
+          {},
+          {},
+          {
+            Id: 'expire-practice-audio',
+            ExpirationInDays: 1,
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+          },
+        ],
+      },
+    });
+  });
+
+  it('Postgres 16 is private, encrypted, TLS-only, backed up and protected', () => {
+    platform.hasResourceProperties('AWS::RDS::DBInstance', {
+      Engine: 'postgres',
+      EngineVersion: '16',
+      StorageEncrypted: true,
+      PubliclyAccessible: false,
+      MultiAZ: true,
+      DeletionProtection: true,
+      BackupRetentionPeriod: 30,
+      EnableIAMDatabaseAuthentication: true,
+    });
+    platform.hasResourceProperties('AWS::RDS::DBParameterGroup', {
+      Parameters: { 'rds.force_ssl': '1' },
+    });
+    platform.hasResourceProperties('AWS::SecretsManager::RotationSchedule', {
+      RotationRules: { ScheduleExpression: 'rate(30 days)' },
+    });
+  });
+
+  it('Postgres only accepts connections from the app security groups', () => {
+    const ingress = Object.values(platform.findResources('AWS::EC2::SecurityGroupIngress')).filter(
+      (r) => (r as { Properties: Rule }).Properties.FromPort === 5432,
+    );
+    expect(ingress.length).toBeGreaterThanOrEqual(2);
+    for (const r of ingress) {
+      const p = (r as { Properties: Rule & { SourceSecurityGroupId?: unknown } }).Properties;
+      expect(p.CidrIp).toBeUndefined();
+      expect(p.SourceSecurityGroupId).toBeDefined();
+    }
+  });
+
+  it('every KMS key rotates', () => {
+    const keys = Object.values(platform.findResources('AWS::KMS::Key'));
+    expect(keys).toHaveLength(4);
+    for (const k of keys)
+      expect(
+        (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
+      ).toBe(true);
+  });
+});
+
+describe('T-005 security acceptance', () => {
+  const prod = Template.fromStack(built.stacks.prod.platform);
+  const dev = Template.fromStack(built.stacks.dev.platform);
+  type Doc = {
+    Statement: (Statement & {
+      Condition?: Record<string, Record<string, unknown>>;
+      Sid?: string;
+    })[];
+  };
+  const policyOf = (t: Template, rolePrefix: string): Doc['Statement'] => {
+    const entries = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith(`Compute${rolePrefix}TaskRoleDefaultPolicy`),
+    );
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    if (entry === undefined) throw new Error(`No policy for ${rolePrefix}`);
+    return (entry[1] as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument
+      .Statement;
+  };
+
+  it('S4: a multi-region, validated, encrypted trail writes to an Object Lock bucket', () => {
+    prod.hasResourceProperties('AWS::CloudTrail::Trail', {
+      IsMultiRegionTrail: true,
+      EnableLogFileValidation: true,
+      IncludeGlobalServiceEvents: true,
+      KMSKeyId: Match.anyValue(),
+      EventSelectors: Match.arrayWith([{ IncludeManagementEvents: true, ReadWriteType: 'All' }]),
+    });
+    const locked = Object.values(prod.findResources('AWS::S3::Bucket')).filter(
+      (b) =>
+        (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled ===
+        true,
+    );
+    expect(locked).toHaveLength(2);
+    for (const b of locked) {
+      expect(
+        (b as { Properties: { ObjectLockConfiguration: unknown } }).Properties
+          .ObjectLockConfiguration,
+      ).toEqual({
+        ObjectLockEnabled: 'Enabled',
+        Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: 365 } },
+      });
+    }
+    dev.hasResourceProperties('AWS::S3::Bucket', {
+      ObjectLockConfiguration: { Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } } },
+    });
+  });
+
+  it.each(['Api', 'Workers'])(
+    'S4: %s task role is denied deleting or reconfiguring logs',
+    (role) => {
+      const deny = policyOf(prod, role).find((st) => st.Sid === 'DenyLogTampering');
+      expect(deny?.Effect).toBe('Deny');
+      expect(asArray(deny?.Action)).toEqual(
+        expect.arrayContaining([
+          's3:DeleteObject*',
+          's3:PutBucket*',
+          's3:PutLifecycleConfiguration',
+          'logs:Delete*',
+        ]),
+      );
+    },
+  );
+
+  it.each(['Api', 'Workers'])(
+    'S2: %s uses the objects key only through S3, for its own buckets',
+    (role) => {
+      const kmsStatements = policyOf(prod, role).filter(
+        (st) => st.Effect === 'Allow' && asArray(st.Action).some((a) => a.startsWith('kms:')),
+      );
+      for (const st of kmsStatements) {
+        const c = st.Condition ?? {};
+        const scoped =
+          c.StringEquals?.['kms:ViaService'] !== undefined &&
+          c.StringLike?.['kms:EncryptionContext:aws:s3:arn'] !== undefined;
+        const perUser = c.Null?.['kms:EncryptionContext:user_id'] === 'false';
+        expect(scoped || perUser, JSON.stringify(st)).toBe(true);
+      }
+    },
+  );
+
+  it('S2: only the API can use the data (envelope) key, and only with a user_id context', () => {
+    const dataKeyRef = /KeysData/;
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(dataKeyRef);
+    const envelope = policyOf(prod, 'Api').find((st) => st.Sid === 'EnvelopeKeysPerUser');
+    expect(envelope?.Condition).toEqual({ Null: { 'kms:EncryptionContext:user_id': 'false' } });
+  });
+});
+
+describe('edge and cost', () => {
+  const platform = Template.fromStack(built.stacks.dev.platform);
+
+  it('has no plain-HTTP listener and a WAF on the load balancer', () => {
+    for (const l of Object.values(
+      platform.findResources('AWS::ElasticLoadBalancingV2::Listener'),
+    )) {
+      expect((l as { Properties: { Protocol: string } }).Properties.Protocol).toBe('HTTPS');
+    }
+    platform.resourceCountIs('AWS::WAFv2::WebACLAssociation', 1);
+    platform.hasResourceProperties('AWS::WAFv2::WebACL', { Scope: 'REGIONAL' });
+  });
+
+  it('has a monthly budget with alarms', () => {
+    platform.hasResourceProperties('AWS::Budgets::Budget', {
+      Budget: { BudgetType: 'COST', TimeUnit: 'MONTHLY' },
+    });
+  });
+});
+
+describe('AC1: CI deploys through GitHub OIDC with no long-lived keys', () => {
+  it.each(['dev', 'prod'] as const)(
+    '%s deploy role trusts only this repo and environment',
+    (env) => {
+      const ci = Template.fromStack(built.stacks[env].ci);
+      ci.resourceCountIs('AWS::IAM::OIDCProvider', 1);
+      ci.hasResourceProperties('AWS::IAM::Role', {
+        MaxSessionDuration: 3600,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRoleWithWebIdentity',
+              Condition: {
+                StringEquals: {
+                  'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                  'token.actions.githubusercontent.com:sub': `repo:coleseph/autopilot:environment:${env}:ref:refs/heads/main`,
+                },
+              },
+            },
+          ],
+        },
+      });
+    },
+  );
+
+  it('no stack creates IAM users or access keys', () => {
+    for (const s of stacks) {
+      const t = Template.fromStack(s);
+      t.resourceCountIs('AWS::IAM::User', 0);
+      t.resourceCountIs('AWS::IAM::AccessKey', 0);
+    }
+  });
+});
+
+describe('config', () => {
+  it('refuses non-US regions (ADR-0016)', () => {
+    expect(() => loadConfig('dev', (k) => (k === 'devRegion' ? 'eu-west-1' : undefined))).toThrow(
+      /US regions only/,
+    );
+  });
+});

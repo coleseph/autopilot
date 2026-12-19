@@ -1,0 +1,7 @@
+{
+  "app": "tsx bin/autopilot.ts",
+  "cli-telemetry": false,
+  "watch": {
+    "include": ["bin/**", "src/**"]
+  }
+}

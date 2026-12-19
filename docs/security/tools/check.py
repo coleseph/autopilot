@@ -60,6 +60,36 @@ for t in d["cls"].T:
             err(f"{where}: E-flagged column must be named enc_*")
         if "K" in c["flags"] and c["cls"] not in ("S2", "S3"):
             err(f"{where}: K-flagged column must be S2 or S3")
+        if "F" in c["flags"] and c["cls"] not in ("S1", "S2"):
+            err(f"{where}: F (free text) applies only to S1/S2 columns")
+
+
+def analytics_readable(c):
+    """The analytics role may read only S0/S1 columns that are not encrypted, hashed or free text."""
+    return c["cls"] in ("S0", "S1") and not (set(c["flags"]) & set("EKHF"))
+
+
+# Analytics grants in the database migrations must stay within the register's rules (T-101).
+by_name = {t["name"]: t for t in d["cls"].T}
+for sql_path in sorted((secdocs.REPO / "packages/db/migrations").glob("*.sql")):
+    sql_text = sql_path.read_text(encoding="utf-8")
+    rel = sql_path.relative_to(secdocs.REPO)
+    for m in re.finditer(r'GRANT\s+([^;]*?)\s+ON\s+(?:TABLE\s+)?"?(\w+)"?\s+TO\s+([^;]*autopilot_analytics[^;]*);', sql_text, re.I):
+        privs, tname = m.group(1), m.group(2)
+        t = by_name.get(tname)
+        if t is None or not t["analytics"]:
+            err(f"{rel}: analytics granted on {tname}, which is excluded from analytics")
+            continue
+        cm = re.fullmatch(r"SELECT\s*\((.*)\)", privs.strip(), re.S | re.I)
+        if cm is None:
+            err(f"{rel}: analytics grant on {tname} must be column-level SELECT, got {privs.strip()!r}")
+            continue
+        cols = {c["name"]: c for c in t["cols"]}
+        for col in (x.strip().strip('"') for x in cm.group(1).split(",")):
+            if col not in cols:
+                err(f"{rel}: analytics grant on unknown column {tname}.{col}")
+            elif not analytics_readable(cols[col]):
+                err(f"{rel}: analytics may not read {tname}.{col} ({cols[col]['cls']} {cols[col]['flags']})")
 
 arch = (secdocs.REPO / "docs/plan/04_ARCHITECTURE.md").read_text(encoding="utf-8")
 sec3 = arch.split("## 3. Data model", 1)[1].split("\n## ", 1)[0]

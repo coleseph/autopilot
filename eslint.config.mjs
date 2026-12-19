@@ -1,6 +1,33 @@
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import autopilot from './tools/eslint/index.mjs';
+
+const MODEL_SDKS = {
+  group: ['@anthropic-ai/*', 'openai', '@aws-sdk/client-bedrock*'],
+  message: 'Call models only through @autopilot/llm-gateway.',
+};
+const NO_APPS = { group: ['**/apps/*'], message: 'Packages must not import from apps/*.' };
+// T-102: database access only through @autopilot/db (withUserTx / withSystemTx).
+const RAW_DB = {
+  group: [
+    'pg',
+    'pg-*',
+    'postgres',
+    'drizzle-orm/node-postgres',
+    'drizzle-orm/node-postgres/*',
+    '@autopilot/db/src/*',
+  ],
+  message:
+    'Use @autopilot/db (createDataAccess, withUserTx, withSystemTx); no raw pools or clients.',
+};
+// T-102: tenant settings are set only by packages/db/src/tx.ts, transaction-locally.
+const TENANT_GUC = {
+  selector:
+    'Literal[value=/app\\.(user_id|system_scope)/], TemplateElement[value.raw=/app\\.(user_id|system_scope)/]',
+  message:
+    'app.user_id / app.system_scope are set only by withUserTx/withSystemTx in packages/db/src/tx.ts.',
+};
 
 export default defineConfig(
   {
@@ -12,6 +39,7 @@ export default defineConfig(
       'tools/ci/fixtures/**',
       '.semgrep/**',
       '**/*.cjs',
+      '**/cdk.out/**',
     ],
   },
   js.configs.recommended,
@@ -23,6 +51,7 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    plugins: { autopilot },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
@@ -31,18 +60,9 @@ export default defineConfig(
       'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
       'max-lines-per-function': ['warn', { max: 60, skipBlankLines: true, skipComments: true }],
       // Chokepoints (docs/plan/06 section 1): models only via packages/llm-gateway.
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@anthropic-ai/*', 'openai', '@aws-sdk/client-bedrock*'],
-              message: 'Call models only through @autopilot/llm-gateway.',
-            },
-            { group: ['**/apps/*'], message: 'Packages must not import from apps/*.' },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }],
+      'no-restricted-syntax': ['error', TENANT_GUC],
+      'autopilot/no-io-in-db-tx': 'error',
     },
   },
   { files: ['**/*.mjs'], extends: [tseslint.configs.disableTypeChecked] },
@@ -52,7 +72,25 @@ export default defineConfig(
   },
   {
     files: ['packages/llm-gateway/**/*.ts'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: { 'no-restricted-imports': ['error', { patterns: [NO_APPS, RAW_DB] }] },
+  },
+  {
+    files: ['packages/db/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS] }] },
+  },
+  {
+    files: [
+      'eslint.config.mjs',
+      'packages/db/src/tx.ts',
+      'packages/db/src/**/*.test.ts',
+      'packages/db/src/__tests__/**',
+    ],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
+    // Fixture servers and tooling tests are not application code.
+    files: ['fixtures/**/*.ts', 'tools/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS] }] },
   },
   {
     files: ['**/*.test.ts'],

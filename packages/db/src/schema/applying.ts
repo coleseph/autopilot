@@ -1,0 +1,222 @@
+/** Domain: applying (doc 04 section 3). Classes from docs/security/register/classification.py. */
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { TZ, ciphertext, pk, timestamps } from './columns.js';
+import { questionIntents } from './catalog.js';
+import { jobs } from './discovery.js';
+import { users } from './identity.js';
+import { matches } from './matching.js';
+import { profiles } from './profiles.js';
+import { files } from './storage.js';
+
+/** form_schemas (global, T-405). Retention: versioned. DOM-sourced schemas come from the user's browser; strip any prefilled values before upload (TM-EXT-05). */
+export const formSchemas = pgTable(
+  'form_schemas',
+  {
+    id: pk(),
+    ats: text('ats').notNull(), // S0
+    signature: text('signature').notNull(), // S0
+    schema: jsonb('schema'), // S0 U
+    source: text('source'), // S0
+    version: integer('version'), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('form_schemas_ats_signature_version_key').on(t.ats, t.signature, t.version),
+    check('form_schemas_source_ck', sql`${t.source} in ('api', 'dom')`),
+  ],
+);
+
+/** field_mappings (global, T-405). Retention: versioned. Shared cache: a mapping is trusted at >= 0.95 only after review or k distinct confirmations (AB-16). */
+export const fieldMappings = pgTable(
+  'field_mappings',
+  {
+    id: pk(),
+    signature: text('signature').notNull(), // S0
+    intentId: uuid('intent_id').references(() => questionIntents.id), // S0
+    valueRule: jsonb('value_rule').notNull(), // S0
+    confidence: doublePrecision('confidence'), // S0
+    method: text('method'), // S0
+    evidenceCount: integer('evidence_count').default(0).notNull(), // S0
+    reviewedAt: timestamp('reviewed_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [index('field_mappings_signature_idx').on(t.signature)],
+);
+
+/** applications (user, T-107). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const applications = pgTable(
+  'applications',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    jobId: uuid('job_id').references(() => jobs.id), // S0
+    matchId: uuid('match_id').references(() => matches.id), // S1
+    state: text('state').notNull().default('discovered'), // S1
+    stateChangedAt: timestamp('state_changed_at', TZ), // S1
+    lane: text('lane'), // S1
+    ats: text('ats').notNull(), // S0
+    externalApplicationId: text('external_application_id'), // S1
+    submittedAt: timestamp('submitted_at', TZ), // S1
+    idempotencyKey: text('idempotency_key'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('applications_user_state_idx').on(t.userId, t.state),
+    uniqueIndex('applications_user_idempotency_key').on(t.userId, t.idempotencyKey),
+    index('applications_job_idx').on(t.jobId),
+    check(
+      'applications_state_ck',
+      sql`${t.state} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
+    ),
+    check('applications_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
+  ],
+);
+
+/** application_events (user, T-107). Retention: until the user deletes it or the account (crypto-shred, D-16). Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion. */
+export const applicationEvents = pgTable(
+  'application_events',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .references(() => applications.id)
+      .notNull(), // S1
+    fromState: text('from_state'), // S1
+    toState: text('to_state').notNull(), // S1
+    event: text('event').notNull(), // S1
+    actor: text('actor').notNull(), // S1
+    reason: text('reason'), // S1 F
+    traceId: text('trace_id'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('application_events_user_idx').on(t.userId),
+    index('application_events_application_idx').on(t.applicationId, t.createdAt),
+    check(
+      'application_events_to_state_ck',
+      sql`${t.toState} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
+    ),
+  ],
+);
+
+/** artifacts (user, T-411). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const artifacts = pgTable(
+  'artifacts',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .references(() => applications.id, { onDelete: 'cascade' })
+      .notNull(), // S1
+    kind: text('kind').notNull(), // S1
+    fileId: uuid('file_id').references(() => files.id), // S2 P
+    contentSha256: text('content_sha256').notNull(), // S1
+    factIds: uuid('fact_ids').array(), // S1
+    promptVersion: text('prompt_version'), // S1
+    validatorReport: jsonb('validator_report'), // S1 F
+    ...timestamps(),
+  },
+  (t) => [
+    index('artifacts_user_idx').on(t.userId),
+    index('artifacts_application_idx').on(t.applicationId),
+    check('artifacts_kind_ck', sql`${t.kind} in ('resume', 'cover_letter')`),
+  ],
+);
+
+/** application_snapshots (user, T-411). Retention: until the user deletes it or the account (crypto-shred, D-16). Immutable: no UPDATE (trigger). */
+export const applicationSnapshots = pgTable(
+  'application_snapshots',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .references(() => applications.id)
+      .notNull(), // S1
+    resumeArtifactId: uuid('resume_artifact_id').references(() => artifacts.id), // S1
+    coverArtifactId: uuid('cover_artifact_id').references(() => artifacts.id), // S1
+    formSchemaId: uuid('form_schema_id'), // S0
+    encAnswers: ciphertext('enc_answers').notNull(), // S3 EN
+    answersDigest: text('answers_digest').notNull(), // S1
+    submittedAt: timestamp('submitted_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('application_snapshots_user_idx').on(t.userId),
+    uniqueIndex('application_snapshots_application_key').on(t.applicationId),
+  ],
+);
+
+/** needs_you_items (user, T-410). Retention: resolved items kept 1 year. */
+export const needsYouItems = pgTable(
+  'needs_you_items',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .references(() => applications.id, { onDelete: 'cascade' })
+      .notNull(), // S1
+    kind: text('kind').notNull(), // S1
+    reason: text('reason'), // S1 F
+    questionText: text('question_text'), // S1 UF
+    context: jsonb('context'), // S1 UF
+    suggestedAnswer: text('suggested_answer'), // S2 F
+    suggestedFactIds: uuid('suggested_fact_ids').array(), // S1
+    resolution: text('resolution'), // S2 F
+    resolvedAt: timestamp('resolved_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('needs_you_items_open_idx')
+      .on(t.userId, t.createdAt)
+      .where(sql`resolved_at is null`),
+  ],
+);
+
+/** attempt_traces (user, T-405). Retention: 30 days (D-16), S3 lifecycle rule. */
+export const attemptTraces = pgTable(
+  'attempt_traces',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .references(() => applications.id, { onDelete: 'cascade' })
+      .notNull(), // S1
+    runtime: text('runtime').notNull(), // S1
+    traceFileId: uuid('trace_file_id').references(() => files.id), // S3 P
+    outcome: text('outcome').notNull(), // S1
+    challengeDetected: boolean('challenge_detected'), // S1
+    startedAt: timestamp('started_at', TZ).notNull(), // S1
+    endedAt: timestamp('ended_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('attempt_traces_user_idx').on(t.userId),
+    check('attempt_traces_runtime_ck', sql`${t.runtime} in ('extension', 'runner')`),
+  ],
+);
