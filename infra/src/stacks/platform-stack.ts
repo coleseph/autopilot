@@ -6,6 +6,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
+import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
 import { Compute } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
@@ -129,6 +130,14 @@ export class PlatformStack extends Stack {
       topic: observability.topic,
       dbInstanceResourceId: this.database.instance.instanceResourceId ?? '',
     });
+    // The network path for a break-glass session: a port forward through the bastion (CO-15).
+    const bastion = new Bastion(this, 'Bastion', {
+      config,
+      vpc,
+      databaseSecurityGroup: this.database.securityGroup,
+    });
+    this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
+    bastion.grantPortForward(breakglass.role);
     // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
     breakglass.grantReviewJob(
       this.compute.taskRoles.privacyWorkers,
@@ -140,6 +149,7 @@ export class PlatformStack extends Stack {
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,
     });
+    new CfnOutput(this, 'BastionInstanceId', { value: bastion.instance.instanceId });
   }
 
   /** Use the configured AZs instead of a context lookup. */

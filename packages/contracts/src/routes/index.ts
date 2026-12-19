@@ -69,6 +69,8 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from './practice';
 import {
   agentsActionApprove,
@@ -155,6 +157,8 @@ export const routes = {
   'agents.approveAction': agentsActionApprove,
   'agents.rejectAction': agentsActionReject,
   'agents.executeAction': agentsActionExecute,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

@@ -6,6 +6,7 @@
 import { meetsRequirement, skillTokens } from '../scoring/components.js';
 import type { RequirementKind } from '../scoring/types.js';
 import type { Competency } from './competencies.js';
+import { byText } from './order.js';
 import type { PrepQuestion, PrepRequirement } from './questions.js';
 
 export interface StoryForMap {
@@ -31,6 +32,10 @@ const STOP = new Set(
   ),
 );
 
+/** Ties never follow input order (rows inserted together carry ids in no useful order). */
+const storyOrder = (a: StoryForMap, b: StoryForMap): number =>
+  byText(a.title, b.title) || byText(a.id, b.id);
+
 function contentWords(text: string): Set<string> {
   return new Set(skillTokens(text).filter((w) => w.length > 2 && !STOP.has(w)));
 }
@@ -45,7 +50,8 @@ export function mapScore(story: StoryForMap, question: PrepQuestion): number {
 
 /**
  * For each question key, its best stories (score ≥ 2, at most 2). A story answers at most 4
- * questions; questions are served in order, so earlier (higher-ranked) questions win ties.
+ * questions; questions are served in order, so earlier (higher-ranked) questions win ties. Equal
+ * scores go by title, then id, so the map never depends on the order stories were loaded in.
  */
 export function mapStories(
   questions: readonly PrepQuestion[],
@@ -55,9 +61,9 @@ export function mapStories(
   const out: Record<string, string[]> = {};
   for (const q of questions) {
     const ranked = stories
-      .map((s, i) => ({ s, i, score: mapScore(s, q) }))
+      .map((s) => ({ s, score: mapScore(s, q) }))
       .filter((x) => x.score >= MAP_LIMITS.minScore)
-      .sort((a, b) => b.score - a.score || a.i - b.i);
+      .sort((a, b) => b.score - a.score || storyOrder(a.s, b.s));
     const picked: string[] = [];
     for (const { s } of ranked) {
       if (picked.length >= MAP_LIMITS.storiesPerQuestion) break;
@@ -103,7 +109,12 @@ export function gapsFor(input: GapsInput): PrepGap[] {
           input.yearsExperience,
         ) === false,
     )
-    .sort((a, b) => (b.importance ?? 0.5) - (a.importance ?? 0.5))
+    .sort(
+      (a, b) =>
+        (b.importance ?? 0.5) - (a.importance ?? 0.5) ||
+        byText(a.text, b.text) ||
+        byText(a.id, b.id),
+    )
     .map((r): PrepGap => ({
       kind: 'requirement_unmet',
       requirementId: r.id,
@@ -112,7 +123,8 @@ export function gapsFor(input: GapsInput): PrepGap[] {
   const unanswered = input.questions
     .filter((q) => q.kind === 'behavioral' && (input.map[q.key] ?? []).length === 0)
     .map((q): PrepGap => ({ kind: 'question_unanswered', questionKey: q.key }));
-  const noResult = input.stories
+  const noResult = [...input.stories]
+    .sort(storyOrder)
     .filter((s) => !s.hasResult)
     .map((s): PrepGap => ({ kind: 'no_result', storyId: s.id }));
   return [...unmet, ...unanswered, ...noResult].slice(0, MAP_LIMITS.gaps);
