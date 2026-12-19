@@ -49,19 +49,32 @@ function Action({ id, action, label }: { id: string; action: string; label: stri
   );
 }
 
+/** The item's heading line, with the prep link when it is tied to an application (T-601). */
+function ItemTitle({ i }: { i: InterviewItem }) {
+  return i.applicationId === null ? (
+    <>
+      <p>Interview request</p>
+      <p>Link to an application to get a prep pack.</p>
+    </>
+  ) : (
+    <>
+      <Link className="ap-link-target" href={`/applications/${i.applicationId}`}>
+        Interview request: open the application
+      </Link>{' '}
+      <Link className="ap-link-target" href={`/interviews/${i.id}/prep`}>
+        Prep for this interview
+      </Link>
+    </>
+  );
+}
+
 function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBucket }) {
   const facts = factsOf(i, now);
   const reminder = reminderFor(facts, now);
   const pick = `when-${i.id}`;
   return (
     <li>
-      {i.applicationId === null ? (
-        <p>Interview request</p>
-      ) : (
-        <Link className="ap-link-target" href={`/applications/${i.applicationId}`}>
-          Interview request: open the application
-        </Link>
-      )}
+      <ItemTitle i={i} />
       {reminder === null ? null : (
         <p>
           <Badge tone="attention">{reminderText(reminder)}</Badge>
