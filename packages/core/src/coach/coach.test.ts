@@ -1,8 +1,10 @@
+import { PREP_STAGES } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { competenciesOf, postingCompetencies } from './competencies.js';
 import { gapsFor, mapStories, type StoryForMap } from './map.js';
 import {
   PREP_LIMITS,
+  STAGES,
   selectQuestions,
   templateTerm,
   type InterviewPack,
@@ -293,5 +295,11 @@ describe('mapStories and gapsFor (T-601 §6)', () => {
         hasCitableFacts: false,
       }),
     ).toEqual([{ kind: 'no_citable_facts' }]);
+  });
+});
+
+describe('stages', () => {
+  it('match the outbox contract (workflow.prep_pack)', () => {
+    expect([...STAGES]).toEqual([...PREP_STAGES]);
   });
 });

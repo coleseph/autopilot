@@ -5,6 +5,7 @@
  * and name the user, so a guessed id from another account matches nothing.
  */
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
 import type { Tx } from './tx.js';
 
@@ -34,7 +35,10 @@ export interface NewInterviewItem {
   readonly replyBy: Date | null;
 }
 
-/** Idempotent per email event: returns the new id, or null when the email already has an item. */
+/**
+ * Idempotent per email event: returns the new id, or null when the email already has an item. An
+ * item with an application also enqueues `workflow.prep_pack` (T-601 design §2).
+ */
 export async function insertInterviewItem(tx: Tx, i: NewInterviewItem): Promise<string | null> {
   const rows = await tx
     .insert(interviewItems)
@@ -50,7 +54,15 @@ export async function insertInterviewItem(tx: Tx, i: NewInterviewItem): Promise<
     })
     .onConflictDoNothing()
     .returning({ id: interviewItems.id });
-  return rows[0]?.id ?? null;
+  const id = rows[0]?.id ?? null;
+  // T-601: an item tied to an application gets a prep pack, in the same transaction.
+  if (id !== null && i.applicationId !== null)
+    await enqueuePrepPack(
+      tx,
+      { userId: i.userId, applicationId: i.applicationId, interviewItemId: id, stage: 'unknown' },
+      'auto',
+    );
+  return id;
 }
 
 const columns = {

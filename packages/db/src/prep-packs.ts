@@ -5,6 +5,8 @@
  */
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import type { PrepStage } from '@autopilot/contracts';
+import { enqueueOutbox } from './outbox.js';
 import { FAMILIES } from './seed/titles/families.js';
 import type { Tx } from './tx.js';
 
@@ -331,4 +333,59 @@ export async function setStoryQuestions(
       sql`UPDATE story_bank SET question_ids = ${arr} WHERE id = ${storyId} AND user_id = ${userId}`,
     );
   }
+}
+
+export interface PrepPackRequest {
+  readonly userId: string;
+  readonly applicationId: string;
+  readonly interviewItemId: string;
+  readonly stage: PrepStage;
+}
+
+/**
+ * Asks the general worker to build the item's prep pack (design §2). `key` names the request: the
+ * first build of an item uses `auto`, a user's regeneration a fresh id, so a re-delivered outbox row
+ * never builds twice. Returns whether a new request was written.
+ */
+export async function enqueuePrepPack(tx: Tx, req: PrepPackRequest, key: string): Promise<boolean> {
+  return enqueueOutbox(tx, {
+    userId: req.userId,
+    topic: 'workflow.prep_pack',
+    payload: {
+      userId: req.userId,
+      applicationId: req.applicationId,
+      interviewItemId: req.interviewItemId,
+      stage: req.stage,
+    },
+    idempotencyKey: `prep_pack:${req.interviewItemId}:${key}`,
+  });
+}
+
+/**
+ * Parts of the user's own name, used only in memory by the brief check to drop a claim that names
+ * the user (design §7.3). Never sent to a model, stored on the pack or logged.
+ */
+export async function loadUserNameParts(tx: Tx, userId: string): Promise<string[]> {
+  const r = await tx.execute<{ display_name: string | null; legal_name: string | null }>(sql`
+    SELECT display_name, legal_name FROM users WHERE id = ${userId}`);
+  const row = r.rows[0];
+  if (row === undefined) return [];
+  const parts = `${row.display_name ?? ''} ${row.legal_name ?? ''}`
+    .split(/[^\p{L}'-]+/u)
+    .filter((p) => p.length > 1);
+  return [...new Set(parts)];
+}
+
+/** Audit row for a built pack (design §10): status and counts as an enum-like reason, no text. */
+export async function auditPrepPack(
+  tx: Tx,
+  userId: string,
+  packId: string,
+  reason: string,
+  traceId: string | null,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    VALUES (${userId}, 'system:coach', 'prep_pack.generated', 'prep_pack', ${packId}, ${reason},
+            ${traceId})`);
 }
