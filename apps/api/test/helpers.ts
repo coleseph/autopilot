@@ -7,6 +7,7 @@ import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
 import { createEicarScanner } from '../src/files/scanner';
 import type { ProfilesService } from '../src/profiles/types';
+import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { VoiceService } from '../src/voice/types';
 import { defineRoute } from '../src/routing/defineRoute';
@@ -69,6 +70,24 @@ export const fakeProfiles: ProfilesService = {
 };
 
 const EMPTY_VOICE = { styleFeatures: null, userBannedPhrases: [], globalBannedPhrases: [] };
+const FAKE_GRANT = {
+  id: R1,
+  scopes: ['account' as const],
+  ticketRef: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  expiresAt: '2026-12-01T01:00:00.000Z',
+  revokedAt: null,
+};
+
+/** Static support service for route-level tests (the matrix); the real one is exercised in support.int.test.ts. */
+export const fakeSupport: SupportService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(FAKE_GRANT),
+  list: () => Promise.resolve([FAKE_GRANT]),
+  revoke: () => Promise.resolve(FAKE_GRANT),
+  activity: () => Promise.resolve({ items: [], nextBefore: null }),
+};
+
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
 export const fakeVoice: VoiceService = {
   get: () => Promise.resolve(EMPTY_VOICE),
@@ -126,6 +145,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     auth: createTestAuth().services,
     db: okDb,
     profiles: fakeProfiles,
+    support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
     logger: { error: (o) => void errors.push(o), info: () => undefined },

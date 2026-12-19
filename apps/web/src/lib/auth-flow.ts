@@ -1,0 +1,90 @@
+/**
+ * Browser sign-in through the API (T-103, T-110). The API owns every cookie (`__Host-ap_*`); these
+ * handlers only carry them between the browser and the API. The WorkOS redirect URI must be this
+ * app's `/auth/callback`, so the host-only cookies the API sets land on the web origin.
+ */
+import { authCallback, authSignIn } from '@autopilot/contracts';
+import { forwardedCookies } from './api-session.js';
+
+export interface AuthFlowDeps {
+  readonly apiOrigin: string | undefined;
+  readonly fetch?: typeof fetch;
+}
+
+/** Where each completed sign-in goes. The app shell's guard then handles a pending link. */
+export const DESTINATIONS = {
+  signed_in: '/',
+  link_pending: '/',
+  step_up_complete: '/',
+  totp_required: '/?step_up=totp',
+} as const;
+
+/** Redirect with the API's Set-Cookie headers carried over unchanged. */
+function redirect(to: string, request: Request, setCookies: readonly string[]): Response {
+  const res = new Response(null, {
+    status: 303,
+    headers: { location: new URL(to, request.url).href, 'cache-control': 'no-store' },
+  });
+  for (const c of setCookies) res.headers.append('set-cookie', c);
+  return res;
+}
+
+const failed = (request: Request, reason: string, cookies: readonly string[] = []) =>
+  redirect(`/login?reason=${reason}`, request, cookies);
+
+/** `GET /auth/login`: asks the API for the authorization URL and keeps its state cookie. */
+export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise<Response> {
+  if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
+  const stepUp = new URL(request.url).searchParams.get('stepUp') === 'true';
+  const doFetch = deps.fetch ?? fetch;
+  try {
+    const res = await doFetch(
+      `${deps.apiOrigin}${authSignIn.path}${stepUp ? '?stepUp=true' : ''}`,
+      { headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') } },
+    );
+    if (!res.ok) return failed(request, 'unavailable');
+    const parsed = authSignIn.response.safeParse(await res.json());
+    if (!parsed.success) return failed(request, 'unavailable');
+    const target = new URL(parsed.data.authorizationUrl);
+    if (target.protocol !== 'https:' || target.username !== '')
+      return failed(request, 'unavailable');
+    const out = new Response(null, {
+      status: 303,
+      headers: { location: target.href, 'cache-control': 'no-store' },
+    });
+    for (const c of res.headers.getSetCookie()) out.headers.append('set-cookie', c);
+    return out;
+  } catch {
+    return failed(request, 'unavailable');
+  }
+}
+
+/**
+ * `GET /auth/callback`: WorkOS sends the browser here with `code` and `state`. They go to the API
+ * together with the state cookie; the API's session cookies come back and are set on this origin.
+ * No error detail from the API is ever put in the URL.
+ */
+export async function completeSignIn(request: Request, deps: AuthFlowDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
+  if (!code || !state || code.length > 512 || state.length > 256) return failed(request, 'failed');
+  const doFetch = deps.fetch ?? fetch;
+  try {
+    const api = new URL(authCallback.path, deps.apiOrigin);
+    api.searchParams.set('code', code);
+    api.searchParams.set('state', state);
+    const res = await doFetch(api, {
+      headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') },
+      redirect: 'manual',
+    });
+    const cookies = res.headers.getSetCookie();
+    if (!res.ok) return failed(request, 'failed', cookies);
+    const parsed = authCallback.response.safeParse(await res.json());
+    if (!parsed.success) return failed(request, 'failed', cookies);
+    return redirect(DESTINATIONS[parsed.data.status], request, cookies);
+  } catch {
+    return failed(request, 'unavailable');
+  }
+}

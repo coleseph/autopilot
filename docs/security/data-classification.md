@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-75 tables, 785 columns: 5 S3, 52 S2, 468 S1, 260 S0.
+76 tables, 819 columns: 5 S3, 54 S2, 500 S1, 260 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -34,6 +34,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`experience_facts`](#experience_facts) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`voice_profile`](#voice_profile) | Experience | user | yes | S1 | T-209 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
@@ -289,6 +290,15 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `location` | S2 |  |  |
 | `employment_type` | S1 |  |  |
 | `source_file_id` | S2 | P |  |
+| `kind` | S1 |  | role \| education \| volunteer |
+| `origin` | S1 |  | resume \| user |
+| `source_import_id` | S1 |  |  |
+| `header_start` | S1 |  | span of the role header in the import text |
+| `header_end` | S1 |  |  |
+| `match_key` | S1 | F | normalized employer\|title, for re-import matching |
+| `start_precision` | S1 |  | year \| month |
+| `end_precision` | S1 |  |  |
+| `is_current` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -305,11 +315,17 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `metric_value` | S1 |  |  |
 | `metric_unit` | S1 |  |  |
 | `tools` | S1 | F |  |
-| `source_span` | S1 |  | offsets into the parsed resume text |
+| `source_span` | S1 |  | unused since T-203 (span_start/span_end); contract later |
 | `never_use` | S1 |  |  |
 | `is_public` | S1 |  | T-605 publishes only facts with is_public |
 | `user_verified_at` | S1 |  |  |
 | `embedding` | S1 | F | vector; embeddings can leak content, so S1 not S0 |
+| `origin` | S1 |  | resume \| user; resume facts must carry a span (CHECK) |
+| `source_import_id` | S1 |  |  |
+| `span_start` | S1 |  | offsets into the import's normalized text |
+| `span_end` | S1 |  |  |
+| `text_hash` | S1 |  | sha256 of the normalized fact text, for dedupe |
+| `user_edited_at` | S1 |  | merges never overwrite an edited fact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -326,6 +342,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `url` | S1 | F |  |
 | `fact_ids` | S1 |  |  |
 | `is_public` | S1 |  |  |
+| `source_import_id` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -341,6 +358,30 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `level` | S1 |  |  |
 | `years` | S1 |  |  |
 | `source` | S1 |  |  |
+| `source_import_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### resume_imports
+
+Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `file_id` | S2 | P | files row with purpose resume; set null if the file is deleted |
+| `status` | S1 |  | queued \| extracting \| parsing \| merging \| review \| done \| failed |
+| `error_code` | S1 |  | closed enum (docs/design/T-203.md section 3.3); never free text |
+| `extractor_version` | S1 |  |  |
+| `text_sha256` | S1 |  | of the normalized text; equal hash short-circuits re-parsing |
+| `enc_extracted_text` | S2 | EFU | normalized resume text; fact spans index into the decrypted string |
+| `text_length` | S1 |  |  |
+| `name_check` | S1 |  | match \| mismatch \| not_found (AB-07) |
+| `stats` | S1 |  | jsonb counts only |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1252,6 +1293,7 @@ Owner **system** · RLS **no** · item T-210 · retention: 3 years (proof of del
 | `scheduled_for` | S0 |  |  |
 | `completed_at` | S0 |  |  |
 | `status` | S0 |  |  |
+| `proof` | S1 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1461,6 +1503,8 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `user_id` | S1 |  | RLS key |
 | `staff_user_id` | S1 |  |  |
 | `scope` | S1 |  | never includes S3 tables |
+| `scopes` | S1 |  |  |
+| `ticket_ref` | S1 |  |  |
 | `reason` | S1 | F |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |

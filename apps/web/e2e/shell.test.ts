@@ -5,6 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
@@ -197,5 +198,101 @@ describe('auth guard', () => {
     });
     expect(r.status).not.toBe(0);
     expect(`${r.stdout}${r.stderr}`).toContain('only allowed with AUTOPILOT_ENV=test or local');
+  });
+});
+
+describe('session through the API (T-103)', () => {
+  const ID = '0190f000-0000-7000-8000-00000000000a';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  const calls: { path: string; cookie: string | undefined }[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      const cookie = req.headers.cookie;
+      calls.push({ path: req.url ?? '', cookie });
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/v1/auth/me') {
+        const ok = cookie?.includes('__Host-ap_session=good') === true;
+        const pending = cookie?.includes('__Host-ap_session=pending') === true;
+        if (!ok && !pending) {
+          res.statusCode = 401;
+          res.end(
+            JSON.stringify({ error: { code: 'unauthenticated', message: 'no', requestId: 'r' } }),
+          );
+          return;
+        }
+        res.end(
+          JSON.stringify({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: pending }),
+        );
+      } else if (req.url === '/v1/auth/sign-out') {
+        res.setHeader('set-cookie', '__Host-ap_session=; Path=/; Max-Age=0; Secure; HttpOnly');
+        res.end(JSON.stringify({ ok: true }));
+      } else if (req.url === '/v1/auth/sign-in') {
+        res.end(JSON.stringify({ authorizationUrl: 'https://auth.example.test/authorize?x=1' }));
+      } else {
+        res.statusCode = 404;
+        res.end('{}');
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
+    const res = await fetch(`${webBase}/jobs`, {
+      headers: { cookie: '__Host-ap_session=good; tracker=1' },
+    });
+    expect(res.status).toBe(200);
+    expect(calls.at(-1)).toEqual({ path: '/v1/auth/me', cookie: '__Host-ap_session=good' });
+  });
+
+  it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
+    const anon = await fetch(`${webBase}/jobs`, { redirect: 'manual' });
+    expect(anon.headers.get('location')).toBe('/login');
+    const bad = await fetch(`${webBase}/jobs`, {
+      redirect: 'manual',
+      headers: { cookie: '__Host-ap_session=stale' },
+    });
+    expect(bad.headers.get('location')).toBe('/login');
+    const pending = await fetch(`${webBase}/jobs`, {
+      redirect: 'manual',
+      headers: { cookie: '__Host-ap_session=pending' },
+    });
+    expect(pending.headers.get('location')).toBe('/login?reason=link_pending');
+  });
+
+  it('sign-in redirects to the provider URL the API returned', async () => {
+    const res = await fetch(`${webBase}/auth/login`, { redirect: 'manual' });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('https://auth.example.test/authorize?x=1');
+  });
+
+  it('sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back', async () => {
+    const cross = await fetch(`${webBase}/auth/logout`, {
+      method: 'POST',
+      headers: { origin: 'http://evil.test' },
+    });
+    expect(cross.status).toBe(403);
+    const get = await fetch(`${webBase}/auth/logout`);
+    expect(get.status).toBe(405);
+    const ok = await fetch(`${webBase}/auth/logout`, {
+      method: 'POST',
+      headers: { origin: webBase, cookie: '__Host-ap_session=good; __Host-ap_csrf=tok.en' },
+    });
+    expect(ok.status).toBe(204);
+    expect(ok.headers.getSetCookie()[0]).toContain('__Host-ap_session=;');
   });
 });

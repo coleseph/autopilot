@@ -5,3 +5,4 @@ export * from './voice/index.js';
 export * from './preferences/index.js';
 export * from './jobs/index.js';
 export * from './text/index.js';
+export * from './experience/index.js';

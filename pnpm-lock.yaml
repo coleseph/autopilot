@@ -104,6 +104,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -144,6 +147,9 @@ importers:
       '@autopilot/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@autopilot/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -218,6 +224,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
+      '@autopilot/llm-gateway':
+        specifier: workspace:*
+        version: link:../llm-gateway
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../observability
