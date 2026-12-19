@@ -209,7 +209,9 @@ describe('T-005 security acceptance', () => {
       id.startsWith(`Compute${rolePrefix}TaskRoleDefaultPolicy`),
     );
     expect(entries).toHaveLength(1);
-    return (entries[0]![1] as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument
+    const [entry] = entries;
+    if (entry === undefined) throw new Error(`No policy for ${rolePrefix}`);
+    return (entry[1] as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument
       .Statement;
   };
 
