@@ -40,3 +40,33 @@ jobs:
           existing="$(gh issue list --label security --state open --search "Dependency advisory past SLA in:title" --json number --jq '.[0].number // empty')"
           body="osv-scanner found advisories past the remediation SLA (critical 7 days, high 30 days). See the workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --label security --body "$body"; fi
+
+  # T-513 AC 3: Google's restricted-scope reverification and CASA reassessment are due 12 months
+  # after the Letter of Validation; remind 11 months after it (docs/runbooks/casa-revalidation.md).
+  casa-revalidation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the revalidation date
+        id: due
+        run: |
+          if node --experimental-strip-types tools/casa/revalidation.ts docs/security/casa/status.json; then echo "due=false" >> "$GITHUB_OUTPUT"; else echo "due=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Open or update the revalidation issue
+        if: steps.due.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing="$(gh issue list --label security --state open --search "CASA revalidation due in:title" --json number --jq '.[0].number // empty')"
+          body="Google OAuth reverification and the CASA reassessment are due within a month (12 months after the Letter of Validation). Follow docs/runbooks/casa-revalidation.md. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "CASA revalidation due" --label security --body "$body"; fi

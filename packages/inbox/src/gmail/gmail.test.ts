@@ -201,3 +201,14 @@ describe('Google HTTP clients', () => {
     expect(calls[0]?.init?.redirect).toBe('error');
   });
 });
+
+describe('consent disclosure (T-513)', () => {
+  it('carries the Limited Use statement and names the AI transfer', async () => {
+    const { GMAIL_CONSENT_DISCLOSURE: d, USER_DATA_POLICY_URL } = await import('./disclosure.js');
+    expect(d.limitedUse).toContain('Google API Services User Data Policy');
+    expect(d.limitedUse).toContain('Limited Use requirements');
+    expect(d.points.join(' ')).toMatch(/Anthropic/);
+    expect(d.points.join(' ')).toMatch(/never deletes/);
+    expect(USER_DATA_POLICY_URL).toMatch(/^https:\/\/developers\.google\.com\//);
+  });
+});

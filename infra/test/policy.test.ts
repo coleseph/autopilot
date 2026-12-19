@@ -187,7 +187,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(4);
+    expect(keys).toHaveLength(5);
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -402,5 +402,47 @@ describe('T-112 follow-up: alarms can publish to the encrypted topic', () => {
         ]),
       },
     });
+  });
+});
+
+describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but never open them', () => {
+  const platform = built.stacks.prod.platform;
+  const policies = [...resources(platform)]
+    .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
+    .map(([id, r]) => ({ id, statements: statementsOf(r.Properties ?? {}) }));
+  const sid = (name: string) =>
+    policies.flatMap((p) =>
+      p.statements
+        .filter((s) => (s as { Sid?: string }).Sid === name)
+        .map((s) => ({ policy: p.id, statement: s })),
+    );
+
+  it('API role: kms:Encrypt only, bound to the gmail_connections token context', () => {
+    const found = sid('GmailTokenSealOnly');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.policy).toMatch(/Api/);
+    expect(found[0]?.statement.Action).toBe('kms:Encrypt');
+    expect(JSON.stringify(found[0]?.statement)).toContain('gmail_connections');
+  });
+
+  it('Workers role: kms:Decrypt on the same key and context', () => {
+    const found = sid('GmailTokenOpen');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.policy).toMatch(/Workers/);
+    expect(found[0]?.statement.Action).toBe('kms:Decrypt');
+  });
+
+  it('no other statement can decrypt with the credentials key', () => {
+    const keyIds = [...resources(platform)]
+      .filter(([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('Credentials'))
+      .map(([id]) => id);
+    expect(keyIds).toHaveLength(1);
+    const openers = policies.flatMap((p) =>
+      p.statements
+        .filter((s) => JSON.stringify(s).includes(keyIds[0] ?? '?'))
+        .filter((s) => asArray(s.Action).some((a) => a === 'kms:Decrypt' || a === 'kms:*'))
+        .map((s) => (s as { Sid?: string }).Sid ?? p.id),
+    );
+    expect(openers).toEqual(['GmailTokenOpen']);
   });
 });
