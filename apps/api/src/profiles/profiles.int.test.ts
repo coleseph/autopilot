@@ -147,7 +147,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         queue: fakeQueue,
         billing: fakeBilling,
         outreach: fakeOutreach,
-        logger: { error: () => undefined, info: () => undefined },
+        logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {
             const user = h['x-test-user'];

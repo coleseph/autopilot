@@ -16,6 +16,7 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
   const errors: Record<string, unknown>[] = [];
   const logger = {
     error: (o: Record<string, unknown>) => void errors.push(o),
+    warn: () => undefined,
     info: () => undefined,
   };
   const make = (kv = new MemoryKv(() => Date.now())) =>
