@@ -257,6 +257,32 @@ function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): v
   }
 }
 
+const IRREGULAR_PAST = new Set(
+  'built led ran wrote made did was were had took won began drove grew led held kept met sold taught thought brought'.split(
+    ' ',
+  ),
+);
+
+/**
+ * An allowed entity (the posting's company or job title) may be named, but a claim of past or
+ * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
+ * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks.
+ */
+function checkAllowedEntityUse(
+  text: string,
+  supportText: string,
+  entities: readonly string[],
+  add: Add,
+): void {
+  const lower = normalizeLoose(text);
+  const support = normalizeLoose(supportText);
+  const named = entities.map(normalizeLoose).filter((e) => e !== '' && lower.includes(e));
+  if (!named.some((e) => !support.includes(e))) return;
+  const words = lower.split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+  if (words.some((w) => IRREGULAR_PAST.has(w) || (w.endsWith('ed') && w.length > 4)))
+    add('unsupported_claim', 'block', 'entity_history');
+}
+
 /** All issues for one claim. Empty means the claim is fully supported. */
 export function checkClaim(
   claim: Claim,
@@ -294,6 +320,7 @@ export function checkClaim(
     [...opts.postingTerms, ...(opts.allowedEntities ?? []).flatMap((e) => e.split(/\s+/u))],
     add,
   );
+  checkAllowedEntityUse(text, supportText, opts.allowedEntities ?? [], add);
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;
