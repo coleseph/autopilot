@@ -16,7 +16,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
-| G11 | DEK unwrap isolated to a privacy worker role | blocking | 1 |
+| G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
 | G12 | Review carry-overs closed | blocking | 7 |
 
 ## Open items
@@ -82,10 +82,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 - casa/status.json: letterOfValidationOn not set
 - casa/status.json: restrictedScopeApprovedOn not set
-
-### G11 DEK unwrap isolated to a privacy worker role
-
-- infra policy test 'G11: the general workers role holds no data key statement' not present (design 7a)
 
 ### G12 Review carry-overs closed
 

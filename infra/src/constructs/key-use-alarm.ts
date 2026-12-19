@@ -14,7 +14,7 @@ import { Construct } from 'constructs';
 export const DECRYPT_ALARM_PER_HOUR = 200;
 export const DEK_UNWRAP_METRIC = {
   namespace: 'Autopilot/Security',
-  name: 'WorkersDekUnwrap',
+  name: 'PrivacyWorkersDekUnwrap',
 } as const;
 
 export interface KeyUseAlarmProps {
@@ -23,13 +23,13 @@ export interface KeyUseAlarmProps {
   readonly trailLogGroup: logs.ILogGroup;
   /** The data (envelope) key that wraps every user's DEK. */
   readonly dataKey: kms.IKey;
-  /** The role whose kms:Decrypt calls are counted (ADR-0024). */
+  /** The role whose kms:Decrypt calls are counted: PrivacyWorkers, the only worker role with the grant (ADR-0026). */
   readonly role: iam.IRole;
   readonly topic: sns.ITopic;
 }
 
 /**
- * Pages when a role unwraps unusually many user DEKs (ADR-0024 detection, T-510 G11 interim).
+ * Pages when a role unwraps unusually many user DEKs (ADR-0024 detection, kept after the G11 split).
  * Counts CloudTrail kms:Decrypt events on the data key issued by the role's sessions.
  */
 export class KeyUseAlarm extends Construct {
@@ -54,9 +54,9 @@ export class KeyUseAlarm extends Construct {
       metricValue: '1',
     });
     this.alarm = new cw.Alarm(this, 'Alarm', {
-      alarmName: `autopilot-${props.envName}-WorkersDekUnwrap`,
+      alarmName: `autopilot-${props.envName}-${DEK_UNWRAP_METRIC.name}`,
       alarmDescription:
-        'Workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). ' +
+        'Privacy workers unwrapped more user DEKs in an hour than the baseline (ADR-0024, T-510 7a). ' +
         'Check running exports and deletions; if unexplained, follow the data key exposure playbook.',
       metric: new cw.Metric({
         namespace: DEK_UNWRAP_METRIC.namespace,

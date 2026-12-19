@@ -280,14 +280,16 @@ describe('T-005 security acceptance', () => {
     // RDS keeps automated backups for at most 35 days; the lock must outlive them.
     expect(RETENTION.deletionLedgerDays).toBeGreaterThan(35);
 
-    const workers = policyOf(prod, 'Workers').filter((st) =>
+    const privacy = policyOf(prod, 'PrivacyWorkers').filter((st) =>
       JSON.stringify((st as { Resource?: unknown }).Resource).includes('StorageDeletionLedger'),
     );
-    const ledgerActions = workers.flatMap((st) => asArray(st.Action));
+    const ledgerActions = privacy.flatMap((st) => asArray(st.Action));
     expect(ledgerActions).toEqual(['s3:PutObject']);
-    expect(policyOf(prod, 'Api').some((st) => JSON.stringify(st).includes('DeletionLedger'))).toBe(
-      false,
-    );
+    for (const role of ['Api', 'Workers'])
+      expect(
+        policyOf(prod, role).some((st) => JSON.stringify(st).includes('DeletionLedger')),
+        role,
+      ).toBe(false);
 
     const operator = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
       id.startsWith('StorageRestoreOperatorRoleDefaultPolicy'),
@@ -307,7 +309,7 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it.each(['Api', 'Workers'])(
+  it.each(['Api', 'Workers', 'PrivacyWorkers'])(
     'S4: %s task role is denied deleting or reconfiguring logs',
     (role) => {
       const deny = policyOf(prod, role).find((st) => st.Sid === 'DenyLogTampering');
@@ -323,7 +325,7 @@ describe('T-005 security acceptance', () => {
     },
   );
 
-  it.each(['Api', 'Workers'])(
+  it.each(['Api', 'Workers', 'PrivacyWorkers'])(
     'S2: %s uses the objects key only through S3, for its own buckets',
     (role) => {
       const kmsStatements = policyOf(prod, role).filter(
@@ -340,11 +342,16 @@ describe('T-005 security acceptance', () => {
     },
   );
 
-  it('S2: the data (envelope) key needs a user_id context; workers may only unwrap DEKs (ADR-0024)', () => {
+  it('G11: the general workers role holds no data key statement', () => {
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/KeysData/);
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toMatch(/EnvelopeKeys/);
+  });
+
+  it('S2: the data (envelope) key needs a user_id context; privacy workers may only unwrap DEKs (ADR-0024, ADR-0026)', () => {
     const dataKeyRef = /KeysData/;
     const envelope = policyOf(prod, 'Api').find((st) => st.Sid === 'EnvelopeKeysPerUser');
     expect(envelope?.Condition).toEqual({ Null: { 'kms:EncryptionContext:user_id': 'false' } });
-    const onDataKey = policyOf(prod, 'Workers').filter((st) =>
+    const onDataKey = policyOf(prod, 'PrivacyWorkers').filter((st) =>
       JSON.stringify(st).match(dataKeyRef),
     );
     expect(onDataKey).toHaveLength(1);
@@ -357,13 +364,13 @@ describe('T-005 security acceptance', () => {
   });
 
   it('T-510: no application role can reach the compliance bucket', () => {
-    for (const role of ['Api', 'Workers'])
+    for (const role of ['Api', 'Workers', 'PrivacyWorkers'])
       expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(/StorageCompliance/);
   });
 
-  it('T-510 7a: a CloudTrail metric filter pages on user-DEK unwraps by the workers role', () => {
+  it('T-510 7a: a CloudTrail metric filter pages on user-DEK unwraps by the privacy workers role', () => {
     const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
-      JSON.stringify(f).includes('WorkersDekUnwrap'),
+      JSON.stringify(f).includes('PrivacyWorkersDekUnwrap'),
     );
     expect(filters).toHaveLength(1);
     const pattern = JSON.stringify(filters[0]);
@@ -371,12 +378,12 @@ describe('T-005 security acceptance', () => {
       'kms.amazonaws.com',
       'Decrypt',
       'sessionIssuer.arn',
-      'WorkersTaskRole',
+      'PrivacyWorkersTaskRole',
       'KeysData',
     ])
       expect(pattern).toContain(needle);
     prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
-      MetricName: 'WorkersDekUnwrap',
+      MetricName: 'PrivacyWorkersDekUnwrap',
       Namespace: 'Autopilot/Security',
       Period: 3600,
       Threshold: 200,
@@ -388,8 +395,16 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it('T-210: workers delete documents only under the export prefixes', () => {
-    const deletes = policyOf(prod, 'Workers').filter(
+  it('T-210: only privacy workers delete documents, and only under the export prefixes', () => {
+    expect(
+      policyOf(prod, 'Workers').some(
+        (st) =>
+          st.Effect === 'Allow' &&
+          JSON.stringify(st).includes('s3:DeleteObject"') &&
+          JSON.stringify(st).includes('Documents'),
+      ),
+    ).toBe(false);
+    const deletes = policyOf(prod, 'PrivacyWorkers').filter(
       (st) =>
         st.Effect === 'Allow' &&
         asArray(st.Action).includes('s3:DeleteObject') &&

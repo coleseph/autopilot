@@ -31,7 +31,11 @@ export interface ComputeProps {
   readonly dbInstanceResourceId: string;
 }
 
-export type ServiceName = 'api' | 'workers';
+/**
+ * `privacyWorkers` runs the same workers image with `WORKER_ROLE=privacy` (T-510 G11, ADR-0026): it
+ * alone may unwrap user DEKs, so the fleet that parses hostile input (email, crawled pages) cannot.
+ */
+export type ServiceName = 'api' | 'workers' | 'privacyWorkers';
 
 /**
  * ECS Fargate cluster plus one task role and one security group per service.
@@ -57,7 +61,11 @@ export class Compute extends Construct {
         encryptionKey: props.keys.telemetry,
         removalPolicy,
       });
-    this.logGroups = { api: mkLogs('Api'), workers: mkLogs('Workers') };
+    this.logGroups = {
+      api: mkLogs('Api'),
+      workers: mkLogs('Workers'),
+      privacyWorkers: mkLogs('PrivacyWorkers'),
+    };
 
     const { account, region } = Stack.of(this);
     const ecsTasks = new iam.ServicePrincipal('ecs-tasks.amazonaws.com', {
@@ -187,7 +195,7 @@ export class Compute extends Construct {
     const workers = this.mkTaskRole(
       'Workers',
       assumedBy,
-      'Workers: traces, documents, export, user key unwrap',
+      'Workers: traces, documents (read and write), resume sandbox; no user keys',
     );
     workers.addToPolicy(dbConnect);
     workers.addToPolicy(
@@ -202,9 +210,50 @@ export class Compute extends Construct {
         resources: [buckets.documents.arnForObjects('*')],
       }),
     );
+    // No data-key statement here (T-510 G11, ADR-0026): DEK unwrap lives in PrivacyWorkers.
+    workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+    // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GmailTokenOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.credentials.keyArn],
+        conditions: gmailTokenContext,
+      }),
+    );
+
+    const privacyWorkers = this.createPrivacyWorkersRole(assumedBy, props, dbConnect);
+    for (const role of [api, workers, privacyWorkers])
+      role.addToPolicy(this.denyLogTampering(props));
+    return { api, workers, privacyWorkers };
+  }
+
+  /**
+   * Privacy workers (T-510 G11, ADR-0026): export, export-download cleanup and account deletion.
+   * The only role besides the API that may use the data key, and only to unwrap a user's DEK.
+   */
+  private createPrivacyWorkersRole(
+    assumedBy: iam.IPrincipal,
+    props: ComputeProps,
+    dbConnect: iam.PolicyStatement,
+  ): iam.Role {
+    const { keys, buckets } = props;
+    const role = this.mkTaskRole(
+      'PrivacyWorkers',
+      assumedBy,
+      'Privacy workers: data export, export cleanup, account deletion; user key unwrap',
+    );
+    role.addToPolicy(dbConnect);
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DocumentsReadWrite',
+        actions: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject'],
+        resources: [buckets.documents.arnForObjects('*')],
+      }),
+    );
     // Data export (T-210): the worker deletes the sealed archive at expiry and each decrypted
     // download copy after its link dies. Delete is scoped to those two prefixes only.
-    workers.addToPolicy(
+    role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'ExportObjectsDelete',
         actions: ['s3:DeleteObject'],
@@ -216,7 +265,7 @@ export class Compute extends Construct {
     );
     // ADR-0024: the export worker unwraps the user's DEK to decrypt E columns and files. Decrypt
     // only (never Encrypt or GenerateDataKey), and only for a wrapped user DEK.
-    workers.addToPolicy(
+    role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'EnvelopeKeysUnwrapOnly',
         actions: ['kms:Decrypt'],
@@ -228,28 +277,15 @@ export class Compute extends Construct {
       }),
     );
     // Deletion ledger (T-210 3.5): write-once entries; no read, no delete (Object Lock as well).
-    workers.addToPolicy(
+    role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'DeletionLedgerPut',
         actions: ['s3:PutObject'],
         resources: [buckets.deletionLedger.arnForObjects('deletion-ledger/*')],
       }),
     );
-    workers.addToPolicy(
-      this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents, buckets.deletionLedger]),
-    );
-    // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
-    workers.addToPolicy(
-      new iam.PolicyStatement({
-        sid: 'GmailTokenOpen',
-        actions: ['kms:Decrypt'],
-        resources: [keys.credentials.keyArn],
-        conditions: gmailTokenContext,
-      }),
-    );
-
-    for (const role of [api, workers]) role.addToPolicy(this.denyLogTampering(props));
-    return { api, workers };
+    role.addToPolicy(this.s3KeyUse(keys.objects, [buckets.documents, buckets.deletionLedger]));
+    return role;
   }
 
   /**
@@ -302,12 +338,13 @@ export class Compute extends Construct {
       new ec2.SecurityGroup(this, `${name}Sg`, { vpc, description, allowAllOutbound: false });
     const api = mkSg('Api', 'API tasks: ingress from the load balancer only');
     const workers = mkSg('Workers', 'Workers: no ingress');
+    const privacyWorkers = mkSg('PrivacyWorkers', 'Privacy workers: no ingress');
     // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages).
     // TODO(T-409): per-service egress allowlists and crawler egress through a
     // proxy / AWS Network Firewall (T-005 S3); security groups cannot filter by domain.
-    for (const sg of [api, workers])
+    for (const sg of [api, workers, privacyWorkers])
       sg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS egress');
-    return { api, workers };
+    return { api, workers, privacyWorkers };
   }
 
   private mkTaskRole(name: string, assumedBy: iam.IPrincipal, description: string): iam.Role {

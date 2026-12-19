@@ -83,6 +83,10 @@ export class PlatformStack extends Stack {
     });
     this.database.allowFrom(this.compute.securityGroups.api, 'Postgres from API tasks');
     this.database.allowFrom(this.compute.securityGroups.workers, 'Postgres from workers');
+    this.database.allowFrom(
+      this.compute.securityGroups.privacyWorkers,
+      'Postgres from privacy workers',
+    );
     for (const sg of Object.values(this.compute.securityGroups)) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
@@ -109,11 +113,11 @@ export class PlatformStack extends Stack {
       logGroups: Object.values(this.compute.logGroups),
       loadBalancer: this.edge.loadBalancer,
     });
-    new KeyUseAlarm(this, 'WorkersDekUnwrap', {
+    new KeyUseAlarm(this, 'PrivacyWorkersDekUnwrap', {
       envName: config.name,
       trailLogGroup: audit.trailLogGroup,
       dataKey: this.keys.data,
-      role: this.compute.taskRoles.workers,
+      role: this.compute.taskRoles.privacyWorkers,
       topic: observability.topic,
     });
 
