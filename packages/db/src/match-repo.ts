@@ -17,7 +17,7 @@ import type {
   SeniorityKey,
   WorkMode,
 } from '@autopilot/core';
-import { SENIORITY_KEYS } from '@autopilot/core';
+import { SENIORITY_KEYS, type LaneDecision } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
@@ -307,22 +307,26 @@ export async function loadJobTitles(
 export type ScoredResult = Exclude<FitResult, { status: 'filtered' }>;
 
 /**
- * Upserts scored matches for one profile. The lane columns belong to T-310 and are never written
- * here. A job that now fails a hard filter keeps its row (history) but is marked `filtered` with
+ * Upserts scored matches for one profile, each with its lane decision (T-310): lane, the reason
+ * codes and the policy version are written on every insert and update (AC 3). A job that now fails a hard filter keeps its row (history) but is marked `filtered` with
  * the reason and no score, so it drops out of the queue.
  */
 export async function saveMatches(
   tx: Tx,
   userId: string,
   profileId: string,
-  scored: readonly { jobId: string; result: ScoredResult }[],
+  scored: readonly { jobId: string; result: ScoredResult; lane: LaneDecision }[],
   filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
 ): Promise<{ upserted: number; filteredExisting: number }> {
   // The FK ignores RLS: the profile must be the caller's own, checked in this transaction.
   const own = await tx.execute(sql`
     SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
   if (own.rows.length === 0) throw new InvalidReferenceError('profile');
-  for (const { jobId, result: r } of scored) {
+  for (const { jobId, result: r, lane } of scored) {
+    const reasons = sql`ARRAY[${sql.join(
+      lane.reasons.map((x) => sql`${x.code}`),
+      sql`, `,
+    )}]::text[]`;
     const components = {
       ...r.components,
       raw: r.raw,
@@ -331,13 +335,15 @@ export async function saveMatches(
     };
     await tx.execute(sql`
       INSERT INTO matches (user_id, profile_id, job_id, score, components, explanation,
-                           weights_version, status, policy_version)
+                           weights_version, status, lane, lane_reasons, policy_version)
       VALUES (${userId}, ${profileId}, ${jobId}, ${r.score}, ${JSON.stringify(components)}::jsonb,
-              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${UNASSIGNED_POLICY})
+              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${lane.lane}, ${reasons},
+              ${lane.policyVersion})
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,
-        status = EXCLUDED.status, skip_reason = NULL, updated_at = now()
+        status = EXCLUDED.status, lane = EXCLUDED.lane, lane_reasons = EXCLUDED.lane_reasons,
+        policy_version = EXCLUDED.policy_version, skip_reason = NULL, updated_at = now()
       WHERE matches.user_id = ${userId}`);
   }
   let filteredExisting = 0;
