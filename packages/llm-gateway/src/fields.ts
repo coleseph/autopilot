@@ -11,7 +11,12 @@ import { COLUMNS, type DataClass } from './register.generated.js';
 
 export type FieldSource =
   | { readonly column: string }
-  | { readonly derived: string; readonly cls: 'S0' | 'S1'; readonly untrusted?: boolean };
+  | {
+      readonly derived: string;
+      /** S2 is allowed for transient values that are never stored (e.g. a minimized email excerpt). */
+      readonly cls: 'S0' | 'S1' | 'S2';
+      readonly untrusted?: boolean;
+    };
 
 export interface ResolvedField {
   readonly cls: DataClass;

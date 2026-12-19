@@ -55,13 +55,20 @@ export function matchScore(actual: unknown, expected: unknown): number {
   return actual === expected ? 1 : 0;
 }
 
-export function createMatchGrader(threshold = 0.999): SyncGrader {
+/** Keeps only `keys` of an object (for outputs whose other fields, such as a confidence, are not graded). */
+function pick(v: unknown, keys: readonly string[] | undefined): unknown {
+  if (keys === undefined || v === null || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(keys.filter((k) => Object.hasOwn(o, k)).map((k) => [k, o[k]]));
+}
+
+export function createMatchGrader(threshold = 0.999, keys?: readonly string[]): SyncGrader {
   return {
     id: 'match',
     grade({ case: c, outcome }): GradeResult {
       if (!outcome.ok) return fail(outcome.code);
       if (c.expected === undefined) return fail('no_expected');
-      const score = matchScore(outcome.output, c.expected);
+      const score = matchScore(pick(outcome.output, keys), pick(c.expected, keys));
       return { score, pass: score >= threshold, codes: score >= threshold ? [] : ['mismatch'] };
     },
   };
