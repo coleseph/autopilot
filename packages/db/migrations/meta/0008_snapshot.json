@@ -1,5 +1,5 @@
 {
-  "id": "14d26bd7-fff6-4661-a6d5-1394ad8fc648",
+  "id": "ccde705b-772a-40f1-9369-516e13cf80bc",
   "prevId": "afc87602-c770-4fc8-af1c-95858dfdda74",
   "version": "7",
   "dialect": "postgresql",
@@ -150,18 +150,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pairing_id": {
-          "name": "pairing_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "device_label": {
           "name": "device_label",
           "type": "text",
@@ -207,21 +195,6 @@
           "columns": [
             {
               "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "extension_pairings_family_idx": {
-          "name": "extension_pairings_family_idx",
-          "columns": [
-            {
-              "expression": "refresh_family_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -439,13 +412,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'active'"
-        },
-        "auth_link_pending": {
-          "name": "auth_link_pending",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "deleted_at": {
           "name": "deleted_at",
@@ -3408,7 +3374,7 @@
           "name": "terms_flags",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "licence_note": {
           "name": "licence_note",
@@ -3459,7 +3425,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "job_sources_terms_flags_ck": {
+          "name": "job_sources_terms_flags_ck",
+          "value": "jsonb_typeof(\"job_sources\".\"terms_flags\") = 'object' and \"job_sources\".\"terms_flags\" ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.jobs": {
@@ -3597,7 +3568,7 @@
           "name": "terms_flags",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "ghost_score": {
           "name": "ghost_score",
@@ -3757,7 +3728,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "jobs_terms_flags_ck": {
+          "name": "jobs_terms_flags_ck",
+          "value": "jsonb_typeof(\"jobs\".\"terms_flags\") = 'object' and \"jobs\".\"terms_flags\" ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.saved_links": {

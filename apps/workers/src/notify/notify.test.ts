@@ -128,6 +128,16 @@ describe('message safety', () => {
         to: 'a@b.test',
         subject: 'x\r\ny',
         text: 'ok',
+        link: '/today',
+        idempotencyKey: 'k',
+      }),
+    ).rejects.toBeInstanceOf(UnsafeMessageError);
+    await expect(
+      guardedEmail(mail).send({
+        to: 'a@b.test',
+        subject: 's',
+        text: 'ok',
+        link: 'https://evil.example/x',
         idempotencyKey: 'k',
       }),
     ).rejects.toBeInstanceOf(UnsafeMessageError);
@@ -139,5 +149,16 @@ describe('message safety', () => {
     ).rejects.toBeInstanceOf(UnsafeMessageError);
     expect(mail.sent).toHaveLength(0);
     expect(push.sent).toHaveLength(0);
+  });
+  it('a link whose id is a long digit run is not mistaken for a leaked identifier', async () => {
+    const mail = new MemoryEmailSender();
+    await guardedEmail(mail).send({
+      to: 'a@b.test',
+      subject: 's',
+      text: 'ok',
+      link: '/applications/12345678-1234-4123-8123-123456789012',
+      idempotencyKey: 'k',
+    });
+    expect(mail.sent).toHaveLength(1);
   });
 });

@@ -128,3 +128,14 @@ export async function seedApplication(
     client.release();
   }
 }
+
+/** Test-only terms flags for job rows (T-301: every job row must carry them). */
+export const TEST_TERMS_FLAGS = {
+  v: 1,
+  source: 'test_source',
+  access: 'public_api',
+  automatedApply: 'allowed',
+  attributionRequired: false,
+  rawRetentionDays: 90,
+  reviewedAt: '2026-12-19',
+} as const;

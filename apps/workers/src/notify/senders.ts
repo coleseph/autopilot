@@ -2,12 +2,15 @@
  * Delivery transports (T-509). The worker depends only on these interfaces; the SES and
  * web-push adapters are wired at deploy time (T-006), so tests and dev never reach a provider.
  */
-import { assertAddress, assertBodyClean, assertHeaderSafe } from './safety.js';
+import { assertAddress, assertAppLink, assertBodyClean, assertHeaderSafe } from './safety.js';
 
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
+  /** Body only. The tripwire scans this, so it must not carry ids. */
   readonly text: string;
+  /** App-relative link; the provider adapter appends it. Checked by shape, not by the tripwire. */
+  readonly link: string;
   /** Stable per logical notification; a transport that supports idempotency should pass it on. */
   readonly idempotencyKey: string;
 }
@@ -39,6 +42,7 @@ export function guardedEmail(inner: EmailSender): EmailSender {
       assertAddress(m.to);
       assertHeaderSafe('subject', m.subject);
       assertBodyClean(m.text);
+      assertAppLink(m.link);
       await inner.send(m);
     },
   };
@@ -49,6 +53,7 @@ export function guardedPush(inner: PushSender): PushSender {
     send: async (t, m) => {
       assertHeaderSafe('title', m.title);
       assertBodyClean(m.body);
+      assertAppLink(m.link);
       await inner.send(t, m);
     },
   };
