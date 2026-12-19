@@ -11,7 +11,7 @@ Generated from `register/classification.py` by `tools/gen.py`; edit the register
 | **S1** user content | Experience facts, answers that are not S2/S3, tailored materials, preferences, scores, ids, timestamps | Storage-level encryption | Model routes that declare the field | Allowed as ids/enums; free text redacted | Owner via RLS |
 | **S0** public | Job postings, boards, companies, title catalog, intent taxonomy | Storage-level encryption | Unrestricted | Allowed | All users read; only workers write |
 
-Flags: **E** field-level DEK encryption (`enc_*`), **K** dedicated KMS key, **H** keyed hash only, **N** `never_llm`, **U** untrusted third-party text (prompt-injection carrier; read only by tool-less, schema-only routes), **P** pointer (class is that of the referenced object).
+Flags: **E** field-level DEK encryption (`enc_*`), **K** dedicated KMS key, **H** keyed hash only, **N** `never_llm`, **U** untrusted third-party text (prompt-injection carrier; read only by tool-less, schema-only routes), **P** pointer (class is that of the referenced object), **F** free text or user-authored content (never readable by the analytics role).
 
 Free-text S1 fields can hold anything a user types. They are treated as S1 by default; the redacting logger never prints free text at all, and user content is never used for cross-user analytics.
 
@@ -184,7 +184,7 @@ Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `name` | S1 |  |  |
+| `name` | S1 | F |  |
 | `is_default` | S1 |  |  |
 | `autonomy` | S1 |  | manual \| one_tap \| auto |
 | `daily_cap` | S1 |  | bounded by the hard ceiling in T-311 |
@@ -245,7 +245,7 @@ Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes
 | `user_id` | S1 |  | RLS key |
 | `profile_id` | S1 |  |  |
 | `file_id` | S2 | P | FK files |
-| `label` | S1 |  |  |
+| `label` | S1 | F |  |
 | `is_primary` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -276,8 +276,8 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `employer` | S1 |  |  |
-| `title` | S1 |  |  |
+| `employer` | S1 | F |  |
+| `title` | S1 | F |  |
 | `start_date` | S1 |  |  |
 | `end_date` | S1 |  |  |
 | `location` | S2 |  |  |
@@ -295,15 +295,15 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
 | `experience_item_id` | S1 |  |  |
-| `text` | S1 |  |  |
+| `text` | S1 | F |  |
 | `metric_value` | S1 |  |  |
 | `metric_unit` | S1 |  |  |
-| `tools` | S1 |  |  |
+| `tools` | S1 | F |  |
 | `source_span` | S1 |  | offsets into the parsed resume text |
 | `never_use` | S1 |  |  |
 | `is_public` | S1 |  | T-605 publishes only facts with is_public |
 | `user_verified_at` | S1 |  |  |
-| `embedding` | S1 |  | vector; embeddings can leak content, so S1 not S0 |
+| `embedding` | S1 | F | vector; embeddings can leak content, so S1 not S0 |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -315,9 +315,9 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `name` | S1 |  |  |
-| `description` | S1 |  |  |
-| `url` | S1 |  |  |
+| `name` | S1 | F |  |
+| `description` | S1 | F |  |
+| `url` | S1 | F |  |
 | `fact_ids` | S1 |  |  |
 | `is_public` | S1 |  |  |
 | `created_at` | S1 |  |  |
@@ -331,7 +331,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `name` | S1 |  |  |
+| `name` | S1 | F |  |
 | `level` | S1 |  |  |
 | `years` | S1 |  |  |
 | `source` | S1 |  |  |
@@ -347,8 +347,8 @@ Owner **user** · RLS **yes** · item T-209 · retention: until the user deletes
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
 | `sample_file_ids` | S1 | P |  |
-| `style_features` | S1 |  | jsonb |
-| `banned_phrases` | S1 |  |  |
+| `style_features` | S1 | F | jsonb |
+| `banned_phrases` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -418,8 +418,8 @@ Promotion to a global exemplar strips the user link and needs review (AB-16).
 | `user_id` | S1 |  | RLS key |
 | `application_id` | S1 |  |  |
 | `ats` | S0 |  |  |
-| `raw_text` | S1 | U | employer-authored label, linked to the user |
-| `normalized_text` | S1 | U |  |
+| `raw_text` | S1 | UF | employer-authored label, linked to the user |
+| `normalized_text` | S1 | UF |  |
 | `intent_id` | S0 |  |  |
 | `confidence` | S1 |  |  |
 | `method` | S1 |  | lexicon \| embedding \| model \| user |
@@ -643,8 +643,8 @@ Owner **user** · RLS **yes** · item T-408 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `url` | S1 | U | saved from any site; resolved without fetching LinkedIn (D-11) |
-| `title` | S1 | U |  |
+| `url` | S1 | UF | saved from any site; resolved without fetching LinkedIn (D-11) |
+| `title` | S1 | UF |  |
 | `resolved_job_id` | S0 |  |  |
 | `resolution_status` | S1 |  |  |
 | `created_at` | S1 |  |  |
@@ -664,13 +664,13 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `job_id` | S0 |  |  |
 | `score` | S1 |  |  |
 | `components` | S1 |  | jsonb |
-| `explanation` | S1 |  |  |
+| `explanation` | S1 | F |  |
 | `lane` | S1 |  |  |
 | `lane_reasons` | S1 |  |  |
 | `policy_version` | S1 |  |  |
 | `weights_version` | S1 |  |  |
 | `status` | S1 |  |  |
-| `skip_reason` | S1 |  |  |
+| `skip_reason` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -712,7 +712,7 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `to_state` | S1 |  |  |
 | `event` | S1 |  |  |
 | `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
-| `reason` | S1 |  |  |
+| `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -731,7 +731,7 @@ Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes
 | `content_sha256` | S1 |  |  |
 | `fact_ids` | S1 |  |  |
 | `prompt_version` | S1 |  |  |
-| `validator_report` | S1 |  |  |
+| `validator_report` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -801,12 +801,12 @@ Owner **user** · RLS **yes** · item T-410 · retention: resolved items kept 1 
 | `user_id` | S1 |  | RLS key |
 | `application_id` | S1 |  |  |
 | `kind` | S1 |  |  |
-| `reason` | S1 |  |  |
-| `question_text` | S1 | U |  |
-| `context` | S1 | U |  |
-| `suggested_answer` | S2 |  | never offered for S3 or risky intents |
+| `reason` | S1 | F |  |
+| `question_text` | S1 | UF |  |
+| `context` | S1 | UF |  |
+| `suggested_answer` | S2 | F | never offered for S3 or risky intents |
 | `suggested_fact_ids` | S1 |  |  |
-| `resolution` | S2 |  |  |
+| `resolution` | S2 | F |  |
 | `resolved_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -948,7 +948,7 @@ Owner **user** · RLS **yes** · item T-507 · retention: 1 year
 | `rule_key` | S1 |  |  |
 | `payload` | S1 |  |  |
 | `stats_payload` | S1 |  |  |
-| `narrative` | S1 |  |  |
+| `narrative` | S1 | F |  |
 | `status` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -980,8 +980,8 @@ Owner **user** · RLS **yes** · item T-601 · retention: until the user deletes
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
 | `application_id` | S1 |  |  |
-| `questions` | S1 |  |  |
-| `company_brief` | S1 |  |  |
+| `questions` | S1 | F |  |
+| `company_brief` | S1 | F |  |
 | `sources` | S0 | U |  |
 | `fact_ids` | S1 |  |  |
 | `created_at` | S1 |  |  |
@@ -997,11 +997,11 @@ Free text may contain special-category details the user chose to write; excluded
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `title` | S1 |  |  |
-| `situation` | S1 |  |  |
-| `task` | S1 |  |  |
-| `action` | S1 |  |  |
-| `result` | S1 |  |  |
+| `title` | S1 | F |  |
+| `situation` | S1 | F |  |
+| `task` | S1 | F |  |
+| `action` | S1 | F |  |
+| `result` | S1 | F |  |
 | `fact_ids` | S1 |  |  |
 | `question_ids` | S1 |  |  |
 | `created_at` | S1 |  |  |
@@ -1019,9 +1019,9 @@ Owner **user** · RLS **yes** · item T-602 · retention: audio 24 h; rest until
 | `question_id` | S1 |  |  |
 | `audio_file_id` | S2 | P | deleted within 24 hours (D-19) |
 | `audio_deleted_at` | S1 |  |  |
-| `transcript` | S2 |  |  |
+| `transcript` | S2 | F |  |
 | `rubric_scores` | S1 |  |  |
-| `feedback` | S1 |  |  |
+| `feedback` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1073,8 +1073,8 @@ Owner **user** · RLS **yes** · item T-607 · retention: 1 year
 | `channel` | S1 |  |  |
 | `recipient_name` | S2 | N |  |
 | `recipient_email` | S2 | N |  |
-| `subject` | S1 |  |  |
-| `body` | S1 |  |  |
+| `subject` | S1 | F |  |
+| `body` | S1 | F |  |
 | `fact_ids` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -1091,7 +1091,7 @@ Data about people who are not users: minimised, never shared across users, no bu
 | `user_id` | S1 |  | RLS key |
 | `company_id` | S0 |  |  |
 | `name` | S2 | N | third-party personal data |
-| `role_title` | S1 |  |  |
+| `role_title` | S1 | F |  |
 | `email` | S2 | N |  |
 | `source_url` | S0 |  |  |
 | `source` | S1 |  | user \| company_page \| github_org |
@@ -1118,7 +1118,7 @@ Owner **user** · RLS **yes** · item T-605 · retention: until the user deletes
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `hostname` | S1 |  |  |
+| `hostname` | S1 | F |  |
 | `theme` | S1 |  |  |
 | `published_at` | S1 |  |  |
 | `public_fact_ids` | S1 |  |  |
@@ -1191,7 +1191,7 @@ Append-only; users can read their own rows (T-512 transparency); no S2/S3 values
 | `action` | S1 |  |  |
 | `target_type` | S1 |  |  |
 | `target_id` | S1 |  |  |
-| `reason` | S1 |  |  |
+| `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `ip_hash` | S2 | H |  |
 | `created_at` | S1 |  |  |
@@ -1383,7 +1383,7 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `user_id` | S1 |  | RLS key |
 | `staff_user_id` | S1 |  |  |
 | `scope` | S1 |  | never includes S3 tables |
-| `reason` | S1 |  |  |
+| `reason` | S1 | F |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
