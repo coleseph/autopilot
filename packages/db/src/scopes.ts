@@ -84,7 +84,7 @@ export const SYSTEM_SCOPES = {
   },
   /**
    * Stripe meter reporter (T-508 section 8): lists user ids with usage still to report through the
-   * app_billing_meter_users() SECURITY DEFINER function (migration 0039); no cross-user policy.
+   * app_billing_meter_users() SECURITY DEFINER function (migration 0040); no cross-user policy.
    * Each user's rows are then read and marked under `billing_sync` for that user.
    */
   billing_meter: {
@@ -109,6 +109,14 @@ export const SYSTEM_SCOPES = {
   contact_optout: {
     subject: 'none',
     description: 'Record a recipient’s opt-out from outreach by address hash',
+  },
+  /**
+   * Break-glass review (T-512): records `breakglass.use` in the audit log of each user a break-glass
+   * session touched, through app_breakglass_record_use() (migration 0040); no cross-user policy.
+   */
+  breakglass_review: {
+    subject: 'none',
+    description: 'Tell users that a break-glass session touched their data',
   },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },

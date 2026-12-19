@@ -250,8 +250,15 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1797691736265,
-      "tag": "0039_t508_usage_meter",
+      "when": 1797691375114,
+      "tag": "0039_t512_breakglass_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797692159552,
+      "tag": "0040_t508_usage_meter",
       "breakpoints": true
     }
   ]
