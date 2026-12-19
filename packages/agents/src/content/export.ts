@@ -11,13 +11,19 @@ export interface BlogExportInput {
 
 /** URL-safe file name from the title, with a fixed fallback. */
 export function blogSlug(title: string): string {
-  const slug = title
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/, '');
+  // One pass: keep [a-z0-9] runs, join them with single dashes. No dash is ever leading or trailing.
+  const words: string[] = [];
+  let current = '';
+  for (const ch of title.toLowerCase().normalize('NFKD')) {
+    if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) current += ch;
+    else if (current !== '') {
+      words.push(current);
+      current = '';
+    }
+  }
+  if (current !== '') words.push(current);
+  let slug = words.join('-').slice(0, 80);
+  while (slug.endsWith('-')) slug = slug.slice(0, -1);
   return slug === '' ? 'post' : slug;
 }
 

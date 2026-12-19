@@ -32,10 +32,19 @@ export const LIMITS: Readonly<Record<Platform, { min: number; max: number }>> = 
 };
 const MAX_HASHTAGS = 3;
 
+/** Removes leading and trailing characters from `chars` with two index scans (no regex). */
+function trimChars(text: string, leading: string, trailing: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && leading.includes(text.charAt(start))) start += 1;
+  while (end > start && trailing.includes(text.charAt(end - 1))) end -= 1;
+  return text.slice(start, end);
+}
+
 function numbersIn(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(/\d[\d,.]*/g)) {
-    const n = m[0].replace(/[,.]+$/, '').replaceAll(',', '');
+    const n = trimChars(m[0], '', ',.').replaceAll(',', '');
     if (n !== '') out.push(n);
   }
   return out;
@@ -43,7 +52,7 @@ function numbersIn(text: string): string[] {
 
 function hasUnsupportedLink(body: string, factText: string): boolean {
   for (const token of body.split(/\s+/)) {
-    const t = token.replace(/^[("'[]+|[)"'\],.;:!?]+$/g, '');
+    const t = trimChars(token, `("'[`, `)"'],.;:!?`);
     const linkLike = t.includes('@') || /^(https?:\/\/|www\.)/i.test(t);
     if (linkLike && !factText.includes(t)) return true;
   }
