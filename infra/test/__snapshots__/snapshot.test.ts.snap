@@ -1111,7 +1111,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: browser runs, traces, documents read",
+        "Description": "Workers: traces, documents, export, user key unwrap",
         "Tags": [
           {
             "Key": "app",
@@ -1193,6 +1193,60 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 ],
               },
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "user_dek",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysUnwrapOnly",
             },
             {
               "Action": "s3:PutObject",
@@ -7759,7 +7813,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: browser runs, traces, documents read",
+        "Description": "Workers: traces, documents, export, user key unwrap",
         "Tags": [
           {
             "Key": "app",
@@ -7841,6 +7895,60 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 ],
               },
+            },
+            {
+              "Action": "s3:DeleteObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "ExportObjectsDelete",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "user_dek",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysDataA2F7C5E6",
+                  "Arn",
+                ],
+              },
+              "Sid": "EnvelopeKeysUnwrapOnly",
             },
             {
               "Action": "s3:PutObject",
