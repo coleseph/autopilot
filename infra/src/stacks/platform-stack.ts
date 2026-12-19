@@ -18,6 +18,7 @@ import {
 } from '../constructs/key-use-alarm.js';
 import { Keys } from '../constructs/keys.js';
 import { Network } from '../constructs/network.js';
+import { AutoRunner } from '../constructs/auto-runner.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
@@ -106,6 +107,20 @@ export class PlatformStack extends Stack {
       logKey: this.keys.telemetry,
     });
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
+
+    // The Auto lane runner (T-409 part 3a). Deployed only once its private attempt API URL is set.
+    if (config.autoRunnerApiUrl !== undefined) {
+      const runner = new AutoRunner(this, 'AutoRunner', {
+        config,
+        vpc,
+        cluster: this.compute.cluster,
+        secretsKey: this.keys.secrets,
+        logKey: this.keys.telemetry,
+        accessLogs: this.storage.accessLogs,
+        attemptApiUrl: config.autoRunnerApiUrl,
+      });
+      runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
+    }
 
     this.edge = new Edge(this, 'Edge', {
       config,

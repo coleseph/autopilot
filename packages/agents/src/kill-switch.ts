@@ -5,11 +5,15 @@
  * store error reads as killed (fail closed).
  */
 import type { FlagStore } from '@autopilot/config';
-import { anySwitchOn, type DataAccess, type GlobalSwitchKey } from '@autopilot/db';
+import { anySwitchOn, type DataAccess, type GlobalSwitchKey, type Tx } from '@autopilot/db';
 import type { AgentType } from './types.js';
 
 export interface KillSwitch {
-  isKilled(agentType: AgentType): Promise<boolean>;
+  /**
+   * `tx`: the caller's open user transaction, when it has one. A switch that reads the database
+   * must use it, because transactions do not nest (T-102).
+   */
+  isKilled(agentType: AgentType, tx?: Tx): Promise<boolean>;
 }
 
 export function killFlagKey(agentType: AgentType): GlobalSwitchKey {
@@ -49,6 +53,24 @@ export function createDbKillSwitch(
         return await data.withUserTx(userId, (tx) =>
           anySwitchOn(tx, [KILL_ALL_AGENTS, killFlagKey(agentType)]),
         );
+      } catch {
+        return true;
+      }
+    },
+  };
+}
+
+/**
+ * The kill switch for code that already holds the user's transaction (the API approval path,
+ * T-701): reads the global switches with that transaction. Without one, or on any error, it reads
+ * as killed (fail closed). Per-user overrides are never read, so no user can re-enable an agent.
+ */
+export function createTxKillSwitch(): KillSwitch {
+  return {
+    async isKilled(agentType, tx) {
+      if (tx === undefined) return true;
+      try {
+        return await anySwitchOn(tx, [KILL_ALL_AGENTS, killFlagKey(agentType)]);
       } catch {
         return true;
       }
