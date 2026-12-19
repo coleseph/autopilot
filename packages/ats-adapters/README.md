@@ -24,6 +24,7 @@ Fidelity: the fixture markup is unverified against live Greenhouse pages (fixtur
 - Lever pages load hCaptcha; as with Greenhouse, the challenge detector sends such runs to needs-you before anything is filled. That is the rule, not a bug.
 
 Tests: `src/lever/lever.e2e.test.ts` runs every T-007 Lever variant in Chromium (`pnpm test:e2e`), covering the same checks as Greenhouse: every non-challenge variant fills and submits through the non-prod SubmitGate; every challenge aborts with zero page actions; the same FillPlan in the DOM driver and the Playwright driver produces identical submissions; honeypots and duplicate fields are not filled; S3 values never appear in traces. Fixture markup is unverified against live Lever pages (fixtures/ats/README.md).
+
 ## Ashby (T-407)
 
 - `detect`: `https://jobs.ashbyhq.com/{org}/{uuid}` and `/{org}/{uuid}/application`; the loopback fixture at `/ashby/{org}/{uuid}[/application]`. Plain http real hosts are rejected.
