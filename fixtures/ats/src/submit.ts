@@ -1,5 +1,13 @@
 import type { Dialect } from './controls.js';
-import type { Challenge, FieldValue, Outcome, Submission, UploadedFile, Variant, Vendor } from './model.js';
+import type {
+  Challenge,
+  FieldValue,
+  Outcome,
+  Submission,
+  UploadedFile,
+  Variant,
+  Vendor,
+} from './model.js';
 import type { ParsedBody } from './multipart.js';
 import type { SubmissionStore } from './store.js';
 import { validateVariant, type Errors } from './validate.js';
@@ -46,7 +54,11 @@ export function processSubmission(ctx: SubmitContext): SubmitResult {
   }
   const errors = validateVariant(ctx.variant, { values: canonicalValues, files: canonicalFiles });
   const outcome: Outcome =
-    Object.keys(errors).length > 0 ? 'rejected_validation' : ctx.challenge === 'none' ? 'accepted' : 'blocked_challenge';
+    Object.keys(errors).length > 0
+      ? 'rejected_validation'
+      : ctx.challenge === 'none'
+        ? 'accepted'
+        : 'blocked_challenge';
   const named: Errors = {};
   for (const f of ctx.variant.fields) {
     const e = errors[f.key];

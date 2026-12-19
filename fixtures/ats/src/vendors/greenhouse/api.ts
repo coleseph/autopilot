@@ -8,7 +8,12 @@ interface GhValue {
 }
 interface GhField {
   name: string;
-  type: 'input_text' | 'input_file' | 'textarea' | 'multi_value_single_select' | 'multi_value_multi_select';
+  type:
+    | 'input_text'
+    | 'input_file'
+    | 'textarea'
+    | 'multi_value_single_select'
+    | 'multi_value_multi_select';
   values: GhValue[];
 }
 interface GhQuestion {
@@ -38,7 +43,11 @@ function ghType(f: FieldDef): GhField['type'] {
 
 function values(f: FieldDef): GhValue[] {
   if (f.kind === 'checkbox' || f.kind === 'consent') return [{ label: 'Yes', value: 1 }];
-  if (f.kind === 'radio' && f.options?.join() === 'Yes,No') return [{ label: 'Yes', value: 1 }, { label: 'No', value: 0 }];
+  if (f.kind === 'radio' && f.options?.join() === 'Yes,No')
+    return [
+      { label: 'Yes', value: 1 },
+      { label: 'No', value: 0 },
+    ];
   return (f.options ?? []).map((label, i) => ({ label, value: i + 1 }));
 }
 
@@ -51,7 +60,12 @@ function question(f: FieldDef): GhQuestion {
 }
 
 /** Shape of `GET /v1/boards/{token}/jobs/{id}?questions=true` from the public Job Board API. */
-export function greenhouseJob(variant: Variant, origin: string, token: string, withQuestions: boolean) {
+export function greenhouseJob(
+  variant: Variant,
+  origin: string,
+  token: string,
+  withQuestions: boolean,
+) {
   const id = Number(jobIdFor('greenhouse', variant.id));
   const base = {
     absolute_url: `${origin}/greenhouse/${token}/jobs/${id}`,
@@ -69,7 +83,10 @@ export function greenhouseJob(variant: Variant, origin: string, token: string, w
   const consent = variant.fields.filter((f) => f.section === 'consent');
   const eeoc = variant.fields.filter((f) => f.section === 'eeoc');
   const demo = variant.fields.filter((f) => f.section === 'demographic');
-  const rest = variant.fields.filter((f) => !['consent', 'eeoc', 'demographic', 'location'].includes(f.section) && f.key !== 'location');
+  const rest = variant.fields.filter(
+    (f) =>
+      !['consent', 'eeoc', 'demographic', 'location'].includes(f.section) && f.key !== 'location',
+  );
   return {
     ...base,
     content: `&lt;p&gt;${variant.description}&lt;/p&gt;`,
@@ -90,7 +107,13 @@ export function greenhouseJob(variant: Variant, origin: string, token: string, w
     questions: rest.map(question),
     location_questions: variant.fields.filter((f) => f.key === 'location').map(question),
     compliance: eeoc.length
-      ? [{ type: 'eeoc', description: 'Voluntary self-identification', questions: eeoc.map(question) }]
+      ? [
+          {
+            type: 'eeoc',
+            description: 'Voluntary self-identification',
+            questions: eeoc.map(question),
+          },
+        ]
       : [],
     demographic_questions: demo.length
       ? {
@@ -101,7 +124,11 @@ export function greenhouseJob(variant: Variant, origin: string, token: string, w
             label: f.label,
             required: f.required,
             type: 'multiple_choice',
-            answer_options: (f.options ?? []).map((label, j) => ({ id: j + 1, label, free_form: false })),
+            answer_options: (f.options ?? []).map((label, j) => ({
+              id: j + 1,
+              label,
+              free_form: false,
+            })),
           })),
         }
       : null,

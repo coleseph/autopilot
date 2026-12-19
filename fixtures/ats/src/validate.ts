@@ -13,13 +13,18 @@ function asArray(v: FieldValue | undefined): string[] {
  * Validates one field. `value` and `file` come from the canonical (variant key) view of a submission.
  * Returns an error message or undefined.
  */
-export function validateField(f: FieldDef, value: FieldValue | undefined, file: UploadedFile | undefined): string | undefined {
+export function validateField(
+  f: FieldDef,
+  value: FieldValue | undefined,
+  file: UploadedFile | undefined,
+): string | undefined {
   if (f.kind === 'file') {
     if (!file || file.size === 0) return f.required ? 'This field is required' : undefined;
     if (f.maxBytes && file.size > f.maxBytes) return `File exceeds ${f.maxBytes} bytes`;
     if (f.accept?.length) {
       const ext = file.filename.toLowerCase().split('.').pop() ?? '';
-      if (!f.accept.map((a) => a.replace(/^\./, '').toLowerCase()).includes(ext)) return 'File type not allowed';
+      if (!f.accept.map((a) => a.replace(/^\./, '').toLowerCase()).includes(ext))
+        return 'File type not allowed';
     }
     return undefined;
   }
@@ -39,7 +44,8 @@ export function validateField(f: FieldDef, value: FieldValue | undefined, file: 
     if (f.max !== undefined && n > f.max) return `Must be at most ${f.max}`;
   }
   if (f.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(first)) return 'Enter a date as YYYY-MM-DD';
-  if (f.maxLength && first.length > f.maxLength) return `Must be ${f.maxLength} characters or fewer`;
+  if (f.maxLength && first.length > f.maxLength)
+    return `Must be ${f.maxLength} characters or fewer`;
   if (f.pattern && !new RegExp(f.pattern).test(first)) return f.patternMessage ?? 'Invalid format';
   return undefined;
 }

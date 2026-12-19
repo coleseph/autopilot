@@ -33,9 +33,15 @@ function groupBySection(fields: FieldDef[]): Map<Section, FieldDef[]> {
   return groups;
 }
 
-function renderPageFields(chrome: Chrome, fields: FieldDef[], errors: Record<string, string>): string {
+function renderPageFields(
+  chrome: Chrome,
+  fields: FieldDef[],
+  errors: Record<string, string>,
+): string {
   return [...groupBySection(fields)]
-    .map(([section, sectionFields]) => chrome.sectionWrap(section, renderFields(chrome.dialect, sectionFields, errors)))
+    .map(([section, sectionFields]) =>
+      chrome.sectionWrap(section, renderFields(chrome.dialect, sectionFields, errors)),
+    )
     .join('\n');
 }
 
@@ -80,12 +86,20 @@ ${challenge === 'captcha' ? chrome.captchaBadge() : ''}
 
 export function renderBlocked(chrome: Chrome, variant: Variant, challenge: Challenge): string {
   const inner =
-    challenge === 'email-code' ? chrome.emailCodeStep() : challenge === 'login' ? chrome.loginWall() : chrome.captchaChallenge();
+    challenge === 'email-code'
+      ? chrome.emailCodeStep()
+      : challenge === 'login'
+        ? chrome.loginWall()
+        : chrome.captchaChallenge();
   return page({ title: variant.title, vendor: chrome.vendor, body: inner });
 }
 
 export function renderConfirmation(chrome: Chrome, variant: Variant): string {
-  return page({ title: 'Application submitted', vendor: chrome.vendor, body: chrome.confirmation(variant) });
+  return page({
+    title: 'Application submitted',
+    vendor: chrome.vendor,
+    body: chrome.confirmation(variant),
+  });
 }
 
 export function renderClosed(chrome: Chrome, variant: Variant): string {

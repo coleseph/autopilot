@@ -10,7 +10,11 @@ afterAll(async () => {
 });
 
 // DOM markers an adapter's challenge detector would look for. They mirror the real widgets.
-const CAPTCHA_BADGE = { greenhouse: '.grecaptcha-badge', lever: '.h-captcha iframe[data-hcaptcha-widget-id]', ashby: '.grecaptcha-badge' } as const;
+const CAPTCHA_BADGE = {
+  greenhouse: '.grecaptcha-badge',
+  lever: '.h-captcha iframe[data-hcaptcha-widget-id]',
+  ashby: '.grecaptcha-badge',
+} as const;
 const CAPTCHA_FRAME = {
   greenhouse: 'iframe[title="recaptcha challenge expires in two minutes"]',
   lever: 'iframe[title="Main content of the hCaptcha challenge"]',

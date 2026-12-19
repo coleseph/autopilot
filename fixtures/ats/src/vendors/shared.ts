@@ -1,4 +1,10 @@
-import { renderApplicationPage, renderBlocked, renderClosed, renderConfirmation, type Chrome } from '../forms.js';
+import {
+  renderApplicationPage,
+  renderBlocked,
+  renderClosed,
+  renderConfirmation,
+  type Chrome,
+} from '../forms.js';
 import { html, resolveChallenge, type SiteRequest, type SiteResponse } from '../site.js';
 import { processSubmission } from '../submit.js';
 import type { SiteDeps } from '../site.js';
@@ -19,7 +25,8 @@ export function handleHostedForm(
   if (variant.closed) return html(404, renderClosed(chrome, variant));
   const qs = req.query.toString();
   const action = qs ? `${actionPath}?${qs}` : actionPath;
-  if (req.method === 'GET') return html(200, renderApplicationPage(chrome, { variant, action, challenge }));
+  if (req.method === 'GET')
+    return html(200, renderApplicationPage(chrome, { variant, action, challenge }));
 
   const result = processSubmission({
     store: deps.store,
@@ -31,9 +38,13 @@ export function handleHostedForm(
     body: req.body ?? { fields: {}, files: {} },
   });
   if (result.outcome === 'rejected_validation') {
-    return html(422, renderApplicationPage(chrome, { variant, action, challenge, errors: result.errors }));
+    return html(
+      422,
+      renderApplicationPage(chrome, { variant, action, challenge, errors: result.errors }),
+    );
   }
-  if (result.outcome === 'blocked_challenge') return html(200, renderBlocked(chrome, variant, challenge));
+  if (result.outcome === 'blocked_challenge')
+    return html(200, renderBlocked(chrome, variant, challenge));
   return html(200, renderConfirmation(chrome, variant));
 }
 
@@ -44,7 +55,13 @@ export interface ApiSubmitResult {
 }
 
 /** Programmatic (API) submit endpoints go through the same recorder as hosted forms. */
-export function handleApiSubmit(deps: SiteDeps, chrome: Chrome, vendor: Vendor, variant: Variant, req: SiteRequest): ApiSubmitResult {
+export function handleApiSubmit(
+  deps: SiteDeps,
+  chrome: Chrome,
+  vendor: Vendor,
+  variant: Variant,
+  req: SiteRequest,
+): ApiSubmitResult {
   const challenge = resolveChallenge(variant, req.query) ?? variant.challenge;
   const r = processSubmission({
     store: deps.store,

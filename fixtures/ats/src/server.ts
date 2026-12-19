@@ -38,7 +38,8 @@ const SECURITY_HEADERS = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
-  'content-security-policy': "default-src 'self' 'unsafe-inline'; frame-src about:; form-action 'self'",
+  'content-security-policy':
+    "default-src 'self' 'unsafe-inline'; frame-src about:; form-action 'self'",
 };
 
 function send(res: ServerResponse, r: SiteResponse): void {
@@ -63,48 +64,71 @@ function indexPage(sites: Site[]): string {
     .map(
       (s) =>
         `<h2>${esc(s.vendor)}</h2><ul>${s.variants
-          .map((v) => `<li><a href="/__fixture/apply/${s.vendor}/${esc(v.id)}">${esc(v.id)}</a> - ${esc(v.title)}</li>`)
+          .map(
+            (v) =>
+              `<li><a href="/__fixture/apply/${s.vendor}/${esc(v.id)}">${esc(v.id)}</a> - ${esc(v.title)}</li>`,
+          )
           .join('')}</ul>`,
     )
     .join('');
-  return page({ title: 'Autopilot ATS fixtures', vendor: 'index', body: `<h1>Fake ATS fixtures</h1><p>Local test sites. Nothing here is real.</p>${body}` });
+  return page({
+    title: 'Autopilot ATS fixtures',
+    vendor: 'index',
+    body: `<h1>Fake ATS fixtures</h1><p>Local test sites. Nothing here is real.</p>${body}`,
+  });
 }
 
 export async function startFixtureServer(opts: FixtureOptions = {}): Promise<FixtureServer> {
   const store = new SubmissionStore();
   let origin = '';
-  const byVendor = Object.fromEntries(VENDORS.map((v) => [v, buildVariants(v)])) as Record<Vendor, Variant[]>;
+  const byVendor = Object.fromEntries(VENDORS.map((v) => [v, buildVariants(v)])) as Record<
+    Vendor,
+    Variant[]
+  >;
   const mk = (v: Vendor) => ({ store, variants: byVendor[v], origin: () => origin });
-  const sites: Site[] = [createGreenhouse(mk('greenhouse')), createLever(mk('lever')), createAshby(mk('ashby'))];
+  const sites: Site[] = [
+    createGreenhouse(mk('greenhouse')),
+    createLever(mk('lever')),
+    createAshby(mk('ashby')),
+  ];
   const mounts = new Map(sites.map((s) => [s.vendor as string, s]));
 
   const applyPath = (vendor: Vendor, variantId: string): string => {
     const id = jobIdFor(vendor, variantId);
-    return vendor === 'greenhouse' ? `/greenhouse/fixtureco/jobs/${id}` : `/${vendor}/fixtureco/${id}/${vendor === 'lever' ? 'apply' : 'application'}`;
+    return vendor === 'greenhouse'
+      ? `/greenhouse/fixtureco/jobs/${id}`
+      : `/${vendor}/fixtureco/${id}/${vendor === 'lever' ? 'apply' : 'application'}`;
   };
 
   async function route(req: IncomingMessage): Promise<SiteResponse> {
     const method = req.method ?? 'GET';
-    if (method !== 'GET' && method !== 'POST' && method !== 'DELETE') throw new HttpError(405, 'Method not allowed');
+    if (method !== 'GET' && method !== 'POST' && method !== 'DELETE')
+      throw new HttpError(405, 'Method not allowed');
     const url = new URL(req.url ?? '/', origin);
     const segs = url.pathname.split('/').filter(Boolean);
 
     if (segs[0] === '__fixture') return admin(method, segs, url);
     if (method === 'DELETE') throw new HttpError(405, 'Method not allowed');
-    if (segs.length === 0) return { status: 200, contentType: 'text/html; charset=utf-8', body: indexPage(sites) };
+    if (segs.length === 0)
+      return { status: 200, contentType: 'text/html; charset=utf-8', body: indexPage(sites) };
 
     const site = mounts.get(segs[0] ?? '');
     if (!site) throw new HttpError(404, 'Not found');
     let body: ParsedBody | undefined;
     if (method === 'POST') {
       try {
-        body = parseBody(await readBody(req), (req.headers['content-type'] ?? '').toString());
+        body = parseBody(await readBody(req), req.headers['content-type'] ?? '');
       } catch (e) {
         if (e instanceof HttpError) throw e;
         throw new HttpError(400, 'Malformed request body');
       }
     }
-    const siteReq: SiteRequest = { method, path: `/${segs.slice(1).join('/')}`, query: url.searchParams, ...(body ? { body } : {}) };
+    const siteReq: SiteRequest = {
+      method,
+      path: `/${segs.slice(1).join('/')}`,
+      query: url.searchParams,
+      ...(body ? { body } : {}),
+    };
     return site.handle(siteReq) ?? json(404, { error: 'Not found' });
   }
 
@@ -119,18 +143,33 @@ export async function startFixtureServer(opts: FixtureOptions = {}): Promise<Fix
       const vendor = url.searchParams.get('vendor');
       const variantId = url.searchParams.get('variant');
       const filter: { vendor?: Vendor; variantId?: string } = {};
-      if (vendor && (VENDORS as readonly string[]).includes(vendor)) filter.vendor = vendor as Vendor;
+      if (vendor && (VENDORS as readonly string[]).includes(vendor))
+        filter.vendor = vendor as Vendor;
       if (variantId) filter.variantId = variantId;
       return json(200, store.list(filter));
     }
     if (area === 'variants') {
-      const out = Object.fromEntries(VENDORS.map((v) => [v, byVendor[v].map((x) => ({ id: x.id, jobId: jobIdFor(v, x.id), challenge: x.challenge, closed: x.closed }))]));
+      const out = Object.fromEntries(
+        VENDORS.map((v) => [
+          v,
+          byVendor[v].map((x) => ({
+            id: x.id,
+            jobId: jobIdFor(v, x.id),
+            challenge: x.challenge,
+            closed: x.closed,
+          })),
+        ]),
+      );
       return json(200, out);
     }
     if (area === 'apply' && a && b && (VENDORS as readonly string[]).includes(a)) {
       const variant = byVendor[a as Vendor].find((x) => x.id === b);
       if (!variant) throw new HttpError(404, 'Unknown variant');
-      return { status: 302, contentType: 'text/html; charset=utf-8', body: applyPath(a as Vendor, b) };
+      return {
+        status: 302,
+        contentType: 'text/html; charset=utf-8',
+        body: applyPath(a as Vendor, b),
+      };
     }
     throw new HttpError(404, 'Not found');
   }
@@ -140,7 +179,8 @@ export async function startFixtureServer(opts: FixtureOptions = {}): Promise<Fix
       try {
         // Reject foreign Host headers so a rebinding page cannot talk to this server.
         const host = (req.headers.host ?? '').replace(/:\d+$/, '');
-        if (host !== '127.0.0.1' && host !== 'localhost') throw new HttpError(421, 'Misdirected request');
+        if (host !== '127.0.0.1' && host !== 'localhost')
+          throw new HttpError(421, 'Misdirected request');
         const r = await route(req);
         if (r.status === 302) {
           res.writeHead(302, { location: r.body, ...SECURITY_HEADERS });
@@ -166,6 +206,12 @@ export async function startFixtureServer(opts: FixtureOptions = {}): Promise<Fix
     store,
     variants: byVendor,
     applyUrl: (vendor, variantId) => `${origin}${applyPath(vendor, variantId)}`,
-    close: () => new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
+    close: () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((err) => {
+          if (err) reject(err);
+          else resolve();
+        }),
+      ),
   };
 }

@@ -44,9 +44,12 @@ export const FieldDefSchema = z
     maxBytes: z.number().int().positive().optional(),
     helpText: z.string().optional(),
   })
-  .refine((f) => !['select', 'multiselect', 'radio'].includes(f.kind) || (f.options?.length ?? 0) > 0, {
-    message: 'choice fields need options',
-  });
+  .refine(
+    (f) => !['select', 'multiselect', 'radio'].includes(f.kind) || (f.options?.length ?? 0) > 0,
+    {
+      message: 'choice fields need options',
+    },
+  );
 export type FieldDef = z.infer<typeof FieldDefSchema>;
 
 export const VariantSchema = z
@@ -62,7 +65,8 @@ export const VariantSchema = z
   .superRefine((v, ctx) => {
     const seen = new Set<string>();
     for (const f of v.fields) {
-      if (seen.has(f.key)) ctx.addIssue({ code: 'custom', message: `duplicate field key ${f.key}` });
+      if (seen.has(f.key))
+        ctx.addIssue({ code: 'custom', message: `duplicate field key ${f.key}` });
       seen.add(f.key);
     }
   });

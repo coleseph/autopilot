@@ -30,13 +30,20 @@ describe.each(VENDOR_LIST)('%s fixture', (vendor) => {
     await fillBasics(page, vendor);
     await page.click(SUBMIT);
     await page.waitForLoadState();
-    expect(await page.content()).toMatch(/Thank you for applying|Application submitted|successfully submitted/);
+    expect(await page.content()).toMatch(
+      /Thank you for applying|Application submitted|successfully submitted/,
+    );
     const [s] = h.server.store.list({ vendor, variantId: 'minimal' });
     expect(s?.outcome).toBe('accepted');
     const names = Object.keys(s?.values ?? {});
-    const expected = { greenhouse: 'first_name', lever: 'name', ashby: '_systemfield_name' }[vendor];
+    const expected = { greenhouse: 'first_name', lever: 'name', ashby: '_systemfield_name' }[
+      vendor
+    ];
     expect(names).toContain(expected);
-    expect(Object.values(s?.files ?? {})[0]).toMatchObject({ filename: 'cv.pdf', size: PDF.buffer.length });
+    expect(Object.values(s?.files ?? {})[0]).toMatchObject({
+      filename: 'cv.pdf',
+      size: PDF.buffer.length,
+    });
     await context.close();
   });
 
@@ -58,7 +65,9 @@ describe.each(VENDOR_LIST)('%s fixture', (vendor) => {
     // form.submit() skips the submit event, so client-side validation is bypassed.
     await Promise.all([
       page.waitForResponse((r) => r.request().method() === 'POST'),
-      page.evaluate(() => (document.querySelector('form') as HTMLFormElement).submit()),
+      page.evaluate(() => {
+        (document.querySelector('form') as HTMLFormElement).submit();
+      }),
     ]);
     await page.locator('[data-error-for]:not([hidden])').first().waitFor();
     expect(h.server.store.list()[0]?.outcome).toBe('rejected_validation');

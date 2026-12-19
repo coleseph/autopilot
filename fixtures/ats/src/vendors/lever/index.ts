@@ -19,10 +19,12 @@ const chrome: Chrome = {
   dialect: leverDialect,
   formId: 'application-form',
   submitLabel: 'Submit application',
-  jobHeading: (v) => `<div class="posting-headline"><h2>${esc(v.title)}</h2><div class="posting-categories">Remote / Engineering / Full-time</div></div>`,
+  jobHeading: (v) =>
+    `<div class="posting-headline"><h2>${esc(v.title)}</h2><div class="posting-categories">Remote / Engineering / Full-time</div></div>`,
   sectionWrap(section, inner) {
     const h = HEADINGS[section];
-    const cls = section === 'eeoc' || section === 'demographic' ? 'eeo-section' : 'application-section';
+    const cls =
+      section === 'eeoc' || section === 'demographic' ? 'eeo-section' : 'application-section';
     return `<div class="section ${cls}">${h ? `<h4>${esc(h)}</h4>` : ''}${inner}</div>`;
   },
   captchaBadge: () =>
@@ -35,8 +37,10 @@ const chrome: Chrome = {
     '<label for="security-code">Verification code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"></div>',
   loginWall: () =>
     '<h2>Log in to apply</h2><form id="login-form" action="#" method="post"><label for="login-email">Email</label><input id="login-email" type="email" name="email"><label for="login-password">Password</label><input id="login-password" type="password" name="password"><button type="submit">Log in</button></form>',
-  confirmation: () => '<div class="application-confirmation"><h2>Application submitted!</h2><p>Thanks for applying. We have received your application.</p></div>',
-  closed: () => '<div class="error-page"><h1>404</h1><p>Sorry, we couldn\u2019t find anything here</p></div>',
+  confirmation: () =>
+    '<div class="application-confirmation"><h2>Application submitted!</h2><p>Thanks for applying. We have received your application.</p></div>',
+  closed: () =>
+    '<div class="error-page"><h1>404</h1><p>Sorry, we couldn\u2019t find anything here</p></div>',
 };
 
 function posting(v: Variant, origin: string) {
@@ -46,7 +50,13 @@ function posting(v: Variant, origin: string) {
     additional: '<div>Fixture Co is a fictional employer.</div>',
     additionalPlain: 'Fixture Co is a fictional employer.',
     applyUrl: `${origin}/lever/${LEVER_SITE}/${id}/apply`,
-    categories: { commitment: 'Full-time', department: 'Engineering', location: 'Remote - US', team: 'Platform', allLocations: ['Remote - US'] },
+    categories: {
+      commitment: 'Full-time',
+      department: 'Engineering',
+      location: 'Remote - US',
+      team: 'Platform',
+      allLocations: ['Remote - US'],
+    },
     country: 'US',
     createdAt: 1767355200000,
     description: `<div>${esc(v.description)}</div>`,
@@ -75,26 +85,47 @@ export function createLever(deps: SiteDeps): Site {
         if (segs[3] !== LEVER_SITE) return json(404, { ok: false, error: 'Document not found' });
         const origin = deps.origin();
         const jobId = segs[4];
-        if (!jobId) return json(200, variants.filter((v) => !v.closed).map((v) => posting(v, origin)));
+        if (!jobId)
+          return json(
+            200,
+            variants.filter((v) => !v.closed).map((v) => posting(v, origin)),
+          );
         const variant = findVariantByJobId('lever', variants, jobId);
-        if (!variant || variant.closed) return json(404, { ok: false, error: 'Document not found' });
+        if (!variant || variant.closed)
+          return json(404, { ok: false, error: 'Document not found' });
         if (req.method === 'POST') {
           const r = handleApiSubmit(deps, chrome, 'lever', variant, req);
-          if (r.outcome === 'rejected_validation') return json(400, { ok: false, error: 'Validation failed', errors: r.errors });
-          if (r.outcome === 'blocked_challenge') return json(403, { ok: false, error: 'Challenge required' });
+          if (r.outcome === 'rejected_validation')
+            return json(400, { ok: false, error: 'Validation failed', errors: r.errors });
+          if (r.outcome === 'blocked_challenge')
+            return json(403, { ok: false, error: 'Challenge required' });
           return json(200, { ok: true, applicationId: r.submissionId });
         }
         return json(200, posting(variant, origin));
       }
       // Hosted pages: /{site}/{id} and /{site}/{id}/apply
       const [site, id, tail] = segs;
-      if (site === LEVER_SITE && id && (segs.length === 2 || (segs.length === 3 && tail === 'apply'))) {
+      if (
+        site === LEVER_SITE &&
+        id &&
+        (segs.length === 2 || (segs.length === 3 && tail === 'apply'))
+      ) {
         const variant = findVariantByJobId('lever', variants, id);
         if (!variant) return html(404, chrome.closed());
         if (segs.length === 2) {
-          return html(200, `<!doctype html><html><body><h2>${esc(variant.title)}</h2><a class="postings-btn template-btn-submit" href="/lever/${LEVER_SITE}/${id}/apply">Apply for this job</a></body></html>`);
+          return html(
+            200,
+            `<!doctype html><html><body><h2>${esc(variant.title)}</h2><a class="postings-btn template-btn-submit" href="/lever/${LEVER_SITE}/${id}/apply">Apply for this job</a></body></html>`,
+          );
         }
-        return handleHostedForm(deps, chrome, 'lever', variant, req, `/lever/${LEVER_SITE}/${id}/apply`);
+        return handleHostedForm(
+          deps,
+          chrome,
+          'lever',
+          variant,
+          req,
+          `/lever/${LEVER_SITE}/${id}/apply`,
+        );
       }
       return undefined;
     },
