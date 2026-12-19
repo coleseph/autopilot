@@ -19,6 +19,7 @@ import {
   FIXTURE_FIRST_COVER_ID,
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
+import { FIXTURE_PREP_PACK } from '../src/interviews/fixture.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -636,6 +637,54 @@ describe('interview queue (T-506)', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.close();
+  });
+
+  it('prep pack (T-601): every tab renders with no axe violations, and the queue links to it', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('link', { name: 'Prep for this interview' }).count()).toBe(5);
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    const axe = async () =>
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze()
+      ).violations.map((v) => `${v.id}: ${v.help}`);
+    const expected: Record<string, string> = {
+      questions: 'Stories to use: Checkout latency',
+      stories: 'Your words',
+      gaps: 'The posting asks for Terraform',
+      ask: 'How does the team handle on-call?',
+      company: 'The platform team runs Go services on Postgres and Kafka. [1][2]',
+    };
+    for (const [tab, text] of Object.entries(expected)) {
+      await page.goto(`${prep}?tab=${tab}`);
+      await page.locator('h1').waitFor();
+      expect(
+        await page
+          .locator('nav[aria-label="Prep sections"] [aria-current="page"]')
+          .getAttribute('href'),
+      ).toBe(`/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=${tab}`);
+      expect(await page.locator('main').innerText()).toContain(text);
+      expect(await axe(), tab).toEqual([]);
+    }
+    expect(await page.getByRole('button', { name: 'Rebuild for this stage' }).isEnabled()).toBe(
+      true,
+    );
+    await page.close();
+  });
+
+  it('prep pack (T-601): rebuilding is disabled while a build runs; an unknown id shows not found', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002/prep`);
+    await page.locator('h1').waitFor();
+    expect(await page.locator('main').innerText()).toContain('being rebuilt');
+    expect(await page.getByRole('button', { name: 'Rebuilding…' }).isDisabled()).toBe(true);
+    // The app layout streams, so the status is already sent; the not-found page is what shows.
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000099/prep`);
+    await page.getByText('Page not found').waitFor();
     await page.close();
   });
 });
