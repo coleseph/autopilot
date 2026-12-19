@@ -55,7 +55,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
     });
     const first = await runHealthPass(data, rt.fetcher);
     expect(first).toMatchObject({ probed: 3, ok: 1, gone: 1, errors: 1 });
-    const rows = await tdb.pool.query('SELECT slug, health FROM company_boards ORDER BY slug');
+    const rows = await tdb.pool.query('SELECT slug, health FROM company_boards ORDER BY slug COLLATE "C"');
     expect(rows.rows).toEqual([
       { slug: 'FlakyCo', health: 'degraded' },
       { slug: 'dead-co', health: 'gone' },
