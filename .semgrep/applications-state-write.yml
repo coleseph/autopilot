@@ -1,0 +1,20 @@
+rules:
+  - id: autopilot.applications-state-write
+    message: >-
+      applications.state may only be written by the state machine (doc 05 section 5, CLAUDE.md).
+      Use packages/core/src/state-machine.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - packages/core/src/state-machine/**
+        - packages/db/src/state-machine-repo.ts
+    pattern-either:
+      - pattern: |-
+          $DB.update(applications).set({..., state: $V, ...})
+      - pattern: |-
+          $DB.insert(applications).values({..., state: $V, ...})
+      - pattern: |-
+          $DB.insert(applications).values([..., {..., state: $V, ...}, ...])
+      - patterns:
+          - pattern-regex: (?i)update\s+applications\s+set[^;`'"]*\bstate\b

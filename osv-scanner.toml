@@ -1,0 +1,5 @@
+# Ignore an advisory only with ignoreUntil and a reason (T-003 design section 9). Example:
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-01-31
+# reason = "not reachable: dev-only dependency"

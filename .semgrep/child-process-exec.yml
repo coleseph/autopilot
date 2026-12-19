@@ -1,0 +1,21 @@
+rules:
+  - id: autopilot.child-process-exec
+    message: child_process exec/execSync/shell:true are build-script-only (tools/**). Use execFile or spawn without a shell.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        - tools/**
+    pattern-either:
+      - pattern: |-
+          $CP.exec(...)
+      - pattern: |-
+          $CP.execSync(...)
+      - pattern: |-
+          exec(...)
+      - pattern: |-
+          execSync(...)
+      - pattern: |-
+          $CP.spawn(..., {..., shell: true, ...})
+      - pattern: |-
+          spawn(..., {..., shell: true, ...})

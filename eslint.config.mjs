@@ -9,6 +9,8 @@ export default defineConfig(
       '**/node_modules/**',
       'docs/plan/**',
       'tools/boundaries/fixtures/**',
+      'tools/ci/fixtures/**',
+      '.semgrep/**',
       '**/*.cjs',
     ],
   },
