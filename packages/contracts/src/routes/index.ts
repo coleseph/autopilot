@@ -69,6 +69,8 @@ import {
   practiceDelete,
   practiceGet,
   practiceQueue,
+  practiceVoiceConsent,
+  practiceVoiceStatus,
 } from './practice';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -145,6 +147,8 @@ export const routes = {
   'practice.get': practiceGet,
   'practice.delete': practiceDelete,
   'practice.queue': practiceQueue,
+  'practice.voiceStatus': practiceVoiceStatus,
+  'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

@@ -175,6 +175,10 @@ export function createClient(opts: ClientOptions) {
       get: (...a: ArgsTuple<R['practice.get']>) => callRoute(routes['practice.get'], a[0], opts),
       queue: (...a: ArgsTuple<R['practice.queue']>) =>
         callRoute(routes['practice.queue'], a[0], opts),
+      voiceConsent: (...a: ArgsTuple<R['practice.voiceConsent']>) =>
+        callRoute(routes['practice.voiceConsent'], a[0], opts),
+      voiceStatus: (...a: ArgsTuple<R['practice.voiceStatus']>) =>
+        callRoute(routes['practice.voiceStatus'], a[0], opts),
     },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>

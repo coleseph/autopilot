@@ -209,6 +209,20 @@ export const fakePractice: PracticeService = {
   get: () => Promise.resolve(PRACTICE_VIEW),
   delete: () => Promise.resolve(),
   queue: () => Promise.resolve([]),
+  voiceStatus: () =>
+    Promise.resolve({
+      available: false,
+      consented: false,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
+  setVoiceConsent: () =>
+    Promise.resolve({
+      available: false,
+      consented: true,
+      secondsLeft: 0,
+      maxAnswerSeconds: 180 as const,
+    }),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */

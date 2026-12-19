@@ -26,6 +26,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'practice.get': { params: { sessionId: R1 } },
   'practice.delete': { params: { sessionId: R1 } },
   'practice.queue': {},
+  'practice.voiceStatus': {},
+  'practice.voiceConsent': { body: { granted: true } },
   'contacts.list': {},
   'contacts.add': { body: { name: 'Pat Lee', email: 'pat@example.com' } },
   'contacts.markSuppressed': { body: { contactId: R1 } },
