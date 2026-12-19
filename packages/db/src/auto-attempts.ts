@@ -74,6 +74,13 @@ export class AttemptActiveError extends Error {
   }
 }
 
+export class AttemptApplicationError extends Error {
+  constructor(readonly applicationId: string) {
+    super(`application ${applicationId} not found`);
+    this.name = 'AttemptApplicationError';
+  }
+}
+
 export interface IssueAttemptInput {
   readonly userId: string;
   readonly applicationId: string;
@@ -82,9 +89,18 @@ export interface IssueAttemptInput {
   readonly ttlSeconds?: number;
 }
 
-/** Worker: records an issued attempt. Throws AttemptActiveError when one is already open. */
+/**
+ * Worker: records an issued attempt. Throws AttemptApplicationError when the application is not
+ * the user's (a foreign key check ignores RLS, so ownership is checked here, in the same
+ * transaction) and AttemptActiveError when an attempt is already open. The lifetime is capped at
+ * 15 minutes whatever the caller asks for.
+ */
 export async function issueAttempt(tx: Tx, input: IssueAttemptInput): Promise<string> {
-  const ttl = input.ttlSeconds ?? ATTEMPT_TTL_SECONDS;
+  const ttl = Math.min(input.ttlSeconds ?? ATTEMPT_TTL_SECONDS, ATTEMPT_TTL_SECONDS);
+  const owned = await tx.execute<{ ok: number }>(
+    sql`SELECT 1 AS ok FROM applications WHERE id = ${input.applicationId} AND user_id = ${input.userId}`,
+  );
+  if (owned.rows.length === 0) throw new AttemptApplicationError(input.applicationId);
   const rows = await tx
     .insert(autoAttempts)
     .values({

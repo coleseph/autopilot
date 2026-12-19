@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AttemptActiveError,
+  AttemptApplicationError,
   beginSubmitIntent,
   claimBundle,
   closeAttempt,
@@ -131,6 +132,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     );
     const parsed = parseAttemptToken(token.token) as ParsedAttemptToken;
     expect(await asUser(a, (tx) => claimBundle(tx, parsed))).toBeNull();
+  });
+
+  it("refuses another user's application, and caps the lifetime at 15 minutes", async () => {
+    const foreign = await seedApplication(tdb.pool, { userId: b, state: 'queued', lane: 'auto' });
+    await expect(
+      withSystemTx(db, { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' }, (tx) =>
+        issueAttempt(tx, {
+          userId: a,
+          applicationId: foreign,
+          targetHost: HOST,
+          token: newAttemptToken(a),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(AttemptApplicationError);
+    const rows = await tdb.pool.query('SELECT 1 FROM auto_attempts WHERE application_id = $1', [
+      foreign,
+    ]);
+    expect(rows.rowCount).toBe(0);
+
+    const applicationId = await seedApplication(tdb.pool, { userId: a, state: 'queued' });
+    const token = newAttemptToken(a);
+    await withSystemTx(
+      db,
+      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+      (tx) =>
+        issueAttempt(tx, { userId: a, applicationId, targetHost: HOST, token, ttlSeconds: 86_400 }),
+    );
+    const life = await tdb.pool.query<{ secs: number }>(
+      'SELECT extract(epoch FROM expires_at - created_at)::int AS secs FROM auto_attempts WHERE id = $1',
+      [token.attemptId],
+    );
+    expect(life.rows[0]?.secs).toBeLessThanOrEqual(900);
   });
 
   it('allows one active attempt per application', async () => {
