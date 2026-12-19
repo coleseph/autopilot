@@ -27,6 +27,7 @@ const inner = createDataAccess({ connectionString: env.DATABASE_URL, max: 2 });
 const data: DataAccess = {
   withUserTx: (u, fn) => inner.withUserTx(u, fn),
   withSystemTxIfAny: (req, fn, count) => inner.withSystemTxIfAny(req, fn, count),
+  withGlobalReadTx: (fn) => inner.withGlobalReadTx(fn),
   withSystemTx: async (req, fn) => {
     const out = await inner.withSystemTx(req, fn);
     if (env.CRASH === '1' && req.reason.endsWith('resume_import.parse_merge')) {

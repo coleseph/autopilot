@@ -8,6 +8,9 @@ import {
   withSystemTxIfAny,
   withUserTx,
   type PollingTxRequest,
+  withGlobalReadTx,
+  withOpsTx,
+  type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
 } from './tx.js';
@@ -21,16 +24,43 @@ export interface DataAccess {
     fn: (tx: Tx) => Promise<T>,
     count: (result: T) => number,
   ): Promise<T>;
+  /** Read-only and user-less, for global tables such as `feature_flags`. */
+  withGlobalReadTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
-export function createDataAccess(options: PoolOptions): DataAccess {
+/** The operator CLIs' facade: connect as `autopilot_ops_login` (T-510 CO-8). */
+export interface OpsDataAccess {
+  withOpsTx<T>(request: OpsTxRequest, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+export function createOpsDataAccess(options: PoolOptions): OpsDataAccess {
+  const pool = createPool(options);
+  const db = createDatabase(pool);
+  return {
+    withOpsTx: (request, fn) => withOpsTx(db, request, fn),
+    close: () => pool.end(),
+  };
+}
+
+/** What a composition root holds: the facade plus a liveness probe for /readyz (T-701). */
+export interface DataAccessHandle extends DataAccess {
+  /** `select 1` on a pooled connection; rejects when the database is unreachable. */
+  ping(): Promise<void>;
+}
+
+export function createDataAccess(options: PoolOptions): DataAccessHandle {
   const pool = createPool(options);
   const db = createDatabase(pool);
   return {
     withUserTx: (userId, fn) => withUserTx(db, userId, fn),
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
     withSystemTxIfAny: (request, fn, count) => withSystemTxIfAny(db, request, fn, count),
+    withGlobalReadTx: (fn) => withGlobalReadTx(db, fn),
     close: () => pool.end(),
+    ping: async () => {
+      await pool.query('select 1');
+    },
   };
 }

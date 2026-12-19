@@ -1,0 +1,226 @@
+/**
+ * The pipeline read side (T-707): the user's applications keyset-paginated, and one application's
+ * detail. Reads only, inside the caller's user transaction (RLS), and every query also names
+ * `user_id`. The keyset is (`updated_at`, `id`) newest first. `updated_at` is carried as the
+ * database's own text form so its microseconds survive the round trip through the cursor; a
+ * millisecond Date would skip or repeat rows that share a millisecond. Results hold titles, state
+ * names, scores and classifier labels: no answer, no self-ID value and no email subject or body.
+ */
+import { ApplicationStateSchema, type ApplicationState, type Lane } from '@autopilot/contracts';
+import { sql, type SQL } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export const APPLICATIONS_PAGE_SIZE = 50;
+
+export interface ApplicationListRow {
+  readonly id: string;
+  readonly title: string;
+  readonly company: string;
+  readonly profile: string;
+  readonly state: ApplicationState;
+  readonly lane: Lane | null;
+  readonly updatedAt: Date;
+  readonly strength: number | null;
+}
+
+export interface ApplicationPage {
+  readonly items: readonly ApplicationListRow[];
+  readonly nextCursor: string | null;
+  readonly total: number;
+}
+
+export interface ApplicationFilter {
+  readonly profileId?: string | undefined;
+  readonly state?: ApplicationState | undefined;
+  readonly cursor?: string | undefined;
+}
+
+export class InvalidCursorError extends Error {
+  constructor() {
+    super('invalid cursor');
+  }
+}
+
+interface Cursor {
+  readonly u: string;
+  readonly i: string;
+}
+
+/** The detail lists the latest 100 events and emails (T-727: no unbounded lists). */
+const DETAIL_LIST_CAP = 100;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/;
+
+export function encodeCursor(updatedAtText: string, id: string): string {
+  return Buffer.from(JSON.stringify({ u: updatedAtText, i: id }), 'utf8').toString('base64url');
+}
+
+export function decodeCursor(raw: string): Cursor {
+  try {
+    const v = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<Cursor>;
+    if (typeof v.u === 'string' && typeof v.i === 'string' && STAMP.test(v.u) && UUID.test(v.i)) {
+      return { u: v.u, i: v.i };
+    }
+  } catch {
+    // fall through
+  }
+  throw new InvalidCursorError();
+}
+
+type Raw = {
+  id: string;
+  title: string | null;
+  company: string | null;
+  profile: string | null;
+  state: string;
+  lane: string | null;
+  updated_text: string;
+  updated_at: string | Date;
+  score: number | null;
+};
+
+const strengthOf = (score: number | null): number | null =>
+  score === null || !Number.isFinite(score) ? null : Math.min(100, Math.max(0, Math.round(score)));
+
+function toRow(r: Raw): ApplicationListRow {
+  return {
+    id: r.id,
+    title: r.title ?? '',
+    company: r.company ?? '',
+    profile: r.profile ?? '',
+    state: ApplicationStateSchema.parse(r.state),
+    lane: r.lane === 'auto' || r.lane === 'one_tap' || r.lane === 'manual' ? r.lane : null,
+    updatedAt: new Date(r.updated_at),
+    strength: strengthOf(r.score),
+  };
+}
+
+const COLUMNS = sql`
+  a.id, j.title, c.name AS company, p.name AS profile, a.state, a.lane,
+  to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score`;
+const JOINS = sql`
+  FROM applications a
+  LEFT JOIN jobs j ON j.id = a.job_id
+  LEFT JOIN companies c ON c.id = j.company_id
+  LEFT JOIN profiles p ON p.id = a.profile_id AND p.user_id = a.user_id
+  LEFT JOIN matches m ON m.id = a.match_id AND m.user_id = a.user_id`;
+
+function where(userId: string, f: ApplicationFilter, withCursor: boolean): SQL {
+  const parts: SQL[] = [sql`a.user_id = ${userId}`];
+  if (f.profileId !== undefined) parts.push(sql`a.profile_id = ${f.profileId}`);
+  if (f.state !== undefined) parts.push(sql`a.state = ${f.state}`);
+  if (withCursor && f.cursor !== undefined) {
+    const c = decodeCursor(f.cursor);
+    parts.push(sql`(a.updated_at, a.id) < (${c.u}::timestamptz, ${c.i}::uuid)`);
+  }
+  return sql.join(parts, sql` AND `);
+}
+
+/** One page, newest first: one query for the rows (a page and one more) and one for the total. */
+export async function listApplications(
+  tx: Tx,
+  userId: string,
+  filter: ApplicationFilter,
+): Promise<ApplicationPage> {
+  const rows = await tx.execute<Raw>(sql`
+    SELECT ${COLUMNS} ${JOINS}
+     WHERE ${where(userId, filter, true)}
+     ORDER BY a.updated_at DESC, a.id DESC
+     LIMIT ${APPLICATIONS_PAGE_SIZE + 1}`);
+  const total = await tx.execute<{ n: string }>(sql`
+    SELECT count(*)::text AS n FROM applications a WHERE ${where(userId, filter, false)}`);
+  const page = rows.rows.slice(0, APPLICATIONS_PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    items: page.map(toRow),
+    nextCursor:
+      rows.rows.length > APPLICATIONS_PAGE_SIZE && last !== undefined
+        ? encodeCursor(last.updated_text, last.id)
+        : null,
+    total: Number(total.rows[0]?.n ?? 0),
+  };
+}
+
+export interface ApplicationDetailRow extends ApplicationListRow {
+  readonly strengthParts: readonly { key: string; score: number }[];
+  readonly timeline: readonly {
+    at: Date;
+    fromState: ApplicationState | null;
+    toState: ApplicationState;
+    actor: 'user' | 'agent' | 'system';
+  }[];
+  readonly emails: readonly { id: string; category: string | null; receivedAt: Date | null }[];
+}
+
+const COMPONENT_KEYS = [
+  'requirementCoverage',
+  'seniorityFit',
+  'compFit',
+  'locationFit',
+  'recency',
+  'rerank',
+] as const;
+
+export function strengthPartsOf(components: unknown): { key: string; score: number }[] {
+  if (components === null || typeof components !== 'object') return [];
+  const out: { key: string; score: number }[] = [];
+  for (const key of COMPONENT_KEYS) {
+    const v = (components as Record<string, { value?: unknown } | undefined>)[key]?.value;
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      out.push({ key, score: Math.min(100, Math.max(0, Math.round(v * 100))) });
+    }
+  }
+  return out;
+}
+
+const actorKind = (actor: string): 'user' | 'agent' | 'system' =>
+  actor.startsWith('user:') ? 'user' : actor.startsWith('agent:') ? 'agent' : 'system';
+
+/** Null when the application is not the user's. */
+export async function getApplicationDetail(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<ApplicationDetailRow | null> {
+  const found = await tx.execute<Raw & { components: unknown }>(sql`
+    SELECT ${COLUMNS}, m.components ${JOINS}
+     WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
+  const row = found.rows[0];
+  if (row === undefined) return null;
+  const events = await tx.execute<{
+    created_at: string | Date;
+    from_state: string | null;
+    to_state: string;
+    actor: string;
+  }>(sql`
+    SELECT created_at, from_state, to_state, actor FROM (
+      SELECT created_at, from_state, to_state, actor, id FROM application_events
+       WHERE application_id = ${applicationId} AND user_id = ${userId}
+       ORDER BY created_at DESC, (from_state IS NULL), id DESC
+       LIMIT ${DETAIL_LIST_CAP}) latest
+     ORDER BY created_at, (from_state IS NOT NULL), id`);
+  const emails = await tx.execute<{
+    id: string;
+    category: string | null;
+    received_at: string | Date | null;
+  }>(sql`
+    SELECT id, category, received_at FROM email_events
+     WHERE linked_application_id = ${applicationId} AND user_id = ${userId}
+     ORDER BY received_at DESC NULLS LAST, id
+     LIMIT ${DETAIL_LIST_CAP}`);
+  return {
+    ...toRow(row),
+    strengthParts: strengthPartsOf(row.components),
+    timeline: events.rows.map((e) => ({
+      at: new Date(e.created_at),
+      fromState: e.from_state === null ? null : ApplicationStateSchema.parse(e.from_state),
+      toState: ApplicationStateSchema.parse(e.to_state),
+      actor: actorKind(e.actor),
+    })),
+    emails: emails.rows.map((e) => ({
+      id: e.id,
+      category: e.category,
+      receivedAt: e.received_at === null ? null : new Date(e.received_at),
+    })),
+  };
+}

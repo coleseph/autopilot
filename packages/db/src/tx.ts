@@ -11,6 +11,11 @@
  *
  * - `withSystemTxIfAny(db, request, fn, count)`: the same, audited only when `count` of
  *   the result is above zero (polling claims, T-711).
+ * - `withGlobalReadTx(db, fn)`: one read-only transaction as `autopilot_app` with no
+ *   user, for global tables (feature_flags): RLS hides every user row.
+ * - `withOpsTx(db, request, fn)`: one transaction as `autopilot_ops` with scope
+ *   `ops_switch`, for the operator CLIs; the connection's login must be a member of
+ *   autopilot_ops (only `autopilot_ops_login` is, migration 0047).
  *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
@@ -32,7 +37,9 @@ export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export type DbScope =
   | { readonly kind: 'user'; readonly userId: string }
-  | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null };
+  | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null }
+  | { readonly kind: 'global_read' }
+  | { readonly kind: 'ops' };
 
 export type SystemTxRequest =
   | {
@@ -186,6 +193,45 @@ async function runSystemTx<T>(
       const n = count(result);
       if (n > 0) await audit(tx, `${request.reason} (${String(n)} rows)`);
       return result;
+    }),
+  );
+}
+
+/** Read-only, user-less app transaction for global tables (T-510 CO-8 floors and switches). */
+export async function withGlobalReadTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return storage.run({ kind: 'global_read' }, () =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      return fn(tx);
+    }),
+  );
+}
+
+export interface OpsTxRequest {
+  readonly reason: string;
+  readonly traceId: string;
+}
+
+/**
+ * Operator transaction (T-510 CO-8): role `autopilot_ops`, scope `ops_switch`. Writes go only
+ * through `app_set_global_flag`, which audits each change with the operator's staff id.
+ */
+export async function withOpsTx<T>(
+  db: Database,
+  request: OpsTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  if (request.reason.trim() === '') throw new TenantScopeError('an ops transaction needs a reason');
+  if (request.traceId.trim() === '')
+    throw new TenantScopeError('an ops transaction needs a trace id');
+  assertNotNested();
+  return storage.run({ kind: 'ops' }, () =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE autopilot_ops`);
+      await tx.execute(sql`SELECT set_config('app.system_scope', 'ops_switch', true)`);
+      return fn(tx);
     }),
   );
 }
