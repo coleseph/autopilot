@@ -49,6 +49,27 @@ describe('attempt API private path', () => {
     expect(JSON.stringify(sgs[0]?.VpcId)).toContain('RunnerNetworkVpc');
   });
 
+  it('admits only the NLB to the internal ALB, and only the runner endpoint to the NLB', () => {
+    const sgs = all.filter(
+      ([id, r]) => r.Type === 'AWS::EC2::SecurityGroup' && id.startsWith('AttemptApi'),
+    );
+    const alb = sgs.find(([id]) => id.startsWith('AttemptApiAlbSg'))?.[1].Properties ?? {};
+    expect(JSON.stringify(alb.SecurityGroupIngress ?? [])).not.toContain('CidrIp');
+    const ingress = all
+      .filter(([, r]) => r.Type === 'AWS::EC2::SecurityGroupIngress')
+      .map(([, r]) => r.Properties ?? {})
+      .filter((p) => JSON.stringify(p.GroupId).includes('AttemptApiAlbSg'));
+    expect(ingress).toHaveLength(1);
+    expect(JSON.stringify(ingress[0]?.SourceSecurityGroupId)).toContain('AttemptApiNlbSg');
+    const nlb = sgs.find(([id]) => id.startsWith('AttemptApiNlbSg'))?.[1].Properties ?? {};
+    expect(nlb.SecurityGroupIngress).toEqual([
+      expect.objectContaining({ CidrIp: '10.30.0.0/23', FromPort: 443, ToPort: 443 }),
+    ]);
+    const lbs = all.filter(([, r]) => r.Type === 'AWS::ElasticLoadBalancingV2::LoadBalancer');
+    const nlbRes = lbs.find(([, r]) => r.Properties?.Type === 'network')?.[1].Properties ?? {};
+    expect(nlbRes.SecurityGroups).toBeDefined();
+  });
+
   it('refuses to build without the internal certificate', () => {
     expect(() =>
       build({ ...TEST_CONTEXT, devAutoRunnerApiUrl: 'https://a.internal.example' }),
