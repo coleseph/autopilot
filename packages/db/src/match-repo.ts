@@ -1,0 +1,374 @@
+/**
+ * Loads what fit scoring needs and stores its results (T-309 part 2, docs/design/T-309.md).
+ *
+ * User data (profile, preferences, eligibility answers, experience bank, matches) is read and
+ * written in the caller's user-scoped transaction, so RLS applies; every query also filters on
+ * `user_id`. Job data is global S0. Nothing here calls a model.
+ */
+import type {
+  Eligibility,
+  FitResult,
+  JobFacts,
+  JobPlace,
+  JobRequirement,
+  KnockoutKind,
+  PreferredLocation,
+  SeekerFacts,
+  SeniorityKey,
+  WorkMode,
+} from '@autopilot/core';
+import { SENIORITY_KEYS } from '@autopilot/core';
+import { sql } from 'drizzle-orm';
+import { InvalidReferenceError } from './experience.js';
+import { enqueueOutbox } from './outbox.js';
+import type { Tx } from './tx.js';
+
+/** `matches.policy_version` until the lane policy (T-310) assigns a lane. */
+export const UNASSIGNED_POLICY = 'unassigned';
+
+const SENIORITY = new Set<string>(SENIORITY_KEYS);
+const asSeniority = (k: string | null): SeniorityKey | null =>
+  k !== null && SENIORITY.has(k) ? (k as SeniorityKey) : null;
+const WORK_MODES = new Set<string>(['remote', 'hybrid', 'onsite']);
+
+export interface SeekerLoad {
+  readonly facts: SeekerFacts;
+  /** Catalog titles of the profile, for title recall and the profile's query text. */
+  readonly titleIds: readonly string[];
+  readonly titleNames: readonly string[];
+}
+
+const yesNo = (v: string | undefined): boolean | null =>
+  v === undefined
+    ? null
+    : /^y(es)?$/iu.test(v.trim())
+      ? true
+      : /^no?$/iu.test(v.trim())
+        ? false
+        : null;
+
+/**
+ * Eligibility from the user's own answers to risky intents (source `user` only: a pack default
+ * or composed answer never decides a knockout). The profile's sponsorship preference wins when set.
+ */
+export function eligibilityFrom(
+  answers: ReadonlyMap<string, string>,
+  profileSponsorship: boolean | null,
+): Eligibility {
+  const noSponsorship = yesNo(answers.get('work_auth_no_sponsorship'));
+  const sponsorship =
+    profileSponsorship ??
+    yesNo(answers.get('sponsorship_required')) ??
+    (noSponsorship === null ? null : !noSponsorship);
+  const clearanceRaw = answers.get('security_clearance')?.trim() ?? null;
+  const clearance =
+    clearanceRaw === null || clearanceRaw === ''
+      ? null
+      : /^(none|no|n\/?a|not applicable)$/iu.test(clearanceRaw)
+        ? 'none'
+        : clearanceRaw;
+  return {
+    sponsorshipRequired: sponsorship,
+    usPerson: yesNo(answers.get('export_control')),
+    clearance,
+  };
+}
+
+/** Total years covered by the user's roles, overlaps merged; null without dated roles. */
+export function yearsFromRoles(
+  roles: readonly { start: string | null; end: string | null; isCurrent: boolean }[],
+  now: Date,
+): number | null {
+  const spans = roles
+    .filter((r) => r.start !== null)
+    .map((r) => {
+      const s = Date.parse(r.start ?? '');
+      const e = r.isCurrent || r.end === null ? now.getTime() : Date.parse(r.end);
+      return [s, Math.max(s, e)] as const;
+    })
+    .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e))
+    .sort((a, b) => a[0] - b[0]);
+  if (spans.length === 0) return null;
+  let total = 0;
+  let [cs, ce] = spans[0] ?? [0, 0];
+  for (const [s, e] of spans.slice(1)) {
+    if (s <= ce) ce = Math.max(ce, e);
+    else {
+      total += ce - cs;
+      [cs, ce] = [s, e];
+    }
+  }
+  total += ce - cs;
+  return Math.round((total / (365.25 * 86_400_000)) * 10) / 10;
+}
+
+/** The profile's scoring inputs, or null when the profile is not the caller's or is archived. */
+export async function loadSeekerFacts(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  now: Date,
+): Promise<SeekerLoad | null> {
+  const prof = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM profiles WHERE id = ${profileId} AND user_id = ${userId} AND archived_at IS NULL`);
+  if (prof.rows.length === 0) return null;
+
+  const titles = await tx.execute<{ title_id: string; title: string; level: string | null }>(sql`
+    SELECT pt.title_id, tc.title, sl.key AS level
+    FROM profile_titles pt
+    JOIN title_catalog tc ON tc.id = pt.title_id
+    LEFT JOIN seniority_levels sl ON sl.id = pt.seniority_level_id
+    WHERE pt.profile_id = ${profileId} AND pt.user_id = ${userId}
+    ORDER BY pt.priority NULLS LAST, tc.title`);
+
+  const prefs = await tx.execute<{
+    comp_floor: number | null;
+    comp_target: number | null;
+    comp_currency: string | null;
+    locations: PreferredLocation[] | null;
+    work_modes: string[] | null;
+    relocation_ok: boolean | null;
+    excluded_company_ids: string[] | null;
+    visa_sponsorship_needed: boolean | null;
+  }>(sql`
+    SELECT comp_floor, comp_target, comp_currency, locations, work_modes, relocation_ok,
+           excluded_company_ids, visa_sponsorship_needed
+    FROM profile_preferences WHERE profile_id = ${profileId} AND user_id = ${userId}`);
+  const p = prefs.rows[0];
+
+  const answerRows = await tx.execute<{ key: string; value: string }>(sql`
+    SELECT DISTINCT ON (qi.key) qi.key, a.value
+    FROM answers a JOIN question_intents qi ON qi.id = a.intent_id
+    WHERE a.user_id = ${userId} AND a.source = 'user' AND a.value IS NOT NULL
+      AND qi.key IN ('sponsorship_required', 'work_auth_no_sponsorship', 'export_control', 'security_clearance')
+    ORDER BY qi.key, a.updated_at DESC`);
+  const answers = new Map(answerRows.rows.map((r) => [r.key, r.value]));
+
+  const skillRows = await tx.execute<{ name: string }>(sql`
+    SELECT name FROM skills WHERE user_id = ${userId}
+    UNION
+    SELECT DISTINCT unnest(tools) FROM experience_facts
+      WHERE user_id = ${userId} AND never_use = false AND tools IS NOT NULL`);
+
+  const roles = await tx.execute<{
+    start_date: string | null;
+    end_date: string | null;
+    is_current: boolean;
+  }>(sql`
+    SELECT start_date::text, end_date::text, is_current FROM experience_items
+    WHERE user_id = ${userId} AND kind = 'role'`);
+
+  const facts: SeekerFacts = {
+    profileId,
+    titles: titles.rows.map((t) => ({ titleId: t.title_id, seniority: asSeniority(t.level) })),
+    compFloor: p?.comp_floor ?? null,
+    compTarget: p?.comp_target ?? null,
+    compCurrency: p?.comp_currency ?? 'USD',
+    locations: p?.locations ?? [],
+    workModes: (p?.work_modes ?? []).filter((m): m is WorkMode => WORK_MODES.has(m)),
+    relocationOk: p?.relocation_ok ?? null,
+    excludedCompanyIds: p?.excluded_company_ids ?? [],
+    eligibility: eligibilityFrom(answers, p?.visa_sponsorship_needed ?? null),
+    skills: [...new Set(skillRows.rows.map((s) => s.name.trim()).filter((s) => s !== ''))].sort(),
+    yearsExperience: yearsFromRoles(
+      roles.rows.map((r) => ({ start: r.start_date, end: r.end_date, isCurrent: r.is_current })),
+      now,
+    ),
+  };
+  return {
+    facts,
+    titleIds: titles.rows.map((t) => t.title_id),
+    titleNames: titles.rows.map((t) => t.title),
+  };
+}
+
+/** Open, enriched jobs mapped to one of `titleIds`, newest first. */
+export async function titleCandidates(
+  tx: Tx,
+  titleIds: readonly string[],
+  limit: number,
+): Promise<string[]> {
+  if (titleIds.length === 0) return [];
+  const ids = sql.join(
+    titleIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM jobs
+    WHERE closed_at IS NULL AND enrich_status = 'done' AND title_id IN (${ids})
+    ORDER BY last_seen_at DESC NULLS LAST, id
+    LIMIT ${limit}`);
+  return res.rows.map((r) => r.id);
+}
+
+const toDate = (v: string | Date | null): Date | null =>
+  v === null ? null : v instanceof Date ? v : new Date(v);
+
+/** Scoring inputs for the given jobs (S0). Unknown ids are skipped. */
+export async function loadJobFacts(tx: Tx, jobIds: readonly string[]): Promise<JobFacts[]> {
+  if (jobIds.length === 0) return [];
+  const ids = sql.join(
+    jobIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const jobs = await tx.execute<{
+    id: string;
+    company_id: string | null;
+    title_id: string | null;
+    seniority: string | null;
+    remote_type: string | null;
+    comp_min: number | null;
+    comp_max: number | null;
+    comp_currency: string | null;
+    posted_at: string | Date | null;
+    first_seen_at: string | Date | null;
+    closed_at: string | Date | null;
+    ghost_score: number | null;
+  }>(sql`
+    SELECT id, company_id, title_id, seniority, remote_type, comp_min, comp_max, comp_currency,
+           posted_at, first_seen_at, closed_at, ghost_score
+    FROM jobs WHERE id IN (${ids})`);
+  const locs = await tx.execute<{
+    job_id: string;
+    kind: JobPlace['kind'];
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    lat: number | null;
+    lon: number | null;
+  }>(sql`
+    SELECT job_id, kind, city, region, country, lat, lon FROM job_locations WHERE job_id IN (${ids})`);
+  const reqs = await tx.execute<{
+    job_id: string;
+    kind: JobRequirement['kind'];
+    text: string | null;
+    required: boolean;
+    years: number | null;
+  }>(sql`
+    SELECT job_id, kind, text, required, years FROM job_requirements WHERE job_id IN (${ids})`);
+  const kos = await tx.execute<{ job_id: string; kind: KnockoutKind; detail: string | null }>(sql`
+    SELECT job_id, kind, detail FROM job_knockouts WHERE job_id IN (${ids})`);
+
+  const group = <T extends { job_id: string }>(rows: readonly T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) m.set(r.job_id, [...(m.get(r.job_id) ?? []), r]);
+    return m;
+  };
+  const L = group(locs.rows);
+  const R = group(reqs.rows);
+  const K = group(kos.rows);
+  const mode = (m: string | null) =>
+    m !== null && WORK_MODES.has(m) ? (m as JobFacts['remoteType']) : null;
+
+  return jobs.rows.map((j) => ({
+    jobId: j.id,
+    companyId: j.company_id,
+    titleId: j.title_id,
+    seniority: asSeniority(j.seniority),
+    remoteType: mode(j.remote_type),
+    locations: (L.get(j.id) ?? []).map((l) => ({
+      kind: l.kind,
+      city: l.city,
+      region: l.region,
+      country: l.country,
+      lat: l.lat,
+      lon: l.lon,
+    })),
+    compMin: j.comp_min,
+    compMax: j.comp_max,
+    compCurrency: j.comp_currency,
+    postedAt: toDate(j.posted_at),
+    firstSeenAt: toDate(j.first_seen_at),
+    closedAt: toDate(j.closed_at),
+    ghostScore: j.ghost_score,
+    requirements: (R.get(j.id) ?? [])
+      .filter((r) => r.text !== null)
+      .map((r) => ({ kind: r.kind, text: r.text ?? '', required: r.required, years: r.years })),
+    knockouts: (K.get(j.id) ?? []).map((k) => ({ kind: k.kind, detail: k.detail })),
+  }));
+}
+
+export type ScoredResult = Exclude<FitResult, { status: 'filtered' }>;
+
+/**
+ * Upserts scored matches for one profile. The lane columns belong to T-310 and are never written
+ * here. A job that now fails a hard filter keeps its row (history) but is marked `filtered` with
+ * the reason and no score, so it drops out of the queue.
+ */
+export async function saveMatches(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  scored: readonly { jobId: string; result: ScoredResult }[],
+  filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
+): Promise<{ upserted: number; filteredExisting: number }> {
+  // The FK ignores RLS: the profile must be the caller's own, checked in this transaction.
+  const own = await tx.execute(sql`
+    SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
+  if (own.rows.length === 0) throw new InvalidReferenceError('profile');
+  for (const { jobId, result: r } of scored) {
+    const components = {
+      ...r.components,
+      raw: r.raw,
+      knockouts: r.knockouts,
+      unknowns: r.unknowns,
+    };
+    await tx.execute(sql`
+      INSERT INTO matches (user_id, profile_id, job_id, score, components, explanation,
+                           weights_version, status, policy_version)
+      VALUES (${userId}, ${profileId}, ${jobId}, ${r.score}, ${JSON.stringify(components)}::jsonb,
+              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${UNASSIGNED_POLICY})
+      ON CONFLICT (profile_id, job_id) DO UPDATE SET
+        score = EXCLUDED.score, components = EXCLUDED.components,
+        explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,
+        status = EXCLUDED.status, skip_reason = NULL, updated_at = now()
+      WHERE matches.user_id = ${userId}`);
+  }
+  let filteredExisting = 0;
+  for (const f of filtered) {
+    const res = await tx.execute(sql`
+      UPDATE matches SET status = 'filtered', score = NULL, skip_reason = ${f.reason},
+                         weights_version = ${f.weightsVersion}, updated_at = now()
+      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}`);
+    filteredExisting += res.rowCount ?? 0;
+  }
+  return { upserted: scored.length, filteredExisting };
+}
+
+export interface MatchRow {
+  readonly jobId: string;
+  readonly score: number | null;
+  readonly status: string;
+}
+
+/** The profile's matches, best first (RLS-scoped). */
+export async function listMatches(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  limit = 100,
+): Promise<MatchRow[]> {
+  const res = await tx.execute<{ job_id: string; score: number | null; status: string }>(sql`
+    SELECT job_id, score, status FROM matches
+    WHERE user_id = ${userId} AND profile_id = ${profileId}
+    ORDER BY score DESC NULLS LAST, job_id LIMIT ${limit}`);
+  return res.rows.map((r) => ({ jobId: r.job_id, score: r.score, status: r.status }));
+}
+
+/**
+ * Asks the match worker to rescore one profile. `bucket` coalesces bursts (e.g. the hour of a
+ * preferences edit, or the discovery run id): one workflow per profile per bucket.
+ */
+export async function enqueueMatchRefresh(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  bucket: string,
+): Promise<void> {
+  await enqueueOutbox(tx, {
+    userId,
+    topic: 'workflow.match_profile',
+    payload: { userId, profileId },
+    idempotencyKey: `match_profile:${profileId}:${bucket}`,
+  });
+}
