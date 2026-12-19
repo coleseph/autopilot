@@ -4,6 +4,7 @@
  * order for tests and for callers outside the engine.
  *
  *   lock -> external hooks -> objects -> consent summary -> shred + database delete + proof
+ *        -> deletion ledger entry (outside the database, so a restore cannot undo the deletion)
  *
  * The database delete runs last, only after every hook and object deletion succeeded, so a failure
  * leaves the account intact and retryable. The wrapped DEK is destroyed before the row delete
@@ -15,6 +16,7 @@ import type { UserKeyring } from '@autopilot/crypto';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { ExternalDeletionHook } from './hooks.js';
+import type { DeletionLedger } from './ledger.js';
 
 /** Object prefixes that hold a user's data (design 3.2 step 3). `{id}` is the user id. */
 export const USER_OBJECT_PREFIXES = [
@@ -35,6 +37,8 @@ export interface DeletionDeps {
   keyring: Pick<UserKeyring, 'shred'>;
   objects: ObjectEraser;
   hooks: readonly ExternalDeletionHook[];
+  /** Write-once record of completed deletions, read after a database restore (design 3.5). */
+  ledger: DeletionLedger;
   now?: () => Date;
 }
 
@@ -158,7 +162,7 @@ export async function finishDeletion(
   userId: string,
   requestId: string,
   proof: DeletionProof,
-): Promise<void> {
+): Promise<string> {
   await deps.keyring.shred(userId);
   const completedAt = deps.now?.() ?? new Date();
   await deps.data.withSystemTx(scope('delete account', userId), async (tx) => {
@@ -180,6 +184,20 @@ export async function finishDeletion(
     });
     await tx.delete(users).where(eq(users.id, userId));
   });
+  return completedAt.toISOString();
+}
+
+/**
+ * Step 6. Writes the ledger entry. A separate step so a crash after the database commit retries
+ * only this put (the workflow checkpoints `completedAt`); the entry is idempotent.
+ */
+export async function recordDeletion(
+  deps: DeletionDeps,
+  userId: string,
+  requestId: string,
+  completedAt: string,
+): Promise<void> {
+  await deps.ledger.record({ userId, requestId, completedAt });
 }
 
 /** Marks the request failed (after retries are exhausted); the account stays as it was. */
@@ -203,6 +221,7 @@ export async function runAccountDeletion(
   const objectsDeleted = await deleteUserObjects(deps, userId);
   const consentSummary = await summariseConsents(deps, userId);
   const proof: DeletionProof = { hooks, objectsDeleted, consents: consentSummary };
-  await finishDeletion(deps, userId, requestId, proof);
+  const completedAt = await finishDeletion(deps, userId, requestId, proof);
+  await recordDeletion(deps, userId, requestId, completedAt);
   return proof;
 }

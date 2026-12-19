@@ -71,6 +71,14 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Version the question intent catalog and review exemplar candidates',
   },
+  /**
+   * Public recipient opt-out (T-604). Calls only app_contact_suppress() (a SECURITY DEFINER
+   * function); the scope reads and writes no table rows and records no address.
+   */
+  contact_optout: {
+    subject: 'none',
+    description: 'Record a recipient’s opt-out from outreach by address hash',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

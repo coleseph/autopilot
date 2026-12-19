@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '1c87fbac25699f0ab0f7ffecef8117e00db59a8470c7847fbc54e364134ae2e8';
+export const REGISTER_HASH = 'b1751191bd70c84a216040676b351412132a3f9b4ff3b60dde8ad9189c7758e8';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1924,6 +1924,21 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'duplicate_of',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'repost_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ghost_reasons',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -2661,6 +2676,58 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'validator_report',
         cls: 'S1',
         flags: 'F',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'application_drafts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'resume',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'cover_letter',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'field_labels',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',
@@ -3871,6 +3938,26 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'N',
       },
       {
+        name: 'email_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_bucket',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_used_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'source_url',
         cls: 'S0',
         flags: '',
@@ -3911,6 +3998,16 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'email_hash',
         cls: 'S2',
         flags: 'H',
+      },
+      {
+        name: 'source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
         name: 'created_at',

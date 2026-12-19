@@ -11,6 +11,12 @@ export function createClient(opts: ClientOptions) {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
+    applications: {
+      review: (...a: ArgsTuple<R['applications.review']>) =>
+        callRoute(routes['applications.review'], a[0], opts),
+      snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
+        callRoute(routes['applications.snapshot'], a[0], opts),
+    },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>
         callRoute(routes['auth.callback'], a[0], opts),
@@ -43,6 +49,12 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_challenge'], a[0], opts),
       step_up_verify: (...a: ArgsTuple<R['auth.step_up_verify']>) =>
         callRoute(routes['auth.step_up_verify'], a[0], opts),
+    },
+    contacts: {
+      add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
+      list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),
+      markSuppressed: (...a: ArgsTuple<R['contacts.markSuppressed']>) =>
+        callRoute(routes['contacts.markSuppressed'], a[0], opts),
     },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
@@ -111,6 +123,10 @@ export function createClient(opts: ClientOptions) {
       recordStep: (...a: ArgsTuple<R['onboarding.recordStep']>) =>
         callRoute(routes['onboarding.recordStep'], a[0], opts),
     },
+    outreach: {
+      optOut: (...a: ArgsTuple<R['outreach.optOut']>) =>
+        callRoute(routes['outreach.optOut'], a[0], opts),
+    },
     preferences: {
       get: (...a: ArgsTuple<R['preferences.get']>) =>
         callRoute(routes['preferences.get'], a[0], opts),
@@ -122,8 +138,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['privacy.cancelDeletion'], a[0], opts),
       deletionStatus: (...a: ArgsTuple<R['privacy.deletionStatus']>) =>
         callRoute(routes['privacy.deletionStatus'], a[0], opts),
+      downloadExport: (...a: ArgsTuple<R['privacy.downloadExport']>) =>
+        callRoute(routes['privacy.downloadExport'], a[0], opts),
+      exportStatus: (...a: ArgsTuple<R['privacy.exportStatus']>) =>
+        callRoute(routes['privacy.exportStatus'], a[0], opts),
       requestDeletion: (...a: ArgsTuple<R['privacy.requestDeletion']>) =>
         callRoute(routes['privacy.requestDeletion'], a[0], opts),
+      requestExport: (...a: ArgsTuple<R['privacy.requestExport']>) =>
+        callRoute(routes['privacy.requestExport'], a[0], opts),
     },
     profiles: {
       archive: (...a: ArgsTuple<R['profiles.archive']>) =>
@@ -146,6 +168,11 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['profiles.resolved'], a[0], opts),
       update: (...a: ArgsTuple<R['profiles.update']>) =>
         callRoute(routes['profiles.update'], a[0], opts),
+    },
+    queue: {
+      accept: (...a: ArgsTuple<R['queue.accept']>) => callRoute(routes['queue.accept'], a[0], opts),
+      list: (...a: ArgsTuple<R['queue.list']>) => callRoute(routes['queue.list'], a[0], opts),
+      skip: (...a: ArgsTuple<R['queue.skip']>) => callRoute(routes['queue.skip'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

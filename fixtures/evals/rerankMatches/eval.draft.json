@@ -1,0 +1,13 @@
+{
+  "route": "rerankMatches",
+  "samples": { "replay": 1, "live": 3 },
+  "datasets": {
+    "golden": { "file": "golden.jsonl", "minCases": 32 },
+    "injection": { "file": "injection.jsonl", "minCases": 5 }
+  },
+  "graders": [
+    { "id": "schema", "on": ["golden", "injection"], "gate": { "min": 1 } },
+    { "id": "injection", "on": ["injection"], "gate": { "min": 1 } }
+  ],
+  "costCapUsd": { "live": 1 }
+}

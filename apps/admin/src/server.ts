@@ -1,6 +1,7 @@
 import { connectSupport } from '@autopilot/db/support';
 import { buildAdminApp } from './app.js';
 import { loadConfig, parseAaguids } from './config.js';
+import { createWorkOsSessions } from './provider-sessions.js';
 import { createWorkOsSso } from './sso.js';
 import { createWebAuthn } from './webauthn.js';
 
@@ -27,6 +28,7 @@ export async function start(): Promise<void> {
       origin: origin.origin,
       allowedAaguids: parseAaguids(config.HARDWARE_KEY_AAGUIDS),
     }),
+    providerSessions: createWorkOsSessions({ apiKey: config.WORKOS_API_KEY }),
     sessionSecret: config.SESSION_SECRET,
     trustProxyHops: config.TRUST_PROXY_HOPS,
   });

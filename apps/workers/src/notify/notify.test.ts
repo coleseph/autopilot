@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APPLICATION_STATES, TRANSITION_REASONS } from '@autopilot/contracts';
 import {
   digestContent,
+  exportReadyContent,
   needsYouContent,
   statusContent,
   NOTIFY_STATES,
@@ -86,12 +87,31 @@ describe('content (T-005 S1: no S2/S3 in bodies)', () => {
     ...TRANSITION_REASONS.map((r) => needsYouContent(APP, r)),
     ...APPLICATION_STATES.map((s) => statusContent(APP, s)),
     digestContent({ submitted: 3, interview_requested: 1 }),
+    exportReadyContent(),
   ];
   it('every body passes the tripwire and links stay inside the app', () => {
     for (const c of all) {
       expect(() => assertBodyClean(`${c.title}\n${c.body}`)).not.toThrow();
       expect(c.link.startsWith('/')).toBe(true);
     }
+  });
+  it('export ready carries no download link and cannot be switched off (T-210, AB-15)', () => {
+    const c = exportReadyContent();
+    expect(c.link).toBe('/settings/privacy');
+    expect(`${c.title} ${c.body}`).not.toMatch(/https?:|download\/|exports\//u);
+    const optedOut = defaults({
+      notificationPrefs: { kinds: { export_ready: { email: false } } },
+    });
+    // An unknown kind in stored prefs fails the strict schema and falls back to the defaults.
+    expect(optedOut.channels.export_ready).toEqual({ email: true, push: false });
+    const noEmail = defaults({
+      notificationPrefs: { kinds: { needs_you: { email: false, push: false } } },
+    });
+    expect(noEmail.channels.export_ready).toEqual({ email: true, push: false });
+    expect(decide('export_ready', noEmail, new Date('2026-12-19T12:00:00Z'))).toEqual({
+      action: 'send',
+      channels: ['email'],
+    });
   });
   it('maps interview states to the urgent interview kind', () => {
     expect(statusContent(APP, 'interview_requested').kind).toBe('interview');

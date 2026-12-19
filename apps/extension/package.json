@@ -11,6 +11,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@autopilot/ats-core": "workspace:*"
+    "@autopilot/ats-adapters": "workspace:*",
+    "@autopilot/ats-core": "workspace:*",
+    "@autopilot/contracts": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

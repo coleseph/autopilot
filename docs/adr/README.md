@@ -28,3 +28,4 @@ Format: [0000-template.md](0000-template.md). Every ADR has the headings Context
 | [0020](0020-engineering-defaults.md)             | Engineering defaults E-1 to E-8                                           | E-1..E-8   | Accepted                               | T-002, T-003, T-101, T-102, T-106 |
 | [0021](0021-storage-and-repository.md)           | Cloud-first build; local copies only on the D: drive; private GitHub repo | D-17, D-18 | Accepted                               | T-004                             |
 | [0022](0022-runner-merge-rule.md)                | Runner PRs auto-merge when checks pass                                    | D-22       | Accepted                               | T-003                             |
+| [0023](0023-extension-pairing-web-auth-flow.md)  | Extension pairing through launchWebAuthFlow, tokens in session storage    | T-408      | Accepted (watchdog, T-408 design)      | T-408                             |

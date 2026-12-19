@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@autopilot/config": "workspace:*",
+    "@autopilot/core": "workspace:*",
     "@autopilot/db": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
+    "@autopilot/sources": "workspace:*",
+    "parse5": "^8.1.1",
     "zod": "^4.6.7"
   }
 }

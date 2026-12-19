@@ -61,6 +61,7 @@ export {
   answerFreeText,
 } from './routes/answer-free-text.js';
 export { COVER_LIMITS, CoverLetterOutput, coverLetter } from './routes/cover-letter.js';
+export { DraftOutreachOutput, OUTREACH_LIMITS, draftOutreach } from './routes/draft-outreach.js';
 export { DraftPostOutput, draftPost } from './routes/draft-post.js';
 export { ExtractRequirementsOutput, extractRequirements } from './routes/extract-requirements.js';
 export {
@@ -68,6 +69,7 @@ export {
   KnockoutKind,
   extractKnockouts,
 } from './routes/extract-knockouts.js';
+export { RERANK_TOP_N, RerankMatchesOutput, rerankMatches } from './routes/rerank-matches.js';
 export {
   ParseResumeOutput,
   ResumeFact,

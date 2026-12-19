@@ -1,5 +1,6 @@
 import { mergeBannedPhrases } from './banned.js';
 import type { StyleFeatures } from './style.js';
+import type { VoiceRules } from '../provenance/types.js';
 
 /** What tailoring prompts (T-401, T-403) receive: derived hints and the merged banned list, never the samples. */
 export interface VoiceContext {
@@ -37,4 +38,13 @@ export function buildVoiceContext(
   userBanned: readonly string[],
 ): VoiceContext {
   return { styleHints: styleHints(features), bannedPhrases: mergeBannedPhrases(userBanned) };
+}
+
+/** Voice rules for a resume: no first person ever; dashes and exclamations follow the user. */
+export function resumeVoiceRules(style: StyleFeatures | null): VoiceRules {
+  return {
+    avoidFirstPerson: true,
+    avoidEmDash: style?.reliable === true ? !style.usesEmDash : false,
+    avoidExclamation: true,
+  };
 }

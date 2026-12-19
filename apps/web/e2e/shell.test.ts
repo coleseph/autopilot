@@ -10,7 +10,15 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { APPLICATION_STATES } from '@autopilot/contracts';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
+import { FIXTURE_PIPELINE } from '../src/pipeline/fixture.js';
+import { PIPELINE_COLUMNS, STATE_LABEL } from '../src/pipeline/view.js';
+import {
+  FIXTURE_APPLICATION_ID,
+  FIXTURE_FIRST_COVER_ID,
+  FIXTURE_NEEDS_YOU_ID,
+} from '../src/review/fixture.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -70,7 +78,7 @@ afterAll(async () => {
   server.kill();
 });
 
-const PAGES = NAV_SECTIONS.map((s) => s.href);
+const PAGES = [...NAV_SECTIONS.map((s) => s.href), '/onboarding'];
 
 describe('shell pages', () => {
   it.each(PAGES)('%s has no axe violations (WCAG 2.2 AA)', async (path) => {
@@ -297,6 +305,92 @@ describe('session through the API (T-103)', () => {
   });
 });
 
+describe('review and approve screen (T-412)', () => {
+  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+  it.each([FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID])(
+    '/review/%s has no axe violations',
+    async (id) => {
+      const page = await (await browser.newContext()).newPage();
+      await page.goto(`${base}/review/${id}`);
+      await page.locator('h1').waitFor();
+      await page.locator('details summary', { hasText: 'Edit this line' }).first().click();
+      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+      await page.close();
+    },
+  );
+
+  it('shows the source facts under a bullet and never shows a sensitive answer', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    await page.locator('summary', { hasText: 'Source facts (1)' }).first().click();
+    await page.getByText('Migrated the orders database to PostgreSQL with no downtime.').waitFor();
+    expect(await page.content()).not.toContain('SECRET-VALUE-NEVER-SHOWN');
+    await page.close();
+  });
+
+  it('re-validates an edit: an invented number is refused, a faithful edit is saved', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    const first = page.locator('details', { hasText: 'Edit this line' }).first();
+    await first.locator('summary').click();
+    await first
+      .locator('textarea')
+      .fill('Moved the orders database to PostgreSQL and cut cost by 73%.');
+    await first.getByRole('button', { name: 'Check and save' }).click();
+    await page.getByRole('alert').getByText('That edit was not saved').waitFor();
+    expect(await page.content()).toContain(
+      'Moved the orders database to PostgreSQL with no downtime.',
+    );
+
+    const again = page.locator('details', { hasText: 'Edit this line' }).first();
+    // The failed line opens itself so the user sees what to fix.
+    expect(await again.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+    await again
+      .locator('textarea')
+      .fill('Moved the orders database to PostgreSQL without downtime.');
+    await again.getByRole('button', { name: 'Check and save' }).click();
+    await page.getByRole('status').getByText('Saved.').waitFor();
+    expect(await page.content()).toContain('without downtime.');
+    await page.close();
+  });
+
+  it('keeps Approve off while a question needs the user, and on when ready', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_NEEDS_YOU_ID}`);
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await approve.isDisabled()).toBe(true);
+    await page.getByText('Answer the questions marked').waitFor();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    const ready = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await ready.isDisabled()).toBe(false);
+    await ready.click();
+    await page.getByRole('status').getByText('Approved.').waitFor();
+    await page.close();
+  });
+
+  it('keeps Approve off until the first cover letter is approved', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    expect(await approve.isDisabled()).toBe(true);
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.getByRole('button', { name: 'Approve this cover letter' }).click();
+    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    expect(await approve.isDisabled()).toBe(false);
+    await page.close();
+  });
+
+  it('shows the not-found page for an id that is not a uuid', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/not-an-id`);
+    await page.getByText('Page not found', { exact: false }).first().waitFor();
+    await page.close();
+  });
+});
+
 describe('needs-you queue on Today (T-410)', () => {
   const USER = '0190f000-0000-7000-8000-00000000000a';
   const ITEM = '0190f000-0000-7000-8000-00000000000b';
@@ -431,5 +525,53 @@ describe('needs-you queue on Today (T-410)', () => {
     ]);
     expect(await page.getByText('Nothing needs you right now').count()).toBe(1);
     await context.close();
+  });
+});
+
+describe('applications pipeline (T-505)', () => {
+  const axe = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('board shows every state of the state machine and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications`);
+    await page.locator('h1').waitFor();
+    const text = await page.locator('main').innerText();
+    for (const label of Object.values(STATE_LABEL)) expect(text, label).toContain(label);
+    expect(await page.locator('main section h2').count()).toBe(PIPELINE_COLUMNS.length);
+    expect(await axe(page)).toEqual([]);
+    await page.close();
+  });
+
+  it('table view sorts and filters, and has no axe violations', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications?view=table&sort=strength&profile=Backend`);
+    await page.locator('table').waitFor();
+    const rows = await page.locator('tbody tr').count();
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThan(APPLICATION_STATES.length);
+    expect(await page.locator('tbody tr td:nth-child(3)').allInnerTexts()).toEqual(
+      Array(rows).fill('Backend'),
+    );
+    expect(await axe(page)).toEqual([]);
+    await page.close();
+  });
+
+  it('an application page shows timeline, linked emails and strength; a bad id shows not found', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/applications/${FIXTURE_PIPELINE[0]?.id ?? ''}`);
+    await page.locator('h1').waitFor();
+    for (const h of ['Strength', 'Timeline', 'Linked emails'])
+      expect(await page.getByRole('heading', { name: h }).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    // The shell streams (loading.tsx), so the status is already sent: the not-found page shows.
+    await page.goto(`${base}/applications/not-a-uuid`);
+    await page.locator('h1, h2').first().waitFor();
+    expect(await page.locator('main').innerText()).toContain('Page not found');
+    await page.close();
   });
 });

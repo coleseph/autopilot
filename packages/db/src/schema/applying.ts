@@ -139,7 +139,33 @@ export const artifacts = pgTable(
   (t) => [
     index('artifacts_user_idx').on(t.userId),
     index('artifacts_application_idx').on(t.applicationId),
+    uniqueIndex('artifacts_application_kind_sha_key').on(t.applicationId, t.kind, t.contentSha256),
     check('artifacts_kind_ck', sql`${t.kind} in ('resume', 'cover_letter')`),
+  ],
+);
+
+/** application_drafts (user, T-412). Retention: with the application; the user can delete it. The tailored resume and cover letter as the review screen shows them, written by the application workflow after the provenance validator passed. */
+export const applicationDrafts = pgTable(
+  'application_drafts',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => applications.id, { onDelete: 'cascade' }), // S1
+    resume: jsonb('resume').notNull(), // S2 F
+    coverLetter: jsonb('cover_letter'), // S2 F
+    fieldLabels: jsonb('field_labels')
+      .notNull()
+      .default(sql`'{}'::jsonb`), // S1 UF
+    promptVersion: text('prompt_version'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('application_drafts_application_key').on(t.applicationId),
+    index('application_drafts_user_idx').on(t.userId),
   ],
 );
 

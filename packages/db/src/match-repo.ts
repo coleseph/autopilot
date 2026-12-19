@@ -17,7 +17,7 @@ import type {
   SeniorityKey,
   WorkMode,
 } from '@autopilot/core';
-import { SENIORITY_KEYS } from '@autopilot/core';
+import { SENIORITY_KEYS, type LaneDecision } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
@@ -288,25 +288,45 @@ export async function loadJobFacts(tx: Tx, jobIds: readonly string[]): Promise<J
   }));
 }
 
+/** Job titles (S0, public posting text) for the rerank prompt. Unknown ids are skipped. */
+export async function loadJobTitles(
+  tx: Tx,
+  jobIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (jobIds.length === 0) return new Map();
+  const ids = sql.join(
+    jobIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const rows = await tx.execute<{ id: string; title: string }>(
+    sql`SELECT id, title FROM jobs WHERE id IN (${ids})`,
+  );
+  return new Map(rows.rows.map((r) => [r.id, r.title]));
+}
+
 export type ScoredResult = Exclude<FitResult, { status: 'filtered' }>;
 
 /**
- * Upserts scored matches for one profile. The lane columns belong to T-310 and are never written
- * here. A job that now fails a hard filter keeps its row (history) but is marked `filtered` with
+ * Upserts scored matches for one profile, each with its lane decision (T-310): lane, the reason
+ * codes and the policy version are written on every insert and update (AC 3). A job that now fails a hard filter keeps its row (history) but is marked `filtered` with
  * the reason and no score, so it drops out of the queue.
  */
 export async function saveMatches(
   tx: Tx,
   userId: string,
   profileId: string,
-  scored: readonly { jobId: string; result: ScoredResult }[],
+  scored: readonly { jobId: string; result: ScoredResult; lane: LaneDecision }[],
   filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
 ): Promise<{ upserted: number; filteredExisting: number }> {
   // The FK ignores RLS: the profile must be the caller's own, checked in this transaction.
   const own = await tx.execute(sql`
     SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
   if (own.rows.length === 0) throw new InvalidReferenceError('profile');
-  for (const { jobId, result: r } of scored) {
+  for (const { jobId, result: r, lane } of scored) {
+    const reasons = sql`ARRAY[${sql.join(
+      lane.reasons.map((x) => sql`${x.code}`),
+      sql`, `,
+    )}]::text[]`;
     const components = {
       ...r.components,
       raw: r.raw,
@@ -315,13 +335,19 @@ export async function saveMatches(
     };
     await tx.execute(sql`
       INSERT INTO matches (user_id, profile_id, job_id, score, components, explanation,
-                           weights_version, status, policy_version)
+                           weights_version, status, lane, lane_reasons, policy_version)
       VALUES (${userId}, ${profileId}, ${jobId}, ${r.score}, ${JSON.stringify(components)}::jsonb,
-              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${UNASSIGNED_POLICY})
+              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${lane.lane}, ${reasons},
+              ${lane.policyVersion})
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,
-        status = EXCLUDED.status, skip_reason = NULL, updated_at = now()
+        -- A user's skip (T-311) survives rescoring; only the score and lane are refreshed.
+        status = CASE WHEN matches.status = 'skipped' THEN 'skipped' ELSE EXCLUDED.status END,
+        lane = EXCLUDED.lane, lane_reasons = EXCLUDED.lane_reasons,
+        policy_version = EXCLUDED.policy_version,
+        skip_reason = CASE WHEN matches.status = 'skipped' THEN matches.skip_reason END,
+        updated_at = now()
       WHERE matches.user_id = ${userId}`);
   }
   let filteredExisting = 0;
@@ -329,7 +355,8 @@ export async function saveMatches(
     const res = await tx.execute(sql`
       UPDATE matches SET status = 'filtered', score = NULL, skip_reason = ${f.reason},
                          weights_version = ${f.weightsVersion}, updated_at = now()
-      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}`);
+      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}
+        AND status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
   return { upserted: scored.length, filteredExisting };

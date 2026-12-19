@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { BUILD_TARGETS } from './hosts.js';
+import { PERMISSIONS, manifestFor } from './manifest.js';
+
+const prod = manifestFor({
+  target: 'prod',
+  apiOrigin: 'https://api.autopilot.example',
+  version: '1.2.3',
+});
+const dev = manifestFor({ target: 'dev', apiOrigin: 'http://127.0.0.1:4000', version: '0.0.1' });
+const GH = [
+  'https://boards.greenhouse.io/*',
+  'https://job-boards.greenhouse.io/*',
+  'https://boards.eu.greenhouse.io/*',
+  'https://job-boards.eu.greenhouse.io/*',
+];
+
+describe('extension manifest (T-408 §3)', () => {
+  it('prod permissions are exactly storage, sidePanel, activeTab and identity', () => {
+    expect(prod.permissions).toEqual(['storage', 'sidePanel', 'activeTab', 'identity']);
+    expect(PERMISSIONS).toHaveLength(4);
+  });
+
+  it.each(BUILD_TARGETS)('%s has no dangerous permission', (target) => {
+    const m = manifestFor({ target, apiOrigin: 'https://api.autopilot.example', version: '1' });
+    for (const p of [
+      'scripting',
+      'tabs',
+      'webRequest',
+      'cookies',
+      '<all_urls>',
+      'debugger',
+      'management',
+    ]) {
+      expect(m.permissions).not.toContain(p);
+      expect(m.host_permissions).not.toContain(p);
+    }
+    expect(m.host_permissions.some((h) => h.includes('*://*') || h.startsWith('*'))).toBe(false);
+  });
+
+  it('host permissions equal the adapter hosts plus the API', () => {
+    expect(prod.host_permissions).toEqual([
+      ...GH,
+      'https://jobs.ashbyhq.com/*',
+      'https://api.autopilot.example/*',
+    ]);
+  });
+
+  it('no loopback in prod; loopback only in non-prod', () => {
+    const all = JSON.stringify(prod);
+    expect(all).not.toMatch(/127\.0\.0\.1|localhost|http:\/\//);
+    expect(dev.host_permissions).toContain('http://127.0.0.1/*');
+    expect(dev.content_scripts[0]?.matches).toContain('http://127.0.0.1/greenhouse/*');
+    expect(dev.content_scripts[1]?.matches).toContain('http://127.0.0.1/ashby/*');
+  });
+
+  it('has no externally_connectable, web_accessible_resources or custom CSP', () => {
+    for (const m of [prod, dev]) {
+      expect(Object.keys(m)).not.toContain('externally_connectable');
+      expect(Object.keys(m)).not.toContain('web_accessible_resources');
+      expect(Object.keys(m)).not.toContain('content_security_policy');
+      expect(Object.keys(m)).not.toContain('key');
+    }
+  });
+
+  it('has no AB-09 host (LinkedIn, Indeed, Glassdoor) anywhere', () => {
+    for (const m of [prod, dev])
+      expect(JSON.stringify(m)).not.toMatch(/linkedin|indeed|glassdoor/i);
+  });
+
+  it('content scripts: one per adapter, top frame only, document_idle', () => {
+    expect(prod.content_scripts).toEqual([
+      { matches: GH, js: ['content/greenhouse.js'], run_at: 'document_idle', all_frames: false },
+      {
+        matches: ['https://jobs.ashbyhq.com/*'],
+        js: ['content/ashby.js'],
+        run_at: 'document_idle',
+        all_frames: false,
+      },
+    ]);
+  });
+
+  it('is MV3 with a module service worker and the side panel', () => {
+    expect(prod.manifest_version).toBe(3);
+    expect(prod.background).toEqual({ service_worker: 'background.js', type: 'module' });
+    expect(prod.side_panel.default_path).toBe('sidepanel.html');
+    expect(prod.name).toBe('Autopilot');
+    expect(dev.name).toBe('Autopilot (dev)');
+  });
+
+  it.each([
+    ['prod', 'http://api.autopilot.example'],
+    ['prod', 'https://127.0.0.1'],
+    ['prod', 'https://localhost'],
+    ['dev', 'http://api.autopilot.example'],
+    ['staging', 'https://api.example/v1'],
+    ['dev', 'https://www.linkedin.com'],
+    ['prod', 'not a url'],
+  ] as const)('%s refuses apiOrigin %s', (target, apiOrigin) => {
+    expect(() => manifestFor({ target, apiOrigin, version: '1' })).toThrow();
+  });
+
+  it('refuses unknown targets and bad versions', () => {
+    expect(() =>
+      manifestFor({ target: 'PROD' as 'prod', apiOrigin: 'https://a.example', version: '1' }),
+    ).toThrow();
+    expect(() =>
+      manifestFor({ target: 'prod', apiOrigin: 'https://a.example', version: '1.x' }),
+    ).toThrow();
+  });
+});

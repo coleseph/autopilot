@@ -5,6 +5,7 @@
  * marked `failed`; the database delete never runs until every hook has succeeded.
  */
 import { currentTraceId } from '@autopilot/observability';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { deletionRequests, type DataAccess } from '@autopilot/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -16,10 +17,12 @@ import {
   failDeletion,
   finishDeletion,
   lockDeletion,
+  recordDeletion,
   runHooks,
   summariseConsents,
   type DeletionDeps,
 } from './deletion.js';
+import { deleteDownloadCopy, expireExport, runExport, type ExportDeps } from './export.js';
 
 export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
 export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
@@ -39,17 +42,23 @@ export function registerAccountDeletion(
 ): WorkflowDefinition<AccountDeletionInput> {
   return defineWorkflow('account.deletion', AccountDeletionInput, async ({ userId, requestId }) => {
     await step('lock', () => lockDeletion(deps, userId, requestId), { retry: false });
+    let completedAt: string;
     try {
       const hooks = await step('hooks', () => runHooks(deps, userId), { retry: HOOK_RETRY });
       const objectsDeleted = await step('objects', () => deleteUserObjects(deps, userId));
       const consents = await step('consents', () => summariseConsents(deps, userId));
-      await step('finish', () =>
+      completedAt = await step('finish', () =>
         finishDeletion(deps, userId, requestId, { hooks, objectsDeleted, consents }),
       );
     } catch (error) {
       await step('fail', () => failDeletion(deps, userId, requestId));
       throw error;
     }
+    // Outside the try: the account is already gone, so a ledger failure must not mark it failed.
+    // Retried with backoff; the run stays pending (and alerts) until the entry is written.
+    await step('ledger', () => recordDeletion(deps, userId, requestId, completedAt), {
+      retry: HOOK_RETRY,
+    });
     return { requestId, status: 'completed' };
   });
 }
@@ -97,4 +106,67 @@ export async function scheduleDueDeletions(
       { workflowId: deletionWorkflowId(d.requestId) },
     );
   return due.length;
+}
+
+export const DataExportInput = z.object({ userId: z.uuid(), exportId: z.uuid() });
+export type DataExportInput = z.infer<typeof DataExportInput>;
+
+/**
+ * Data export (T-210 design 2.1).
+ *
+ * 1. `export`: one checkpointed step with no retry. `runExport` marks the job `failed` on any
+ *    error (fail closed, design section 4), and the user can request a new export.
+ * 2. A durable sleep until the archive's expiry (DBOS keeps the timer across restarts).
+ * 3. `expire`: deletes the archive and marks the job `expired`. The row itself is kept for a year
+ *    and purged by the retention job.
+ */
+export function registerDataExport(
+  deps: ExportDeps,
+  variant?: string,
+): WorkflowDefinition<DataExportInput> {
+  const name = `privacy.export${variant ? `.${variant}` : ''}`;
+  return defineWorkflow(name, DataExportInput, async ({ userId, exportId }) => {
+    const ready = await step(
+      'export',
+      async () => {
+        const r = await runExport(deps, userId, exportId);
+        return { objectKey: r.objectKey, expiresAt: r.expiresAt.toISOString() };
+      },
+      { retry: false },
+    );
+    const wait = new Date(ready.expiresAt).getTime() - (deps.now?.() ?? new Date()).getTime();
+    if (wait > 0) await DBOS.sleepms(wait);
+    const expired = await step('expire', () => expireExport(deps, userId, exportId));
+    return { exportId, objectKey: ready.objectKey, expired };
+  });
+}
+
+export const ExportDownloadCleanupInput = z.object({
+  userId: z.uuid(),
+  exportId: z.uuid(),
+  nonce: z.uuid(),
+  deleteAfterMs: z.int().positive(),
+});
+export type ExportDownloadCleanupInput = z.infer<typeof ExportDownloadCleanupInput>;
+
+/**
+ * Deletes one decrypted download copy once its link has expired (T-210 part 6b). The API enqueues
+ * this before it stages the copy, so a crash after staging still ends in a delete. The bucket's
+ * `exports-tmp/` lifecycle rule stays as the backstop.
+ */
+export function registerExportDownloadCleanup(
+  deps: Pick<ExportDeps, 'store' | 'now'>,
+  variant?: string,
+): WorkflowDefinition<ExportDownloadCleanupInput> {
+  const name = `privacy.export_download_cleanup${variant ? `.${variant}` : ''}`;
+  return defineWorkflow(
+    name,
+    ExportDownloadCleanupInput,
+    async ({ userId, exportId, nonce, deleteAfterMs }) => {
+      const wait = deleteAfterMs - (deps.now?.() ?? new Date()).getTime();
+      if (wait > 0) await DBOS.sleepms(wait);
+      await step('delete', () => deleteDownloadCopy(deps, userId, exportId, nonce));
+      return { exportId, deleted: true };
+    },
+  );
 }

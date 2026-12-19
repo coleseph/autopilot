@@ -1,4 +1,5 @@
-import { Duration, RemovalPolicy } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -30,6 +31,17 @@ export class Storage extends Construct {
   public readonly traces: s3.Bucket;
   /** Interview-practice audio; deleted within 24 hours. */
   public readonly practiceAudio: s3.Bucket;
+  /**
+   * Deletion ledger (T-210 3.5): one write-once object per completed account deletion (ids and
+   * time only, S1), Object Lock for longer than any backup, so a database restore cannot undo a
+   * deletion. Workers may only put; the restore operator may only list and read.
+   */
+  public readonly deletionLedger: s3.Bucket;
+  /**
+   * Assumed by a human operator (MFA required) during a database restore to read the deletion
+   * ledger (docs/runbooks/restore.md). List and read only; it can never write or delete entries.
+   */
+  public readonly restoreOperator: iam.Role;
 
   constructor(scope: Construct, id: string, props: StorageProps) {
     super(scope, id);
@@ -95,6 +107,64 @@ export class Storage extends Construct {
       lifecycleRules: [abortUploads, lockedExpiry],
     });
 
+    const ledgerLock =
+      lock.mode === 'compliance'
+        ? s3.ObjectLockRetention.compliance(Duration.days(RETENTION.deletionLedgerDays))
+        : s3.ObjectLockRetention.governance(Duration.days(RETENTION.deletionLedgerDays));
+    this.deletionLedger = new s3.Bucket(this, 'DeletionLedger', {
+      ...common,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: props.objectKey,
+      bucketKeyEnabled: true,
+      objectLockDefaultRetention: ledgerLock,
+      serverAccessLogsBucket: this.accessLogs,
+      serverAccessLogsPrefix: 'deletion-ledger/',
+      lifecycleRules: [
+        abortUploads,
+        {
+          id: 'expire-after-lock',
+          expiration: Duration.days(RETENTION.deletionLedgerDays + 1),
+          noncurrentVersionExpiration: Duration.days(RETENTION.deletionLedgerDays + 1),
+        },
+      ],
+    });
+
+    this.restoreOperator = new iam.Role(this, 'RestoreOperatorRole', {
+      description: 'Restore runbook: read the deletion ledger (list and get only). MFA required.',
+      assumedBy: new iam.AccountPrincipal(Stack.of(this).account).withConditions({
+        Bool: { 'aws:MultiFactorAuthPresent': 'true' },
+      }),
+      maxSessionDuration: Duration.hours(1),
+    });
+    this.restoreOperator.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeletionLedgerList',
+        actions: ['s3:ListBucket'],
+        resources: [this.deletionLedger.bucketArn],
+        conditions: { StringLike: { 's3:prefix': ['deletion-ledger/*'] } },
+      }),
+    );
+    this.restoreOperator.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeletionLedgerGet',
+        actions: ['s3:GetObject'],
+        resources: [this.deletionLedger.arnForObjects('deletion-ledger/*')],
+      }),
+    );
+    this.restoreOperator.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeletionLedgerDecrypt',
+        actions: ['kms:Decrypt'],
+        resources: [props.objectKey.keyArn],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `s3.${Stack.of(this).region}.amazonaws.com`,
+            'kms:EncryptionContext:aws:s3:arn': this.deletionLedger.bucketArn,
+          },
+        },
+      }),
+    );
+
     const kmsBucket = (name: string, prefix: string, rules: s3.LifecycleRule[]): s3.Bucket =>
       new s3.Bucket(this, name, {
         ...common,
@@ -110,6 +180,13 @@ export class Storage extends Construct {
     // the 30-day deletion promise; crypto-shredding (T-104) covers backups.
     this.documents = kmsBucket('Documents', 'documents', [
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
+      // Unsealed export copies behind a 10-minute download link (T-210 part 6): gone within a day.
+      {
+        id: 'expire-export-downloads',
+        prefix: 'exports-tmp/',
+        expiration: Duration.days(1),
+        noncurrentVersionExpiration: Duration.days(1),
+      },
     ]);
     this.traces = kmsBucket('Traces', 'traces', [
       {

@@ -13,12 +13,18 @@ The admin app has only run against a faked identity provider and a faked WebAuth
 1. Through break-glass database access, insert two `staff_users` rows (two admins, so one can enrol the other): `INSERT INTO staff_users (auth_subject, email, role) VALUES ('<WorkOS user id>', '<email>', 'admin');`
 2. For each, insert a one-time code issued by the other: pick a random code, store `sha256` of it with dashes and spaces removed and upper-cased in `staff_enrolments (staff_user_id, code_hash, issued_by, expires_at)` with an expiry of at most one hour.
 3. Each admin signs in with SSO, enters their code at `/mfa` and touches their key. Every later staff member is added and enrolled in the console by an admin.
+4. An admin with no active key cannot create or enrol staff (the database refuses it), so both bootstrap admins must register a key first.
+
+## Ending a user's sessions
+
+`/sessions` calls the WorkOS HTTP API with `WORKOS_API_KEY` (`GET /user_management/users/{id}/sessions`, then `POST /user_management/sessions/revoke` per active session). That key must belong to the same WorkOS environment as consumer sign-in, because the users it ends are consumer users. These two endpoints have only run against a fake; before the first use, end a test user's session in staging and confirm they are signed out. If the provider fails after the database step, the page says so and the action can be repeated safely.
 
 ## Checks
 
 - Sign-in as a member of another WorkOS organization, or with Magic Auth, is refused and appears in `staff_audit_events` as `staff.sign_in_failed`.
 - A key whose AAGUID is not on the list, or whose attestation is `none` (a passkey from a phone or laptop), is refused at registration.
 - Disabling a member ends their session on its next request.
+- With a consented grant open, `/grants/<id>` shows only the granted scopes and writes one `support.data.view` row per scope to the user's audit log.
 - `pg_auth_members` check from infra.md passes.
 
 Known limit: the key's attestation certificate chain is not validated against the FIDO Metadata Service; the allowlist and in-person enrolment carry the trust.

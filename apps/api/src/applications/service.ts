@@ -1,0 +1,129 @@
+import type { ApplicationReview, ApplicationSnapshotView } from '@autopilot/contracts';
+import {
+  applications,
+  getCoverApproval,
+  listArtifacts,
+  listReviewAnswers,
+  loadApplicationDraft,
+  loadApplicationTarget,
+  loadTailoringInputs,
+  readSnapshotMeta,
+  type Tx,
+} from '@autopilot/db';
+import { postingTermsFrom, resumeVoiceRules, selfIdQuestion } from '@autopilot/core';
+import { and, eq } from 'drizzle-orm';
+import type { UserTx } from '../deps';
+import type { ApplicationsService } from './types';
+
+const db = (tx: UserTx): Tx => tx as Tx;
+
+/** Applications read side (T-411). Reads only: snapshots are written by the submit step. */
+export function createApplicationsService(): ApplicationsService {
+  const owns = async (tx: UserTx, userId: string, applicationId: string): Promise<boolean> => {
+    const [row] = await db(tx)
+      .select({ id: applications.id })
+      .from(applications)
+      .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)))
+      .limit(1);
+    return row !== undefined;
+  };
+  return {
+    ownsApplication: owns,
+    async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
+      const target = await loadApplicationTarget(db(tx), applicationId);
+      const draft = await loadApplicationDraft(db(tx), applicationId);
+      if (target?.jobId == null || draft === null) return null;
+      const inputs = await loadTailoringInputs(db(tx), userId, target.jobId);
+      if (inputs === null) return null;
+      const rows = await listReviewAnswers(db(tx), applicationId);
+      const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
+      const approval =
+        cover === null || target.profileId === null
+          ? 'approved'
+          : await getCoverApproval(db(tx), target.profileId);
+      return {
+        applicationId,
+        posting: {
+          title: inputs.posting.title,
+          company: inputs.posting.company ?? '',
+          requirements: inputs.posting.requirements.map((r) => r.text),
+        },
+        resume: draft.resume as ApplicationReview['resume'],
+        coverLetter:
+          cover === null
+            ? null
+            : {
+                text: cover.text,
+                factIds: cover.factIds,
+                firstApprovalPending: approval === 'needed',
+              },
+        context: {
+          facts: inputs.facts
+            .filter((f) => citedIn(draft.resume, f.id))
+            .map((f) => ({
+              ...f,
+              metricValue: f.metricValue ?? null,
+              tools: [...(f.tools ?? [])],
+            })),
+          roles: inputs.roles,
+          userSkills: inputs.skills,
+          postingTerms: postingTermsFrom(inputs.posting.requirements),
+          bannedPhrases: inputs.voice.bannedPhrases,
+          voice: resumeVoiceRules(inputs.voice.styleFeatures),
+        },
+        answers: rows.map((r) => {
+          // Self-ID and other sensitive intents: the value never leaves the server.
+          const sensitive =
+            r.sensitive || (r.intentKey !== null && selfIdQuestion(r.intentKey) !== undefined);
+          const needs = r.status === 'needs_you' || r.decision === 'needs_you';
+          return {
+            fieldLabel: draft.fieldLabels[r.fieldSignature] ?? 'Question',
+            source: needs
+              ? ('needs_you' as const)
+              : r.decision === 'compose_text'
+                ? ('composed' as const)
+                : r.decision === 'derive'
+                  ? ('derived' as const)
+                  : r.answerRef?.startsWith('pack:') === true
+                    ? ('pack' as const)
+                    : ('bank' as const),
+            value: sensitive || needs ? null : r.value,
+            sensitive,
+            factIds: [...r.factIds],
+          };
+        }),
+      };
+    },
+    async snapshot(tx, _userId, applicationId): Promise<ApplicationSnapshotView> {
+      const meta = await readSnapshotMeta(db(tx), applicationId);
+      const list = await listArtifacts(db(tx), applicationId);
+      return {
+        applicationId,
+        snapshot:
+          meta === null
+            ? null
+            : {
+                id: meta.id,
+                submittedAt: meta.submittedAt?.toISOString() ?? null,
+                resumeArtifactId: meta.resumeArtifactId,
+                coverArtifactId: meta.coverArtifactId,
+                formSchemaId: meta.formSchemaId,
+                answersDigest: meta.answersDigest,
+              },
+        artifacts: list.map((a) => ({
+          id: a.id,
+          kind: a.kind,
+          contentSha256: a.contentSha256,
+          factIds: [...a.factIds],
+          promptVersion: a.promptVersion,
+          createdAt: a.createdAt.toISOString(),
+        })),
+      };
+    },
+  };
+}
+
+/** True when any bullet, summary line or skill in the draft cites the fact. */
+function citedIn(resume: unknown, factId: string): boolean {
+  return JSON.stringify(resume).includes(factId);
+}

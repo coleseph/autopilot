@@ -165,6 +165,8 @@ export async function upsertDiscoveredJobs(
         normalized_title = EXCLUDED.normalized_title,
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
+        dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                  THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                        THEN coalesce(jobs.version, 0) + 1 ELSE coalesce(jobs.version, 1) END,
         enrich_status = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash

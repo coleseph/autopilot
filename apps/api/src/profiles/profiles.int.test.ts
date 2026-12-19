@@ -2,6 +2,7 @@
  * T-202 API integration tests against real Postgres 16 (RLS, constraints, advisory locks).
  * Skipped when DATABASE_URL is unset (see docs/design/T-003.md section 7).
  */
+import { createApplicationsService } from '../applications/service';
 import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createEicarScanner } from '../files/scanner';
 import { createFilesService } from '../files/service';
@@ -24,6 +25,8 @@ import {
   fakeAnswers,
   fakeExperience,
   fakeNeedsYou,
+  fakeQueue,
+  fakeOutreach,
   fakeOnboarding,
   fakeGmail,
   fakePrivacy,
@@ -134,7 +137,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         gmail: fakeGmail,
         answers: fakeAnswers,
         experience: fakeExperience,
+        applications: createApplicationsService(),
         needsYou: fakeNeedsYou,
+        queue: fakeQueue,
+        outreach: fakeOutreach,
         logger: { error: () => undefined, info: () => undefined },
         principals: {
           resolve: (h): Promise<Principal | null> => {

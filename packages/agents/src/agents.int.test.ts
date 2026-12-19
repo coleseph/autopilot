@@ -91,6 +91,26 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     ).rejects.toThrow(/pending_approval/);
   });
 
+  it('a suppressed recipient cannot be approved, and the check sees the draft target (T-604)', async () => {
+    const out = await run([draftStep('Gone@Acme.test')]);
+    const [id] = out.actionIds;
+    const seen: string[] = [];
+    const suppressing = {
+      ...deps(),
+      recipientSuppressed: (_tx: unknown, email: string) => {
+        seen.push(email);
+        return Promise.resolve(true);
+      },
+    };
+    expect(await approveAction(suppressing, user, fresh, { actionId: id })).toEqual({
+      ok: false,
+      reason: 'suppressed',
+    });
+    expect(seen).toEqual(['gone@acme.test']);
+    // The opt-out lifted (or never made): the same draft approves.
+    expect(await approveAction(deps(), user, fresh, { actionId: id })).toEqual({ ok: true });
+  });
+
   it('worker code cannot approve, even acting for the same user; it can still execute', async () => {
     const out = await run([draftStep('w1@acme.test')]);
     const [id] = out.actionIds;

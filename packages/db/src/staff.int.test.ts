@@ -51,6 +51,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 staff identity (database)', (
     admin = await ins('sub-admin', 'admin@corp.test', 'admin');
     admin2 = await ins('sub-admin2', 'admin2@corp.test', 'admin');
     agent = await ins('sub-agent', 'agent@corp.test', 'support');
+    // Admin actions need an active key (bootstrapped admins register one first); seed one for each admin.
+    for (const [who, cred] of [
+      [admin, 'seed-cred-1'],
+      [admin2, 'seed-cred-2'],
+    ] as const) {
+      await tdb.pool.query(
+        "INSERT INTO staff_security_keys (staff_user_id, credential_id, public_key, aaguid, transports) VALUES ($1,$2,'pk',$3,ARRAY['usb'])",
+        [who, cred, AAGUID],
+      );
+    }
   });
   afterAll(async () => {
     await tdb.drop();
@@ -332,5 +342,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 staff identity (database)', (
         ),
       ),
     ).toBe('23514');
+  });
+  it('an admin with no active key can neither create nor enrol staff', async () => {
+    const keyless = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO staff_users (auth_subject, email, role) VALUES ('sub-keyless','keyless@corp.test','admin') RETURNING id",
+      )
+    ).rows[0]?.id as string;
+    const create = await sqlState(() =>
+      staff((tx) =>
+        tx.createStaff(keyless, { authSubject: 'sub-x', email: 'x@corp.test', role: 'support' }),
+      ),
+    );
+    expect(create).toBe(DENIED);
+    const enrol = await sqlState(() =>
+      staff((tx) => tx.issueEnrolment(keyless, agent, sha('c'.repeat(8)), 60)),
+    );
+    expect(enrol).toBe(DENIED);
   });
 });

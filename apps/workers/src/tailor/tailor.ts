@@ -13,13 +13,12 @@ import {
   assembleTailoredResume,
   buildVoiceContext,
   postingTermsFrom,
+  resumeVoiceRules,
   selectFacts,
   toTailorRouteInput,
   type ProvenanceContext,
   type ProvenanceReport,
-  type StyleFeatures,
   type TailoredResume,
-  type VoiceRules,
 } from '@autopilot/core';
 import { loadTailoringInputs, type DataAccess } from '@autopilot/db';
 import { isLlmError, tailorResume, type Gateway } from '@autopilot/llm-gateway';
@@ -45,15 +44,6 @@ export type TailorOutcome =
       readonly costUsdMicros: number;
     }
   | { readonly kind: 'needs_you'; readonly reason: TailorNeedsYouReason };
-
-/** Voice rules for a resume: no first person ever; dashes and exclamations follow the user. */
-export function resumeVoiceRules(style: StyleFeatures | null): VoiceRules {
-  return {
-    avoidFirstPerson: true,
-    avoidEmDash: style?.reliable === true ? !style.usesEmDash : false,
-    avoidExclamation: true,
-  };
-}
 
 export async function tailorResumeForJob(
   deps: TailorDeps,

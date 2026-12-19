@@ -1,7 +1,7 @@
 /**
  * T-309 part 2 match workflow (real Postgres 16 + pgvector + DBOS, in-process): title and vector
  * recall, hard filters, knockouts, idempotent upserts, the profile ownership check, and DBOS
- * checkpoints that hold no user data (TM-DB-06).
+ * checkpoints that hold no user data (TM-DB-06). Part 3: the rerank step over a scripted model.
  */
 import { randomUUID } from 'node:crypto';
 import { createDataAccess, enqueueMatchRefresh, listMatches, type DataAccess } from '@autopilot/db';
@@ -13,9 +13,12 @@ import {
 } from '@autopilot/db/testing';
 import {
   createEmbedder,
+  createGateway,
   createMemoryLedger,
   createReplayEmbeddingTransport,
   EMBEDDING_MODEL,
+  type ModelTransport,
+  type TransportRequest,
 } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
@@ -25,11 +28,36 @@ const A = randomUUID();
 const B = randomUUID();
 const NOW = new Date('2026-12-19T12:00:00Z');
 const SKILL_MARKER = 'Zyxwvutsk';
+const REASON_MARKER = 'Qmodelreasonq';
+
+/** Scripted model: every listed ref gets fit 0 with a marked reason, plus one invented ref. */
+function scriptedRerank(seen: TransportRequest[]): ModelTransport {
+  return {
+    kind: 'replay',
+    send(req) {
+      seen.push(req);
+      const refs = [...req.user.matchAll(/^(j[0-9]+) \|/gmu)].map((m) => m[1] ?? '');
+      const results = [
+        ...refs.map((ref) => ({ ref, fit: 0, reason: `${REASON_MARKER} for ${ref}` })),
+        { ref: 'j19', fit: 1, reason: 'invented' },
+      ];
+      return Promise.resolve({
+        text: JSON.stringify({ results }),
+        stopReason: 'end_turn',
+        refusalCategory: null,
+        usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      });
+    },
+  };
+}
 
 describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
   let workflow: ReturnType<typeof registerMatchProfile>;
+  let reranking: ReturnType<typeof registerMatchProfile>;
+  let lanes: ReturnType<typeof registerMatchProfile>;
+  const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
     transport: createReplayEmbeddingTransport(),
     ledger: createMemoryLedger(),
@@ -84,8 +112,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     return id;
   };
 
-  const run = (userId: string, profileId: string) =>
-    workflow.run({ userId, profileId }, { workflowId: `t-${randomUUID()}` });
+  const run = (userId: string, profileId: string, wf = workflow) =>
+    wf.run({ userId, profileId }, { workflowId: `t-${randomUUID()}` });
   const rows = (profileId: string, userId = A) =>
     data.withUserTx(userId, (tx) => listMatches(tx, userId, profileId));
 
@@ -160,6 +188,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
 
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
+    const gateway = createGateway({
+      transport: scriptedRerank(modelRequests),
+      ledger: createMemoryLedger(),
+    });
+    reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+    lanes = registerMatchProfile(
+      {
+        data,
+        embedder,
+        now: () => NOW,
+        lane: { autoAvailable: true, readyAdapters: new Set(['greenhouse']) },
+      },
+      'lanes',
+    );
     await launchEngine();
   }, 60_000);
   afterAll(async () => {
@@ -195,14 +237,111 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       'SELECT components, explanation, policy_version, weights_version, lane FROM matches WHERE job_id = $1',
       [jobs['knockout']],
     );
+    // No board, so no ATS: the provisional lane is Manual (T-310).
     expect(stored.rows[0]).toMatchObject({
-      policy_version: 'unassigned',
+      policy_version: 'lane-v1',
       weights_version: 'fit-w1',
-      lane: null,
+      lane: 'manual',
     });
     expect(stored.rows[0]?.explanation).toMatch(/^Ruled out: requires no visa sponsorship/u);
     expect(stored.rows[0]?.components).toHaveProperty('requirementCoverage');
     expect(stored.rows[0]?.components).toHaveProperty('knockouts');
+  });
+
+  it('stores a lane, its reasons and the policy version on every match (T-310 AC 3)', async () => {
+    const lanesOf = async () =>
+      new Map(
+        (
+          await q<{ job_id: string; lane: string; lane_reasons: string[]; policy_version: string }>(
+            'SELECT job_id, lane, lane_reasons, policy_version FROM matches WHERE profile_id = $1',
+            [profileA],
+          )
+        ).rows.map((r) => [r.job_id, r] as const),
+      );
+    const good = jobs['good'] ?? '';
+    const board = await one(
+      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 't310-board') RETURNING id",
+    );
+    await q('UPDATE jobs SET board_id = $1 WHERE id = $2', [board, good]);
+    await q("UPDATE profiles SET autonomy = 'auto' WHERE id = $1", [profileA]);
+
+    await run(A, profileA, lanes);
+    let byJob = await lanesOf();
+    for (const m of byJob.values()) {
+      expect(m.policy_version).toBe('lane-v1');
+      expect(['auto', 'one_tap', 'manual']).toContain(m.lane);
+    }
+    // Every Auto condition holds except the unread form: matches are never Auto.
+    expect(byJob.get(good)).toMatchObject({ lane: 'one_tap', lane_reasons: ['form_not_checked'] });
+    expect(byJob.get(jobs['vector'] ?? '')).toMatchObject({ lane: 'manual' });
+    expect(byJob.get(jobs['vector'] ?? '')?.lane_reasons).toContain('ats_unsupported');
+
+    // A challenge on that board three days ago, and today's Auto cap used up.
+    const app = await one(
+      "INSERT INTO applications (user_id, profile_id, job_id, ats, state, lane, submitted_at) VALUES ($1,$2,$3,'greenhouse','queued','auto',$4) RETURNING id",
+      [A, profileA, good, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
+    );
+    await q(
+      "INSERT INTO attempt_traces (user_id, application_id, runtime, outcome, challenge_detected, started_at) VALUES ($1,$2,'extension','aborted',true,$3)",
+      [A, app, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
+    );
+    for (let i = 0; i < 5; i++)
+      await q(
+        "INSERT INTO applications (user_id, profile_id, ats, state, lane, submitted_at) VALUES ($1,$2,'greenhouse','queued','auto',$3)",
+        [A, profileA, NOW.toISOString()],
+      );
+    await run(A, profileA, lanes);
+    byJob = await lanesOf();
+    expect(byJob.get(good)?.lane_reasons).toEqual([
+      'form_not_checked',
+      'recent_challenge',
+      'auto_cap_reached',
+    ]);
+
+    // The default deployment settings keep Auto unavailable; the profile reset restores defaults.
+    await q('UPDATE profiles SET autonomy = NULL WHERE id = $1', [profileA]);
+    await run(A, profileA);
+    byJob = await lanesOf();
+    expect(byJob.get(good)?.lane_reasons).toEqual(
+      expect.arrayContaining(['profile_one_tap', 'auto_unavailable', 'auto_not_confirmed']),
+    );
+    await q('DELETE FROM attempt_traces WHERE user_id = $1', [A]);
+    await q('DELETE FROM applications WHERE user_id = $1', [A]);
+    await q('UPDATE jobs SET board_id = NULL WHERE id = $1', [good]);
+  });
+
+  it('reranks the scored top jobs only and stores the model reason (part 3)', async () => {
+    const before = (await rows(profileA)).find((m) => m.jobId === jobs['good'])?.score ?? 0;
+    const out = await reranking.run(
+      { userId: A, profileId: profileA },
+      { workflowId: `t-${randomUUID()}` },
+    );
+    expect(out).toMatchObject({ status: 'done', scored: 2, knockedOut: 1, reranked: 2 });
+    expect(modelRequests).toHaveLength(1);
+    const user = modelRequests[0]?.user ?? '';
+    // S1 titles and skills only; the knocked-out job never goes to the model.
+    expect(user).toContain('Backend Engineer');
+    expect(user).toContain(SKILL_MARKER);
+    expect(user).not.toContain('190000');
+    expect(user).not.toContain('Job knockout');
+    expect(user).toMatch(/<untrusted id="[a-f0-9]{16}" field="jobs">/u);
+
+    const stored = await q<{
+      job_id: string;
+      components: { rerank: { value: number; note: string } };
+    }>('SELECT job_id, components FROM matches WHERE profile_id = $1 AND status = $2', [
+      profileA,
+      'scored',
+    ]);
+    expect(stored.rows).toHaveLength(2);
+    for (const r of stored.rows) {
+      expect(r.components.rerank.value).toBe(0);
+      expect(r.components.rerank.note).toMatch(new RegExp(`^${REASON_MARKER} for j[12]$`, 'u'));
+    }
+    const after = (await rows(profileA)).find((m) => m.jobId === jobs['good'])?.score ?? 0;
+    expect(after).toBeLessThan(before);
+    const ko = (await rows(profileA)).find((m) => m.jobId === jobs['knockout']);
+    expect(ko).toMatchObject({ status: 'knocked_out', score: 0 });
   });
 
   it('is idempotent, and marks a match filtered when the preferences change', async () => {
@@ -242,6 +381,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     expect(text).not.toContain(SKILL_MARKER);
     expect(text).not.toContain('190000');
     expect(text).not.toContain('Ruled out');
+    expect(text).not.toContain(REASON_MARKER);
   });
 
   it('coalesces refresh requests per profile and bucket in the outbox', async () => {

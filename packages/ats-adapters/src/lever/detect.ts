@@ -8,6 +8,7 @@ const HOSTS: Readonly<Record<string, string>> = {
   'jobs.lever.co': 'https://api.lever.co/v0/postings',
   'jobs.eu.lever.co': 'https://api.eu.lever.co/v0/postings',
 };
+export const LEVER_HOSTS: readonly string[] = Object.freeze(Object.keys(HOSTS));
 const SITE = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
 const POSTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
