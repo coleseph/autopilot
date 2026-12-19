@@ -461,6 +461,18 @@ describe('edge and cost', () => {
     platform.hasResourceProperties('AWS::WAFv2::WebACL', { Scope: 'REGIONAL' });
   });
 
+  it('the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)', () => {
+    const albs = Object.values(platform.findResources('AWS::ElasticLoadBalancingV2::LoadBalancer'));
+    expect(albs).toHaveLength(1);
+    for (const attr of [
+      { Key: 'routing.http.desync_mitigation_mode', Value: 'strictest' },
+      { Key: 'routing.http.drop_invalid_header_fields.enabled', Value: 'true' },
+    ])
+      platform.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
+        LoadBalancerAttributes: Match.arrayWith([attr]),
+      });
+  });
+
   it('has a monthly budget with alarms', () => {
     platform.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: { BudgetType: 'COST', TimeUnit: 'MONTHLY' },
