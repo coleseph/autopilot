@@ -32,7 +32,29 @@ export interface StripePort {
   cancelSubscription(subscriptionId: string, idempotencyKey: string): Promise<void>;
   /** Refund the paid amount of the subscription's latest invoice, once per idempotency key. */
   refundLatestInvoice(subscriptionId: string, idempotencyKey: string): Promise<RefundOutcome>;
+  /**
+   * Create the customer for one user, with `metadata.user_id` and nothing else: no email or name
+   * (Checkout collects what Stripe needs). The idempotency key makes a retry return the same one.
+   */
+  createCustomer(userId: string, idempotencyKey: string): Promise<string>;
+  /** A subscription Checkout Session for the price with this lookup key; returns its URL. */
+  createCheckoutSession(input: CheckoutInput): Promise<string>;
+  /** A Customer Portal session; returns its URL. */
+  createPortalSession(customerId: string, returnUrl: string): Promise<string>;
 }
+
+export interface CheckoutInput {
+  readonly customerId: string;
+  readonly userId: string;
+  readonly priceLookupKey: string;
+  readonly successUrl: string;
+  readonly cancelUrl: string;
+  readonly idempotencyKey: string;
+}
+
+/** Stripe-hosted pages only: a session URL from anywhere else is refused, never followed. */
+export const STRIPE_HOSTED_URL =
+  /^https:\/\/(checkout|billing)\.stripe\.com\/[A-Za-z0-9/_#%=?&.-]{1,2000}$/u;
 
 /** Stripe ids the port accepts: a fixed prefix and a short opaque tail, never free text. */
 export const StripeCustomerIdSchema = z.string().regex(/^cus_[A-Za-z0-9]{1,64}$/u);

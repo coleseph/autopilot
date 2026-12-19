@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   'unsupported_media_type',
   'method_not_allowed',
   'internal',
+  'unavailable',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -54,4 +55,5 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   unsupported_media_type: 415,
   method_not_allowed: 405,
   internal: 500,
+  unavailable: 503,
 };

@@ -57,7 +57,11 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
     billing: {
+      checkout: (...a: ArgsTuple<R['billing.checkout']>) =>
+        callRoute(routes['billing.checkout'], a[0], opts),
       get: (...a: ArgsTuple<R['billing.get']>) => callRoute(routes['billing.get'], a[0], opts),
+      portal: (...a: ArgsTuple<R['billing.portal']>) =>
+        callRoute(routes['billing.portal'], a[0], opts),
       stripe_webhook: (...a: ArgsTuple<R['billing.stripe_webhook']>) =>
         callRoute(routes['billing.stripe_webhook'], a[0], opts),
     },

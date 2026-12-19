@@ -56,7 +56,7 @@ import {
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { queueAccept, queueList, queueSkip } from './queue';
-import { billingGet, billingStripeWebhook } from './billing';
+import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
 import { contactsAdd, contactsList, contactsMarkSuppressed, optOut } from './outreach';
 import {
@@ -139,6 +139,8 @@ export const routes = {
   'queue.skip': queueSkip,
   'billing.get': billingGet,
   'billing.stripe_webhook': billingStripeWebhook,
+  'billing.checkout': billingCheckout,
+  'billing.portal': billingPortal,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

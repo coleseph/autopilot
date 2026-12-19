@@ -57,3 +57,14 @@ changed in the last 40 days. It covers missed webhooks. Each account gets one ru
 (`billing.reconcile:<date>:<user>`). An account whose last sync is older than 26 hours is counted
 as stale and reported through `onStale`. Alarm on any stale count. It means Stripe calls are failing
 or the job is not running.
+
+## Checkout and the Customer Portal
+
+- `POST /v1/billing/checkout` (body `{ product: 'pro_monthly' }`) creates the Stripe customer on first use (idempotency key `autopilot:customer:<userId>`, metadata `user_id` only), links it in `billing_customers` under `billing_sync`, and returns a Checkout Session URL. Success, cancel and return URLs come from `WEB_ORIGIN` only. A second click in the same minute reuses `autopilot:checkout:<userId>:<minute>`, so Stripe returns the same session.
+- An account with a paid plan gets 409. The plan never changes here: it changes only when the webhook's sync reads the new subscription from Stripe.
+- `POST /v1/billing/portal` needs step-up and an existing customer (409 otherwise), and is audited as `billing.portal_opened`.
+- Any Stripe failure answers 503 `unavailable`. The log line `billing.stripe_failed` carries only the operation and the Stripe error type and code, never the message (it can echo ids). A burst of these means Stripe is down or the restricted key lacks a permission (see the key scopes in docs/design/T-508.md section 9).
+
+## Account deletion
+
+The `stripe.cancel` deletion hook (`stripeDeletionHook` in apps/workers/src/billing) runs before the database delete. It cancels every subscription that has not ended, keyed `autopilot:delete:cancel:<sub>`, so a retry repeats nothing. It keeps the Stripe customer, because invoices are financial records. If Stripe is down the hook throws and the deletion retries later with the account still intact.
