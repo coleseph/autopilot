@@ -26,4 +26,11 @@ export const billingSyncHandler = (workflow: WorkflowDefinition<BillingSyncInput
     stripeEventId: p.stripeEventId,
   }));
 
+export {
+  METER_EVENT_NAME,
+  METER_MAX_AGE_DAYS,
+  reportMeterUsage,
+  type MeterReportDeps,
+  type MeterReportSummary,
+} from './meter.js';
 export { stripeDeletionHook, type StripeDeletionHookDeps } from './deletion-hook.js';

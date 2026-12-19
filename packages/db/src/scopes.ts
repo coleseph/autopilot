@@ -76,11 +76,20 @@ export const SYSTEM_SCOPES = {
   },
   /**
    * Nightly billing reconcile (T-508): lists the user ids to re-sync from Stripe through the
-   * app_billing_reconcile_users() SECURITY DEFINER function (migration 0034); no cross-user policy.
+   * app_billing_reconcile_users() SECURITY DEFINER function (migration 0035); no cross-user policy.
    */
   billing_reconcile: {
     subject: 'none',
     description: 'List accounts whose plan should be re-checked with Stripe',
+  },
+  /**
+   * Stripe meter reporter (T-508 section 8): lists user ids with usage still to report through the
+   * app_billing_meter_users() SECURITY DEFINER function (migration 0040); no cross-user policy.
+   * Each user's rows are then read and marked under `billing_sync` for that user.
+   */
+  billing_meter: {
+    subject: 'none',
+    description: 'List accounts with usage still to report to Stripe',
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
@@ -103,7 +112,7 @@ export const SYSTEM_SCOPES = {
   },
   /**
    * Break-glass review (T-512): records `breakglass.use` in the audit log of each user a break-glass
-   * session touched, through app_breakglass_record_use() (migration 0039); no cross-user policy.
+   * session touched, through app_breakglass_record_use() (migration 0040); no cross-user policy.
    */
   breakglass_review: {
     subject: 'none',

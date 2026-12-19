@@ -338,6 +338,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
     });
     expect(later.stale).toBe(later.started);
     expect(stale).toEqual([later.started]);
+    expect(later.duplicateCustomers).toBeNull();
+  });
+
+  it('reconcile flags an account that owns two Stripe customers (orphan after 24 h)', async () => {
+    const owner =
+      (
+        await q<{ user_id: string }>(
+          'SELECT user_id FROM subscriptions WHERE stripe_subscription_id IS NOT NULL LIMIT 1',
+        )
+      ).rows[0]?.user_id ?? '';
+    stripe.extraCustomers.push({ id: 'cus_orphanA', userId: owner });
+    stripe.extraCustomers.push({ id: 'cus_orphanB', userId: owner });
+    const flagged: number[] = [];
+    const r = await reconcileBilling({
+      data,
+      workflow,
+      stripe,
+      now: () => new Date(NOW.getTime() + 3 * DAY),
+      onDuplicateCustomers: (n) => flagged.push(n),
+    });
+    expect(r.duplicateCustomers).toBe(1);
+    expect(flagged).toEqual([1]);
   });
 
   it('checkpoints hold counts only: no Stripe ids or card data', async () => {

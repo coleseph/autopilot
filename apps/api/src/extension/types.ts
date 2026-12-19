@@ -60,7 +60,11 @@ export interface ResumeFileResult {
 
 /** The files service's presigner (FilesService.downloadUrl): clean, non-DEK files of the owner only. */
 export interface ResumeDownloads {
-  downloadUrl(userId: string, fileId: string): Promise<{ url: string; expiresInSeconds: number }>;
+  downloadUrl(
+    userId: string,
+    fileId: string,
+    opts: { readonly ttlSeconds: number },
+  ): Promise<{ url: string; expiresInSeconds: number }>;
 }
 
 export interface ExtensionServiceOptions {

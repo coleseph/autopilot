@@ -45,12 +45,14 @@ export const AUDIT_ACTIONS = [
   'answers.s3_fill_read',
   'application.submit.observed',
   'application.submit.undo',
+  'extension.file_read',
   'contact.add',
   'contact.mark_suppressed',
   'outreach.optout',
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
   'billing.portal_opened',
+  'billing.usage_credit_needed',
   'support.billing.allow_card',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -102,12 +104,14 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'answers.s3_fill_read': 'T-408',
   'application.submit.observed': 'T-408',
   'application.submit.undo': 'T-408',
+  'extension.file_read': 'T-408',
   'contact.add': 'T-604',
   'contact.mark_suppressed': 'T-604',
   'outreach.optout': 'T-604',
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
   'billing.portal_opened': 'T-508',
+  'billing.usage_credit_needed': 'T-508',
   'support.billing.allow_card': 'T-508',
 };
 
@@ -118,6 +122,7 @@ export const AUDIT_TARGET_TYPES = [
   'job',
   'profile',
   'answer',
+  'file',
   'export',
   'consent',
   'integration',

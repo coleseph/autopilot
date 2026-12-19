@@ -33,3 +33,15 @@ Option 2.
 ## Unblocks
 
 T-510 gate G11.
+
+## Refinement (T-508, 2026-12-19): Stripe secrets by role
+
+Account deletion runs on the privacy role (`workflowAllowed` keeps `account.deletion` there), so the `stripe.cancel` deletion hook runs on `PrivacyWorkers` and that role needs the Stripe API key. Each Stripe secret goes only to the roles below:
+
+| Secret                    | api                             | workers                                | privacyWorkers                    |
+| ------------------------- | ------------------------------- | -------------------------------------- | --------------------------------- |
+| `stripe-secret-key`       | yes (Checkout, Customer Portal) | yes (`billing.sync`, meter, reconcile) | yes (`stripe.cancel` at deletion) |
+| `stripe-webhook-secret`   | yes (webhook verification)      | no                                     | no                                |
+| `stripe-billing-hmac-key` | no                              | yes (card fingerprint HMAC)            | no                                |
+
+The privacy role uses the key only to list and cancel subscriptions. It never sees card data or `K_billing`. Today one ECS execution role reads every app secret, because no task definition exists yet. When the task definitions land, each service gets only the secrets in its column, and an infra policy test pins this table (T-508 part 3c).

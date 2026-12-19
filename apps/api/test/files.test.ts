@@ -51,6 +51,12 @@ describe('upload policy', () => {
     const dl = await svc.downloadUrl(USER_A, u.fileId);
     expect(dl.url).toContain('response-content-disposition=attachment');
     expect(dl.expiresInSeconds).toBeLessThanOrEqual(600);
+    // A caller may shorten the link, never lengthen it (clamped to 30..300 s).
+    expect((await svc.downloadUrl(USER_A, u.fileId, { ttlSeconds: 90 })).expiresInSeconds).toBe(90);
+    expect((await svc.downloadUrl(USER_A, u.fileId, { ttlSeconds: 1 })).expiresInSeconds).toBe(30);
+    expect((await svc.downloadUrl(USER_A, u.fileId, { ttlSeconds: 86_400 })).expiresInSeconds).toBe(
+      300,
+    );
   });
 
   it('EICAR test file is quarantined and never served (AC 1)', async () => {

@@ -41,6 +41,21 @@ export interface StripePort {
   createCheckoutSession(input: CheckoutInput): Promise<string>;
   /** A Customer Portal session; returns its URL. */
   createPortalSession(customerId: string, returnUrl: string): Promise<string>;
+  /**
+   * Send one meter event. Stripe dedupes by `identifier`; the idempotency key makes a network retry
+   * safe. Stripe allows one call at a time per customer and meter, so callers serialize them.
+   */
+  reportMeterEvent(event: MeterEventInput): Promise<void>;
+  /** Every customer whose `metadata.user_id` is this user (reconcile flags more than one). */
+  customersForUser(userId: string): Promise<readonly string[]>;
+}
+
+export interface MeterEventInput {
+  readonly eventName: string;
+  readonly customerId: string;
+  readonly value: number;
+  readonly identifier: string;
+  readonly timestamp: Date;
 }
 
 export interface CheckoutInput {
@@ -61,6 +76,10 @@ export const StripeCustomerIdSchema = z.string().regex(/^cus_[A-Za-z0-9]{1,64}$/
 export const StripeSubscriptionIdSchema = z.string().regex(/^sub_[A-Za-z0-9]{1,64}$/u);
 /** Stripe idempotency keys are at most 255 characters. */
 export const IdempotencyKeySchema = z.string().min(1).max(255);
+/** A user id: the only text that goes into a Stripe search query. */
+export const UserIdSchema = z.uuid();
+/** Meter event identifiers are our usage_ledger ids. */
+export const MeterIdentifierSchema = z.uuid();
 
 /** One retained K_billing key. Rotation adds a higher version and keeps the old ones. */
 export interface FingerprintKey {

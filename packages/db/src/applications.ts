@@ -16,8 +16,10 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
+import { auditEvents } from './schema/platform.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import type { Tx } from './tx.js';
 
@@ -155,6 +157,31 @@ export async function applyTransition(
       },
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
+  }
+  if (result.to === 'submitted') {
+    // Metered in the same transaction as the act (T-508 section 8); once per application.
+    await recordUsage(tx, {
+      userId: row.userId,
+      meter: 'applications_submitted',
+      quantity: 1,
+      sourceId: row.id,
+      at: new Date(),
+    });
+  }
+  if (result.event === 'undo_observed_submit') {
+    // The submit did not really happen: it must not be billed (T-508).
+    const voided = await voidUsage(tx, row.userId, 'applications_submitted', row.id);
+    if (voided === 'already_sent') {
+      await tx.insert(auditEvents).values({
+        userId: row.userId,
+        actor: result.actor,
+        action: 'billing.usage_credit_needed',
+        targetType: 'application',
+        targetId: row.id,
+        reason: 'policy',
+        traceId: input.trace.traceId,
+      });
+    }
   }
   return { ...result, applicationId: row.id, eventId };
 }
