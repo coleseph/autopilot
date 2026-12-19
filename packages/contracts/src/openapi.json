@@ -3067,6 +3067,647 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/practice/sessions": {
+      "post": {
+        "operationId": "practice.create",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "questionKey": {
+                    "type": "string",
+                    "pattern": "^(pack|req|common):[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "mode": { "type": "string", "enum": ["voice", "text"] }
+                },
+                "required": ["questionKey", "mode"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "mode": { "type": "string", "enum": ["voice", "text"] },
+                    "status": {
+                      "type": "string",
+                      "enum": ["awaiting_answer", "transcribing", "scoring", "done", "failed"]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "stt_failed",
+                            "too_short",
+                            "too_long",
+                            "no_speech",
+                            "score_unavailable"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "questionKey": {
+                      "type": "string",
+                      "pattern": "^(pack|req|common):[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "questionText": { "type": "string" },
+                    "transcript": { "type": ["string", "null"] },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "overall": { "type": "integer", "minimum": 0, "maximum": 100 },
+                            "dimensions": {
+                              "type": "object",
+                              "properties": {
+                                "star": { "type": ["number", "null"] },
+                                "specificity": { "type": ["number", "null"] },
+                                "result": { "type": ["number", "null"] },
+                                "relevance": { "type": ["number", "null"] },
+                                "length": { "type": ["number", "null"] },
+                                "pace": { "type": ["number", "null"] },
+                                "fillers": { "type": ["number", "null"] }
+                              },
+                              "required": [
+                                "star",
+                                "specificity",
+                                "result",
+                                "relevance",
+                                "length",
+                                "pace",
+                                "fillers"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "modelScored": { "type": "boolean" },
+                            "tips": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "dimension": { "type": "string" },
+                                  "text": { "type": "string" }
+                                },
+                                "required": ["dimension", "text"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "worked": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "part": { "type": "string" },
+                                  "quote": { "type": "string" }
+                                },
+                                "required": ["part", "quote"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "metrics": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "speakingMs": { "type": "number" },
+                                    "words": { "type": "number" },
+                                    "wpm": { "type": "number" },
+                                    "fillers": { "type": "number" }
+                                  },
+                                  "required": ["speakingMs", "words", "wpm", "fillers"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "overall",
+                            "dimensions",
+                            "modelScored",
+                            "tips",
+                            "worked",
+                            "metrics"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "mode",
+                    "status",
+                    "failure",
+                    "questionKey",
+                    "questionText",
+                    "transcript",
+                    "score",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/practice/sessions/{sessionId}/answer": {
+      "post": {
+        "operationId": "practice.answer",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string", "maxLength": 4000 },
+                  "fileId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "durationMs": { "type": "integer", "minimum": 1, "maximum": 180000 }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "mode": { "type": "string", "enum": ["voice", "text"] },
+                    "status": {
+                      "type": "string",
+                      "enum": ["awaiting_answer", "transcribing", "scoring", "done", "failed"]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "stt_failed",
+                            "too_short",
+                            "too_long",
+                            "no_speech",
+                            "score_unavailable"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "questionKey": {
+                      "type": "string",
+                      "pattern": "^(pack|req|common):[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "questionText": { "type": "string" },
+                    "transcript": { "type": ["string", "null"] },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "overall": { "type": "integer", "minimum": 0, "maximum": 100 },
+                            "dimensions": {
+                              "type": "object",
+                              "properties": {
+                                "star": { "type": ["number", "null"] },
+                                "specificity": { "type": ["number", "null"] },
+                                "result": { "type": ["number", "null"] },
+                                "relevance": { "type": ["number", "null"] },
+                                "length": { "type": ["number", "null"] },
+                                "pace": { "type": ["number", "null"] },
+                                "fillers": { "type": ["number", "null"] }
+                              },
+                              "required": [
+                                "star",
+                                "specificity",
+                                "result",
+                                "relevance",
+                                "length",
+                                "pace",
+                                "fillers"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "modelScored": { "type": "boolean" },
+                            "tips": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "dimension": { "type": "string" },
+                                  "text": { "type": "string" }
+                                },
+                                "required": ["dimension", "text"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "worked": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "part": { "type": "string" },
+                                  "quote": { "type": "string" }
+                                },
+                                "required": ["part", "quote"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "metrics": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "speakingMs": { "type": "number" },
+                                    "words": { "type": "number" },
+                                    "wpm": { "type": "number" },
+                                    "fillers": { "type": "number" }
+                                  },
+                                  "required": ["speakingMs", "words", "wpm", "fillers"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "overall",
+                            "dimensions",
+                            "modelScored",
+                            "tips",
+                            "worked",
+                            "metrics"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "mode",
+                    "status",
+                    "failure",
+                    "questionKey",
+                    "questionText",
+                    "transcript",
+                    "score",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "practice_session",
+          "idParam": "sessionId"
+        }
+      }
+    },
+    "/v1/practice/sessions/{sessionId}": {
+      "get": {
+        "operationId": "practice.get",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "mode": { "type": "string", "enum": ["voice", "text"] },
+                    "status": {
+                      "type": "string",
+                      "enum": ["awaiting_answer", "transcribing", "scoring", "done", "failed"]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "stt_failed",
+                            "too_short",
+                            "too_long",
+                            "no_speech",
+                            "score_unavailable"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "questionKey": {
+                      "type": "string",
+                      "pattern": "^(pack|req|common):[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "questionText": { "type": "string" },
+                    "transcript": { "type": ["string", "null"] },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "overall": { "type": "integer", "minimum": 0, "maximum": 100 },
+                            "dimensions": {
+                              "type": "object",
+                              "properties": {
+                                "star": { "type": ["number", "null"] },
+                                "specificity": { "type": ["number", "null"] },
+                                "result": { "type": ["number", "null"] },
+                                "relevance": { "type": ["number", "null"] },
+                                "length": { "type": ["number", "null"] },
+                                "pace": { "type": ["number", "null"] },
+                                "fillers": { "type": ["number", "null"] }
+                              },
+                              "required": [
+                                "star",
+                                "specificity",
+                                "result",
+                                "relevance",
+                                "length",
+                                "pace",
+                                "fillers"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "modelScored": { "type": "boolean" },
+                            "tips": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "dimension": { "type": "string" },
+                                  "text": { "type": "string" }
+                                },
+                                "required": ["dimension", "text"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "worked": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "part": { "type": "string" },
+                                  "quote": { "type": "string" }
+                                },
+                                "required": ["part", "quote"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "metrics": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "speakingMs": { "type": "number" },
+                                    "words": { "type": "number" },
+                                    "wpm": { "type": "number" },
+                                    "fillers": { "type": "number" }
+                                  },
+                                  "required": ["speakingMs", "words", "wpm", "fillers"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "overall",
+                            "dimensions",
+                            "modelScored",
+                            "tips",
+                            "worked",
+                            "metrics"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "mode",
+                    "status",
+                    "failure",
+                    "questionKey",
+                    "questionText",
+                    "transcript",
+                    "score",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "practice_session",
+          "idParam": "sessionId"
+        }
+      },
+      "delete": {
+        "operationId": "practice.delete",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "practice_session",
+          "idParam": "sessionId"
+        }
+      }
+    },
+    "/v1/practice/queue": {
+      "get": {
+        "operationId": "practice.queue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionKey": {
+                            "type": "string",
+                            "pattern": "^(pack|req|common):[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "questionText": { "type": "string" },
+                          "reason": { "type": "string", "enum": ["due", "new_pack", "common"] },
+                          "box": {
+                            "anyOf": [
+                              { "type": "integer", "minimum": 1, "maximum": 5 },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": ["questionKey", "questionText", "reason", "box"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/openapi.json": {
       "get": {
         "operationId": "meta.openapi",

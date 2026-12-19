@@ -19,6 +19,7 @@ import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { OutreachService } from '../src/outreach/types';
+import type { PracticeService } from '../src/practice/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
@@ -187,6 +188,27 @@ export const fakeOutreach: OutreachService = {
   add: () => Promise.resolve('added'),
   markSuppressed: () => Promise.resolve(),
   optOut: () => Promise.resolve(),
+};
+
+/** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
+const PRACTICE_VIEW = {
+  id: R1,
+  mode: 'text' as const,
+  status: 'awaiting_answer' as const,
+  failure: null,
+  questionKey: 'common:q1',
+  questionText: 'Tell me about a time you led a project.',
+  transcript: null,
+  score: null,
+  createdAt: '2026-12-19T00:00:00.000Z',
+};
+export const fakePractice: PracticeService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(PRACTICE_VIEW),
+  answer: () => Promise.resolve(PRACTICE_VIEW),
+  get: () => Promise.resolve(PRACTICE_VIEW),
+  delete: () => Promise.resolve(),
+  queue: () => Promise.resolve([]),
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
@@ -392,6 +414,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
+    practice: fakePractice,
     logger: {
       error: (o) => void errors.push(o),
       warn: (o) => void warnings.push(o),

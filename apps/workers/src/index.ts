@@ -20,3 +20,4 @@ export * from './apply/index.js';
 export * from './draft/index.js';
 export * from './billing/index.js';
 export * from './runtime/index.js';
+export * from './practice/index.js';
