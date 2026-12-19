@@ -1,0 +1,1391 @@
+# Data classification register
+
+Generated from `register/classification.py` by `tools/gen.py`; edit the register, not this file. T-101 builds the schema against this register and a CI test keeps them in step.
+
+## 1. Classes and handling rules
+
+| Class | Meaning | At rest | In transit / to models | Logs and traces | Access |
+|---|---|---|---|---|---|
+| **S3** special category | EEO race/ethnicity/gender, disability, veteran, criminal history, date of birth, government IDs, and objects that contain them (traces, exports, submitted-answer snapshots) | Field-level AES-256-GCM with the user's DEK (row id as AAD); objects DEK-encrypted before upload | Never to any model (`never_llm`); decrypted only in the fill-plan builder or an export the user requested with step-up | Never logged, not even redacted | Owner only; support never; view audited |
+| **S2** sensitive PII | Contact details, resume files, work authorization, salary, location, email metadata, third-party contacts, credentials | RDS/S3 encryption with KMS; credentials (K) with a dedicated KMS key; identifiers that only need matching stored as keyed hashes (H) | TLS 1.2+; only to model routes that declare the field, and never if flagged N | Redacted by the logger | Owner via RLS; support only with a user grant |
+| **S1** user content | Experience facts, answers that are not S2/S3, tailored materials, preferences, scores, ids, timestamps | Storage-level encryption | Model routes that declare the field | Allowed as ids/enums; free text redacted | Owner via RLS |
+| **S0** public | Job postings, boards, companies, title catalog, intent taxonomy | Storage-level encryption | Unrestricted | Allowed | All users read; only workers write |
+
+Flags: **E** field-level DEK encryption (`enc_*`), **K** dedicated KMS key, **H** keyed hash only, **N** `never_llm`, **U** untrusted third-party text (prompt-injection carrier; read only by tool-less, schema-only routes), **P** pointer (class is that of the referenced object).
+
+Free-text S1 fields can hold anything a user types. They are treated as S1 by default; the redacting logger never prints free text at all, and user content is never used for cross-user analytics.
+
+## 2. Summary
+
+72 tables, 731 columns: 5 S3, 52 S2, 465 S1, 209 S0.
+
+| Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
+|---|---|---|---|---|---|---|
+| [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
+| [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
+| [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`profile_titles`](#profile_titles) | Profiles | user | yes | S1 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`profile_preferences`](#profile_preferences) | Profiles | user | yes | S2 | T-204 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`profile_resume_variants`](#profile_resume_variants) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`profile_answer_overrides`](#profile_answer_overrides) | Profiles | user | yes | S3 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_items`](#experience_items) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_facts`](#experience_facts) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`voice_profile`](#voice_profile) | Experience | user | yes | S1 | T-209 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
+| [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
+| [`answers`](#answers) | Answers | user | yes | S3 | T-206 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`question_observations`](#question_observations) | Answers | user | yes | S1 | T-205 | 18 months, then aggregated |
+| [`title_catalog`](#title_catalog) | Catalog | global | no | S0 | T-201 | versioned |
+| [`title_families`](#title_families) | Catalog | global | no | S0 | T-201 | versioned |
+| [`title_family_question_packs`](#title_family_question_packs) | Catalog | global | no | S0 | T-207 | versioned |
+| [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
+| [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
+| [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
+| [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
+| [`job_raw`](#job_raw) | Discovery | global | no | S0 | T-301 | 90 days |
+| [`job_requirements`](#job_requirements) | Discovery | global | no | S0 | T-306 | with the job |
+| [`job_knockouts`](#job_knockouts) | Discovery | global | no | S0 | T-306 | with the job |
+| [`job_embeddings`](#job_embeddings) | Discovery | global | no | S0 | T-308 | with the job |
+| [`saved_links`](#saved_links) | Discovery | user | yes | S1 | T-408 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`matches`](#matches) | Matching | user | yes | S1 | T-309 | until job closes + 1 year |
+| [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`application_snapshots`](#application_snapshots) | Applying | user | yes | S3 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`form_schemas`](#form_schemas) | Applying | global | no | S0 | T-405 | versioned |
+| [`field_mappings`](#field_mappings) | Applying | global | no | S0 | T-405 | versioned |
+| [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
+| [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
+| [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
+| [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`email_events`](#email_events) | Inbox | user | yes | S2 | T-504 | 18 months |
+| [`undo_log`](#undo_log) | Inbox | user | yes | S1 | T-504 | 30 days |
+| [`outcome_facts`](#outcome_facts) | Insights | user | yes | S1 | T-507 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`recommendations`](#recommendations) | Insights | user | yes | S1 | T-507 | 1 year |
+| [`interview_items`](#interview_items) | Coach/agents | user | yes | S2 | T-506 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
+| [`agent_runs`](#agent_runs) | Coach/agents | user | yes | S1 | T-607 | 1 year |
+| [`agent_actions`](#agent_actions) | Coach/agents | user | yes | S2 | T-607 | 1 year |
+| [`outbound_drafts`](#outbound_drafts) | Coach/agents | user | yes | S2 | T-607 | 1 year |
+| [`contacts`](#contacts) | Coach/agents | user | yes | S2 | T-604 | 1 year after last use; deleted with the user |
+| [`contact_suppressions`](#contact_suppressions) | Coach/agents | system | no | S2 | T-604 | kept indefinitely (opt-out proof) |
+| [`portfolio_sites`](#portfolio_sites) | Coach/agents | user | yes | S1 | T-605 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`files`](#files) | Platform | user | yes | S2 | T-109 | with the owning record |
+| [`export_jobs`](#export_jobs) | Platform | user | yes | S3 | T-210 | archive 7 days, row 1 year |
+| [`deletion_requests`](#deletion_requests) | Platform | system | no | S1 | T-210 | 3 years (proof of deletion) |
+| [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
+| [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
+| [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
+| [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
+| [`stripe_webhook_events`](#stripe_webhook_events) | Platform | system | no | S1 | T-508 | 90 days |
+| [`feature_flags`](#feature_flags) | Platform | global | no | S0 | T-111 | kept |
+| [`feature_flag_overrides`](#feature_flag_overrides) | Platform | user | yes | S1 | T-111 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`outbox`](#outbox) | Platform | system | yes | S1 | T-107 | 7 days after delivery |
+| [`dbos_workflow_state`](#dbos_workflow_state) | Platform | system | no | S1 | T-107 | 30 days after completion |
+| [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
+| [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
+| [`staff_users`](#staff_users) | Platform | system | no | S2 | T-512 | employment + 1 year |
+| [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
+
+## 3. Columns by table
+
+### Identity
+
+#### users
+
+Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7; also the RLS key (policy id = app.user_id) |
+| `workos_user_id` | S2 | N | WorkOS AuthKit user id, external reference (ADR-0006) |
+| `email` | S2 | N | login email; also the base of the +jobs address (D-04b) |
+| `email_verified_at` | S1 |  |  |
+| `display_name` | S2 | N |  |
+| `legal_name` | S2 | N | name used on applications; resolved into fill plans, not prompts |
+| `phone` | S2 | N |  |
+| `wrapped_dek` | S2 | K | user DEK wrapped by the environment KMS key; destroyed on deletion |
+| `dek_version` | S1 |  |  |
+| `plus_tag` | S1 |  | default 'jobs' (D-04b) |
+| `status` | S1 |  | active \| disabled \| pending_deletion |
+| `deleted_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### user_settings
+
+Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `timezone` | S1 |  |  |
+| `locale` | S1 |  |  |
+| `notification_prefs` | S1 |  | jsonb |
+| `quiet_hours` | S1 |  |  |
+| `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### extension_pairings
+
+Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke or expiry
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `token_hash` | S2 | H | short-lived, audience 'extension' |
+| `refresh_family_id` | S1 |  | refresh-token rotation family; reuse revokes the family |
+| `device_label` | S2 |  |  |
+| `audience` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### consents
+
+Owner **user** · RLS **yes** · item T-210 · retention: life of account + 3 years (legal proof), then deleted
+
+Append-only (new row per change).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `purpose` | S1 |  | tos \| privacy \| gmail \| voice_audio \| llm_processing \| agent_sending \| auto_lane |
+| `policy_version` | S1 |  |  |
+| `granted` | S1 |  |  |
+| `granted_at` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `source` | S1 |  | onboarding \| settings \| oauth |
+| `ip_hash` | S2 | H |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Profiles
+
+#### profiles
+
+Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S1 |  |  |
+| `is_default` | S1 |  |  |
+| `autonomy` | S1 |  | manual \| one_tap \| auto |
+| `daily_cap` | S1 |  | bounded by the hard ceiling in T-311 |
+| `weekly_cap` | S1 |  |  |
+| `fit_threshold` | S1 |  |  |
+| `contact_email_override` | S2 | N |  |
+| `archived_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### profile_titles
+
+Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `title_id` | S1 |  | FK title_catalog |
+| `seniority_level_id` | S1 |  |  |
+| `priority` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### profile_preferences
+
+Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `comp_floor` | S2 |  |  |
+| `comp_target` | S2 |  |  |
+| `comp_currency` | S1 |  |  |
+| `comp_basis` | S1 |  | base \| total |
+| `locations` | S2 |  | jsonb: places + radius |
+| `home_geo` | S2 | N | geocoded point; never leaves the matcher |
+| `work_modes` | S1 |  |  |
+| `relocation_ok` | S2 |  |  |
+| `company_sizes` | S1 |  |  |
+| `industries` | S1 |  |  |
+| `excluded_company_ids` | S1 |  |  |
+| `visa_sponsorship_needed` | S2 |  | risky intent; never composed |
+| `start_date` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### profile_resume_variants
+
+Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `file_id` | S2 | P | FK files |
+| `label` | S1 |  |  |
+| `is_primary` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### profile_answer_overrides
+
+Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `intent_id` | S0 |  |  |
+| `value` | S2 |  | only for intents whose sensitivity is below S3 |
+| `enc_value` | S3 | EN | only for S3 intents; CHECK constraint keeps value NULL then |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Experience
+
+#### experience_items
+
+Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `employer` | S1 |  |  |
+| `title` | S1 |  |  |
+| `start_date` | S1 |  |  |
+| `end_date` | S1 |  |  |
+| `location` | S2 |  |  |
+| `employment_type` | S1 |  |  |
+| `source_file_id` | S2 | P |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### experience_facts
+
+Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `experience_item_id` | S1 |  |  |
+| `text` | S1 |  |  |
+| `metric_value` | S1 |  |  |
+| `metric_unit` | S1 |  |  |
+| `tools` | S1 |  |  |
+| `source_span` | S1 |  | offsets into the parsed resume text |
+| `never_use` | S1 |  |  |
+| `is_public` | S1 |  | T-605 publishes only facts with is_public |
+| `user_verified_at` | S1 |  |  |
+| `embedding` | S1 |  | vector; embeddings can leak content, so S1 not S0 |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### projects
+
+Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S1 |  |  |
+| `description` | S1 |  |  |
+| `url` | S1 |  |  |
+| `fact_ids` | S1 |  |  |
+| `is_public` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### skills
+
+Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S1 |  |  |
+| `level` | S1 |  |  |
+| `years` | S1 |  |  |
+| `source` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### voice_profile
+
+Owner **user** · RLS **yes** · item T-209 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `sample_file_ids` | S1 | P |  |
+| `style_features` | S1 |  | jsonb |
+| `banned_phrases` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Answers
+
+#### question_intents
+
+Owner **global** · RLS **no** · item T-205 · retention: versioned; never deleted
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `key` | S0 |  |  |
+| `version` | S0 |  |  |
+| `label` | S0 |  |  |
+| `risk_class` | S0 |  | risky intents only use confirmed answers |
+| `sensitivity` | S0 |  | S0..S3: decides value vs enc_value storage and never_llm |
+| `answer_type` | S0 |  |  |
+| `inheritance_rule` | S0 |  |  |
+| `exemplars` | S0 |  | reviewed text only; no user data |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### intent_lexicon
+
+Owner **global** · RLS **no** · item T-205 · retention: versioned
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `intent_id` | S0 |  |  |
+| `pattern` | S0 |  | regex built from escaped phrases only |
+| `kind` | S0 |  |  |
+| `weight` | S0 |  |  |
+| `version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### answers
+
+Owner **user** · RLS **yes** · item T-206 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Viewing or changing an S3 answer writes an audit event (T-206).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `intent_id` | S0 |  |  |
+| `value` | S2 |  | S1/S2 intents: work authorization, salary, notice period, links |
+| `enc_value` | S3 | EN | S3 intents: EEO, veteran, disability, criminal history, DOB, government ID |
+| `source` | S1 |  | user \| pack \| composed; risky intents must be user |
+| `fact_ids` | S1 |  |  |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### question_observations
+
+Owner **user** · RLS **yes** · item T-205 · retention: 18 months, then aggregated
+
+Promotion to a global exemplar strips the user link and needs review (AB-16).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `ats` | S0 |  |  |
+| `raw_text` | S1 | U | employer-authored label, linked to the user |
+| `normalized_text` | S1 | U |  |
+| `intent_id` | S0 |  |  |
+| `confidence` | S1 |  |  |
+| `method` | S1 |  | lexicon \| embedding \| model \| user |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Catalog
+
+#### title_catalog
+
+Owner **global** · RLS **no** · item T-201 · retention: versioned
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `title` | S0 |  |  |
+| `normalized` | S0 |  |  |
+| `onet_code` | S0 |  |  |
+| `family_id` | S0 |  |  |
+| `synonyms` | S0 |  |  |
+| `source` | S0 |  |  |
+| `attribution` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### title_families
+
+Owner **global** · RLS **no** · item T-201 · retention: versioned
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `name` | S0 |  |  |
+| `track` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### title_family_question_packs
+
+Owner **global** · RLS **no** · item T-207 · retention: versioned
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `family_id` | S0 |  |  |
+| `intent_id` | S0 |  |  |
+| `prompt_text` | S0 |  |  |
+| `help_text` | S0 |  |  |
+| `answer_type` | S0 |  |  |
+| `position` | S0 |  |  |
+| `version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### seniority_levels
+
+Owner **global** · RLS **no** · item T-201 · retention: versioned
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `key` | S0 |  |  |
+| `label` | S0 |  |  |
+| `rank` | S0 |  |  |
+| `track` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+### Discovery
+
+#### companies
+
+Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `name` | S0 |  |  |
+| `normalized_name` | S0 |  |  |
+| `domain` | S0 |  |  |
+| `size_band` | S0 |  |  |
+| `industry` | S0 |  |  |
+| `added_by_user_id` | S1 |  | never exposed to other users or in public APIs |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### company_boards
+
+Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `company_id` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `url` | S0 |  |  |
+| `health` | S0 |  |  |
+| `last_checked_at` | S0 |  |  |
+| `etag` | S0 |  |  |
+| `failure_count` | S0 |  |  |
+| `retired_at` | S0 |  |  |
+| `discovered_via` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_sources
+
+Owner **global** · RLS **no** · item T-301 · retention: kept
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `key` | S0 |  |  |
+| `name` | S0 |  |  |
+| `terms_flags` | S0 |  | attribution, call limits, commercial use |
+| `licence_note` | S0 |  |  |
+| `enabled` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### jobs
+
+Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 years for analytics
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `source_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `board_id` | S0 |  |  |
+| `external_id` | S0 |  |  |
+| `canonical_url` | S0 | U |  |
+| `title` | S0 | U |  |
+| `title_id` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `location` | S0 | U |  |
+| `remote_type` | S0 |  |  |
+| `comp_min` | S0 |  |  |
+| `comp_max` | S0 |  |  |
+| `comp_currency` | S0 |  |  |
+| `description_text` | S0 | U | prompt-injection carrier |
+| `posted_at` | S0 |  |  |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `content_hash` | S0 |  |  |
+| `version` | S0 |  |  |
+| `terms_flags` | S0 |  |  |
+| `ghost_score` | S0 |  |  |
+| `dedupe_fingerprint` | S0 |  |  |
+| `form_schema_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_raw
+
+Owner **global** · RLS **no** · item T-301 · retention: 90 days
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `payload_sha256` | S0 |  |  |
+| `object_key` | S0 | PU |  |
+| `fetched_at` | S0 |  |  |
+| `http_status` | S0 |  |  |
+| `etag` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_requirements
+
+Owner **global** · RLS **no** · item T-306 · retention: with the job
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `kind` | S0 |  |  |
+| `text` | S0 | U |  |
+| `importance` | S0 |  |  |
+| `route` | S0 |  |  |
+| `prompt_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_knockouts
+
+Owner **global** · RLS **no** · item T-306 · retention: with the job
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `kind` | S0 |  | citizenship \| clearance \| licence \| on_site \| other |
+| `text` | S0 | U |  |
+| `confidence` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_embeddings
+
+Owner **global** · RLS **no** · item T-308 · retention: with the job
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `model` | S0 |  |  |
+| `vector` | S0 |  |  |
+| `content_hash` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### saved_links
+
+Owner **user** · RLS **yes** · item T-408 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `url` | S1 | U | saved from any site; resolved without fetching LinkedIn (D-11) |
+| `title` | S1 | U |  |
+| `resolved_job_id` | S0 |  |  |
+| `resolution_status` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Matching
+
+#### matches
+
+Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `job_id` | S0 |  |  |
+| `score` | S1 |  |  |
+| `components` | S1 |  | jsonb |
+| `explanation` | S1 |  |  |
+| `lane` | S1 |  |  |
+| `lane_reasons` | S1 |  |  |
+| `policy_version` | S1 |  |  |
+| `weights_version` | S1 |  |  |
+| `status` | S1 |  |  |
+| `skip_reason` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Applying
+
+#### applications
+
+Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `profile_id` | S1 |  |  |
+| `job_id` | S0 |  |  |
+| `match_id` | S1 |  |  |
+| `state` | S1 |  | written only by core/state-machine (DB trigger) |
+| `state_changed_at` | S1 |  |  |
+| `lane` | S1 |  |  |
+| `ats` | S0 |  |  |
+| `external_application_id` | S1 |  |  |
+| `submitted_at` | S1 |  |  |
+| `idempotency_key` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_events
+
+Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `from_state` | S1 |  |  |
+| `to_state` | S1 |  |  |
+| `event` | S1 |  |  |
+| `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
+| `reason` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### artifacts
+
+Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `kind` | S1 |  | resume \| cover_letter |
+| `file_id` | S2 | P |  |
+| `content_sha256` | S1 |  |  |
+| `fact_ids` | S1 |  |  |
+| `prompt_version` | S1 |  |  |
+| `validator_report` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_snapshots
+
+Owner **user** · RLS **yes** · item T-411 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Immutable: no UPDATE (trigger).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `resume_artifact_id` | S1 |  |  |
+| `cover_artifact_id` | S1 |  |  |
+| `form_schema_id` | S0 |  |  |
+| `enc_answers` | S3 | EN | exact answers submitted, including self-ID; JSON encrypted with the DEK |
+| `answers_digest` | S1 |  | SHA-256 of the canonical plaintext; proves immutability |
+| `submitted_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### form_schemas
+
+Owner **global** · RLS **no** · item T-405 · retention: versioned
+
+DOM-sourced schemas come from the user's browser; strip any prefilled values before upload (TM-EXT-05).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `signature` | S0 |  |  |
+| `schema` | S0 | U | labels and options only; never user values |
+| `source` | S0 |  | api \| dom |
+| `version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### field_mappings
+
+Owner **global** · RLS **no** · item T-405 · retention: versioned
+
+Shared cache: a mapping is trusted at >= 0.95 only after review or k distinct confirmations (AB-16).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `signature` | S0 |  |  |
+| `intent_id` | S0 |  |  |
+| `value_rule` | S0 |  | rule, never a user value |
+| `confidence` | S0 |  |  |
+| `method` | S0 |  |  |
+| `evidence_count` | S0 |  | distinct users who confirmed |
+| `reviewed_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### needs_you_items
+
+Owner **user** · RLS **yes** · item T-410 · retention: resolved items kept 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `kind` | S1 |  |  |
+| `reason` | S1 |  |  |
+| `question_text` | S1 | U |  |
+| `context` | S1 | U |  |
+| `suggested_answer` | S2 |  | never offered for S3 or risky intents |
+| `suggested_fact_ids` | S1 |  |  |
+| `resolution` | S2 |  |  |
+| `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### attempt_traces
+
+Owner **user** · RLS **yes** · item T-405 · retention: 30 days (D-16), S3 lifecycle rule
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `runtime` | S1 |  | extension \| runner |
+| `trace_file_id` | S3 | P | screenshots/DOM of a filled form; self-ID fields masked at capture, object encrypted with the DEK |
+| `outcome` | S1 |  |  |
+| `challenge_detected` | S1 |  |  |
+| `started_at` | S1 |  |  |
+| `ended_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Inbox
+
+#### gmail_connections
+
+Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `google_sub` | S2 | N |  |
+| `email` | S2 | N |  |
+| `enc_refresh_token` | S2 | KN | dedicated KMS key; only the gmail worker role can decrypt |
+| `enc_access_token` | S2 | KN |  |
+| `scopes` | S1 |  |  |
+| `history_id` | S1 |  |  |
+| `watch_expires_at` | S1 |  |  |
+| `mode` | S1 |  | dry_run \| active |
+| `status` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### email_rules
+
+Owner **user** · RLS **yes** · item T-501 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  |  |
+| `query` | S2 |  | contains the user's plus address |
+| `label` | S1 |  |  |
+| `action` | S1 |  |  |
+| `version` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### email_events
+
+Owner **user** · RLS **yes** · item T-504 · retention: 18 months
+
+No bodies or subjects stored (D-16). Verification-code mail is categorised and never actioned.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `gmail_message_id` | S2 |  |  |
+| `gmail_thread_id` | S2 |  |  |
+| `sender_domain` | S1 |  |  |
+| `sender_address` | S2 | N |  |
+| `subject_hash` | S2 | H |  |
+| `category` | S1 |  |  |
+| `confidence` | S1 |  |  |
+| `method` | S1 |  | rule \| model |
+| `action_taken` | S1 |  |  |
+| `linked_application_id` | S1 |  |  |
+| `received_at` | S1 |  |  |
+| `dry_run` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### undo_log
+
+Owner **user** · RLS **yes** · item T-504 · retention: 30 days
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `email_event_id` | S1 |  |  |
+| `action` | S1 |  |  |
+| `labels_before` | S1 |  |  |
+| `labels_after` | S1 |  |  |
+| `undone_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Insights
+
+#### outcome_facts
+
+Owner **user** · RLS **yes** · item T-507 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Cross-user aggregates (if ever) need k-anonymity >= 20 and an ADR.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `profile_id` | S1 |  |  |
+| `lane` | S1 |  |  |
+| `title_family_id` | S0 |  |  |
+| `fit_band` | S1 |  |  |
+| `source` | S1 |  |  |
+| `posting_age_days` | S1 |  |  |
+| `resume_variant_id` | S1 |  |  |
+| `cover_letter` | S1 |  |  |
+| `response` | S1 |  |  |
+| `time_to_response_h` | S1 |  |  |
+| `stage_reached` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### recommendations
+
+Owner **user** · RLS **yes** · item T-507 · retention: 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `rule_key` | S1 |  |  |
+| `payload` | S1 |  |  |
+| `stats_payload` | S1 |  |  |
+| `narrative` | S1 |  |  |
+| `status` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Coach/agents
+
+#### interview_items
+
+Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `email_event_id` | S1 |  |  |
+| `scheduling_url` | S2 | U | extracted link; opened by the user, never fetched by us |
+| `deadline_at` | S1 |  |  |
+| `status` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### prep_packs
+
+Owner **user** · RLS **yes** · item T-601 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `questions` | S1 |  |  |
+| `company_brief` | S1 |  |  |
+| `sources` | S0 | U |  |
+| `fact_ids` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### story_bank
+
+Owner **user** · RLS **yes** · item T-601 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Free text may contain special-category details the user chose to write; excluded from analytics.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `title` | S1 |  |  |
+| `situation` | S1 |  |  |
+| `task` | S1 |  |  |
+| `action` | S1 |  |  |
+| `result` | S1 |  |  |
+| `fact_ids` | S1 |  |  |
+| `question_ids` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### practice_sessions
+
+Owner **user** · RLS **yes** · item T-602 · retention: audio 24 h; rest until deleted
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `prep_pack_id` | S1 |  |  |
+| `question_id` | S1 |  |  |
+| `audio_file_id` | S2 | P | deleted within 24 hours (D-19) |
+| `audio_deleted_at` | S1 |  |  |
+| `transcript` | S2 |  |  |
+| `rubric_scores` | S1 |  |  |
+| `feedback` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### agent_runs
+
+Owner **user** · RLS **yes** · item T-607 · retention: 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `agent_type` | S1 |  |  |
+| `status` | S1 |  |  |
+| `budget` | S1 |  |  |
+| `started_at` | S1 |  |  |
+| `ended_at` | S1 |  |  |
+| `killed_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### agent_actions
+
+Owner **user** · RLS **yes** · item T-607 · retention: 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `run_id` | S1 |  |  |
+| `kind` | S1 |  |  |
+| `target` | S2 |  | recipient or destination |
+| `draft_id` | S1 |  |  |
+| `status` | S1 |  | pending_approval \| approved \| rejected \| executed \| expired |
+| `approved_at` | S1 |  |  |
+| `approved_session_id` | S1 |  |  |
+| `executed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### outbound_drafts
+
+Owner **user** · RLS **yes** · item T-607 · retention: 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `action_id` | S1 |  |  |
+| `channel` | S1 |  |  |
+| `recipient_name` | S2 | N |  |
+| `recipient_email` | S2 | N |  |
+| `subject` | S1 |  |  |
+| `body` | S1 |  |  |
+| `fact_ids` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### contacts
+
+Owner **user** · RLS **yes** · item T-604 · retention: 1 year after last use; deleted with the user
+
+Data about people who are not users: minimised, never shared across users, no bulk export (AB-14).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company_id` | S0 |  |  |
+| `name` | S2 | N | third-party personal data |
+| `role_title` | S1 |  |  |
+| `email` | S2 | N |  |
+| `source_url` | S0 |  |  |
+| `source` | S1 |  | user \| company_page \| github_org |
+| `suppressed` | S1 |  | opt-out honoured for every user |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### contact_suppressions
+
+Owner **system** · RLS **no** · item T-604 · retention: kept indefinitely (opt-out proof)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `email_hash` | S2 | H | anyone who opted out is never drafted to again, by any user |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### portfolio_sites
+
+Owner **user** · RLS **yes** · item T-605 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `hostname` | S1 |  |  |
+| `theme` | S1 |  |  |
+| `published_at` | S1 |  |  |
+| `public_fact_ids` | S1 |  |  |
+| `export_target` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Platform
+
+#### files
+
+Owner **user** · RLS **yes** · item T-109 · retention: with the owning record
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `purpose` | S1 |  | resume \| writing_sample \| audio \| artifact \| trace \| export |
+| `object_key` | S2 | P | users/<user_id>/...; class follows purpose (trace and export are S3) |
+| `original_filename` | S2 | U | never used in paths; sanitised in Content-Disposition |
+| `mime_sniffed` | S1 |  |  |
+| `size_bytes` | S1 |  |  |
+| `sha256` | S1 |  |  |
+| `scan_status` | S1 |  | pending \| clean \| quarantined |
+| `scan_engine_version` | S1 |  |  |
+| `dek_encrypted` | S1 |  | true for S3 purposes |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### export_jobs
+
+Owner **user** · RLS **yes** · item T-210 · retention: archive 7 days, row 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `status` | S1 |  |  |
+| `file_id` | S3 | P | contains decrypted self-ID answers; signed URL 10 min |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### deletion_requests
+
+Owner **system** · RLS **no** · item T-210 · retention: 3 years (proof of deletion)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | dangling after deletion; no other PII kept |
+| `requested_at` | S0 |  |  |
+| `scheduled_for` | S0 |  |  |
+| `completed_at` | S0 |  |  |
+| `status` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### audit_events
+
+Owner **user** · RLS **yes** · item T-105 · retention: 3 years; user-subject rows deleted with the user except deletion proof
+
+Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `actor` | S1 |  |  |
+| `action` | S1 |  |  |
+| `target_type` | S1 |  |  |
+| `target_id` | S1 |  |  |
+| `reason` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `ip_hash` | S2 | H |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### llm_calls
+
+Owner **user** · RLS **yes** · item T-106 · retention: 18 months
+
+No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `route` | S1 |  |  |
+| `model` | S1 |  |  |
+| `effort` | S1 |  |  |
+| `input_tokens` | S1 |  |  |
+| `output_tokens` | S1 |  |  |
+| `cost_usd_micros` | S1 |  |  |
+| `prompt_version` | S1 |  |  |
+| `cache_hit` | S1 |  |  |
+| `outcome` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### usage_ledger
+
+Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing records)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `meter` | S1 |  |  |
+| `quantity` | S1 |  |  |
+| `period` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### subscriptions
+
+Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing records)
+
+Card data never touches our systems (Stripe Checkout/Elements).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `stripe_customer_id` | S2 |  |  |
+| `stripe_subscription_id` | S2 |  |  |
+| `plan` | S1 |  |  |
+| `status` | S1 |  |  |
+| `current_period_end` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### stripe_webhook_events
+
+Owner **system** · RLS **no** · item T-508 · retention: 90 days
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stripe_event_id` | S1 |  | idempotency key |
+| `type` | S0 |  |  |
+| `payload_sha256` | S1 |  |  |
+| `processed_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### feature_flags
+
+Owner **global** · RLS **no** · item T-111 · retention: kept
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `key` | S0 |  |  |
+| `description` | S0 |  |  |
+| `default_value` | S0 |  |  |
+| `rollout` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### feature_flag_overrides
+
+Owner **user** · RLS **yes** · item T-111 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `flag_key` | S0 |  |  |
+| `value` | S1 |  |  |
+| `set_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### outbox
+
+Owner **system** · RLS **yes** · item T-107 · retention: 7 days after delivery
+
+RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  |  |
+| `topic` | S0 |  |  |
+| `payload` | S1 |  | ids and enums only; never S2/S3 values (Zod-enforced) |
+| `idempotency_key` | S1 |  |  |
+| `status` | S0 |  |  |
+| `attempts` | S0 |  |  |
+| `available_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### dbos_workflow_state
+
+Owner **system** · RLS **no** · item T-107 · retention: 30 days after completion
+
+Represents the DBOS system schema (D-06). Workflow arguments carry ids only, so the engine's own tables never hold S2/S3 data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `workflow_uuid` | S1 |  |  |
+| `inputs` | S1 |  | ids only; never S2/S3 values |
+| `outputs` | S1 |  |  |
+| `status` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### notifications
+
+Owner **user** · RLS **yes** · item T-509 · retention: 90 days
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `channel` | S1 |  |  |
+| `kind` | S1 |  |  |
+| `payload` | S1 |  | no S2/S3 in push or email bodies |
+| `dedupe_key` | S1 |  |  |
+| `sent_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### push_subscriptions
+
+Owner **user** · RLS **yes** · item T-509 · retention: until revoked or expired
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `endpoint` | S2 |  |  |
+| `p256dh` | S2 |  |  |
+| `enc_auth_secret` | S2 | K |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### staff_users
+
+Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `auth_subject` | S2 |  |  |
+| `email` | S2 |  |  |
+| `role` | S0 |  |  |
+| `disabled_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### support_access_grants
+
+Owner **user** · RLS **yes** · item T-512 · retention: 3 years
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `staff_user_id` | S1 |  |  |
+| `scope` | S1 |  | never includes S3 tables |
+| `reason` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+

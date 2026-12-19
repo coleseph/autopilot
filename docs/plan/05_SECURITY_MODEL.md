@@ -4,6 +4,8 @@ Target: **OWASP ASVS 5.0 Level 2** for web, API and extension, verified before p
 
 ## 1. What we protect (data classification)
 
+The column-level register is [docs/security/data-classification.md](../security/data-classification.md) (T-005).
+
 | Class | Examples | Rules |
 |---|---|---|
 | **S3 – special category** | EEO race/ethnicity/gender, disability, veteran status, criminal history, date of birth, government IDs (never collected unless a form requires; then pause) | field-level encryption with the user's data key; never sent to an LLM (`never_llm`); never logged; decrypted only inside the fill-plan builder at the moment of filling |
@@ -11,7 +13,7 @@ Target: **OWASP ASVS 5.0 Level 2** for web, API and extension, verified before p
 | **S1 – user content** | experience facts, answers, tailored resumes, preferences | RLS; encrypted at rest at storage level |
 | **S0 – public** | job postings, company boards, title catalog | integrity matters (provenance), not secrecy |
 
-## 2. Threat model (STRIDE summary; full model in T-005)
+## 2. Threat model (STRIDE summary; full model in [docs/security/threat-model.md](../security/threat-model.md), T-005)
 
 | Threat | Where | Control |
 |---|---|---|

@@ -1,0 +1,181 @@
+"""ASVS 5.0.0 Level 1 + Level 2 requirements mapped to roadmap items (T-005).
+
+SECTION gives the default owning items and the control for every requirement in a section.
+REQ overrides a single requirement. NA marks a requirement not applicable, with the reason.
+tools/check.py fails if any L1/L2 requirement in asvs/asvs-5.0.0-en.csv resolves to neither an
+item list nor an N/A reason, or if an item id does not exist in docs/plan/tools/items.py.
+T-510 verifies every mapped requirement before public launch; "provider evidence" means the
+managed auth provider (D-05) or AWS supplies the evidence and T-510 files it.
+"""
+
+SECTION = {
+    # V1 Encoding and Sanitization
+    "V1.1": (["T-108", "T-110"], "Decode once at the Fastify boundary; React escapes on render; no manual HTML string building."),
+    "V1.2": (["T-108", "T-110"], "Context encoding by framework defaults (JSON serializer, React, URL builders)."),
+    "V1.3": (["T-108"], "Sanitize before dangerous sinks; see per-requirement owners."),
+    "V1.4": ([], ""),
+    "V1.5": (["T-108", "T-107"], "JSON only; Zod parses into plain objects; no class revival or custom deserializers."),
+    # V2 Validation and Business Logic
+    "V2.1": (["T-108"], "packages/contracts Zod schemas are the documented validation rules; OpenAPI generated from them."),
+    "V2.2": (["T-108"], "Zod at every server boundary (HTTP, queue, extension, LLM output); client checks are UX only."),
+    "V2.3": (["T-107", "T-311"], "State machine enforces step order; caps enforced server-side in transactions."),
+    "V2.4": (["T-108", "T-106"], "Per-IP and per-user rate limits; LLM budgets fail closed."),
+    # V3 Web Frontend Security
+    "V3.2": (["T-108", "T-110", "T-109"], "Correct Content-Type, nosniff, user files served as attachments from a separate origin."),
+    "V3.3": (["T-103"], "__Host- cookies, Secure, HttpOnly, SameSite=Lax (Strict for step-up)."),
+    "V3.4": (["T-108", "T-110", "T-006"], "Security headers set by the API and Next.js middleware; HSTS at the edge."),
+    "V3.5": (["T-103", "T-108"], "CSRF tokens plus SameSite; state changes only on POST/PUT/PATCH/DELETE; strict CORS."),
+    "V3.7": (["T-110"], "Supported browsers only; no deprecated plugins."),
+    # V4 API and Web Service
+    "V4.1": (["T-108", "T-006"], "Content-Type on every body; HTTPS-only APIs (no redirect); trusted proxy headers only from the ALB."),
+    "V4.2": (["T-006"], "ALB desync mitigation mode 'strictest'; single HTTP parser path."),
+    "V4.3": ([], ""),
+    "V4.4": (["T-602"], "Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token."),
+    # V5 File Handling
+    "V5.1": (["T-109"], "Upload policy per purpose: types, extensions, max size and max unpacked size documented in the files README."),
+    "V5.2": (["T-109"], "Size limits at signed-URL issue and on receipt; magic-byte sniffing; DOCX treated as zip with unpacked-size and entry limits."),
+    "V5.3": (["T-109"], "Objects in private S3 with generated keys; never executed or served from the app origin."),
+    "V5.4": (["T-109"], "Content-Disposition attachment with RFC 6266-encoded server-chosen names; malware scan before use."),
+    # V6 Authentication (managed provider, D-05)
+    "V6.1": (["T-103"], "Auth design doc in T-103: pathways (passkey, magic link, Google), rate limits, lockout, step-up."),
+    "V6.2": (["T-103"], "Password sign-in disabled in the provider (passkeys, magic link, Google only). If T-103 enables passwords, provider config must meet the requirement; evidence filed in T-510."),
+    "V6.3": (["T-103"], "Provider brute-force and credential-stuffing protection plus our per-IP limits; no default accounts."),
+    "V6.4": (["T-103"], "Provider-managed factor lifecycle and recovery; recovery cannot bypass MFA."),
+    "V6.5": (["T-103"], "Provider-managed OTP/magic-link codes (single use, CSPRNG, short lifetime); provider evidence."),
+    "V6.6": (["T-103"], "No SMS/phone OTP; email magic links bound to the requesting browser and rate limited."),
+    "V6.8": (["T-103"], "OIDC with the provider: signature, issuer, audience and acr/amr checks; Google linked only by verified email."),
+    # V7 Session Management
+    "V7.1": (["T-103"], "Session policy documented: 12 h idle (web), 30 days absolute, extension tokens 15 min with rotating refresh."),
+    "V7.2": (["T-103"], "Provider-issued tokens verified server-side; rotation on login and step-up."),
+    "V7.3": (["T-103"], "Idle and absolute timeouts per the documented policy."),
+    "V7.4": (["T-103"], "Logout invalidates server-side; deletion/disable revokes all sessions and extension pairings."),
+    "V7.5": (["T-103"], "Step-up re-auth before changing factors/email, export, delete, enabling Auto, approving agent sends; device list with revoke."),
+    "V7.6": (["T-103"], "Provider SSO session vs app session lifetimes documented; no silent session creation."),
+    # V8 Authorization
+    "V8.1": (["T-108"], "Route table declares resource, action and ownership check for every route; doubles as authorization documentation."),
+    "V8.2": (["T-108", "T-102"], "Default-deny route registration plus Postgres RLS for data-level access."),
+    "V8.3": (["T-108"], "Authorization enforced in the API service layer and the database, never in the client."),
+    "V8.4": (["T-102"], "RLS on every user-owned table, forced; app role without BYPASSRLS; drift test."),
+    # V9 Self-contained Tokens
+    "V9.1": (["T-103"], "JWTs verified against provider JWKS with an algorithm allowlist (RS256/ES256 only); extension tokens signed by a KMS key."),
+    "V9.2": (["T-103"], "exp/nbf, typ, aud and iss checked; extension tokens audience 'extension' rejected by web-only routes."),
+    # V10 OAuth and OIDC (we are an OAuth client of Google and an OIDC relying party of the auth provider)
+    "V10.1": (["T-504", "T-103"], "Google tokens live only in the gmail worker; browser never sees provider refresh tokens."),
+    "V10.2": (["T-504"], "Authorization code + PKCE + state for Gmail consent; issuer checked (mix-up defence)."),
+    "V10.3": (["T-103"], "API validates audience, scopes/claims and sub from provider access tokens."),
+    "V10.4": ([], ""),
+    "V10.5": (["T-103"], "Provider SDK as RP: nonce, sub-based identity, aud check, issuer pinned."),
+    "V10.6": ([], ""),
+    "V10.7": ([], ""),
+    # V11 Cryptography
+    "V11.1": (["T-104"], "Key management policy and cryptographic inventory in docs/security/crypto.md (T-104)."),
+    "V11.2": (["T-104"], "Node crypto (OpenSSL) and AWS KMS only; algorithm ids stored with ciphertext for agility; >= 128-bit security."),
+    "V11.3": (["T-104"], "AES-256-GCM only; no ECB, no unauthenticated modes."),
+    "V11.4": (["T-104"], "SHA-256/HMAC-SHA-256 for integrity; HKDF for derivation."),
+    "V11.5": (["T-104", "T-003"], "crypto.randomBytes/randomUUID; Semgrep bans Math.random in security contexts."),
+    "V11.6": (["T-104"], "KMS-managed asymmetric keys (ECDSA P-256) for extension token signing; no home-grown key generation."),
+    # V12 Secure Communication
+    "V12.1": (["T-006"], "ALB/CloudFront TLS policy TLS 1.2+1.3 with modern suites."),
+    "V12.2": (["T-006"], "ACM public certificates; no plaintext listeners except the 80->443 redirect for the web origin."),
+    "V12.3": (["T-006", "T-301"], "RDS rds.force_ssl, TLS to all AWS endpoints, certificate validation on every outbound client."),
+    # V13 Configuration
+    "V13.1": (["T-005", "T-006"], "External communication inventory in threat-model.md section 4; enforced as egress allowlists in T-006."),
+    "V13.2": (["T-006", "T-101"], "IAM task roles per service, least-privilege DB roles (app, migrator, worker, gateway), egress allowlists."),
+    "V13.3": (["T-006"], "Secrets Manager; per-service read access; rotation; no secrets in env files or images."),
+    "V13.4": (["T-006", "T-108", "T-111"], "No .git or source maps in images; debug off in prod (config schema); docs/metrics internal."),
+    # V14 Data Protection
+    "V14.1": (["T-005"], "data-classification.md: every column classified with handling rules per class."),
+    "V14.2": (["T-108", "T-104", "T-210"], "No sensitive data in URLs; no-store on API; no third-party trackers; retention jobs."),
+    "V14.3": (["T-110", "T-408"], "Clear client state on logout; Cache-Control no-store; no S2/S3 in browser or extension storage."),
+    # V15 Secure Coding and Architecture
+    "V15.1": (["T-003"], "Remediation SLAs (critical 7 d, high 30 d, medium 90 d), SBOM per build."),
+    "V15.2": (["T-003", "T-106", "T-108"], "osv-scanner gate against SLAs; budgets and backpressure on expensive paths; prod builds exclude dev tooling."),
+    "V15.3": (["T-108"], "Response schemas return only declared fields; strict Zod objects stop mass assignment."),
+    # V16 Security Logging and Error Handling
+    "V16.1": (["T-105"], "Log inventory per layer in the observability README."),
+    "V16.2": (["T-105", "T-112"], "Structured JSON with time, trace id, actor, action; UTC; classification-driven redaction."),
+    "V16.3": (["T-105", "T-103"], "Auth events, authz failures, control bypass attempts and control failures audited."),
+    "V16.4": (["T-105", "T-112"], "Encoded structured logs; append-only shipping to a separate log account/bucket with object lock."),
+    "V16.5": (["T-108", "T-106"], "Typed error model, generic client messages, fail closed on dependency failure."),
+    # V17 WebRTC
+    "V17.1": ([], ""), "V17.2": ([], ""), "V17.3": ([], ""),
+}
+
+REQ = {
+    "V1.2.4": (["T-101", "T-003"], "Drizzle parameterised queries; Semgrep bans sql.raw / string-built SQL outside packages/db."),
+    "V1.2.5": (["T-203", "T-402", "T-003"], "No shell: parsers and renderers are libraries or execFile with fixed argv; Semgrep bans child_process.exec."),
+    "V1.2.9": (["T-205", "T-501"], "Lexicon regexes are built from escaped phrases; Gmail filter queries escape operators."),
+    "V1.3.1": (["T-412", "T-606"], "Rich-text edits are stored as structured text or Markdown and rendered through an allowlist sanitizer."),
+    "V1.3.2": (["T-003", "T-408"], "ESLint no-eval/no-implied-eval/no-new-func; MV3 forbids remote code."),
+    "V1.3.3": (["T-501", "T-402"], "Filter XML built with an XML writer; renderer inputs are plain text."),
+    "V1.3.4": (["T-109"], "SVG uploads rejected."),
+    "V1.3.5": (["T-605", "T-601"], "User Markdown rendered with raw HTML disabled; site themes are fixed templates."),
+    "V1.3.6": (["T-301"], "SSRF-safe fetcher: https only, port allowlist, DNS pinning, private/link-local/metadata ranges refused, egress proxy."),
+    "V1.3.7": (["T-106", "T-605"], "Prompt templates are versioned files; untrusted text is only ever data in delimited blocks; site templates fixed."),
+    "V1.3.10": (["T-105"], "Structured logger with fields, never format strings built from input."),
+    "V1.3.11": (["T-509", "T-603"], "Email headers built by the provider SDK; CR/LF rejected in any user-supplied header value."),
+    "V1.4.2": (["T-108", "T-508"], "Zod numeric bounds on all numeric input; money as integer minor units."),
+    "V1.5.1": (["T-203"], "DOCX/XML parsing with external entities and DTDs disabled; sandboxed with no network."),
+    "V2.1.2": (["T-204"], "Cross-field rules (comp floor <= target, radius with location) in the preferences schema."),
+    "V2.1.3": (["T-311", "T-508"], "Limits documented in T-311 (caps, hard ceiling) and T-508 (plan entitlements)."),
+    "V2.2.3": (["T-204", "T-108"], "Refinements for related fields."),
+    "V2.3.3": (["T-107", "T-102"], "Single transaction for transition + event + outbox."),
+    "V2.3.4": (["T-311"], "Cap consumption under row lock / serializable check; concurrency test."),
+    "V3.4.3": (["T-110"], "Nonce-based CSP, no unsafe-inline, object-src none, base-uri none."),
+    "V3.4.6": (["T-110"], "frame-ancestors 'none' on every response."),
+    "V3.5.4": (["T-006", "T-605", "T-109"], "App, API, user file downloads and portfolio sites on separate hostnames; portfolio sites on a separate registrable domain."),
+    "V3.5.5": (["T-408", "T-110"], "Extension messages validated by sender id and Zod; web app ignores postMessage from unknown origins."),
+    "V3.7.2": (["T-108", "T-504"], "Redirects only to allowlisted destinations; OAuth redirect URIs exact-match."),
+    "V4.1.3": (["T-006", "T-108"], "Fastify trustProxy set to the ALB hop count only; X-Forwarded-* stripped at the edge."),
+    "V5.4.3": (["T-109"], "Malware scan before a file is usable; quarantine bucket."),
+    "V6.3.2": (["T-103", "T-512", "T-006"], "No default or shared accounts in app, admin console, DB or AWS."),
+    "V6.8.3": (None, "No SAML in the product; consumer sign-in uses OIDC only."),
+    "V7.4.5": (["T-512", "T-103"], "Support console can terminate one user's or all sessions (audited)."),
+    "V8.1.2": (["T-108", "T-512"], "Response schemas define readable fields per route; support scope excludes S3 tables."),
+    "V8.2.3": (["T-108", "T-104"], "Field-level read/write rules in response/request schemas; S3 fields need an explicit decrypt capability."),
+    "V10.1.1": (["T-504", "T-103"], "Google tokens only in the gmail worker; web gets an httpOnly session, never provider tokens."),
+    "V10.1.2": (["T-504"], "Only accept codes from flows we started (state bound to the session)."),
+    "V10.5.5": (["T-103"], "If back-channel logout is enabled: logout token validated (iss, aud, events, sub/sid), no forced-logout loop."),
+    "V11.4.2": (None, "We store no passwords: sign-in is passkey, magic link or Google through the managed provider (D-05); provider evidence filed in T-510."),
+    "V11.6.1": (["T-104"], "Asymmetric keys generated in KMS only."),
+    "V12.1.3": (None, "No mTLS client-certificate authentication is used."),
+    "V13.2.4": (["T-006", "T-008", "T-409"], "Per-service egress allowlists; non-prod blocks real ATS hosts; runner allowlist per attempt."),
+    "V13.2.5": (["T-006", "T-301"], "Crawler egress through a proxy with an allowlist of schemes/ports and private-range denial."),
+    "V13.4.2": (["T-111"], "Config schema forbids debug flags when ENV=prod; startup fails otherwise."),
+    "V13.4.4": (["T-108"], "TRACE/TRACK return 405."),
+    "V13.4.5": (["T-108", "T-112"], "OpenAPI UI off in prod; metrics on an internal port."),
+    "V14.1.1": (["T-005"], "data-classification.md."),
+    "V14.1.2": (["T-005"], "Handling rules per class in data-classification.md section 1."),
+    "V14.2.1": (["T-108"], "Semgrep/route lint: no S2/S3 fields in path or query params; ids only."),
+    "V14.2.2": (["T-108", "T-006"], "Cache-Control: no-store on API; CloudFront never caches API paths."),
+    "V14.2.3": (["T-110", "T-112"], "No third-party trackers; Sentry with sendDefaultPii off and a scrubber keyed on the register."),
+    "V14.2.4": (["T-104", "T-210"], "Encryption per class; retention jobs per the register; deletion crypto-shreds."),
+    "V14.3.3": (["T-110", "T-408"], "No S2/S3 in localStorage/IndexedDB/chrome.storage.local; extension tokens in chrome.storage.session."),
+    "V15.1.3": (["T-005", "T-106", "T-311"], "Resource-heavy functions listed in threat-model.md section 7 with their limits."),
+    "V15.2.2": (["T-106", "T-108", "T-301"], "Budgets, rate limits, queue backpressure, per-host politeness."),
+    "V15.2.3": (["T-111", "T-006", "T-007"], "Fixture servers and dev routes never deployed to prod (build-time exclusion test)."),
+    "V15.3.2": (["T-301"], "Redirects followed manually, max 3, each hop re-validated by the SSRF guard."),
+    "V15.3.4": (["T-108", "T-006"], "Client IP from the ALB-appended X-Forwarded-For entry only."),
+    "V15.3.5": (["T-002"], "TypeScript strict, eqeqeq, no-implicit-coercion lint rules."),
+    "V15.3.6": (["T-002", "T-108"], "Zod strips __proto__/constructor keys; no deep-merge of untrusted objects; Map/Set for dynamic keys."),
+    "V15.3.7": (["T-108"], "Query parser rejects duplicate keys for scalar params."),
+    "V16.3.1": (["T-103", "T-105"], "Provider auth events ingested via webhook plus our own login/step-up audit events."),
+    "V16.3.2": (["T-108", "T-105"], "Denied authorization (route or RLS) logged with actor and target."),
+    "V16.4.2": (["T-006", "T-112"], "Logs in a separate account/bucket, object lock, no delete for app roles."),
+    "V16.5.2": (["T-106", "T-301", "T-504"], "Timeouts, circuit breakers and typed fallbacks; dependency failure never widens access."),
+    "V16.5.3": (["T-108", "T-008", "T-310"], "Fail closed: guards, gates and policy default to refuse/Manual on error."),
+}
+
+NA = {
+    "V1.4": "TypeScript on a managed runtime; no unmanaged code of our own. Native parsing dependencies run in the sandboxed resume worker (T-203).",
+    "V1.2.6": "No LDAP anywhere in the system.",
+    "V1.2.7": "No XPath queries built from user or untrusted input (adapters use CSS/role locators over fixed selectors).",
+    "V1.2.8": "No LaTeX processing; the renderer (T-402) uses PDF/DOCX libraries.",
+    "V1.3.8": "No Java/JNDI.",
+    "V1.3.9": "No memcache. If a cache is added (Redis), an ADR must revisit this.",
+    "V4.3": "No GraphQL: REST + OpenAPI only (E-3).",
+    "V10.4": "We do not operate an OAuth authorization server; the managed auth provider (D-05) and Google do. Extension pairing tokens are first-party tokens covered by V9 under T-103.",
+    "V10.6": "We are not an OpenID Provider.",
+    "V10.7": "Consent screens belong to the authorization server (Google, auth provider). Our own processing consents are versioned in the consents table (T-210).",
+    "V17": "No self-hosted TURN, media or signaling server. If T-602 streams audio over WebRTC, Amazon Transcribe (ADR-0019) is AWS-managed; we run no WebRTC infrastructure.",
+}

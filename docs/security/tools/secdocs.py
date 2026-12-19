@@ -1,0 +1,197 @@
+"""Shared loader and renderers for the security register (T-005). Standard library only."""
+import csv
+import importlib.util
+import pathlib
+import re
+
+SEC = pathlib.Path(__file__).resolve().parent.parent
+REPO = SEC.parent.parent
+REG = SEC / "register"
+ASVS_CSV = SEC / "asvs" / "asvs-5.0.0-en.csv"
+CLASSES = ("S0", "S1", "S2", "S3")
+FLAGS = set("EKHNUP")
+BEGIN, END = "<!-- BEGIN GENERATED: {} -->", "<!-- END GENERATED: {} -->"
+
+
+def _load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load():
+    return dict(
+        cls=_load(REG / "classification.py", "sec_classification"),
+        asvs=_load(REG / "asvs_map.py", "sec_asvs"),
+        thr=_load(REG / "threats.py", "sec_threats"),
+        acc=_load(REG / "item_security.py", "sec_item_security"),
+        items={i["id"]: i for i in _load(REPO / "docs/plan/tools/items.py", "plan_items").I},
+    )
+
+
+def asvs_requirements(levels=("1", "2")):
+    with ASVS_CSV.open(newline="", encoding="utf-8") as f:
+        return [r for r in csv.DictReader(f) if r["L"] in levels]
+
+
+def resolve_asvs(mod, req):
+    """Return (items, text, is_na) for one requirement row, or (None, None, None) if unmapped."""
+    rid, sec, ch = req["req_id"], req["section_id"], req["chapter_id"]
+    if rid in mod.REQ:
+        items, text = mod.REQ[rid]
+        return (items or [], text, items is None)
+    for key in (rid, sec, ch):
+        if key in mod.NA:
+            return ([], mod.NA[key], True)
+    items, text = mod.SECTION.get(sec, ([], ""))
+    if items:
+        return (items, text, False)
+    return (None, None, None)
+
+
+def _cell(s):
+    return str(s).replace("|", "\\|").replace("\n", " ")
+
+
+def _first_sentence(s, n=220):
+    s = s.replace("\\_", "_").strip()
+    return s if len(s) <= n else s[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+# ------------------------------------------------------------------ renderers
+def render_classification(d):
+    m = d["cls"]
+    tables = m.T
+    cols = [c for t in tables for c in t["cols"]]
+    cnt = {k: sum(1 for c in cols if c["cls"] == k) for k in CLASSES}
+    o = ["# Data classification register", "",
+         "Generated from `register/classification.py` by `tools/gen.py`; edit the register, not this file. "
+         "T-101 builds the schema against this register and a CI test keeps them in step.", "",
+         "## 1. Classes and handling rules", "",
+         "| Class | Meaning | At rest | In transit / to models | Logs and traces | Access |",
+         "|---|---|---|---|---|---|",
+         "| **S3** special category | EEO race/ethnicity/gender, disability, veteran, criminal history, date of birth, government IDs, and objects that contain them (traces, exports, submitted-answer snapshots) | Field-level AES-256-GCM with the user's DEK (row id as AAD); objects DEK-encrypted before upload | Never to any model (`never_llm`); decrypted only in the fill-plan builder or an export the user requested with step-up | Never logged, not even redacted | Owner only; support never; view audited |",
+         "| **S2** sensitive PII | Contact details, resume files, work authorization, salary, location, email metadata, third-party contacts, credentials | RDS/S3 encryption with KMS; credentials (K) with a dedicated KMS key; identifiers that only need matching stored as keyed hashes (H) | TLS 1.2+; only to model routes that declare the field, and never if flagged N | Redacted by the logger | Owner via RLS; support only with a user grant |",
+         "| **S1** user content | Experience facts, answers that are not S2/S3, tailored materials, preferences, scores, ids, timestamps | Storage-level encryption | Model routes that declare the field | Allowed as ids/enums; free text redacted | Owner via RLS |",
+         "| **S0** public | Job postings, boards, companies, title catalog, intent taxonomy | Storage-level encryption | Unrestricted | Allowed | All users read; only workers write |", "",
+         "Flags: **E** field-level DEK encryption (`enc_*`), **K** dedicated KMS key, **H** keyed hash only, "
+         "**N** `never_llm`, **U** untrusted third-party text (prompt-injection carrier; read only by tool-less, schema-only routes), "
+         "**P** pointer (class is that of the referenced object).", "",
+         "Free-text S1 fields can hold anything a user types. They are treated as S1 by default; the redacting logger never prints free text at all, and user content is never used for cross-user analytics.", "",
+         "## 2. Summary", "",
+         f"{len(tables)} tables, {len(cols)} columns: " + ", ".join(f"{cnt[k]} {k}" for k in reversed(CLASSES)) + ".", "",
+         "| Table | Domain | Owner | RLS | Highest class | Owning item | Retention |", "|---|---|---|---|---|---|---|"]
+    for t in tables:
+        hi = max(c["cls"] for c in t["cols"])
+        o.append(f"| [`{t['name']}`](#{t['name']}) | {t['domain']} | {t['owner']} | {'yes' if t['rls'] else 'no'} | {hi} | {t['item']} | {_cell(t['retention'])} |")
+    o += ["", "## 3. Columns by table", ""]
+    dom = None
+    for t in tables:
+        if t["domain"] != dom:
+            dom = t["domain"]
+            o += [f"### {dom}", ""]
+        o.append(f"#### {t['name']}")
+        o.append("")
+        o.append(f"Owner **{t['owner']}** · RLS **{'yes' if t['rls'] else 'no'}** · item {t['item']} · retention: {t['retention']}")
+        if t["note"]:
+            o.append(f"\n{t['note']}")
+        o += ["", "| Column | Class | Flags | Note |", "|---|---|---|---|"]
+        for c in t["cols"]:
+            o.append(f"| `{c['name']}` | {c['cls']} | {c['flags'] or ''} | {_cell(c['note'])} |")
+        o.append("")
+    return "\n".join(o)
+
+
+def render_asvs(d):
+    reqs = asvs_requirements()
+    mod = d["asvs"]
+    o = ["# ASVS 5.0 Level 2 map", "",
+         "Every OWASP ASVS 5.0.0 Level 1 and Level 2 requirement, mapped to the roadmap item that implements it or marked N/A with a reason. "
+         "Generated from `register/asvs_map.py` and the vendored `asvs/asvs-5.0.0-en.csv` by `tools/gen.py`. "
+         "T-510 verifies each mapped row before public launch.", "",
+         "ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Requirement text is shortened here; the CSV holds the full wording.", "",
+         "## Summary", "", "| Chapter | L1 | L2 | Mapped | N/A |", "|---|---|---|---|---|"]
+    rows = []
+    for r in reqs:
+        items, text, na = resolve_asvs(mod, r)
+        rows.append((r, items, text, na))
+    chapters = []
+    for r, *_ in rows:
+        if r["chapter_id"] not in [c[0] for c in chapters]:
+            chapters.append((r["chapter_id"], r["chapter_name"]))
+    for cid, cname in chapters:
+        rr = [x for x in rows if x[0]["chapter_id"] == cid]
+        o.append(f"| {cid} {cname} | {sum(x[0]['L']=='1' for x in rr)} | {sum(x[0]['L']=='2' for x in rr)} | {sum(not x[3] for x in rr)} | {sum(bool(x[3]) for x in rr)} |")
+    o.append(f"| **Total** | **{sum(x[0]['L']=='1' for x in rows)}** | **{sum(x[0]['L']=='2' for x in rows)}** | **{sum(not x[3] for x in rows)}** | **{sum(bool(x[3]) for x in rows)}** |")
+    by_item = {}
+    for r, items, _, na in rows:
+        for i in items or []:
+            by_item.setdefault(i, []).append(r["req_id"])
+    o += ["", "## Requirements per item", "", "| Item | Title | Requirements |", "|---|---|---|"]
+    for i in sorted(by_item):
+        o.append(f"| {i} | {d['items'].get(i, {}).get('title', 'UNKNOWN ITEM')} | {len(by_item[i])} |")
+    for cid, cname in chapters:
+        o += ["", f"## {cid} {cname}", "", "| Req | L | Requirement | Items | Control or N/A reason |", "|---|---|---|---|---|"]
+        for r, items, text, na in rows:
+            if r["chapter_id"] != cid:
+                continue
+            who = "N/A" if na else (", ".join(items) if items else "UNMAPPED")
+            o.append(f"| {r['req_id']} | {r['L']} | {_cell(_first_sentence(r['req_description']))} | {who} | {_cell(text)} |")
+    return "\n".join(o)
+
+
+def render_threats(d):
+    m = d["thr"]
+    o = ["### Trust boundaries", "", "| Id | Boundary | Threats |", "|---|---|---|"]
+    for tb, desc in m.BOUNDARIES.items():
+        o.append(f"| {tb} | {desc} | {sum(t[2] == tb for t in m.THREATS)} |")
+    o.append("")
+    for comp, desc in m.COMPONENTS.items():
+        ts = [t for t in m.THREATS if t[1] == comp]
+        if not ts:
+            continue
+        o += [f"### {comp}: {desc}", "", "| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |", "|---|---|---|---|---|---|---|"]
+        for tid, _, tb, stride, threat, control, items, resid in ts:
+            o.append(f"| {tid} | {tb} | {stride} | {_cell(threat)} | {_cell(control)} | {', '.join(items)} | {resid} |")
+        o.append("")
+    o += ["### STRIDE coverage", "", "| Component | S | T | R | I | D | E |", "|---|---|---|---|---|---|---|"]
+    for comp in m.COMPONENTS:
+        ts = [t for t in m.THREATS if t[1] == comp]
+        if ts:
+            o.append(f"| {comp} | " + " | ".join(str(sum(L in t[3].split(",") for t in ts) or "·") for L in "STRIDE") + " |")
+    return "\n".join(o)
+
+
+def render_abuse(d):
+    m = d["thr"]
+    o = ["# Abuse cases", "",
+         "Ways the product itself could be misused, by users or through users, with the control that stops each and the item that owns it. "
+         "Generated from `register/threats.py` by `tools/gen.py`.", "",
+         "| Id | Abuse case | Owner items |", "|---|---|---|"]
+    for a in m.ABUSE:
+        o.append(f"| [{a[0]}](#{a[0].lower()}) | {a[1]} | {', '.join(a[5])} |")
+    for aid, name, actor, scenario, controls, items, signal in m.ABUSE:
+        o += ["", f"## {aid}", "", f"**{name}**", "",
+              f"- **Actor and goal:** {actor}", f"- **How:** {scenario}", f"- **Controls:** {controls}",
+              f"- **Owner items:** {', '.join(items)}", f"- **Detection signal:** {signal}"]
+    return "\n".join(o)
+
+
+def splice(text, key, body):
+    b, e = BEGIN.format(key), END.format(key)
+    pat = re.compile(re.escape(b) + r".*?" + re.escape(e), re.S)
+    assert pat.search(text), f"markers for {key} missing"
+    return pat.sub(lambda _: f"{b}\n{body}\n{e}", text)
+
+
+def outputs(d):
+    """Map of file path -> expected content."""
+    tm_path = SEC / "threat-model.md"
+    tm = splice(tm_path.read_text(encoding="utf-8"), "threats", render_threats(d))
+    return {
+        SEC / "data-classification.md": render_classification(d) + "\n",
+        SEC / "asvs-map.md": render_asvs(d) + "\n",
+        SEC / "abuse-cases.md": render_abuse(d) + "\n",
+        tm_path: tm,
+    }
