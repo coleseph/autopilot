@@ -17,4 +17,7 @@ async function main(): Promise<void> {
   process.stdout.write(JSON.stringify(result));
 }
 
-void main();
+// A failure ends the child non-zero; the parent treats that as a failed extraction (T-710).
+main().catch(() => {
+  process.exit(1);
+});

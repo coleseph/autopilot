@@ -80,7 +80,12 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
       req.principal = null;
       return;
     }
-    req.principal = await app.autopilot.principals.resolve(req.headers, req.pendingCookies);
+    req.principal = await app.autopilot.principals.resolve(req.headers, req.pendingCookies, {
+      traceId: req.id,
+      onSideEffectError: (err) => {
+        app.autopilot.logger.error({ traceId: req.id, err }, 'auth side effect failed');
+      },
+    });
   });
   app.addHook('onSend', (req, reply, payload, done) => {
     const cookies = (req.pendingCookies as typeof req.pendingCookies | null) ?? [];
