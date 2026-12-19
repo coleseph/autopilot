@@ -177,7 +177,7 @@ export interface ContactView {
   readonly suppressed: boolean;
 }
 
-export async function listContacts(tx: Tx, limit = 200): Promise<ContactView[]> {
+export async function listContacts(tx: Tx, limit = 200, offset = 0): Promise<ContactView[]> {
   const res = await tx.execute<{
     id: string;
     name: string;
@@ -190,7 +190,7 @@ export async function listContacts(tx: Tx, limit = 200): Promise<ContactView[]> 
     suppressed: boolean;
   }>(sql`
     SELECT id, name, role_title, role_bucket, source, source_url, job_id, email, suppressed
-      FROM contacts ORDER BY created_at DESC, id LIMIT ${limit}`);
+      FROM contacts ORDER BY created_at DESC, id LIMIT ${limit} OFFSET ${offset}`);
   return res.rows.map((r) => ({
     id: r.id,
     name: r.name,

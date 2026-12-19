@@ -52,7 +52,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
   const now = () => opts.now?.() ?? new Date();
 
   return {
-    list: (tx) => listContacts(db(tx)),
+    list: (tx, page) => listContacts(db(tx), page.limit + 1, page.offset),
 
     async add(tx, userId, body) {
       const t = db(tx);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, strict } from '../common';
+import { Id, Page, PageQuery, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
 /**
@@ -30,7 +30,8 @@ export const contactsList = defineContract({
   id: 'contacts.list',
   method: 'GET',
   path: '/v1/contacts',
-  response: z.object({ items: z.array(ContactView) }),
+  query: PageQuery,
+  response: Page(ContactView),
   auth: AUTH_WEB,
 });
 

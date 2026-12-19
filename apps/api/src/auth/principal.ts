@@ -1,6 +1,6 @@
 /** The real PrincipalResolver (T-103 section 5, replaces T-108's test resolver). */
 import { AppError } from '@autopilot/contracts';
-import type { Principal, PrincipalResolver } from '../deps';
+import type { Principal, PrincipalResolver, ResolveContext } from '../deps';
 import { clearCookie, COOKIE, parseCookies, type SetCookie } from './cookies.js';
 import { verifyAccessToken } from './extension-tokens.js';
 import type { AuthServices } from './services.js';
@@ -16,7 +16,7 @@ function bearerOf(header: string | string[] | undefined): string | null | undefi
 
 export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
   return {
-    async resolve(headers, out: SetCookie[] = []) {
+    async resolve(headers, out: SetCookie[] = [], ctx?: ResolveContext) {
       const cookies = parseCookies(headers['cookie']);
       const bearer = bearerOf(headers['authorization']);
       const hasSession = cookies[COOKIE.session] !== undefined;
@@ -35,14 +35,24 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         };
       }
       if (!hasSession) return null;
-      const traceId =
-        typeof headers['x-request-id'] === 'string' ? headers['x-request-id'] : 'unknown';
+      // The trace id is the server's (`req.id`), never the client's x-request-id (T-710).
+      const traceId = ctx?.traceId ?? 'untraced';
+      const pendingAudits: Promise<void>[] = [];
       const resolved = await resolveWebSession(s, cookies, {
         cookies: out,
         audit: (name, userId, sid) => {
-          void s.audit.record({ name, userId, traceId, subjectId: sid, outcome: 'denied' });
+          // A failed audit write must not become an unhandled rejection: it is caught, reported
+          // with the request's trace id, and awaited below so nothing outlives the request.
+          pendingAudits.push(
+            s.audit
+              .record({ name, userId, traceId, subjectId: sid, outcome: 'denied' })
+              .catch((err: unknown) => {
+                ctx?.onSideEffectError?.(err);
+              }),
+          );
         },
       });
+      await Promise.all(pendingAudits);
       if (resolved.kind === 'invalid') {
         out.push(...clearSessionCookies());
         throw new AppError('unauthenticated', 'Authentication required');

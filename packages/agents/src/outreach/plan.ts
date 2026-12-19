@@ -69,8 +69,8 @@ export interface OutreachDeps {
   readonly isSuppressed: (userId: string, email: string) => Promise<boolean>;
   /** Public https page where anyone can opt out of every message sent through Autopilot. */
   readonly optOutUrl: string;
-  /** Counts only, for the `agent.outreach.contacts_found` audit event. */
-  readonly record?: (userId: string, event: OutreachRunEvent) => Promise<void>;
+  /** Counts only, for the `agent.outreach.contacts_found` audit event (`createOutreachRecorder`). */
+  readonly record?: (userId: string, runId: string, event: OutreachRunEvent) => Promise<void>;
 }
 
 export interface OutreachRunEvent {
@@ -185,7 +185,7 @@ export function outreachPlan(request: OutreachRequest, deps: OutreachDeps): Agen
           tally.drafted += 1;
         }
       }
-      await deps.record?.(ctx.userId, { prospects: prospects.length, ...tally });
+      await deps.record?.(ctx.userId, ctx.runId, { prospects: prospects.length, ...tally });
       return { costMicros: cost, drafts };
     },
   };

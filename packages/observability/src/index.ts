@@ -19,3 +19,9 @@ export {
   sentryOptions,
   type OtlpOptions,
 } from './exporters.js';
+export {
+  errorClassOf,
+  installCrashHandlers,
+  type CrashHandlerOptions,
+  type FatalKind,
+} from './process.js';
