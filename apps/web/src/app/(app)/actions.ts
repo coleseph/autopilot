@@ -1,23 +1,16 @@
 'use server';
 
 import { NeedsYouAction } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveNeedsYou, type ApiDeps } from '../../lib/needs-you-api.js';
 import { requireSession } from '../../lib/session.js';
+import { serverDeps } from '../../lib/server-api.js';
 
 const PAGE = '/';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function deps(): Promise<ApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const text = (form: FormData, key: string): string => {

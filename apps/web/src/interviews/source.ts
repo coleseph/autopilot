@@ -5,10 +5,10 @@
  * invented data.
  */
 import type { InterviewItem, PrepPack } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import { loadInterviews } from '../lib/interviews-api.js';
 import { loadPrepPack } from '../lib/prep-api.js';
 import type { SupportApiDeps } from '../lib/support-api.js';
+import { serverDeps } from '../lib/server-api.js';
 
 export interface InterviewSource {
   list(): Promise<readonly InterviewItem[]>;
@@ -30,14 +30,7 @@ export class InterviewsUnavailableError extends Error {
 }
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const apiSource: InterviewSource = {
