@@ -146,3 +146,70 @@ export function createValkeyKv(cfg: ValkeyKvConfig): { kv: KvStore; close: () =>
     },
   };
 }
+
+export interface ValkeyIamConfig extends Omit<ValkeyKvConfig, 'password' | 'username'> {
+  /** The IAM-enabled ElastiCache user (user id = user name). */
+  readonly username: string;
+  /** Mints a fresh IAM auth token (`iamTokenProvider`). */
+  readonly token: () => Promise<string>;
+  /** How often to re-authenticate; tokens live 15 minutes, connections 12 hours. */
+  readonly refreshMs?: number;
+}
+
+export const IAM_REFRESH_MS = 10 * 60 * 1000;
+
+/** The client surface the refresh touches. */
+export interface IamRefreshable {
+  readonly options: { password?: string | undefined };
+  readonly status: string;
+  auth(username: string, password: string): Promise<unknown>;
+}
+
+/** One refresh: mint, store for reconnects, re-authenticate the live connection. */
+export async function refreshIamAuth(
+  client: IamRefreshable,
+  cfg: Pick<ValkeyIamConfig, 'username' | 'token'>,
+): Promise<void> {
+  const token = await cfg.token();
+  client.options.password = token;
+  if (client.status === 'ready') await client.auth(cfg.username, token);
+}
+
+/** Refreshes every `refreshMs`; a failure waits for the next tick. Unref'd: never holds the process. */
+export function startIamRefresh(
+  client: IamRefreshable,
+  cfg: Pick<ValkeyIamConfig, 'username' | 'token' | 'refreshMs'>,
+): NodeJS.Timeout {
+  const timer = setInterval(() => {
+    refreshIamAuth(client, cfg).catch(() => undefined);
+  }, cfg.refreshMs ?? IAM_REFRESH_MS);
+  timer.unref();
+  return timer;
+}
+
+/**
+ * The shared store on ElastiCache with IAM auth (T-709 part 2). Mints the first token before
+ * connecting, then every `refreshMs` mints another: the live connection re-authenticates with it
+ * (extending its 12-hour limit) and a reconnect uses it. A failed refresh is left to the next one;
+ * meanwhile commands keep working on the authenticated connection or fail closed.
+ */
+export async function createValkeyKvWithIam(
+  cfg: ValkeyIamConfig,
+): Promise<{ kv: KvStore; close: () => Promise<void> }> {
+  if (!cfg.url.startsWith('rediss://')) throw new Error('IAM auth needs a TLS (rediss://) url');
+  const first = await cfg.token();
+  const client = new Redis(
+    cfg.url,
+    valkeyClientOptions({ ...cfg, username: cfg.username, password: first }),
+  );
+  client.on('error', () => undefined);
+  const timer = startIamRefresh(client, cfg);
+  return {
+    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret),
+    close: async () => {
+      clearInterval(timer);
+      client.disconnect();
+      await Promise.resolve();
+    },
+  };
+}

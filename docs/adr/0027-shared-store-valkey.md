@@ -38,6 +38,12 @@ Option 1.
 - Tests run the same `KvStore` contract against `MemoryKv` and a real Valkey (a CI service container), so the two cannot drift.
 - T-714 (the shared per-host crawl budget) uses the same store.
 
+## Wiring (part 2)
+
+- Infra: `infra/src/constructs/cache.ts` (`Cache`). Stack outputs `KvEndpoint`, `KvCacheName` and `KvUser`; the secret `kv-key-secret` (32 random bytes) goes to the API task only.
+- The API connects with `createValkeyKvWithIam({ url: 'rediss://<KvEndpoint>:6379', keySecret, username: <KvUser>, refreshMs, token: iamTokenProvider({ cacheName, userId: <KvUser>, region }) })` (`apps/api/src/auth/kv-iam.ts`). Tokens last 15 minutes and are refreshed with `AUTH` every 10; connections live up to 12 hours and reconnect with a fresh token.
+- The Valkey user may run only the commands in `KV_COMMANDS`, on keys `ap:*`; the `default` user is disabled.
+
 ## Unblocks
 
 T-709 acceptance criteria 1 to 5; T-714.
