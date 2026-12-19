@@ -63,6 +63,10 @@ export function checkEgress(policy: EgressPolicy, target: URL | string): EgressV
 }
 
 type FetchFn = typeof globalThis.fetch;
+type FetchInit = NonNullable<Parameters<FetchFn>[1]>;
+
+/** Hops the guarded fetch follows itself (each one re-checked). */
+export const MAX_REDIRECTS = 10;
 
 function requestUrl(input: Parameters<FetchFn>[0]): string {
   if (typeof input === 'string') return input;
@@ -70,36 +74,98 @@ function requestUrl(input: Parameters<FetchFn>[0]): string {
   return input.url;
 }
 
-/** A fetch that applies the policy before any network I/O. */
+function block(logger: GuardLogger, verdict: EgressVerdict, via: string): EgressBlockedError {
+  if (verdict.allowed) throw new Error('block() called for an allowed verdict');
+  logger.warn('egress.blocked', { host: verdict.host, reason: verdict.reason, via });
+  return new EgressBlockedError(verdict.host, verdict.reason);
+}
+
+function redirectMode(
+  input: Parameters<FetchFn>[0],
+  init: FetchInit | undefined,
+): NonNullable<FetchInit['redirect']> {
+  if (init?.redirect) return init.redirect;
+  return input instanceof Request ? input.redirect : 'follow';
+}
+
+/** Init for the next hop, following the fetch spec's method rewrite for 301/302/303. */
+function nextHopInit(status: number, method: string, init: FetchInit | undefined): FetchInit {
+  const rewrite =
+    status === 303 ? method !== 'HEAD' : (status === 301 || status === 302) && method === 'POST';
+  if (rewrite) {
+    return { ...init, body: null, method: 'GET', redirect: 'manual' };
+  }
+  if (init?.body instanceof ReadableStream) {
+    throw new TypeError('cannot follow a redirect with a streamed body');
+  }
+  return { ...init, method, redirect: 'manual' };
+}
+
+/**
+ * A fetch that applies the policy before any network I/O. Redirects are never
+ * left to undici: in follow mode every Location is checked before the next hop.
+ */
 export function createGuardedFetch(
   policy: EgressPolicy,
   inner: FetchFn,
   logger: GuardLogger,
 ): FetchFn {
-  return (input, init) => {
-    const url = requestUrl(input);
-    const verdict = checkEgress(policy, url);
-    if (!verdict.allowed) {
-      logger.warn('egress.blocked', { host: verdict.host, reason: verdict.reason, via: 'fetch' });
-      return Promise.reject(new EgressBlockedError(verdict.host, verdict.reason));
+  return async (input, init) => {
+    let url = requestUrl(input);
+    const first = checkEgress(policy, url);
+    if (!first.allowed) throw block(logger, first, 'fetch');
+    const mode = redirectMode(input, init);
+    if (mode !== 'follow') return inner(input, { ...init, redirect: mode });
+    let method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    let response = await inner(input, { ...init, redirect: 'manual' });
+    let hopInit = init;
+    for (let hop = 0; response.status >= 300 && response.status < 400; hop++) {
+      const location = response.headers.get('location');
+      if (location === null) return response;
+      if (hop >= MAX_REDIRECTS) throw new TypeError(`too many redirects (> ${MAX_REDIRECTS})`);
+      const next = new URL(location, url).href;
+      const verdict = checkEgress(policy, next);
+      if (!verdict.allowed) throw block(logger, verdict, 'fetch:redirect');
+      hopInit = nextHopInit(response.status, method, hopInit);
+      method = hopInit.method ?? 'GET';
+      await response.body?.cancel();
+      url = next;
+      response = await inner(url, hopInit);
     }
-    return inner(input, init);
+    return response;
   };
 }
 
 type RequestFn = typeof http.request;
 
-function nodeRequestUrl(args: unknown[], defaultProtocol: string): string {
-  const [first] = args;
-  if (typeof first === 'string') return first;
-  if (first instanceof URL) return first.href;
-  const opts = (first ?? {}) as {
-    protocol?: string;
-    hostname?: string | null;
-    host?: string | null;
-  };
-  const host = opts.hostname ?? opts.host ?? 'localhost';
-  return `${opts.protocol ?? defaultProtocol}//${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}/`;
+interface NodeRequestOptions {
+  protocol?: string | null;
+  hostname?: string | null;
+  host?: string | null;
+  lookup?: unknown;
+  createConnection?: unknown;
+}
+
+function isOptions(value: unknown): value is NodeRequestOptions {
+  return typeof value === 'object' && value !== null && !(value instanceof URL);
+}
+
+function bracket(host: string): string {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+}
+
+/**
+ * The URL Node will actually connect to. Mirrors Node's merge: with
+ * `request(url, options)`, `options.hostname`/`host`/`protocol` override the URL.
+ */
+export function effectiveNodeRequestUrl(args: readonly unknown[], defaultProtocol: string): string {
+  const [first, second] = args;
+  const base =
+    typeof first === 'string' ? new URL(first) : first instanceof URL ? new URL(first.href) : null;
+  const opts = isOptions(first) ? first : isOptions(second) ? second : {};
+  const protocol = opts.protocol ?? base?.protocol ?? defaultProtocol;
+  const host = opts.hostname ?? opts.host ?? base?.hostname ?? 'localhost';
+  return `${protocol}//${bracket(host)}/`;
 }
 
 function guardNodeRequest(
@@ -108,16 +174,25 @@ function guardNodeRequest(
   protocol: string,
   logger: GuardLogger,
 ) {
+  const via = `node:${protocol}`;
   return function guarded(this: unknown, ...args: unknown[]) {
-    const verdict = checkEgress(policy, nodeRequestUrl(args, protocol));
-    if (!verdict.allowed) {
-      logger.warn('egress.blocked', {
-        host: verdict.host,
-        reason: verdict.reason,
-        via: `node:${protocol}`,
-      });
-      throw new EgressBlockedError(verdict.host, verdict.reason);
+    const opts = [args[0], args[1]].find(isOptions);
+    if (opts && (opts.lookup !== undefined || opts.createConnection !== undefined)) {
+      // A custom resolver or socket factory could send a "loopback" request anywhere.
+      throw block(
+        logger,
+        { allowed: false, host: null, reason: 'custom lookup/createConnection' },
+        via,
+      );
     }
+    let url: string;
+    try {
+      url = effectiveNodeRequestUrl(args, protocol);
+    } catch {
+      throw block(logger, { allowed: false, host: null, reason: 'unparseable URL' }, via);
+    }
+    const verdict = checkEgress(policy, url);
+    if (!verdict.allowed) throw block(logger, verdict, via);
     return Reflect.apply(inner, this, args) as ReturnType<RequestFn>;
   } as RequestFn;
 }

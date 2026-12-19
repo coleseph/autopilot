@@ -5,6 +5,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { resolveDeployment } from '@autopilot/ats-core';
 import {
   checkEgress,
+  createGuardedFetch,
+  effectiveNodeRequestUrl,
+  MAX_REDIRECTS,
   EgressBlockedError,
   installEgressGuard,
   type InstalledEgressGuard,
@@ -52,7 +55,22 @@ describe('installed egress guard (integration)', () => {
   const logger = { warn: vi.fn(), info: vi.fn() };
 
   beforeAll(async () => {
-    server = http.createServer((_req, res) => res.end('fixture ok'));
+    server = http.createServer((req, res) => {
+      const redirects: Record<string, string> = {
+        '/out': 'https://boards.greenhouse.io/acme/jobs/1',
+        '/out-relative-host': '//jobs.lever.co/acme',
+        '/in': '/ok',
+        '/see-other': '/echo-method',
+        '/loop': '/loop',
+      };
+      const target = redirects[req.url ?? ''];
+      if (target !== undefined) {
+        res.writeHead(req.url === '/see-other' ? 303 : 302, { location: target });
+        res.end();
+        return;
+      }
+      res.end(req.url === '/echo-method' ? (req.method ?? '') : 'fixture ok');
+    });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     fixtureOrigin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
   });
@@ -122,5 +140,80 @@ describe('installed egress guard (integration)', () => {
     guard.uninstall();
     guard = undefined;
     expect(globalThis.fetch).toBe(original);
+  });
+
+  it('refuses node:http when the options object overrides the URL host', () => {
+    guard = installEgressGuard({ deployment: DEV, logger });
+    expect(() => http.request(`${fixtureOrigin}/`, { hostname: 'boards.greenhouse.io' })).toThrow(
+      EgressBlockedError,
+    );
+    expect(() => https.request(new URL(fixtureOrigin), { host: 'jobs.lever.co' })).toThrow(
+      EgressBlockedError,
+    );
+    expect(() =>
+      http.get(`${fixtureOrigin}/`, { protocol: 'http:', hostname: 'example.com' }),
+    ).toThrow(EgressBlockedError);
+  });
+
+  it('refuses node:http requests that bring their own DNS lookup or socket factory', () => {
+    guard = installEgressGuard({ deployment: DEV, logger });
+    const lookup = vi.fn();
+    expect(() => http.request({ hostname: '127.0.0.1', lookup })).toThrow(EgressBlockedError);
+    expect(() => http.request(`${fixtureOrigin}/`, { createConnection: vi.fn() })).toThrow(
+      EgressBlockedError,
+    );
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('refuses a fixture redirect to an employer host before following it', async () => {
+    const inner = vi.fn<typeof fetch>((input, init) => fetch(input, init));
+    const guarded = createGuardedFetch({ deployment: DEV }, inner, logger);
+    await expect(guarded(`${fixtureOrigin}/out`)).rejects.toBeInstanceOf(EgressBlockedError);
+    await expect(guarded(`${fixtureOrigin}/out-relative-host`)).rejects.toBeInstanceOf(
+      EgressBlockedError,
+    );
+    expect(inner).toHaveBeenCalledTimes(2);
+    for (const [url, init] of inner.mock.calls) {
+      expect(url instanceof Request ? url.url : url.toString()).toContain('127.0.0.1');
+      expect(init?.redirect).toBe('manual');
+    }
+    expect(logger.warn).toHaveBeenCalledWith(
+      'egress.blocked',
+      expect.objectContaining({ host: 'boards.greenhouse.io', via: 'fetch:redirect' }),
+    );
+  });
+
+  it('blocks the redirect bypass through the installed global fetch too', async () => {
+    guard = installEgressGuard({ deployment: DEV, logger });
+    await expect(fetch(`${fixtureOrigin}/out`)).rejects.toBeInstanceOf(EgressBlockedError);
+  });
+
+  it('still follows allowed redirects, rewriting POST to GET on 303', async () => {
+    guard = installEgressGuard({ deployment: DEV, logger });
+    expect(await (await fetch(`${fixtureOrigin}/in`)).text()).toBe('fixture ok');
+    expect(
+      await (await fetch(`${fixtureOrigin}/see-other`, { method: 'POST', body: 'x' })).text(),
+    ).toBe('GET');
+  });
+
+  it('hands 3xx back untouched in manual mode and caps redirect loops', async () => {
+    guard = installEgressGuard({ deployment: DEV, logger });
+    const manual = await fetch(`${fixtureOrigin}/out`, { redirect: 'manual' });
+    expect(manual.status).toBe(302);
+    await manual.body?.cancel();
+    await expect(fetch(`${fixtureOrigin}/loop`)).rejects.toThrow(`> ${String(MAX_REDIRECTS)}`);
+  });
+});
+
+describe('effectiveNodeRequestUrl', () => {
+  it.each([
+    [['http://127.0.0.1:1/x'], 'http://127.0.0.1/'],
+    [['http://127.0.0.1/', { hostname: 'boards.greenhouse.io' }], 'http://boards.greenhouse.io/'],
+    [[new URL('https://127.0.0.1/'), { host: 'jobs.lever.co' }], 'https://jobs.lever.co/'],
+    [[{ hostname: '::1' }], 'http://[::1]/'],
+    [[{}], 'http://localhost/'],
+    [[{ host: 'example.com', protocol: 'https:' }], 'https://example.com/'],
+  ] as const)('%j -> %s', (args, expected) => {
+    expect(effectiveNodeRequestUrl(args, 'http:')).toBe(expected);
   });
 });
