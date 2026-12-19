@@ -188,7 +188,7 @@ importers:
     dependencies:
       '@anthropic-ai/sdk':
         specifier: 1.23.0
-        version: 1.23.0(zod@3.25.76)
+        version: 1.23.0(zod@4.6.7)
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
@@ -196,8 +196,8 @@ importers:
         specifier: workspace:*
         version: link:../observability
       zod:
-        specifier: ^3.25.76
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/observability:
     dependencies:
@@ -2584,13 +2584,13 @@ packages:
 
 snapshots:
 
-  '@anthropic-ai/sdk@1.23.0(zod@3.25.76)':
+  '@anthropic-ai/sdk@1.23.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
       standardwebhooks: 1.3.0
     optionalDependencies:
-      zod: 3.25.76
+      zod: 4.6.7
 
   '@aws-cdk/asset-awscli-v1@2.2.298': {}
 
