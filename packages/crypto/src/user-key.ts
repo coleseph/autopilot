@@ -3,7 +3,7 @@
  * synchronous and do no I/O, so they may run inside withUserTx; getting the
  * key (KMS) must happen before the transaction.
  */
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 import {
   aadFor,
   Alg,
@@ -90,6 +90,24 @@ export class UserKey {
 
   decryptString(ref: FieldRef, ciphertext: Uint8Array): string {
     return Buffer.from(this.decrypt(ref, ciphertext)).toString('utf8');
+  }
+
+  /**
+   * Keyed digest bound to this key and a purpose label: HMAC-SHA256 under a key derived from the
+   * DEK with HKDF (info = label). Equal input gives an equal digest for the same key version, so it
+   * proves a stored value is unchanged to whoever holds the key, and means nothing without it
+   * (crypto-shredding the key makes every such digest unguessable).
+   */
+  hmac(label: string, data: Uint8Array | string): string {
+    if (label === '') throw new Error('hmac label is required');
+    const derived = Buffer.from(
+      hkdfSync('sha256', this.material(), Buffer.alloc(0), `autopilot:hmac:${label}`, 32),
+    );
+    try {
+      return createHmac('sha256', derived).update(data).digest('hex');
+    } finally {
+      derived.fill(0);
+    }
   }
 
   /** Zero the key material (cache eviction, shred). */

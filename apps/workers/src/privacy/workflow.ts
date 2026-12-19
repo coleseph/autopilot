@@ -16,10 +16,12 @@ import {
   failDeletion,
   finishDeletion,
   lockDeletion,
+  recordDeletion,
   runHooks,
   summariseConsents,
   type DeletionDeps,
 } from './deletion.js';
+import { runExport, type ExportDeps } from './export.js';
 
 export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
 export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
@@ -39,17 +41,23 @@ export function registerAccountDeletion(
 ): WorkflowDefinition<AccountDeletionInput> {
   return defineWorkflow('account.deletion', AccountDeletionInput, async ({ userId, requestId }) => {
     await step('lock', () => lockDeletion(deps, userId, requestId), { retry: false });
+    let completedAt: string;
     try {
       const hooks = await step('hooks', () => runHooks(deps, userId), { retry: HOOK_RETRY });
       const objectsDeleted = await step('objects', () => deleteUserObjects(deps, userId));
       const consents = await step('consents', () => summariseConsents(deps, userId));
-      await step('finish', () =>
+      completedAt = await step('finish', () =>
         finishDeletion(deps, userId, requestId, { hooks, objectsDeleted, consents }),
       );
     } catch (error) {
       await step('fail', () => failDeletion(deps, userId, requestId));
       throw error;
     }
+    // Outside the try: the account is already gone, so a ledger failure must not mark it failed.
+    // Retried with backoff; the run stays pending (and alerts) until the entry is written.
+    await step('ledger', () => recordDeletion(deps, userId, requestId, completedAt), {
+      retry: HOOK_RETRY,
+    });
     return { requestId, status: 'completed' };
   });
 }
@@ -97,4 +105,22 @@ export async function scheduleDueDeletions(
       { workflowId: deletionWorkflowId(d.requestId) },
     );
   return due.length;
+}
+
+export const DataExportInput = z.object({ userId: z.uuid(), exportId: z.uuid() });
+export type DataExportInput = z.infer<typeof DataExportInput>;
+
+/**
+ * Data export (T-210 design 2.1). One checkpointed step with no retry: `runExport` marks the job
+ * `failed` on any error (fail closed, design section 4), and the user can request a new export.
+ */
+export function registerDataExport(deps: ExportDeps): WorkflowDefinition<DataExportInput> {
+  return defineWorkflow('privacy.export', DataExportInput, async ({ userId, exportId }) => {
+    const objectKey = await step(
+      'export',
+      async () => (await runExport(deps, userId, exportId)).objectKey,
+      { retry: false },
+    );
+    return { exportId, objectKey };
+  });
 }

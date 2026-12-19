@@ -21,6 +21,7 @@ import type { OnboardingService } from '../src/onboarding/types';
 import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
+import type { ApplicationsService } from '../src/applications/types';
 import type { ExperienceService } from '../src/experience/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import { defineRoute } from '../src/routing/defineRoute';
@@ -159,6 +160,13 @@ export const fakePrivacy: PrivacyService = {
   deletionStatus: () => Promise.resolve(NO_DELETION),
 };
 
+/** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
+export const fakeApplications: ApplicationsService = {
+  ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  snapshot: (_tx, _userId, applicationId) =>
+    Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
+};
+
 /** Static answers service for route-level tests; the real one is exercised in answers.int.test.ts. */
 export const fakeAnswers: AnswersService = {
   list: () => Promise.resolve([]),
@@ -280,6 +288,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
+    applications: fakeApplications,
     needsYou: fakeNeedsYou,
     logger: { error: (o) => void errors.push(o), info: () => undefined },
     principals: {

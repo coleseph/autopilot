@@ -13,6 +13,7 @@ import {
   runAccountDeletion,
   type DeletionDeps,
 } from './deletion.js';
+import { createMemoryDeletionLedger } from './ledger.js';
 
 describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
   let tdb: TestDatabase;
@@ -21,6 +22,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
   const b = randomUUID();
   const erased: string[] = [];
   const hookCalls: string[] = [];
+  const ledger = createMemoryDeletionLedger();
 
   const deps = (over: Partial<DeletionDeps> = {}): DeletionDeps => {
     const store = createWrappedKeyStore(data);
@@ -49,6 +51,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
           },
         },
       ],
+      ledger,
       ...over,
     };
   };
@@ -112,11 +115,16 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
       (await q('SELECT status FROM deletion_requests WHERE id = $1', [requestId])).rows,
     ).toEqual([{ status: 'running' }]);
     expect(erased).toEqual([]);
+    expect(ledger.entries.size).toBe(0);
 
     // The retry (DBOS would re-run the step) succeeds from the running state.
     const proof = await runAccountDeletion(deps(), a, requestId);
     expect(proof.hooks.map((h) => h.name)).toEqual(['workos', 'stripe']);
     expect(proof.objectsDeleted).toBe(2 * USER_OBJECT_PREFIXES.length);
+    // Only a completed deletion reaches the ledger, which lives outside the database.
+    expect([...ledger.entries.values()]).toEqual([
+      { userId: a, requestId, completedAt: expect.any(String) as string },
+    ]);
   });
 
   it('leaves no row or object for the user and keeps only the proof allowlist', async () => {
