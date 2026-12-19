@@ -43,4 +43,12 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/readyz',
   '/openapi.json',
   '/v1/auth/*',
+  '/v1/webhooks/gmail',
 ] as const;
+
+/**
+ * Public paths whose callers authenticate with their own bearer token (Google's Pub/Sub OIDC
+ * token). The session resolver skips them and the handler receives the raw Authorization header;
+ * no other route ever sees it.
+ */
+export const EXTERNAL_BEARER_PATHS = ['/v1/webhooks/gmail'] as const;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract } from '../route';
+import { defineContract, type AuthPolicy } from '../route';
 
 /**
  * Experience bank contracts (docs/design/T-203.md section 3.2). The import routes start and report
@@ -78,4 +78,197 @@ export const experienceImportsGet = defineContract({
   params: strict({ importId: Id }),
   response: ResumeImport,
   auth: { kind: 'owner', audiences: ['web'], resource: 'resume_import', idParam: 'importId' },
+});
+
+// ---------------------------------------------------------------- bank (part 5)
+
+const Origin = z.enum(['resume', 'user']);
+const ItemKind = z.enum(['role', 'education', 'volunteer']);
+const Precision = z.enum(['year', 'month']);
+/** Year or year-month as the user knows it; stored as the first day of that period. */
+const DateInput = strict({
+  date: z.iso.date(),
+  precision: Precision,
+});
+const FactText = z.string().trim().min(3).max(500);
+const Metric = strict({
+  value: z.number(),
+  unit: z.string().trim().min(1).max(40),
+});
+const Tools = z.array(z.string().trim().min(1).max(60)).max(30);
+
+export const ExperienceFact = z.object({
+  id: Id,
+  itemId: Id.nullable(),
+  text: z.string(),
+  metric: z.object({ value: z.number(), unit: z.string() }).nullable(),
+  tools: z.array(z.string()),
+  origin: Origin,
+  verified: z.boolean(),
+  neverUse: z.boolean(),
+  isPublic: z.boolean(),
+  /** From the latest import and not yet verified: the review screen highlights it. */
+  isNew: z.boolean(),
+  /** The user changed the text after import; it is their claim, not resume-backed. */
+  userEdited: z.boolean(),
+  /** A span into the resume exists, so `GET .../source` can show it. */
+  hasSource: z.boolean(),
+});
+export type ExperienceFact = z.infer<typeof ExperienceFact>;
+
+export const ExperienceItem = z.object({
+  id: Id,
+  kind: ItemKind,
+  origin: Origin,
+  employer: z.string().nullable(),
+  title: z.string(),
+  location: z.string().nullable(),
+  employmentType: z.string().nullable(),
+  start: z.object({ date: z.iso.date(), precision: Precision }).nullable(),
+  end: z.object({ date: z.iso.date(), precision: Precision }).nullable(),
+  isCurrent: z.boolean(),
+  facts: z.array(ExperienceFact),
+});
+export type ExperienceItem = z.infer<typeof ExperienceItem>;
+
+export const ExperienceBank = z.object({
+  items: z.array(ExperienceItem),
+  /** Facts not under any item (manual facts, project bullets). */
+  otherFacts: z.array(ExperienceFact),
+  projects: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      description: z.string().nullable(),
+      url: z.string().nullable(),
+      factIds: z.array(Id),
+      isPublic: z.boolean(),
+    }),
+  ),
+  skills: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      level: z.string().nullable(),
+      years: z.number().nullable(),
+    }),
+  ),
+  latestImportId: Id.nullable(),
+});
+export type ExperienceBank = z.infer<typeof ExperienceBank>;
+
+const WEB_AUTH: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
+const factOwner: AuthPolicy = {
+  kind: 'owner',
+  audiences: ['web'],
+  resource: 'experience_fact',
+  idParam: 'factId',
+};
+const itemOwner: AuthPolicy = {
+  kind: 'owner',
+  audiences: ['web'],
+  resource: 'experience_item',
+  idParam: 'itemId',
+};
+const FactParams = strict({ factId: Id });
+const ItemParams = strict({ itemId: Id });
+
+export const experienceGet = defineContract({
+  id: 'experience.get',
+  method: 'GET',
+  path: '/v1/experience',
+  response: ExperienceBank,
+  auth: WEB_AUTH,
+});
+
+export const experienceFactSource = defineContract({
+  id: 'experience.factSource',
+  method: 'GET',
+  path: '/v1/experience/facts/:factId/source',
+  params: FactParams,
+  /** The located span and up to 200 characters either side, decrypted for the owner only. */
+  response: z.object({ importId: Id, before: z.string(), quote: z.string(), after: z.string() }),
+  auth: factOwner,
+  // Reads the user's data key (KMS) before decrypting: no I/O inside the request transaction.
+  externalIo: true,
+});
+
+export const experienceFactUpdate = defineContract({
+  id: 'experience.factUpdate',
+  method: 'PATCH',
+  path: '/v1/experience/facts/:factId',
+  params: FactParams,
+  body: strict({
+    text: FactText.optional(),
+    neverUse: z.boolean().optional(),
+    verified: z.boolean().optional(),
+    isPublic: z.boolean().optional(),
+  }).refine((b) => Object.keys(b).length > 0, { error: 'empty patch' }),
+  response: ExperienceFact,
+  auth: factOwner,
+});
+
+export const experienceFactDelete = defineContract({
+  id: 'experience.factDelete',
+  method: 'DELETE',
+  path: '/v1/experience/facts/:factId',
+  params: FactParams,
+  response: z.object({ deleted: z.literal(true) }),
+  auth: factOwner,
+});
+
+export const experienceFactCreate = defineContract({
+  id: 'experience.factCreate',
+  method: 'POST',
+  path: '/v1/experience/facts',
+  body: strict({
+    itemId: Id.nullable(),
+    text: FactText,
+    metric: Metric.nullable().optional(),
+    tools: Tools.optional(),
+  }),
+  response: ExperienceFact,
+  auth: WEB_AUTH,
+});
+
+const ItemBody = {
+  kind: ItemKind.optional(),
+  employer: z.string().trim().min(1).max(200).nullable().optional(),
+  location: z.string().trim().min(1).max(200).nullable().optional(),
+  employmentType: z.string().trim().min(1).max(60).nullable().optional(),
+  start: DateInput.nullable().optional(),
+  end: DateInput.nullable().optional(),
+  isCurrent: z.boolean().optional(),
+};
+const ItemTitle = z.string().trim().min(1).max(200);
+
+export const experienceItemCreate = defineContract({
+  id: 'experience.itemCreate',
+  method: 'POST',
+  path: '/v1/experience/items',
+  body: strict({ ...ItemBody, title: ItemTitle }),
+  response: ExperienceItem,
+  auth: WEB_AUTH,
+});
+
+export const experienceItemUpdate = defineContract({
+  id: 'experience.itemUpdate',
+  method: 'PATCH',
+  path: '/v1/experience/items/:itemId',
+  params: ItemParams,
+  body: strict({ ...ItemBody, title: ItemTitle.optional() }).refine(
+    (b) => Object.keys(b).length > 0,
+    { error: 'empty patch' },
+  ),
+  response: ExperienceItem,
+  auth: itemOwner,
+});
+
+export const experienceItemDelete = defineContract({
+  id: 'experience.itemDelete',
+  method: 'DELETE',
+  path: '/v1/experience/items/:itemId',
+  params: ItemParams,
+  response: z.object({ deleted: z.literal(true) }),
+  auth: itemOwner,
 });

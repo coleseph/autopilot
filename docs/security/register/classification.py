@@ -279,7 +279,9 @@ table("attempt_traces", "Applying", "user", "T-405", "30 days (D-16), S3 lifecyc
 table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(
     ("google_sub", "S2", "N"), ("email", "S2", "N"),
     ("enc_refresh_token", "S2", "KN", "dedicated KMS key; only the gmail worker role can decrypt"),
-    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1"), ("watch_expires_at", "S1"),
+    ("enc_access_token", "S2", "KN"), ("scopes", "S1"), ("history_id", "S1", "", "unused; superseded by history_cursor"),
+    ("history_cursor", "S1", "", "Gmail history id (decimal string) of the last synced change"),
+    ("last_sync_at", "S1"), ("last_push_at", "S1"), ("watch_expires_at", "S1"),
     ("mode", "S1", "", "dry_run | active"), ("status", "S1"), ("revoked_at", "S1")))
 table("email_rules", "Inbox", "user", "T-501", KEEP, U(
     ("kind", "S1"), ("query", "S2", "", "contains the user's plus address"), ("label", "S1"),

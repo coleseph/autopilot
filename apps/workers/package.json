@@ -16,6 +16,7 @@
     "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/inbox": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",

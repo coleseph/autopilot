@@ -1,0 +1,315 @@
+/**
+ * The API side of the Gmail integration (T-504): consent, status, dry-run switch, activity log,
+ * undo and disconnect requests, and Pub/Sub push intake.
+ *
+ * This side can encrypt a refresh token but never decrypt one (TM-INB-01: only the inbox worker
+ * holds decrypt on the credentials key). Anything that needs a live Gmail token after consent
+ * (sync, undo, revoke) is an outbox message for the worker.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { AppError } from '@autopilot/contracts';
+import type { Ciphertext, FieldRef } from '@autopilot/crypto';
+import { uuidv7 } from '@autopilot/crypto';
+import {
+  enqueueOutbox,
+  getGmailConnection,
+  getUndoTarget,
+  gmailConnectionCount,
+  gmailMailboxOwner,
+  insertGmailConnection,
+  listEmailActivity,
+  lockGmailConnects,
+  updateGmailConnection,
+  type DataAccess,
+  type EmailActivityRow,
+  type GmailMode,
+} from '@autopilot/db';
+import { currentTraceId, injectCarrier, writeAudit, type Logger } from '@autopilot/observability';
+import * as z from 'zod/v4';
+import { verifyPush, PushRejected, type JwksSource, type PushConfig } from './push.js';
+import {
+  GMAIL_MODIFY_SCOPE,
+  UNVERIFIED_USER_CAP,
+  type GmailApi,
+  type GoogleOAuth,
+} from './types.js';
+
+/** One-time OAuth state, kept server side for ten minutes. */
+export interface OAuthStateStore {
+  put(key: string, value: string, ttlSeconds: number): Promise<void>;
+  /** Returns the value and deletes it (single use). */
+  take(key: string): Promise<string | null>;
+}
+
+/** Encrypt-only view of CredentialCipher: the API never decrypts Gmail credentials. */
+export interface CredentialSealer {
+  encrypt(ref: FieldRef, secret: string): Promise<Ciphertext>;
+}
+
+export interface GmailConnectDeps {
+  readonly data: DataAccess;
+  readonly oauth: GoogleOAuth;
+  readonly gmail: Pick<GmailApi, 'getProfile'>;
+  readonly sealer: CredentialSealer;
+  readonly states: OAuthStateStore;
+  readonly push: PushConfig;
+  readonly jwks: JwksSource;
+  /** Unverified-app cap; defaults to 100 (D-04). */
+  readonly userCap?: number;
+  readonly now?: () => Date;
+  readonly logger?: Logger;
+}
+
+export interface GmailStatusView {
+  readonly connected: boolean;
+  readonly status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error';
+  readonly mode: GmailMode | null;
+  readonly connectedAt: string | null;
+  readonly lastSyncAt: string | null;
+}
+
+const STATE_TTL_S = 600;
+const StoredState = z.object({ userId: z.uuid(), verifier: z.string().min(43).max(128) });
+const b64url = (b: Buffer) => b.toString('base64url');
+
+export function refreshTokenRef(userId: string, connectionId: string): FieldRef {
+  return { userId, table: 'gmail_connections', column: 'enc_refresh_token', rowId: connectionId };
+}
+
+function traceId(): string {
+  return currentTraceId() ?? uuidv7();
+}
+
+export function createGmailConnectService(deps: GmailConnectDeps) {
+  const now = deps.now ?? (() => new Date());
+  const cap = deps.userCap ?? UNVERIFIED_USER_CAP;
+  const stateKey = (s: string) => `gmail-oauth:${s}`;
+
+  async function revokeQuietly(token: string): Promise<void> {
+    try {
+      await deps.oauth.revoke(token);
+    } catch {
+      deps.logger?.warn('gmail revoke after refused connect failed', { outcome: 'revoke_failed' });
+    }
+  }
+
+  async function status(userId: string): Promise<GmailStatusView> {
+    const c = await deps.data.withUserTx(userId, (tx) => getGmailConnection(tx, userId));
+    if (c === null)
+      return {
+        connected: false,
+        status: 'not_connected',
+        mode: null,
+        connectedAt: null,
+        lastSyncAt: null,
+      };
+    return {
+      connected: c.status === 'active',
+      status: c.status,
+      mode: c.mode,
+      connectedAt: c.createdAt.toISOString(),
+      lastSyncAt: c.lastSyncAt?.toISOString() ?? null,
+    };
+  }
+
+  return {
+    status,
+
+    /** Starts consent: returns Google's URL (gmail.modify only, PKCE S256, single-use state). */
+    async startConnect(userId: string): Promise<{ url: string }> {
+      const state = b64url(randomBytes(24));
+      const verifier = b64url(randomBytes(48));
+      const challenge = b64url(createHash('sha256').update(verifier).digest());
+      await deps.states.put(stateKey(state), JSON.stringify({ userId, verifier }), STATE_TTL_S);
+      return { url: deps.oauth.authorizationUrl({ state, codeChallenge: challenge }) };
+    },
+
+    /**
+     * Finishes consent. Refuses (and revokes the fresh grant) when the scope is missing, the
+     * mailbox is connected to another account (AB-06), this account already has one, or the
+     * unverified-app cap is reached (AC 4).
+     */
+    async completeConnect(
+      userId: string,
+      input: { code: string; state: string },
+    ): Promise<GmailStatusView> {
+      const raw = await deps.states.take(stateKey(input.state));
+      const stored = raw === null ? null : StoredState.safeParse(JSON.parse(raw) as unknown);
+      if (stored === null || !stored.success || stored.data.userId !== userId)
+        throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
+
+      const tokens = await deps.oauth.exchangeCode(input.code, stored.data.verifier);
+      const scopes = tokens.scope.split(' ').filter((s) => s !== '');
+      const refresh = tokens.refresh_token;
+      if (!scopes.includes(GMAIL_MODIFY_SCOPE) || refresh === undefined) {
+        await revokeQuietly(refresh ?? tokens.access_token);
+        throw new AppError(
+          'invalid_request',
+          'Autopilot needs permission to label your Gmail. Allow it and try again.',
+        );
+      }
+      const profile = await deps.gmail.getProfile(tokens.access_token);
+      const connectionId = uuidv7();
+      const enc = await deps.sealer.encrypt(refreshTokenRef(userId, connectionId), refresh);
+
+      const outcome = await deps.data.withUserTx(userId, async (tx) => {
+        await lockGmailConnects(tx);
+        const owner = await gmailMailboxOwner(tx, profile.emailAddress);
+        if (owner !== null && owner !== userId) return 'mailbox_taken' as const;
+        if ((await getGmailConnection(tx, userId)) !== null) return 'already_connected' as const;
+        if ((await gmailConnectionCount(tx)) >= cap) return 'cap_reached' as const;
+        await insertGmailConnection(tx, {
+          id: connectionId,
+          userId,
+          email: profile.emailAddress,
+          encRefreshToken: enc,
+          scopes,
+          historyCursor: profile.historyId,
+        });
+        await writeAudit(
+          tx,
+          {
+            userId,
+            actor: `user:${userId}`,
+            action: 'gmail.connect',
+            target: { type: 'integration', id: connectionId },
+            reason: 'consent_given',
+          },
+          deps.logger,
+        );
+        // First sync: starts the Pub/Sub watch and moves the cursor forward. Nothing older than
+        // the moment of consent is read.
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'gmail.sync',
+          payload: { userId, historyId: profile.historyId, trace: injectCarrier() },
+          idempotencyKey: `gmail-sync:${connectionId}:connect`,
+        });
+        return 'connected' as const;
+      });
+
+      if (outcome !== 'connected') {
+        await revokeQuietly(refresh);
+        deps.logger?.info('gmail connect refused', { userId, outcome });
+        throw new AppError(
+          'conflict',
+          outcome === 'cap_reached'
+            ? 'Gmail triage is full during the beta. We will email you when a place opens.'
+            : outcome === 'already_connected'
+              ? 'A Gmail account is already connected. Disconnect it first.'
+              : 'This Gmail account cannot be connected to your Autopilot account.',
+        );
+      }
+      return status(userId);
+    },
+
+    /** Dry run (default) records what would happen; active applies labels. */
+    async setMode(userId: string, mode: GmailMode): Promise<GmailStatusView> {
+      await deps.data.withUserTx(userId, async (tx) => {
+        const c = await getGmailConnection(tx, userId);
+        if (c === null || c.status !== 'active')
+          throw new AppError('not_found', 'No Gmail account is connected.');
+        await updateGmailConnection(tx, userId, { mode });
+      });
+      return status(userId);
+    },
+
+    async activity(userId: string, limit = 50): Promise<EmailActivityRow[]> {
+      return deps.data.withUserTx(userId, (tx) => listEmailActivity(tx, userId, limit));
+    },
+
+    /** Queues an undo for one applied action within 30 days. */
+    async requestUndo(userId: string, emailEventId: string): Promise<void> {
+      await deps.data.withUserTx(userId, async (tx) => {
+        const t = await getUndoTarget(tx, userId, emailEventId);
+        if (t === null) throw new AppError('not_found', 'Nothing to undo for that message.');
+        if (t.undoneAt !== null) return;
+        if (t.expiresAt.getTime() <= now().getTime())
+          throw new AppError('conflict', 'This action is older than 30 days and cannot be undone.');
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'gmail.undo',
+          payload: { userId, emailEventId, trace: injectCarrier() },
+          idempotencyKey: `gmail-undo:${t.undoId}`,
+        });
+      });
+    },
+
+    /**
+     * Stops all processing at once and queues revoke-and-purge for the worker (AC 3). The audit
+     * row commits with the request.
+     */
+    async disconnect(userId: string): Promise<void> {
+      await deps.data.withUserTx(userId, async (tx) => {
+        const c = await getGmailConnection(tx, userId);
+        if (c === null) return;
+        if (c.status !== 'disconnecting')
+          await updateGmailConnection(tx, userId, { status: 'disconnecting', revokedAt: now() });
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'gmail.disconnect',
+          payload: { userId, trace: injectCarrier() },
+          idempotencyKey: `gmail-disconnect:${c.id}`,
+        });
+        await writeAudit(
+          tx,
+          {
+            userId,
+            actor: `user:${userId}`,
+            action: 'gmail.disconnect',
+            target: { type: 'integration', id: c.id },
+            reason: 'consent_withdrawn',
+          },
+          deps.logger,
+        );
+      });
+    },
+
+    /**
+     * Pub/Sub push intake (S1, TM-INB-06). Returns normally for anything that should be acked
+     * (including unknown mailboxes, so a forged address learns nothing); throws PushRejected when
+     * the token or envelope fails verification.
+     */
+    async handlePush(authorization: string | undefined, body: unknown): Promise<void> {
+      let n: Awaited<ReturnType<typeof verifyPush>>;
+      try {
+        n = await verifyPush(
+          authorization,
+          body,
+          deps.push,
+          deps.jwks,
+          Math.floor(now().getTime() / 1000),
+        );
+      } catch (err) {
+        if (!(err instanceof PushRejected)) throw err;
+        deps.logger?.warn('gmail push rejected', { outcome: err.reason });
+        throw new AppError('unauthenticated', 'Authentication required');
+      }
+      const trace = traceId();
+      const owner = await deps.data.withSystemTx(
+        { scope: 'gmail_mailbox_lookup', reason: 'gmail push', traceId: trace },
+        (tx) => gmailMailboxOwner(tx, n.emailAddress),
+      );
+      if (owner === null) {
+        deps.logger?.info('gmail push for unknown mailbox', { outcome: 'ignored' });
+        return;
+      }
+      await deps.data.withSystemTx(
+        { scope: 'gmail_sync', userId: owner, reason: 'gmail push', traceId: trace },
+        async (tx) => {
+          const c = await getGmailConnection(tx, owner);
+          if (c === null || c.status !== 'active') return;
+          await updateGmailConnection(tx, owner, { lastPushAt: now() });
+          await enqueueOutbox(tx, {
+            userId: owner,
+            topic: 'gmail.sync',
+            payload: { userId: owner, historyId: n.historyId, trace: injectCarrier() },
+            idempotencyKey: `gmail-sync:${c.id}:${n.historyId}`,
+          });
+        },
+      );
+    },
+  };
+}
+
+export type GmailConnectService = ReturnType<typeof createGmailConnectService>;

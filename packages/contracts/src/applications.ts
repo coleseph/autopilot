@@ -118,6 +118,9 @@ export const TraceCarrierPayloadSchema = z
   .strict();
 
 /** Outbox topics and their payload schemas. Payloads: ids and enums only. */
+/** A provider's unsigned 64-bit id as decimal digits (Gmail history ids); integer-like, not text. */
+export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
+
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -157,6 +160,25 @@ export const OUTBOX_PAYLOADS = {
       toState: ApplicationStateSchema,
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
+  'gmail.sync': z
+    .object({
+      userId: UUID,
+      historyId: DecimalIdSchema,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /**
+   * The user disconnected Gmail (T-504 AC 3). Only the inbox worker can decrypt the refresh token
+   * (TM-INB-01), so the API marks the connection and the worker revokes it and purges.
+   */
+  'gmail.disconnect': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /** The user asked to undo one triage action (T-504); the worker restores the labels. */
+  'gmail.undo': z
+    .object({ userId: UUID, emailEventId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
 } as const;
 export type OutboxTopic = keyof typeof OUTBOX_PAYLOADS;

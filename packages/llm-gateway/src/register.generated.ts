@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '6a8f877ad3b226b72bdef7d9898d4f5568e3b57cabae98b82a79a166cd839eb3';
+export const REGISTER_HASH = 'aaa3532ddc6f8f6ce5475669b0510295bef4dee3c6fd1e7b2af09622df6bd6d7';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -335,8 +335,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'gmail_connections.enc_access_token': { cls: 'S2', flags: 'KN' },
   'gmail_connections.enc_refresh_token': { cls: 'S2', flags: 'KN' },
   'gmail_connections.google_sub': { cls: 'S2', flags: 'N' },
+  'gmail_connections.history_cursor': { cls: 'S1', flags: '' },
   'gmail_connections.history_id': { cls: 'S1', flags: '' },
   'gmail_connections.id': { cls: 'S1', flags: '' },
+  'gmail_connections.last_push_at': { cls: 'S1', flags: '' },
+  'gmail_connections.last_sync_at': { cls: 'S1', flags: '' },
   'gmail_connections.mode': { cls: 'S1', flags: '' },
   'gmail_connections.revoked_at': { cls: 'S1', flags: '' },
   'gmail_connections.scopes': { cls: 'S1', flags: '' },

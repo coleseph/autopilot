@@ -45,10 +45,26 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.step_up_verify'], a[0], opts),
     },
     experience: {
+      factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
+        callRoute(routes['experience.factCreate'], a[0], opts),
+      factDelete: (...a: ArgsTuple<R['experience.factDelete']>) =>
+        callRoute(routes['experience.factDelete'], a[0], opts),
+      factSource: (...a: ArgsTuple<R['experience.factSource']>) =>
+        callRoute(routes['experience.factSource'], a[0], opts),
+      factUpdate: (...a: ArgsTuple<R['experience.factUpdate']>) =>
+        callRoute(routes['experience.factUpdate'], a[0], opts),
+      get: (...a: ArgsTuple<R['experience.get']>) =>
+        callRoute(routes['experience.get'], a[0], opts),
       importsCreate: (...a: ArgsTuple<R['experience.importsCreate']>) =>
         callRoute(routes['experience.importsCreate'], a[0], opts),
       importsGet: (...a: ArgsTuple<R['experience.importsGet']>) =>
         callRoute(routes['experience.importsGet'], a[0], opts),
+      itemCreate: (...a: ArgsTuple<R['experience.itemCreate']>) =>
+        callRoute(routes['experience.itemCreate'], a[0], opts),
+      itemDelete: (...a: ArgsTuple<R['experience.itemDelete']>) =>
+        callRoute(routes['experience.itemDelete'], a[0], opts),
+      itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
+        callRoute(routes['experience.itemUpdate'], a[0], opts),
     },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
@@ -61,6 +77,24 @@ export function createClient(opts: ClientOptions) {
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
       ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),
+    },
+    inbox: {
+      gmail_activity: (...a: ArgsTuple<R['inbox.gmail_activity']>) =>
+        callRoute(routes['inbox.gmail_activity'], a[0], opts),
+      gmail_connect_complete: (...a: ArgsTuple<R['inbox.gmail_connect_complete']>) =>
+        callRoute(routes['inbox.gmail_connect_complete'], a[0], opts),
+      gmail_connect_start: (...a: ArgsTuple<R['inbox.gmail_connect_start']>) =>
+        callRoute(routes['inbox.gmail_connect_start'], a[0], opts),
+      gmail_disconnect: (...a: ArgsTuple<R['inbox.gmail_disconnect']>) =>
+        callRoute(routes['inbox.gmail_disconnect'], a[0], opts),
+      gmail_mode_put: (...a: ArgsTuple<R['inbox.gmail_mode_put']>) =>
+        callRoute(routes['inbox.gmail_mode_put'], a[0], opts),
+      gmail_push: (...a: ArgsTuple<R['inbox.gmail_push']>) =>
+        callRoute(routes['inbox.gmail_push'], a[0], opts),
+      gmail_status: (...a: ArgsTuple<R['inbox.gmail_status']>) =>
+        callRoute(routes['inbox.gmail_status'], a[0], opts),
+      gmail_undo: (...a: ArgsTuple<R['inbox.gmail_undo']>) =>
+        callRoute(routes['inbox.gmail_undo'], a[0], opts),
     },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>

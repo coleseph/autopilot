@@ -418,20 +418,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
     }
   });
 
-  it('every other migrator-owned definer function pins the support gates closed (catalog test)', async () => {
-    const { rows } = await tdb.pool.query<{ proname: string; proconfig: string[] | null }>(
-      `select p.proname, p.proconfig from pg_proc p join pg_roles r on r.oid = p.proowner
-       where p.prosecdef and r.rolname = 'autopilot_migrator'
-         and p.proname not like 'support\\_%' and p.proname <> 'app_support_authorize'`,
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) {
-      const cfg = r.proconfig ?? [];
-      for (const g of ['app.support_user', 'app.support_scope', 'app.support_check']) {
-        expect(cfg, `${r.proname} must pin ${g}`).toContain(`${g}=`);
-      }
-    }
-  });
+  // The catalog check that every definer function pins the support gates lives in
+  // definer-gates.int.test.ts (DEFINER_GATES), with the other gates.
 
   it('forged gate settings from another role open nothing in a pinned definer function', async () => {
     const q = (t: string) => tdb.pool.query(t);
