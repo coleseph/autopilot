@@ -54,7 +54,7 @@ const PLACE_ABBREVIATIONS = new Set([
 ]);
 
 const REQ_ID = [
-  /\(?\b(?:req(?:uisition)?|job|posting)\.?\s*(?:id|no\.?|number|#)?\s*[:#-]?\s*[A-Za-z]{0,3}-?\d{3,}[A-Za-z0-9-]*\)?/gi,
+  /\(?\b(?:req(?:uisition)?|job|posting)\.?[ \t]{0,3}(?:id|no\.?|number|#)?[ \t]{0,3}[:#-]?[ \t]{0,3}[A-Za-z]{0,3}-?\d{3,}[A-Za-z0-9-]{0,20}\)?/gi,
   /\b(?:JR|R|REQ|ID)[-_]?\d{3,}\b/g,
   /#\s?\d{3,}\b/g,
   /\b[A-Z]{2,4}-\d{3,}\b/g,
@@ -142,7 +142,7 @@ function suffixIsDroppable(left: string, right: string): boolean {
  * work-mode noise, or team suffixes after a title. Seniority words are kept (see inferSeniority).
  */
 export function cleanTitle(raw: string): string {
-  let s = raw.normalize('NFKC').replace(EMOJI, ' ');
+  let s = raw.slice(0, 300).normalize('NFKC').replace(EMOJI, ' ');
   for (const re of REQ_ID) s = s.replace(re, ' ');
   s = dropNoiseGroups(s);
   s = dropLeftover(s);
