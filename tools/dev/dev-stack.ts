@@ -16,7 +16,7 @@
  */
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrateDatabase } from '../../packages/db/src/migrate.js';
@@ -68,7 +68,13 @@ export function mergeSecrets(existing: string): { secrets: Secrets; changed: boo
 }
 
 function loadSecrets(): Secrets {
-  const existing = existsSync(SECRETS_FILE) ? readFileSync(SECRETS_FILE, 'utf8') : '';
+  // Read without a separate existence check, so nothing can change between check and use.
+  let existing = '';
+  try {
+    existing = readFileSync(SECRETS_FILE, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
   const { secrets, changed } = mergeSecrets(existing);
   if (changed) {
     mkdirSync(join(ROOT, '.local'), { recursive: true });
