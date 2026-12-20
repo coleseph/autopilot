@@ -31,8 +31,18 @@ export function detectGreenhouse(url: URL): AtsMatch | null {
   } else {
     const api = Object.hasOwn(HOSTS, host) ? HOSTS[host] : undefined;
     if (api === undefined || url.protocol !== 'https:') return null;
-    if (segs.length !== 3 || segs[1] !== 'jobs') return null;
-    [board, , jobId] = segs;
+    if (segs.length === 2 && segs[0] === 'embed' && segs[1] === 'job_app') {
+      // The embeddable form (T-726): /embed/job_app?for=<board>&token=<jobId>, each given once.
+      const f = url.searchParams.getAll('for');
+      const t = url.searchParams.getAll('token');
+      if (f.length !== 1 || t.length !== 1) return null;
+      board = f[0];
+      jobId = t[0];
+    } else if (segs.length === 3 && segs[1] === 'jobs') {
+      [board, , jobId] = segs;
+    } else {
+      return null;
+    }
     apiBase = api;
     applyBase = `https://${host}`;
   }

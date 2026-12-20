@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { DataAccess, TitleHit } from '@autopilot/db';
 import { allAttributions, attributionFor } from './attribution.js';
 import { createCatalogService } from './service.js';
 
@@ -20,16 +19,25 @@ describe('attribution (T-201 AC3: O*NET attribution displayed per licence)', () 
 });
 
 describe('catalog service', () => {
-  it('searches inside a user transaction and attaches the notices for the hits', async () => {
-    let scopedTo: string | undefined;
-    const access = {
-      withUserTx: (userId: string) => {
-        scopedTo = userId;
-        return Promise.resolve([] as TitleHit[]);
+  it('runs in the given transaction, returns client fields only, and attaches the notices', async () => {
+    const rows = [
+      {
+        id: 't1',
+        title: 'Staff ML Engineer',
+        normalized: 'staff ml engineer',
+        family_id: 'f1',
+        family_name: 'ML Engineering',
+        onet_code: null,
+        source: 'overlay',
+        attribution: 'autopilot-overlay',
+        synonyms: [],
+        sim: 0.9,
+        wsim: 0.9,
       },
-    } as unknown as DataAccess;
-    const result = await createCatalogService(access).searchTitles('u-1', 'staff ml eng');
-    expect(scopedTo).toBe('u-1');
-    expect(result).toEqual({ hits: [], attributions: [] });
+    ];
+    const tx = { execute: () => Promise.resolve({ rows }) };
+    const result = await createCatalogService().searchTitles(tx, 'staff ml eng');
+    expect(result.attributions.map((a) => a.licence)).toEqual(['Autopilot']);
+    for (const hit of result.hits) expect(Object.keys(hit)).not.toContain('score');
   });
 });

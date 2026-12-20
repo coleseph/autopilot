@@ -424,6 +424,21 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
+    ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
+    ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),
+    ("spent_micros", "S1")),
+    note="Settled model spend per user per UTC day and per route per UTC day (T-712). Written only through the llm_budget_* definer functions.")
+table("llm_reservations", "Platform", "system", "T-712", "2 days (pruned by llm_budget_reserve)", G(
+    ("user_id", "S1", "", "NULL for shared job-enrichment calls"), ("route", "S0"), ("day", "S0"),
+    ("worst_micros", "S1"), ("actual_micros", "S1"), ("state", "S0", "", "open | settled | released"),
+    ("expires_at", "S0", "", "an open reservation stops counting after 15 minutes")),
+    note="Worst-case spend held for one in-flight model call (T-712). Written only through the llm_budget_* definer functions.")
+table("llm_response_cache", "Platform", "system", "T-712", "30 days", G(
+    ("cache_key", "S0", "", "shared:<24 hex>; user-scoped answers are never stored here"), ("route", "S0"),
+    ("value", "S1", "", "gateway output for shared job-enrichment calls; built from public postings, never S2/S3"),
+    ("expires_at", "S0")),
+    note="Response cache shared across processes, for user-less calls only (T-712 AC 2/4).")
 table("usage_ledger", "Platform", "user", "T-508", "7 years (billing records)", U(
     ("meter", "S1"), ("quantity", "S1"), ("period", "S1"), ("meter_state", "S1"),
     ("meter_sent_at", "S1"), ("source_id", "S1")))
@@ -458,7 +473,9 @@ table("feature_flag_overrides", "Platform", "user", "T-111", KEEP, U(
     ("flag_key", "S0"), ("value", "S1"), ("set_by", "S1")))
 table("outbox", "Platform", "system", "T-107", "7 days after delivery", G(
     ("user_id", "S1"), ("topic", "S0"), ("payload", "S1", "", "ids and enums only; never S2/S3 values (Zod-enforced)"),
-    ("idempotency_key", "S1"), ("status", "S0"), ("attempts", "S0"), ("available_at", "S0")),
+    ("idempotency_key", "S1"), ("status", "S0"), ("attempts", "S0"), ("available_at", "S0"),
+    ("last_error_code", "S0", "", "error code token of the last failed delivery (T-711); never a message"),
+    ("lease_id", "S0", "", "fencing token of the current claim (T-711); NULL when unclaimed")),
     rls=True, note="RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102).")
 table("dbos_workflow_state", "Platform", "system", "T-107", "30 days after completion", G(
     ("workflow_uuid", "S1"), ("inputs", "S1", "", "ids only; never S2/S3 values"), ("outputs", "S1"),

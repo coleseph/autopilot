@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-90 tables, 1005 columns: 5 S3, 69 S2, 609 S1, 322 S0.
+93 tables, 1031 columns: 5 S3, 69 S2, 615 S1, 342 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -93,6 +93,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`deletion_requests`](#deletion_requests) | Platform | system | no | S1 | T-210 | 3 years (proof of deletion) |
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
+| [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
+| [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
+| [`llm_response_cache`](#llm_response_cache) | Platform | system | no | S1 | T-712 | 30 days |
 | [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
 | [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
 | [`entitlements`](#entitlements) | Platform | user | yes | S2 | T-508 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -1525,6 +1528,57 @@ No prompt or completion text in prod. user_id NULL for shared job-enrichment cal
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+#### llm_spend_days
+
+Owner **system** · RLS **no** · item T-712 · retention: 35 days (pruned by llm_budget_reserve)
+
+Settled model spend per user per UTC day and per route per UTC day (T-712). Written only through the llm_budget_* definer functions.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | set for a user's daily total; NULL for a route's total |
+| `route` | S0 |  | set for a route's daily total; NULL for a user's total |
+| `day` | S0 |  |  |
+| `spent_micros` | S1 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### llm_reservations
+
+Owner **system** · RLS **no** · item T-712 · retention: 2 days (pruned by llm_budget_reserve)
+
+Worst-case spend held for one in-flight model call (T-712). Written only through the llm_budget_* definer functions.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | NULL for shared job-enrichment calls |
+| `route` | S0 |  |  |
+| `day` | S0 |  |  |
+| `worst_micros` | S1 |  |  |
+| `actual_micros` | S1 |  |  |
+| `state` | S0 |  | open \| settled \| released |
+| `expires_at` | S0 |  | an open reservation stops counting after 15 minutes |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### llm_response_cache
+
+Owner **system** · RLS **no** · item T-712 · retention: 30 days
+
+Response cache shared across processes, for user-less calls only (T-712 AC 2/4).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `cache_key` | S0 |  | shared:<24 hex>; user-scoped answers are never stored here |
+| `route` | S0 |  |  |
+| `value` | S1 |  | gateway output for shared job-enrichment calls; built from public postings, never S2/S3 |
+| `expires_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
 #### usage_ledger
 
 Owner **user** · RLS **yes** · item T-508 · retention: 7 years (billing records)
@@ -1691,6 +1745,8 @@ RLS on user_id for inserts from request transactions; drained by a system role w
 | `status` | S0 |  |  |
 | `attempts` | S0 |  |  |
 | `available_at` | S0 |  |  |
+| `last_error_code` | S0 |  | error code token of the last failed delivery (T-711); never a message |
+| `lease_id` | S0 |  | fencing token of the current claim (T-711); NULL when unclaimed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

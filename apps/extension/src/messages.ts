@@ -24,8 +24,28 @@ export type FillSummary = z.infer<typeof FillSummary>;
 
 export const DetectedOutcome = z.enum(['confirmation', 'validation_errors', 'challenge', 'none']);
 
+/**
+ * What the content script in a subframe reports about its own placement (T-726 §2.3). Untrusted:
+ * the background applies `checkEmbed` and never lets it choose an application or a URL.
+ */
+export const EmbedReport = z.strictObject({
+  /** `location.ancestorOrigins.length`. */
+  depth: z.number().int().min(0).max(50),
+  /** `ancestorOrigins[depth - 1]`; null when there is none. Display and policy only. */
+  topOrigin: z.string().max(300).nullable(),
+  width: z.number().int().min(0).max(100_000),
+  height: z.number().int().min(0).max(100_000),
+  /** Intersection Observer v2 `isVisible`; absent when the browser does not report it. */
+  visible: z.boolean().optional(),
+});
+export type EmbedReport = z.infer<typeof EmbedReport>;
+
 export const ContentMessage = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('page.ready'), ats: z.enum(ATS_KINDS) }),
+  z.strictObject({
+    type: z.literal('page.ready'),
+    ats: z.enum(ATS_KINDS),
+    embed: EmbedReport.optional(),
+  }),
   z.strictObject({ type: z.literal('plan.request') }),
   z.strictObject({ type: z.literal('fill.result'), summary: FillSummary }),
   z.strictObject({ type: z.literal('submit.observed') }),
@@ -43,7 +63,17 @@ const tabId = z
 
 export const PanelMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('panel.state') }),
-  z.strictObject({ type: z.literal('panel.fill'), tabId }),
+  z.strictObject({
+    type: z.literal('panel.fill'),
+    tabId,
+    /** Which frame to fill when a tab has more than one eligible form (T-726 §2.3.6). */
+    frameId: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(2 ** 31)
+      .optional(),
+  }),
   z.strictObject({ type: z.literal('panel.saveJob'), tabId }),
   z.strictObject({ type: z.literal('pair.start') }),
   z.strictObject({ type: z.literal('pair.disconnect') }),
@@ -55,6 +85,8 @@ export type PanelMessage = z.infer<typeof PanelMessage>;
 export const BackgroundMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill.start') }),
   z.strictObject({ type: z.literal('page.info') }),
+  /** Asks a subframe for a fresh EmbedReport (rechecked at fill.start). */
+  z.strictObject({ type: z.literal('embed.probe') }),
   z.strictObject({ type: z.literal('plan'), applicationId: z.uuid(), plan: FillPlanSchema }),
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessage>;

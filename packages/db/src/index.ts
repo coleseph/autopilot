@@ -69,7 +69,10 @@ export {
   assertNotInDbTx,
   currentDbScope,
   TenantScopeError,
+  POLLING_SCOPES,
   type DbScope,
+  type PollingScope,
+  type PollingTxRequest,
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
@@ -85,11 +88,18 @@ export {
 } from './applications.js';
 export {
   claimOutbox,
+  claimOutboxBatch,
   enqueueOutbox,
+  extendOutboxLease,
   markOutboxDelivered,
   markOutboxFailed,
+  OUTBOX_ERROR_CODE,
   OUTBOX_LEASE_SECONDS,
   OUTBOX_MAX_ATTEMPTS,
+  releaseOutbox,
+  type DeadOutboxRow,
+  type OutboxClaim,
+  type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
 export {
@@ -163,3 +173,4 @@ export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
+export * from './llm-budget.js';
