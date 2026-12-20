@@ -36,7 +36,7 @@ The database-only benchmark (`pnpm --filter @autopilot/db bench`, docs/runbooks/
 - Match runs per worker hour and enrichment replay need the worker composition (T-701 part 1b, merged) plus a fixture model gateway; they are not in this first harness. Add them to `apps/api/load/harness.ts` or a worker harness beside it.
 - The dedicated-box numbers (the 10,000-profile size) and a read-replica or vector-store split threshold need a larger machine; run `pnpm load` there with `LOAD_JOBS=500000 LOAD_USERS=10000` and replace the table above.
 - Infra: there is no API service construct yet (T-702), so pool size and task count have no infra constant to tune. When it lands, set `DB_POOL_MAX` and the autoscaling target (CPU 60%, or 150 requests a second per task) from this sheet and cite the run that justified them here.
-- A nightly job that runs `pnpm load` against the dev stack and fails on a budget breach (T-729 AC 2) needs the nightly workflow; the command and its exit code are ready for it.
+- The nightly job (`.github/workflows/nightly-load.yml`) runs the database benchmark and `pnpm load` at 200,000 jobs and fails on a budget breach (T-729 AC 2, T-715 AC 1). It has not run yet: check its first scheduled or manual run before trusting it, and raise the sizes when a larger runner is available.
 
 ## Budgets
 
