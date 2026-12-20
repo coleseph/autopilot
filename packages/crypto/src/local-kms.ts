@@ -5,7 +5,7 @@
  * disabled keys. Never use it outside tests or local dev: its master keys live
  * in memory.
  */
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import {
   KmsError,
   type DataKey,
@@ -28,6 +28,20 @@ export class LocalKms implements KeyManagementService {
   createKey(): string {
     const keyId = `local:${randomUUID()}`;
     this.keys.set(keyId, { material: randomBytes(32), enabled: true });
+    return keyId;
+  }
+
+  /**
+   * Dev only (T-701 dev:stack): a key whose material is derived from a seed the local processes
+   * share, so data the API wrapped can be unwrapped by a worker. The same seed and label always
+   * give the same key id and material. The seed must be at least 32 bytes.
+   */
+  deriveKey(seed: Uint8Array, label: string): string {
+    if (seed.length < 32) throw new KmsError('local KMS seed must be at least 32 bytes');
+    if (!/^[a-z][a-z0-9-]{0,62}$/.test(label)) throw new KmsError('invalid local key label');
+    const keyId = `local:${label}`;
+    const material = Buffer.from(hkdfSync('sha256', seed, 'autopilot-local-kms', label, 32));
+    this.keys.set(keyId, { material, enabled: true });
     return keyId;
   }
 

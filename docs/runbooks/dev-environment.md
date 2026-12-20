@@ -26,6 +26,23 @@ Integration tests read the URL from `scripts/dev-db.sh url` (override port/db/da
 `AUTOPILOT_PGDB`, `AUTOPILOT_PGDATA`). The server listens on 127.0.0.1 only with trust auth: dev data only, never real user data.
 When run as root (cloud sessions) the server runs as the `autopilot-pg` system user because Postgres refuses root.
 
+## Whole stack (`pnpm dev:stack`, T-701)
+
+`pnpm dev:stack` starts the dev database, applies migrations, then runs the API (port 8080), the
+general worker (health 8091), the privacy worker (health 8092) and the web app (port 3000) from
+source, with environment variables only and no cloud account. Open
+<http://localhost:3000/auth/login>: the dev sign-in signs you in as `dev@autopilot.test` with no
+password page. Ctrl-C stops every process.
+
+- The API uses the fake auth provider with `AUTH_DEV_EMAIL`, so the real callback, session and
+  cookie code runs. The general worker answers model calls from LLM replay fixtures.
+- All processes share `LOCAL_KMS_SEED`, so the workers can unwrap the per-user keys the API wrapped.
+- Dev secrets are created once in `.local/dev-stack.env` (gitignored, mode 0600) and reused.
+  Delete the file and run `scripts/dev-db.sh reset` together, since the old keys wrap existing rows.
+- `pnpm dev:stack --check` boots everything, signs in, checks that Today renders and stops. CI
+  runs it after the integration tests, with `DEV_STACK_DATABASE_URL` pointing at its Postgres.
+- `LOCAL_KMS_SEED` and `AUTH_DEV_EMAIL` are refused outside dev and test.
+
 ## Seed
 
 `scripts/seed/seed.sql` is idempotent and currently enables `vector` and `pgcrypto`. T-101 adds schema and migrations.

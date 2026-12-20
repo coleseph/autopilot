@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 import {
   ROUTING_TABLE,
   classifyEmail,
+  extractJobFacts,
   extractKnockouts,
+  extractRequirements,
   parseResume,
   rerankMatches,
   tailorResume,
@@ -53,7 +55,9 @@ describe('eval coverage', () => {
  */
 const DRAFTS: Record<string, LlmRoute<unknown>> = {
   classifyEmail,
+  extractJobFacts,
   extractKnockouts,
+  extractRequirements,
   parseResume,
   rerankMatches,
   tailorResume,

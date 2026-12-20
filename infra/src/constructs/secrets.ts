@@ -15,6 +15,8 @@ export const APP_SECRET_NAMES = [
   'stripe-billing-hmac-key',
   // T-709: HMAC key for the shared store's keys (32+ random bytes; ADR-0027).
   'kv-key-secret',
+  // T-714: HMAC key for the workers' crawl budget keys (32+ random bytes); never the auth key.
+  'crawl-key-secret',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

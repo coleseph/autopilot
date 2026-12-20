@@ -41,6 +41,27 @@ describe('startSignIn', () => {
     expect(res.headers.get('location')).toBe('https://app.test/login?reason=unavailable');
   });
 
+  it('follows the dev sign-in straight back to its own http localhost callback (dev:stack)', async () => {
+    const local = new Request('http://localhost:3000/auth/login');
+    const target = 'http://localhost:3000/auth/callback?code=dev_1&state=s1';
+    const res = await startSignIn(local, {
+      apiOrigin: API,
+      fetch: () => Promise.resolve(apiReply({ authorizationUrl: target }, 200)),
+    });
+    expect(res.headers.get('location')).toBe(target);
+  });
+
+  it.each([
+    ['another http origin', 'http://localhost:4000/auth/callback?code=x'],
+    ['another path on the same origin', 'http://localhost:3000/elsewhere?code=x'],
+  ])('refuses %s even on localhost', async (_n, authorizationUrl) => {
+    const res = await startSignIn(new Request('http://localhost:3000/auth/login'), {
+      apiOrigin: API,
+      fetch: () => Promise.resolve(apiReply({ authorizationUrl }, 200)),
+    });
+    expect(res.headers.get('location')).toBe('http://localhost:3000/login?reason=unavailable');
+  });
+
   it('forwards stepUp=true and only the app cookies', async () => {
     const seen: { url: string; cookie: string | null }[] = [];
     await startSignIn(reqUrl('/auth/login?stepUp=true', '__Host-ap_session=a; tracker=1'), {

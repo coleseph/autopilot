@@ -859,6 +859,153 @@ describe('outreach contacts and opt-out (T-604)', () => {
   });
 });
 
+describe('responsive shell (T-719 part 2)', () => {
+  const PHONE = { width: 390, height: 844 };
+
+  it('on a phone the page title is above the fold and no nav link shows before Menu is pressed', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    const box = await page.locator('h1').boundingBox();
+    expect(box?.y ?? 9999).toBeLessThan(160);
+    expect(await page.getByRole('link', { name: 'Applications', exact: true }).isVisible()).toBe(
+      false,
+    );
+    await page.close();
+  });
+
+  it('the drawer opens from Menu, traps focus, closes on Escape and returns focus', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await menu.waitFor();
+    await menu.click();
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await drawer.waitFor();
+    expect(await menu.getAttribute('aria-expanded')).toBe('true');
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      // The platform keeps focus inside the dialog; at the ends it may rest on the browser itself
+      // (activeElement is then the body), but never on the page behind.
+      const behind = await drawer.evaluate((d) => {
+        const a = document.activeElement;
+        return a !== null && a !== document.body && !d.contains(a);
+      });
+      expect(behind).toBe(false);
+    }
+    await page.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'hidden' });
+    expect(await menu.evaluate((b) => b === document.activeElement)).toBe(true);
+    await page.close();
+  });
+
+  it('following a link in the drawer closes it', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await drawer.getByRole('link', { name: 'Applications', exact: true }).click();
+    await page.waitForURL('**/applications');
+    await drawer.waitFor({ state: 'hidden' });
+    await page.close();
+  });
+
+  it('without JavaScript the Menu control is a link to a page with the same navigation', async () => {
+    const ctx = await browser.newContext({ viewport: PHONE, javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/jobs`);
+    await page.getByRole('link', { name: 'Menu' }).click();
+    await page.waitForURL('**/menu');
+    for (const s of NAV_SECTIONS)
+      expect(await page.getByRole('link', { name: s.label, exact: true }).count()).toBeGreaterThan(
+        0,
+      );
+    await ctx.close();
+  });
+
+  it('on a desktop the sidebar shows and the Menu button does not', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    expect(await page.getByRole('link', { name: 'Applications', exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByRole('button', { name: 'Menu', exact: true }).isVisible()).toBe(false);
+    await page.close();
+  });
+
+  it.each(['light', 'dark'])(
+    'every shell page has no axe violations in the %s theme',
+    async (theme) => {
+      const ctx = await browser.newContext();
+      await ctx.addCookies([{ name: 'ap_theme', value: theme, url: base }]);
+      const page = await ctx.newPage();
+      for (const path of [...PAGES, '/menu']) {
+        await page.goto(base + path);
+        await page.locator('h1').waitFor();
+        expect(await page.locator('html').getAttribute('data-theme')).toBe(theme);
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(
+          results.violations.map((v) => `${v.id}: ${v.help}`),
+          path,
+        ).toEqual([]);
+      }
+      await ctx.close();
+    },
+  );
+
+  it('no element on any shell page has a style attribute', async () => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+    for (const path of PAGES) {
+      await page.goto(base + path);
+      await page.locator('h1').waitFor();
+      // Next's route announcer (a visually hidden live region) is the one framework element
+      // that sets style attributes; they are applied by script, which the CSP does not restrict.
+      const styled = await page.$$eval('[style]', (els) =>
+        els
+          .filter((e) => {
+            const root = e.getRootNode();
+            const host = root instanceof ShadowRoot ? root.host.tagName : '';
+            return host !== 'NEXT-ROUTE-ANNOUNCER' && e.tagName !== 'NEXT-ROUTE-ANNOUNCER';
+          })
+          .map((e) => `${e.tagName} ${e.getAttribute('style') ?? ''}`),
+      );
+      expect(styled, path).toEqual([]);
+    }
+    await page.close();
+  });
+
+  it('the top-bar account button has an accessible name at phone width', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 375, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    const button = page.getByRole('button', { name: /Your account/ });
+    expect(await button.count()).toBe(1);
+    expect(await button.isVisible()).toBe(true);
+    await page.close();
+  });
+
+  it('the account menu opens, closes on Escape and returns focus', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    const button = page.locator('.ap-shell__nav .ap-account__button');
+    await button.click();
+    expect(await button.getAttribute('aria-expanded')).toBe('true');
+    await page.keyboard.press('Escape');
+    expect(await button.getAttribute('aria-expanded')).toBe('false');
+    expect(await button.evaluate((b) => b === document.activeElement)).toBe(true);
+    await page.close();
+  });
+});
+
 describe('profiles (T-721)', () => {
   const USER = '0190f000-0000-7000-8000-0000000000a1';
   let api: Server;
@@ -1029,6 +1176,219 @@ describe('profiles (T-721)', () => {
     await page.getByRole('link', { name: 'Show archived profiles' }).click();
     expect(await page.getByText('Archived', { exact: true }).count()).toBe(1);
     expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+});
+
+describe('answers, self-ID and voice screens (T-722)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000a1';
+  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  const SECRET_CHOICE_ID = 'woman';
+  const SECRET_CHOICE_LABEL = 'Woman';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let selfIdSaved: string[] | null = null;
+  let steppedUp = false;
+  let stepUpAsked = 0;
+  let answerValue = 'Authorized to work in the United States';
+  let banned: string[] = ['synergy'];
+  const calls: { method: string; url: string; body: unknown }[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      let raw = '';
+      req.on('data', (c: Buffer) => (raw += c.toString()));
+      req.on('end', () => {
+        const body: unknown = raw === '' ? null : JSON.parse(raw);
+        calls.push({ method: req.method ?? '', url, body });
+        const json = (status: number, v: unknown) => {
+          res.statusCode = status;
+          res.end(JSON.stringify(v));
+        };
+        const voice = () => ({
+          styleFeatures: null,
+          userBannedPhrases: banned,
+          globalBannedPhrases: ['passionate about'],
+        });
+        if (url === '/v1/auth/me') {
+          json(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        } else if (url.startsWith('/v1/answers?') && req.method === 'GET') {
+          json(200, {
+            items: [
+              {
+                intentKey: 'work_authorization',
+                label: 'Work authorization',
+                answerType: 'text',
+                value: answerValue,
+                source: 'user',
+                confirmedAt: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            nextCursor: null,
+          });
+        } else if (url === '/v1/answers/work_authorization' && req.method === 'PUT') {
+          answerValue = (body as { value: string }).value;
+          json(200, {
+            intentKey: 'work_authorization',
+            label: 'Work authorization',
+            answerType: 'text',
+            value: answerValue,
+            source: 'user',
+            confirmedAt: '2026-12-20T10:00:00.000Z',
+          });
+        } else if (url === '/v1/self-id' && req.method === 'GET') {
+          json(200, {
+            complete: selfIdSaved !== null,
+            questions: [
+              {
+                intentKey: 'eeo_gender',
+                label: 'Gender',
+                explanation: 'Some employers ask this for equal-opportunity reporting.',
+                multi: false,
+                required: false,
+                options: [
+                  { id: SECRET_CHOICE_ID, label: SECRET_CHOICE_LABEL },
+                  { id: 'man', label: 'Man' },
+                  { id: 'decline', label: 'Decline to answer' },
+                ],
+                answered: selfIdSaved !== null,
+              },
+            ],
+          });
+        } else if (url === '/v1/self-id/eeo_gender' && req.method === 'PUT') {
+          selfIdSaved = (body as { choices: string[] }).choices;
+          json(200, { intentKey: 'eeo_gender', answered: true });
+        } else if (url === '/v1/self-id/eeo_gender' && req.method === 'GET') {
+          if (!steppedUp) {
+            json(403, {
+              error: { code: 'step_up_required', message: 'step up', traceId: 't' },
+            });
+          } else {
+            json(200, { intentKey: 'eeo_gender', choices: selfIdSaved ?? [] });
+          }
+        } else if (url === '/v1/auth/step-up/challenge') {
+          stepUpAsked++;
+          json(200, { challengeId: 'chal-1' });
+        } else if (url === '/v1/auth/step-up/verify') {
+          steppedUp = true;
+          json(200, { method: 'totp' });
+        } else if (url === '/v1/voice' && req.method === 'GET') {
+          json(200, voice());
+        } else if (url === '/v1/voice/banned-phrases' && req.method === 'PUT') {
+          banned = (body as { phrases: string[] }).phrases;
+          json(200, voice());
+        } else {
+          json(404, {});
+        }
+      });
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations.map(
+      (v) => `${v.id}: ${v.help}`,
+    );
+
+  it('lists answers, edits one, and passes axe', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/answers`);
+    await page.getByLabel('Work authorization').waitFor();
+    expect(await page.getByText('You wrote this').count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('Work authorization').fill('Citizen');
+    await page.getByRole('button', { name: 'Save Work authorization' }).click();
+    await page.getByText('Answer saved.').waitFor();
+    expect(answerValue).toBe('Citizen');
+    await context.close();
+  });
+
+  it('self-ID: nothing is pre-selected, a saved answer is masked, the value never reaches a URL', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await page.goto(`${webBase}/answers/self-id`);
+    await page.getByRole('group', { name: 'Gender' }).waitFor();
+    expect(await page.locator('input[name="choice"]:checked').count()).toBe(0);
+    expect(await page.getByText('Not answered').count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel(SECRET_CHOICE_LABEL, { exact: true }).check();
+    await page.getByRole('button', { name: 'Save my answer' }).click();
+    await page.getByText('Your choice was saved.').waitFor();
+    expect(selfIdSaved).toEqual([SECRET_CHOICE_ID]);
+    // Saved: the list shows dots only, with nothing pre-selected and the label nowhere checked.
+    expect(await page.getByText('••••••').count()).toBe(1);
+    expect(await page.locator('input[name="choice"]:checked').count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    for (const u of urls) expect(u).not.toContain(SECRET_CHOICE_ID);
+    // Nothing is kept in the browser.
+    const stored = await page.evaluate(() =>
+      JSON.stringify([
+        Object.entries(localStorage),
+        Object.entries(sessionStorage),
+        document.cookie,
+      ]),
+    );
+    expect(stored).not.toContain(SECRET_CHOICE_ID);
+    await context.close();
+  });
+
+  it('self-ID: showing a saved choice asks for step-up, then shows the label only', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await page.goto(`${webBase}/answers/self-id`);
+    await page.getByRole('link', { name: 'Show my saved choice for Gender' }).click();
+    await page.getByText('Showing a saved answer needs a recent check').waitFor();
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
+    await page.getByRole('button', { name: 'Check it is me' }).click();
+    await page.getByLabel('Code from your authenticator app').fill('123456');
+    expect(stepUpAsked).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Show my choice' }).click();
+    await page.getByText('Your saved choice:').waitFor();
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(1);
+    expect(await page.content()).not.toContain(`"${SECRET_CHOICE_ID}"`);
+    expect(await axe(page)).toEqual([]);
+    for (const u of urls) expect(u).not.toContain(SECRET_CHOICE_ID);
+    expect(page.url()).toBe(`${webBase}/answers/self-id/eeo_gender`);
+    await context.close();
+  });
+
+  it('voice: shows banned phrases, saves a new list, and passes axe', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/answers/voice`);
+    await page.getByLabel('One phrase per line').waitFor();
+    expect(await page.getByLabel('One phrase per line').inputValue()).toBe('synergy');
+    expect(await page.getByText('passionate about').count()).toBeGreaterThan(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('One phrase per line').fill('synergy\nleverage\nSynergy');
+    await page.getByRole('button', { name: 'Save phrases' }).click();
+    await page.getByText('Banned phrases saved.').waitFor();
+    expect(banned).toEqual(['synergy', 'leverage']);
     await context.close();
   });
 });
