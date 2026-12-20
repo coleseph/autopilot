@@ -104,7 +104,7 @@ export const SYSTEM_SCOPES = {
   /**
    * Upload scan sweep (T-716 sections 5 and 6): finds pending files older than 24 h, and scans
    * requested over an hour ago that stalled, through the app_files_sweep_* SECURITY DEFINER
-   * functions (migration 0054). Only `pending` rows are visible; no cross-user policy for the worker.
+   * functions (migration 0055). Only `pending` rows are visible; no cross-user policy for the worker.
    */
   files_sweep: {
     subject: 'none',

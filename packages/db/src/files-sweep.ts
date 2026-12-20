@@ -1,6 +1,6 @@
 /**
  * Upload scan sweep storage (T-716 design sections 5 and 6). Runs under system scope `files_sweep`
- * and only through the SECURITY DEFINER functions of migration 0054. Every row they reach is
+ * and only through the SECURITY DEFINER functions of migration 0055. Every row they reach is
  * `pending`: ids, owners, object keys and attempt counts, nothing else.
  */
 import { sql } from 'drizzle-orm';
