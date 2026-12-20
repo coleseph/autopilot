@@ -4,7 +4,12 @@ import {
   decodeIssues,
   encodeIssues,
   fieldErrors,
+  addTitle,
+  isId,
   issueText,
+  optionalNumber,
+  removeTitle,
+  titleIds,
   profileCard,
   sortProfiles,
 } from './profiles-view.js';
@@ -40,7 +45,7 @@ describe('profile card', () => {
       autonomy: 'one_tap',
       dailyCap: 5,
       weeklyCap: 20,
-      titles: [{ titleId: ID, seniorityLevelId: null, priority: null }],
+      titles: [{ titleId: ID, title: 'Engineer', seniorityLevelId: null, priority: null }],
       resumeVariants: [
         { id: ID, label: 'A', isPrimary: true },
         { id: ID, label: 'B', isPrimary: false },
@@ -103,5 +108,29 @@ describe('field issues (AC 2)', () => {
     });
     expect(decodeIssues('x'.repeat(500))).toEqual({});
     expect(decodeIssues(undefined)).toEqual({});
+  });
+});
+
+describe('profile detail helpers (T-721)', () => {
+  it('orders titles by priority and adds or removes without duplicates', () => {
+    const t = (titleId: string, priority: number | null) => ({
+      titleId,
+      title: titleId,
+      seniorityLevelId: null,
+      priority,
+    });
+    const p = { titles: [t('b', 2), t('c', null), t('a', 1)] } as unknown as Profile;
+    expect(titleIds(p)).toEqual(['a', 'b', 'c']);
+    expect(addTitle(['a'], 'a')).toEqual(['a']);
+    expect(addTitle(['a'], 'b')).toEqual(['a', 'b']);
+    expect(removeTitle(['a', 'b'], 'a')).toEqual(['b']);
+  });
+
+  it('reads optional numbers: blank clears, text is refused before it is sent', () => {
+    expect(optionalNumber('  ')).toBeNull();
+    expect(optionalNumber('7')).toBe(7);
+    expect(optionalNumber('abc')).toBe('invalid');
+    expect(isId(ID)).toBe(true);
+    expect(isId('../x')).toBe(false);
   });
 });

@@ -861,6 +861,8 @@ describe('outreach contacts and opt-out (T-604)', () => {
 
 describe('profiles (T-721)', () => {
   const USER = '0190f000-0000-7000-8000-0000000000a1';
+  const TITLE_A = '0190f000-0000-7000-8000-0000000002a1';
+  const TITLE_B = '0190f000-0000-7000-8000-0000000002b2';
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
@@ -898,8 +900,87 @@ describe('profiles (T-721)', () => {
         res.end(JSON.stringify(v));
       };
       const idOf = /\/v1\/profiles\/([0-9a-f-]{36})\/([a-z-]+)$/.exec(url);
+      const plain = /^\/v1\/profiles\/([0-9a-f-]{36})$/.exec(url);
       if (url === '/v1/auth/me') {
         send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url.startsWith('/v1/catalog/titles')) {
+        const q = new URL(url, 'http://x').searchParams.get('q') ?? '';
+        const all = [
+          { id: TITLE_A, title: 'Platform Engineer', familyName: 'Software', seniority: null },
+          {
+            id: TITLE_B,
+            title: 'Site Reliability Engineer',
+            familyName: 'Software',
+            seniority: null,
+          },
+        ].filter((t) => t.title.toLowerCase().includes(q.toLowerCase()));
+        send(200, {
+          hits: all,
+          attributions: [
+            {
+              tag: 'onet',
+              text: 'Title data: O*NET.',
+              licence: 'CC BY 4.0',
+              url: 'https://example.com/cc',
+            },
+          ],
+        });
+      } else if (plain !== null && req.method === 'GET') {
+        const p = profiles.find((x) => x.id === plain[1]);
+        if (p === undefined)
+          send(404, { error: { code: 'not_found', message: 'x', traceId: 't' } });
+        else send(200, p);
+      } else if (plain !== null && req.method === 'PATCH') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          const body = JSON.parse(raw) as Record<string, unknown>;
+          bodies.push(body);
+          if (typeof body.dailyCap === 'number' && body.dailyCap > 25) {
+            send(400, {
+              error: {
+                code: 'invalid_request',
+                message: 'x',
+                traceId: 't',
+                details: [{ path: 'body.dailyCap', code: 'too_big' }],
+              },
+            });
+            return;
+          }
+          profiles = profiles.map((x) => (x.id === plain[1] ? { ...x, ...body } : x));
+          send(
+            200,
+            profiles.find((x) => x.id === plain[1]),
+          );
+        });
+      } else if (idOf !== null && idOf[2] === 'titles' && req.method === 'PUT') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          const body = JSON.parse(raw) as { titles: { titleId: string; priority: number }[] };
+          bodies.push(body);
+          const names: Record<string, string> = {
+            [TITLE_A]: 'Platform Engineer',
+            [TITLE_B]: 'Site Reliability Engineer',
+          };
+          profiles = profiles.map((x) =>
+            x.id === idOf[1]
+              ? {
+                  ...x,
+                  titles: body.titles.map((t) => ({
+                    titleId: t.titleId,
+                    title: names[t.titleId] ?? '',
+                    seniorityLevelId: null,
+                    priority: t.priority,
+                  })),
+                }
+              : x,
+          );
+          send(
+            200,
+            profiles.find((x) => x.id === idOf[1]),
+          );
+        });
       } else if (url.startsWith('/v1/profiles') && req.method === 'GET' && idOf === null) {
         send(200, { items: profiles });
       } else if (url === '/v1/profiles' && req.method === 'POST') {
@@ -1007,7 +1088,8 @@ describe('profiles (T-721)', () => {
     await page.keyboard.press('Enter');
     await page.getByText('Profile created.').waitFor();
     expect(bodies.at(-1)).toEqual({ name: 'Platform engineer' });
-    expect(await page.getByText('Platform engineer').count()).toBeGreaterThan(0);
+    // Create lands on the new profile's own page.
+    await page.getByRole('heading', { level: 1, name: /Platform engineer/ }).waitFor();
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
@@ -1028,6 +1110,46 @@ describe('profiles (T-721)', () => {
     ).toBe(0);
     await page.getByRole('link', { name: 'Show archived profiles' }).click();
     expect(await page.getByText('Archived', { exact: true }).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('edits settings with the error beside the field, and adds and removes target titles by keyboard', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const id = profiles[0]?.id ?? '';
+    await page.goto(`${webBase}/profiles/${id}`);
+    await page.getByRole('heading', { level: 1, name: /Profile 1/ }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    // A limit the API refuses: its message appears beside the field.
+    await page.locator('#s-daily').fill('99');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.locator('#s-daily-err').waitFor();
+    expect(await page.locator('#s-daily').getAttribute('aria-invalid')).toBe('true');
+    expect(await axe(page)).toEqual([]);
+
+    await page.locator('#s-daily').fill('5');
+    await page.locator('#s-name').fill('Backend roles');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Settings saved.').waitFor();
+    expect(bodies.at(-1)).toMatchObject({ name: 'Backend roles', dailyCap: 5, weeklyCap: null });
+
+    // Search, add with the keyboard, see the attribution notice, then remove.
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await tabTo(page, 't-q');
+    await page.keyboard.type('platform');
+    await page.keyboard.press('Enter');
+    await page.getByRole('list', { name: 'Search results' }).waitFor();
+    await page.getByText('CC BY 4.0').waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Add Platform Engineer' }).click();
+    await page.getByText('Target title added.').waitFor();
+    expect(bodies.at(-1)).toEqual({ titles: [{ titleId: TITLE_A, priority: 0 }] });
+    await page.getByRole('list', { name: 'Current target titles' }).waitFor();
+    await page.getByRole('button', { name: 'Remove Platform Engineer' }).click();
+    await page.getByText('Target title removed.').waitFor();
+    expect(bodies.at(-1)).toEqual({ titles: [] });
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
