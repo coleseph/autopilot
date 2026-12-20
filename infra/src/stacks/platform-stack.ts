@@ -105,10 +105,14 @@ export class PlatformStack extends Stack {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
 
-    // Shared auth state and rate limits (T-709, ADR-0027): the API alone connects, by IAM.
+    // Shared auth state and rate limits (T-709, ADR-0027) and the crawl budget (T-714). Each role
+    // connects by IAM as its own cache user: the API on `ap:` keys, the workers on `crawl:` keys.
+    // The privacy workers do not connect.
     const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
     cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
-    cache.grantConnect(this.compute.taskRoles.api);
+    cache.grantConnect(this.compute.taskRoles.api, 'api');
+    cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
+    cache.grantConnect(this.compute.taskRoles.workers, 'workers');
 
     const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
@@ -210,6 +214,7 @@ export class PlatformStack extends Stack {
     new CfnOutput(this, 'KvEndpoint', { value: cache.cache.attrEndpointAddress });
     new CfnOutput(this, 'KvCacheName', { value: cache.cacheName });
     new CfnOutput(this, 'KvUser', { value: cache.userId });
+    new CfnOutput(this, 'KvWorkersUser', { value: cache.workersUserId });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,

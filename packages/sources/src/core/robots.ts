@@ -7,6 +7,7 @@
  * everything, files are read up to 500 KiB, and results are cached (24 h here).
  */
 import type { Fetcher } from './fetcher.js';
+import { HostBudgetExhausted, HostBudgetUnavailable } from './host-budget.js';
 import type { Clock } from './politeness.js';
 import { systemClock } from './politeness.js';
 
@@ -145,7 +146,9 @@ export class RobotsCache {
       }
       if (res.status >= 400 && res.status < 500) return ALLOW_ALL;
       return DISALLOW_ALL;
-    } catch {
+    } catch (err) {
+      // T-714: a budget refusal is not an answer from the host; nothing is cached, the board defers.
+      if (err instanceof HostBudgetExhausted || err instanceof HostBudgetUnavailable) throw err;
       return DISALLOW_ALL;
     }
   }
