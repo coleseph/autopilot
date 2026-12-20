@@ -1,0 +1,55 @@
+/** Worker boot environments for tests (T-701 part 1b). Secret-shaped values are built at runtime. */
+const key32 = (fill: number) => `1:${Buffer.alloc(32, fill).toString('base64')}`;
+/** Fake Stripe-shaped value, assembled at runtime so no key-shaped literal sits in the repo. */
+export const fakeStripeKey = (mode: 'test' | 'live') => ['rk', mode, 'x'.repeat(24)].join('_');
+const fakeApiKey = (name: string) => `${name}-`.padEnd(40, 'k');
+
+export const DB_URL = 'postgres://autopilot@127.0.0.1:54329/autopilot_dev';
+
+/** The smallest valid dev environment for a role: every stand-in. */
+export const devEnv = (role: 'general' | 'privacy'): Record<string, string> => ({
+  ENV: 'dev',
+  WORKER_ROLE: role,
+  DATABASE_URL: DB_URL,
+});
+
+const AWS: Record<string, string> = {
+  AWS_REGION: 'us-east-1',
+  S3_QUARANTINE_BUCKET: 'autopilot-staging-quarantine',
+  S3_DOCUMENTS_BUCKET: 'autopilot-staging-documents',
+};
+
+/** A complete staging environment for a role, every integration on. */
+export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> => ({
+  ENV: 'staging',
+  AUTOPILOT_ENV: 'staging',
+  WORKER_ROLE: role,
+  DATABASE_URL: DB_URL,
+  WEB_ORIGIN: 'https://staging.autopilot.example',
+  ...AWS,
+  ...(role === 'general'
+    ? {
+        LLM_MODE: 'live',
+        LLM_ALLOW_LIVE: '1',
+        ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
+        VOYAGE_API_KEY: fakeApiKey('voyage'),
+        CONTACT_KEYS: key32(7),
+        KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
+        KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
+        STRIPE_SECRET_KEY: fakeStripeKey('test'),
+        STRIPE_BILLING_HMAC_KEYS: key32(9),
+        GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
+        GOOGLE_OAUTH_CLIENT_SECRET: fakeApiKey('google'),
+        GMAIL_REDIRECT_URI: 'https://staging.autopilot.example/v1/inbox/callback',
+        GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
+      }
+    : {
+        KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
+        S3_TRACES_BUCKET: 'autopilot-staging-traces',
+        DELETION_LEDGER_BUCKET: 'autopilot-staging-deletion-ledger',
+        STRIPE_SECRET_KEY: fakeStripeKey('test'),
+        STRIPE_BILLING_HMAC_KEYS: key32(9),
+        BREAKGLASS_REVIEW_FUNCTION: 'autopilot-staging-breakglass-review',
+        BREAKGLASS_DB_LOG_GROUP: '/aws/rds/instance/autopilot-staging/postgresql',
+      }),
+});

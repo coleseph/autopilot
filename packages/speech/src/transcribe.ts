@@ -8,7 +8,7 @@ import {
   DeleteTranscriptionJobCommand,
   GetTranscriptionJobCommand,
   StartTranscriptionJobCommand,
-  type TranscribeClient,
+  TranscribeClient,
 } from '@aws-sdk/client-transcribe';
 import * as z from 'zod/v4';
 import {
@@ -147,4 +147,18 @@ export function createTranscribeAdapter(opts: TranscribeAdapterOptions): SpeechT
       await opts.s3.send(new DeleteObjectCommand({ Bucket: opts.outputBucket, Key: key }));
     },
   };
+}
+
+/**
+ * The production adapter with its own Transcribe client (T-701): callers outside this package never
+ * construct a speech SDK client (Semgrep autopilot.stt-sdk-boundary).
+ */
+export function createAwsTranscribeAdapter(
+  opts: Omit<TranscribeAdapterOptions, 'transcribe'> & { readonly region?: string },
+): SpeechToText {
+  const { region, ...rest } = opts;
+  return createTranscribeAdapter({
+    ...rest,
+    transcribe: new TranscribeClient(region === undefined ? {} : { region }),
+  });
 }
