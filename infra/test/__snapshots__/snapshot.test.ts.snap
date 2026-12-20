@@ -176,6 +176,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     "KvUser": {
       "Value": "autopilot-dev-api",
     },
+    "KvWorkersUser": {
+      "Value": "autopilot-dev-workers",
+    },
     "LoadBalancerDns": {
       "Value": {
         "Fn::GetAtt": [
@@ -1835,10 +1838,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "CacheSgfromAutopilotdevplatformComputeWorkersSgC5AC611763798768AFD5": {
+      "Properties": {
+        "Description": "Valkey from worker tasks (crawl budget)",
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "CacheUsersB25699B6": {
       "DependsOn": [
         "CacheApiUser40DD2C26",
         "CacheDefaultUser47D483BA",
+        "CacheWorkersUserDDDC87CE",
       ],
       "Properties": {
         "Engine": "valkey",
@@ -1856,6 +1881,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "UserIds": [
           "autopilot-dev-kv-default",
           "autopilot-dev-api",
+          "autopilot-dev-workers",
         ],
       },
       "Type": "AWS::ElastiCache::UserGroup",
@@ -1914,6 +1940,28 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "UserGroupId": "autopilot-dev-kv-users",
       },
       "Type": "AWS::ElastiCache::ServerlessCache",
+    },
+    "CacheWorkersUserDDDC87CE": {
+      "Properties": {
+        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AuthenticationMode": {
+          "Type": "iam",
+        },
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "UserId": "autopilot-dev-workers",
+        "UserName": "autopilot-dev-workers",
+      },
+      "Type": "AWS::ElastiCache::User",
     },
     "ComputeApiExecutionRole0F7091E4": {
       "Properties": {
@@ -3513,6 +3561,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsanthropicapikey30DB3C6A",
                 },
                 {
+                  "Ref": "SecretscrawlkeysecretE7893AB9",
+                },
+                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
@@ -3604,6 +3655,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputeWorkersSgtoAutopilotdevplatformCacheSg791F9E226379A7E38434": {
+      "Properties": {
+        "Description": "Valkey",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ComputeWorkersSgtoAutopilotdevplatformDatabaseSg530524195432AEB5762B": {
       "Properties": {
@@ -3998,6 +4070,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "elasticache:Connect",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-workers",
+                {
+                  "Fn::GetAtt": [
+                    "CacheValkey8BCB8589",
+                    "ARN",
+                  ],
+                },
+              ],
+              "Sid": "KvConnect",
             },
             {
               "Action": "lambda:InvokeFunction",
@@ -6877,6 +6963,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "ObservabilityCrawlBudgetUnavailable027175848": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlBudgetUnavailable1C16423D4": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -7918,6 +8055,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitycrawlbudgetunavailable04A9F05B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The shared crawl budget store is unavailable; discovery is paused",
+        "AlarmName": "autopilot-dev-crawl-budget-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBudgetUnavailable",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityerrorrateEE1811A9": {
       "Properties": {
         "AlarmActions": [
@@ -8556,6 +8723,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/anthropic-api-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "SecretscrawlkeysecretE7893AB9": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: crawl-key-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/crawl-key-secret",
         "Tags": [
           {
             "Key": "app",
@@ -10995,6 +11188,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     "KvUser": {
       "Value": "autopilot-prod-api",
     },
+    "KvWorkersUser": {
+      "Value": "autopilot-prod-workers",
+    },
     "LoadBalancerDns": {
       "Value": {
         "Fn::GetAtt": [
@@ -12664,10 +12860,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "CacheSgfromAutopilotprodplatformComputeWorkersSgA639D35A6379B79D0B7C": {
+      "Properties": {
+        "Description": "Valkey from worker tasks (crawl budget)",
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "CacheUsersB25699B6": {
       "DependsOn": [
         "CacheApiUser40DD2C26",
         "CacheDefaultUser47D483BA",
+        "CacheWorkersUserDDDC87CE",
       ],
       "Properties": {
         "Engine": "valkey",
@@ -12685,6 +12903,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "UserIds": [
           "autopilot-prod-kv-default",
           "autopilot-prod-api",
+          "autopilot-prod-workers",
         ],
       },
       "Type": "AWS::ElastiCache::UserGroup",
@@ -12746,6 +12965,28 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "UserGroupId": "autopilot-prod-kv-users",
       },
       "Type": "AWS::ElastiCache::ServerlessCache",
+    },
+    "CacheWorkersUserDDDC87CE": {
+      "Properties": {
+        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AuthenticationMode": {
+          "Type": "iam",
+        },
+        "Engine": "valkey",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "UserId": "autopilot-prod-workers",
+        "UserName": "autopilot-prod-workers",
+      },
+      "Type": "AWS::ElastiCache::User",
     },
     "ComputeApiExecutionRole0F7091E4": {
       "Properties": {
@@ -14345,6 +14586,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretsanthropicapikey30DB3C6A",
                 },
                 {
+                  "Ref": "SecretscrawlkeysecretE7893AB9",
+                },
+                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
@@ -14436,6 +14680,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputeWorkersSgtoAutopilotprodplatformCacheSg859016646379435C26C4": {
+      "Properties": {
+        "Description": "Valkey",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "CacheSgF4E24C5F",
+            "GroupId",
+          ],
+        },
+        "FromPort": 6379,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ComputeWorkersSgtoAutopilotprodplatformDatabaseSg11C0165C5432CDFF58AC": {
       "Properties": {
@@ -14830,6 +15095,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "DenyLogTampering",
+            },
+            {
+              "Action": "elasticache:Connect",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:elasticache:us-east-1:222222222222:user:autopilot-prod-workers",
+                {
+                  "Fn::GetAtt": [
+                    "CacheValkey8BCB8589",
+                    "ARN",
+                  ],
+                },
+              ],
+              "Sid": "KvConnect",
             },
             {
               "Action": "lambda:InvokeFunction",
@@ -18013,6 +18292,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
+    "ObservabilityCrawlBudgetUnavailable027175848": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlBudgetUnavailable1C16423D4": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CrawlBudgetUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -19054,6 +19384,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitycrawlbudgetunavailable04A9F05B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The shared crawl budget store is unavailable; discovery is paused",
+        "AlarmName": "autopilot-prod-crawl-budget-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBudgetUnavailable",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityerrorrateEE1811A9": {
       "Properties": {
         "AlarmActions": [
@@ -19697,6 +20057,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/anthropic-api-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "SecretscrawlkeysecretE7893AB9": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: crawl-key-secret (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/crawl-key-secret",
         "Tags": [
           {
             "Key": "app",

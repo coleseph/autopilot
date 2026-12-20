@@ -40,6 +40,7 @@ Option 1.
 
 ## Wiring (part 2)
 
+- **Workers (T-714):** the workers connect as their own IAM cache user, `autopilot-<env>-workers` (output `KvWorkersUser`), whose ACL allows the same commands on `crawl:*` keys only; the API user stays on `ap:*`. Workers hash keys with `crawl-key-secret` and `keyPrefix: CRAWL_KEY_PREFIX`, never `kv-key-secret`. Port 6379 is open from the API and worker security groups only.
 - **Moved (T-714):** the store, the IAM token provider and the `KvStore` contract now live in `packages/kv` (`@autopilot/kv`, contract tests at `@autopilot/kv/testing`), unchanged, so workers can use them. Paths above that name `apps/api/src/auth/kv*.ts` refer to `packages/kv/src/{kv,valkey,iam}.ts`.
 
 - Infra: `infra/src/constructs/cache.ts` (`Cache`). Stack outputs `KvEndpoint`, `KvCacheName` and `KvUser`; the secret `kv-key-secret` (32 random bytes) goes to the API task only.

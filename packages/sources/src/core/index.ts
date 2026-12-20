@@ -1,5 +1,6 @@
 export * from './connector.js';
 export * from './fetcher.js';
+export * from './host-budget.js';
 export * from './net-policy.js';
 export * from './politeness.js';
 export * from './resolver.js';

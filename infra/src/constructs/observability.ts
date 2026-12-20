@@ -186,6 +186,12 @@ export class Observability extends Construct {
       'KvUnavailable',
     );
     filter(
+      'CrawlBudgetUnavailable',
+      metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
+      NS.workers,
+      'CrawlBudgetUnavailable',
+    );
+    filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
       NS.app,
@@ -213,6 +219,21 @@ export class Observability extends Construct {
         period: Duration.minutes(5),
       }),
       { threshold: 5, description: 'The shared KV store is unavailable (auth fails closed)' },
+    );
+
+    // T-714: the shared crawl budget is failing, so discovery is paused (it never falls back).
+    alarm(
+      'crawl-budget-unavailable',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'CrawlBudgetUnavailable',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 3,
+        description: 'The shared crawl budget store is unavailable; discovery is paused',
+      },
     );
 
     // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
