@@ -2,7 +2,7 @@
  * T-702 part 2: the four service logins exist, inherit exactly their group role, can never become
  * another group, hold no password, and carry the session safety settings.
  */
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
