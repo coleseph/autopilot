@@ -21,7 +21,7 @@ Dev box (shared sandbox: 4 shared cores running Postgres, the API, the load gene
 | `GET /v1/interviews`                | 1,600    | 0       | 6      | 20     | 100           |
 | `GET /v1/profiles`                  | 1,600    | 0       | 10     | 31     | 100           |
 
-Autocannon reports p97.5, not p95, so the p95 column is slightly stricter than its label. Worker side: one connection leases 50,000 pending outbox rows in 7.6 s, about 6,500 rows per second in batches of 50 (the dispatcher's database cost; handler work comes on top).
+The driver (`apps/api/load/measure.ts`) is a small open-loop client on Node's fetch, with exact nearest-rank percentiles. Worker side: one connection leases 50,000 pending outbox rows in 7.6 s, about 6,500 rows per second in batches of 50 (the dispatcher's database cost; handler work comes on top).
 
 The database-only benchmark (`pnpm --filter @autopilot/db bench`, docs/runbooks/db-hot-paths.md) measures the same queue read at p95 under 10 ms; the rest of the route's time is the API (session lookup, a handful of queries in one transaction, JSON). The queue list is the heaviest route and costs about three times the others.
 

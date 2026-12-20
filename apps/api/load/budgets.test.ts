@@ -41,3 +41,14 @@ describe('load budgets (T-729)', () => {
     for (const r of HOT_ROUTES) expect(r.p95BudgetMs).toBeGreaterThan(0);
   });
 });
+
+describe('percentile', () => {
+  it('uses nearest rank', async () => {
+    const { percentile } = await import('./measure');
+    const xs = Array.from({ length: 100 }, (_, i) => i + 1);
+    expect(percentile(xs, 50)).toBe(50);
+    expect(percentile(xs, 95)).toBe(95);
+    expect(percentile([], 95)).toBe(0);
+    expect(percentile([7], 95)).toBe(7);
+  });
+});
