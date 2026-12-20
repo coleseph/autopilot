@@ -46,10 +46,10 @@ import {
 } from './auth/db-stores.js';
 import { FakeProvider } from './auth/fake-provider.js';
 import { LocalEs256Signer } from './auth/jwt.js';
-import { MemoryKv } from './auth/kv.js';
+import { MemoryKv, type KvStore } from '@autopilot/kv';
 import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
-import type { AuthProvider, KvStore } from './auth/types.js';
+import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';

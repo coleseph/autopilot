@@ -4,7 +4,7 @@ import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MemoryKv } from '../auth/kv';
+import { MemoryKv } from '@autopilot/kv';
 import { createOutreachService, OPTOUT_DAILY_CAP } from './service';
 
 describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {

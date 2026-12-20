@@ -11,7 +11,8 @@ export interface DeadFactory {
   readonly file: string;
 }
 
-const APPS = ['apps/api/src', 'apps/workers/src', 'apps/admin/src'];
+// packages/kv holds the API's store factories, moved out of apps/api/src/auth in T-714.
+const APPS = ['apps/api/src', 'apps/workers/src', 'apps/admin/src', 'packages/kv/src'];
 
 /**
  * Known gaps: factories that exist ahead of their composition, each with the item that wires it.
