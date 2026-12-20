@@ -7014,6 +7014,75 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityCrawlHostBudgetUsed011A31C90": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -8081,6 +8150,42 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlhostbudgethigh1878DEEB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An ATS API host has used over 80% of its hourly crawl cap for 3 hours",
+        "AlarmName": "autopilot-dev-crawl-host-budget-high",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "HostClass",
+            "Value": "ats_api",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "CrawlHostBudgetUsed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 0.8,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -18343,6 +18448,75 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityCrawlHostBudgetUsed011A31C90": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -19410,6 +19584,42 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlhostbudgethigh1878DEEB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An ATS API host has used over 80% of its hourly crawl cap for 3 hours",
+        "AlarmName": "autopilot-prod-crawl-host-budget-high",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "HostClass",
+            "Value": "ats_api",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "CrawlHostBudgetUsed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 0.8,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

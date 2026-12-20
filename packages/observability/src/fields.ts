@@ -27,6 +27,9 @@ export const SAFE_KEYS = [
   'costUsd',
   'queueDepth',
   'ageSeconds',
+  // T-714: crawl.host.budget_used. hostClass is an enum (ats_api | company); ratio a number 0..1.
+  'hostClass',
+  'ratio',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

@@ -81,7 +81,12 @@ export const METRIC_EVENTS = {
   llmBudgetSettleFailed: 'llm.budget_settle_failed',
   /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
+  /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
+  crawlHostBudgetUsed: 'crawl.host.budget_used',
 } as const;
+
+/** T-714 §6.4: alarm when a host class stays above this share of its hourly cap for 3 hours. */
+export const CRAWL_BUDGET_USED_ALARM_RATIO = 0.8;
 
 /** An outbox row went dead: alarm on the first (T-711 AC 4); requeue from the admin console. */
 export const OUTBOX_DEAD_ALARM_THRESHOLD = 1;
