@@ -105,6 +105,7 @@ export async function completePairing(
   code: string,
   codeVerifier: string,
   traceId: string,
+  installationId?: string,
 ): Promise<ExtensionTokenPair> {
   const codeHash = sha256b64u(code);
   const raw = await s.kv.take(`pair:${codeHash}`);
@@ -117,11 +118,25 @@ export async function completePairing(
     throw new AppError('invalid_request', 'Pairing failed');
   }
   const refreshToken = newRefreshToken(stored.u);
-  const { pairingId, familyId } = await s.pairings.create({
+  // Only here, after the code was taken and the PKCE verifier matched (the code exists only after
+  // a step-up), does the install's older pairing get replaced, inside the same transaction.
+  const { pairingId, familyId, replaced } = await s.pairings.create({
     userId: stored.u,
     deviceLabel: stored.d,
+    installationId,
     tokenHash: hashRefresh(s, refreshToken),
   });
+  for (const old of replaced) {
+    await s.kv.set(`deny:pair:${old}`, '1', DENY_TTL_S);
+    await s.kv.delete(`act:pair:${old}`);
+    await s.audit.record({
+      name: 'auth.extension.pairing_replaced',
+      userId: stored.u,
+      traceId,
+      subjectId: old,
+      outcome: 'ok',
+    });
+  }
   // Remember which pairing this code made, so a replay (the code leaked) revokes it (T-408).
   await s.kv.set(
     `used:pair:${codeHash}`,

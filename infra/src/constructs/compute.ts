@@ -62,6 +62,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'google-oauth-client',
     'stripe-secret-key',
     'stripe-billing-hmac-key',
+    // T-714: the shared crawl budget's key HMAC (not kv-key-secret, which stays API-only).
+    'crawl-key-secret',
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],

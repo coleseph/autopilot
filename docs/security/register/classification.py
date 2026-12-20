@@ -74,7 +74,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
     ("pairing_id", "S1", "", "groups every refresh-token row of one paired device"),
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
-    ("device_label", "S2"), ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("device_label", "S2"),
+    ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
+    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),

@@ -43,3 +43,7 @@ button:disabled {
   gap: 8px;
   align-items: center;
 }
+
+[hidden] {
+  display: none !important;
+}

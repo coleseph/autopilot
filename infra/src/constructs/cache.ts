@@ -26,8 +26,20 @@ export const KV_COMMANDS = [
   'info',
 ] as const;
 
-/** The access string: on, only `ap:` keys (hashKeys), no pub/sub, only the commands above. */
-export const KV_ACCESS_STRING = `on ~ap:* resetchannels -@all ${KV_COMMANDS.map((c) => `+${c}`).join(' ')}`;
+const accessString = (keys: string) =>
+  `on ~${keys} resetchannels -@all ${KV_COMMANDS.map((c) => `+${c}`).join(' ')}`;
+
+/** The API's access string: on, only `ap:` keys (hashKeys), no pub/sub, only the commands above. */
+export const KV_ACCESS_STRING = accessString('ap:*');
+
+/**
+ * The workers' access string (T-714): only `crawl:` keys, the shared crawl budget. The workers'
+ * user cannot read or overwrite auth state, and the API's user cannot touch the crawl budget.
+ */
+export const KV_WORKERS_ACCESS_STRING = accessString('crawl:*');
+
+/** The roles that connect, each as its own IAM-authenticated cache user. */
+export type CacheRole = 'api' | 'workers';
 
 export interface CacheProps {
   readonly config: EnvConfig;
@@ -39,18 +51,19 @@ export interface CacheProps {
  * The shared store for auth state and rate limits (T-709, ADR-0027): ElastiCache Serverless for
  * Valkey in the isolated subnets, encrypted at rest with our key and in transit (serverless caches
  * are TLS-only), reachable on 6379 only from the security groups granted with `allowFrom`. Only
- * IAM-authenticated users get in: the user group's `default` user is switched off, and the API's
- * user may run only the KvStore commands on `ap:` keys. `grantConnect` gives a role
- * `elasticache:Connect` on this cache and user alone.
+ * IAM-authenticated users get in: the user group's `default` user is switched off, the API's user
+ * may run only the KvStore commands on `ap:` keys, and the workers' user (T-714) the same commands
+ * on `crawl:` keys only. `grantConnect` gives a role `elasticache:Connect` as its own user alone.
  */
 export class Cache extends Construct {
   public readonly cache: elasticache.CfnServerlessCache;
   public readonly securityGroup: ec2.SecurityGroup;
   /** Cache name (lowercase), used to mint IAM tokens. */
   public readonly cacheName: string;
-  /** The IAM-enabled user: user id = user name. */
+  /** The API's IAM-enabled user: user id = user name. */
   public readonly userId: string;
-  private readonly user: elasticache.CfnUser;
+  /** The workers' IAM-enabled user (T-714), limited to `crawl:` keys. */
+  public readonly workersUserId: string;
   private readonly maxDataGiB: number;
 
   constructor(scope: Construct, id: string, props: CacheProps) {
@@ -58,9 +71,11 @@ export class Cache extends Construct {
     const { config, vpc } = props;
     this.cacheName = `autopilot-${config.name}-kv`;
     this.userId = `autopilot-${config.name}-api`;
+    this.workersUserId = `autopilot-${config.name}-workers`;
 
     this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
       vpc,
+      // Kept as is: changing a security group's description replaces the group.
       description: 'Valkey: ingress only from the API tasks on 6379',
       allowAllOutbound: false,
     });
@@ -72,20 +87,28 @@ export class Cache extends Construct {
       accessString: 'off -@all',
       noPasswordRequired: true,
     });
-    this.user = new elasticache.CfnUser(this, 'ApiUser', {
+    const api = new elasticache.CfnUser(this, 'ApiUser', {
       engine: 'valkey',
       userId: this.userId,
       userName: this.userId,
       accessString: KV_ACCESS_STRING,
       authenticationMode: { Type: 'iam' },
     });
+    const workers = new elasticache.CfnUser(this, 'WorkersUser', {
+      engine: 'valkey',
+      userId: this.workersUserId,
+      userName: this.workersUserId,
+      accessString: KV_WORKERS_ACCESS_STRING,
+      authenticationMode: { Type: 'iam' },
+    });
     const group = new elasticache.CfnUserGroup(this, 'Users', {
       engine: 'valkey',
       userGroupId: `autopilot-${config.name}-kv-users`,
-      userIds: [off.userId, this.user.userId],
+      userIds: [off.userId, api.userId, workers.userId],
     });
     group.node.addDependency(off);
-    group.node.addDependency(this.user);
+    group.node.addDependency(api);
+    group.node.addDependency(workers);
 
     const limits = config.cache;
     this.maxDataGiB = limits.maxDataGiB;
@@ -114,17 +137,15 @@ export class Cache extends Construct {
     peer.addEgressRule(this.securityGroup, ec2.Port.tcp(6379), 'Valkey');
   }
 
-  /** `elasticache:Connect` on this cache and the API user only. */
-  public grantConnect(role: iam.IRole): void {
+  /** `elasticache:Connect` on this cache, as that role's own cache user only. */
+  public grantConnect(role: iam.IRole, as: CacheRole): void {
     const { region, account } = Stack.of(this);
+    const user = as === 'api' ? this.userId : this.workersUserId;
     role.addToPrincipalPolicy(
       new iam.PolicyStatement({
         sid: 'KvConnect',
         actions: ['elasticache:Connect'],
-        resources: [
-          this.cache.attrArn,
-          `arn:aws:elasticache:${region}:${account}:user:${this.userId}`,
-        ],
+        resources: [this.cache.attrArn, `arn:aws:elasticache:${region}:${account}:user:${user}`],
       }),
     );
   }

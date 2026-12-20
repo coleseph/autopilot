@@ -41,8 +41,10 @@ export interface PairingStore {
   create(input: {
     userId: string;
     deviceLabel: string;
+    /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */
+    installationId?: string | undefined;
     tokenHash: Uint8Array;
-  }): Promise<{ pairingId: string; familyId: string }>;
+  }): Promise<{ pairingId: string; familyId: string; replaced: readonly string[] }>;
   rotate(input: {
     userId: string;
     presentedHash: Uint8Array;

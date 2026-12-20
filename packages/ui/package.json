@@ -20,6 +20,7 @@
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "pngjs": "^7.0.0",
     "react-dom": "^19.3.1"
