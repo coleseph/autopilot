@@ -120,10 +120,10 @@ describe('migrate entry (T-702 AC 3)', () => {
     const written: string[] = [];
     const spies = [process.stdout, process.stderr].map((stream) => {
       const orig = stream.write.bind(stream);
-      stream.write = ((chunk: unknown, ...rest: unknown[]) => {
+      stream.write = (chunk: unknown, ...rest: unknown[]) => {
         written.push(String(chunk));
         return (orig as (...a: unknown[]) => boolean)(chunk, ...rest);
-      }) as typeof stream.write;
+      };
       return () => {
         stream.write = orig;
       };
