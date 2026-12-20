@@ -6,14 +6,32 @@
  */
 import type { ReactNode } from 'react';
 import {
+  AccountMenu,
+  AlertIcon,
   Badge,
   Button,
   Card,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  Cluster,
   EmptyState,
   ErrorState,
+  ExternalIcon,
+  Grid,
+  InfoIcon,
   LoadingState,
+  MenuIcon,
+  NavDrawer,
+  Page,
+  PageHeader,
+  Section,
+  ShellFrame,
   SkipLink,
   Skeleton,
+  SpinnerIcon,
+  Stack,
   VisuallyHidden,
 } from '../index.js';
 
@@ -118,6 +136,108 @@ export const GALLERY: readonly GalleryEntry[] = [
           <textarea className="ap-textarea" defaultValue="Some notes" />
         </label>
       </div>
+    ),
+  },
+  {
+    id: 'icons',
+    covers: [
+      'AlertIcon',
+      'CheckIcon',
+      'ChevronDownIcon',
+      'ChevronLeftIcon',
+      'CloseIcon',
+      'ExternalIcon',
+      'InfoIcon',
+      'MenuIcon',
+      'SpinnerIcon',
+    ],
+    render: () => (
+      <div className="ap-gallery-row">
+        <MenuIcon />
+        <CloseIcon />
+        <ChevronDownIcon />
+        <ChevronLeftIcon />
+        <CheckIcon />
+        <AlertIcon />
+        <InfoIcon />
+        <ExternalIcon />
+        <SpinnerIcon />
+      </div>
+    ),
+  },
+  {
+    id: 'page-header',
+    covers: ['Page', 'PageHeader'],
+    render: () => (
+      <Page>
+        <PageHeader
+          back={{ href: '#main', label: 'Back to jobs' }}
+          title="Applications"
+          description="Your pipeline from queued to offer."
+          actions={
+            <>
+              <Button>Export</Button>
+              <Button variant="secondary">Filters</Button>
+            </>
+          }
+        />
+      </Page>
+    ),
+  },
+  {
+    id: 'layout-helpers',
+    covers: ['Section', 'Grid', 'Stack', 'Cluster'],
+    render: () => (
+      <Section
+        id="gallery-section"
+        title="Section title"
+        description="A description under the heading."
+        actions={<Button variant="secondary">Action</Button>}
+      >
+        <Grid min="12rem">
+          <Card>One</Card>
+          <Card>Two</Card>
+          <Card>Three</Card>
+        </Grid>
+        <Stack gap="2">
+          <Cluster>
+            <Badge>One</Badge>
+            <Badge tone="info">Two</Badge>
+          </Cluster>
+        </Stack>
+      </Section>
+    ),
+  },
+  {
+    id: 'account-menu',
+    covers: ['AccountMenu'],
+    render: () => (
+      <AccountMenu label="Avery Stone" secondary="avery@example.com">
+        <a href="#main">Settings</a>
+      </AccountMenu>
+    ),
+  },
+  {
+    id: 'nav-drawer',
+    covers: ['NavDrawer'],
+    render: () => (
+      <NavDrawer fallbackHref="#main" pathname="/">
+        <nav aria-label="Main">
+          <a href="#main">Today</a>
+        </nav>
+      </NavDrawer>
+    ),
+  },
+  {
+    id: 'shell-frame',
+    covers: ['ShellFrame'],
+    render: () => (
+      <ShellFrame
+        sidebar={<p className="ap-shell__brand">Autopilot</p>}
+        topbar={<span className="ap-shell__brand">Autopilot</span>}
+      >
+        <p>Page content</p>
+      </ShellFrame>
     ),
   },
 ];
