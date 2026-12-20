@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { build } from 'esbuild';
 import { chromium, type Browser } from 'playwright';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,13 +19,15 @@ import { GALLERY } from './visual/gallery.js';
 
 const SRC = fileURLToPath(new URL('.', import.meta.url));
 const SHOTS = `${SRC}__screenshots__`;
-const CSP = "default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'";
+const CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'";
 const TOLERANCE = 0.001; // fraction of pixels allowed to differ
 const THEMES = ['light', 'dark'] as const;
 const WIDTHS = [1280, 390] as const;
 let server: Server;
 let base = '';
 let browser: Browser;
+let interactiveJs = '';
 
 function page(id: string): string {
   const entry = GALLERY.find((e) => e.id === id);
@@ -35,6 +38,17 @@ function page(id: string): string {
 }
 
 beforeAll(async () => {
+  const bundle = await build({
+    entryPoints: [`${SRC}visual/interactive.tsx`],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    platform: 'browser',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  interactiveJs = bundle.outputFiles[0]?.text ?? '';
   server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const css = /^\/(styles\.css|css\/[a-z-]+\.css)$/u.exec(url.pathname);
@@ -42,6 +56,18 @@ beforeAll(async () => {
       const file = css[1] === 'styles.css' ? 'styles.css' : css[1];
       res.writeHead(200, { 'content-type': 'text/css', 'content-security-policy': CSP });
       res.end(readFileSync(`${SRC}${file}`));
+      return;
+    }
+    if (url.pathname === '/interactive.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript', 'content-security-policy': CSP });
+      res.end(interactiveJs);
+      return;
+    }
+    if (url.pathname === '/i') {
+      res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': CSP });
+      res.end(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>interactive</title><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script src="/interactive.js"></script></body></html>',
+      );
       return;
     }
     const id = /^\/c\/([a-z-]+)$/u.exec(url.pathname)?.[1] ?? '';
@@ -80,7 +106,7 @@ function differs(a: Buffer, b: Buffer): number {
 describe('component gallery', () => {
   it('has an entry for every component the package exports', () => {
     const covered = new Set(GALLERY.flatMap((e) => e.covers));
-    const components = Object.keys(ui).filter((k) => /^[A-Z]/u.test(k));
+    const components = Object.keys(ui).filter((k) => /^[A-Z]/u.test(k) && !k.endsWith('Context'));
     expect(components.filter((c) => !covered.has(c))).toEqual([]);
   });
 
@@ -130,5 +156,107 @@ describe('component gallery', () => {
         expect(fraction).toBeLessThanOrEqual(TOLERANCE);
       });
     }
+  });
+});
+
+describe('interactive components (hydrated, driven by keyboard)', () => {
+  async function open() {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/i`);
+    await p.locator('h1').waitFor();
+    return { ctx, p };
+  }
+
+  it('Dialog opens modally, Escape closes it and focus returns to the opener', async () => {
+    const { ctx, p } = await open();
+    await p.locator('#open-dialog').click();
+    const dialog = p.getByRole('dialog', { name: 'Edit title' });
+    await dialog.waitFor();
+    expect(await dialog.evaluate((d) => (d as HTMLDialogElement).open)).toBe(true);
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    await p.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    expect(await p.locator('#open-dialog').evaluate((b) => b === document.activeElement)).toBe(
+      true,
+    );
+    await ctx.close();
+  });
+
+  it('the dialog backdrop does not close it (typed input would be lost)', async () => {
+    const { ctx, p } = await open();
+    await p.locator('#open-dialog').click();
+    const dialog = p.getByRole('dialog', { name: 'Edit title' });
+    await dialog.waitFor();
+    await p.mouse.click(5, 5);
+    expect(await dialog.isVisible()).toBe(true);
+    await ctx.close();
+  });
+
+  it('ConfirmDialog focuses Cancel, and its confirm button repeats the verb and acts at once', async () => {
+    const { ctx, p } = await open();
+    await p.locator('#open-confirm').click();
+    const dialog = p.getByRole('dialog', { name: 'Revoke session' });
+    await dialog.waitFor();
+    expect(await p.evaluate(() => document.activeElement?.textContent)).toBe('Cancel');
+    await dialog.getByRole('button', { name: 'Revoke session' }).click();
+    await p.getByRole('status').getByText('Session revoked').waitFor();
+    await ctx.close();
+  });
+
+  it('success toasts dismiss on their own; danger toasts stay until dismissed', async () => {
+    const { ctx, p } = await open();
+    await p.locator('#toast-success').click();
+    await p.locator('#toast-danger').click();
+    await p.getByRole('status').getByText('Saved').waitFor();
+    await p.getByRole('alert').getByText('Could not save').waitFor();
+    await p.getByRole('status').getByText('Saved').waitFor({ state: 'hidden' });
+    await p.waitForTimeout(800);
+    expect(await p.getByRole('alert').getByText('Could not save').isVisible()).toBe(true);
+    await p.getByRole('button', { name: 'Dismiss notification' }).click();
+    await p.getByRole('alert').getByText('Could not save').waitFor({ state: 'hidden' });
+    await ctx.close();
+  });
+
+  it('a toast waits while the pointer is over it (WCAG 2.2.1)', async () => {
+    const { ctx, p } = await open();
+    await p.locator('#toast-success').click();
+    const toast = p.getByRole('status').getByText('Saved');
+    await toast.waitFor();
+    await toast.hover();
+    await p.waitForTimeout(900);
+    expect(await toast.isVisible()).toBe(true);
+    await p.mouse.move(5, 5);
+    await toast.waitFor({ state: 'hidden' });
+    await ctx.close();
+  });
+
+  it('ActionForm: a failed submit focuses the error summary and marks the field; a good one confirms', async () => {
+    const { ctx, p } = await open();
+    await p.getByRole('button', { name: 'Save', exact: true }).click();
+    const summary = p.locator('.ap-error-summary');
+    await summary.waitFor();
+    expect(await summary.evaluate((e) => e === document.activeElement)).toBe(true);
+    expect(await p.locator('#field-name').getAttribute('aria-invalid')).toBe('true');
+    expect(await p.locator('#field-name-error').textContent()).toBe('Enter a name.');
+    await summary.getByRole('link', { name: 'Enter a name.' }).click();
+    await p.locator('#field-name').fill('Avery');
+    await p.getByRole('button', { name: 'Save', exact: true }).click();
+    await p.locator('.ap-inline-status', { hasText: 'Saved Avery' }).waitFor();
+    expect(await p.locator('.ap-error-summary').count()).toBe(0);
+    await ctx.close();
+  });
+
+  it.each(THEMES)('has no axe violations while a dialog is open (%s)', async (theme) => {
+    const ctx = await browser.newContext({ colorScheme: theme });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/i`);
+    await p.locator('#open-dialog').click();
+    await p.getByRole('dialog', { name: 'Edit title' }).waitFor();
+    const results = await new AxeBuilder({ page: p })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await ctx.close();
   });
 });
