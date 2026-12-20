@@ -138,7 +138,7 @@ function practiceAudio(ctx: WorkerCtx): WorkerWiring['practiceAudio'] {
 
 export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
-  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_DATA_KEY_ID, 'user data keys');
+  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_DATA_KEY_ID, 'user data keys', 'data');
   const keyring = new UserKeyring({
     kms,
     wrappingKeyId: keyId,

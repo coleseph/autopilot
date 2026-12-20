@@ -21,6 +21,8 @@ import {
   groupSet,
   hasValue,
   isLocalEnv,
+  LocalKmsSeed,
+  localOnlyIssues,
   parseBootEnv,
   requiredOutsideLocal,
   type Issue,
@@ -59,6 +61,8 @@ export const WorkerBootSchema = z.object({
   KMS_CREDENTIALS_KEY_ID: optional(kmsKey),
   /** The S3 objects CMK: Transcribe writes its output under it. */
   KMS_OBJECTS_KEY_ID: optional(kmsKey),
+  /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
+  LOCAL_KMS_SEED: optional(LocalKmsSeed),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
@@ -186,6 +190,7 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
     ...llmIssues(raw, cfg),
     ...awsIssues(raw, cfg),
+    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED']),
   ];
   if (
     cfg.STRIPE_SECRET_KEY !== undefined &&

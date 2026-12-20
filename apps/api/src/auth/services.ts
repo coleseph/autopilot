@@ -64,7 +64,7 @@ export interface AuthServices {
   readonly verifierKeys: TokenVerifierKeys;
   /** `iss` of extension access tokens. */
   readonly issuer: string;
-  /** Where the provider sends the browser back (our /v1/auth/callback behind the web origin). */
+  /** Where the provider sends the browser back: the web app's /auth/callback, which calls the API. */
   readonly redirectUri: string;
   readonly now: Clock;
   /** Bulk revocation floors (T-510 CO-8 part 3). Left out (tests, dev): no floors. */
