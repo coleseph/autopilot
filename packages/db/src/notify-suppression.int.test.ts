@@ -1,4 +1,4 @@
-/** Unsubscribe tokens, email suppression and soft bounces (T-717 part 1, migration 0053). */
+/** Unsubscribe tokens, email suppression and soft bounces (T-717 part 1, migration 0054). */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

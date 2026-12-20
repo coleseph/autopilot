@@ -1,0 +1,251 @@
+/**
+ * T-733 / ADR-0029 point 6: apps/web renders and forwards. Every data change is an API route in
+ * packages/contracts, so a native client later needs no business logic of its own. These checks
+ * keep web a thin client; each one also runs on a planted violation to prove it can fail.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const WEB_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const WEB_SRC = fileURLToPath(new URL('..', import.meta.url));
+
+/** Runtime dependencies web may have. A store, model, cloud, crypto or ATS package never goes here. */
+export const ALLOWED_DEPENDENCIES: ReadonlySet<string> = new Set([
+  '@autopilot/contracts',
+  '@autopilot/core',
+  '@autopilot/observability',
+  '@autopilot/ui',
+  'next',
+  'react',
+  'react-dom',
+]);
+
+/** Bare module specifiers web source may import (prefix match on the package name). */
+export const ALLOWED_IMPORTS: readonly string[] = [
+  '@autopilot/contracts',
+  '@autopilot/core',
+  '@autopilot/observability/redact',
+  '@autopilot/ui',
+  'next',
+  'react',
+  'react-dom',
+];
+
+/**
+ * Names web may take from @autopilot/core: constants, types and pure display helpers. A new name
+ * needs a reason here. A validator listed here is a pre-check only; the API repeats it.
+ */
+export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
+  SELF_ID_QUESTIONS: 'question text for the self-ID form',
+  LANE_REASON_CODES: 'labels for lane reasons',
+  ONBOARDING_STEPS: 'step order for the onboarding view',
+  STEP_SPECS: 'step labels for the onboarding view',
+  DECLINE: 'the decline option label',
+  bucketOf: 'groups queue items for display',
+  reminderFor: 'display text for an interview reminder',
+  validateTailoredResume:
+    'form pre-check in the review edit view; the API re-runs provenance validation (ADR-0029, T-708)',
+  QueueItemFacts: 'type',
+  Reminder: 'type',
+  QueueBucket: 'type',
+  Claim: 'type',
+  ProvenanceContext: 'type',
+  ProvenanceIssue: 'type',
+  ProvenanceIssueCode: 'type',
+  TailoredResume: 'type',
+  TailoredSection: 'type',
+};
+
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === '.next' || name === 'dist') continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...sources(p));
+    else if (/\.(ts|tsx)$/.test(name) && !/\.(test|e2e)\./.test(name)) out.push(p);
+  }
+  return out;
+}
+
+function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+}
+
+export function dependencyViolations(pkg: {
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+}): string[] {
+  const names = [
+    ...Object.keys(pkg.dependencies ?? {}),
+    ...Object.keys(pkg.peerDependencies ?? {}),
+    ...Object.keys(pkg.optionalDependencies ?? {}),
+  ];
+  return names.filter((n) => !ALLOWED_DEPENDENCIES.has(n));
+}
+
+const SPECIFIER =
+  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bexport\s+\*\s+from\s*)['"]([^'"]+)['"]/g;
+
+export function importViolations(text: string): string[] {
+  const out: string[] = [];
+  for (const m of stripComments(text).matchAll(SPECIFIER)) {
+    const spec = m[1] ?? '';
+    if (spec.startsWith('.')) continue;
+    const ok = ALLOWED_IMPORTS.some((a) => spec === a || spec.startsWith(`${a}/`));
+    if (!ok) out.push(spec);
+  }
+  return out;
+}
+
+const CORE_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]@autopilot\/core['"]/g;
+
+export function coreNameViolations(text: string): string[] {
+  const out: string[] = [];
+  const clean = stripComments(text);
+  for (const m of clean.matchAll(CORE_IMPORT)) {
+    for (const raw of (m[2] ?? '').split(',')) {
+      const name = raw
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name && !(name in ALLOWED_CORE_NAMES)) out.push(name);
+    }
+  }
+  if (/import\s+\*\s+as\s+\w+\s+from\s*['"]@autopilot\/core['"]/.test(clean)) out.push('*');
+  if (/import\s+\w+\s+from\s*['"]@autopilot\/core['"]/.test(clean)) out.push('default');
+  return out;
+}
+
+/**
+ * Every fetch must go to the API origin (a template that starts with an origin variable, such as
+ * `${origin}/v1/...` or `${deps.apiOrigin}...`) or to a same-origin path ('/...'). Any other first
+ * argument, such as an absolute URL or a bare variable, is a violation.
+ */
+/**
+ * Fetches whose URL the API itself issued, by file. Each needs a reason. Nothing else may fetch a
+ * URL held in a variable.
+ */
+export const ALLOWED_FETCH_ARGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'src/lib/practice-api.ts': {
+    'up.uploadUrl': 'presigned upload URL returned by the files upload route (T-109)',
+  },
+};
+
+const FETCH_CALL = /\bfetch\)?\s*\(\s*([`'"])([^`'"]*)/g;
+const API_ORIGIN = /^\$\{\s*(?:origin|apiOrigin|deps\.apiOrigin)\s*\}/;
+
+export function fetchViolations(
+  text: string,
+  allowedArgs: Readonly<Record<string, string>> = {},
+): string[] {
+  const out: string[] = [];
+  const clean = stripComments(text);
+  for (const m of clean.matchAll(FETCH_CALL)) {
+    const quote = m[1];
+    const head = m[2] ?? '';
+    const ok = (quote === '`' && API_ORIGIN.test(head)) || /^\/(?!\/)/.test(head);
+    if (!ok) out.push(head.slice(0, 60));
+  }
+  const bare = /\bfetch\)?\s*\(\s*(?![`'"\s])([\w.]*)/g;
+  for (const m of clean.matchAll(bare)) {
+    const arg = m[1] ?? '';
+    if (arg !== '' && arg in allowedArgs) continue;
+    out.push(clean.slice(m.index, m.index + 40).split('\n')[0] ?? '');
+  }
+  return out;
+}
+
+describe('apps/web stays a thin client (ADR-0029)', () => {
+  const files = sources(WEB_SRC);
+  const read = (f: string) => readFileSync(f, 'utf8');
+  const rel = (f: string) => relative(WEB_ROOT, f);
+
+  it('T-733: scans the real web source', () => {
+    expect(files.length).toBeGreaterThan(50);
+  });
+
+  it('T-733: apps/web depends only on allowlisted packages', () => {
+    const pkg = JSON.parse(readFileSync(join(WEB_ROOT, 'package.json'), 'utf8')) as Parameters<
+      typeof dependencyViolations
+    >[0];
+    expect(dependencyViolations(pkg)).toEqual([]);
+  });
+
+  it('T-733: web source imports only allowlisted modules', () => {
+    const bad = files.flatMap((f) => importViolations(read(f)).map((s) => `${rel(f)}: ${s}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('T-733: web takes only allowlisted names from @autopilot/core', () => {
+    const bad = files.flatMap((f) => coreNameViolations(read(f)).map((s) => `${rel(f)}: ${s}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('T-733: every fetch goes to the API origin or a same-origin path', () => {
+    const bad = files.flatMap((f) =>
+      fetchViolations(read(f), ALLOWED_FETCH_ARGS[rel(f)]).map((s) => `${rel(f)}: ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('the guard fails on planted violations', () => {
+  it('T-733: a database dependency is refused', () => {
+    expect(
+      dependencyViolations({ dependencies: { next: '1', '@autopilot/db': 'workspace:*' } }),
+    ).toEqual(['@autopilot/db']);
+    expect(dependencyViolations({ peerDependencies: { pg: '8' } })).toEqual(['pg']);
+  });
+
+  it('T-733: a server action that imports a store or SDK is refused', () => {
+    const planted = [
+      "'use server';",
+      "import { withUserTx } from '@autopilot/db';",
+      "import { Pool } from 'pg';",
+      "const s3 = await import('@aws-sdk/client-s3');",
+      "export * from '@autopilot/llm-gateway';",
+      "import { callRoute } from '@autopilot/contracts';",
+      "import { local } from './local.js';",
+    ].join('\n');
+    expect(importViolations(planted)).toEqual([
+      '@autopilot/db',
+      'pg',
+      '@aws-sdk/client-s3',
+      '@autopilot/llm-gateway',
+    ]);
+  });
+
+  it('T-733: an unlisted core name, namespace import or default import is refused', () => {
+    expect(
+      coreNameViolations(
+        "import { bucketOf, transition, type QueueBucket as B } from '@autopilot/core';",
+      ),
+    ).toEqual(['transition']);
+    expect(coreNameViolations("import * as core from '@autopilot/core';")).toEqual(['*']);
+    expect(coreNameViolations("import core from '@autopilot/core';")).toEqual(['default']);
+  });
+
+  it('T-733: a fetch to another origin or to a computed URL is refused', () => {
+    const planted = [
+      'await fetch(`${origin}/v1/auth/sign-out`, {});',
+      'await (deps.fetch ?? fetch)(`${deps.apiOrigin}${route.path}`, {});',
+      "await fetch('/auth/logout', {});",
+      "await fetch('https://evil.example/collect', {});",
+      "await fetch('//evil.example/x');",
+      'await fetch(`https://${host}/x`);',
+      'await fetch(url);',
+      'await fetch(up.uploadUrl);',
+    ].join('\n');
+    expect(fetchViolations(planted, { 'up.uploadUrl': 'test' })).toEqual([
+      'https://evil.example/collect',
+      '//evil.example/x',
+      'https://${host}/x',
+      'fetch(url);',
+    ]);
+    expect(fetchViolations('await fetch(up.uploadUrl);')).toEqual(['fetch(up.uploadUrl);']);
+  });
+});

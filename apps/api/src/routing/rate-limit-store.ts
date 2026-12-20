@@ -7,8 +7,7 @@
  * request ends in 503 and nothing is granted; any other route falls back to a strict local limit
  * of a quarter of its normal limit per task, so an outage degrades service instead of opening it.
  */
-import { KvUnavailableError } from '../auth/kv.js';
-import type { KvStore } from '../auth/types.js';
+import { KvUnavailableError, type KvStore } from '@autopilot/kv';
 
 type Result = { current: number; ttl: number };
 type Callback = (err: Error | null, res?: Result) => void;

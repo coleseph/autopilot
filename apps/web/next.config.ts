@@ -19,6 +19,9 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // No `X-Powered-By`; the security headers and the nonce CSP are set in src/proxy.ts.
   poweredByHeader: false,
+  // Next 16.5 writes AGENTS.md into the app on `next dev`; keep the tree clean (T-701 dev:stack).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // No next/image: avoids the optional sharp/libvips (LGPL) dependency, which the licence gate refuses.
   images: { unoptimized: true },
   // Workspace packages export TypeScript sources.
