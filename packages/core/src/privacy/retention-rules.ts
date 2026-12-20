@@ -406,6 +406,28 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 18, unit: 'months' } },
   },
   {
+    table: 'llm_spend_days',
+    register: '35 days (pruned by llm_budget_reserve)',
+    rule: {
+      kind: 'on_event',
+      event: 'llm_budget_reserve prunes days older than 35 days; user rows go with the account',
+    },
+  },
+  {
+    table: 'llm_reservations',
+    register: '2 days (pruned by llm_budget_reserve)',
+    rule: {
+      kind: 'on_event',
+      event:
+        'llm_budget_reserve prunes reservations older than 2 days; user rows go with the account',
+    },
+  },
+  {
+    table: 'llm_response_cache',
+    register: '30 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'usage_ledger',
     register: '7 years (billing records)',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 7, unit: 'years' } },
