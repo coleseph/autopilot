@@ -189,3 +189,4 @@ export {
   type IamTokenRequest,
   type PoolAuth,
 } from './pool-auth.js';
+export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';

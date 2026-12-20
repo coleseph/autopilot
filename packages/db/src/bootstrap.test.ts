@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bootstrap, bootstrapStatements, MIGRATOR_LOGIN } from './db-bootstrap.js';
+import { bootstrap, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';
 
 describe('db-bootstrap (T-702)', () => {
   it('creates the migrator login with IAM only, never a password or superuser', () => {
