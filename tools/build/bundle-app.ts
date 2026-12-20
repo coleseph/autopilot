@@ -9,7 +9,10 @@
  * - `__AUTOPILOT_BUILD_TARGET__` is baked in from BUILD_TARGET (default dev). It is one of the
  *   three signals the submit guard needs before anything counts as prod (T-008).
  *
- * Usage: tsx tools/build/bundle-app.ts <api|workers> [--target dev|staging|prod]
+ * - `dist/healthcheck.mjs` (tools/build/healthcheck.mjs) is copied beside the bundle: the ECS container
+ *   health check runs it with the URL to probe, because the runtime image has no shell or curl.
+ *
+ * Usage: tsx tools/build/bundle-app.ts <api|workers|admin> [--target dev|staging|prod]
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -20,20 +23,26 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** Per app: entry and the package data directories it loads at runtime. */
 export const APPS = {
   api: {
-    entry: 'apps/api/src/main.ts',
+    // `migrate.js` is the one-off migrations task (T-702 section 7); it ships in the api image.
+    entries: { main: 'apps/api/src/main.ts', migrate: 'apps/api/src/migrate-main.ts' },
     assets: [
+      { pkg: 'packages/db', dir: 'migrations' },
       { pkg: 'packages/intents', dir: 'interview-packs' },
       { pkg: 'packages/intents', dir: 'packs' },
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
   },
   workers: {
-    entry: 'apps/workers/src/main.ts',
+    entries: { main: 'apps/workers/src/main.ts' },
     assets: [
       { pkg: 'packages/intents', dir: 'interview-packs' },
       { pkg: 'packages/intents', dir: 'packs' },
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
+  },
+  admin: {
+    entries: { main: 'apps/admin/src/main.ts' },
+    assets: [],
   },
 } as const;
 export type AppName = keyof typeof APPS;
@@ -50,10 +59,15 @@ function assetPlugin(assets: readonly { pkg: string; dir: string }[]): Plugin {
         let source = readFileSync(args.path, 'utf8');
         let changed = false;
         for (const a of mine) {
-          const from = `new URL('../${a.dir}/', import.meta.url)`;
-          if (!source.includes(from)) continue;
-          source = source.replaceAll(from, `new URL('./assets/${a.dir}/', import.meta.url)`);
-          changed = true;
+          for (const slash of ['/', '']) {
+            const from = `new URL('../${a.dir}${slash}', import.meta.url)`;
+            if (!source.includes(from)) continue;
+            source = source.replaceAll(
+              from,
+              `new URL('./assets/${a.dir}${slash}', import.meta.url)`,
+            );
+            changed = true;
+          }
         }
         return changed ? { contents: source, loader: 'ts' } : undefined;
       });
@@ -70,8 +84,8 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
     cpSync(`${ROOT}${a.pkg}/${a.dir}`, `${out}/assets/${a.dir}`, { recursive: true });
   const result = await build({
     absWorkingDir: ROOT,
-    entryPoints: [spec.entry],
-    outfile: `${out}/main.js`,
+    entryPoints: spec.entries,
+    outdir: out,
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -92,6 +106,7 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
     // Kept beside the bundle so tests can check who imports what (e.g. model SDKs only via the gateway).
     metafile: true,
   });
+  cpSync(`${ROOT}tools/build/healthcheck.mjs`, `${out}/healthcheck.mjs`);
   writeFileSync(`${out}/meta.json`, JSON.stringify(result.metafile));
   return `${out}/main.js`;
 }

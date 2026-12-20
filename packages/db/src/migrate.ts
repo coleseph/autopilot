@@ -9,6 +9,7 @@
  * Re-running is a no-op: applied migrations are recorded in
  * drizzle.__drizzle_migrations by hash.
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
@@ -25,6 +26,33 @@ export async function migrateDatabase(connectionString: string): Promise<void> {
   const pool = createPool({ connectionString, max: 1, applicationName: 'autopilot-migrator' });
   try {
     await runMigrations(pool);
+  } finally {
+    await pool.end();
+  }
+}
+
+/** Tags of the journal's migrations, in order. */
+function journalTags(): string[] {
+  const journal = JSON.parse(readFileSync(`${MIGRATIONS_FOLDER}/meta/_journal.json`, 'utf8')) as {
+    entries: { tag: string }[];
+  };
+  return journal.entries.map((e) => e.tag);
+}
+
+/**
+ * Deploy step (T-702): migrates and returns the tags of the migrations this run applied, so the
+ * deploy log names them (names only, never SQL or data). Throws on any failure; each migration
+ * runs in its own transaction, so a failure leaves the previous schema in place.
+ */
+export async function migrateAndReport(connectionString: string): Promise<string[]> {
+  const pool = createPool({ connectionString, max: 1, applicationName: 'autopilot-migrator' });
+  try {
+    const before = await pool
+      .query<{ n: string }>('SELECT count(*)::text AS n FROM drizzle.__drizzle_migrations')
+      .then((r) => Number(r.rows[0]?.n ?? 0))
+      .catch(() => 0);
+    await runMigrations(pool);
+    return journalTags().slice(before);
   } finally {
     await pool.end();
   }
