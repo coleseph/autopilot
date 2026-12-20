@@ -67,6 +67,7 @@ import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
+import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
@@ -302,6 +303,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     experience: createExperienceService({ db, keys: keyring, logger: obs }),
     profiles: createProfilesService(),
     preferences: createPreferencesService(),
+    catalog: createCatalogService(),
     support: createSupportService(),
     voice: createVoiceService(),
     interviews: createInterviewsService(),

@@ -21,6 +21,7 @@ export const DEFINER_GATES = [
   'app.support_check',
   'app.audio_sweep',
   'app.job_closure',
+  'app.llm_budget',
 ] as const;
 
 /**

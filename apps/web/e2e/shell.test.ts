@@ -8,8 +8,8 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { APPLICATION_STATES } from '@autopilot/contracts';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
 import { FIXTURE_PIPELINE } from '../src/pipeline/fixture.js';
@@ -856,5 +856,179 @@ describe('outreach contacts and opt-out (T-604)', () => {
     expect(await page.locator('main').innerText()).toMatch(/unavailable|valid email/);
     expect(await axe(page)).toEqual([]);
     await page.close();
+  });
+});
+
+describe('profiles (T-721)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000a1';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  const bodies: unknown[] = [];
+  interface FakeProfile {
+    id: string;
+    name: string;
+    isDefault: boolean;
+    archivedAt: string | null;
+    [k: string]: unknown;
+  }
+  const mk = (n: number, over: Partial<FakeProfile> = {}): FakeProfile => ({
+    id: `0190f000-0000-7000-8000-0000000001${String(n).padStart(2, '0')}`,
+    name: `Profile ${String(n)}`,
+    isDefault: n === 1,
+    autonomy: null,
+    dailyCap: null,
+    weeklyCap: null,
+    fitThreshold: null,
+    contactEmailOverride: null,
+    archivedAt: null,
+    createdAt: `2026-12-0${String(n)}T00:00:00.000Z`,
+    titles: [],
+    resumeVariants: [],
+    ...over,
+  });
+  let profiles: FakeProfile[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      const idOf = /\/v1\/profiles\/([0-9a-f-]{36})\/([a-z-]+)$/.exec(url);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url.startsWith('/v1/profiles') && req.method === 'GET' && idOf === null) {
+        send(200, { items: profiles });
+      } else if (url === '/v1/profiles' && req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          const body = JSON.parse(raw) as { name?: string };
+          bodies.push(body);
+          if (typeof body.name !== 'string' || body.name.trim() === '') {
+            send(400, {
+              error: {
+                code: 'invalid_request',
+                message: 'x',
+                traceId: 't',
+                details: [{ path: 'body.name', code: 'too_small' }],
+              },
+            });
+            return;
+          }
+          const p = mk(profiles.length + 1, { name: body.name, isDefault: false });
+          profiles = [...profiles, p];
+          send(200, p);
+        });
+      } else if (idOf !== null && req.method === 'POST') {
+        const target = profiles.find((p) => p.id === idOf[1]);
+        if (target === undefined) {
+          send(404, { error: { code: 'not_found', message: 'x', traceId: 't' } });
+          return;
+        }
+        if (idOf[2] === 'duplicate') {
+          profiles = [
+            ...profiles,
+            mk(profiles.length + 1, { name: `${target.name} (copy)`, isDefault: false }),
+          ];
+        } else if (idOf[2] === 'make-default') {
+          profiles = profiles.map((p) => ({ ...p, isDefault: p.id === target.id }));
+        } else if (idOf[2] === 'archive') {
+          profiles = profiles.map((p) =>
+            p.id === target.id ? { ...p, archivedAt: '2026-12-10T00:00:00.000Z' } : p,
+          );
+        }
+        send(200, target);
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+  beforeEach(() => {
+    bodies.length = 0;
+    profiles = [mk(1)];
+  });
+
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  /** Keyboard only: Tab until the element with this id has focus. */
+  async function tabTo(page: Page, id: string) {
+    for (let i = 0; i < 60; i++) {
+      if ((await page.evaluate(() => document.activeElement?.id)) === id) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`could not reach #${id} with Tab`);
+  }
+
+  it('creates a profile with the keyboard alone, with the API’s field error next to the field', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/profiles`);
+    await page.getByRole('heading', { name: 'Create a profile' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    // An empty name: the API's issue appears beside the field and the field is marked invalid.
+    await tabTo(page, 'p-name');
+    await page.keyboard.press('Enter');
+    await page.locator('#p-name-err').waitFor();
+    expect(await page.locator('#p-name-err').innerText()).toMatch(/too short/);
+    expect(await page.locator('#p-name').getAttribute('aria-invalid')).toBe('true');
+    expect(await page.locator('#p-name').getAttribute('aria-describedby')).toBe('p-name-err');
+    expect(await axe(page)).toEqual([]);
+
+    // A real name, still keyboard only.
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await tabTo(page, 'p-name');
+    await page.keyboard.type('Platform engineer');
+    await page.keyboard.press('Enter');
+    await page.getByText('Profile created.').waitFor();
+    expect(bodies.at(-1)).toEqual({ name: 'Platform engineer' });
+    expect(await page.getByText('Platform engineer').count()).toBeGreaterThan(0);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('duplicates, makes default and archives from the list', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/profiles`);
+    await page.getByRole('button', { name: 'Duplicate: Profile 1' }).click();
+    await page.getByText('Profile copied').waitFor();
+    expect(await page.getByText('Profile 1 (copy)').count()).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Make default: Profile 1 (copy)' }).click();
+    await page.getByText('This is now your default profile.').waitFor();
+    await page.getByRole('button', { name: 'Archive: Profile 1', exact: true }).click();
+    await page.getByText('Profile archived.').waitFor();
+    expect(
+      await page.getByRole('button', { name: 'Archive: Profile 1', exact: true }).count(),
+    ).toBe(0);
+    await page.getByRole('link', { name: 'Show archived profiles' }).click();
+    expect(await page.getByText('Archived', { exact: true }).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
   });
 });

@@ -4,8 +4,9 @@
  * user DEK, and only with Decrypt.
  */
 import { createStripeAdapter } from '@autopilot/billing';
-import { UserKeyring } from '@autopilot/crypto';
+import { CredentialCipher, UserKeyring } from '@autopilot/crypto';
 import { createWrappedKeyStore } from '@autopilot/db';
+import { createGoogleOAuth } from '@autopilot/inbox';
 import { CloudWatchLogsClient } from '@aws-sdk/client-cloudwatch-logs';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { OrganizationsClient } from '@aws-sdk/client-organizations';
@@ -20,6 +21,12 @@ import {
 import { createS3ExportStore } from '../privacy/export-store.js';
 import type { ExportStore } from '../privacy/export.js';
 import type { ObjectEraser } from '../privacy/deletion.js';
+import {
+  createWorkOsUsers,
+  googleGrantDeletionHook,
+  siteUnpublishHook,
+  workosDeletionHook,
+} from '../privacy/external/hooks.js';
 import type { ExternalDeletionHook } from '../privacy/hooks.js';
 import { createS3ObjectEraser } from '../privacy/object-eraser.js';
 import {
@@ -81,18 +88,43 @@ function buildStores(ctx: WorkerCtx): Stores {
 }
 
 /**
- * Third parties that must forget the user. Only Stripe has a hook today; WorkOS, the Google grant
- * and site takedown are open (config refuses prod for this role until they exist).
+ * Third parties that must forget the user (T-701 1e, T-210 section 3.2), run in this order before the
+ * database delete. Outside dev and test every key is required by config, so each hook is present.
+ * site.unpublish is always on: with no publisher (T-605b) it fails closed if a published site exists.
  */
 function deletionHooks(ctx: WorkerCtx): ExternalDeletionHook[] {
   const { cfg } = ctx;
-  if (cfg.STRIPE_SECRET_KEY === undefined) return [];
-  return [
-    stripeDeletionHook({
+  const hooks: ExternalDeletionHook[] = [];
+  if (cfg.STRIPE_SECRET_KEY === undefined)
+    localOnly(ctx, 'no Stripe deletion hook', 'no-stripe-hook');
+  else
+    hooks.push(
+      stripeDeletionHook({
+        data: ctx.data,
+        stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY }),
+      }),
+    );
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_CREDENTIALS_KEY_ID, 'Gmail credentials');
+  // Revoke sends only the token; the client id and secret are unused on this path.
+  const google = createGoogleOAuth(ctx.fetch, { clientId: '', clientSecret: '', redirectUri: '' });
+  hooks.push(
+    googleGrantDeletionHook({
       data: ctx.data,
-      stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY }),
+      opener: new CredentialCipher(kms, keyId),
+      oauth: { revoke: (token) => google.revoke(token) },
+      log: ctx.log,
     }),
-  ];
+  );
+  hooks.push(siteUnpublishHook({ data: ctx.data, publisher: undefined }));
+  if (cfg.WORKOS_API_KEY === undefined) localOnly(ctx, 'no WorkOS deletion hook', 'no-workos-hook');
+  else
+    hooks.push(
+      workosDeletionHook({
+        data: ctx.data,
+        workos: createWorkOsUsers({ apiKey: cfg.WORKOS_API_KEY, fetch: ctx.fetch }),
+      }),
+    );
+  return hooks;
 }
 
 function breakglass(ctx: WorkerCtx): WorkerWiring['breakglassReview'] {
