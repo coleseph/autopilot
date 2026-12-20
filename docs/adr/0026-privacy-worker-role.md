@@ -46,3 +46,13 @@ Account deletion runs on the privacy role (`workflowAllowed` keeps `account.dele
 | `stripe-billing-hmac-key` | no                              | yes (card fingerprint HMAC)            | no                                |
 
 The privacy role uses the key only to list and cancel subscriptions. It never sees card data or `K_billing`. Each service has its own ECS execution role (`Compute/<Service>ExecutionRole`) that can read only the secrets in its column. The map is `SECRETS_BY_SERVICE` in infra/src/constructs/compute.ts, which also covers the non-Stripe secrets, and the infra policy test "each execution role injects only its own secrets" pins it (T-508 part 3c).
+
+## Amendment (T-717, 2026-12-19): push secrets use a dedicated notify key
+
+T-717 needs the web-push auth secret in clear when the general workers send a push. That role holds no data-key grant (above), and `WorkersDekUnwrap` treats any Decrypt as an incident, so the secret is not wrapped with the user's DEK. It is encrypted under a single-purpose `notify` KMS key instead:
+
+- The API key policy allows only `kms:Encrypt`, and the workers role only `kms:Decrypt`. Both are conditioned on `kms:EncryptionContext:purpose = push`, and the context also carries `user_id` and `subscription_id`, so a ciphertext cannot be moved to another subscription.
+- Only the notify job decrypts: the grant is narrowed by `kms:ViaService` or the caller's role session if the task role is shared, and a CloudTrail alarm fires on any other caller.
+- No role gains anything on the data key. The G11 test "the general workers role holds no data key statement" still holds.
+
+Design: docs/design/T-717.md (§1 decision 2, §4).
