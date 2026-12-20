@@ -52,6 +52,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         createPairing(tx, {
           userId: input.userId,
           deviceLabel: input.deviceLabel,
+          installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
           now: new Date(now()),
           absoluteMs: REFRESH_ABSOLUTE_MS,

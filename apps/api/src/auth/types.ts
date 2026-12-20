@@ -75,6 +75,7 @@ export type AuthEventName =
   | 'auth.link.declined'
   | 'auth.lockout'
   | 'auth.extension.paired'
+  | 'auth.extension.pairing_replaced'
   | 'auth.extension_refresh'
   | 'auth.extension.refresh_reuse'
   | 'auth.extension.code_reuse'

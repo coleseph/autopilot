@@ -48,9 +48,14 @@ export async function exchangeCode(
   deps: ApiDeps,
   code: string,
   codeVerifier: string,
+  installationId?: string,
 ): Promise<TokenPair> {
   try {
-    return await callRoute(authExtensionToken, { body: { code, codeVerifier } }, opts(deps));
+    return await callRoute(
+      authExtensionToken,
+      { body: { code, codeVerifier, ...(installationId === undefined ? {} : { installationId }) } },
+      opts(deps),
+    );
   } catch (err) {
     if (outdated(err)) throw new ExtensionOutdatedError();
     throw err;
@@ -101,7 +106,7 @@ export function createAuthedApi(deps: ApiDeps, tokens: TokenStore): AuthedApi {
       } catch (err) {
         if (outdated(err)) throw new ExtensionOutdatedError();
         if (err instanceof ApiError && err.status === 401) {
-          await tokens.clear();
+          await tokens.revoke();
           throw new NotPairedError();
         }
         throw err;

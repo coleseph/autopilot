@@ -31,7 +31,26 @@ describe('extension pair request (T-408 §4)', () => {
         state: 's'.repeat(43),
         build: 'prod',
         extensionId: ID,
+        reconnect: false,
+        deviceLabel: null,
       },
+    });
+  });
+
+  it('T-726: reads the reconnect prompt and the device label as display data only', () => {
+    const r = parsePairRequest(
+      { ...good, prompt: 'reconnect', device_label: '  Work laptop ' },
+      allow,
+    );
+    expect(r).toMatchObject({ ok: true, request: { reconnect: true, deviceLabel: 'Work laptop' } });
+    for (const bad of ['', 'x'.repeat(81), 'a\u0000b', ['a', 'b']]) {
+      expect(parsePairRequest({ ...good, device_label: bad }, allow)).toMatchObject({
+        ok: true,
+        request: { reconnect: false, deviceLabel: null },
+      });
+    }
+    expect(parsePairRequest({ ...good, prompt: 'other' }, allow)).toMatchObject({
+      request: { reconnect: false },
     });
   });
 

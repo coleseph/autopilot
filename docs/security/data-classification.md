@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1031 columns: 5 S3, 69 S2, 615 S1, 342 S0.
+93 tables, 1032 columns: 5 S3, 69 S2, 616 S1, 342 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -186,6 +186,7 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `pairing_id` | S1 |  | groups every refresh-token row of one paired device |
 | `used_at` | S1 |  | set on rotation; a second presentation is reuse (TM-EXT-03) |
 | `device_label` | S2 |  |  |
+| `installation_id` | S1 |  | random id of one extension install (T-726); links a user's own re-pairs, grants nothing |
 | `audience` | S1 |  |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |

@@ -28,7 +28,7 @@ export function bootstrapStatements(db: string): string[] {
     // here, and the migrations' CREATE EXTENSION IF NOT EXISTS become no-ops.
     'CREATE EXTENSION IF NOT EXISTS vector',
     'CREATE EXTENSION IF NOT EXISTS pg_trgm',
-    // rds_iam turns the password off for the login. ADMIN OPTION lets migration 0054 grant it to the
+    // rds_iam turns the password off for the login. ADMIN OPTION lets migration 0055 grant it to the
     // service logins: on PG16 CREATEROLE alone cannot grant a role it has no admin right on.
     `GRANT rds_iam TO ${MIGRATOR_LOGIN} WITH ADMIN OPTION`,
     `GRANT CREATE ON DATABASE ${db} TO autopilot_migrator`,
