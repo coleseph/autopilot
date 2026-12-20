@@ -2,8 +2,8 @@
  * T-719 section 10 (AC 1 and 4): every gallery component passes axe (WCAG 2.2 AA) in both themes
  * at desktop and phone widths, and matches its screenshot baseline. The page is served with a CSP
  * like the app's (`style-src 'self'`), so an inline style would be blocked and show up as a diff.
- * Baselines live in packages/ui/src/__screenshots__; regenerate with UPDATE_SCREENSHOTS=1 on
- * Linux (CI's Chromium), never on another OS.
+ * Baselines live in packages/ui/src/__screenshots__ and come from CI (fonts differ between machines):
+ * a failing CI run prints each actual image as a SCREENSHOT line; decode and commit it. UPDATE_SCREENSHOTS=1 writes locally.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -113,13 +113,21 @@ describe('component gallery', () => {
         await ctx.close();
         const file = `${SHOTS}/${id}.${theme}.png`;
         if (process.env.UPDATE_SCREENSHOTS === '1' || !existsSync(file)) {
-          if (process.env.UPDATE_SCREENSHOTS !== '1')
+          if (process.env.UPDATE_SCREENSHOTS !== '1') {
+            if (process.env.CI)
+              console.log(`SCREENSHOT ${id}.${theme}.png ${shot.toString('base64')}`);
             throw new Error(`No baseline ${file}. Run with UPDATE_SCREENSHOTS=1 on Linux.`);
+          }
           mkdirSync(SHOTS, { recursive: true });
           writeFileSync(file, shot);
           return;
         }
-        expect(differs(shot, readFileSync(file))).toBeLessThanOrEqual(TOLERANCE);
+        const fraction = differs(shot, readFileSync(file));
+        // Baselines must come from CI's Chromium and fonts. A failing CI run prints the actual
+        // image so it can be committed as the new baseline (see docs/design/T-719.md section 10).
+        if (fraction > TOLERANCE && process.env.CI)
+          console.log(`SCREENSHOT ${id}.${theme}.png ${shot.toString('base64')}`);
+        expect(fraction).toBeLessThanOrEqual(TOLERANCE);
       });
     }
   });
