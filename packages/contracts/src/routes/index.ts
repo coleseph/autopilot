@@ -119,6 +119,7 @@ import {
   privacyExportStatus,
 } from './privacy';
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
+import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
@@ -208,6 +209,7 @@ export const routes = {
   'selfId.status': selfIdStatus,
   'selfId.get': selfIdGet,
   'selfId.put': selfIdPut,
+  'catalog.titlesSearch': catalogTitlesSearch,
   'onboarding.get': onboardingGet,
   'onboarding.recordStep': onboardingRecordStep,
   'voice.get': voiceGet,

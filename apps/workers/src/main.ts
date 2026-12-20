@@ -22,6 +22,8 @@ export const WORKER_EGRESS_HOSTS = [
   'oauth2.googleapis.com',
   'gmail.googleapis.com',
   'api.stripe.com',
+  // Privacy role: deletes the user at WorkOS on account deletion (T-701 1e).
+  'api.workos.com',
   '*.amazonaws.com',
 ] as const;
 

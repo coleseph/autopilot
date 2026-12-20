@@ -17,8 +17,8 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 | W4 — Tailoring and applying | 12 | 3 | 2 | 7 | 0 / 8 / 3 / 1 | 4 / 7 |
 | W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 / 9 / 4 / 0 | 4 / 4 |
 | W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
-| W7 — Audit 1 remediation: make it run, then make it scale | 29 | 7 | 10 | 12 | 1 / 21 / 7 / 0 | 9 / 13 |
-| **Total** | **104** | **28** | **28** | **48** | 7 / 70 / 26 / 1 | 37 / 45 |
+| W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
+| **Total** | **108** | **29** | **29** | **50** | 10 / 71 / 26 / 1 | 37 / 47 |
 
 ## Wave gates
 
@@ -1151,7 +1151,7 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** API integration tests | Authz matrix entries | Playwright against the dev stack
 - **Files likely affected:** `packages/contracts/src/routes/applications.ts`, `apps/api/src/applications/*`, `packages/db/src/applications.ts`, `apps/web/src/pipeline/source.ts`, `apps/web/src/lib/applications-api.ts`
 - **Why this model:** Bounded CRUD on an established route framework.
-- **Unblocks:** T-720, T-725, T-728
+- **Unblocks:** T-720, T-725, T-728, T-732
 
 ### T-708 — Review actions: edit, approve cover template, approve and skip
 
@@ -1164,7 +1164,7 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** API integration | Provenance negative cases | Playwright
 - **Files likely affected:** `packages/contracts/src/routes/review.ts`, `apps/api/src/applications/*`, `packages/db/src/application-drafts.ts`, `apps/web/src/review/api-source.ts`
 - **Why this model:** Opus designs the edit-revalidation and approve hand-off contract (provenance and state machine carriers); Sonnet builds routes and wiring.
-- **Unblocks:** T-728
+- **Unblocks:** T-728, T-732
 
 ### T-709 — Shared store for auth state and rate limits
 
@@ -1271,11 +1271,12 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Depends on:** T-701, T-703
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/workers/notify`
-- **Delivers:** F-17. Notifications are built and deduplicated but cannot be delivered: there is no email or web-push sender (the transports are interfaces only), no SES identity in infra, no API or screen for notification preferences or push subscription, and the deferred-flush and digest jobs have no scheduler (T-703). Deliver: an SES v2 email sender (configuration set, List-Unsubscribe one-click, bounce and complaint handling that suppresses the address) and a web-push sender (VAPID keys in Secrets Manager, expired subscriptions pruned); the push-target loader that decrypts the auth secret with the user's key in the worker; routes and a Settings screen for channels, quiet hours, digest time and timezone, and push subscribe and unsubscribe; SES infra with DKIM. Bodies stay ids and enums only.
+- **Delivers:** F-17. Notifications are built and deduplicated but cannot be delivered: there is no email or web-push sender (the transports are interfaces only), no SES identity in infra, no API or screen for notification preferences or push subscription, and the deferred-flush and digest jobs have no scheduler (T-703). Deliver: an SES v2 email sender (configuration set, List-Unsubscribe one-click, bounce and complaint handling that suppresses the address) and a web-push sender (VAPID keys in Secrets Manager, expired subscriptions pruned); the push-target loader that decrypts the auth secret in the notify job with a dedicated notify KMS key (encryption context user_id, subscription_id, purpose=push; ADR-0026 amendment, not the user's data key); routes and a Settings screen for channels, quiet hours, digest time and timezone, and push subscribe and unsubscribe; SES infra with DKIM. Bodies stay ids and enums only.
 - **Acceptance criteria:** (1) A needs_you transition sends one email and one push on the dev stack (fake transports in CI, live in staging) (2) Unsubscribe link works without sign-in and is honoured within one send (3) A hard bounce or complaint suppresses further mail to that address (4) No S2/S3 value in any message body or header (existing safety tests extended)
 - **Tests:** Sender contract tests | Integration through the outbox | Playwright for the settings screen
 - **Files likely affected:** `apps/workers/src/notify/*`, `apps/api/src/notifications/*`, `packages/contracts/src/routes/notifications.ts`, `apps/web/src/app/(app)/settings/notifications/*`, `infra/src/constructs/mail.ts`
 - **Why this model:** Opus designs suppression, unsubscribe and key handling; Sonnet builds senders, routes and the screen.
+- **Unblocks:** T-731
 
 ### T-718 — Operational metrics, dashboards, alarms and SLOs
 
@@ -1300,7 +1301,7 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** Component unit and axe tests | Playwright screenshot tests
 - **Files likely affected:** `docs/design/T-719.md`, `packages/ui/src/*`, `apps/web/src/components/shell.tsx`, `apps/web/src/components/nav.tsx`
 - **Why this model:** Opus makes one coherent design pass; Sonnet implements components.
-- **Unblocks:** T-720, T-721, T-722, T-723, T-724
+- **Unblocks:** T-720, T-721, T-722, T-723, T-724, T-730
 
 ### T-720 — Apply the design system to existing screens
 
@@ -1421,3 +1422,51 @@ Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** Nightly load job against the dev stack
 - **Files likely affected:** `tools/load/**`, `docs/runbooks/capacity.md`, `infra/src/config.ts`
 - **Why this model:** Scripted measurement with a clear output.
+
+### T-730 — Phone viewport e2e for the core screens
+
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-719
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/e2e`
+- **Delivers:** Mobile readiness review (2026-12-20). The UI kit's visual tests run at 390px, but no app e2e runs at a phone width, so a screen can regress on phones unseen. Add a 390x844 Playwright project (touch, mobile user agent) to apps/web/e2e covering Today, review approve, Needs you and Inbox, with a check that every interactive control is at least 44px tall (24px for `size: 'sm'` inside tables and cards, per docs/design/T-719.md), that nothing scrolls sideways at 320 CSS px (WCAG 1.4.10), and that the drawer navigation opens, traps focus and closes.
+- **Acceptance criteria:** (1) The phone project runs in CI next to the desktop one (2) Tap-target and no-horizontal-scroll checks fail on a deliberately broken fixture (3) Drawer navigation is driven by keyboard and touch in the test
+- **Tests:** Playwright phone project | Negative fixture for the tap-target check
+- **Files likely affected:** `apps/web/e2e/**`, `apps/web/playwright.config.ts`
+- **Why this model:** Mechanical test setup against an existing design; Sonnet.
+
+### T-731 — Installable web app and service-worker CSP for push
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** I (Inbox & insights)
+- **Depends on:** T-717
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/lib/csp`
+- **Delivers:** Mobile readiness review (2026-12-20). iPhones deliver web push only to a site added to the Home Screen, and that needs a web app manifest; apps/web has none. The CSP (apps/web/src/lib/csp.ts) has no worker-src, so it falls back to script-src, where 'strict-dynamic' makes browsers ignore 'self' and can block the service worker T-717 registers. Add a manifest (name, icons, display standalone, start_url, theme colours from the T-719 tokens) and icons; add `worker-src 'self'` and `manifest-src 'self'` to the CSP; serve the service worker from the app origin with a strict scope; on iOS Safari outside standalone mode, the push setting explains Add to Home Screen instead of offering a button that cannot work.
+- **Acceptance criteria:** (1) A production build registers the service worker under the production CSP (Playwright, no CSP violation reported) (2) The manifest is valid and the app is installable in Chromium (3) The iOS not-installed state is covered by a unit test of the push setting view (4) CSP tests still assert no 'unsafe-inline' or 'unsafe-eval' in production
+- **Tests:** Playwright against a production build | CSP unit tests | Push setting view tests
+- **Files likely affected:** `apps/web/src/lib/csp.ts`, `apps/web/src/app/manifest.ts`, `apps/web/public/**`, `apps/web/src/app/(app)/settings/notifications/*`
+- **Why this model:** Small, specified change; Sonnet builds, Opus reviews because the CSP is a security control.
+
+### T-732 — Phone-to-desktop handoff for applying
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** T-707, T-708
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/app/applications`
+- **Delivers:** Mobile readiness review (2026-12-20). Applying runs in the desktop extension (D-02), and mobile browsers have no Chrome extensions, so on a phone a user can review but not finish a One-tap application, and nothing carries that work to the computer. Opus designs: approving a One-tap job on a phone puts it in a 'Ready to submit on your computer' list (a state or flag reached only through core/state-machine.transition), which the extension side panel and the web Applications screen show first, with an optional reminder through the T-717 pipeline; Manual-lane and Workday jobs on a phone show the posting link with each prepared answer copyable (S3 fields never rendered in the copy sheet unless the user opens them, and never sent to a model). Sonnet builds the API, the list in web and side panel, and the copy sheet.
+- **Acceptance criteria:** (1) A job approved at 390px appears first in the side panel's list on a paired desktop (2) The handoff never submits anything; the extension still never clicks submit (3) Copy sheet renders answers as text only and S3 fields stay hidden until opened (4) State changes go through the state machine and are audited
+- **Tests:** API integration tests | Web e2e at phone width | Extension e2e for the ready list
+- **Files likely affected:** `docs/design/T-732.md`, `apps/api/src/applications/*`, `packages/contracts/src/routes/*`, `apps/web/src/app/(app)/applications/*`, `apps/extension/src/sidepanel/*`
+- **Why this model:** Opus designs the state and S3 handling; Sonnet builds.
+
+### T-733 — ADR: native app client contract (docs only)
+
+- **Model:** Opus 5.5 · **Size:** S · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `docs/adr`
+- **Delivers:** Mobile readiness review (2026-12-20). The API is already a typed contract (Zod routes, generated openapi.json and client) and the extension proves a token audience, but nearly every route allows only the 'web' audience and step-up is hard-limited to web (apps/api/src/routing/defineRoute.ts). Write an ADR, not code, that keeps a native app cheap later: reserve a 'mobile' audience with PKCE pairing through ASWebAuthenticationSession / Android Custom Tabs on the extension's model, refresh tokens in Keychain/Keystore, passkey step-up for the mobile audience, native push (APNs/FCM) as a later provider column on push_subscriptions via expand/contract, and the rule that apps/web holds no business logic (every action is an API route in packages/contracts). Add a lint or test that fails if a web server action writes data other than through the API client.
+- **Acceptance criteria:** (1) ADR accepted in docs/adr with the ADR lint passing (2) Doc 04 section 2 cites the no-business-logic-in-web rule (3) The guard test exists and fails on a planted violation
+- **Tests:** ADR lint | Guard test with a planted violation
+- **Files likely affected:** `docs/adr/*.md`, `docs/plan/04_ARCHITECTURE.md`, `apps/web/src/lib/*.test.ts`
+- **Why this model:** Security-relevant architecture decision; Opus writes it, no build.

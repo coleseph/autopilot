@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'eb058e4d53f9da34d5354510a5a595659ac6a8671cde4ff3d0db4c52cc488266';
+export const REGISTER_HASH = 'b83149606afb4c1efcf3dc17b2b6202b126e8466ad3db0e70828103333994c45';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -551,6 +551,30 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_calls.trace_id': { cls: 'S1', flags: '' },
   'llm_calls.updated_at': { cls: 'S1', flags: '' },
   'llm_calls.user_id': { cls: 'S1', flags: '' },
+  'llm_reservations.actual_micros': { cls: 'S1', flags: '' },
+  'llm_reservations.created_at': { cls: 'S0', flags: '' },
+  'llm_reservations.day': { cls: 'S0', flags: '' },
+  'llm_reservations.expires_at': { cls: 'S0', flags: '' },
+  'llm_reservations.id': { cls: 'S0', flags: '' },
+  'llm_reservations.route': { cls: 'S0', flags: '' },
+  'llm_reservations.state': { cls: 'S0', flags: '' },
+  'llm_reservations.updated_at': { cls: 'S0', flags: '' },
+  'llm_reservations.user_id': { cls: 'S1', flags: '' },
+  'llm_reservations.worst_micros': { cls: 'S1', flags: '' },
+  'llm_response_cache.cache_key': { cls: 'S0', flags: '' },
+  'llm_response_cache.created_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.expires_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.id': { cls: 'S0', flags: '' },
+  'llm_response_cache.route': { cls: 'S0', flags: '' },
+  'llm_response_cache.updated_at': { cls: 'S0', flags: '' },
+  'llm_response_cache.value': { cls: 'S1', flags: '' },
+  'llm_spend_days.created_at': { cls: 'S0', flags: '' },
+  'llm_spend_days.day': { cls: 'S0', flags: '' },
+  'llm_spend_days.id': { cls: 'S0', flags: '' },
+  'llm_spend_days.route': { cls: 'S0', flags: '' },
+  'llm_spend_days.spent_micros': { cls: 'S1', flags: '' },
+  'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
+  'llm_spend_days.user_id': { cls: 'S1', flags: '' },
   'matches.components': { cls: 'S1', flags: '' },
   'matches.created_at': { cls: 'S1', flags: '' },
   'matches.explanation': { cls: 'S1', flags: 'F' },
@@ -616,6 +640,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'outbox.id': { cls: 'S0', flags: '' },
   'outbox.idempotency_key': { cls: 'S1', flags: '' },
   'outbox.last_error_code': { cls: 'S0', flags: '' },
+  'outbox.lease_id': { cls: 'S0', flags: '' },
   'outbox.payload': { cls: 'S1', flags: '' },
   'outbox.status': { cls: 'S0', flags: '' },
   'outbox.topic': { cls: 'S0', flags: '' },

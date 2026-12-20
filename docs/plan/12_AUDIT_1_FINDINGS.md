@@ -74,6 +74,7 @@ Severity: **Critical** blocks the product from working or is a security control 
 
 - **T-409, Auto lane cloud runner:** build still open; it is on the W7 hit lists (doc 13). `workflow.submit` stays unconsumed until it lands.
 - **Launch-gate carry-overs** CO-3 to CO-15 and gates G1 to G10 (`docs/security/launch-gate.md`): real-tenant WorkOS test, branch protection, selector verification against real pages, CASA, legal review, pen test, restore drill. T-702 closes CO-10 and T-715 covers CO-5.
+- **T-605b, compose site publishing (follow-up, not counted in the item total):** T-701 part 1e found that nothing composes the T-605 site generator: no sites bucket on its separate domain, no `SitePublisher` adapter, no publish route or workflow, nothing writes `portfolio_sites`, and the link blocklist (`createHostBlocklist`) has no feed. It is listed in `KNOWN_GAPS` in `tools/ci/dead-factories.ts`. Until it lands, the `site.unpublish` deletion hook fails closed if a published site exists.
 - **Needs cole** (unchanged): AWS account, Stripe account and keys, Google verification, Chrome Web Store account, domain.
 
 ## 4. What the audit found in good shape
