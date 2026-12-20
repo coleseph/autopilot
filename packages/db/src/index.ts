@@ -41,7 +41,12 @@ export {
 } from './intents.js';
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
-export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
+export {
+  MIGRATIONS_FOLDER,
+  MigrationSkippedError,
+  migrateAndReport,
+  migrateDatabase,
+} from './migrate.js';
 export * from './application-answers.js';
 export * from './contacts.js';
 export * from './cover-approval.js';
@@ -102,6 +107,7 @@ export {
   type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
+export { OUTBOX_CHANNEL, type ListenOptions, type OutboxListener } from './outbox-listen.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,

@@ -104,7 +104,12 @@ function deletionHooks(ctx: WorkerCtx): ExternalDeletionHook[] {
         stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY }),
       }),
     );
-  const { kms, keyId } = kmsFor(ctx, cfg.KMS_CREDENTIALS_KEY_ID, 'Gmail credentials');
+  const { kms, keyId } = kmsFor(
+    ctx,
+    cfg.KMS_CREDENTIALS_KEY_ID,
+    'Gmail credentials',
+    'credentials',
+  );
   // Revoke sends only the token; the client id and secret are unused on this path.
   const google = createGoogleOAuth(ctx.fetch, { clientId: '', clientSecret: '', redirectUri: '' });
   hooks.push(
@@ -170,7 +175,7 @@ function practiceAudio(ctx: WorkerCtx): WorkerWiring['practiceAudio'] {
 
 export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
-  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_DATA_KEY_ID, 'user data keys');
+  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_DATA_KEY_ID, 'user data keys', 'data');
   const keyring = new UserKeyring({
     kms,
     wrappingKeyId: keyId,

@@ -30,6 +30,8 @@ const sonnet = (effort: Effort, maxTokens: number): RoutingEntry => ({
 export const ROUTING_TABLE = {
   extractRequirements: sonnetLow(4_000),
   extractKnockouts: sonnetLow(2_000),
+  /** Combined requirements + knockouts (T-713): the two budgets summed, behind ENRICH_COMBINED_ROUTE. */
+  extractJobFacts: sonnetLow(6_000),
   mapField: sonnetLow(1_500, false),
   classifyIntent: sonnetLow(1_000, false),
   classifyEmail: sonnetLow(1_000),

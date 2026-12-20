@@ -94,3 +94,14 @@ A `-design` task writes only `docs/design/T-xxx.md`. Items marked Opus review in
 | 2 | T-723 | Settings: security, billing, data and inbox screens | L | HIGH | T-719 |
 | 3 | T-722 | Answers, self-ID and voice screens | M | HIGH | T-719 |
 | 4 | T-729 | Load and capacity baseline | M | MEDIUM | T-701, T-715 |
+
+## Added after start (watchdog assigns)
+
+Added 2026-12-20 from the mobile readiness review. Not in the simulated lists above, so running lanes keep their order. The watchdog gives each to the next free runner of the stated model once its dependencies merge; `OS` items start with a `-design` task for an Opus runner.
+
+| Task | Title | Model | Size | Priority | Waits on |
+|---|---|---|---|---|---|
+| T-730 | Phone viewport e2e for the core screens | S | S | HIGH | T-719 |
+| T-731 | Installable web app and service-worker CSP for push | S | S | HIGH | T-717 |
+| T-732 | Phone-to-desktop handoff for applying | OS | M | MEDIUM | T-707, T-708 |
+| T-733 | ADR: native app client contract (docs only) | O | S | MEDIUM | — |
