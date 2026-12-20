@@ -1523,7 +1523,7 @@ describe('settings data (T-723)', () => {
           return;
         }
         send(200, {
-          url: 'https://exports.example.test/archive.zip?sig=1',
+          url: 'https://exports.s3.amazonaws.com/archive.zip?sig=1',
           expiresAt: '2026-12-20T01:00:00.000Z',
         });
       } else if (url === '/v1/privacy/deletion' && req.method === 'POST') {
@@ -1610,13 +1610,13 @@ describe('settings data (T-723)', () => {
     exp = { status: 'ready' };
     const context = await signedIn();
     const page = await context.newPage();
-    await page.route('https://exports.example.test/**', (r) =>
+    await page.route('https://exports.s3.amazonaws.com/**', (r) =>
       r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>archive</h1>' }),
     );
     await page.goto(`${webBase}/settings/data`);
     await page.getByRole('button', { name: 'Download my export' }).click();
     await confirmIt(page, /Confirm and download/);
-    await page.waitForURL('https://exports.example.test/**');
+    await page.waitForURL('https://exports.s3.amazonaws.com/**');
     await context.close();
   });
 

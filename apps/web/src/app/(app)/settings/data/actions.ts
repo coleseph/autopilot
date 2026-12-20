@@ -7,7 +7,11 @@ import {
   requestDeletion,
   requestExport,
 } from '../../../../lib/privacy-api.js';
-import { asDataStepUp, isDeleteConfirmed, isHttpsUrl } from '../../../../lib/privacy-view.js';
+import {
+  asDataStepUp,
+  isDeleteConfirmed,
+  isExportDownloadUrl,
+} from '../../../../lib/privacy-view.js';
 import { requireSession } from '../../../../lib/session.js';
 import { serverDeps } from '../../../../lib/server-api.js';
 import { redeemStepUp } from '../../../../lib/step-up.js';
@@ -58,7 +62,8 @@ export async function downloadAction(form: FormData): Promise<void> {
     if (res.reason === 'step_up_required') again('download');
     redirect(`${PAGE}?error=${res.reason}`);
   }
-  if (!isHttpsUrl(res.value)) redirect(`${PAGE}?error=unavailable`);
+  if (!isExportDownloadUrl(res.value, process.env.EXPORTS_DOWNLOAD_HOST))
+    redirect(`${PAGE}?error=unavailable`);
   redirect(res.value);
 }
 

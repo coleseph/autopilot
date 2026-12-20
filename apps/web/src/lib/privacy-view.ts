@@ -67,10 +67,18 @@ export function deletionSentence(d: DeletionStatus): string {
   }
 }
 
-/** A download link the page may send the browser to: https only. */
-export function isHttpsUrl(raw: string): boolean {
+/**
+ * A download link the page may send the browser to: https only, and only the exports bucket's S3
+ * host. `allowedHost` (EXPORTS_DOWNLOAD_HOST) pins the exact host; without it, any
+ * `<bucket>.s3[.<region>].amazonaws.com` host is accepted.
+ */
+export function isExportDownloadUrl(raw: string, allowedHost?: string): boolean {
   try {
-    return new URL(raw).protocol === 'https:';
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username !== '' || u.password !== '') return false;
+    const host = u.hostname.toLowerCase();
+    if (allowedHost !== undefined && allowedHost !== '') return host === allowedHost.toLowerCase();
+    return /^[a-z0-9][a-z0-9.-]*\.s3(\.[a-z0-9-]+)?\.amazonaws\.com$/.test(host);
   } catch {
     return false;
   }

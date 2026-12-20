@@ -8,7 +8,7 @@ import {
   deletionSentence,
   isDataNotice,
   isDeleteConfirmed,
-  isHttpsUrl,
+  isExportDownloadUrl,
   isScheduled,
 } from './privacy-view.js';
 
@@ -60,9 +60,15 @@ describe('data view', () => {
   });
 
   it('follows only https download links and only known step-up actions and notices', () => {
-    expect(isHttpsUrl('https://bucket.s3.amazonaws.com/x?sig=1')).toBe(true);
-    expect(isHttpsUrl('http://bucket.s3.amazonaws.com/x')).toBe(false);
-    expect(isHttpsUrl('javascript:alert(1)')).toBe(false);
+    expect(isExportDownloadUrl('https://bucket.s3.amazonaws.com/x?sig=1')).toBe(true);
+    expect(isExportDownloadUrl('https://bucket.s3.us-east-1.amazonaws.com/x')).toBe(true);
+    expect(isExportDownloadUrl('http://bucket.s3.amazonaws.com/x')).toBe(false);
+    expect(isExportDownloadUrl('javascript:alert(1)')).toBe(false);
+    expect(isExportDownloadUrl('https://evil.example.com/x')).toBe(false);
+    expect(isExportDownloadUrl('https://s3.amazonaws.com.evil.com/x')).toBe(false);
+    expect(isExportDownloadUrl('https://u:p@bucket.s3.amazonaws.com/x')).toBe(false);
+    expect(isExportDownloadUrl('https://other.example.com/x', 'exports.example.com')).toBe(false);
+    expect(isExportDownloadUrl('https://exports.example.com/x', 'exports.example.com')).toBe(true);
     expect(asDataStepUp('delete')).toBe('delete');
     expect(asDataStepUp('drop')).toBeUndefined();
     expect(isDataNotice('export_requested')).toBe(true);
