@@ -1,0 +1,133 @@
+/**
+ * Shared pieces of the worker composition root (T-701 part 1b): the context every builder gets,
+ * the model gateway and embedder, and KMS. Nothing here reads process.env; everything comes from
+ * the validated WorkerBootConfig, and network clients can be injected by tests.
+ */
+import { AwsKms, LocalKms, type KeyManagementService } from '@autopilot/crypto';
+import { createDataAccess, type DataAccessHandle } from '@autopilot/db';
+import {
+  createAnthropicTransport,
+  createDbLedger,
+  createEmbedder,
+  createGateway,
+  createReplayTransport,
+  resolveMode,
+  selectEmbeddingTransport,
+  type Embedder,
+  type Gateway,
+} from '@autopilot/llm-gateway';
+import { createLogger, type Logger } from '@autopilot/observability';
+import { KMSClient } from '@aws-sdk/client-kms';
+import { S3Client } from '@aws-sdk/client-s3';
+import { isLocalEnv } from '@autopilot/config';
+import type { WorkerRole } from '../workflows/roles.js';
+import type { WorkerBootConfig } from './config.js';
+
+/** A builder refused to compose (a stand-in outside dev/test, a missing piece). Value-free. */
+export class WorkerCompositionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WorkerCompositionError';
+  }
+}
+
+/** Network clients tests may replace. Anything left out is built from the config. */
+export interface WorkerClients {
+  readonly s3?: Pick<S3Client, 'send'>;
+  readonly kms?: KeyManagementService;
+  readonly fetch?: (url: string, init?: RequestInit) => Promise<Response>;
+}
+
+export interface WorkerCtx {
+  readonly cfg: WorkerBootConfig;
+  readonly role: WorkerRole;
+  readonly log: Logger;
+  readonly data: DataAccessHandle;
+  readonly region: { region?: string };
+  readonly clients: WorkerClients;
+  readonly fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  /** Stand-ins in use (dev/test only). */
+  readonly fallbacks: string[];
+  /** Topics or jobs this process leaves unhandled because their integration is not configured. */
+  readonly disabled: string[];
+}
+
+export function workerContext(
+  cfg: WorkerBootConfig,
+  role: WorkerRole,
+  clients: WorkerClients,
+): WorkerCtx {
+  const log = createLogger({
+    service: 'workers',
+    env: cfg.ENV,
+    version: cfg.SERVICE_VERSION,
+    level: cfg.LOG_LEVEL,
+  }).child({ component: `role:${role}` });
+  const data = createDataAccess({
+    connectionString: cfg.DATABASE_URL,
+    max: cfg.DB_POOL_MAX,
+    applicationName: `autopilot-workers-${role}`,
+  });
+  return {
+    cfg,
+    role,
+    log,
+    data,
+    region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
+    clients,
+    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
+    fallbacks: [],
+    disabled: [],
+  };
+}
+
+/** Records a dev/test stand-in, or refuses it outside dev and test. */
+export function localOnly(ctx: WorkerCtx, what: string, tag: string): void {
+  if (!isLocalEnv(ctx.cfg.ENV))
+    throw new WorkerCompositionError(`${what} is for dev and test only`);
+  if (!ctx.fallbacks.includes(tag)) ctx.fallbacks.push(tag);
+}
+
+export function s3Client(ctx: WorkerCtx): Pick<S3Client, 'send'> {
+  return ctx.clients.s3 ?? new S3Client(ctx.region);
+}
+
+/**
+ * AWS KMS when the key is configured; otherwise the in-process emulator (dev/test). The emulator's
+ * keys live in this process only: data the API wrapped cannot be unwrapped here until the shared
+ * local key (T-701 part 1c, dev:stack).
+ */
+export function kmsFor(ctx: WorkerCtx, keyId: string | undefined, tag: string) {
+  if (keyId !== undefined) {
+    const kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
+    return { kms, keyId };
+  }
+  localOnly(ctx, `the local KMS for ${tag}`, 'local-kms');
+  const local = new LocalKms();
+  return { kms: local as KeyManagementService, keyId: local.createKey() };
+}
+
+/**
+ * The model gateway (ADR-0008, packages/llm-gateway only). Replay in dev and test; live needs the
+ * explicit opt-in the config already checked. A missing replay fixture fails the call, so a dev
+ * worker never reaches a provider by accident.
+ */
+export function buildModels(ctx: WorkerCtx): { gateway: Gateway; embedder: Embedder } {
+  const { cfg } = ctx;
+  const modeEnv = { LLM_MODE: cfg.LLM_MODE, LLM_ALLOW_LIVE: cfg.LLM_ALLOW_LIVE, CI: cfg.CI };
+  const mode = resolveMode(modeEnv);
+  if (mode === 'record') throw new WorkerCompositionError('LLM_MODE=record is never a worker mode');
+  if (mode === 'replay') localOnly(ctx, 'replayed model answers', 'replay-llm');
+  const ledger = createDbLedger(ctx.data);
+  const transport =
+    mode === 'live'
+      ? createAnthropicTransport(
+          cfg.ANTHROPIC_API_KEY === undefined ? {} : { apiKey: cfg.ANTHROPIC_API_KEY },
+        )
+      : createReplayTransport(cfg.LLM_REPLAY_DIR);
+  const embedding = selectEmbeddingTransport({ ...modeEnv, VOYAGE_API_KEY: cfg.VOYAGE_API_KEY });
+  return {
+    gateway: createGateway({ transport, ledger }),
+    embedder: createEmbedder({ transport: embedding.transport, ledger }),
+  };
+}

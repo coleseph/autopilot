@@ -2948,6 +2948,262 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "AudioSweepListVersions",
             },
             {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionObjects",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                    "exports/*",
+                    "exports-tmp/*",
+                    "traces/*",
+                    "audio/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageTraces5D09ED83",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionListVersions",
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -13420,6 +13676,262 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "AudioSweepListVersions",
+            },
+            {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionObjects",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                    "exports/*",
+                    "exports-tmp/*",
+                    "traces/*",
+                    "audio/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageTraces5D09ED83",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionListVersions",
             },
             {
               "Action": "organizations:DescribeEffectivePolicy",

@@ -1,8 +1,10 @@
-import { authMe } from '@autopilot/contracts';
+import { authMe, EXTENSION_VERSION_HEADER } from '@autopilot/contracts';
+import { ExtensionOutdatedError } from './api.js';
 import { describe, expect, it, vi } from 'vitest';
 import { startBackground } from './index.js';
 import {
   EXT_ID,
+  EXT_VERSION,
   contentSender,
   errorBody,
   fakeChrome,
@@ -123,6 +125,26 @@ describe('background wiring (T-408 part 1)', () => {
     await bg.tokens.save(tokens(1));
     await expect(bg.api.call(authMe)).rejects.toBeInstanceOf(NotPairedError);
     expect(session.data.has(TOKENS_KEY)).toBe(false);
+  });
+
+  it('every call sends the build version; a 426 is outdated and keeps the pairing (CO-8)', async () => {
+    const { chrome, session } = fakeChrome();
+    const versions: (string | undefined)[] = [];
+    const fetch = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      versions.push(
+        (init?.headers as Record<string, string> | undefined)?.[EXTENSION_VERSION_HEADER],
+      );
+      return Promise.resolve(jsonResponse(426, errorBody('upgrade_required')));
+    });
+    const bg = startBackground(
+      chrome,
+      { ...config, target: 'prod' },
+      { fetch, crypto: testCrypto },
+    );
+    await bg.tokens.save(tokens(1));
+    await expect(bg.api.call(authMe)).rejects.toBeInstanceOf(ExtensionOutdatedError);
+    expect(versions).toEqual([EXT_VERSION]);
+    expect(session.data.has(TOKENS_KEY)).toBe(true);
   });
 
   it('the listener answers asynchronously', async () => {

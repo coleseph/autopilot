@@ -139,7 +139,6 @@ export class PlatformStack extends Stack {
         vpc,
         runnerVpc: runnerNetwork.vpc,
         hostName,
-        vpcCidr: config.vpcCidr,
         runnerCidr,
         certificateArn: config.autoRunnerApiCertificateArn,
         accessLogs: this.storage.albLogs,
@@ -160,6 +159,9 @@ export class PlatformStack extends Stack {
         accessLogs: this.storage.accessLogs,
         attemptApiUrl: config.autoRunnerApiUrl,
         securityGroup: runnerNetwork.runnerSg,
+        // True because the runner VPC with the firewalls above exists: this is the only place that
+        // sets it, and prod synth fails without it.
+        egressIsolated: true,
       });
       runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
     }
