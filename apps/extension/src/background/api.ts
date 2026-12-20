@@ -8,6 +8,7 @@ import {
   authExtensionRefresh,
   authExtensionToken,
   callRoute,
+  EXTENSION_VERSION_HEADER,
   type ArgsTuple,
   type CallResult,
   type RouteContract,
@@ -19,26 +20,46 @@ export interface ApiDeps {
   readonly fetch: typeof fetch;
   /** Validate responses against the contract (dev and test builds). */
   readonly validateResponses: boolean;
+  /** This build's manifest version, sent on every call so the API can retire old builds (CO-8). */
+  readonly version: string;
 }
+
+/** The API refused this build as too old (426): the user must update the extension. */
+export class ExtensionOutdatedError extends Error {
+  constructor() {
+    super('extension outdated');
+    this.name = 'ExtensionOutdatedError';
+  }
+}
+
+const versionHeader = (deps: ApiDeps) => ({ [EXTENSION_VERSION_HEADER]: deps.version });
 
 const opts = (deps: ApiDeps) => ({
   baseUrl: deps.apiOrigin,
   fetch: deps.fetch,
   validateResponses: deps.validateResponses,
+  getAuth: () => versionHeader(deps),
 });
 
+const outdated = (err: unknown): boolean => err instanceof ApiError && err.status === 426;
+
 /** Exchanges a pairing code (with its PKCE verifier) for a token pair. */
-export function exchangeCode(
+export async function exchangeCode(
   deps: ApiDeps,
   code: string,
   codeVerifier: string,
   installationId?: string,
 ): Promise<TokenPair> {
-  return callRoute(
-    authExtensionToken,
-    { body: { code, codeVerifier, ...(installationId === undefined ? {} : { installationId }) } },
-    opts(deps),
-  );
+  try {
+    return await callRoute(
+      authExtensionToken,
+      { body: { code, codeVerifier, ...(installationId === undefined ? {} : { installationId }) } },
+      opts(deps),
+    );
+  } catch (err) {
+    if (outdated(err)) throw new ExtensionOutdatedError();
+    throw err;
+  }
 }
 
 /** Refresh for the token store: maps a refused refresh to RefreshRejectedError. */
@@ -46,6 +67,7 @@ export async function refreshTokens(deps: ApiDeps, refreshToken: string): Promis
   try {
     return await callRoute(authExtensionRefresh, { body: { refreshToken } }, opts(deps));
   } catch (err) {
+    if (outdated(err)) throw new ExtensionOutdatedError();
     if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
       throw new RefreshRejectedError();
     }
@@ -66,7 +88,7 @@ export function createAuthedApi(deps: ApiDeps, tokens: TokenStore): AuthedApi {
     const token = await tokens.accessToken({ forceRefresh });
     return callRoute(contract, args, {
       ...opts(deps),
-      getAuth: () => ({ authorization: `Bearer ${token}` }),
+      getAuth: () => ({ ...versionHeader(deps), authorization: `Bearer ${token}` }),
     });
   };
   return {
@@ -75,11 +97,14 @@ export function createAuthedApi(deps: ApiDeps, tokens: TokenStore): AuthedApi {
       try {
         return await once(contract, a, false);
       } catch (err) {
+        // An outdated build keeps its pairing: updating the extension is enough.
+        if (outdated(err)) throw new ExtensionOutdatedError();
         if (!(err instanceof ApiError) || err.status !== 401) throw err;
       }
       try {
         return await once(contract, a, true);
       } catch (err) {
+        if (outdated(err)) throw new ExtensionOutdatedError();
         if (err instanceof ApiError && err.status === 401) {
           await tokens.revoke();
           throw new NotPairedError();

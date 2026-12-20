@@ -1,5 +1,6 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
 import type { DeviceSummary } from '@autopilot/contracts';
+import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
 import type { AuditSink, AuthProvider, Clock, KvStore } from './types.js';
@@ -71,6 +72,8 @@ export interface AuthServices {
   readonly now: Clock;
   /** Bulk revocation floors (T-510 CO-8 part 3). Left out (tests, dev): no floors. */
   readonly floors?: FloorGate;
+  /** Minimum extension version (T-510 CO-8). Absent means no minimum is enforced. */
+  readonly extensionVersion?: ExtensionVersionGate;
 }
 
 export const EXTENSION_AUDIENCE = 'autopilot-extension';

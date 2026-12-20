@@ -10,6 +10,7 @@ import { challengeFor, randomToken, type CryptoLike } from './pkce.js';
 import type { SessionStorageArea } from './chrome.js';
 import type { PairingMeta } from './pairing-state.js';
 import type { TokenPair, TokenStore } from './tokens.js';
+import { ExtensionOutdatedError } from './api.js';
 
 export const PAIR_STATE_KEY = 'pair.state';
 const CODE = /^[A-Za-z0-9_-]{16,128}$/;
@@ -19,7 +20,7 @@ export type PairResult =
   | {
       readonly ok: false;
       readonly reason:
-        'cancelled' | 'bad_redirect' | 'state_mismatch' | 'denied' | 'exchange_failed';
+        'cancelled' | 'bad_redirect' | 'state_mismatch' | 'denied' | 'exchange_failed' | 'outdated';
     };
 
 export interface PairingDeps {
@@ -113,7 +114,8 @@ export async function startPairing(deps: PairingDeps): Promise<PairResult> {
     let pair: TokenPair;
     try {
       pair = await deps.exchange(read.code, verifier, installationId);
-    } catch {
+    } catch (err) {
+      if (err instanceof ExtensionOutdatedError) return { ok: false, reason: 'outdated' };
       return { ok: false, reason: 'exchange_failed' };
     }
     await deps.tokens.save(pair);

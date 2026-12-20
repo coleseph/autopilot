@@ -320,8 +320,15 @@
     {
       "idx": 45,
       "version": "7",
-      "when": 1797723634945,
-      "tag": "0049_t726_installation_id",
+      "when": 1797723131441,
+      "tag": "0049_t706_closed_job_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797725515574,
+      "tag": "0050_t726_installation_id",
       "breakpoints": true
     }
   ]

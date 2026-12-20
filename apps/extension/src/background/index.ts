@@ -37,6 +37,7 @@ export function startBackground(
     apiOrigin: config.apiOrigin,
     fetch: io.fetch,
     validateResponses: config.target !== 'prod',
+    version: chrome.runtime.getManifest().version,
   };
   const meta = createPairingMeta(chrome.storage.local, io.crypto);
   const tokens = createTokenStore({
