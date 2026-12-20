@@ -9,6 +9,8 @@
  *   scope from the closed list in scopes.ts. Scopes that act for a user must
  *   name them; every use writes an audit event in the same transaction.
  *
+ * - `withSystemTxIfAny(db, request, fn, count)`: the same, audited only when `count` of
+ *   the result is above zero (polling claims, T-711).
  * - `withGlobalReadTx(db, fn)`: one read-only transaction as `autopilot_app` with no
  *   user, for global tables (feature_flags): RLS hides every user row.
  * - `withOpsTx(db, request, fn)`: one transaction as `autopilot_ops` with scope
@@ -127,9 +129,54 @@ export async function withSystemTx<T>(
   request: SystemTxRequest,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
+  return runSystemTx(db, request, fn, null);
+}
+
+/**
+ * Scopes allowed to skip the audit row on an empty poll (T-711). A closed list: adding a scope is
+ * a reviewed edit here. Every scope on it must only claim rows, so a poll that claims none has
+ * touched nothing.
+ */
+export const POLLING_SCOPES = ['outbox_drain'] as const;
+export type PollingScope = (typeof POLLING_SCOPES)[number];
+export type PollingTxRequest = SystemTxRequest & { readonly scope: PollingScope };
+
+/**
+ * Like `withSystemTx`, but the `system_scope.use` audit row is written after `fn`, and only when
+ * `count(result)` is above zero; its reason carries the count (T-711). Only for the polling scopes
+ * above (type and runtime check): a poll that touched no row leaves no audit row, so an idle
+ * worker writes none.
+ */
+export async function withSystemTxIfAny<T>(
+  db: Database,
+  request: PollingTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+  count: (result: T) => number,
+): Promise<T> {
+  if (!(POLLING_SCOPES as readonly string[]).includes(request.scope))
+    throw new TenantScopeError(`scope ${request.scope} is not a polling scope; use withSystemTx`);
+  return runSystemTx(db, request, fn, count);
+}
+
+async function runSystemTx<T>(
+  db: Database,
+  request: SystemTxRequest,
+  fn: (tx: Tx) => Promise<T>,
+  count: ((result: T) => number) | null,
+): Promise<T> {
   const userId = validateSystemRequest(request);
   assertNotNested();
   const { scope } = request;
+  const audit = (tx: Tx, reason: string) =>
+    tx.insert(auditEvents).values({
+      userId,
+      actor: `system:${scope}`,
+      action: 'system_scope.use',
+      targetType: 'system_scope',
+      targetId: scope,
+      reason,
+      traceId: request.traceId,
+    });
   return storage.run({ kind: 'system', scope, userId }, () =>
     db.transaction(async (tx) => {
       // One round trip (T-715); a subjectless scope sets no user id.
@@ -138,16 +185,14 @@ export async function withSystemTx<T>(
           ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
           : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
       );
-      await tx.insert(auditEvents).values({
-        userId,
-        actor: `system:${scope}`,
-        action: 'system_scope.use',
-        targetType: 'system_scope',
-        targetId: scope,
-        reason: request.reason,
-        traceId: request.traceId,
-      });
-      return fn(tx);
+      if (count === null) {
+        await audit(tx, request.reason);
+        return fn(tx);
+      }
+      const result = await fn(tx);
+      const n = count(result);
+      if (n > 0) await audit(tx, `${request.reason} (${String(n)} rows)`);
+      return result;
     }),
   );
 }

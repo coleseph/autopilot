@@ -323,6 +323,13 @@
       "when": 1797723131441,
       "tag": "0049_t706_closed_job_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797724835787,
+      "tag": "0050_t711_outbox_error_code",
+      "breakpoints": true
     }
   ]
 }
