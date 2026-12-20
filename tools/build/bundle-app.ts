@@ -32,6 +32,11 @@ export const APPS = {
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
   },
+  admin: {
+    // apps/admin/public (console CSS and JS) is read from ../public next to dist at runtime.
+    entries: { main: 'apps/admin/src/main.ts' },
+    assets: [],
+  },
   workers: {
     entries: { main: 'apps/workers/src/main.ts' },
     assets: [
@@ -39,10 +44,6 @@ export const APPS = {
       { pkg: 'packages/intents', dir: 'packs' },
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
-  },
-  admin: {
-    entries: { main: 'apps/admin/src/main.ts' },
-    assets: [],
   },
 } as const;
 export type AppName = keyof typeof APPS;

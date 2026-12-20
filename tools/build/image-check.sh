@@ -3,8 +3,7 @@
 #   tools/build/image-check.sh <image> <api|workers|admin|web>
 # Checks: runs as 65532, has no shell, cannot write outside its tmpfs volumes under --read-only,
 # and its entry starts under the production hardening flags (read-only root, all capabilities
-# dropped, non-root): api and workers refuse an empty environment with exit 78, admin refuses it
-# with exit 1, and web answers /healthz.
+# dropped, non-root): api, workers and admin refuse an empty environment with exit 78, and web answers /healthz.
 set -euo pipefail
 image="${1:?image}"
 app="${2:?app}"
@@ -26,19 +25,12 @@ docker run --rm "${harden[@]}" --entrypoint /nodejs/bin/node "$image" \
   -e "require('node:fs').writeFileSync('/tmp/probe','x')" || fail "cannot write to the /tmp volume"
 
 case "$app" in
-  api | workers)
+  api | workers | admin)
     set +e
     docker run --rm "${harden[@]}" "$image" >/dev/null 2>&1
     code=$?
     set -e
     [ "$code" -eq 78 ] || fail "empty environment exited $code, want 78"
-    ;;
-  admin)
-    set +e
-    docker run --rm "${harden[@]}" "$image" >/dev/null 2>&1
-    code=$?
-    set -e
-    [ "$code" -eq 1 ] || fail "empty environment exited $code, want 1"
     ;;
   web)
     cid="$(docker run -d "${harden[@]}" --tmpfs /app/apps/web/.next/cache -p 127.0.0.1::3000 \

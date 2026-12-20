@@ -838,7 +838,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "url": { "type": "string", "maxLength": 2048 } },
+                "properties": {
+                  "url": { "type": "string", "maxLength": 2048 },
+                  "embeddedIn": {
+                    "type": "object",
+                    "properties": { "host": { "type": "string", "maxLength": 253 } },
+                    "required": ["host"],
+                    "additionalProperties": false
+                  }
+                },
                 "required": ["url"],
                 "additionalProperties": false
               }

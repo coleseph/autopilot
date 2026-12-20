@@ -74,7 +74,10 @@ export {
   assertNotInDbTx,
   currentDbScope,
   TenantScopeError,
+  POLLING_SCOPES,
   type DbScope,
+  type PollingScope,
+  type PollingTxRequest,
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
@@ -90,11 +93,15 @@ export {
 } from './applications.js';
 export {
   claimOutbox,
+  claimOutboxBatch,
   enqueueOutbox,
   markOutboxDelivered,
   markOutboxFailed,
+  OUTBOX_ERROR_CODE,
   OUTBOX_LEASE_SECONDS,
   OUTBOX_MAX_ATTEMPTS,
+  type DeadOutboxRow,
+  type OutboxClaim,
   type OutboxMessage,
 } from './outbox.js';
 export {

@@ -24,11 +24,27 @@ export const PageUrl = z
 
 export const ExtensionAts = z.enum(['greenhouse', 'lever', 'ashby']);
 
+/**
+ * The hostname of the page embedding the form, as the extension saw it (T-726 §2.4). Display and
+ * audit only: it never feeds authorization or a lookup. Lower-case ASCII (punycode for IDN).
+ */
+export const EmbedderHost = z
+  .string()
+  .max(253)
+  .refine((s) => {
+    if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(s) || s.includes('..')) return false;
+    try {
+      return new URL(`https://${s}`).hostname === s;
+    } catch {
+      return false;
+    }
+  }, 'must be a lower-case hostname');
+
 export const extensionFillSession = defineContract({
   id: 'extension.fill_session',
   method: 'POST',
   path: '/v1/extension/fill-session',
-  body: strict({ url: PageUrl }),
+  body: strict({ url: PageUrl, embeddedIn: strict({ host: EmbedderHost }).optional() }),
   response: z.object({
     applicationId: Id,
     ats: ExtensionAts,

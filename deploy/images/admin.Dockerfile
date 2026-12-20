@@ -23,9 +23,12 @@ LABEL org.opencontainers.image.source="https://github.com/coleseph/autopilot" \
       org.opencontainers.image.title="autopilot-admin"
 WORKDIR /app
 # Owned by root and read-only to the runtime user: the process cannot rewrite its own code.
-COPY --from=build --chown=0:0 /src/apps/admin/dist/ /app/
+# The console reads its CSS and JS from ../public next to dist (apps/admin/src/app.ts), so the app
+# keeps its repo layout under /app.
+COPY --from=build --chown=0:0 /src/apps/admin/dist/ /app/apps/admin/dist/
+COPY --from=build --chown=0:0 /src/apps/admin/public/ /app/apps/admin/public/
 ENV NODE_ENV=production \
     NODE_OPTIONS="--disallow-code-generation-from-strings --enable-source-maps"
 USER 65532:65532
 EXPOSE 8090
-CMD ["/app/main.js"]
+CMD ["/app/apps/admin/dist/main.js"]

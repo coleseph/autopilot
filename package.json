@@ -20,6 +20,7 @@
     "dev:db:stop": "bash scripts/dev-db.sh stop",
     "ci:selftest": "bash tools/ci/selftest-gitleaks.sh && bash tools/ci/selftest-semgrep.sh && python3 tools/ci/gen-s3-fields.py --check",
     "ci:pinned": "node --experimental-strip-types tools/ci/check-pinned-actions.ts .github",
+    "ci:dead-factories": "node --experimental-strip-types tools/ci/dead-factories.ts",
     "test:e2e": "vitest run --project e2e",
     "gen:api": "python3 tools/api/gen-sensitive-fields.py && prettier --write packages/contracts/src/generated && tsx tools/api/gen.ts",
     "gen:api:check": "tsx tools/api/gen.ts --check",

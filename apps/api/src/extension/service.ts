@@ -112,7 +112,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
   };
 
   return {
-    async fillSession(userId, url): Promise<FillSessionResult> {
+    async fillSession(userId, url, embeddedIn): Promise<FillSessionResult> {
       const posting = match(url);
       const found = await opts.db.withUserTx(userId, (t) =>
         findApplicationForPosting(db(t), userId, posting),
@@ -125,9 +125,20 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
       }
       const formSchema = await resolveSchema(opts, posting, found.schema);
       const key = await opts.keys.get(userId);
-      const plan = await opts.db.withUserTx(userId, (t) =>
-        planInTx(db(t), userId, found.id, formSchema, key),
-      );
+      const plan = await opts.db.withUserTx(userId, async (t) => {
+        const built = await planInTx(db(t), userId, found.id, formSchema, key);
+        if (embeddedIn !== undefined) {
+          // The embedder's host is display data from the client and is not stored (the audit row
+          // carries ids only); the row marks that this fill ran inside another site's page.
+          await writeAudit(db(t), {
+            userId,
+            actor: `user:${userId}`,
+            action: 'extension.fill_embedded',
+            target: { type: 'application', id: found.id },
+          });
+        }
+        return built;
+      });
       return {
         applicationId: found.id,
         ats: posting.ats,
