@@ -1,0 +1,55 @@
+name: nightly-load
+# T-715 and T-729: the database hot-path benchmark and the API load baseline, with their budgets
+# asserted. A budget breach fails the run (and so shows red on the Actions tab). Sizes are
+# the largest the standard runner holds; the full 500,000-job / 10,000-profile run needs a bigger
+# box (docs/runbooks/capacity.md).
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Database hot paths (p95 budget 50 ms)
+        run: pnpm --filter @autopilot/db bench
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          BENCH_JOBS: '200000'
+          BENCH_USERS: '2000'
+      - name: API load baseline (route budgets)
+        run: pnpm load
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          LOAD_JOBS: '200000'
+          LOAD_USERS: '1000'
+          DURATION_S: '20'

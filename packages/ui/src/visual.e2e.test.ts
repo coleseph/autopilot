@@ -109,7 +109,7 @@ describe('component gallery', () => {
         });
         const p = await ctx.newPage();
         await p.goto(`${base}/c/${id}`);
-        const shot = await p.locator('main').screenshot({ animations: 'disabled' });
+        const shot = await p.locator('[data-gallery]').screenshot({ animations: 'disabled' });
         await ctx.close();
         const file = `${SHOTS}/${id}.${theme}.png`;
         if (process.env.UPDATE_SCREENSHOTS === '1' || !existsSync(file)) {

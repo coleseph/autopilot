@@ -98,18 +98,25 @@ export function s3Client(ctx: WorkerCtx): Pick<S3Client, 'send'> {
 }
 
 /**
- * AWS KMS when the key is configured; otherwise the in-process emulator (dev/test). The emulator's
- * keys live in this process only: data the API wrapped cannot be unwrapped here until the shared
- * local key (T-701 part 1c, dev:stack).
+ * AWS KMS when the key is configured; otherwise the in-process emulator (dev/test). Without
+ * LOCAL_KMS_SEED the emulator's key lives in this process only, so data the API wrapped cannot be
+ * unwrapped here; with it (`pnpm dev:stack`) the key is derived under the same label as the API's.
  */
-export function kmsFor(ctx: WorkerCtx, keyId: string | undefined, tag: string) {
+export function kmsFor(
+  ctx: WorkerCtx,
+  keyId: string | undefined,
+  tag: string,
+  label: 'data' | 'credentials',
+) {
   if (keyId !== undefined) {
     const kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
     return { kms, keyId };
   }
   localOnly(ctx, `the local KMS for ${tag}`, 'local-kms');
   const local = new LocalKms();
-  return { kms: local as KeyManagementService, keyId: local.createKey() };
+  const seed = ctx.cfg.LOCAL_KMS_SEED;
+  const localKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, label);
+  return { kms: local as KeyManagementService, keyId: localKeyId };
 }
 
 /**

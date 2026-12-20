@@ -1,6 +1,8 @@
 import {
   deploymentIssues,
   groupIssues,
+  LocalKmsSeed,
+  localOnlyIssues,
   parseBootEnv,
   VersionedKeys,
   type Issue,
@@ -69,6 +71,8 @@ export const BootSchema = ConfigSchema.extend({
   API_ORIGIN: z.url(),
 
   AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
+  /** Dev and test only, with AUTH_PROVIDER=fake: sign in as this user with no hosted page (dev:stack). */
+  AUTH_DEV_EMAIL: optional(z.email()),
   WORKOS_API_KEY: optional(secret(16)),
   WORKOS_CLIENT_ID: optional(z.string().min(8)),
   WORKOS_COOKIE_PASSWORD: optional(secret(32)),
@@ -89,6 +93,8 @@ export const BootSchema = ConfigSchema.extend({
   AWS_REGION: optional(z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/)),
   /** `alias/autopilot/<env>/data`: wraps per-user DEKs. Unset (dev/test only): local KMS. */
   KMS_DATA_KEY_ID: optional(z.string().min(1)),
+  /** Dev and test only: the seed `pnpm dev:stack` shares so the workers can unwrap API keys. */
+  LOCAL_KMS_SEED: optional(LocalKmsSeed),
 
   // Storage group.
   S3_QUARANTINE_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
@@ -160,6 +166,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, GROUPS),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
+    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL']),
   ];
   const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
   if (!isLocal(cfg.ENV)) {
@@ -182,6 +189,8 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     if (cfg.AUTH_PROVIDER !== 'workos')
       issues.push({ path: 'AUTH_PROVIDER', message: 'must be workos outside dev and test' });
   } else if (cfg.AUTH_PROVIDER === 'workos') {
+    if (has('AUTH_DEV_EMAIL'))
+      issues.push({ path: 'AUTH_DEV_EMAIL', message: 'needs AUTH_PROVIDER=fake' });
     for (const k of GROUPS.workos)
       if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
   }

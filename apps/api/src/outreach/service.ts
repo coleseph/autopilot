@@ -22,7 +22,7 @@ import {
 } from '@autopilot/agents';
 import { currentTraceId, injectCarrier } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
-import type { KvStore } from '../auth/types';
+import type { KvStore } from '@autopilot/kv';
 import type { Logger, UserTx } from '../deps';
 import type { OutreachService } from './types';
 

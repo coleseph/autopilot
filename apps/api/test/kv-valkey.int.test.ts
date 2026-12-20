@@ -7,13 +7,18 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPrincipalResolver } from '../src/auth/principal';
-import { KvUnavailableError, MemoryKv, STORED_KEY_RE } from '../src/auth/kv';
-import { ValkeyKv, createValkeyKv } from '../src/auth/kv-valkey';
-import type { KvStore } from '../src/auth/types';
+import {
+  KvUnavailableError,
+  MemoryKv,
+  STORED_KEY_RE,
+  ValkeyKv,
+  createValkeyKv,
+  type KvStore,
+} from '@autopilot/kv';
+import { describeKvContract } from '@autopilot/kv/testing';
 import { createTestAuth } from './auth-helpers';
 import { Jar, person, request, signInWithStepUp, type Stack } from './auth/flow';
 import { demoRoutes, testApp } from './helpers';
-import { describeKvContract } from './kv-contract';
 
 const URL_ = process.env['VALKEY_URL'];
 const SECRET = randomBytes(32);

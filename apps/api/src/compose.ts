@@ -44,12 +44,12 @@ import {
   createDbIdentityStore,
   createDbPairingStore,
 } from './auth/db-stores.js';
-import { FakeProvider } from './auth/fake-provider.js';
+import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import { LocalEs256Signer } from './auth/jwt.js';
-import { MemoryKv } from './auth/kv.js';
+import { MemoryKv, type KvStore } from '@autopilot/kv';
 import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
-import type { AuthProvider, KvStore } from './auth/types.js';
+import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
@@ -144,8 +144,11 @@ function buildKeys(ctx: Ctx): Keys {
     localOnly(ctx, 'local KMS', 'local-kms');
     const local = new LocalKms();
     kms = local;
-    dataKeyId = local.createKey();
-    credentialsKeyId ??= local.createKey();
+    // With the dev:stack seed, the workers derive the same keys and can unwrap what the API wrapped.
+    const seed = cfg.LOCAL_KMS_SEED;
+    dataKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, 'data');
+    credentialsKeyId ??=
+      seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
   }
   const keyring = new UserKeyring({
     kms,
@@ -173,7 +176,10 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     });
   } else {
     localOnly(ctx, 'the fake auth provider', 'fake-auth');
-    provider = new FakeProvider();
+    provider =
+      cfg.AUTH_DEV_EMAIL === undefined
+        ? new FakeProvider()
+        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL);
   }
   // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
   if (cfg.ENV === 'prod')
@@ -201,7 +207,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     signer,
     verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },
     issuer: new URL(cfg.API_ORIGIN).origin,
-    redirectUri: new URL('/v1/auth/callback', cfg.WEB_ORIGIN).href,
+    redirectUri: new URL('/auth/callback', cfg.WEB_ORIGIN).href,
     now: Date.now,
   };
 }

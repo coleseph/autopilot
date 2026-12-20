@@ -18,6 +18,7 @@
     "setup:cloud": "bash scripts/setup-cloud.sh",
     "dev:db": "bash scripts/dev-db.sh start",
     "dev:db:stop": "bash scripts/dev-db.sh stop",
+    "dev:stack": "bash scripts/dev-stack.sh",
     "ci:selftest": "bash tools/ci/selftest-gitleaks.sh && bash tools/ci/selftest-semgrep.sh && python3 tools/ci/gen-s3-fields.py --check",
     "ci:pinned": "node --experimental-strip-types tools/ci/check-pinned-actions.ts .github",
     "ci:dead-factories": "node --experimental-strip-types tools/ci/dead-factories.ts",
@@ -33,7 +34,9 @@
     "build:apps": "tsx tools/build/bundle-app.ts api && tsx tools/build/bundle-app.ts workers && tsx tools/build/bundle-app.ts admin",
     "ops:switch": "tsx apps/workers/src/ops/switch.ts",
     "ops:revoke": "tsx apps/workers/src/ops/revoke.ts",
-    "ops:db-bootstrap": "tsx apps/workers/src/ops/db-bootstrap.ts"
+    "ops:db-bootstrap": "tsx apps/workers/src/ops/db-bootstrap.ts",
+    "load": "pnpm --filter @autopilot/api load",
+    "load:remote": "pnpm --filter @autopilot/api load:remote"
   },
   "devDependencies": {
     "@autopilot/contracts": "workspace:*",
