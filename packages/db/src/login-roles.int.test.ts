@@ -30,15 +30,16 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
     await tdb.drop();
   });
 
-  async function asLogin<T>(login: string, fn: (c: pg.Client) => Promise<T>): Promise<T> {
-    const url = new URL(`/${tdb.name}`, DATABASE_URL);
-    url.username = login; // the dev database trusts local connections; RDS uses an IAM token
-    const c = new pg.Client({ connectionString: url.href });
-    await c.connect();
+  // SET SESSION AUTHORIZATION makes the login the session user, so SET ROLE is checked against the
+  // login itself (as on RDS), whatever the test server's authentication method is.
+  async function asLogin<T>(login: string, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+    const c = await tdb.pool.connect();
     try {
+      await c.query(`SET SESSION AUTHORIZATION ${login}`);
       return await fn(c);
     } finally {
-      await c.end();
+      await c.query('RESET SESSION AUTHORIZATION').catch(() => undefined);
+      c.release();
     }
   }
 
