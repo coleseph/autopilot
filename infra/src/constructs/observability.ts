@@ -12,6 +12,7 @@ import {
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
   METRIC_EVENTS,
+  OUTBOX_DEAD_ALARM_THRESHOLD,
   QUEUE_STUCK_SECONDS,
   SECURITY_ALERTS,
   metricFilterPattern,
@@ -166,6 +167,17 @@ export class Observability extends Construct {
     filter('Funnel', metricFilterPattern(METRIC_EVENTS.transition), NS.funnel, 'Transitions', {
       dimensions: { ToState: '$.toState' },
     });
+    // Outbox delivery (T-711): failures per topic, and dead rows.
+    filter(
+      'OutboxFailed',
+      metricFilterPattern(METRIC_EVENTS.outboxFailed),
+      NS.workers,
+      'OutboxFailed',
+      {
+        dimensions: { Topic: '$.queue' },
+      },
+    );
+    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
 
     filter(
       'KvUnavailable',
@@ -213,6 +225,17 @@ export class Observability extends Construct {
       threshold: QUEUE_STUCK_SECONDS,
       periods: 2,
       description: 'The oldest queued job has waited too long (queue stuck)',
+    });
+
+    const outboxDead = new cw.Metric({
+      namespace: NS.workers,
+      metricName: 'OutboxDead',
+      statistic: 'Sum',
+      period: Duration.minutes(5),
+    });
+    alarm('outbox-dead', outboxDead, {
+      threshold: OUTBOX_DEAD_ALARM_THRESHOLD,
+      description: 'An outbox message went dead (T-711): requeue it from the admin console',
     });
 
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.

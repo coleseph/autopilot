@@ -1,5 +1,5 @@
 {
-  "id": "e358b57e-55bf-4b13-a6df-c197e4964299",
+  "id": "ba0fc5d2-608c-4dfc-add5-af83d615b95e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11190,6 +11190,12 @@
         "available_at": {
           "name": "available_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

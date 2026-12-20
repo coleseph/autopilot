@@ -19,7 +19,7 @@ export type RejectReason =
   | 'foreign_sender'
   | 'too_large'
   | 'no_tab'
-  | 'subframe'
+  | 'no_document'
   | 'blocked_site'
   | 'host_not_allowed'
   | 'unknown_page'
@@ -31,6 +31,10 @@ export type Accepted =
       readonly from: 'content';
       readonly msg: ContentMessage;
       readonly tabId: number;
+      /** 0 for the top frame. Embedded frames are judged by `checkEmbed` in the controller. */
+      readonly frameId: number;
+      /** Identifies the sender's current document; a navigated frame gets a new one. */
+      readonly documentId: string;
       /** Taken from the sender, never from the message body. */
       readonly url: string;
       readonly ats: AtsKind;
@@ -62,7 +66,10 @@ export function acceptMessage(ctx: AcceptContext, sender: MessageSender, raw: un
   const tabId = sender.tab.id;
   const url = sender.url;
   if (tabId === undefined || tabId < 0 || url === undefined) return reject('no_tab');
-  if (sender.frameId !== 0) return reject('subframe');
+  const frameId = sender.frameId;
+  if (frameId === undefined || !Number.isInteger(frameId) || frameId < 0) return reject('no_tab');
+  const documentId = sender.documentId;
+  if (documentId === undefined || documentId === '') return reject('no_document');
   const host = hostOf(url);
   if (host === null) return reject('host_not_allowed');
   if (isBlockedHost(host)) return reject('blocked_site');
@@ -70,6 +77,10 @@ export function acceptMessage(ctx: AcceptContext, sender: MessageSender, raw: un
   if (ats === null) return reject('host_not_allowed');
   const msg = ContentMessage.safeParse(raw);
   if (!msg.success) return reject('invalid');
-  if (msg.data.type === 'page.ready' && msg.data.ats !== ats) return reject('invalid');
-  return { ok: true, from: 'content', msg: msg.data, tabId, url, ats };
+  if (msg.data.type === 'page.ready') {
+    if (msg.data.ats !== ats) return reject('invalid');
+    // A subframe must say where it sits; the top frame has nothing to report.
+    if ((frameId === 0) !== (msg.data.embed === undefined)) return reject('invalid');
+  }
+  return { ok: true, from: 'content', msg: msg.data, tabId, frameId, documentId, url, ats };
 }

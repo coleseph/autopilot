@@ -21,6 +21,8 @@ const GH = [
   'https://job-boards.eu.greenhouse.io/*',
 ];
 
+const FRAMES = { all_frames: true, match_origin_as_fallback: false, match_about_blank: false };
+
 describe('extension manifest (T-408 §3)', () => {
   it('prod permissions are exactly storage, sidePanel, activeTab and identity', () => {
     expect(prod.permissions).toEqual(['storage', 'sidePanel', 'activeTab', 'identity']);
@@ -83,20 +85,33 @@ describe('extension manifest (T-408 §3)', () => {
       expect(JSON.stringify(m)).not.toMatch(/linkedin|indeed|glassdoor/i);
   });
 
-  it('content scripts: one per adapter, top frame only, document_idle', () => {
+  it('embedded frames: the embedder gets no host permission and about:blank frames get no script', () => {
+    for (const m of [prod, dev]) {
+      for (const c of m.content_scripts) {
+        expect(c.all_frames).toBe(true);
+        expect(c.match_origin_as_fallback).toBe(false);
+        expect(c.match_about_blank).toBe(false);
+        // Matching is on the frame's own URL: only adapter hosts (and loopback fixtures outside prod).
+        for (const pat of c.matches)
+          expect(pat).toMatch(/^https:\/\/[a-z.-]+\/\*$|^http:\/\/(127\.0\.0\.1|localhost)\//);
+      }
+    }
+  });
+
+  it('content scripts: one per adapter, every frame on an adapter host, document_idle', () => {
     expect(prod.content_scripts).toEqual([
-      { matches: GH, js: ['content/greenhouse.js'], run_at: 'document_idle', all_frames: false },
+      { matches: GH, js: ['content/greenhouse.js'], run_at: 'document_idle', ...FRAMES },
       {
         matches: ['https://jobs.ashbyhq.com/*'],
         js: ['content/ashby.js'],
         run_at: 'document_idle',
-        all_frames: false,
+        ...FRAMES,
       },
       {
         matches: ['https://jobs.lever.co/*', 'https://jobs.eu.lever.co/*'],
         js: ['content/lever.js'],
         run_at: 'document_idle',
-        all_frames: false,
+        ...FRAMES,
       },
     ]);
   });
