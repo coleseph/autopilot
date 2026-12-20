@@ -29,15 +29,15 @@ With defaults: `ENV` (dev), `LOG_LEVEL` (info), `SERVICE_VERSION`, `DB_POOL_MAX`
 Required in staging and prod (dev and test fall back to stand-ins, each named in a
 `dev stand-in in use` log line):
 
-| Role      | Variables                                                                                   | Dev/test fallback                                                 |
-| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| both      | `AUTOPILOT_ENV` (must equal `ENV`), `AWS_REGION`                                            |                                                                   |
-| `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call          |
-| `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                             |
-| `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS (cannot unwrap keys the API wrapped until 1c dev:stack) |
-| `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase               |
-| `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                             |
-| `privacy` | `KMS_CREDENTIALS_KEY_ID`, `STRIPE_SECRET_KEY`, `WORKOS_API_KEY` (account deletion hooks)    | local KMS; no Stripe or WorkOS hook                               |
+| Role      | Variables                                                                                   | Dev/test fallback                                                                         |
+| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| both      | `AUTOPILOT_ENV` (must equal `ENV`), `AWS_REGION`                                            |                                                                                           |
+| `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call                                  |
+| `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                                                     |
+| `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS; set `LOCAL_KMS_SEED` (as `pnpm dev:stack` does) to unwrap keys the API wrapped |
+| `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase                                       |
+| `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                                                     |
+| `privacy` | `KMS_CREDENTIALS_KEY_ID`, `STRIPE_SECRET_KEY`, `WORKOS_API_KEY` (account deletion hooks)    | local KMS; no Stripe or WorkOS hook                                                       |
 
 Optional groups (all or nothing; when unset the boot logs `worker integration not
 configured` with what stays off):

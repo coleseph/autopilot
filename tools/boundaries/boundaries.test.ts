@@ -34,6 +34,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('no-llm-gateway-internals');
   });
 
+  it('fails when packages/kv imports anything but contracts (T-714)', () => {
+    expect(cruise('bad').out).toContain('kv-depends-only-on-contracts');
+  });
+
   it('fails when the resume sandbox imports a workspace package (T-203)', () => {
     expect(cruise('bad').out).toContain('resume-sandbox-isolated');
   });

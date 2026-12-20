@@ -14,6 +14,7 @@ import {
 } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createWake, runDrainLoop } from '../runtime/start.js';
 import { createOutboxDispatcher, type DrainLog, type OutboxHandlers } from './dispatcher.js';
 
 const quiet: DrainLog = { error: () => undefined };
@@ -248,6 +249,43 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox dispatcher concurrency
       [key],
     );
     expect(lease.rows[0]?.lease_id).toBeNull();
+  });
+
+  it('with LISTEN/NOTIFY a new row is delivered at once, not at the next poll (T-711)', async () => {
+    const handled: string[] = [];
+    const wake = createWake();
+    const d = createOutboxDispatcher(
+      data,
+      {
+        'workflow.ghost_timer': (m) => {
+          handled.push(m.idempotencyKey);
+          return Promise.resolve();
+        },
+      },
+      { log: quiet, onSlotFree: wake.notify },
+    );
+    const listener = await data.listenOutbox?.({ onReady: wake.notify });
+    if (listener === undefined) throw new Error('no listener');
+    const stop = new AbortController();
+    // The polling fallback is a minute: only a wake can deliver within the test's window.
+    const loop = runDrainLoop(
+      {
+        drainOnce: async () => ({ delivered: await d.pump(), failed: 0 }),
+        waitForWork: (ms, signal) => wake.wait(ms, signal),
+      },
+      stop.signal,
+      60_000,
+    );
+    await sleep(200); // the loop is idle now
+    const key = await ghost(alice);
+    const end = Date.now() + 3000;
+    while (handled.length === 0 && Date.now() < end) await sleep(20);
+    stop.abort();
+    await loop;
+    await d.settled();
+    await listener.close();
+    expect(handled).toEqual([key]);
+    expect(await row(key)).toEqual({ status: 'delivered', attempts: 1 });
   });
 
   it('never runs more than `concurrency` handlers at once', async () => {

@@ -2,13 +2,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IAM_TOKEN_TTL_S, iamTokenProvider } from '../src/auth/kv-iam';
-import {
-  IAM_RETRY_MS,
-  refreshIamAuth,
-  refreshOnReconnect,
-  startIamRefresh,
-} from '../src/auth/kv-valkey';
+import { IAM_TOKEN_TTL_S, iamTokenProvider } from './iam';
+import { IAM_RETRY_MS, refreshIamAuth, refreshOnReconnect, startIamRefresh } from './valkey';
 
 const creds = {
   accessKeyId: 'AKIDEXAMPLE',

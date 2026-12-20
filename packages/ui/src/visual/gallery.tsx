@@ -6,14 +6,49 @@
  */
 import type { ReactNode } from 'react';
 import {
+  AccountMenu,
+  ActionForm,
+  Checkbox,
+  ConfirmDialog,
+  Dialog,
+  DialogPanel,
+  ErrorSummary,
+  Field,
+  FilterBar,
+  IconButton,
+  InlineStatus,
+  Input,
+  RadioGroup,
+  Select,
+  Switch,
+  Textarea,
+  ToastRegion,
+  ToastView,
+  AlertIcon,
   Badge,
   Button,
   Card,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  Cluster,
   EmptyState,
   ErrorState,
+  ExternalIcon,
+  Grid,
+  InfoIcon,
   LoadingState,
+  MenuIcon,
+  NavDrawer,
+  Page,
+  PageHeader,
+  Section,
+  ShellFrame,
   SkipLink,
   Skeleton,
+  SpinnerIcon,
+  Stack,
   VisuallyHidden,
 } from '../index.js';
 
@@ -118,6 +153,257 @@ export const GALLERY: readonly GalleryEntry[] = [
           <textarea className="ap-textarea" defaultValue="Some notes" />
         </label>
       </div>
+    ),
+  },
+  {
+    id: 'icons',
+    covers: [
+      'AlertIcon',
+      'CheckIcon',
+      'ChevronDownIcon',
+      'ChevronLeftIcon',
+      'CloseIcon',
+      'ExternalIcon',
+      'InfoIcon',
+      'MenuIcon',
+      'SpinnerIcon',
+    ],
+    render: () => (
+      <div className="ap-gallery-row">
+        <MenuIcon />
+        <CloseIcon />
+        <ChevronDownIcon />
+        <ChevronLeftIcon />
+        <CheckIcon />
+        <AlertIcon />
+        <InfoIcon />
+        <ExternalIcon />
+        <SpinnerIcon />
+      </div>
+    ),
+  },
+  {
+    id: 'page-header',
+    covers: ['Page', 'PageHeader'],
+    render: () => (
+      <Page>
+        <PageHeader
+          back={{ href: '#main', label: 'Back to jobs' }}
+          title="Applications"
+          description="Your pipeline from queued to offer."
+          actions={
+            <>
+              <Button>Export</Button>
+              <Button variant="secondary">Filters</Button>
+            </>
+          }
+        />
+      </Page>
+    ),
+  },
+  {
+    id: 'layout-helpers',
+    covers: ['Section', 'Grid', 'Stack', 'Cluster'],
+    render: () => (
+      <Section
+        id="gallery-section"
+        title="Section title"
+        description="A description under the heading."
+        actions={<Button variant="secondary">Action</Button>}
+      >
+        <Grid min="12rem">
+          <Card>One</Card>
+          <Card>Two</Card>
+          <Card>Three</Card>
+        </Grid>
+        <Stack gap="2">
+          <Cluster>
+            <Badge>One</Badge>
+            <Badge tone="info">Two</Badge>
+          </Cluster>
+        </Stack>
+      </Section>
+    ),
+  },
+  {
+    id: 'account-menu',
+    covers: ['AccountMenu'],
+    render: () => (
+      <AccountMenu label="Avery Stone" secondary="avery@example.com">
+        <a href="#main">Settings</a>
+      </AccountMenu>
+    ),
+  },
+  {
+    id: 'nav-drawer',
+    covers: ['NavDrawer'],
+    render: () => (
+      <NavDrawer fallbackHref="#main" pathname="/">
+        <nav aria-label="Main">
+          <a href="#main">Today</a>
+        </nav>
+      </NavDrawer>
+    ),
+  },
+  {
+    id: 'shell-frame',
+    covers: ['ShellFrame'],
+    render: () => (
+      <ShellFrame
+        sidebar={<p className="ap-shell__brand">Autopilot</p>}
+        topbar={<span className="ap-shell__brand">Autopilot</span>}
+      >
+        <p>Page content</p>
+      </ShellFrame>
+    ),
+  },
+  {
+    id: 'button-states',
+    covers: ['IconButton'],
+    render: () => (
+      <div className="ap-gallery-row">
+        <Button variant="ghost">Ghost</Button>
+        <Button size="sm" variant="secondary">
+          Small
+        </Button>
+        <Button pending>Saving</Button>
+        <Button variant="secondary" pending>
+          Saving
+        </Button>
+        <IconButton label="Close" icon={<CloseIcon />} variant="secondary" />
+        <IconButton label="Menu" icon={<MenuIcon />} variant="ghost" size="sm" />
+      </div>
+    ),
+  },
+  {
+    id: 'fields',
+    covers: ['Field', 'Input', 'Textarea', 'Select', 'Checkbox', 'Switch', 'RadioGroup'],
+    render: () => (
+      <Stack>
+        <Field name="title" label="Job title" hint="As it appears on your resume." required>
+          <Input defaultValue="Platform engineer" />
+        </Field>
+        <Field name="email" label="Email" error="Enter an email address like name@example.com.">
+          <Input defaultValue="not-an-email" />
+        </Field>
+        <Field name="lane" label="Lane">
+          <Select defaultValue="one-tap">
+            <option value="auto">Auto</option>
+            <option value="one-tap">One-tap</option>
+          </Select>
+        </Field>
+        <Field name="notes" label="Notes">
+          <Textarea defaultValue="Some notes" />
+        </Field>
+        <Checkbox label="Remote only" hint="Hide on-site roles." defaultChecked />
+        <Switch label="Weekly digest" />
+        <RadioGroup
+          legend="Work authorization"
+          name="auth"
+          defaultValue="yes"
+          options={[
+            { value: 'yes', label: 'Authorized' },
+            { value: 'no', label: 'Needs sponsorship' },
+          ]}
+        />
+      </Stack>
+    ),
+  },
+  {
+    id: 'error-summary',
+    covers: ['ErrorSummary'],
+    render: () => (
+      <ErrorSummary
+        errors={[
+          { name: 'email', message: 'Enter an email address.' },
+          { message: 'Try again in a minute.' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'filter-bar',
+    covers: ['FilterBar', 'InlineStatus'],
+    render: () => (
+      <>
+        <FilterBar label="Filter applications">
+          <Select aria-label="Lane" defaultValue="">
+            <option value="">Any lane</option>
+            <option value="auto">Auto</option>
+          </Select>
+          <Input aria-label="Search" type="search" placeholder="Search" />
+        </FilterBar>
+        <Cluster>
+          <InlineStatus tone="success">Saved</InlineStatus>
+          <InlineStatus tone="danger">Could not save</InlineStatus>
+          <InlineStatus>Saving…</InlineStatus>
+        </Cluster>
+      </>
+    ),
+  },
+  {
+    id: 'toast',
+    covers: ['ToastView', 'ToastRegion'],
+    render: () => (
+      <ToastRegion>
+        <Stack>
+          <ToastView
+            toast={{ tone: 'success', title: 'Application moved to Interview' }}
+            onClose={() => undefined}
+          />
+          <ToastView
+            toast={{
+              tone: 'info',
+              title: 'Labelled 3 messages',
+              description: 'Nothing was deleted.',
+              action: { label: 'Undo', onAction: () => undefined },
+            }}
+            onClose={() => undefined}
+          />
+          <ToastView
+            toast={{ tone: 'danger', title: 'Could not save', description: 'Nothing was lost.' }}
+            onClose={() => undefined}
+          />
+        </Stack>
+      </ToastRegion>
+    ),
+  },
+  {
+    id: 'dialog',
+    covers: ['Dialog', 'DialogPanel', 'ConfirmDialog', 'ActionForm'],
+    render: () => (
+      <>
+        <dialog open className="ap-dialog" aria-labelledby="g-title" aria-describedby="g-desc">
+          <DialogPanel
+            titleId="g-title"
+            descriptionId="g-desc"
+            title="Revoke session"
+            description="This signs that device out."
+            onClose={() => undefined}
+            footer={
+              <>
+                <Button variant="secondary">Cancel</Button>
+                <Button variant="danger">Revoke session</Button>
+              </>
+            }
+          >
+            <p>Dialog body.</p>
+          </DialogPanel>
+        </dialog>
+        <Dialog open={false} onOpenChange={() => undefined} title="Closed" />
+        <ConfirmDialog
+          open={false}
+          onOpenChange={() => undefined}
+          title="Closed"
+          confirmLabel="Delete"
+          onConfirm={() => undefined}
+        />
+        <ActionForm action={() => Promise.resolve({ ok: true })} submitLabel="Save">
+          <Field name="name" label="Name">
+            <Input />
+          </Field>
+        </ActionForm>
+      </>
     ),
   },
 ];

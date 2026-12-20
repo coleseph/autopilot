@@ -81,6 +81,8 @@ export const METRIC_EVENTS = {
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
   llmBudgetSettleFailed: 'llm.budget_settle_failed',
+  /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
+  crawlBudgetUnavailable: 'crawl.budget_unavailable',
 } as const;
 
 /**

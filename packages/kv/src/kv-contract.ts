@@ -4,7 +4,7 @@
  * memory store would hide a production bug.
  */
 import { describe, expect, it } from 'vitest';
-import type { KvStore } from '../src/auth/types';
+import type { KvStore } from './types';
 
 export interface KvUnderTest {
   readonly kv: KvStore;

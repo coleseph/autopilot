@@ -165,6 +165,45 @@ describe.skipIf(DATABASE_URL === undefined)('bundled API entry (T-701 AC 1)', ()
     await tdb.drop();
   });
 
+  it('`node apps/api/dist/migrate.js` migrates an empty database, names what it applied, then is a no-op (T-702)', async () => {
+    const built = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', `${ROOT}tools/build/bundle-app.ts`, 'api'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+    );
+    expect(built.status).toBe(0);
+    const name = `t702_mig_${String(process.pid)}_${String(Date.now())}`;
+    await tdb.pool.query(`CREATE DATABASE ${name}`);
+    try {
+      const run = () =>
+        spawnSync(process.execPath, [`${ROOT}apps/api/dist/migrate.js`], {
+          env: {
+            PATH: process.env['PATH'] ?? '',
+            DATABASE_URL: new URL(`/${name}`, DATABASE_URL).href,
+          },
+          encoding: 'utf8',
+          timeout: 120_000,
+        });
+      const first = run();
+      expect(first.status).toBe(0);
+      expect(first.stdout).toContain('applied 0000_');
+      expect(first.stdout).toMatch(/autopilot-migrate: ok \(\d+ applied\)/u);
+      const second = run();
+      expect(second.status).toBe(0);
+      expect(second.stdout).toContain('autopilot-migrate: ok (0 applied)');
+      // A database that cannot be reached stops the task with a non-zero exit and no data in the log.
+      const bad = spawnSync(process.execPath, [`${ROOT}apps/api/dist/migrate.js`], {
+        env: { PATH: process.env['PATH'] ?? '', DATABASE_URL: 'postgres://u:pw@127.0.0.1:1/x' },
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
+      expect(bad.status).toBe(1);
+      expect(`${bad.stdout}${bad.stderr}`).not.toContain('pw');
+    } finally {
+      await tdb.pool.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    }
+  }, 240_000);
+
   it('`node apps/api/dist/main.js` starts from env vars alone and serves /readyz', async () => {
     const built = spawnSync(
       process.execPath,

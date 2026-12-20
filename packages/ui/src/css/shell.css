@@ -1,0 +1,251 @@
+/* The shell (T-719 section 5): sidebar from 48rem, top bar and modal drawer below it. */
+.ap-shell {
+  display: grid;
+  grid-template-columns: var(--ap-nav-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.ap-shell__nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ap-space-3);
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--ap-space-3);
+  background: var(--ap-surface);
+  border-right: 1px solid var(--ap-border);
+}
+.ap-shell__nav > nav {
+  flex: 1;
+}
+.ap-shell__brand {
+  margin: 0;
+  font-size: var(--ap-text-lg);
+  font-weight: 700;
+}
+.ap-shell__body {
+  min-width: 0;
+}
+.ap-shell__main {
+  padding: var(--ap-space-4);
+  min-width: 0;
+}
+.ap-shell__main h1 {
+  margin-top: 0;
+}
+.ap-topbar {
+  display: none;
+}
+
+.ap-nav {
+  display: grid;
+  gap: var(--ap-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ap-nav__link {
+  position: relative;
+  display: block;
+  padding: var(--ap-space-2) var(--ap-space-3);
+  border-radius: var(--ap-radius);
+  color: var(--ap-text);
+  text-decoration: none;
+  min-height: 44px;
+  line-height: 28px;
+}
+.ap-nav__link:hover {
+  background: var(--ap-sunken);
+}
+.ap-nav__link[aria-current='page'] {
+  background: var(--ap-tone-info-bg);
+  color: var(--ap-tone-info-fg);
+  font-weight: 600;
+}
+.ap-nav__link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--ap-space-2);
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: var(--ap-radius-pill);
+  background: var(--ap-primary);
+}
+
+.ap-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ap-radius);
+  background: transparent;
+  color: var(--ap-text);
+  cursor: pointer;
+}
+.ap-icon-button:hover {
+  background: var(--ap-sunken);
+}
+
+.ap-account {
+  position: relative;
+}
+.ap-account__button {
+  display: flex;
+  align-items: center;
+  gap: var(--ap-space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--ap-space-1) var(--ap-space-2);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  background: var(--ap-raised);
+  color: var(--ap-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ap-account__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ap-radius-pill);
+  background: var(--ap-tone-info-bg);
+  color: var(--ap-tone-info-fg);
+  font-size: var(--ap-text-sm);
+  font-weight: 600;
+}
+.ap-account__name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.ap-account__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-account__secondary {
+  color: var(--ap-text-muted);
+  font-size: var(--ap-text-sm);
+}
+.ap-account__panel {
+  position: absolute;
+  inset-inline: 0;
+  z-index: var(--ap-z-sticky);
+  display: grid;
+  gap: var(--ap-space-2);
+  padding: var(--ap-space-3);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  background: var(--ap-raised);
+  box-shadow: var(--ap-shadow-1);
+}
+.ap-account__panel[hidden] {
+  display: none;
+}
+.ap-account[data-placement='up'] .ap-account__panel {
+  bottom: calc(100% + var(--ap-space-1));
+}
+.ap-account[data-placement='down'] .ap-account__panel {
+  top: calc(100% + var(--ap-space-1));
+  min-width: 14rem;
+  inset-inline-start: auto;
+}
+
+.ap-drawer {
+  margin: 0;
+  padding: var(--ap-space-3);
+  width: min(20rem, 90vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-right: 1px solid var(--ap-border);
+  border-radius: 0 var(--ap-radius-lg) var(--ap-radius-lg) 0;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+  overflow-y: auto;
+}
+.ap-drawer::backdrop {
+  background: rgb(11 13 17 / 55%);
+}
+.ap-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ap-space-3);
+}
+.ap-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ap-topbar__menu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ap-space-2);
+  min-height: 44px;
+  padding: 0 var(--ap-space-2);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (max-width: 47.99rem) {
+  .ap-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ap-shell__nav {
+    display: none;
+  }
+  .ap-topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--ap-z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ap-space-2);
+    height: 56px;
+    padding: 0 var(--ap-space-3);
+    border-bottom: 1px solid var(--ap-border);
+    background: var(--ap-bg);
+  }
+  .ap-topbar .ap-account {
+    flex: none;
+  }
+  .ap-topbar .ap-account__button > .ap-icon {
+    display: none;
+  }
+  /* Visually hidden, not display:none, so the button keeps its accessible name (WCAG 4.1.2). */
+  .ap-topbar .ap-account__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ap-topbar .ap-account__button {
+    width: auto;
+    padding: var(--ap-space-1);
+    border-radius: var(--ap-radius-pill);
+  }
+  .ap-shell__main {
+    padding: var(--ap-space-3);
+  }
+}
