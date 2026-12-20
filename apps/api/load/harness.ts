@@ -8,11 +8,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import type { OutboxTopic } from '@autopilot/contracts';
 import { claimOutbox, createDataAccess } from '@autopilot/db';
 import { main as startApi } from '../src/main';
 import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
-import { seedHotPaths } from '@autopilot/db/seed-hot-paths';
+import { seedHotPaths, seedOutbox } from '@autopilot/db/seed-hot-paths';
 import { HOT_ROUTES, judgeAll } from './budgets';
 import { measureAll, type LoadUser } from './measure';
 
@@ -63,17 +62,7 @@ async function outboxThroughput(
   userId: string,
   rows: number,
 ) {
-  // 'workflow.draft' carries two ids, so the claim's payload check passes (an invalid row is
-  // marked dead, which would measure nothing).
-  const topic: OutboxTopic = 'workflow.draft';
-  await pool.query(
-    `INSERT INTO outbox (user_id, topic, payload, idempotency_key, status, available_at)
-     SELECT $1::uuid, $2::text, jsonb_build_object('applicationId', gen_random_uuid(), 'userId', $1::uuid::text),
-            'load-' || g, 'pending', now() - interval '1 minute'
-     FROM generate_series(1, $3::int) g`,
-    [userId, topic, rows],
-  );
-  await pool.query('ANALYZE outbox');
+  await seedOutbox(pool, userId, rows);
   const data = createDataAccess({ connectionString, max: 2, applicationName: 'load-outbox' });
   const t0 = performance.now();
   let claimed = 0;
@@ -128,18 +117,13 @@ try {
   const base = `http://127.0.0.1:${String(addr.port)}`;
   const provider = (started.app.autopilot.auth as unknown as { provider: FakeLike }).provider;
   const active = Math.min(num('LOAD_ACTIVE', 20), ids.userIds.length);
-  const who = await tdb.pool.query<{ id: string; workos_user_id: string }>(
-    'SELECT id, workos_user_id FROM users WHERE id = ANY($1::uuid[])',
-    [ids.userIds.slice(0, active)],
-  );
   const users: LoadUser[] = [];
-  for (const row of who.rows) {
-    const at = ids.userIds.indexOf(row.id);
+  for (let at = 0; at < active; at++) {
     users.push({
       cookie: await signIn(
         base,
         provider,
-        row.workos_user_id,
+        ids.idpIds[at] ?? '',
         `10.1.${String(users.length >> 8)}.${String(users.length & 255)}`,
       ),
       profileId: ids.profileIds[at] ?? '',
