@@ -5,6 +5,7 @@
  */
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import { LocalKms } from '@autopilot/crypto';
+import { redactFields } from '@autopilot/observability';
 import { afterAll, describe, expect, it } from 'vitest';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
 import { workflowAllowed, type WorkerRole } from '../workflows/roles.js';
@@ -65,10 +66,12 @@ describe('worker composition (T-701 AC 2)', () => {
   it('staging uses no stand-in; resume import is the only workflow left fail-closed', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual([
-      'notify.* (senders are T-717)',
-      'workflow.resume_import (fails closed until the import key)',
-    ]);
+    expect(general.composed.disabled).toEqual(['notify.*', 'workflow.resume_import']);
     expect(privacy.composed.disabled).toEqual([]);
+  });
+
+  it('every disabled tag survives the log redactor, so the boot warning names it', () => {
+    const tags = [...general.composed.disabled, ...privacy.composed.disabled];
+    for (const component of tags) expect(redactFields({ component }).component).toBe(component);
   });
 });

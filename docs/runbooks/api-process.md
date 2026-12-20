@@ -41,6 +41,15 @@ Optional everywhere, all-or-nothing groups (a partly set group fails naming the 
 - Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_WEBHOOK_SECRETS`
   (comma-separated, current first). Unset: checkout and portal answer 503.
 
+Dev and test only (refused elsewhere):
+
+- `LOCAL_KMS_SEED` (32 bytes, base64): derives the local KMS keys, so separate local processes
+  share them (`pnpm dev:stack`).
+- `AUTH_DEV_EMAIL` (needs `AUTH_PROVIDER=fake`): sign-in skips the hosted page and signs in as
+  this user.
+
+The provider redirect URI is the web app's `/auth/callback` (`WEB_ORIGIN`), which calls the API.
+
 ## Prod is refused for now
 
 `ENV=prod` fails at boot until the shared KV store (T-709) and a KMS token signer exist:

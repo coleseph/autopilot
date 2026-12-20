@@ -24,6 +24,14 @@ describe('worker boot config (T-701 AC 3)', () => {
     }
   });
 
+  it('takes the dev:stack local KMS seed in dev and refuses it outside dev and test', () => {
+    const seed = Buffer.alloc(32, 7).toString('base64');
+    expect(
+      loadWorkerConfig({ ...devEnv('privacy'), LOCAL_KMS_SEED: seed }).LOCAL_KMS_SEED,
+    ).toHaveLength(32);
+    expect(paths({ ...stagingEnv('privacy'), LOCAL_KMS_SEED: seed })).toEqual(['LOCAL_KMS_SEED']);
+  });
+
   it('WORKER_ROLE has no default', () => {
     expect(paths({ ...devEnv('general'), WORKER_ROLE: undefined })).toEqual(['WORKER_ROLE']);
     expect(paths({ ...devEnv('general'), WORKER_ROLE: 'admin' })).toEqual(['WORKER_ROLE']);

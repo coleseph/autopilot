@@ -76,7 +76,12 @@ function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
     ctx.disabled.push('gmail.*');
     return undefined;
   }
-  const { kms, keyId } = kmsFor(ctx, cfg.KMS_CREDENTIALS_KEY_ID, 'Gmail credentials');
+  const { kms, keyId } = kmsFor(
+    ctx,
+    cfg.KMS_CREDENTIALS_KEY_ID,
+    'Gmail credentials',
+    'credentials',
+  );
   return createGmailWorker({
     data: ctx.data,
     oauth: createGoogleOAuth(ctx.fetch, {
@@ -96,7 +101,7 @@ function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
 function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'storage') || cfg.KMS_OBJECTS_KEY_ID === undefined) {
-    ctx.disabled.push('voice practice');
+    ctx.disabled.push('voice.practice');
     return undefined;
   }
   const s3 = s3Client(ctx);
@@ -141,7 +146,7 @@ function buildBillingSync(ctx: WorkerCtx) {
 /** T-509: dev and test deliver to memory; the real senders are T-717. */
 function buildNotify(ctx: WorkerCtx): NotifyDeps | undefined {
   if (!isLocalEnv(ctx.cfg.ENV)) {
-    ctx.disabled.push('notify.* (senders are T-717)');
+    ctx.disabled.push('notify.*'); // the real senders are T-717
     return undefined;
   }
   localOnly(ctx, 'in-memory notification senders', 'memory-notify-senders');
@@ -153,7 +158,7 @@ function buildNotify(ctx: WorkerCtx): NotifyDeps | undefined {
  * unwrap user DEKs, so the import fails at extraction with a code the user sees, and no file is read.
  */
 function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import (fails closed until the import key)');
+  ctx.disabled.push('workflow.resume_import'); // fails closed until the import key
   return registerResumeImport({
     data: ctx.data,
     keys: {
