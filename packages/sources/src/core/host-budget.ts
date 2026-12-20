@@ -76,7 +76,10 @@ export interface SharedHostLimiterOptions {
 
 const pauseKey = (host: string) => `pause:${host}`;
 const hourKey = (host: string, hour: number) => `h:${host}:${hour}`;
-const slotKey = (host: string, window: number) => `s:${host}:${window}`;
+// windowMs is in the key so workers that disagree on a host's window (one has its Crawl-delay
+// cached, one not yet) never count against the same slot.
+const slotKey = (host: string, windowMs: number, window: number) =>
+  `s:${host}:${String(windowMs)}:${String(window)}`;
 
 export class SharedHostLimiter {
   private readonly store: HostBudgetStore;
@@ -138,7 +141,9 @@ export class SharedHostLimiter {
     for (;;) {
       const t = this.clock.now();
       const window = Math.floor(t / budget.windowMs);
-      const slot = await this.call(() => this.store.hit(slotKey(host, window), budget.windowMs));
+      const slot = await this.call(() =>
+        this.store.hit(slotKey(host, budget.windowMs, window), budget.windowMs),
+      );
       if (slot.count <= budget.perWindow) {
         this.onAdmit(host, used.count, budget.perHour);
         return;

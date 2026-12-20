@@ -23,7 +23,7 @@ Overrides (each may only lower its class's limits): none.
 ## Rules that always win
 
 1. **Retry-After.** A 429 or 503 pauses the host for every worker until Retry-After (clamped to 24 hours), or an exponential backoff from 30 seconds to 1 hour when the server sends none.
-2. **robots.txt.** Crawled pages are fetched only where robots.txt allows (RFC 9309). A `Crawl-delay` that is stricter than the table lowers the host to one request per delay (at most one an hour).
+2. **robots.txt.** Crawled pages are fetched only where robots.txt allows (RFC 9309). A `Crawl-delay` that is stricter than the table lowers the host to one request per delay (at most one an hour). ATS API hosts are called through their public APIs and never robots-checked, so they always keep the class budget.
 3. **Fail closed.** When the shared budget cannot be reached, nothing is fetched. Workers never fall back to per-process limits.
 
 ## Identification

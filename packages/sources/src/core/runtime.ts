@@ -2,6 +2,7 @@
  * Wires the discovery fetch stack (T-301): safe fetcher -> host limiter -> robots for crawls. With
  * `sharedBudget` (T-714) every request start also draws from the budget all workers share.
  */
+import { budgetUsageSampler, type BudgetUsageSample } from './budget-usage.js';
 import { budgetFor as policyBudgetFor } from './crawl-policy.js';
 import { createSafeFetcher, type FetchLimits, type Fetcher } from './fetcher.js';
 import {
@@ -35,6 +36,11 @@ export interface DiscoveryRuntimeOptions {
    */
   readonly sharedBudget?: Omit<SharedHostLimiterOptions, 'clock' | 'budgetFor'> & {
     readonly budgetFor?: SharedHostLimiterOptions['budgetFor'];
+    /**
+     * The sampled `crawl.host.budget_used` metric (budgetUsageSampler, at most once per host a
+     * minute or per 0.1 step). Ignored when `onAdmit` is given.
+     */
+    readonly onUsage?: (sample: BudgetUsageSample) => void;
   };
 }
 
@@ -58,14 +64,21 @@ export function createDiscoveryRuntime(options: DiscoveryRuntimeOptions): Discov
   const limiter = new HostLimiter(options.hostPolicy, clock, options.hostOverrides);
   // The budget reads robots' cached Crawl-delay; robots is set below, after the fetcher exists.
   const late: { robots?: RobotsCache } = {};
+  const sb = options.sharedBudget;
+  const onAdmit =
+    sb?.onAdmit ??
+    (sb?.onUsage === undefined ? undefined : budgetUsageSampler({ emit: sb.onUsage, clock }));
   const shared =
-    options.sharedBudget === undefined
+    sb === undefined
       ? undefined
       : new SharedHostLimiter(limiter, {
-          ...options.sharedBudget,
+          store: sb.store,
+          ...(sb.maxPauseWaitMs === undefined ? {} : { maxPauseWaitMs: sb.maxPauseWaitMs }),
+          ...(sb.jitterMs === undefined ? {} : { jitterMs: sb.jitterMs }),
+          ...(sb.onUnavailable === undefined ? {} : { onUnavailable: sb.onUnavailable }),
+          ...(onAdmit === undefined ? {} : { onAdmit }),
           budgetFor:
-            options.sharedBudget.budgetFor ??
-            ((host) => policyBudgetFor(host, late.robots?.crawlDelayMsFor(host))),
+            sb.budgetFor ?? ((host) => policyBudgetFor(host, late.robots?.crawlDelayMsFor(host))),
           clock,
         });
   const fetcher =
