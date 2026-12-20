@@ -14,6 +14,7 @@ import {
   decryptField,
   deleteFact,
   deleteItem,
+  encryptField,
   enqueueOutbox,
   FileNotReadyError,
   getFact,
@@ -23,6 +24,7 @@ import {
   latestImportId,
   loadBankView,
   loadFactSource,
+  promoteImportText,
   resumeTextRef,
   updateFact,
   updateItem,
@@ -33,8 +35,9 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { writeAudit, type Logger } from '@autopilot/observability';
+import type { UserKey } from '@autopilot/crypto';
 import type { Database, UserTx } from '../deps';
-import type { ExperienceService, ItemPatchIn, KeyProvider } from './types';
+import type { ExperienceService, ImportKeyOpener, ItemPatchIn, KeyProvider } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
@@ -129,6 +132,11 @@ export interface ExperienceServiceOptions {
   /** Used only by `factSource`, which reads the data key before opening its transaction. */
   readonly db: Database;
   readonly keys: KeyProvider;
+  /**
+   * Opens staged import text so `factSource` can move it to the user's DEK. Without it, staged
+   * text is not shown (it is purged 24 hours after staging).
+   */
+  readonly importKeys?: ImportKeyOpener;
   readonly logger?: Logger;
 }
 
@@ -145,6 +153,49 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       .filter((f) => f.itemId === item.id)
       .map((f) => factView(f, bank.latestImportId));
     return itemView(item, facts);
+  }
+
+  /**
+   * The worker staged the import's text under a per-import key (it cannot use the user's DEK). The
+   * first time the user opens it, the text moves to the user's DEK: KMS is called before the write
+   * transaction (T-102), and the write applies only if the row still holds the key that was opened.
+   */
+  async function promoteStagedSource(userId: string, factId: string, key: UserKey) {
+    const staged = await opts.db.withUserTx(userId, (txh) =>
+      loadFactSource(db(txh), userId, factId),
+    );
+    if (staged?.wrappedKey == null || opts.importKeys === undefined) return;
+    const ref = resumeTextRef(userId, staged.importId);
+    let text: string;
+    try {
+      const stagingKey = await opts.importKeys.open(userId, staged.importId, staged.wrappedKey);
+      try {
+        text = decryptField<string>(stagingKey, ref, staged.enc);
+      } finally {
+        stagingKey.destroy();
+      }
+    } catch (err) {
+      // KMS refused or the ciphertext did not open: log the error class only, never the text.
+      opts.logger?.warn('resume.promote_failed', {
+        errorCode: err instanceof Error ? err.name : 'unknown',
+      });
+      return;
+    }
+    const wrapped = staged.wrappedKey;
+    await opts.db.withUserTx(userId, async (txh) => {
+      const tx = db(txh);
+      if (await promoteImportText(tx, staged.importId, wrapped, encryptField(key, ref, text)))
+        await writeAudit(
+          tx,
+          {
+            userId,
+            actor: `user:${userId}`,
+            action: 'resume.text_promoted',
+            target: { type: 'resume_import', id: staged.importId },
+          },
+          opts.logger,
+        );
+    });
   }
 
   return {
@@ -208,10 +259,12 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
 
     async factSource(userId, factId) {
       const key = await opts.keys.get(userId);
+      await promoteStagedSource(userId, factId, key);
       return opts.db.withUserTx(userId, async (txh) => {
         const tx = db(txh);
         const src = await loadFactSource(tx, userId, factId);
-        if (!src) throw notFound('source');
+        // Still staged here means the promote above could not run (expired or no import key).
+        if (!src || src.wrappedKey !== null) throw notFound('source');
         // Audited in the same transaction as the read; a failed audit write aborts it.
         await writeAudit(
           tx,

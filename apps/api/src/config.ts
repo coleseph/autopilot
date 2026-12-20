@@ -112,6 +112,11 @@ export const BootSchema = ConfigSchema.extend({
   GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
   /** Dedicated credentials key (TM-INB-01). Unset with local KMS: a local key. */
   KMS_CREDENTIALS_KEY_ID: optional(z.string().min(1)),
+  /**
+   * Import CMK (ADR-0026 amendment): the API only opens staged resume text to move it to the
+   * user's DEK. Unset with local KMS: a local key; unset on AWS: staged text is not shown.
+   */
+  KMS_IMPORT_KEY_ID: optional(z.string().min(1)),
 
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
@@ -192,7 +197,10 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
       if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
   }
   const usesAws =
-    has('KMS_DATA_KEY_ID') || GROUPS.storage.some(has) || has('KMS_CREDENTIALS_KEY_ID');
+    has('KMS_DATA_KEY_ID') ||
+    GROUPS.storage.some(has) ||
+    has('KMS_CREDENTIALS_KEY_ID') ||
+    has('KMS_IMPORT_KEY_ID');
   if (usesAws && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (groupEnabled(cfg, 'gmail') && has('KMS_DATA_KEY_ID') && !has('KMS_CREDENTIALS_KEY_ID'))

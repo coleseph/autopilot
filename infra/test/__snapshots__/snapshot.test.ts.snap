@@ -2387,6 +2387,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -3786,6 +3806,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
             },
             {
               "Action": "transcribe:StartTranscriptionJob",
@@ -5269,6 +5312,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },
@@ -13219,6 +13319,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -14618,6 +14738,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
             },
             {
               "Action": "transcribe:StartTranscriptionJob",
@@ -16040,6 +16183,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },

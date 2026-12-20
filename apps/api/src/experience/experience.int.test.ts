@@ -1,6 +1,6 @@
 /** T-203 resume import and experience bank API against real Postgres 16 (RLS, outbox in the same transaction). Skipped when DATABASE_URL is unset. */
 import { randomUUID } from 'node:crypto';
-import { UserKey } from '@autopilot/crypto';
+import { ImportKeyService, LocalKms, UserKey } from '@autopilot/crypto';
 import { createDataAccess, encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
@@ -18,6 +18,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
   let app: FastifyInstance;
 
   const keyFor = (u: string) => new UserKey(u, 1, Buffer.alloc(32, u === A ? 1 : 2));
+  const kms = new LocalKms();
+  const importKeys = new ImportKeyService(kms, kms.createKey());
   const call = (
     user: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -61,6 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
         experience: createExperienceService({
           db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
           keys: { get: (u) => Promise.resolve(keyFor(u)) },
+          importKeys,
         }),
         principals: {
           resolve: (h) =>
@@ -222,6 +225,54 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
       ),
     ).toBe(1);
     expect((await call(B, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(404);
+  });
+
+  /** Like seedImport, but the text is staged under a per-import key, as the worker leaves it. */
+  async function seedStaged(user: string, stagedAgo = '1 minute') {
+    const seeded = await seedImport(user);
+    const { key, wrapped } = await importKeys.create(user, seeded.importId);
+    const enc = encryptField(key, resumeTextRef(user, seeded.importId), RESUME);
+    await tdb.pool.query(
+      `UPDATE resume_imports SET enc_extracted_text = $2, wrapped_key = $3, staged_at = now() - $4::interval WHERE id = $1`,
+      [seeded.importId, Buffer.from(enc), Buffer.from(wrapped), stagedAgo],
+    );
+    return seeded;
+  }
+  const staging = async (importId: string) =>
+    (
+      await tdb.pool.query<{ wrapped: Buffer | null; staged: Date | null }>(
+        'SELECT wrapped_key AS wrapped, staged_at AS staged FROM resume_imports WHERE id = $1',
+        [importId],
+      )
+    ).rows[0];
+
+  it('staged text moves to the user DEK on first view, audited, and reads from the DEK after', async () => {
+    const { factId, importId } = await seedStaged(A);
+    // Another user's request opens nothing and changes nothing.
+    expect((await call(B, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(404);
+    expect((await staging(importId))?.wrapped).not.toBeNull();
+
+    const res = await call(A, 'GET', `/v1/experience/facts/${factId}/source`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<{ quote: string }>().quote).toBe(QUOTE);
+    expect(await staging(importId)).toEqual({ wrapped: null, staged: null });
+    expect(
+      await count(
+        "SELECT count(*)::int AS n FROM audit_events WHERE action = 'resume.text_promoted' AND target_id = $1",
+        [importId],
+      ),
+    ).toBe(1);
+    const opens = () =>
+      kms.calls.filter((c) => c.op === 'decrypt' && c.context['import_id'] === importId).length;
+    const before = opens();
+    expect((await call(A, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(200);
+    expect(opens()).toBe(before);
+  });
+
+  it('staged text older than 24 hours is never promoted or shown', async () => {
+    const { factId, importId } = await seedStaged(A, '25 hours');
+    expect((await call(A, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(404);
+    expect((await staging(importId))?.wrapped).not.toBeNull();
   });
 
   it('edits a fact: text marks it user-edited, verify and never-use toggle; others get 404', async () => {

@@ -22,6 +22,11 @@ export interface KeyProvider {
   get(userId: string): Promise<UserKey>;
 }
 
+/** Opens an import's staging key (import CMK, ADR-0026 amendment). Decrypt only. */
+export interface ImportKeyOpener {
+  open(userId: string, importId: string, wrapped: Uint8Array): Promise<UserKey>;
+}
+
 export interface FactSource {
   importId: string;
   before: string;

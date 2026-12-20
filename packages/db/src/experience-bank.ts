@@ -195,13 +195,21 @@ export async function loadFactSource(
   tx: Tx,
   userId: string,
   factId: string,
-): Promise<{ importId: string; start: number; end: number; enc: Uint8Array } | null> {
+): Promise<{
+  importId: string;
+  start: number;
+  end: number;
+  enc: Uint8Array;
+  /** Set while the text is still staged under the import key (not yet the user's DEK). */
+  wrappedKey: Uint8Array | null;
+} | null> {
   const [row] = await tx
     .select({
       importId: resumeImports.id,
       start: experienceFacts.spanStart,
       end: experienceFacts.spanEnd,
       enc: resumeImports.encExtractedText,
+      wrappedKey: resumeImports.wrappedKey,
     })
     .from(experienceFacts)
     .innerJoin(
@@ -213,7 +221,13 @@ export async function loadFactSource(
     )
     .where(and(eq(experienceFacts.id, factId), eq(experienceFacts.userId, userId)));
   if (!row || row.start === null || row.end === null || row.enc === null) return null;
-  return { importId: row.importId, start: row.start, end: row.end, enc: row.enc };
+  return {
+    importId: row.importId,
+    start: row.start,
+    end: row.end,
+    enc: row.enc,
+    wrappedKey: row.wrappedKey ?? null,
+  };
 }
 
 export interface FactPatch {

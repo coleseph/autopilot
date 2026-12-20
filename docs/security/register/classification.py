@@ -135,8 +135,10 @@ table("resume_imports", "Experience", "user", "T-203", KEEP, U(
     ("extractor_version", "S1"), ("text_sha256", "S1", "", "of the normalized text; equal hash short-circuits re-parsing"),
     ("enc_extracted_text", "S2", "EFU", "normalized resume text; fact spans index into the decrypted string"),
     ("text_length", "S1"), ("name_check", "S1", "", "match | mismatch | not_found (AB-07)"),
-    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1")),
-    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).")
+    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1"),
+    ("wrapped_key", "S2", "K", "per-import staging key wrapped by the import CMK while the text is staged; cleared on promote or purge"),
+    ("staged_at", "S1", "", "when the text was staged under the import key; purged 24 h later unless promoted")),
+    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API promotes it to the user DEK when the user opens it.")
 table("voice_profile", "Experience", "user", "T-209", KEEP, U(
     ("sample_file_ids", "S1", "P"), ("style_features", "S1", "F", "jsonb"), ("banned_phrases", "S1", "F")))
 

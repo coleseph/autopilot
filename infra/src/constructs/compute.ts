@@ -21,6 +21,7 @@ export interface ComputeProps {
     readonly secrets: kms.IKey;
     readonly telemetry: kms.IKey;
     readonly credentials: kms.IKey;
+    readonly importKey: kms.IKey;
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -80,6 +81,12 @@ const gmailTokenContext = {
     'kms:EncryptionContext:column': 'enc_refresh_token',
   },
   Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
+};
+
+/** Resume import staging keys (ADR-0026 amendment): every call names its user and import. */
+const importKeyContext = {
+  StringEquals: { 'kms:EncryptionContext:purpose': 'resume_import' },
+  Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:import_id': 'false' },
 };
 
 export class Compute extends Construct {
@@ -253,6 +260,17 @@ export class Compute extends Construct {
       }),
     );
 
+    // Staged resume text (ADR-0026 amendment): the API only opens it, to re-encrypt it under the
+    // user's DEK when the user views it. It can never mint a staging key.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
+      }),
+    );
+
     // Workers get the objects key only, and only through S3 for their buckets.
     const workers = this.mkTaskRole(
       'Workers',
@@ -281,6 +299,16 @@ export class Compute extends Construct {
         actions: ['kms:Decrypt'],
         resources: [keys.credentials.keyArn],
         conditions: gmailTokenContext,
+      }),
+    );
+
+    // Resume import (T-203): a fresh staging key per import, never a user DEK (ADR-0026 amendment).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingKeys',
+        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
       }),
     );
 

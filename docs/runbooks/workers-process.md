@@ -69,9 +69,11 @@ and it is retried.
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
-  every import ends `extraction_failed` without reading the file, until the
-  dedicated import key lands (watchdog decision, option b).
+- Resume import is composed fail-closed: every import ends `extraction_failed`
+  without reading the file. The key side exists (ADR-0026 amendment: a per-import
+  staging key under the import CMK, `workflow.resume_import_purge` drops staged
+  text after 24 hours, the API moves it to the user's DEK when the user opens it).
+  The worker's S3 file read and sandbox Lambda call are the remaining step.
 - The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
   T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
   everyone (`auto_runner`) until then.

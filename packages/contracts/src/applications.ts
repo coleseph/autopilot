@@ -195,6 +195,18 @@ export const OUTBOX_PAYLOADS = {
     .object({ importId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   /**
+   * T-203 (ADR-0026 amendment): drop an import's staged text once `purgeAfterMs` (epoch ms) has
+   * passed, unless the user's DEK already holds it. Written in the transaction that stages it.
+   */
+  'workflow.resume_import_purge': z
+    .object({
+      importId: UUID,
+      userId: UUID,
+      purgeAfterMs: z.int().positive(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /**
    * T-410: the user cleared the last needs-you item of an application whose durable workflow is
    * waiting (`waitForUser`). `itemId` is the application item that names the waiting workflow;
    * the worker reads the workflow id from it and forwards the resolution.

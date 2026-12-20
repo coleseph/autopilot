@@ -39,4 +39,6 @@ export interface Keys {
   readonly kms: KeyManagementService;
   readonly keyring: UserKeyring;
   readonly credentialsKeyId: string | undefined;
+  /** The import CMK, when configured (or local): opens staged resume text for promotion. */
+  readonly importKeyId: string | undefined;
 }

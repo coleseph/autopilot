@@ -56,3 +56,16 @@ T-717 needs the web-push auth secret in clear when the general workers send a pu
 - No role gains anything on the data key. The G11 test "the general workers role holds no data key statement" still holds.
 
 Design: docs/design/T-717.md (§1 decision 2, §4).
+
+## Amendment (T-203, 2026-12-20): resume import stages text under a per-import key
+
+Resume import (T-203) runs on the general role, because it parses a hostile file and calls the model. It used to encrypt the extracted text with the user's DEK, which that role may not unwrap (above), so since T-701 the import has failed closed. The watchdog chose option b: a dedicated import key.
+
+- **Key:** a single-purpose CMK, `alias/autopilot/<env>/import`, that rotates yearly.
+- **Staging:** for each import the worker asks KMS for a fresh data key (`GenerateDataKey`) with the encryption context `{ purpose: resume_import, user_id, import_id }`. It encrypts the extracted text with that key (envelope algorithm 0x03, bound to the row like DEK ciphertext). It stores only the wrapped key, in `resume_imports.wrapped_key`, together with `staged_at`. The parse step unwraps that same key. The worker never sees the user's DEK.
+- **Promote:** when the user first opens a fact's source, the API, which holds the user's DEK, unwraps the staging key, re-encrypts the text under the DEK and clears `wrapped_key` and `staged_at` in one transaction. It writes the audit row `resume.text_promoted`. KMS runs before the transaction. The write applies only if the row still holds the key that was opened and is less than 24 hours old.
+- **Purge:** the staging transaction also enqueues `workflow.resume_import_purge`. That workflow sleeps until 24 hours after staging, then drops any text still staged. Promoted text stays, because it is the user's.
+- **IAM:** the general workers get `kms:GenerateDataKey` and `kms:Decrypt` on the import key. The API gets `kms:Decrypt` only. Every statement requires `purpose = resume_import` and the presence of `user_id` and `import_id` in the context. The privacy role gets nothing on the key. No role gains anything on the data key, and the infra policy test pins all of this.
+- **Algorithm separation:** a staging ciphertext never opens with a user DEK, and a DEK ciphertext never opens with a staging key, because the algorithm id is part of the authenticated header.
+
+The import itself stays off until the worker can read the stored file and reach the sandbox Lambda. That wiring is a separate change.

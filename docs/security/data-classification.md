@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1031 columns: 5 S3, 69 S2, 615 S1, 342 S0.
+93 tables, 1033 columns: 5 S3, 70 S2, 616 S1, 342 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -398,7 +398,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 
 Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
-The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).
+The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API promotes it to the user DEK when the user opens it.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -414,6 +414,8 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `name_check` | S1 |  | match \| mismatch \| not_found (AB-07) |
 | `stats` | S1 |  | jsonb counts only |
 | `prompt_version` | S1 |  |  |
+| `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared on promote or purge |
+| `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later unless promoted |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
