@@ -225,7 +225,7 @@ CREATE FUNCTION llm_budget_reserve(p_route text, p_worst bigint, p_user_limit bi
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 DECLARE v_user uuid := app_current_user_id();
 BEGIN
@@ -243,7 +243,7 @@ CREATE FUNCTION llm_budget_reserve_shared(p_route text, p_worst bigint, p_route_
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'llm_ledger_shared' THEN
@@ -260,7 +260,7 @@ CREATE FUNCTION llm_budget_settle(p_id uuid, p_actual bigint)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 DECLARE v_user uuid := app_current_user_id(); v_ok boolean;
 BEGIN
@@ -282,7 +282,7 @@ CREATE FUNCTION llm_budget_release(p_id uuid)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 DECLARE v_user uuid := app_current_user_id(); v_ok boolean;
 BEGIN
@@ -301,7 +301,7 @@ CREATE FUNCTION llm_budget_settle_shared(p_id uuid, p_actual bigint)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 DECLARE v_ok boolean;
 BEGIN
@@ -323,7 +323,7 @@ CREATE FUNCTION llm_budget_release_shared(p_id uuid)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
 AS $$
 DECLARE v_ok boolean;
 BEGIN

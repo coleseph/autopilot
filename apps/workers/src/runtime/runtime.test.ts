@@ -50,6 +50,7 @@ const full: WorkerWiring = {
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
+  closedJobSweep: true,
   practiceAudio: {
     store: {
       deleteEverywhere: () => Promise.resolve(),
@@ -72,6 +73,7 @@ const WIRED_JOBS = [
   'privacy.deletion_scheduler',
   'privacy.retention_purge',
 ];
+const GENERAL_JOBS = ['discovery.closed_job_sweep'];
 
 const engine = () => ({
   configure: vi.fn(),
@@ -234,22 +236,27 @@ describe('startWorker (ADR-0026)', () => {
   });
 });
 
-describe('scheduled jobs run only in the privacy role (CO-13)', () => {
+describe('scheduled jobs run only in their role (CO-13)', () => {
   const job: ScheduledJob = { everyMs: 1, run: () => Promise.resolve() };
 
-  it('every scheduled job belongs to the privacy role and is a privacy workflow name', () => {
-    for (const [name, role] of Object.entries(SCHEDULED_JOB_ROLES)) {
+  const entries = Object.entries(SCHEDULED_JOB_ROLES);
+
+  it('every privacy job is a privacy workflow name; the only general job is the closed-job sweep', () => {
+    for (const [name, role] of entries.filter(([, r]) => r === 'privacy')) {
       expect(role, name).toBe('privacy');
       expect(workflowAllowed('privacy', name), name).toBe(true);
       expect(workflowAllowed('general', name), name).toBe(false);
     }
+    expect(entries.filter(([, r]) => r === 'general').map(([n]) => n)).toEqual(GENERAL_JOBS);
+    for (const name of GENERAL_JOBS) expect(workflowAllowed('general', name), name).toBe(true);
   });
 
-  it('the general role refuses every privacy job at boot', () => {
-    for (const name of Object.keys(SCHEDULED_JOB_ROLES)) {
-      expect(jobAllowed('general', name), name).toBe(false);
-      expect(() => jobsForRole('general', { [name]: job })).toThrow(WorkerRoleError);
-      expect(jobsForRole('privacy', { [name]: job })).toEqual({ [name]: job });
+  it('each role refuses the other role’s jobs at boot', () => {
+    for (const [name, role] of entries) {
+      const other = role === 'privacy' ? 'general' : 'privacy';
+      expect(jobAllowed(other, name), name).toBe(false);
+      expect(() => jobsForRole(other, { [name]: job })).toThrow(WorkerRoleError);
+      expect(jobsForRole(role, { [name]: job })).toEqual({ [name]: job });
     }
     expect(jobsForRole('general', {})).toEqual({});
   });
@@ -271,18 +278,20 @@ describe('scheduled jobs run only in the privacy role (CO-13)', () => {
   });
 
   it('scheduled jobs are wired only when their deps are given', () => {
-    expect(Object.keys(workerScheduledJobs(full)).sort()).toEqual(WIRED_JOBS);
+    expect(Object.keys(workerScheduledJobs(full)).sort()).toEqual(
+      [...WIRED_JOBS, ...GENERAL_JOBS].sort(),
+    );
     expect(workerScheduledJobs({ data })).toEqual({});
-    expect(roleJobs('general', workerScheduledJobs(full))).toEqual({});
+    expect(Object.keys(roleJobs('general', workerScheduledJobs(full)))).toEqual(GENERAL_JOBS);
   });
 
-  it('startWorker: general runs no jobs even when the composition offers them; privacy runs both', async () => {
+  it('startWorker: each role runs only its own jobs when the composition offers all', async () => {
     const general = await startWorker({
       env: { ...ENV, WORKER_ROLE: 'general' },
       build: () => full,
       engine: engine(),
     });
-    expect(general.jobs).toEqual([]);
+    expect([...general.jobs]).toEqual(GENERAL_JOBS);
     const privacy = await startWorker({
       env: { ...ENV, WORKER_ROLE: 'privacy' },
       build: () => full,

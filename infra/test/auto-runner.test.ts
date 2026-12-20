@@ -4,8 +4,22 @@
  * is handed over by an S3 env file that only the execution role reads; and the launcher can
  * start, stop and hand off but not read the hand-off back.
  */
+import { App, Stack } from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as ecs from 'aws-cdk-lib/aws-ecs';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import { describe, expect, it } from 'vitest';
-import { asArray, build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
+import { loadConfig } from '../src/config.js';
+import { AutoRunner } from '../src/constructs/auto-runner.js';
+import {
+  asArray,
+  build,
+  resources,
+  RUNNER_CONTEXT,
+  TEST_CONTEXT,
+  type CfnResource,
+} from './helpers.js';
 
 const built = build(RUNNER_CONTEXT);
 const all = resources(built.stacks.dev.platform);
@@ -170,10 +184,36 @@ describe('auto runner hand-off bucket policy', () => {
 });
 
 describe('auto runner is opt-in', () => {
-  it('refuses to build for prod until egress is isolated (part 3b)', () => {
-    expect(() =>
-      build({ ...RUNNER_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }),
-    ).toThrow(/egress is isolated/u);
+  it('refuses a prod runner that is not marked egress-isolated', () => {
+    const stack = new Stack(new App(), 'T', {
+      env: { account: '222222222222', region: 'us-east-1' },
+    });
+    const vpc = new ec2.Vpc(stack, 'V');
+    const key = new kms.Key(stack, 'K');
+    const props = {
+      config: loadConfig('prod', (k) => TEST_CONTEXT[k]),
+      vpc,
+      cluster: new ecs.Cluster(stack, 'C', { vpc }),
+      secretsKey: key,
+      logKey: key,
+      accessLogs: new s3.Bucket(stack, 'B'),
+      attemptApiUrl: 'https://api.internal.example',
+    };
+    expect(() => new AutoRunner(stack, 'R', props)).toThrow(/egress is isolated/u);
+  });
+
+  it('builds for prod only with the runner VPC, both firewalls and the private path', () => {
+    const prod = resources(
+      build({ ...RUNNER_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }).stacks.prod
+        .platform,
+    );
+    const types = new Set(prod.map(([, r]) => r.Type));
+    for (const t of [
+      'AWS::NetworkFirewall::Firewall',
+      'AWS::Route53Resolver::FirewallRuleGroupAssociation',
+      'AWS::EC2::VPCEndpointService',
+    ])
+      expect(types.has(t)).toBe(true);
   });
 
   it('is not deployed without its private attempt API URL', () => {
