@@ -8,7 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "load": "tsx load/harness.ts",
+    "load:remote": "tsx load/run.ts"
   },
   "dependencies": {
     "@autopilot/agents": "workspace:*",
