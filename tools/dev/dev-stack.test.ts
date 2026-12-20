@@ -36,6 +36,8 @@ describe('pnpm dev:stack (T-701 AC 5)', () => {
         Buffer.from(api.LOCAL_KMS_SEED ?? [1]),
       );
     }
+    // The privacy worker starts after the general one: concurrent DBOS initialisation deadlocks.
+    expect(specs.filter((s) => s.stage === 2).map((s) => s.name)).toEqual(['privacy']);
     // Distinct health ports: the workers both default to 8081.
     const ports = specs.map((s) => new URL(s.ready).port);
     expect(new Set(ports).size).toBe(ports.length);

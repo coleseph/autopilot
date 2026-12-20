@@ -92,6 +92,8 @@ export interface ProcessSpec {
   readonly env: Readonly<Record<string, string>>;
   /** Polled until it answers 200. */
   readonly ready: string;
+  /** Stage 2 starts once every stage-1 process is ready. */
+  readonly stage: 1 | 2;
 }
 
 /** The four processes and their environments. Pure, so the wiring is unit-tested. */
@@ -115,6 +117,8 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
       ...(role === 'general' ? { LLM_MODE: 'replay' } : {}),
     },
     ready: `http://127.0.0.1:${PORTS[role]}/readyz`,
+    // The privacy worker waits for the general one, which initialises the DBOS system tables.
+    stage: role === 'privacy' ? 2 : 1,
   });
   return [
     {
@@ -133,6 +137,7 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
         AUTH_COUNTER_KEY: secrets.AUTH_COUNTER_KEY,
       },
       ready: `http://127.0.0.1:${PORTS.api}/readyz`,
+      stage: 1,
     },
     worker('general'),
     worker('privacy'),
@@ -155,6 +160,7 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
         NEXT_TELEMETRY_DISABLED: '1',
       },
       ready: `${WEB}/login`,
+      stage: 1,
     },
   ];
 }
@@ -242,7 +248,7 @@ async function main(argv: readonly string[]): Promise<number> {
   await migrateDatabase(databaseUrl);
 
   const specs = stackSpecs(databaseUrl, loadSecrets());
-  const children = specs.map((s) => ({ spec: s, child: launch(s) }));
+  const children: { spec: ProcessSpec; child: ChildProcess }[] = [];
   let stopping = false;
   const stopAll = () => {
     stopping = true;
@@ -256,23 +262,28 @@ async function main(argv: readonly string[]): Promise<number> {
   };
   process.once('SIGINT', stopAll);
   process.once('SIGTERM', stopAll);
+  let settle: (code: number) => void = () => undefined;
   const exited = new Promise<number>((resolve) => {
-    for (const { spec, child } of children)
-      child.once('exit', (code) => {
-        if (!stopping) process.stderr.write(`[dev-stack] ${spec.name} exited (${String(code)})\n`);
-        stopAll();
-        resolve(stopping && check ? 0 : 1);
-      });
+    settle = resolve;
   });
+  const start = (spec: ProcessSpec) => {
+    const child = launch(spec);
+    children.push({ spec, child });
+    child.once('exit', (code) => {
+      if (!stopping) process.stderr.write(`[dev-stack] ${spec.name} exited (${String(code)})\n`);
+      stopAll();
+      settle(stopping && check ? 0 : 1);
+    });
+    return waitReady(spec.ready, child, 180_000).catch((err: unknown) => {
+      throw new Error(`${spec.name}: ${err instanceof Error ? err.message : 'failed'}`);
+    });
+  };
 
   try {
-    await Promise.all(
-      children.map(({ spec, child }) =>
-        waitReady(spec.ready, child, 180_000).catch((err: unknown) => {
-          throw new Error(`${spec.name}: ${err instanceof Error ? err.message : 'failed'}`);
-        }),
-      ),
-    );
+    // Stage by stage: DBOS creates its system tables on a worker's first launch, and two workers
+    // doing that at once on a fresh database deadlock. Later stages start once earlier ones are ready.
+    for (const stage of [1, 2] as const)
+      await Promise.all(specs.filter((s) => s.stage === stage).map(start));
     process.stdout.write(`[dev-stack] ready. Sign in at ${WEB}/auth/login as ${DEV_EMAIL}\n`);
     if (check) {
       await checkSignedInToday();
