@@ -19,20 +19,39 @@ function App() {
   return (
     <main id="main">
       <h1>Interactive</h1>
-      <Button id="open-dialog" onClick={() => setOpen(true)}>
+      <Button
+        id="open-dialog"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
         Open dialog
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         title="Edit title"
-        footer={<Button onClick={() => setOpen(false)}>Done</Button>}
+        footer={
+          <Button
+            onClick={() => {
+              setOpen(false);
+            }}
+          >
+            Done
+          </Button>
+        }
       >
         <Field label="First name">
           <Input />
         </Field>
       </Dialog>
-      <Button id="open-confirm" variant="secondary" onClick={() => setConfirm(true)}>
+      <Button
+        id="open-confirm"
+        variant="secondary"
+        onClick={() => {
+          setConfirm(true);
+        }}
+      >
         Revoke
       </Button>
       <ConfirmDialog
@@ -46,16 +65,28 @@ function App() {
           toast({ tone: 'success', title: 'Session revoked' });
         }}
       />
-      <Button id="toast-success" onClick={() => toast({ tone: 'success', title: 'Saved' })}>
+      <Button
+        id="toast-success"
+        onClick={() => {
+          toast({ tone: 'success', title: 'Saved' });
+        }}
+      >
         Success toast
       </Button>
-      <Button id="toast-danger" onClick={() => toast({ tone: 'danger', title: 'Could not save' })}>
+      <Button
+        id="toast-danger"
+        onClick={() => {
+          toast({ tone: 'danger', title: 'Could not save' });
+        }}
+      >
         Danger toast
       </Button>
       <ActionForm
         submitLabel="Save"
         action={(_previous, data) => {
-          const name = String(data.get('name') ?? '').trim();
+          const name = (
+            typeof data.get('name') === 'string' ? (data.get('name') as string) : ''
+          ).trim();
           return Promise.resolve(
             name === ''
               ? { ok: false, fieldErrors: { name: 'Enter a name.' }, summary: ['Try again.'] }
