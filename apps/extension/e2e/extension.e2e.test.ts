@@ -13,7 +13,7 @@ import { greenhouse } from '@autopilot/ats-adapters';
 import type { FillPlan, FormSchema } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
 import { chromium, type BrowserContext, type Worker } from 'playwright';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildExtension } from '../scripts/build.js';
 
 const APP_ID = '0190a0b0-0000-7000-8000-00000000a001';
@@ -248,6 +248,20 @@ afterAll(async () => {
   await Promise.all([close(api), close(files), close(embedder), fixtures.close()]);
   rmSync(extDir, { recursive: true, force: true });
   rmSync(profileDir, { recursive: true, force: true });
+});
+
+/**
+ * A request the extension started for the last test's page (the background keeps going after the
+ * page closes) must not land in the next test's hit log: wait until the log has been quiet.
+ */
+afterEach(async () => {
+  for (const p of ctx.pages())
+    if (p.url() !== 'about:blank') await p.close().catch(() => undefined);
+  let seen = -1;
+  while (seen !== hits.length) {
+    seen = hits.length;
+    await new Promise((r) => setTimeout(r, 600));
+  }
 });
 
 beforeEach(() => {
