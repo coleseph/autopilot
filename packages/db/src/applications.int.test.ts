@@ -296,7 +296,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       await tdb.pool.query('UPDATE outbox SET available_at = now() WHERE id = $1', [msg.id]);
       const again = await drain((tx) => claimOutbox(tx));
       expect(again.map((m) => [m.id, m.attempts])).toEqual([[msg.id, 2]]);
-      await drain((tx) => markOutboxDelivered(tx, [msg.id]));
+      // The first claim is stale now: settling it is a no-op (T-711 fencing).
+      expect(await drain((tx) => markOutboxDelivered(tx, [msg]))).toBe(0);
+      expect(await drain((tx) => markOutboxDelivered(tx, again))).toBe(1);
       const st = await tdb.pool.query<{ status: string }>(
         'SELECT status FROM outbox WHERE id = $1',
         [msg.id],
