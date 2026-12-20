@@ -77,6 +77,8 @@ export const METRIC_EVENTS = {
   outboxDead: 'outbox.dead',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
+  /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
+  llmBudgetSettleFailed: 'llm.budget_settle_failed',
 } as const;
 
 /** An outbox row went dead: alarm on the first (T-711 AC 4); requeue from the admin console. */

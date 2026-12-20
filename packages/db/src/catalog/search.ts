@@ -14,8 +14,8 @@ export interface TitleHit {
   readonly familyId: string;
   readonly familyName: string;
   readonly onetCode: string | null;
-  readonly source: string;
-  readonly attribution: string;
+  readonly source: string | null;
+  readonly attribution: string | null;
   readonly seniority: string | null;
   readonly score: number;
 }
@@ -27,8 +27,9 @@ type Row = {
   family_id: string;
   family_name: string;
   onet_code: string | null;
-  source: string;
-  attribution: string;
+  // Both columns are nullable in title_catalog (rows added outside the importer may lack them).
+  source: string | null;
+  attribution: string | null;
   synonyms: unknown;
   sim: number;
   wsim: number;
@@ -63,7 +64,7 @@ export function scoreTitleRow(query: string, queryTokens: readonly string[], row
     0.35 * row.sim +
     0.25 * row.wsim +
     0.3 * coverage(queryTokens, titleTokens) +
-    (SOURCE_WEIGHT[row.source] ?? 0) -
+    (row.source === null ? 0 : (SOURCE_WEIGHT[row.source] ?? 0)) -
     extra
   );
 }
