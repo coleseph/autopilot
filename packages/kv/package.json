@@ -1,0 +1,22 @@
+{
+  "name": "@autopilot/kv",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/kv-contract.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/contracts": "workspace:*",
+    "@aws-sdk/credential-provider-node": "3.973.2",
+    "@smithy/hash-node": "^4.5.2",
+    "@smithy/signature-v4": "5.7.6",
+    "@smithy/types": "4.21.0",
+    "ioredis": "^6.2.0"
+  }
+}
