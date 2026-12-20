@@ -1,5 +1,5 @@
 {
-  "id": "ba0fc5d2-608c-4dfc-add5-af83d615b95e",
+  "id": "7290be02-2d5d-4efa-85e8-2b425b0ba39e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11196,6 +11196,12 @@
         "last_error_code": {
           "name": "last_error_code",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },

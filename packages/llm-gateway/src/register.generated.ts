@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'eb058e4d53f9da34d5354510a5a595659ac6a8671cde4ff3d0db4c52cc488266';
+export const REGISTER_HASH = '6c4cb454952efd9058be712dad07209457adf8c032f714c2ac33265e4d051b20';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -616,6 +616,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'outbox.id': { cls: 'S0', flags: '' },
   'outbox.idempotency_key': { cls: 'S1', flags: '' },
   'outbox.last_error_code': { cls: 'S0', flags: '' },
+  'outbox.lease_id': { cls: 'S0', flags: '' },
   'outbox.payload': { cls: 'S1', flags: '' },
   'outbox.status': { cls: 'S0', flags: '' },
   'outbox.topic': { cls: 'S0', flags: '' },
