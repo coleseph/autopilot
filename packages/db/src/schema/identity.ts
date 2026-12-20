@@ -80,6 +80,8 @@ export const extensionPairings = pgTable(
     /** Set when this refresh token is rotated; presenting it again is reuse (T-103). */
     usedAt: timestamp('used_at', TZ), // S1
     deviceLabel: text('device_label'), // S2
+    /** Random id of one extension install, sent at pairing; lets a re-pair replace the old pairing (T-726, D-24). Not a secret. */
+    installationId: uuid('installation_id'), // S1
     audience: text('audience').notNull(), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1
@@ -88,6 +90,7 @@ export const extensionPairings = pgTable(
   (t) => [
     index('extension_pairings_user_idx').on(t.userId),
     index('extension_pairings_family_idx').on(t.refreshFamilyId),
+    index('extension_pairings_installation_idx').on(t.userId, t.installationId),
     uniqueIndex('extension_pairings_token_hash_key').on(t.tokenHash),
   ],
 );

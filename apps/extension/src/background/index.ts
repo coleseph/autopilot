@@ -9,6 +9,7 @@ import { createAuthedApi, exchangeCode, refreshTokens, type AuthedApi } from './
 import type { ChromeApi } from './chrome.js';
 import { createFillController, type FillController } from './fill.js';
 import { startPairing } from './pairing.js';
+import { createPairingMeta } from './pairing-state.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
 
@@ -38,9 +39,11 @@ export function startBackground(
     validateResponses: config.target !== 'prod',
     version: chrome.runtime.getManifest().version,
   };
+  const meta = createPairingMeta(chrome.storage.local, io.crypto);
   const tokens = createTokenStore({
     session: chrome.storage.session,
     refresh: (rt) => refreshTokens(apiDeps, rt),
+    onRevoked: () => meta.markUnpaired('revoked'),
   });
   const api = createAuthedApi(apiDeps, tokens);
   const fill = createFillController({
@@ -64,8 +67,15 @@ export function startBackground(
     if (!a.ok) return { error: 'rejected' };
     if (a.from === 'content') return fill.onContent(a);
     switch (a.msg.type) {
-      case 'panel.state':
-        return { paired: await tokens.isPaired(), prefs: await fill.prefs() };
+      case 'panel.state': {
+        const paired = await tokens.isPaired();
+        const { state, deviceLabel } = await meta.state(paired);
+        return {
+          paired,
+          prefs: await fill.prefs(),
+          pairing: { state, ...(deviceLabel === null ? {} : { deviceLabel }) },
+        };
+      }
       case 'panel.setPrefs':
         await fill.setPrefs({ autoFillOnOpen: a.msg.autoFillOnOpen });
         return { prefs: await fill.prefs() };
@@ -76,11 +86,14 @@ export function startBackground(
           crypto: io.crypto,
           session: chrome.storage.session,
           launchWebAuthFlow: (o) => chrome.identity.launchWebAuthFlow(o),
-          exchange: (code, verifier) => exchangeCode(apiDeps, code, verifier),
+          exchange: (code, verifier, installationId) =>
+            exchangeCode(apiDeps, code, verifier, installationId),
           tokens,
+          meta,
         });
       case 'pair.disconnect':
         await tokens.clear();
+        await meta.markUnpaired('disconnected');
         return { paired: false };
       case 'panel.fill':
         return fill.fill(a.msg.tabId, a.msg.frameId);
