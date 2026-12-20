@@ -41,7 +41,12 @@ export {
 } from './intents.js';
 export { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 export { findRlsDrift, type DriftIssue } from './drift.js';
-export { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js';
+export {
+  MIGRATIONS_FOLDER,
+  MigrationSkippedError,
+  migrateAndReport,
+  migrateDatabase,
+} from './migrate.js';
 export * from './application-answers.js';
 export * from './contacts.js';
 export * from './cover-approval.js';
@@ -90,13 +95,16 @@ export {
   claimOutbox,
   claimOutboxBatch,
   enqueueOutbox,
+  extendOutboxLease,
   markOutboxDelivered,
   markOutboxFailed,
   OUTBOX_ERROR_CODE,
   OUTBOX_LEASE_SECONDS,
   OUTBOX_MAX_ATTEMPTS,
+  releaseOutbox,
   type DeadOutboxRow,
   type OutboxClaim,
+  type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
 export {
@@ -170,3 +178,4 @@ export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
+export * from './llm-budget.js';

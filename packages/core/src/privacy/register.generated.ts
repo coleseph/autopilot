@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0dd18fbafd233606151226513162a1d0b9d20f43c55122148b2942229078402a';
+export const REGISTER_HASH = '79b0027124bb063d5f6419e38d8ba9b142ff2a24af5ab2a27594413628b38616';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4742,6 +4742,147 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'llm_spend_days',
+    owner: 'system',
+    retention: '35 days (pruned by llm_budget_reserve)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'day',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'spent_micros',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'llm_reservations',
+    owner: 'system',
+    retention: '2 days (pruned by llm_budget_reserve)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'day',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'worst_micros',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'actual_micros',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'llm_response_cache',
+    owner: 'system',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'cache_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'usage_ledger',
     owner: 'user',
     retention: '7 years (billing records)',
@@ -5266,6 +5407,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_id',
         cls: 'S0',
         flags: '',
       },

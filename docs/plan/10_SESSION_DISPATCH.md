@@ -10,10 +10,10 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727 | 6 | 2 | 7 | D-21, D-23, D-24 |
-| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729 | 5 | 6 | 8 | — |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733 | 7 | 2 | 7 | D-21, D-23, D-24 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730 | 5 | 6 | 9 | — |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718 | 1 | 5 | 3 | — |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728 | 4 | 2 | 1 | — |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732 | 4 | 3 | 2 | — |
 | 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607 | 3 | 3 | 5 | — |
 | 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606 | 1 | 1 | 7 | — |
 | 7 | T-208, T-306, T-503, T-504, T-605 | 1 | 2 | 2 | — |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 2 with 19 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 2 with 20 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -49,6 +49,7 @@ Peak parallelism is round 2 with 19 items. Sizing the runner pool at 6–8 concu
 | T-719 | Design system v2 and layout shell | Opus 5.5 design → Sonnet 5.5 impl | M | — | `packages/ui` | — |
 | T-726 | Extension: embedded application forms and pairing that survives a restart | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `apps/extension` | D-24 |
 | T-727 | Schema and repo tooling debt | Sonnet 5.5 (Opus review) | M | — | `packages/db/migrations/meta` | — |
+| T-733 | ADR: native app client contract (docs only) | Opus 5.5 | S | — | `docs/adr` | — |
 
 ### Round 2
 
@@ -73,6 +74,7 @@ Peak parallelism is round 2 with 19 items. Sizing the runner pool at 6–8 concu
 | T-724 | Agents and Insights screens | Sonnet 5.5 | M | T-719 | `apps/web/app/agents` | — |
 | T-725 | Web data loading: parallel fetches, streaming and one API helper | Sonnet 5.5 | M | T-707 | `apps/web/lib` | — |
 | T-729 | Load and capacity baseline | Sonnet 5.5 | M | T-701, T-715 | `tools/load` | — |
+| T-730 | Phone viewport e2e for the core screens | Sonnet 5.5 | S | T-719 | `apps/web/e2e` | — |
 
 ### Round 3
 
@@ -99,6 +101,8 @@ Peak parallelism is round 2 with 19 items. Sizing the runner pool at 6–8 concu
 | T-112 | Observability wiring, dashboards and alerts | Sonnet 5.5 | S | T-105, T-006 | `infra/observability` | — |
 | T-202 | Profiles (personas) with inheritance | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-101, T-102, T-108 | `apps/api/profiles` | — |
 | T-728 | Full-stack system test of the core journey | Opus 5.5 | L | T-703, T-704, T-705, T-706, T-707, T-708 | `tools/system-test` | — |
+| T-731 | Installable web app and service-worker CSP for push | Sonnet 5.5 (Opus review) | S | T-717 | `apps/web/lib/csp` | — |
+| T-732 | Phone-to-desktop handoff for applying | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-707, T-708 | `apps/web/app/applications` | — |
 
 ### Round 5
 
@@ -232,14 +236,17 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/web/app` | T-720 |
 | `apps/web/app/agents` | T-724 |
 | `apps/web/app/answers` | T-722 |
+| `apps/web/app/applications` | T-732 |
 | `apps/web/app/profiles` | T-721 |
 | `apps/web/app/settings` | T-723 |
 | `apps/web/applications` | T-505 |
 | `apps/web/coach` | T-602 |
+| `apps/web/e2e` | T-730 |
 | `apps/web/interviews` | T-506 |
 | `apps/web/jobs` | T-312 |
 | `apps/web/layout` | T-110 |
 | `apps/web/lib` | T-725 |
+| `apps/web/lib/csp` | T-731 |
 | `apps/web/onboarding` | T-208 |
 | `apps/web/review` | T-412 |
 | `apps/web/today` | T-410, T-511 |
@@ -256,7 +263,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/workers/site` | T-605 |
 | `apps/workers/workflows/dispatcher` | T-711 |
 | `apps/workers/workflows/scheduled` | T-703 |
-| `docs/adr` | T-001 |
+| `docs/adr` | T-001, T-733 |
 | `docs/security` | T-005, T-510 |
 | `docs/security/casa` | T-513 |
 | `evals` | T-113 |

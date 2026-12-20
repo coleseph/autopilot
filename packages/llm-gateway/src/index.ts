@@ -2,8 +2,13 @@
 export { createAnthropicTransport, type AnthropicTransportOptions } from './anthropic-transport.js';
 export {
   DEFAULT_LIMITS,
+  createMemoryBudget,
   createMemoryRouteSpend,
+  type BudgetDecision,
+  type BudgetHold,
   type BudgetLimits,
+  type BudgetRequest,
+  type BudgetStore,
   type RouteSpendCounter,
 } from './budget.js';
 export { createMemoryCache, type ResponseCache } from './cache.js';
@@ -25,6 +30,7 @@ export {
   type Embedder,
   type EmbeddingTransport,
 } from './embed.js';
+export { createDbBudget, createDbSharedCache, SHARED_CACHE_TTL_SECONDS } from './db-budget.js';
 export { createDbLedger } from './db-ledger.js';
 export { LlmGatewayError, isLlmError, type LlmErrorCode } from './errors.js';
 export type { FieldSource } from './fields.js';

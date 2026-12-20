@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -93,6 +94,87 @@ export const llmCalls = pgTable(
     ...timestamps(),
   },
   (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
+);
+
+/**
+ * llm_spend_days (system, T-712). Settled model spend per UTC day, one row per user and one per
+ * route. Read and written only inside the llm_budget_* SECURITY DEFINER functions (gate
+ * app.llm_budget); the app and worker roles have no grants. Rows older than 35 days are pruned by
+ * llm_budget_reserve.
+ */
+export const llmSpendDays = pgTable(
+  'llm_spend_days',
+  {
+    id: pk(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // S1
+    route: text('route'), // S0
+    day: date('day', { mode: 'string' }).notNull(), // S0
+    spentMicros: bigint('spent_micros', { mode: 'number' }).default(0).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('llm_spend_days_user_day_key')
+      .on(t.userId, t.day)
+      .where(sql`route IS NULL`),
+    uniqueIndex('llm_spend_days_route_day_key')
+      .on(t.route, t.day)
+      .where(sql`user_id IS NULL`),
+    check('llm_spend_days_scope_ck', sql`num_nonnulls(${t.userId}, ${t.route}) = 1`),
+    check('llm_spend_days_spent_ck', sql`${t.spentMicros} >= 0`),
+  ],
+);
+
+/**
+ * llm_reservations (system, T-712). Worst-case cost held for one model call between the budget
+ * check and the ledger write; open ones count against the day's budgets until they expire. Same
+ * access rule as llm_spend_days. Rows older than 2 days are pruned by llm_budget_reserve.
+ */
+export const llmReservations = pgTable(
+  'llm_reservations',
+  {
+    id: pk(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // S1
+    route: text('route').notNull(), // S0
+    day: date('day', { mode: 'string' }).notNull(), // S0
+    worstMicros: bigint('worst_micros', { mode: 'number' }).notNull(), // S1
+    actualMicros: bigint('actual_micros', { mode: 'number' }), // S1
+    state: text('state').default('open').notNull(), // S0
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    index('llm_reservations_route_open_idx')
+      .on(t.route, t.day)
+      .where(sql`state = 'open'`),
+    index('llm_reservations_user_open_idx')
+      .on(t.userId, t.day)
+      .where(sql`state = 'open'`),
+    check('llm_reservations_state_ck', sql`${t.state} IN ('open', 'settled', 'released')`),
+    check(
+      'llm_reservations_micros_ck',
+      sql`${t.worstMicros} >= 0 AND (${t.actualMicros} IS NULL OR ${t.actualMicros} >= 0)`,
+    ),
+  ],
+);
+
+/**
+ * llm_response_cache (system, T-712). Shared responses of all-S0 routes only (job text in, job
+ * facts out), keyed by `shared:` + fixture key. Per-user responses never reach this table.
+ */
+export const llmResponseCache = pgTable(
+  'llm_response_cache',
+  {
+    id: pk(),
+    cacheKey: text('cache_key').notNull(), // S0
+    route: text('route').notNull(), // S0
+    value: jsonb('value').notNull(), // S0
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('llm_response_cache_key').on(t.cacheKey),
+    check('llm_response_cache_key_ck', sql`${t.cacheKey} ~ '^shared:[0-9a-f]{24}$'`),
+  ],
 );
 
 /** usage_ledger (user, T-508). Retention: 7 years (billing records). */
@@ -307,6 +389,7 @@ export const outbox = pgTable(
     attempts: integer('attempts').default(0).notNull(), // S0
     availableAt: timestamp('available_at', TZ), // S0
     lastErrorCode: text('last_error_code'), // S0: error code token of the last failed delivery (T-711)
+    leaseId: uuid('lease_id'), // S0: fencing token of the current claim (T-711)
     ...timestamps(),
   },
   (t) => [

@@ -13,6 +13,7 @@ import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
+import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
@@ -96,6 +97,7 @@ export interface AppDeps {
   support: SupportService;
   voice: VoiceService;
   preferences: PreferencesService;
+  catalog: CatalogService;
   /** Gmail triage, API side (T-504): consent, status, undo and disconnect requests, push intake. */
   gmail: GmailConnectService;
   answers: AnswersService;
