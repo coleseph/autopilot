@@ -52,6 +52,40 @@
   background: var(--ap-danger);
   color: var(--ap-on-primary);
 }
+.ap-button[data-variant='ghost'] {
+  background: transparent;
+  color: var(--ap-primary);
+}
+.ap-button[data-variant='ghost']:hover,
+.ap-button[data-variant='secondary']:hover {
+  background: var(--ap-sunken);
+}
+.ap-button[data-variant='primary']:hover {
+  background: var(--ap-primary-hover);
+}
+.ap-button[data-size='sm'] {
+  min-height: 32px;
+  padding: 0 var(--ap-space-2);
+  font-size: var(--ap-text-sm);
+}
+.ap-button--icon {
+  width: 44px;
+  padding: 0;
+}
+.ap-button--icon[data-size='sm'] {
+  width: 32px;
+}
+.ap-button {
+  position: relative;
+}
+.ap-button[data-pending] .ap-button__label {
+  opacity: 0;
+}
+.ap-button__spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
 .ap-button[disabled],
 .ap-button[aria-disabled='true'] {
   opacity: 0.6;

@@ -1,0 +1,42 @@
+/* Dialogs (T-719 section 7.10). */
+.ap-dialog {
+  width: min(32rem, calc(100vw - 2 * var(--ap-space-3)));
+  max-height: calc(100dvh - 2 * var(--ap-space-3));
+  padding: 0;
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  background: var(--ap-raised);
+  color: var(--ap-text);
+  box-shadow: var(--ap-shadow-2);
+}
+.ap-dialog::backdrop {
+  background: rgb(11 13 17 / 55%);
+}
+.ap-dialog__panel {
+  display: grid;
+  gap: var(--ap-space-3);
+  padding: var(--ap-space-4);
+}
+.ap-dialog__head {
+  display: flex;
+  gap: var(--ap-space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ap-dialog__head h2 {
+  margin: 0;
+  font-size: var(--ap-text-lg);
+}
+.ap-dialog__description {
+  margin: 0;
+  color: var(--ap-text-muted);
+}
+.ap-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ap-space-2);
+  justify-content: flex-end;
+}
+body.ap-scroll-lock {
+  overflow: hidden;
+}
