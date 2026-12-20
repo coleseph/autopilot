@@ -3,7 +3,8 @@ import type { DeviceSummary } from '@autopilot/contracts';
 import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
-import type { AuditSink, AuthProvider, Clock, KvStore } from './types.js';
+import type { KvStore } from '@autopilot/kv';
+import type { AuditSink, AuthProvider, Clock } from './types.js';
 
 export interface AuthSecrets {
   /** Signs step-up grant cookies. */
