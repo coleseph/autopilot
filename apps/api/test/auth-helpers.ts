@@ -1,7 +1,7 @@
 import { LocalEs256Signer } from '../src/auth/jwt';
 import { MemoryAudit } from '../src/auth/audit';
 import { FakeProvider } from '../src/auth/fake-provider';
-import { MemoryKv } from '../src/auth/kv';
+import { MemoryKv } from '@autopilot/kv';
 import { MemoryIdentities, MemoryPairings } from '../src/auth/memory-stores';
 import { createPrincipalResolver } from '../src/auth/principal';
 import { EXTENSION_AUDIENCE, type AuthServices } from '../src/auth/services';

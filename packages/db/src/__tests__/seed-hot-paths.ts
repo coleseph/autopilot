@@ -19,6 +19,8 @@ export interface SeededIds {
   readonly titleIds: string[];
   readonly userIds: string[];
   readonly profileIds: string[];
+  /** The identity-provider id of each user, in the same order as `userIds`. */
+  readonly idpIds: string[];
 }
 
 export async function seedHotPaths(pool: pg.Pool, seed: HotPathSeed): Promise<SeededIds> {
@@ -69,11 +71,32 @@ export async function seedHotPaths(pool: pg.Pool, seed: HotPathSeed): Promise<Se
   const titleIds = (
     await q("SELECT id FROM title_catalog WHERE source = 'bench' ORDER BY id")
   ).rows.map((r: { id: string }) => r.id);
-  const profiles = (await q("SELECT id, user_id FROM profiles WHERE name = 'Bench' ORDER BY id"))
-    .rows as { id: string; user_id: string }[];
+  const profiles = (
+    await q(
+      `SELECT p.id, p.user_id, u.workos_user_id
+       FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.name = 'Bench' ORDER BY p.id`,
+    )
+  ).rows as { id: string; user_id: string; workos_user_id: string }[];
   return {
     titleIds,
     userIds: profiles.map((r) => r.user_id),
     profileIds: profiles.map((r) => r.id),
+    idpIds: profiles.map((r) => r.workos_user_id),
   };
+}
+
+/**
+ * Inserts `rows` pending `workflow.draft` outbox rows with valid payloads (two ids), due now. A row
+ * the claim's payload check rejects would be marked dead and measure nothing.
+ */
+export async function seedOutbox(pool: pg.Pool, userId: string, rows: number): Promise<void> {
+  await pool.query(
+    `INSERT INTO outbox (user_id, topic, payload, idempotency_key, status, available_at)
+     SELECT $1::uuid, 'workflow.draft',
+            jsonb_build_object('applicationId', gen_random_uuid(), 'userId', $1::uuid::text),
+            'load-' || g, 'pending', now() - interval '1 minute'
+     FROM generate_series(1, $2::int) g`,
+    [userId, rows],
+  );
+  await pool.query('ANALYZE outbox');
 }

@@ -50,6 +50,8 @@ Trust boundaries: browser ↔ API (untrusted input), API ↔ DB (RLS-scoped tran
 
 Dependency rule (enforced by dependency-cruiser in CI): `apps/*` → `packages/*`; `packages/core` depends only on `contracts`; nothing imports `llm-gateway` internals; no package imports from `apps/*`.
 
+No business logic in web ([ADR-0029](../adr/0029-native-app-client-contract.md)): `apps/web` renders and forwards. Every action that changes data is an API route in `packages/contracts`, so a future native client gets the same contract. Web talks only to the API origin and its own same-origin route handlers, imports no store, model, cloud or crypto package, and uses `@autopilot/core` only for constants, types and pure display helpers; a validator it runs early is a pre-check that the API repeats. `apps/web/src/lib/web-boundary.test.ts` enforces this.
+
 ## 3. Data model (core tables)
 
 All user-owned tables carry `user_id` and an RLS policy `user_id = current_setting('app.user_id')::uuid`. Sensitive columns are encrypted (doc 05 §3) and marked `enc_` in the schema.
