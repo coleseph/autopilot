@@ -228,9 +228,17 @@
   .ap-topbar .ap-account {
     flex: none;
   }
-  .ap-topbar .ap-account__name,
   .ap-topbar .ap-account__button > .ap-icon {
     display: none;
+  }
+  /* Visually hidden, not display:none, so the button keeps its accessible name (WCAG 4.1.2). */
+  .ap-topbar .ap-account__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .ap-topbar .ap-account__button {
     width: auto;
