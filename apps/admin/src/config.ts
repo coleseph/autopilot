@@ -1,3 +1,13 @@
+import {
+  deploymentIssues,
+  DeployEnv,
+  hasValue,
+  isLocalEnv,
+  parseBootEnv,
+  requiredOutsideLocal,
+  type Issue,
+  type RawEnv,
+} from '@autopilot/config';
 import { z } from 'zod';
 
 const AAGUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -48,16 +58,49 @@ export const ConfigSchema = z.object({
 });
 export type Config = z.infer<typeof ConfigSchema>;
 
-export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const config = ConfigSchema.parse(env);
-  if (
-    config.ENV !== 'dev' &&
-    config.ENV !== 'test' &&
-    !config.ADMIN_ORIGIN.startsWith('https://')
-  ) {
-    throw new Error('ADMIN_ORIGIN must be https outside dev and test');
+/**
+ * Boot configuration (T-701 part 1c): everything the admin process reads. Errors name the variable
+ * and the problem only, never a value (shared helpers in @autopilot/config).
+ */
+export const AdminBootSchema = ConfigSchema.extend({
+  AUTOPILOT_ENV: DeployEnv.optional(),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  AWS_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
+    .optional(),
+  /** The break-glass broker Lambda (T-512). Staging and prod only; absent, the pages answer 404. */
+  BREAKGLASS_BROKER_FUNCTION: z
+    .string()
+    .regex(/^[A-Za-z0-9:_-]{1,140}$/)
+    .optional(),
+});
+export type AdminBootConfig = Readonly<z.output<typeof AdminBootSchema>>;
+
+function crossChecks(raw: RawEnv, cfg: AdminBootConfig): Issue[] {
+  const issues: Issue[] = [
+    ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
+    ...requiredOutsideLocal(cfg.ENV, raw, ['AWS_REGION', 'BREAKGLASS_BROKER_FUNCTION']),
+  ];
+  if (!isLocalEnv(cfg.ENV) && !cfg.ADMIN_ORIGIN.startsWith('https://'))
+    issues.push({ path: 'ADMIN_ORIGIN', message: 'must be https outside dev and test' });
+  if (hasValue(raw, 'BREAKGLASS_BROKER_FUNCTION') && !hasValue(raw, 'AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with BREAKGLASS_BROKER_FUNCTION' });
+  try {
+    parseAaguids(cfg.HARDWARE_KEY_AAGUIDS);
+  } catch {
+    issues.push({ path: 'HARDWARE_KEY_AAGUIDS', message: 'is malformed' });
   }
-  parseAaguids(config.HARDWARE_KEY_AAGUIDS);
-  if (parseList(config.FIDO_MDS_SERVERS).length === 0) throw new Error('FIDO_MDS_SERVERS is empty');
-  return config;
+  try {
+    if (parseList(cfg.FIDO_MDS_SERVERS).length === 0)
+      issues.push({ path: 'FIDO_MDS_SERVERS', message: 'is required' });
+  } catch {
+    issues.push({ path: 'FIDO_MDS_SERVERS', message: 'is malformed' });
+  }
+  return issues;
+}
+
+/** Validates the whole environment; throws ConfigError naming variables only (AC 3). */
+export function loadConfig(env: RawEnv = process.env): AdminBootConfig {
+  return parseBootEnv(AdminBootSchema, env, crossChecks);
 }

@@ -23,7 +23,7 @@ import { ashby, greenhouse, lever } from '@autopilot/ats-adapters';
 import { createAutoAttemptService } from './auto-attempt/service.js';
 import type { AttachedFile, AutoAttemptService } from './auto-attempt/types.js';
 import type { Database, UserTx } from './deps.js';
-import type { KvStore } from './auth/types.js';
+import type { KvStore } from '@autopilot/kv';
 import { createBillingService } from './billing/service.js';
 import type { BillingService } from './billing/types.js';
 import { createStripeWebhook } from './billing/webhook.js';

@@ -21,6 +21,8 @@ import {
   groupSet,
   hasValue,
   isLocalEnv,
+  LocalKmsSeed,
+  localOnlyIssues,
   parseBootEnv,
   requiredOutsideLocal,
   type Issue,
@@ -59,6 +61,8 @@ export const WorkerBootSchema = z.object({
   KMS_CREDENTIALS_KEY_ID: optional(kmsKey),
   /** The S3 objects CMK: Transcribe writes its output under it. */
   KMS_OBJECTS_KEY_ID: optional(kmsKey),
+  /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
+  LOCAL_KMS_SEED: optional(LocalKmsSeed),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
@@ -78,6 +82,9 @@ export const WorkerBootSchema = z.object({
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
   /** Every retained K_billing (`1:<base64>,...`), for duplicate-card fingerprints. */
   STRIPE_BILLING_HMAC_KEYS: optional(VersionedKeys),
+
+  /** Privacy role: deletes the user at WorkOS on account deletion (workos.delete_user). */
+  WORKOS_API_KEY: optional(z.string().min(16)),
 
   GOOGLE_OAUTH_CLIENT_ID: optional(z.string().min(8)),
   GOOGLE_OAUTH_CLIENT_SECRET: optional(z.string().min(8)),
@@ -120,6 +127,10 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
   privacy: [
     'AWS_REGION',
     'KMS_DATA_KEY_ID',
+    // Account deletion hooks (T-701 1e): Gmail grant revoke, Stripe cancel, WorkOS user delete.
+    'KMS_CREDENTIALS_KEY_ID',
+    'STRIPE_SECRET_KEY',
+    'WORKOS_API_KEY',
     ...WORKER_GROUPS.storage,
     'S3_TRACES_BUCKET',
     'DELETION_LEDGER_BUCKET',
@@ -129,6 +140,15 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
 
 export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): boolean {
   return groupSet(cfg as unknown as RawEnv, WORKER_GROUPS[group]);
+}
+
+/**
+ * The groups a role is held to. The privacy role uses only the Stripe secret key (subscription
+ * cancel on deletion) and no Gmail sync settings, so those groups apply to the general role only.
+ */
+function groupsFor(role: WorkerRole): Partial<Record<WorkerGroup, readonly string[]>> {
+  if (role === 'general') return WORKER_GROUPS;
+  return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
 }
 
 function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
@@ -181,11 +201,12 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
 
 function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   const issues: Issue[] = [
-    ...groupIssues(raw, WORKER_GROUPS),
+    ...groupIssues(raw, groupsFor(cfg.WORKER_ROLE)),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
     ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
     ...llmIssues(raw, cfg),
     ...awsIssues(raw, cfg),
+    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED']),
   ];
   if (
     cfg.STRIPE_SECRET_KEY !== undefined &&
@@ -194,11 +215,6 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     issues.push({
       path: 'STRIPE_SECRET_KEY',
       message: 'live keys only in prod, test keys elsewhere',
-    });
-  if (cfg.ENV === 'prod' && cfg.WORKER_ROLE === 'privacy')
-    issues.push({
-      path: 'ENV',
-      message: 'prod needs every account deletion hook (WorkOS, Google grant, site takedown)',
     });
   if (!isLocalEnv(cfg.ENV) && new URL(cfg.WEB_ORIGIN).protocol !== 'https:')
     issues.push({ path: 'WEB_ORIGIN', message: 'must be https outside dev and test' });

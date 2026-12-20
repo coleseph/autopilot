@@ -89,6 +89,10 @@ export function createClient(opts: ClientOptions) {
       stripe_webhook: (...a: ArgsTuple<R['billing.stripe_webhook']>) =>
         callRoute(routes['billing.stripe_webhook'], a[0], opts),
     },
+    catalog: {
+      titlesSearch: (...a: ArgsTuple<R['catalog.titlesSearch']>) =>
+        callRoute(routes['catalog.titlesSearch'], a[0], opts),
+    },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),

@@ -29,14 +29,15 @@ With defaults: `ENV` (dev), `LOG_LEVEL` (info), `SERVICE_VERSION`, `DB_POOL_MAX`
 Required in staging and prod (dev and test fall back to stand-ins, each named in a
 `dev stand-in in use` log line):
 
-| Role      | Variables                                                                                   | Dev/test fallback                                                 |
-| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| both      | `AUTOPILOT_ENV` (must equal `ENV`), `AWS_REGION`                                            |                                                                   |
-| `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call          |
-| `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                             |
-| `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS (cannot unwrap keys the API wrapped until 1c dev:stack) |
-| `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase               |
-| `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                             |
+| Role      | Variables                                                                                   | Dev/test fallback                                                                         |
+| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| both      | `AUTOPILOT_ENV` (must equal `ENV`), `AWS_REGION`                                            |                                                                                           |
+| `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call                                  |
+| `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                                                     |
+| `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS; set `LOCAL_KMS_SEED` (as `pnpm dev:stack` does) to unwrap keys the API wrapped |
+| `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase                                       |
+| `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                                                     |
+| `privacy` | `KMS_CREDENTIALS_KEY_ID`, `STRIPE_SECRET_KEY`, `WORKOS_API_KEY` (account deletion hooks)    | local KMS; no Stripe or WorkOS hook                                                       |
 
 Optional groups (all or nothing; when unset the boot logs `worker integration not
 configured` with what stays off):
@@ -44,18 +45,30 @@ configured` with what stays off):
 - Storage: `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`. With `KMS_OBJECTS_KEY_ID`
   the general role turns on the voice path (Transcribe); the privacy role runs the
   audio sweeper and AI opt-out check.
-- Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_BILLING_HMAC_KEYS`.
-  General: `billing.sync`. Privacy: the `stripe.cancel` deletion hook.
+- Stripe (general): `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_BILLING_HMAC_KEYS`
+  for `billing.sync`. The privacy role needs only `STRIPE_SECRET_KEY`.
 - Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
   and test.
 
+## Account deletion hooks (T-701 part 1e)
+
+Before the database delete, the privacy role runs these hooks in order. Each one is idempotent and
+writes one `account.delete.hook` audit row: no subject user, the user id as target, and the hook in
+the actor (`system:hook.<name>`). A hook that throws stops the deletion before the database step,
+and it is retried.
+
+1. `stripe.cancel`: cancels every live subscription.
+2. `google.revoke`: opens the Gmail refresh token (`GmailTokenRevokeOnDeletion`, same key and
+   context as the inbox worker) and revokes the grant at Google. A 5xx retries. A 4xx refusal is
+   logged by status only and the deletion continues, since the token row is deleted with the account.
+3. `site.unpublish`: removes every published portfolio site. There is no site publisher until
+   T-605b, so a published site fails the deletion closed. No code can publish one today.
+4. `workos.delete_user`: deletes the user at WorkOS, which ends their sessions. A 404 counts as done.
+
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- `ENV=prod` for the privacy role, until account deletion has the WorkOS, Google
-  grant and site takedown hooks (only `stripe.cancel` exists). A deletion must not
-  report success while a third party still holds the user.
 - Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
   every import ends `extraction_failed` without reading the file, until the
   dedicated import key lands (watchdog decision, option b).
@@ -79,8 +92,8 @@ configured` with what stays off):
 
 The egress guard is installed before any client exists. Outside prod a worker may
 reach loopback fixtures and `api.anthropic.com`, `api.voyageai.com`,
-`oauth2.googleapis.com`, `gmail.googleapis.com`, `api.stripe.com` and
-`*.amazonaws.com`; employer and job-board hosts are refused even if listed. So in
+`oauth2.googleapis.com`, `gmail.googleapis.com`, `api.stripe.com`, `api.workos.com`
+and `*.amazonaws.com`; employer and job-board hosts are refused even if listed. So in
 staging the outreach agent's crawl is blocked by design.
 
 ## IAM

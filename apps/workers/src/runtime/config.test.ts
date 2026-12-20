@@ -24,6 +24,14 @@ describe('worker boot config (T-701 AC 3)', () => {
     }
   });
 
+  it('takes the dev:stack local KMS seed in dev and refuses it outside dev and test', () => {
+    const seed = Buffer.alloc(32, 7).toString('base64');
+    expect(
+      loadWorkerConfig({ ...devEnv('privacy'), LOCAL_KMS_SEED: seed }).LOCAL_KMS_SEED,
+    ).toHaveLength(32);
+    expect(paths({ ...stagingEnv('privacy'), LOCAL_KMS_SEED: seed })).toEqual(['LOCAL_KMS_SEED']);
+  });
+
   it('WORKER_ROLE has no default', () => {
     expect(paths({ ...devEnv('general'), WORKER_ROLE: undefined })).toEqual(['WORKER_ROLE']);
     expect(paths({ ...devEnv('general'), WORKER_ROLE: 'admin' })).toEqual(['WORKER_ROLE']);
@@ -63,12 +71,21 @@ describe('worker boot config (T-701 AC 3)', () => {
     }
   });
 
-  it('prod refuses the privacy role until every deletion hook exists', () => {
-    const env = { ...stagingEnv('privacy'), ENV: 'prod', AUTOPILOT_ENV: 'prod' };
-    expect(issuesOf(env)).toContainEqual({
-      path: 'ENV',
-      message: 'prod needs every account deletion hook (WorkOS, Google grant, site takedown)',
-    });
+  it('prod takes the privacy role once every deletion hook has its key (T-701 1e)', () => {
+    const env = {
+      ...stagingEnv('privacy'),
+      ENV: 'prod',
+      AUTOPILOT_ENV: 'prod',
+      STRIPE_SECRET_KEY: fakeStripeKey('live'),
+    };
+    expect(issuesOf(env)).toEqual([]);
+    for (const k of ['WORKOS_API_KEY', 'KMS_CREDENTIALS_KEY_ID', 'STRIPE_SECRET_KEY'])
+      expect(paths({ ...env, [k]: undefined }), k).toContain(k);
+  });
+
+  it('the privacy role is not held to the Gmail sync or Stripe billing groups', () => {
+    const env = { ...stagingEnv('privacy'), STRIPE_BILLING_HMAC_KEYS: undefined };
+    expect(issuesOf({ ...env, GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789' })).toEqual([]);
   });
 
   it('live Stripe keys only in prod; AUTOPILOT_ENV must equal ENV', () => {

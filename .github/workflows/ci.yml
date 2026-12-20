@@ -66,6 +66,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm boundaries
+      - run: pnpm ci:dead-factories
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -128,6 +129,11 @@ jobs:
           CI: 'true'
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           VALKEY_URL: redis://localhost:6379/9
+      # T-701 AC 5: the local stack boots from env only, signs in and renders Today.
+      - run: pnpm dev:stack --check
+        timeout-minutes: 8
+        env:
+          DEV_STACK_DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
   semgrep:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

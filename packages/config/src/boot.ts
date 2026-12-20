@@ -38,6 +38,23 @@ export const VersionedKeys = z
     }),
   );
 
+/**
+ * LOCAL_KMS_SEED: 32 random bytes, base64. Lets the local processes of `pnpm dev:stack` derive the
+ * same in-process KMS keys (T-701). Dev and test only.
+ */
+export const LocalKmsSeed = z
+  .string()
+  .regex(/^[A-Za-z0-9+/]{43}=?$/)
+  .transform((raw) => new Uint8Array(Buffer.from(raw, 'base64')));
+
+/** One issue per listed variable that is set outside dev and test. */
+export function localOnlyIssues(env: Deploy, raw: RawEnv, keys: readonly string[]): Issue[] {
+  if (isLocalEnv(env)) return [];
+  return keys
+    .filter((k) => hasValue(raw, k))
+    .map((k) => ({ path: k, message: 'is dev and test only' }));
+}
+
 /** Issues for groups that are set partly. */
 export function groupIssues(raw: RawEnv, groups: Readonly<Record<string, readonly string[]>>) {
   const issues: Issue[] = [];

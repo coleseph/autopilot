@@ -12,6 +12,7 @@ import {
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
   METRIC_EVENTS,
+  OUTBOX_DEAD_ALARM_THRESHOLD,
   QUEUE_STUCK_SECONDS,
   SECURITY_ALERTS,
   metricFilterPattern,
@@ -166,12 +167,29 @@ export class Observability extends Construct {
     filter('Funnel', metricFilterPattern(METRIC_EVENTS.transition), NS.funnel, 'Transitions', {
       dimensions: { ToState: '$.toState' },
     });
+    // Outbox delivery (T-711): failures per topic, and dead rows.
+    filter(
+      'OutboxFailed',
+      metricFilterPattern(METRIC_EVENTS.outboxFailed),
+      NS.workers,
+      'OutboxFailed',
+      {
+        dimensions: { Topic: '$.queue' },
+      },
+    );
+    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
 
     filter(
       'KvUnavailable',
       metricFilterPattern(METRIC_EVENTS.kvUnavailable),
       NS.app,
       'KvUnavailable',
+    );
+    filter(
+      'LlmBudgetSettleFailed',
+      metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
+      NS.app,
+      'LlmBudgetSettleFailed',
     );
 
     const errors = new cw.Metric({
@@ -197,6 +215,21 @@ export class Observability extends Construct {
       { threshold: 5, description: 'The shared KV store is unavailable (auth fails closed)' },
     );
 
+    // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
+    alarm(
+      'llm-budget-settle-failed',
+      new cw.Metric({
+        namespace: NS.app,
+        metricName: 'LlmBudgetSettleFailed',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A model budget settle failed; daily LLM spend may be under-counted',
+      },
+    );
+
     const alb5xx = props.loadBalancer.metrics.httpCodeElb(elbv2Code5xx(), {
       period: Duration.minutes(5),
       statistic: 'Sum',
@@ -213,6 +246,17 @@ export class Observability extends Construct {
       threshold: QUEUE_STUCK_SECONDS,
       periods: 2,
       description: 'The oldest queued job has waited too long (queue stuck)',
+    });
+
+    const outboxDead = new cw.Metric({
+      namespace: NS.workers,
+      metricName: 'OutboxDead',
+      statistic: 'Sum',
+      period: Duration.minutes(5),
+    });
+    alarm('outbox-dead', outboxDead, {
+      threshold: OUTBOX_DEAD_ALARM_THRESHOLD,
+      description: 'An outbox message went dead (T-711): requeue it from the admin console',
     });
 
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.

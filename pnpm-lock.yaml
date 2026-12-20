@@ -59,6 +59,12 @@ importers:
 
   apps/admin:
     dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -68,6 +74,9 @@ importers:
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@aws-sdk/client-lambda':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@fastify/formbody':
         specifier: ^8.0.2
         version: 8.0.2
@@ -77,6 +86,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.1
         version: 14.2.1
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -119,6 +131,9 @@ importers:
       '@autopilot/intents':
         specifier: workspace:*
         version: link:../../packages/intents
+      '@autopilot/kv':
+        specifier: workspace:*
+        version: link:../../packages/kv
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -128,9 +143,6 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1194.0
         version: 3.1194.0
-      '@aws-sdk/credential-provider-node':
-        specifier: 3.973.2
-        version: 3.973.2
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1194.0
         version: 3.1194.0
@@ -140,15 +152,6 @@ importers:
       '@fastify/rate-limit':
         specifier: ^11.3.0
         version: 11.3.0
-      '@smithy/hash-node':
-        specifier: ^4.5.2
-        version: 4.5.2
-      '@smithy/signature-v4':
-        specifier: 5.7.6
-        version: 5.7.6
-      '@smithy/types':
-        specifier: 4.21.0
-        version: 4.21.0
       '@workos-inc/node':
         specifier: ^12.6.0
         version: 12.6.0
@@ -158,12 +161,13 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
-      ioredis:
-        specifier: ^6.2.0
-        version: 6.2.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      ioredis:
+        specifier: ^6.2.0
+        version: 6.2.0
 
   apps/extension:
     dependencies:
@@ -555,6 +559,27 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/kv:
+    dependencies:
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@aws-sdk/credential-provider-node':
+        specifier: 3.973.2
+        version: 3.973.2
+      '@smithy/hash-node':
+        specifier: ^4.5.2
+        version: 4.5.2
+      '@smithy/signature-v4':
+        specifier: 5.7.6
+        version: 5.7.6
+      '@smithy/types':
+        specifier: 4.21.0
+        version: 4.21.0
+      ioredis:
+        specifier: ^6.2.0
+        version: 6.2.0
 
   packages/llm-gateway:
     dependencies:

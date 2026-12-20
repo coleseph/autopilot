@@ -274,6 +274,44 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(all).not.toContain('Female');
   });
 
+  it('an embedded fill is audited with ids only; the embedder host is display data and not stored (T-726)', async () => {
+    const res = await call(A, '/v1/extension/fill-session', {
+      url: `${URL_OK}?embed=1`,
+      embeddedIn: { host: 'careers.acme.com' },
+    });
+    expect(res.statusCode).toBe(200);
+    const rows = await q<{ target_type: string; target_id: string }>(
+      "SELECT target_type, target_id FROM audit_events WHERE user_id = $1 AND action = 'extension.fill_embedded'",
+      [A],
+    );
+    expect(rows).toEqual([{ target_type: 'application', target_id: appA }]);
+    expect(
+      JSON.stringify(await q('SELECT * FROM audit_events WHERE user_id = $1', [A])),
+    ).not.toContain('careers.acme.com');
+    // A plain fill leaves no such row.
+    await call(A, '/v1/extension/fill-session', { url: URL_OK });
+    expect(
+      await q(
+        "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'extension.fill_embedded'",
+        [A],
+      ),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    'CAREERS.acme.com',
+    'a b.example',
+    'evil.example/path',
+    'user@evil.example',
+    '..',
+    'x'.repeat(260),
+    'https://careers.acme.com',
+    'xn--bcher-kva.example',
+  ])('refuses a bad embedder host %j', async (host) => {
+    const res = await call(A, '/v1/extension/fill-session', { url: URL_OK, embeddedIn: { host } });
+    expect(res.statusCode).toBe(host.startsWith('xn--') ? 200 : 400);
+  });
+
   it('another user gets 404 for the same page', async () => {
     const res = await call(B, '/v1/extension/fill-session', { url: URL_OK });
     expect(res.statusCode).toBe(404);

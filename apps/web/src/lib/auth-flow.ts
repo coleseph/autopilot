@@ -33,6 +33,18 @@ const failed = (request: Request, reason: string, cookies: readonly string[] = [
   redirect(`/login?reason=${reason}`, request, cookies);
 
 /** `GET /auth/login`: asks the API for the authorization URL and keeps its state cookie. */
+/**
+ * The provider's page must be https. The one exception is local development (`pnpm dev:stack`):
+ * the dev sign-in provider sends the browser straight back to this app's own callback on a
+ * localhost http origin.
+ */
+function allowedTarget(target: URL, self: URL): boolean {
+  if (target.username !== '' || target.password !== '') return false;
+  if (target.protocol === 'https:') return true;
+  const loopback = self.hostname === 'localhost' || self.hostname === '127.0.0.1';
+  return loopback && target.origin === self.origin && target.pathname === '/auth/callback';
+}
+
 export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise<Response> {
   if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
   const stepUp = new URL(request.url).searchParams.get('stepUp') === 'true';
@@ -46,8 +58,7 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
     const parsed = authSignIn.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'unavailable');
     const target = new URL(parsed.data.authorizationUrl);
-    if (target.protocol !== 'https:' || target.username !== '')
-      return failed(request, 'unavailable');
+    if (!allowedTarget(target, new URL(request.url))) return failed(request, 'unavailable');
     const out = new Response(null, {
       status: 303,
       headers: { location: target.href, 'cache-control': 'no-store' },

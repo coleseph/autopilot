@@ -127,6 +127,32 @@ describe('UserKey (AES-256-GCM, row-bound AAD)', () => {
   });
 });
 
+describe('LocalKms.deriveKey (T-701 dev:stack)', () => {
+  const seed = new Uint8Array(32).fill(9);
+  const context = { user_id: 'u1' };
+
+  it('lets two emulators with the same seed and label unwrap each other', async () => {
+    const a = new LocalKms();
+    const b = new LocalKms();
+    const id = a.deriveKey(seed, 'data');
+    expect(b.deriveKey(seed, 'data')).toBe(id);
+    const wrapped = await a.encrypt(id, new Uint8Array([1, 2, 3]), context);
+    expect([...(await b.decrypt(id, wrapped, context))]).toEqual([1, 2, 3]);
+  });
+
+  it('separates labels and seeds, and refuses a short seed or a bad label', async () => {
+    const a = new LocalKms();
+    const other = new LocalKms();
+    const id = a.deriveKey(seed, 'data');
+    other.deriveKey(new Uint8Array(32).fill(8), 'data');
+    const wrapped = await a.encrypt(id, new Uint8Array([1]), context);
+    await expect(other.decrypt(id, wrapped, context)).rejects.toBeInstanceOf(KmsError);
+    expect(a.deriveKey(seed, 'credentials')).not.toBe(id);
+    expect(() => a.deriveKey(new Uint8Array(16), 'data')).toThrow(KmsError);
+    expect(() => a.deriveKey(seed, 'Data:1')).toThrow(KmsError);
+  });
+});
+
 describe('UserKeyring', () => {
   function setup(now = { t: 0 }) {
     const kms = new LocalKms();

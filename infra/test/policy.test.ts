@@ -841,6 +841,7 @@ describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but neve
     const found = sid('GmailTokenOpen');
     expect(found).toHaveLength(1);
     expect(found[0]?.policy).toMatch(/Workers/);
+    expect(found[0]?.policy).not.toMatch(/PrivacyWorkers/);
     expect(found[0]?.statement.Action).toBe('kms:Decrypt');
   });
 
@@ -855,7 +856,15 @@ describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but neve
         .filter((s) => asArray(s.Action).some((a) => a === 'kms:Decrypt' || a === 'kms:*'))
         .map((s) => (s as { Sid?: string }).Sid ?? p.id),
     );
-    expect(openers).toEqual(['GmailTokenOpen']);
+    expect(openers.sort()).toEqual(['GmailTokenOpen', 'GmailTokenRevokeOnDeletion']);
+  });
+
+  it('PrivacyWorkers role: kms:Decrypt with the token context, for the deletion revoke only', () => {
+    const found = sid('GmailTokenRevokeOnDeletion');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.policy).toMatch(/PrivacyWorkers/);
+    expect(found[0]?.statement.Action).toBe('kms:Decrypt');
+    expect(JSON.stringify(found[0]?.statement)).toContain('gmail_connections');
   });
 });
 

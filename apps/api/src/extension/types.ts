@@ -23,7 +23,7 @@ export interface OutcomeInput {
 /** The extension's API seam (T-408 §6); tests inject a fake. */
 export interface ExtensionService {
   /** Resolves the page URL to the user's own application and builds its FillPlan. Opens its own transactions. */
-  fillSession(userId: string, url: string): Promise<FillSessionResult>;
+  fillSession(userId: string, url: string, embeddedIn?: string): Promise<FillSessionResult>;
   /** Records what the extension saw on the page; `submitted` applies mark_submitted_manually. Opens its own transaction. */
   outcome(
     userId: string,

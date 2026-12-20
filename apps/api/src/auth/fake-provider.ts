@@ -2,7 +2,7 @@
  * Scripted AuthProvider for tests and local development (T-103 section 10).
  * No test calls WorkOS: this implements the same interface with in-memory state.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AuthMethod } from '@autopilot/contracts';
 import type {
   AuthProvider,
@@ -142,5 +142,36 @@ export class FakeProvider implements AuthProvider {
   verifyChallenge(challengeId: string, code: string): Promise<boolean> {
     this.verifyCalls++;
     return Promise.resolve(this.challenges.get(challengeId) === code);
+  }
+}
+
+/**
+ * Local development only (`pnpm dev:stack`, T-701 AC 5): the fake provider without a hosted sign-in
+ * page. Every authorization sends the browser straight back to the callback with a fresh one-time
+ * code for one fixed user, so the real callback, session and cookie code runs with no WorkOS
+ * account. The composition root builds it only in dev and test with AUTH_DEV_EMAIL set.
+ */
+export class DevSignInProvider extends FakeProvider {
+  private readonly devUser: ProviderUser;
+
+  constructor(email: string, now?: () => number) {
+    super(now);
+    const id = `user_dev_${createHash('sha256').update(email).digest('hex').slice(0, 16)}`;
+    this.devUser = { id, email, emailVerified: true };
+    this.registerUser(this.devUser);
+  }
+
+  override authorizationUrl(input: {
+    state: string;
+    redirectUri: string;
+    maxAgeZero: boolean;
+  }): string {
+    super.authorizationUrl(input);
+    const code = `dev_${randomBytes(16).toString('hex')}`;
+    this.script(code, { user: this.devUser, authMethod: 'other' });
+    const u = new URL(input.redirectUri);
+    u.searchParams.set('code', code);
+    u.searchParams.set('state', input.state);
+    return u.href;
   }
 }

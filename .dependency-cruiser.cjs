@@ -20,6 +20,17 @@ module.exports = {
       },
     },
     {
+      name: 'kv-depends-only-on-contracts',
+      comment:
+        'packages/kv (T-709 store, moved in T-714) holds auth state for the API and crawl budgets for workers: it may import only packages/contracts, never db, crypto or llm-gateway.',
+      severity: 'error',
+      from: { path: `${PKG}kv/` },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}kv/`, `${PKG}contracts/`],
+      },
+    },
+    {
       name: 'no-llm-gateway-internals',
       comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
       severity: 'error',
