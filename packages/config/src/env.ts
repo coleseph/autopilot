@@ -28,6 +28,8 @@ const schema = z
     ENABLE_DEV_ROUTES: boolFlag,
     ENABLE_FIXTURE_SERVERS: boolFlag,
     ENABLE_TEST_ROUTES: boolFlag,
+    /** T-713: enrichment uses the combined extractJobFacts route. Off until its live eval passes both old routes' gates. */
+    ENRICH_COMBINED_ROUTE: boolFlag,
   })
   .superRefine((cfg, ctx) => {
     if (cfg.ENV !== 'prod') return;
