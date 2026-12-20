@@ -1,0 +1,6 @@
+# extractRequirements eval (T-713 part 1)
+
+- `golden.jsonl` (176 cases) and `injection.jsonl` come from `tools/evals/gen_requirements.py` (`--check` verifies them). All postings are synthetic with made-up companies, in the style of the knockouts set. Each case is a posting with 3 to 5 required bullets, 0 to 2 "nice to have" bullets and one of eight seniority levels (24 each, fewer for manager and director), plus benefits and EEO boilerplate.
+- Labels come from the posting text: every expected requirement `text` is a verbatim substring of the description (`packages/evals/src/requirements-golden.test.ts`). Nothing is inferred, and no bank phrase is a knockout.
+- `match` compares whole requirement objects (text, kind, required, years) by normalized text, so it is a strict lower bound on quality. The draft gate is the harness minimum of 0.7 with `maxDrop` 0.03. **The bar is the current route's score:** when the first AWS recordings exist, set `match.min` to the live replay score minus 0.03, rename to `eval.json`, and drop `extractRequirements` from `NO_MANIFEST_YET`.
+- The extractJobFacts set (`fixtures/evals/extractJobFacts`) reuses these cases, so the combined route is held to this route's bar.
