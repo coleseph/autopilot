@@ -6,13 +6,17 @@
  *    defines the process's workflows, and a name the role may not run throws there.
  * 3. DBOS gets the role's executor id, so each service recovers only its own workflows.
  * 4. The handler map is cut to the role's topics (`handlersForRole` throws on a stray one), and
- *    that map is the only list of topics `drainOutboxOnce` claims.
+ *    that map is the only list of topics the outbox dispatcher claims.
  * 5. The scheduled jobs are cut to the role the same way (`jobsForRole`, launch gate CO-13): every
  *    job today is a privacy job, so the general service runs none.
  */
 import type { OutboxTopic } from '@autopilot/contracts';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
-import { drainOutboxOnce, type DrainResult, type OutboxHandlers } from '../workflows/dispatcher.js';
+import {
+  createOutboxDispatcher,
+  type DrainResult,
+  type OutboxHandlers,
+} from '../workflows/dispatcher.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import {
   executorIdFor,
@@ -45,7 +49,11 @@ export interface RunningWorker {
   readonly topics: readonly OutboxTopic[];
   /** Scheduled jobs this process runs; empty in the general service. */
   readonly jobs: readonly ScheduledJobName[];
-  drainOnce(limit?: number): Promise<DrainResult>;
+  /**
+   * One dispatcher pump (T-711): claims up to the free slots and starts those handlers without
+   * waiting; `delivered` counts the rows taken, so 0 means nothing to do (the loop idles).
+   */
+  drainOnce(): Promise<DrainResult>;
   /** Runs the role's scheduled jobs until `signal` aborts. */
   runJobs(
     signal: AbortSignal,
@@ -86,13 +94,18 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
   const handlers = roleHandlers(role, workerOutboxHandlers(wiring));
   const jobs = roleJobs(role, workerScheduledJobs(wiring));
   await engine.launch();
+  const dispatcher = createOutboxDispatcher(wiring.data, handlers);
   return {
     role,
     topics: Object.keys(handlers) as OutboxTopic[],
     jobs: Object.keys(jobs) as ScheduledJobName[],
-    drainOnce: (limit) => drainOutboxOnce(wiring.data, handlers, limit),
+    drainOnce: async () => ({ delivered: await dispatcher.pump(), failed: 0 }),
     runJobs: (signal, onError) => runScheduledJobs(jobs, signal, onError),
-    stop: () => engine.shutdown(),
+    // Running handlers finish (and settle) before the engine stops.
+    stop: async () => {
+      await dispatcher.settled();
+      await engine.shutdown();
+    },
   };
 }
 

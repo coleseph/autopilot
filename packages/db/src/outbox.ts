@@ -6,7 +6,11 @@
  * Delivery is at-least-once with a lease: `claimOutbox` pushes `available_at`
  * forward instead of holding a lock across I/O, so a crashed drainer's rows
  * come back after the lease. Consumers dedupe on `idempotencyKey` (workflow
- * ids are the key), which makes the effect exactly-once.
+ * ids are the key), which makes the effect exactly-once. Handlers must stay idempotent by
+ * that key: fencing (below) stops a stale claim from settling, not a slow handler from running.
+ *
+ * Every lease operation after the claim (extend, release, settle) is fenced on the claim's
+ * `lease_id`; a stale claim's operations are no-ops and report that the lease was lost.
  */
 import { OUTBOX_PAYLOADS, type OutboxPayload, type OutboxTopic } from '@autopilot/contracts';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
@@ -20,7 +24,15 @@ export interface OutboxMessage<T extends OutboxTopic = OutboxTopic> {
   readonly payload: OutboxPayload<T>;
   readonly idempotencyKey: string;
   readonly attempts: number;
+  /**
+   * Fencing token of this claim (T-711). Extending, releasing and settling match it, so once
+   * another worker re-claims the row (this lease ran out) this claim can no longer change it.
+   */
+  readonly leaseId: string;
 }
+
+/** What a lease operation needs: the row and the claim's fencing token. */
+export type OutboxLease = Pick<OutboxMessage, 'id' | 'leaseId'>;
 
 export const OUTBOX_LEASE_SECONDS = 300;
 export const OUTBOX_MAX_ATTEMPTS = 8;
@@ -78,12 +90,33 @@ export async function claimOutbox(
   return (await claimOutboxBatch(tx, limit, topics)).messages;
 }
 
+function assertLease(seconds: number): void {
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
+    throw new Error('lease must be 1..3600 seconds');
+}
+
+function assertDelay(seconds: number): void {
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600)
+    throw new Error('delay must be 0..3600 seconds');
+}
+
+/** The row is still pending and still held by this claim. */
+function owned(lease: OutboxLease) {
+  return and(
+    eq(outbox.id, lease.id),
+    eq(outbox.leaseId, lease.leaseId),
+    eq(outbox.status, 'pending'),
+  );
+}
+
 /** `claimOutbox`, also reporting the rows it marked dead so the drainer can log them (T-711). */
 export async function claimOutboxBatch(
   tx: Tx,
   limit = 50,
   topics?: readonly OutboxTopic[],
+  leaseSeconds = OUTBOX_LEASE_SECONDS,
 ): Promise<OutboxClaim> {
+  assertLease(leaseSeconds);
   const dead: DeadOutboxRow[] = [];
   if (topics?.length === 0) return { messages: [], dead };
   const due = or(isNull(outbox.availableAt), lte(outbox.availableAt, sql`now()`));
@@ -100,7 +133,8 @@ export async function claimOutboxBatch(
     .update(outbox)
     .set({
       attempts: sql`${outbox.attempts} + 1`,
-      availableAt: sql`now() + make_interval(secs => ${OUTBOX_LEASE_SECONDS})`,
+      leaseId: sql`gen_random_uuid()`,
+      availableAt: sql`now() + make_interval(secs => ${leaseSeconds})`,
     })
     .where(
       inArray(
@@ -115,11 +149,11 @@ export async function claimOutboxBatch(
       row.topic
     ];
     const parsed = schema?.safeParse(row.payload);
-    if (parsed?.success !== true || row.idempotencyKey === null) {
+    if (parsed?.success !== true || row.idempotencyKey === null || row.leaseId === null) {
       const errorCode = schema === undefined ? 'unknown_topic' : 'invalid_payload';
       await tx
         .update(outbox)
-        .set({ status: 'dead', lastErrorCode: errorCode })
+        .set({ status: 'dead', lastErrorCode: errorCode, leaseId: null })
         .where(eq(outbox.id, row.id));
       dead.push({ id: row.id, topic: row.topic, attempts: row.attempts, errorCode });
       continue;
@@ -131,40 +165,100 @@ export async function claimOutboxBatch(
       payload: parsed.data,
       idempotencyKey: row.idempotencyKey,
       attempts: row.attempts,
+      leaseId: row.leaseId,
     });
   }
   return { messages, dead };
 }
 
-export async function markOutboxDelivered(tx: Tx, ids: readonly string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await tx
+/**
+ * Pushes a leased row's lease forward while its handler still runs (T-711), so a slow handler is
+ * never re-leased and delivered twice. Returns false when this claim no longer holds the row
+ * (settled, or re-claimed by another worker after the lease ran out): the lease is lost.
+ */
+export async function extendOutboxLease(
+  tx: Tx,
+  lease: OutboxLease,
+  leaseSeconds = OUTBOX_LEASE_SECONDS,
+): Promise<boolean> {
+  assertLease(leaseSeconds);
+  const rows = await tx
     .update(outbox)
-    .set({ status: 'delivered' })
-    .where(inArray(outbox.id, [...ids]));
+    .set({ availableAt: sql`now() + make_interval(secs => ${leaseSeconds})` })
+    .where(owned(lease))
+    .returning({ id: outbox.id });
+  return rows.length > 0;
+}
+
+/**
+ * Hands leased rows back without running them (a per-topic or per-user limit was full): due again
+ * after `delaySeconds`, and the claim does not count as an attempt. Only rows this claim still
+ * holds are touched. Returns the rows released.
+ */
+export async function releaseOutbox(
+  tx: Tx,
+  leases: readonly OutboxLease[],
+  delaySeconds = 1,
+): Promise<number> {
+  assertDelay(delaySeconds);
+  let released = 0;
+  for (const lease of leases) {
+    const rows = await tx
+      .update(outbox)
+      .set({
+        availableAt: sql`now() + make_interval(secs => ${delaySeconds})`,
+        attempts: sql`greatest(${outbox.attempts} - 1, 0)`,
+        leaseId: null,
+      })
+      .where(owned(lease))
+      .returning({ id: outbox.id });
+    released += rows.length;
+  }
+  return released;
+}
+
+/** Marks claimed rows delivered; rows whose claim was lost are left alone. Returns the count. */
+export async function markOutboxDelivered(tx: Tx, leases: readonly OutboxLease[]): Promise<number> {
+  let done = 0;
+  for (const lease of leases) {
+    const rows = await tx
+      .update(outbox)
+      .set({ status: 'delivered', leaseId: null })
+      .where(owned(lease))
+      .returning({ id: outbox.id });
+    done += rows.length;
+  }
+  return done;
 }
 
 /**
  * Retry later with exponential backoff (30 s, 60 s, ... capped at 1 h); dead after the budget.
- * Stores `errorCode` (a token; anything else is stored as `unknown`). Returns the outcome.
+ * Stores `errorCode` (a token; anything else is stored as `unknown`). Returns the outcome, or
+ * `lost` when this claim no longer holds the row (nothing is changed).
  */
 export async function markOutboxFailed(
   tx: Tx,
-  message: Pick<OutboxMessage, 'id' | 'attempts'>,
+  message: Pick<OutboxMessage, 'id' | 'attempts' | 'leaseId'>,
   errorCode = 'unknown',
-): Promise<'retry' | 'dead'> {
+): Promise<'retry' | 'dead' | 'lost'> {
   const code = OUTBOX_ERROR_CODE.test(errorCode) ? errorCode : 'unknown';
   if (message.attempts >= OUTBOX_MAX_ATTEMPTS) {
-    await tx
+    const rows = await tx
       .update(outbox)
-      .set({ status: 'dead', lastErrorCode: code })
-      .where(eq(outbox.id, message.id));
-    return 'dead';
+      .set({ status: 'dead', lastErrorCode: code, leaseId: null })
+      .where(owned(message))
+      .returning({ id: outbox.id });
+    return rows.length > 0 ? 'dead' : 'lost';
   }
   const delay = Math.min(30 * 2 ** (message.attempts - 1), 3600);
-  await tx
+  const rows = await tx
     .update(outbox)
-    .set({ availableAt: sql`now() + make_interval(secs => ${delay})`, lastErrorCode: code })
-    .where(eq(outbox.id, message.id));
-  return 'retry';
+    .set({
+      availableAt: sql`now() + make_interval(secs => ${delay})`,
+      lastErrorCode: code,
+      leaseId: null,
+    })
+    .where(owned(message))
+    .returning({ id: outbox.id });
+  return rows.length > 0 ? 'retry' : 'lost';
 }

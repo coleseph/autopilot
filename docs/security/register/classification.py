@@ -461,7 +461,8 @@ table("feature_flag_overrides", "Platform", "user", "T-111", KEEP, U(
 table("outbox", "Platform", "system", "T-107", "7 days after delivery", G(
     ("user_id", "S1"), ("topic", "S0"), ("payload", "S1", "", "ids and enums only; never S2/S3 values (Zod-enforced)"),
     ("idempotency_key", "S1"), ("status", "S0"), ("attempts", "S0"), ("available_at", "S0"),
-    ("last_error_code", "S0", "", "error code token of the last failed delivery (T-711); never a message")),
+    ("last_error_code", "S0", "", "error code token of the last failed delivery (T-711); never a message"),
+    ("lease_id", "S0", "", "fencing token of the current claim (T-711); NULL when unclaimed")),
     rls=True, note="RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102).")
 table("dbos_workflow_state", "Platform", "system", "T-107", "30 days after completion", G(
     ("workflow_uuid", "S1"), ("inputs", "S1", "", "ids only; never S2/S3 values"), ("outputs", "S1"),

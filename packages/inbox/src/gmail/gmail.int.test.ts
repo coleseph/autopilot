@@ -139,12 +139,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       if (m.topic === 'gmail.undo') await worker.undo(p.userId, p.emailEventId ?? '');
       if (m.topic === 'gmail.disconnect') await worker.disconnect(p.userId, m.attempts);
     }
-    await data.withSystemTx(req, (tx) =>
-      markOutboxDelivered(
-        tx,
-        msgs.map((m) => m.id),
-      ),
-    );
+    await data.withSystemTx(req, (tx) => markOutboxDelivered(tx, msgs));
     return msgs.map((m) => m.topic);
   }
 
