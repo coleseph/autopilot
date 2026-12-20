@@ -29,6 +29,11 @@ describe('loadConfig', () => {
     expect(Object.isFrozen(cfg)).toBe(true);
   });
 
+  it('keeps the combined enrichment route off unless set (T-713)', () => {
+    expect(loadConfig(base).ENRICH_COMBINED_ROUTE).toBe(false);
+    expect(loadConfig({ ...base, ENRICH_COMBINED_ROUTE: 'true' }).ENRICH_COMBINED_ROUTE).toBe(true);
+  });
+
   it('allows debug switches outside prod', () => {
     expect(loadConfig({ ...base, DEBUG: 'true', ENABLE_DEV_ROUTES: '1' }).DEBUG).toBe(true);
   });
