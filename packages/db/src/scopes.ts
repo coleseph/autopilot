@@ -102,6 +102,15 @@ export const SYSTEM_SCOPES = {
     description: 'Delete practice audio that is about to pass 24 hours; record voice health checks',
   },
   /**
+   * Upload scan sweep (T-716 sections 5 and 6): finds pending files older than 24 h, and scans
+   * requested over an hour ago that stalled, through the app_files_sweep_* SECURITY DEFINER
+   * functions (migration 0054). Only `pending` rows are visible; no cross-user policy for the worker.
+   */
+  files_sweep: {
+    subject: 'none',
+    description: 'Delete uploads that were never scanned within 24 hours and retry stalled scans',
+  },
+  /**
    * Lists applications (any user) whose job has closed and that are still before submission
    * (T-706): the app_closed_job_applications() SECURITY DEFINER function (migration 0049) returns
    * user and application ids only. The worker then acts per user under `workflow_step`.
