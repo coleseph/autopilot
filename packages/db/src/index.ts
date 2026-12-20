@@ -99,6 +99,7 @@ export {
   releaseOutbox,
   type DeadOutboxRow,
   type OutboxClaim,
+  type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
 export {

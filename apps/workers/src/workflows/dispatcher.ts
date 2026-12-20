@@ -74,7 +74,12 @@ export interface DrainResult {
 }
 
 /** Log events for the outbox (T-711). `outbox.dead` feeds an alarm (alert-rules.ts). */
-export const OUTBOX_EVENTS = { failed: 'outbox.failed', dead: 'outbox.dead' } as const;
+export const OUTBOX_EVENTS = {
+  failed: 'outbox.failed',
+  dead: 'outbox.dead',
+  /** This worker's claim ran out and another worker holds the row now; nothing was settled. */
+  leaseLost: 'outbox.lease_lost',
+} as const;
 
 /** The part of the observability logger the drainer uses: ids, topic, attempt and code only. */
 export type DrainLog = Pick<Logger, 'error'>;
@@ -140,6 +145,11 @@ const DEFAULTS = { concurrency: 8, perTopic: 4, perUser: 2 } as const;
  * id; no payload) and its code stored on the row; every row that goes dead is logged as
  * `outbox.dead`. Claims, extensions, releases and settles are audited only when they touch rows,
  * so an idle worker writes no audit rows.
+ *
+ * Every lease operation is fenced on the claim's `leaseId`. If a heartbeat slips past the lease
+ * and another worker re-claims the row, this worker's extend, release and settle all become no-ops:
+ * it logs `outbox.lease_lost`, does not count the row, and the new owner settles it. The handler
+ * may still have run twice in that case, so handlers stay idempotent by `idempotencyKey`.
  */
 export function createOutboxDispatcher(
   data: DataAccess,
@@ -173,18 +183,32 @@ export function createOutboxDispatcher(
     log.error('outbox row dead', { event: OUTBOX_EVENTS.dead, queue: topic, attempt, errorCode });
   };
 
+  const logLeaseLost = (message: OutboxMessage) => {
+    log.error('outbox lease lost', {
+      event: OUTBOX_EVENTS.leaseLost,
+      queue: message.topic,
+      attempt: message.attempts,
+      errorCode: 'lease_lost',
+      userId: message.userId,
+    });
+  };
+
   async function settle(message: OutboxMessage, errorCode: string | null): Promise<void> {
     const outcome = await data.withSystemTxIfAny(
       request('outbox settle'),
       async (tx) => {
-        if (errorCode === null) {
-          await markOutboxDelivered(tx, [message.id]);
-          return 'delivered' as const;
-        }
+        if (errorCode === null)
+          return (await markOutboxDelivered(tx, [message])) > 0 ? 'delivered' : 'lost';
         return markOutboxFailed(tx, message, errorCode);
       },
-      () => 1,
+      (o) => (o === 'lost' ? 0 : 1),
     );
+    if (outcome === 'lost') {
+      logLeaseLost(message);
+      return;
+    }
+    if (outcome === 'delivered') delivered += 1;
+    else failed += 1;
     if (outcome === 'dead' && errorCode !== null)
       logDead(message.topic, message.attempts, errorCode);
   }
@@ -192,13 +216,18 @@ export function createOutboxDispatcher(
   async function run(message: OutboxMessage): Promise<void> {
     const handler = handlers[message.topic] as OutboxHandler<OutboxTopic> | undefined;
     const every = Math.max(250, Math.floor((leaseSeconds * 1000) / 3));
+    const lease = { lost: false };
     const heartbeat = setInterval(() => {
+      if (lease.lost) return;
       data
         .withSystemTxIfAny(
           request('outbox lease extension'),
-          (tx) => extendOutboxLease(tx, message.id, leaseSeconds),
+          (tx) => extendOutboxLease(tx, message, leaseSeconds),
           (ok) => (ok ? 1 : 0),
         )
+        .then((ok) => {
+          if (!ok) lease.lost = true;
+        })
         .catch((err: unknown) => {
           log.error('outbox lease extension failed', {
             event: OUTBOX_EVENTS.failed,
@@ -235,9 +264,9 @@ export function createOutboxDispatcher(
     } finally {
       clearInterval(heartbeat);
     }
-    if (errorCode === null) delivered += 1;
-    else failed += 1;
-    await settle(message, errorCode);
+    // A lost claim is never settled: the row belongs to whoever re-claimed it.
+    if (lease.lost) logLeaseLost(message);
+    else await settle(message, errorCode);
   }
 
   function start(message: OutboxMessage): void {
@@ -282,13 +311,13 @@ export function createOutboxDispatcher(
         failed += 1;
         logDead(row.topic, row.attempts, row.errorCode);
       }
-      const back: string[] = [];
+      const back: OutboxMessage[] = [];
       for (const message of claim.messages) {
         if (
           (byTopic.get(message.topic) ?? 0) >= perTopic ||
           (byUser.get(message.userId) ?? 0) >= perUser
         )
-          back.push(message.id);
+          back.push(message);
         else start(message);
       }
       if (back.length > 0)

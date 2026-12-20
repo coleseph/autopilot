@@ -3,7 +3,15 @@
  * so no other worker delivers it twice; per-topic and per-user limits hand rows back unrun.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import {
+  claimOutboxBatch,
+  createDataAccess,
+  extendOutboxLease,
+  markOutboxDelivered,
+  markOutboxFailed,
+  releaseOutbox,
+  type DataAccess,
+} from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createOutboxDispatcher, type DrainLog, type OutboxHandlers } from './dispatcher.js';
@@ -150,6 +158,96 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox dispatcher concurrency
     await one.settled();
     expect(calls).toBe(1);
     expect(await row(key)).toEqual({ status: 'delivered', attempts: 1 });
+  });
+
+  it('a worker whose heartbeat slipped loses the row: its extend, settle and release are no-ops (AC 3)', async () => {
+    // Worker A's lease extensions hang (a DB blip) until the test lets them through.
+    const blip = gate();
+    const slowData: DataAccess = {
+      ...data,
+      withSystemTxIfAny: async (req, fn, count) => {
+        if (req.reason === 'outbox lease extension') await blip.opened;
+        return data.withSystemTxIfAny(req, fn, count);
+      },
+    };
+    const aDone = gate();
+    const bDone = gate();
+    const calls: string[] = [];
+    const lines: { event?: unknown }[] = [];
+    const logA: DrainLog = { error: (_m, f) => lines.push(f ?? {}) };
+    const a = createOutboxDispatcher(
+      slowData,
+      {
+        'workflow.ghost_timer': async () => {
+          calls.push('a');
+          await aDone.opened;
+        },
+      },
+      { leaseSeconds: 1, log: logA },
+    );
+    const b = createOutboxDispatcher(
+      data,
+      {
+        'workflow.ghost_timer': async () => {
+          calls.push('b');
+          await bDone.opened;
+        },
+      },
+      { leaseSeconds: 1, log: quiet },
+    );
+    const key = await ghost(alice);
+    expect(await a.pump()).toBe(1);
+    await sleep(1300); // A's lease runs out; its heartbeats are stuck
+    expect(await b.pump()).toBe(1); // B re-claims with a new lease id
+    blip.open(); // A's queued extensions now reach the database: fenced, so they fail
+    await sleep(100);
+    aDone.open();
+    await a.settled();
+    expect(a.stats()).toEqual({ delivered: 0, failed: 0 });
+    expect(lines.map((l) => l.event)).toContain('outbox.lease_lost');
+    expect(await row(key)).toEqual({ status: 'pending', attempts: 2 }); // still B's
+    bDone.open();
+    await b.settled();
+    expect(b.stats()).toEqual({ delivered: 1, failed: 0 });
+    expect(calls).toEqual(['a', 'b']);
+    expect(await row(key)).toEqual({ status: 'delivered', attempts: 2 });
+  });
+
+  it('every lease operation is fenced on the claim, and release delay is bounded', async () => {
+    const req = { scope: 'outbox_drain' as const, reason: 'test', traceId: 'outbox' };
+    const key = await ghost(alice);
+    const claim = (lease: number) =>
+      data.withSystemTx(
+        req,
+        async (tx) => (await claimOutboxBatch(tx, 1, undefined, lease)).messages,
+      );
+    const [stale] = await claim(1);
+    if (stale === undefined) throw new Error('no claim');
+    await tdb.pool.query('UPDATE outbox SET available_at = now() WHERE idempotency_key = $1', [
+      key,
+    ]);
+    const [current] = await claim(60);
+    if (current === undefined) throw new Error('no re-claim');
+    expect(current.leaseId).not.toBe(stale.leaseId);
+    await data.withSystemTx(req, async (tx) => {
+      expect(await extendOutboxLease(tx, stale, 60)).toBe(false);
+      expect(await releaseOutbox(tx, [stale])).toBe(0);
+      expect(await markOutboxFailed(tx, stale, 'boom')).toBe('lost');
+      expect(await markOutboxDelivered(tx, [stale])).toBe(0);
+      await expect(releaseOutbox(tx, [current], -1)).rejects.toThrow(/delay/);
+      await expect(releaseOutbox(tx, [current], 1.5)).rejects.toThrow(/delay/);
+      expect(await extendOutboxLease(tx, current, 60)).toBe(true);
+    });
+    expect(await row(key)).toEqual({ status: 'pending', attempts: 2 });
+    await data.withSystemTx(req, async (tx) => {
+      expect(await releaseOutbox(tx, [current], 0)).toBe(1);
+    });
+    expect(await row(key)).toEqual({ status: 'pending', attempts: 1 });
+    const lease = await tdb.pool.query<{ lease_id: string | null }>(
+      'SELECT lease_id FROM outbox WHERE idempotency_key = $1',
+      [key],
+    );
+    expect(lease.rows[0]?.lease_id).toBeNull();
   });
 
   it('never runs more than `concurrency` handlers at once', async () => {
