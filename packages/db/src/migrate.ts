@@ -39,21 +39,40 @@ function journalTags(): string[] {
   return journal.entries.map((e) => e.tag);
 }
 
+/** Rows in drizzle's own table: one per migration this database has applied. */
+async function appliedCount(pool: pg.Pool): Promise<number> {
+  return pool
+    .query<{ n: string }>('SELECT count(*)::text AS n FROM drizzle.__drizzle_migrations')
+    .then((r) => Number(r.rows[0]?.n ?? 0))
+    .catch(() => 0);
+}
+
 /**
  * Deploy step (T-702): migrates and returns the tags of the migrations this run applied, so the
  * deploy log names them (names only, never SQL or data). Throws on any failure; each migration
  * runs in its own transaction, so a failure leaves the previous schema in place.
+ *
+ * It also throws when the journal has more migrations than the database applied afterwards:
+ * drizzle silently skips a migration whose journal `when` is not later than the last applied one,
+ * and a deploy must not go on as if that migration had run.
  */
 export async function migrateAndReport(connectionString: string): Promise<string[]> {
   const pool = createPool({ connectionString, max: 1, applicationName: 'autopilot-migrator' });
   try {
-    const before = await pool
-      .query<{ n: string }>('SELECT count(*)::text AS n FROM drizzle.__drizzle_migrations')
-      .then((r) => Number(r.rows[0]?.n ?? 0))
-      .catch(() => 0);
+    const before = await appliedCount(pool);
     await runMigrations(pool);
-    return journalTags().slice(before);
+    const after = await appliedCount(pool);
+    const tags = journalTags();
+    if (after < tags.length) throw new MigrationSkippedError(tags.length - after);
+    return tags.slice(before, after);
   } finally {
     await pool.end();
+  }
+}
+
+export class MigrationSkippedError extends Error {
+  constructor(readonly missing: number) {
+    super(`${String(missing)} journal migration(s) were not applied (check their journal "when")`);
+    this.name = 'MigrationSkippedError';
   }
 }

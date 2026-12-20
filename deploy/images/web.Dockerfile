@@ -22,6 +22,9 @@ COPY --from=build --chown=0:0 /src/apps/web/.next/standalone/ /app/
 COPY --from=build --chown=0:0 /src/apps/web/.next/static /app/apps/web/.next/static
 # The healthcheck script the ECS container health check runs (the image has no shell or HTTP client tools).
 COPY --chown=0:0 tools/build/healthcheck.mjs /app/healthcheck.mjs
+# No --disallow-code-generation-from-strings here, unlike the other images: Next's compiled `depd`
+# (inside `send`) calls `new Function` while its server boots, so the flag stops it at start-up
+# (EvalError, checked 2026-12-20, T-702 section 3.1). Revisit when Next drops that code.
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 USER 65532:65532
 EXPOSE 3000

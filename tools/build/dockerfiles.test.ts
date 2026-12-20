@@ -47,10 +47,18 @@ describe('service Dockerfiles (T-702)', () => {
       expect(arg).toMatch(/^ARG (BUILD_TARGET|GIT_SHA)(=\S+)?$/u);
   });
 
-  it.each(['admin', 'api', 'workers'])('%s: prod build target and no string eval', (app) => {
-    const text = read(app);
-    expect(text).toContain('ARG BUILD_TARGET=prod');
-    expect(text).toContain('--disallow-code-generation-from-strings');
+  it.each(['admin', 'api', 'workers'])('%s: prod build target', (app) => {
+    expect(read(app)).toContain('ARG BUILD_TARGET=prod');
+  });
+
+  it.each(['admin', 'api', 'workers'])('%s: no string eval at runtime', (app) => {
+    expect(read(app)).toContain('--disallow-code-generation-from-strings');
+  });
+
+  it('web: keeps string eval on, because Next fails at start-up without it (design 3.1)', () => {
+    const text = read('web');
+    expect(lines('web').join('\n')).not.toMatch(/NODE_OPTIONS/u);
+    expect(text).toContain('EvalError');
   });
 
   it('web: standalone output, never an e2e build', () => {

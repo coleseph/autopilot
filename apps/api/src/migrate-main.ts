@@ -5,7 +5,7 @@
  * It ships in the api image so migrations always match the build they belong to.
  */
 import { pathToFileURL } from 'node:url';
-import { migrateAndReport } from '@autopilot/db';
+import { MigrationSkippedError, migrateAndReport } from '@autopilot/db';
 
 export const EXIT_MIGRATION_FAILED = 1;
 export const EXIT_MIGRATION_CONFIG = 78;
@@ -27,7 +27,12 @@ export async function runMigrate(
     return 0;
   } catch (err) {
     // The class and message may name a table or constraint but never carry row data.
-    write(`autopilot-migrate: failed: ${err instanceof Error ? err.name : 'error'}`);
+    // MigrationSkippedError's message is a count and a hint; any other message could name a value.
+    write(
+      err instanceof MigrationSkippedError
+        ? `autopilot-migrate: failed: ${err.message}`
+        : `autopilot-migrate: failed: ${err instanceof Error ? err.name : 'error'}`,
+    );
     return EXIT_MIGRATION_FAILED;
   }
 }
