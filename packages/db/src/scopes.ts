@@ -101,6 +101,15 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Delete practice audio that is about to pass 24 hours; record voice health checks',
   },
+  /**
+   * Lists applications (any user) whose job has closed and that are still before submission
+   * (T-706): the app_closed_job_applications() SECURITY DEFINER function (migration 0049) returns
+   * user and application ids only. The worker then acts per user under `workflow_step`.
+   */
+  job_closure: {
+    subject: 'none',
+    description: 'Find applications that point at a closed job',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**

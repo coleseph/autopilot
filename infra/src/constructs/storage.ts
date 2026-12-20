@@ -11,6 +11,17 @@ export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
 export const STT_OUTPUT_PREFIX = 'stt/';
 /** Practice audio keys in both T-109 buckets (packages/speech, apps/workers practice). */
 export const AUDIO_OBJECTS = 'users/*/audio/*';
+/**
+ * Top-level prefixes followed by a user id that hold that user's objects; mirrors
+ * USER_OBJECT_PREFIXES in apps/workers/src/privacy/deletion.ts (account deletion erases them all).
+ */
+export const USER_OBJECT_PREFIXES = [
+  'users/',
+  'exports/',
+  'exports-tmp/',
+  'traces/',
+  'audio/',
+] as const;
 
 export interface StorageProps {
   readonly envName: string;

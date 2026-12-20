@@ -88,3 +88,22 @@ export async function reconcileBoardListing(
     massCloseConfirmed,
   };
 }
+
+export interface ClosedJobApplication {
+  readonly userId: string;
+  readonly applicationId: string;
+}
+
+/**
+ * Applications of any user that are still before submission and whose job has closed (scope
+ * `job_closure`, migration 0049). Oldest closure first; ids only.
+ */
+export async function listClosedJobApplications(
+  tx: Tx,
+  limit: number,
+): Promise<ClosedJobApplication[]> {
+  const res = await tx.execute<{ user_id: string; application_id: string }>(
+    sql`SELECT user_id, application_id FROM app_closed_job_applications(${Math.trunc(limit)})`,
+  );
+  return res.rows.map((r) => ({ userId: r.user_id, applicationId: r.application_id }));
+}

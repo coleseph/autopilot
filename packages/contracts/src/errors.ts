@@ -13,6 +13,8 @@ export const ERROR_CODES = [
   'method_not_allowed',
   'internal',
   'unavailable',
+  /** The browser extension is older than the server's minimum version (T-510 CO-8). */
+  'upgrade_required',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -56,4 +58,26 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   method_not_allowed: 405,
   internal: 500,
   unavailable: 503,
+  upgrade_required: 426,
 };
+
+/**
+ * Header the browser extension sends on every API call: its own manifest version (T-510 CO-8).
+ * The server refuses extension calls below the minimum version an operator set during an
+ * incident. It is the extension's claim, so it retires store builds; it does not stop a forged
+ * client (pairing revocation does that).
+ */
+export const EXTENSION_VERSION_HEADER = 'x-autopilot-extension-version';
+/** Dotted integers, as Chrome allows in a manifest version. */
+export const EXTENSION_VERSION_RE = /^\d{1,5}(?:\.\d{1,5}){0,3}$/;
+
+/** Compares dotted-integer versions: negative, zero or positive. Missing parts count as 0. */
+export function compareExtensionVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 4; i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}

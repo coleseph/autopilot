@@ -1,7 +1,10 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
 
@@ -485,12 +488,61 @@ describe('T-005 security acceptance', () => {
       '/stt/*',
       '/users/*/audio/*',
     ]);
-    expect(deletesOn('PrivacyWorkers', 'Documents').map(suffix).sort()).toEqual([
+    // Account deletion (T-701) erases the user prefixes; export cleanup and the sweeper their own.
+    expect([...new Set(deletesOn('PrivacyWorkers', 'Documents').map(suffix))].sort()).toEqual([
+      '/audio/*',
       '/exports-tmp/*',
       '/exports/*',
       '/stt/*',
+      '/traces/*',
+      '/users/*',
       '/users/*/audio/*',
     ]);
+  });
+
+  it('T-701: account deletion lists versions only under the user prefixes of the user buckets', () => {
+    const list = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'AccountDeletionListVersions',
+    );
+    expect(asArray(list?.Action)).toEqual(['s3:ListBucketVersions']);
+    expect(list?.Condition?.StringLike?.['s3:prefix']).toEqual([
+      'users/*',
+      'exports/*',
+      'exports-tmp/*',
+      'traces/*',
+      'audio/*',
+    ]);
+    const buckets = JSON.stringify(list?.Resource);
+    for (const b of ['StorageDocuments', 'StorageQuarantine', 'StorageTraces'])
+      expect(buckets).toContain(b);
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toContain('AccountDeletion');
+    const erase = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'AccountDeletionObjects',
+    );
+    const resources = asArray(erase?.Resource as unknown[] | undefined).map((r) =>
+      JSON.stringify(r),
+    );
+    expect(resources).toHaveLength(15);
+    for (const r of resources)
+      expect(r).toMatch(/\/(users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
+  });
+
+  it('T-701: account deletion prefixes match the worker, and no user-object bucket is locked', () => {
+    // A prefix on one side only would leave user data behind (watchdog on #258).
+    const src = readFileSync(
+      fileURLToPath(new URL('../../apps/workers/src/privacy/deletion.ts', import.meta.url)),
+      'utf8',
+    );
+    const block = /USER_OBJECT_PREFIXES = \[([^\]]*)\]/u.exec(src)?.[1] ?? '';
+    const worker = [...block.matchAll(/'([a-z-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
+    expect(worker).toEqual([...USER_OBJECT_PREFIXES]);
+    // A locked version cannot be deleted: the deletion step would retry forever.
+    for (const [id, b] of Object.entries(prod.findResources('AWS::S3::Bucket')))
+      if (/^Storage(Documents|Quarantine|Traces)/u.test(id))
+        expect(
+          (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled,
+          id,
+        ).toBeUndefined();
   });
 
   it('T-602: Transcribe start is pinned to the clean bucket, stt/ and the objects key; jobs are stt-*', () => {
@@ -544,8 +596,11 @@ describe('T-005 security acceptance', () => {
 
   it('T-602: audio purges may delete every version, only under the audio and stt/ prefixes', () => {
     for (const role of ['Workers', 'PrivacyWorkers']) {
-      const versioned = policyOf(prod, role).filter((st) =>
-        asArray(st.Action).includes('s3:DeleteObjectVersion'),
+      // Account deletion's own statement is pinned by the T-701 test above.
+      const versioned = policyOf(prod, role).filter(
+        (st) =>
+          asArray(st.Action).includes('s3:DeleteObjectVersion') &&
+          st.Sid !== 'AccountDeletionObjects',
       );
       expect(versioned).toHaveLength(1);
       const res = asArray(versioned[0]?.Resource as unknown[] | undefined).map((r) =>

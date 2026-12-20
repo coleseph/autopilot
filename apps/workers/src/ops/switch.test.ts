@@ -25,4 +25,20 @@ describe('parseSwitchArgs', () => {
     expect(() => parseSwitchArgs(['toggle', 'auto.kill', '--staff', STAFF])).toThrow('usage');
     expect(() => parseSwitchArgs(['status', 'now'])).toThrow('usage');
   });
+
+  it('parses min-version with a version or none, and refuses a malformed one (CO-8 part 2)', () => {
+    expect(parseSwitchArgs(['min-version', '1.4.0', '--staff', STAFF])).toEqual({
+      kind: 'min-version',
+      version: '1.4.0',
+      staffId: STAFF,
+    });
+    expect(parseSwitchArgs(['min-version', 'none', '--staff', STAFF])).toMatchObject({
+      version: null,
+    });
+    expect(() => parseSwitchArgs(['min-version', '1.4.0-beta', '--staff', STAFF])).toThrow(
+      'version',
+    );
+    expect(() => parseSwitchArgs(['min-version', '1.4.0'])).toThrow('usage');
+    expect(() => parseSwitchArgs(['min-version', '1.4.0', '--staff', 'bob'])).toThrow('--staff');
+  });
 });
