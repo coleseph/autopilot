@@ -1,6 +1,8 @@
 /**
  * The extension manifest, generated per build target from this one typed source (T-408 §3).
  *
+ * Content scripts run in every frame whose own URL is an adapter host (T-726), so a form embedded
+ * in another company's careers page is filled and that page gets no script and no host permission.
  * Permissions are exactly storage, sidePanel, activeTab and identity. Host access is the adapter
  * hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
  * loopback for the fixture server. There is no
@@ -26,7 +28,11 @@ export interface ContentScriptEntry {
   readonly matches: readonly string[];
   readonly js: readonly string[];
   readonly run_at: 'document_idle';
-  readonly all_frames: false;
+  /** Chrome matches `matches` against the frame's own URL, so this reaches only adapter-host frames. */
+  readonly all_frames: true;
+  /** about:blank, blob: and data: frames made by an adapter page never inherit the script. */
+  readonly match_origin_as_fallback: false;
+  readonly match_about_blank: false;
 }
 
 export interface ExtensionManifest {
@@ -95,7 +101,9 @@ export function manifestFor(input: ManifestInput): ExtensionManifest {
       ],
       js: [`content/${a.ats}.js`],
       run_at: 'document_idle' as const,
-      all_frames: false as const,
+      all_frames: true as const,
+      match_origin_as_fallback: false as const,
+      match_about_blank: false as const,
     })),
   };
 }

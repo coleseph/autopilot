@@ -14,7 +14,9 @@ import {
   currentDbScope,
   TenantScopeError,
   withSystemTx,
+  withSystemTxIfAny,
   withUserTx,
+  type PollingTxRequest,
   type SystemTxRequest,
 } from './tx.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
@@ -144,6 +146,45 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
         outbox: (await tx.execute(sql`SELECT count(*)::int AS n FROM outbox`)).rows[0]?.['n'],
       }));
       expect(result).toEqual({ profiles: 0, users: 0, outbox: 2 });
+    });
+
+    it('withSystemTxIfAny (T-711): only polling scopes, audited only when rows were touched', async () => {
+      const audits = async () =>
+        (
+          await tdb.pool.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM audit_events WHERE action = 'system_scope.use' AND reason LIKE 'poll%'",
+          )
+        ).rows[0]?.n;
+      const poll = { scope: 'outbox_drain' as const, reason: 'poll', traceId: 'trace-1' };
+      await withSystemTxIfAny(
+        db,
+        poll,
+        () => Promise.resolve([]),
+        (r) => r.length,
+      );
+      expect(await audits()).toBe(0);
+      await withSystemTxIfAny(
+        db,
+        poll,
+        () => Promise.resolve([1, 2]),
+        (r) => r.length,
+      );
+      expect(
+        (await tdb.pool.query("SELECT reason FROM audit_events WHERE reason LIKE 'poll%'")).rows,
+      ).toEqual([{ reason: 'poll (2 rows)' }]);
+      // Any other scope is refused at runtime too (the type already rejects it).
+      for (const scope of ['gmail_sync', 'retention_purge', 'ops_switch', 'llm_ledger_shared']) {
+        const other = { ...poll, scope } as unknown as PollingTxRequest;
+        await expect(
+          withSystemTxIfAny(
+            db,
+            other,
+            () => Promise.resolve([]),
+            () => 0,
+          ),
+        ).rejects.toBeInstanceOf(TenantScopeError);
+      }
+      expect(await audits()).toBe(1);
     });
 
     it('cross-user policies apply only to their own scope', async () => {

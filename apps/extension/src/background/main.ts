@@ -11,12 +11,13 @@ import type { CryptoLike } from './pkce.js';
 declare const __AUTOPILOT_API_ORIGIN__: string;
 declare const __AUTOPILOT_APP_ORIGIN__: string;
 declare const __AUTOPILOT_FILES_ORIGIN__: string;
+declare const __AUTOPILOT_BUILD_TARGET__: string;
 declare const chrome: ChromeApi;
 
 const target = readBuildTarget();
 if (!(BUILD_TARGETS as readonly string[]).includes(target)) throw new Error('unknown build target');
 
-startBackground(
+const background = startBackground(
   chrome,
   {
     target: target as BuildTarget,
@@ -26,3 +27,9 @@ startBackground(
   },
   { fetch: (input, init) => fetch(input, init), crypto: crypto as unknown as CryptoLike },
 );
+
+// End-to-end tests drive the panel's messages from outside the browser (a real side panel cannot be
+// opened headlessly). Only the `test` build has this; prod and staging builds drop the branch.
+if (__AUTOPILOT_BUILD_TARGET__ === 'test') {
+  (globalThis as { __autopilotTest?: unknown }).__autopilotTest = background;
+}

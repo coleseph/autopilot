@@ -306,6 +306,8 @@ export const outbox = pgTable(
     status: text('status').notNull(), // S0
     attempts: integer('attempts').default(0).notNull(), // S0
     availableAt: timestamp('available_at', TZ), // S0
+    lastErrorCode: text('last_error_code'), // S0: error code token of the last failed delivery (T-711)
+    leaseId: uuid('lease_id'), // S0: fencing token of the current claim (T-711)
     ...timestamps(),
   },
   (t) => [

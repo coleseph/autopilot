@@ -8,3 +8,4 @@ One per worker or operational procedure.
 - [extension-release.md](extension-release.md): one-time store and environment setup, and each browser extension release (T-408).
 - [api-process.md](api-process.md): building and running the API process, every environment variable and its dev fallback (T-701).
 - [workers-process.md](workers-process.md): the two worker roles, their variables, fallbacks, health endpoint and shutdown (T-701).
+- [admin-process.md](admin-process.md): the support console process, its variables, break-glass broker, egress and shutdown (T-701).
