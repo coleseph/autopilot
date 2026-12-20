@@ -48,6 +48,8 @@ describe('dev worker composition', () => {
       'local-kms',
       'memory-privacy-stores',
       'no-breakglass-review',
+      'no-stripe-hook',
+      'no-workos-hook',
     ]);
   });
 

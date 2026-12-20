@@ -2811,6 +2811,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "RdsIamAuth",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenRevokeOnDeletion",
+            },
+            {
               "Action": [
                 "s3:GetObject",
                 "s3:GetObjectVersion",
@@ -13539,6 +13560,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "RdsIamAuth",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenRevokeOnDeletion",
             },
             {
               "Action": [

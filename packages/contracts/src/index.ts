@@ -6,6 +6,7 @@ export * from './client-runtime';
 export * from './routes/index';
 export * from './routes/auth';
 export * from './routes/health';
+export * from './routes/catalog';
 export * from './routes/files';
 export * from './routes/experience';
 export * from './routes/openapi';

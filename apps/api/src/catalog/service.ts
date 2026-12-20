@@ -1,24 +1,34 @@
 /** Catalog use cases: handlers call these, never the database directly (doc 06 section 1). */
-import { searchTitles, type DataAccess, type TitleHit } from '@autopilot/db';
-import { attributionFor, type AttributionNotice } from './attribution.js';
+import type { TitleSearchResult } from '@autopilot/contracts';
+import { searchTitles, type Tx } from '@autopilot/db';
+import { attributionFor } from './attribution.js';
 
-export interface TitleSearchResult {
-  readonly hits: readonly TitleHit[];
-  /** Notices the caller must display next to these hits (T-201 AC3). */
-  readonly attributions: readonly AttributionNotice[];
-}
+/** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
+type UserTx = object;
 
 export interface CatalogService {
-  searchTitles(userId: string, query: string, limit?: number): Promise<TitleSearchResult>;
+  /** Runs in the route's user transaction (transactions do not nest). */
+  searchTitles(tx: UserTx, query: string, limit?: number): Promise<TitleSearchResult>;
 }
 
-export function createCatalogService(access: DataAccess): CatalogService {
+export function createCatalogService(): CatalogService {
   return {
-    async searchTitles(userId, query, limit) {
-      const hits = await access.withUserTx(userId, (tx) =>
-        searchTitles(tx, query, limit === undefined ? {} : { limit }),
-      );
-      return { hits, attributions: attributionFor(hits.map((h) => h.attribution)) };
+    async searchTitles(tx, query, limit) {
+      const hits = await searchTitles(tx as Tx, query, limit === undefined ? {} : { limit });
+      return {
+        hits: hits.map((h) => ({
+          id: h.id,
+          title: h.title,
+          familyId: h.familyId,
+          familyName: h.familyName,
+          onetCode: h.onetCode,
+          seniority: h.seniority,
+          attribution: h.attribution,
+        })),
+        attributions: attributionFor(
+          hits.flatMap((h) => (h.attribution === null ? [] : [h.attribution])),
+        ),
+      };
     },
   };
 }
