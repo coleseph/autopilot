@@ -16,7 +16,9 @@ import {
   QUEUE_STUCK_SECONDS,
   SECURITY_ALERTS,
   metricFilterPattern,
+  schedulerHeartbeat,
 } from '@autopilot/observability/alert-rules';
+import { SCHEDULED_JOBS } from '@autopilot/contracts';
 import type { EnvConfig } from '../config.js';
 
 export interface ObservabilityProps {
@@ -77,6 +79,7 @@ export class Observability extends Construct {
         periods?: number;
         description: string;
         operator?: cw.ComparisonOperator;
+        missing?: cw.TreatMissingData;
       },
     ): cw.Alarm => {
       const a = new cw.Alarm(this, alarmId, {
@@ -86,7 +89,7 @@ export class Observability extends Construct {
         threshold: p.threshold,
         evaluationPeriods: p.periods ?? 1,
         comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+        treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
       });
       a.addAlarmAction(action);
       return a;
@@ -178,6 +181,21 @@ export class Observability extends Construct {
       },
     );
     filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
+    // Scheduled jobs (T-703): successful and failed runs per job.
+    filter(
+      'SchedulerOk',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "ok" }`,
+      NS.workers,
+      'SchedulerRunOk',
+      { dimensions: { Job: '$.component' } },
+    );
+    filter(
+      'SchedulerFailed',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome != "ok" }`,
+      NS.workers,
+      'SchedulerRunFailed',
+      { dimensions: { Job: '$.component' } },
+    );
 
     filter(
       'KvUnavailable',
@@ -254,6 +272,29 @@ export class Observability extends Construct {
       statistic: 'Sum',
       period: Duration.minutes(5),
     });
+    // A missed heartbeat per scheduled job (T-703 AC 2): no successful run in two periods. No data
+    // counts as missed, so a job that stopped running at all alarms too.
+    for (const [job, spec] of Object.entries(SCHEDULED_JOBS)) {
+      const hb = schedulerHeartbeat(spec.everyMs);
+      alarm(
+        `scheduler-${job.replace(/[._]/g, '-')}-heartbeat`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'SchedulerRunOk',
+          dimensionsMap: { Job: job },
+          statistic: 'Sum',
+          period: Duration.minutes(hb.periodMinutes),
+        }),
+        {
+          threshold: 1,
+          periods: hb.periods,
+          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          missing: cw.TreatMissingData.BREACHING,
+          description: `Scheduled job ${job} has not completed in two periods (T-703)`,
+        },
+      );
+    }
+
     alarm('outbox-dead', outboxDead, {
       threshold: OUTBOX_DEAD_ALARM_THRESHOLD,
       description: 'An outbox message went dead (T-711): requeue it from the admin console',

@@ -174,3 +174,11 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
+export {
+  claimDueJobs,
+  ensureJobRuns,
+  finishJobRun,
+  readJobRuns,
+  type JobLease,
+  type JobRunState,
+} from './job-runs.js';
