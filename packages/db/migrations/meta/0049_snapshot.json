@@ -1,5 +1,5 @@
 {
-  "id": "c65c6e0f-4cb3-4bc5-90b1-d4465d8368a1",
+  "id": "411edd2e-79eb-48a3-adb6-6687bc8bd538",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5690,6 +5690,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "edited_at": {
+          "name": "edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_client_key": {
+          "name": "last_client_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5768,7 +5787,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "application_drafts_version_ck": {
+          "name": "application_drafts_version_ck",
+          "value": "\"application_drafts\".\"version\" >= 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.application_events": {
@@ -5830,6 +5854,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_key": {
+          "name": "client_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5881,6 +5911,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "application_events_client_key": {
+          "name": "application_events_client_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"application_events\".\"client_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -5917,7 +5969,7 @@
       "checkConstraints": {
         "application_events_to_state_ck": {
           "name": "application_events_to_state_ck",
-          "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+          "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
         }
       },
       "isRLSEnabled": false
@@ -6313,7 +6365,7 @@
       "checkConstraints": {
         "applications_state_ck": {
           "name": "applications_state_ck",
-          "value": "\"applications\".\"state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+          "value": "\"applications\".\"state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
         },
         "applications_lane_ck": {
           "name": "applications_lane_ck",

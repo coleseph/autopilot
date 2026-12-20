@@ -62,6 +62,7 @@ export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> =
   'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
+  'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
 });
 
 type Def<I> = WorkflowDefinition<I>;

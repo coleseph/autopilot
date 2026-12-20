@@ -7,7 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { applyTransition } from './applications.js';
+import { applyTransition, ClientKeyReusedError } from './applications.js';
+import { approvedAt, isApprovedForSubmit, reviseIfApproved } from './approval.js';
+import { loadApplicationDraft, saveApplicationDraft } from './application-drafts.js';
 import { recordUsage } from './billing.js';
 import { createDatabase, type Database } from './client.js';
 import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
@@ -102,6 +104,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
     ] as const) {
@@ -122,7 +125,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'queued>drafting',
       'drafting>drafted',
       'drafted>awaiting_review',
-      'awaiting_review>submitting',
+      'awaiting_review>approved',
+      'approved>submitting',
       'submitting>submitted',
     ]);
     expect(new Set(events.rows.map((r) => r.actor))).toEqual(new Set([actor]));
@@ -133,6 +137,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     );
     expect(topics.rows.map((r) => r.topic).sort()).toEqual(
       [
+        'application.approved',
         'notify.status_change',
         'workflow.draft',
         'workflow.ghost_timer',
@@ -148,6 +153,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
     ] as const) {
@@ -188,6 +194,114 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       appId,
     ]);
     expect(n.rowCount).toBe(0);
+  });
+
+  describe('T-708 approval', () => {
+    const toReview = async () => {
+      for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const)
+        await step(e);
+    };
+    const count = async (q: string) => (await tdb.pool.query(q, [appId])).rowCount ?? 0;
+
+    it('a repeat with the same client key writes nothing and answers the stored event (AC 2)', async () => {
+      await toReview();
+      const key = randomUUID();
+      const first = await step('approve', { clientKey: key });
+      const again = await step('approve', { clientKey: key });
+      expect(first.replayed).toBe(false);
+      expect(again).toMatchObject({ replayed: true, eventId: first.eventId, to: 'approved' });
+      expect(again.effects).toEqual([]);
+      expect(
+        await count(
+          "SELECT 1 FROM application_events WHERE application_id = $1 AND event = 'approve'",
+        ),
+      ).toBe(1);
+      expect(
+        await count(
+          "SELECT 1 FROM outbox WHERE topic = 'application.approved' AND payload->>'applicationId' = $1",
+        ),
+      ).toBe(1);
+      // A new key on an approved application is a real second approve: the edge refuses it.
+      await expect(step('approve', { clientKey: randomUUID() })).rejects.toBeInstanceOf(
+        InvalidTransitionError,
+      );
+      expect(await withUserTx(db, user, (tx) => isApprovedForSubmit(tx, appId))).toBe(true);
+    });
+
+    it('a client key is bound to its event and its actor', async () => {
+      await toReview();
+      const key = randomUUID();
+      await step('approve', { clientKey: key });
+      await expect(step('skip', { clientKey: key, reason: 'skip_other' })).rejects.toBeInstanceOf(
+        ClientKeyReusedError,
+      );
+      expect(await state()).toBe('approved');
+      await expect(
+        withUserTx(db, user, (tx) =>
+          applyTransition(tx, {
+            applicationId: appId,
+            event: 'approve',
+            actor: `user:${randomUUID()}`,
+            trace,
+            clientKey: key,
+          }),
+        ),
+      ).rejects.toBeInstanceOf(ClientKeyReusedError);
+    });
+
+    it('approvedAt and isApprovedForSubmit read only the approved state', async () => {
+      await toReview();
+      expect(await withUserTx(db, user, (tx) => isApprovedForSubmit(tx, appId))).toBe(false);
+      await step('approve');
+      const at = await withUserTx(db, user, (tx) => approvedAt(tx, appId));
+      expect(at).toBeInstanceOf(Date);
+      const revised = await withUserTx(db, user, (tx) =>
+        reviseIfApproved(tx, {
+          applicationId: appId,
+          actor,
+          reason: 'draft_edited',
+          trace,
+        }),
+      );
+      expect(revised).toBe(true);
+      expect(await state()).toBe('awaiting_review');
+      expect(await withUserTx(db, user, (tx) => approvedAt(tx, appId))).toBeNull();
+      // Not approved: a no-op.
+      expect(
+        await withUserTx(db, user, (tx) =>
+          reviseIfApproved(tx, { applicationId: appId, actor, reason: 'draft_edited', trace }),
+        ),
+      ).toBe(false);
+    });
+
+    it('a new draft run moves the version forward and revises an approval', async () => {
+      await toReview();
+      const save = () =>
+        withUserTx(db, user, (tx) =>
+          saveApplicationDraft(tx, { userId: user, applicationId: appId, resume: { roles: [] } }),
+        );
+      const version = async () =>
+        (await withUserTx(db, user, (tx) => loadApplicationDraft(tx, appId)))?.version;
+      await save();
+      expect(await version()).toBe(1);
+      await step('approve');
+      await save();
+      expect(await version()).toBe(2);
+      expect(await state()).toBe('awaiting_review');
+      const ev = await tdb.pool.query<{ actor: string; reason: string }>(
+        "SELECT actor, reason FROM application_events WHERE application_id = $1 AND event = 'revise'",
+        [appId],
+      );
+      expect(ev.rows).toEqual([{ actor: 'worker:draft', reason: 'draft_edited' }]);
+    });
+
+    it('needs-you after approval resumes to review, not to approved', async () => {
+      await toReview();
+      await step('approve');
+      await step('raise_needs_you', { reason: 'missing_answer' });
+      await step('resolve_needs_you');
+      expect(await state()).toBe('awaiting_review');
+    });
   });
 
   it('resumes needs_you to the state that raised it', async () => {

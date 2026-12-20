@@ -36,11 +36,66 @@ export interface ApplyTransitionInput {
   readonly actor: Actor;
   readonly reason?: TransitionReason;
   readonly trace: TraceRef;
+  /**
+   * T-708: the request's client key (a random UUID). When an event with this key already exists
+   * for the application, nothing is written and that event is returned (`replayed`); a key stored
+   * on a different event answers ClientKeyReusedError.
+   */
+  readonly clientKey?: string;
 }
 
 export interface AppliedTransition extends TransitionResult {
   readonly applicationId: string;
   readonly eventId: string;
+  /** True when this is a repeat of an earlier request with the same client key: nothing written. */
+  readonly replayed: boolean;
+}
+
+/** A client key that is already stored on another kind of event for this application (T-708). */
+export class ClientKeyReusedError extends Error {
+  constructor(readonly applicationId: string) {
+    super('client key already used for another action on this application');
+    this.name = 'ClientKeyReusedError';
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function replayOf(
+  tx: Tx,
+  applicationId: string,
+  clientKey: string,
+  event: ApplicationEvent,
+): Promise<AppliedTransition | null> {
+  const [prior] = await tx
+    .select({
+      id: applicationEvents.id,
+      event: applicationEvents.event,
+      fromState: applicationEvents.fromState,
+      toState: applicationEvents.toState,
+      actor: applicationEvents.actor,
+      reason: applicationEvents.reason,
+    })
+    .from(applicationEvents)
+    .where(
+      and(
+        eq(applicationEvents.applicationId, applicationId),
+        eq(applicationEvents.clientKey, clientKey),
+      ),
+    );
+  if (prior === undefined) return null;
+  if (prior.event !== event) throw new ClientKeyReusedError(applicationId);
+  return {
+    applicationId,
+    eventId: prior.id,
+    from: prior.fromState as ApplicationState,
+    to: prior.toState as ApplicationState,
+    event,
+    actor: ActorSchema.parse(prior.actor),
+    reason: (prior.reason ?? null) as TransitionReason | null,
+    effects: [],
+    replayed: true,
+  };
 }
 
 export class ApplicationNotFoundError extends Error {
@@ -120,6 +175,16 @@ export async function applyTransition(
     .where(eq(applications.id, input.applicationId))
     .for('update');
   if (row === undefined) throw new ApplicationNotFoundError(input.applicationId);
+  if (input.clientKey !== undefined) {
+    if (!UUID_RE.test(input.clientKey)) throw new Error('client key must be a uuid');
+    // After the row lock, so two concurrent requests with one key are serialised here.
+    const replay = await replayOf(tx, row.id, input.clientKey, event);
+    if (replay !== null) {
+      // The key binds the actor too: another user's request can never be answered from it.
+      if (replay.actor !== actor) throw new ClientKeyReusedError(row.id);
+      return replay;
+    }
+  }
 
   const resumeTo = event === 'resolve_needs_you' ? await resumeStateOf(tx, row.id) : undefined;
   const undoTo =
@@ -153,7 +218,14 @@ export async function applyTransition(
     .where(eq(applications.id, row.id));
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
 
-  const eventId = await insertEvent(tx, row.userId, row.id, result, input.trace.traceId);
+  const eventId = await insertEvent(
+    tx,
+    row.userId,
+    row.id,
+    result,
+    input.trace.traceId,
+    input.clientKey ?? null,
+  );
   for (const effect of result.effects) {
     await enqueueOutbox(tx, {
       userId: row.userId,
@@ -199,7 +271,7 @@ export async function applyTransition(
       });
     }
   }
-  return { ...result, applicationId: row.id, eventId };
+  return { ...result, applicationId: row.id, eventId, replayed: false };
 }
 
 async function insertEvent(
@@ -208,6 +280,7 @@ async function insertEvent(
   applicationId: string,
   result: TransitionResult,
   traceId: string | null,
+  clientKey: string | null,
 ): Promise<string> {
   const [inserted] = await tx
     .insert(applicationEvents)
@@ -220,6 +293,7 @@ async function insertEvent(
       actor: result.actor,
       reason: result.reason,
       traceId,
+      clientKey,
     })
     .returning({ id: applicationEvents.id });
   if (inserted === undefined) throw new Error('application_events insert returned no row');

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1031 columns: 5 S3, 69 S2, 615 S1, 342 S0.
+93 tables, 1035 columns: 5 S3, 69 S2, 619 S1, 342 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -894,6 +894,7 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
+| `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -930,6 +931,9 @@ Written only after the provenance validator passed; edits from the review screen
 | `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
 | `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
 | `prompt_version` | S1 |  |  |
+| `version` | S1 |  | draft version an approval names; each edit increments it (T-708) |
+| `edited_at` | S1 |  | time of the last review-screen edit (T-708) |
+| `last_client_key` | S1 |  | client key of the last edit, so a repeated edit is a no-op (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
