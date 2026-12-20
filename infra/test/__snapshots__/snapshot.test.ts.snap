@@ -6953,14 +6953,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputeWorkersTaskRoleB74E1683",
                   "Arn",
                 ],
               },
-              "") }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -18285,14 +18285,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputeWorkersTaskRoleB74E1683",
                   "Arn",
                 ],
               },
-              "") }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },

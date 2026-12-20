@@ -1023,8 +1023,11 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     );
     expect(filters).toHaveLength(1);
     const pattern = JSON.stringify(filters[0]);
-    expect(pattern).toContain('!=');
     expect(pattern).toContain('Decrypt');
+    // Both branches: another role, and any identity with no session issuer (user, root).
+    expect(pattern).toMatch(/sessionIssuer\.arn\s*!=/);
+    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    expect(pattern).toContain('||');
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'autopilot-prod-NotifyKeyOtherCaller',
       AlarmActions: Match.anyValue(),

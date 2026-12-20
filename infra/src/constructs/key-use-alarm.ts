@@ -60,12 +60,17 @@ export class KeyUseAlarm extends Construct {
           props.role.roleArn,
         ),
       );
+    // A comparison on a missing property never matches in a CloudWatch JSON filter, so identities
+    // with no session issuer (IAM users, root, federated callers) need their own branch.
     if (props.exceptRole !== undefined)
       terms.push(
-        logs.FilterPattern.stringValue(
-          '$.userIdentity.sessionContext.sessionIssuer.arn',
-          '!=',
-          props.exceptRole.roleArn,
+        logs.FilterPattern.any(
+          logs.FilterPattern.stringValue(
+            '$.userIdentity.sessionContext.sessionIssuer.arn',
+            '!=',
+            props.exceptRole.roleArn,
+          ),
+          logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
         ),
       );
     if (props.deniedOnly === true)
