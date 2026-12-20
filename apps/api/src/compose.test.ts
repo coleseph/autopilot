@@ -52,4 +52,24 @@ describe('composeApi guards (T-701)', () => {
     expect(composed.deps.auth.floors).toBeTypeOf('function');
     return composed.close();
   });
+
+  it("sends the provider back to the web app's /auth/callback, the route that exists", () => {
+    const composed = composeApi({ ...LOCAL, WEB_ORIGIN: 'http://localhost:3000' });
+    expect(composed.deps.auth.redirectUri).toBe('http://localhost:3000/auth/callback');
+    return composed.close();
+  });
+
+  it('with AUTH_DEV_EMAIL, the fake provider signs in straight back at the callback', async () => {
+    const composed = composeApi({ ...LOCAL, AUTH_DEV_EMAIL: 'dev@example.test' });
+    const { provider, redirectUri } = composed.deps.auth;
+    const url = new URL(provider.authorizationUrl({ state: 's1', redirectUri, maxAgeZero: false }));
+    expect(`${url.origin}${url.pathname}`).toBe(redirectUri);
+    expect(url.searchParams.get('state')).toBe('s1');
+    const signIn = await provider.authenticateWithCode(url.searchParams.get('code') ?? '', {
+      ip: '127.0.0.1',
+      userAgent: 'test',
+    });
+    expect(signIn.user).toMatchObject({ email: 'dev@example.test', emailVerified: true });
+    return composed.close();
+  });
 });

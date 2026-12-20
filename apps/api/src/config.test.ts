@@ -92,6 +92,13 @@ describe('loadBootConfig (T-701)', () => {
     },
   );
 
+  it('takes the dev:stack local KMS seed in dev and refuses it outside dev and test', () => {
+    const seed = Buffer.alloc(32, 7).toString('base64');
+    expect(loadBootConfig({ ...DEV_ENV, LOCAL_KMS_SEED: seed }).LOCAL_KMS_SEED).toHaveLength(32);
+    expect(paths({ ...DEV_ENV, LOCAL_KMS_SEED: 'short' })).toEqual(['LOCAL_KMS_SEED']);
+    expect(paths({ ...STAGING_ENV, LOCAL_KMS_SEED: seed })).toEqual(['LOCAL_KMS_SEED']);
+  });
+
   it('treats an empty string as unset', () => {
     expect(issues({ ...DEV_ENV, DATABASE_URL: '' })).toContainEqual({
       path: 'DATABASE_URL',
