@@ -8,9 +8,14 @@ import {
   profilesArchive,
   profilesCreate,
   profilesDuplicate,
+  profilesGet,
   profilesList,
   profilesMakeDefault,
+  profilesTitlesPut,
+  profilesUpdate,
+  catalogTitlesSearch,
   type Profile,
+  type TitleSearchResult,
 } from '@autopilot/contracts';
 import { callForm, type FormOutcome } from './form-api.js';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
@@ -73,4 +78,49 @@ export function runProfileAction(
   profileId: string,
 ): Promise<FormOutcome<Profile>> {
   return callForm(deps, (opts) => callRoute(ACTIONS[action], { params: { profileId } }, opts));
+}
+
+export function loadProfile(deps: ApiDeps, profileId: string): Promise<Outcome<Profile>> {
+  return call(deps, (opts) => callRoute(profilesGet, { params: { profileId } }, opts));
+}
+
+export interface ProfileSettings {
+  readonly name: string;
+  readonly autonomy: 'manual' | 'one_tap' | null;
+  readonly dailyCap: number | null;
+  readonly weeklyCap: number | null;
+  readonly fitThreshold: number | null;
+  readonly contactEmailOverride: string | null;
+}
+
+/** Saves the whole settings form: a blank optional field clears the setting (null). */
+export function updateProfile(
+  deps: ApiDeps,
+  profileId: string,
+  input: ProfileSettings,
+): Promise<FormOutcome<Profile>> {
+  return callForm(deps, (opts) =>
+    callRoute(profilesUpdate, { params: { profileId }, body: input }, opts),
+  );
+}
+
+export function saveTitles(
+  deps: ApiDeps,
+  profileId: string,
+  titleIds: readonly string[],
+): Promise<FormOutcome<Profile>> {
+  return callForm(deps, (opts) =>
+    callRoute(
+      profilesTitlesPut,
+      {
+        params: { profileId },
+        body: { titles: titleIds.map((titleId, priority) => ({ titleId, priority })) },
+      },
+      opts,
+    ),
+  );
+}
+
+export function searchTitles(deps: ApiDeps, q: string): Promise<Outcome<TitleSearchResult>> {
+  return call(deps, (opts) => callRoute(catalogTitlesSearch, { query: { q } }, opts));
 }
