@@ -21,6 +21,7 @@ export interface ComputeProps {
     readonly secrets: kms.IKey;
     readonly telemetry: kms.IKey;
     readonly credentials: kms.IKey;
+    readonly notify: kms.IKey;
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -54,6 +55,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'stripe-secret-key',
     'stripe-webhook-secret',
     'kv-key-secret',
+    // T-717: derive the unsubscribe token and suppression hashes (K_notify).
+    'notify-hmac-key',
   ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [
@@ -62,6 +65,7 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'google-oauth-client',
     'stripe-secret-key',
     'stripe-billing-hmac-key',
+    'notify-hmac-key',
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
@@ -80,6 +84,18 @@ const gmailTokenContext = {
     'kms:EncryptionContext:column': 'enc_refresh_token',
   },
   Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
+};
+
+/**
+ * The context every push-secret call must carry (T-717 §13): the fixed purpose, plus the user and
+ * subscription ids, so a ciphertext cannot be replayed onto another subscription.
+ */
+const pushContext = {
+  StringEquals: { 'kms:EncryptionContext:purpose': 'push' },
+  Null: {
+    'kms:EncryptionContext:user_id': 'false',
+    'kms:EncryptionContext:subscription_id': 'false',
+  },
 };
 
 export class Compute extends Construct {
@@ -253,6 +269,16 @@ export class Compute extends Construct {
       }),
     );
 
+    // Push subscription secrets (T-717): the API seals at subscribe and can never open one.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PushSecretSealOnly',
+        actions: ['kms:Encrypt'],
+        resources: [keys.notify.keyArn],
+        conditions: pushContext,
+      }),
+    );
+
     // Workers get the objects key only, and only through S3 for their buckets.
     const workers = this.mkTaskRole(
       'Workers',
@@ -281,6 +307,17 @@ export class Compute extends Construct {
         actions: ['kms:Decrypt'],
         resources: [keys.credentials.keyArn],
         conditions: gmailTokenContext,
+      }),
+    );
+
+    // Only the notify job opens a push secret. The task role is shared with the other worker
+    // loops, so the CloudTrail alarm on any other caller (platform-stack) is the second control.
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PushSecretOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.notify.keyArn],
+        conditions: pushContext,
       }),
     );
 

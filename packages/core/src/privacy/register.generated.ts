@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '79b0027124bb063d5f6419e38d8ba9b142ff2a24af5ab2a27594413628b38616';
+export const REGISTER_HASH = 'dc70ae228db196270bc70278f89069c165f72a44ee839f350d121eabcef42c92';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -5559,6 +5559,122 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'notification_unsubscribe_tokens',
+    owner: 'system',
+    retention: 'with the user (deleted with the account)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'token_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'generation',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'email_suppressions',
+    owner: 'system',
+    retention: 'kept indefinitely (delivery proof)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_message_id_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'email_soft_bounces',
+    owner: 'system',
+    retention: '7 days (pruned on write)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
         flags: '',
       },
     ],

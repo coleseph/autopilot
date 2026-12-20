@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b83149606afb4c1efcf3dc17b2b6202b126e8466ad3db0e70828103333994c45';
+export const REGISTER_HASH = '1083ec42c337808ada9fb11d4c04e93d731ff7a3d4b119029e3748768b19bae6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -259,6 +259,18 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_rules.updated_at': { cls: 'S1', flags: '' },
   'email_rules.user_id': { cls: 'S1', flags: '' },
   'email_rules.version': { cls: 'S1', flags: '' },
+  'email_soft_bounces.address_hash': { cls: 'S2', flags: 'H' },
+  'email_soft_bounces.created_at': { cls: 'S0', flags: '' },
+  'email_soft_bounces.id': { cls: 'S0', flags: '' },
+  'email_soft_bounces.key_version': { cls: 'S0', flags: '' },
+  'email_soft_bounces.updated_at': { cls: 'S0', flags: '' },
+  'email_suppressions.address_hash': { cls: 'S2', flags: 'H' },
+  'email_suppressions.created_at': { cls: 'S0', flags: '' },
+  'email_suppressions.id': { cls: 'S0', flags: '' },
+  'email_suppressions.key_version': { cls: 'S0', flags: '' },
+  'email_suppressions.reason': { cls: 'S0', flags: '' },
+  'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
+  'email_suppressions.updated_at': { cls: 'S0', flags: '' },
   'entitlements.agent_drafts_week': { cls: 'S1', flags: '' },
   'entitlements.catalog_version': { cls: 'S1', flags: '' },
   'entitlements.computed_at': { cls: 'S1', flags: '' },
@@ -607,6 +619,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'needs_you_items.updated_at': { cls: 'S1', flags: '' },
   'needs_you_items.user_id': { cls: 'S1', flags: '' },
   'needs_you_items.workflow_id': { cls: 'S1', flags: '' },
+  'notification_unsubscribe_tokens.created_at': { cls: 'S0', flags: '' },
+  'notification_unsubscribe_tokens.generation': { cls: 'S0', flags: '' },
+  'notification_unsubscribe_tokens.id': { cls: 'S0', flags: '' },
+  'notification_unsubscribe_tokens.key_version': { cls: 'S0', flags: '' },
+  'notification_unsubscribe_tokens.token_hash': { cls: 'S2', flags: 'H' },
+  'notification_unsubscribe_tokens.updated_at': { cls: 'S0', flags: '' },
+  'notification_unsubscribe_tokens.user_id': { cls: 'S1', flags: '' },
   'notifications.channel': { cls: 'S1', flags: '' },
   'notifications.created_at': { cls: 'S1', flags: '' },
   'notifications.dedupe_key': { cls: 'S1', flags: '' },

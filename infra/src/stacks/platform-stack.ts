@@ -245,6 +245,18 @@ export class PlatformStack extends Stack {
         'The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), ' +
         'so any call is an incident: follow the data key exposure playbook.',
     });
+    // T-717 §13: the push-secret key may be opened by the workers role only. Any other principal
+    // calling Decrypt on it (the API role, a human, a stray service) is an incident.
+    new KeyUseAlarm(this, 'NotifyKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.notify,
+      name: 'NotifyKeyOtherCaller',
+      exceptRole: this.compute.taskRoles.workers,
+      threshold: 1,
+      description:
+        'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
+        'Find the caller in CloudTrail and rotate the affected subscriptions.',
+    });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,
       name: 'DataKeyDecryptDenied',
