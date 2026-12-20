@@ -2,6 +2,7 @@
  * T-202 API integration tests against real Postgres 16 (RLS, constraints, advisory locks).
  * Skipped when DATABASE_URL is unset (see docs/design/T-003.md section 7).
  */
+import { createCatalogService } from '../catalog/service.js';
 import { createApplicationsService } from '../applications/service';
 import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createEicarScanner } from '../files/scanner';
@@ -140,6 +141,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         }),
         voice: createVoiceService(),
         preferences: createPreferencesService(),
+        catalog: createCatalogService(),
         gmail: fakeGmail,
         answers: fakeAnswers,
         experience: fakeExperience,
@@ -180,6 +182,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
     await app.close();
     await data.close();
     await tdb.drop();
+  });
+
+  it('T-701: title search runs in the user transaction and returns hits with their notices', async () => {
+    const res = await call(A, 'GET', '/v1/catalog/titles?q=t202%20backend&limit=5');
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<{ hits: { title: string; score?: number }[]; attributions: unknown[] }>();
+    expect(body.hits.map((h) => h.title)).toContain('t202 backend engineer');
+    expect(body.hits.every((h) => h.score === undefined)).toBe(true);
+    expect((await call(A, 'GET', '/v1/catalog/titles?q=')).statusCode).toBe(400);
+    expect((await call(A, 'GET', `/v1/catalog/titles?q=${'x'.repeat(121)}`)).statusCode).toBe(400);
   });
 
   it('creates profiles: first becomes default, names are unique, other users cannot see them', async () => {
