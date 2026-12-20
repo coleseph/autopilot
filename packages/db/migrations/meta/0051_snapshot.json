@@ -1,5 +1,5 @@
 {
-  "id": "8ec31a7f-2d95-49d1-b6df-9f977659a4ff",
+  "id": "c8837d3c-62ff-4b52-b97d-9ad70e1b1814",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -172,6 +172,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "audience": {
           "name": "audience",
           "type": "text",
@@ -226,6 +232,27 @@
           "columns": [
             {
               "expression": "refresh_family_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "extension_pairings_installation_idx": {
+          "name": "extension_pairings_installation_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "installation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
