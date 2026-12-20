@@ -13,9 +13,10 @@ export interface HotRoute {
   readonly maxErrorRate: number;
 }
 
-/** Not yet routes: an applications list and a GET fill-session. Add them here when they exist. */
+/**
+ * `/v1/auth/me` is left out on purpose: its contract allows 10 requests a minute per user, so a
+ * steady-load run cannot drive it. Not yet routes: an applications list and a GET fill-session. Add them here when they exist. */
 export const HOT_ROUTES: readonly HotRoute[] = [
-  { id: 'auth.me', method: 'GET', path: '/v1/auth/me', p95BudgetMs: 50, maxErrorRate: 0 },
   {
     id: 'queue.list',
     method: 'GET',
@@ -24,6 +25,13 @@ export const HOT_ROUTES: readonly HotRoute[] = [
     maxErrorRate: 0,
   },
   { id: 'needs_you.list', method: 'GET', path: '/v1/needs-you', p95BudgetMs: 100, maxErrorRate: 0 },
+  {
+    id: 'interviews.list',
+    method: 'GET',
+    path: '/v1/interviews',
+    p95BudgetMs: 100,
+    maxErrorRate: 0,
+  },
   { id: 'profiles.list', method: 'GET', path: '/v1/profiles', p95BudgetMs: 100, maxErrorRate: 0 },
 ];
 
