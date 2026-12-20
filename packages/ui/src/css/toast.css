@@ -1,0 +1,69 @@
+/* Toasts (T-719 section 7.9). */
+.ap-toasts {
+  position: fixed;
+  inset-block-end: var(--ap-space-3);
+  inset-inline-end: var(--ap-space-3);
+  z-index: var(--ap-z-toast);
+  display: grid;
+  gap: var(--ap-space-2);
+  width: min(24rem, calc(100vw - 2 * var(--ap-space-3)));
+  pointer-events: none;
+}
+.ap-toasts__region {
+  display: grid;
+  gap: var(--ap-space-2);
+}
+.ap-toast {
+  display: flex;
+  gap: var(--ap-space-2);
+  align-items: flex-start;
+  padding: var(--ap-space-3);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  background: var(--ap-raised);
+  color: var(--ap-text);
+  box-shadow: var(--ap-shadow-2);
+  pointer-events: auto;
+}
+.ap-toast[data-tone='success'] {
+  border-inline-start: 4px solid var(--ap-tone-success-fg);
+}
+.ap-toast[data-tone='info'] {
+  border-inline-start: 4px solid var(--ap-tone-info-fg);
+}
+.ap-toast[data-tone='danger'] {
+  border-inline-start: 4px solid var(--ap-tone-danger-fg);
+}
+.ap-toast__text {
+  flex: 1;
+  min-width: 0;
+}
+.ap-toast__title {
+  margin: 0;
+  font-weight: 600;
+}
+.ap-toast__description {
+  margin: var(--ap-space-1) 0 0;
+  color: var(--ap-text-muted);
+  font-size: var(--ap-text-sm);
+}
+.ap-toast__action {
+  min-height: 44px;
+  padding: 0 var(--ap-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ap-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ap-toast__close {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 47.99rem) {
+  .ap-toasts {
+    inset-inline: var(--ap-space-2);
+    width: auto;
+  }
+}
