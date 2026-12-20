@@ -4,8 +4,11 @@ import contextlib, io, json, os, runpy, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from items import I
 OPEN_FROM_EARLIER = ["T-409"]
+# Items added after the W7 runners started (mobile readiness review, 2026-12-20). They are kept out of
+# the simulated lists so existing assignments do not reshuffle; the watchdog assigns them (see below).
+ADDED_LATE = ["T-730", "T-731", "T-732", "T-733"]
 NO, NS = (str(int(sys.argv[1])), str(int(sys.argv[2]))) if len(sys.argv) > 2 else ("3", "5")
-done = ",".join(i['id'] for i in I if i['wave'] < 7 and i['id'] not in OPEN_FROM_EARLIER)
+done = ",".join(i['id'] for i in I if (i['wave'] < 7 and i['id'] not in OPEN_FROM_EARLIER) or i['id'] in ADDED_LATE)
 # lanes.py is a script that reads sys.argv; run it in this process and capture what it prints.
 _buf, _argv = io.StringIO(), sys.argv
 sys.argv = ['lanes.py', NO, NS, done, '--json']
@@ -21,7 +24,7 @@ o = ["# 13 — W7 runner hit lists (Audit 1 remediation)\n",
      f"Computed for {NO} Opus 5.5 and {NS} Sonnet 5.5 builders. Simulated finish: {L['span']} size-units (S=1, M=2, L=3, XL=5). With fewer runners, rerun the tool with the counts you have.\n",
      "A `-design` task writes only `docs/design/T-xxx.md`. Items marked Opus review in doc 08, and any diff in an invariant carrier (doc 09 §3), need the watchdog's approval before merge.\n",
      "## Start order at a glance\n",
-     "- **No dependencies, start now:** " + ", ".join(i['id'] for i in I if i['wave'] == 7 and not i['deps']) + ", and " + ", ".join(OPEN_FROM_EARLIER) + ".",
+     "- **No dependencies, start now:** " + ", ".join(i['id'] for i in I if i['wave'] == 7 and not i['deps'] and i['id'] not in ADDED_LATE) + ", and " + ", ".join(OPEN_FROM_EARLIER) + ".",
      "- **T-701 unblocks** T-702, T-703, T-704, T-716, T-717, T-718 and T-729; **T-719 unblocks** every screen item (T-720 to T-724).",
      "- **T-728** (the full-stack system test) is the wave's exit gate and runs last.\n",
      "## Hit lists\n"]
@@ -36,6 +39,12 @@ for r, lst in L['lists'].items():
             title, size = it['title'], it['size']
             if it['model'] == 'OS': deps = [iid + '-design'] + deps
         o.append(f"| {n} | {tid} | {title} | {size} | {it['pri']} | {', '.join(deps) or '—'} |")
+o.append("\n## Added after start (watchdog assigns)\n")
+o.append("Added 2026-12-20 from the mobile readiness review. Not in the simulated lists above, so running lanes keep their order. The watchdog gives each to the next free runner of the stated model once its dependencies merge; `OS` items start with a `-design` task for an Opus runner.\n")
+o.append("| Task | Title | Model | Size | Priority | Waits on |"); o.append("|---|---|---|---|---|---|")
+for iid in ADDED_LATE:
+    it = byid[iid]
+    o.append(f"| {iid} | {it['title']} | {it['model']} | {it['size']} | {it['pri']} | {', '.join(it['deps']) or '—'} |")
 o.append("")
 open(os.path.join(HERE, '..', '13_W7_RUNNER_HIT_LISTS.md'), 'w').write("\n".join(o))
 for r, lst in L['lists'].items(): print(r, ' '.join(t['task'] for t in lst))
