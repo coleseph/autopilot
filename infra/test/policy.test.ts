@@ -981,6 +981,7 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
       'autopilot-prod-KvNearFull',
       'autopilot-prod-kv-unavailable',
       'autopilot-prod-crawl-budget-unavailable',
+      'autopilot-prod-crawl-host-budget-high',
     ]) {
       t.hasResourceProperties('AWS::CloudWatch::Alarm', {
         AlarmName: name,

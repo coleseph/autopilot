@@ -2,6 +2,7 @@
  * Wires the discovery fetch stack (T-301): safe fetcher -> host limiter -> robots for crawls. With
  * `sharedBudget` (T-714) every request start also draws from the budget all workers share.
  */
+import { budgetFor as policyBudgetFor } from './crawl-policy.js';
 import { createSafeFetcher, type FetchLimits, type Fetcher } from './fetcher.js';
 import {
   SharedHostLimiter,
@@ -28,8 +29,13 @@ export interface DiscoveryRuntimeOptions {
   readonly hostPolicy?: HostPolicy;
   readonly hostOverrides?: Readonly<Record<string, HostPolicy>>;
   readonly clock?: Clock;
-  /** T-714: the shared per-host budget. Production workers always set it (AB-04). */
-  readonly sharedBudget?: Omit<SharedHostLimiterOptions, 'clock'>;
+  /**
+   * T-714: the shared per-host budget. Production workers always set it (AB-04). `budgetFor`
+   * defaults to CRAWL_POLICY, lowered by any robots.txt Crawl-delay the runtime has cached.
+   */
+  readonly sharedBudget?: Omit<SharedHostLimiterOptions, 'clock' | 'budgetFor'> & {
+    readonly budgetFor?: SharedHostLimiterOptions['budgetFor'];
+  };
 }
 
 export interface DiscoveryRuntime {
@@ -50,19 +56,29 @@ export function createDiscoveryRuntime(options: DiscoveryRuntimeOptions): Discov
     ...(options.allowHost === undefined ? {} : { allowHost: options.allowHost }),
   });
   const limiter = new HostLimiter(options.hostPolicy, clock, options.hostOverrides);
+  // The budget reads robots' cached Crawl-delay; robots is set below, after the fetcher exists.
+  const late: { robots?: RobotsCache } = {};
   const shared =
     options.sharedBudget === undefined
       ? undefined
-      : new SharedHostLimiter(limiter, { ...options.sharedBudget, clock });
+      : new SharedHostLimiter(limiter, {
+          ...options.sharedBudget,
+          budgetFor:
+            options.sharedBudget.budgetFor ??
+            ((host) => policyBudgetFor(host, late.robots?.crawlDelayMsFor(host))),
+          clock,
+        });
   const fetcher =
     shared === undefined
       ? politeFetcher(safe, limiter, clock)
       : sharedPoliteFetcher(safe, shared, clock);
   const productToken = options.userAgent.split('/')[0] ?? options.userAgent;
+  const robots = new RobotsCache(fetcher, productToken, clock);
+  late.robots = robots;
   return {
     fetcher,
     limiter,
-    robots: new RobotsCache(fetcher, productToken, clock),
+    robots,
     ...(shared === undefined ? {} : { shared }),
   };
 }
