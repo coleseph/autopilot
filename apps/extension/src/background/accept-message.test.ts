@@ -5,6 +5,17 @@ import { EXT_ID, PANEL_URL, contentSender, panelSender } from './test-helpers.js
 const ctx: AcceptContext = { extensionId: EXT_ID, target: 'prod', panelUrl: PANEL_URL };
 const devCtx: AcceptContext = { ...ctx, target: 'dev' };
 const ready = { type: 'page.ready', ats: 'greenhouse' };
+const embedReady = {
+  type: 'page.ready',
+  ats: 'greenhouse',
+  embed: {
+    depth: 1,
+    topOrigin: 'https://careers.acme.com',
+    width: 800,
+    height: 900,
+    visible: true,
+  },
+};
 const LI = 'https://www.linkedin.com/jobs/view/1';
 
 describe('acceptMessage (T-408 §5)', () => {
@@ -31,13 +42,33 @@ describe('acceptMessage (T-408 §5)', () => {
       ['unserialisable', contentSender(), { type: 'plan.request', n: 10n }, 'too_large'],
       ['tab without id', contentSender({ tab: {} }), ready, 'no_tab'],
       ['tab without url', contentSender({ url: undefined as unknown as string }), ready, 'no_tab'],
-      ['subframe', contentSender({ frameId: 3 }), ready, 'subframe'],
+      [
+        'subframe without a document id',
+        contentSender({ frameId: 3, documentId: undefined as unknown as string }),
+        embedReady,
+        'no_document',
+      ],
+      [
+        'top frame without a document id',
+        contentSender({ documentId: undefined as unknown as string }),
+        ready,
+        'no_document',
+      ],
       [
         'frame id missing',
         contentSender({ frameId: undefined as unknown as number }),
         ready,
-        'subframe',
+        'no_tab',
       ],
+      [
+        'subframe on a non-adapter host',
+        contentSender({ frameId: 3, url: 'https://evil.example/embed' }),
+        embedReady,
+        'host_not_allowed',
+      ],
+      ['subframe on LinkedIn', contentSender({ frameId: 3, url: LI }), embedReady, 'blocked_site'],
+      ['subframe page.ready without a report', contentSender({ frameId: 3 }), ready, 'invalid'],
+      ['top frame page.ready with a report', contentSender(), embedReady, 'invalid'],
       ['LinkedIn', contentSender({ url: LI, tab: { id: 1, url: LI } }), ready, 'blocked_site'],
       [
         'Indeed',
@@ -111,6 +142,8 @@ describe('acceptMessage (T-408 §5)', () => {
         from: 'content',
         msg: raw,
         tabId: 7,
+        frameId: 0,
+        documentId: 'doc-1',
         url: 'https://boards.greenhouse.io/acme/jobs/123',
         ats: 'greenhouse',
       });
@@ -123,6 +156,22 @@ describe('acceptMessage (T-408 §5)', () => {
       { type: 'pair.start' },
       { type: 'pair.disconnect' },
     ])('panel %j', (raw) => {
+      expect(acceptMessage(ctx, panelSender(), raw)).toEqual({ ok: true, from: 'panel', msg: raw });
+    });
+
+    it('a subframe on an adapter host, with its frame and document ids from the sender', () => {
+      const s = contentSender({ frameId: 3, documentId: 'doc-9' });
+      expect(acceptMessage(ctx, s, embedReady)).toMatchObject({
+        ok: true,
+        tabId: 7,
+        frameId: 3,
+        documentId: 'doc-9',
+      });
+      expect(acceptMessage(ctx, s, { type: 'plan.request' })).toMatchObject({ frameId: 3 });
+    });
+
+    it('a panel fill may name a frame', () => {
+      const raw = { type: 'panel.fill', tabId: 3, frameId: 2 };
       expect(acceptMessage(ctx, panelSender(), raw)).toEqual({ ok: true, from: 'panel', msg: raw });
     });
 

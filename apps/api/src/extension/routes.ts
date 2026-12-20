@@ -23,7 +23,7 @@ export function registerExtensionRoutes(app: FastifyInstance): void {
 
   defineRoute(app, extensionFillSession, {
     handler: async (c) => {
-      const r = await svc().fillSession(uid(c), c.body.url);
+      const r = await svc().fillSession(uid(c), c.body.url, c.body.embeddedIn?.host);
       // The service already validated the plan with FillPlanSchema; the contract carries it opaquely.
       return { ...r, plan: r.plan as unknown as Record<string, unknown> };
     },
