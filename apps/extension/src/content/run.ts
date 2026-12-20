@@ -1,6 +1,6 @@
 /**
  * The content script, shared by every ATS (T-408 §7). It runs in the isolated world of the top
- * frame of an allowlisted ATS page, which is hostile input (TM-EXT-01):
+ * frame of an allowlisted ATS page (or an allowlisted frame embedded in another site's page, T-726), which is hostile input (TM-EXT-01):
  *
  * - It talks only to its own background. It never injects page scripts, never `eval`s and exposes
  *   nothing on `window`.
@@ -27,7 +27,13 @@ import {
   type UploadFile,
 } from '@autopilot/ats-core';
 import { z } from 'zod';
-import { FileReply, MAX_FILE_BYTES, type ContentMessage, type FillSummary } from '../messages.js';
+import {
+  FileReply,
+  MAX_FILE_BYTES,
+  type ContentMessage,
+  type EmbedReport,
+  type FillSummary,
+} from '../messages.js';
 import { drawOverlay, type Mark } from './overlay.js';
 
 /** What a content script needs from an adapter: parsing, steps and page markers. No submit. */
@@ -69,7 +75,50 @@ const PlanReply = z.object({
 const Inbound = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill.start') }),
   z.strictObject({ type: z.literal('page.info') }),
+  z.strictObject({ type: z.literal('embed.probe') }),
 ]);
+
+/** How long to wait for an Intersection Observer v2 verdict before reporting none. */
+const VISIBILITY_WAIT_MS = 1500;
+const clampPx = (n: number) => Math.max(0, Math.min(100_000, Math.round(n)));
+
+/**
+ * Where this frame sits, from what the browser knows (T-726 §2.3). `ancestorOrigins` is filled in
+ * by the browser and neither page can set it. `visible` is Intersection Observer v2: true only
+ * when the form is on screen, not covered and not made transparent; when the browser has no v2 the
+ * flag is left out, which the background treats as "not visible", never as "allowed".
+ */
+export async function reportEmbed(doc: Document, withVisibility: boolean): Promise<EmbedReport> {
+  const view = doc.defaultView;
+  const ancestors = view?.location.ancestorOrigins;
+  const depth = ancestors?.length ?? 0;
+  const top = depth > 0 ? (ancestors?.item(depth - 1) ?? null) : null;
+  const base = {
+    depth: Math.min(depth, 50),
+    topOrigin: top === null ? null : top.slice(0, 300),
+    width: clampPx(view?.innerWidth ?? 0),
+    height: clampPx(view?.innerHeight ?? 0),
+  };
+  if (!withVisibility || view === null || !('IntersectionObserver' in view)) return base;
+  const root = doc.querySelector('form') ?? doc.body;
+  const visible = await new Promise<boolean | undefined>((resolve) => {
+    const timer = setTimeout(() => {
+      io.disconnect();
+      resolve(undefined);
+    }, VISIBILITY_WAIT_MS);
+    const io = new view.IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1) as { isVisible?: boolean } | undefined;
+        clearTimeout(timer);
+        io.disconnect();
+        resolve(typeof entry?.isVisible === 'boolean' ? entry.isVisible : undefined);
+      },
+      { threshold: [0.1], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
+    );
+    io.observe(root);
+  });
+  return visible === undefined ? base : { ...base, visible };
+}
 
 export function summaryOf(result: FillResult, needsYou: number, skipped: number): FillSummary {
   const cap = (n: number) => Math.min(n, 1000);
@@ -187,6 +236,12 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
       respond({ title: doc.title.slice(0, 1000) });
       return undefined;
     }
+    if (msg.data.type === 'embed.probe') {
+      void reportEmbed(doc, true).then(respond, () => {
+        respond({ error: 'failed' });
+      });
+      return true;
+    }
     void fill().then(
       (s) => {
         respond({ ok: s !== null });
@@ -202,7 +257,11 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
     // A page after the user's submit reports what it shows; the background ignores it unless a
     // trusted submit was seen in this tab in the last 10 minutes.
     await send({ type: 'outcome.detected', outcome: detectOutcome(spec, captureDomSnapshot(doc)) });
-    const r = ReadyReply.safeParse(await send({ type: 'page.ready', ats: spec.ats }));
+    const embedded = doc.defaultView !== null && doc.defaultView.parent !== doc.defaultView;
+    const embed = embedded ? await reportEmbed(doc, false) : undefined;
+    const r = ReadyReply.safeParse(
+      await send({ type: 'page.ready', ats: spec.ats, ...(embed === undefined ? {} : { embed }) }),
+    );
     if (r.success && r.data.fill) await fill();
     else watchSubmit();
   };

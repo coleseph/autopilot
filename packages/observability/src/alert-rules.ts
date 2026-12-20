@@ -71,9 +71,16 @@ export const METRIC_EVENTS = {
   llmCall: 'llm.call',
   queueDepth: 'queue.depth',
   transition: 'application.transition',
+  /** One line per failed outbox delivery (T-711): topic, attempt, error code, trace id. */
+  outboxFailed: 'outbox.failed',
+  /** One line per outbox row that went dead (T-711); alarms at the first one. */
+  outboxDead: 'outbox.dead',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
 } as const;
+
+/** An outbox row went dead: alarm on the first (T-711 AC 4); requeue from the admin console. */
+export const OUTBOX_DEAD_ALARM_THRESHOLD = 1;
 
 /** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */
 export const LLM_BUDGET_SHARE = 0.5;

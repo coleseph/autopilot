@@ -1,0 +1,133 @@
+/*
+ * Design tokens (T-719 section 3). The only source of colour, space, type and radius values.
+ * Components refer to these names, never to raw values. tokens.test.ts checks every colour pair
+ * for WCAG contrast in both themes, and that the two dark blocks below are identical.
+ *
+ * Dark values are written twice because CSS has no mixins: once for the system preference
+ * (unless the user chose Light) and once for an explicit data-theme="dark".
+ */
+:root {
+  color-scheme: light;
+
+  --ap-bg: #ffffff;
+  --ap-surface: #f6f7f9;
+  --ap-raised: #ffffff;
+  --ap-sunken: #eef0f3;
+  --ap-border: #d5d9e0;
+  --ap-border-strong: #6b7380;
+  --ap-text: #14181f;
+  --ap-text-muted: #4a5361;
+  --ap-primary: #1d4ed8;
+  --ap-primary-hover: #1e40af;
+  --ap-on-primary: #ffffff;
+  --ap-danger: #b42318;
+  --ap-focus: #0b5fff;
+  --ap-highlight: #fff2a8;
+  --ap-tone-neutral-fg: #374151;
+  --ap-tone-neutral-bg: #eef0f3;
+  --ap-tone-info-fg: #1d4ed8;
+  --ap-tone-info-bg: #e8effd;
+  --ap-tone-success-fg: #05603a;
+  --ap-tone-success-bg: #e3f4ea;
+  --ap-tone-warning-fg: #7a4a00;
+  --ap-tone-warning-bg: #fdf1d8;
+  --ap-tone-danger-fg: #a11b12;
+  --ap-tone-danger-bg: #fdeceb;
+  --ap-shadow-1: 0 1px 3px rgb(20 24 31 / 14%);
+  --ap-shadow-2: 0 8px 24px rgb(20 24 31 / 18%);
+
+  --ap-primary-text: var(--ap-on-primary); /* T-110 name, until T-720 removes its last use */
+
+  --ap-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ap-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --ap-font-size: 1rem;
+  --ap-text-xs: 0.75rem;
+  --ap-text-sm: 0.875rem;
+  --ap-text-md: 1rem;
+  --ap-text-lg: 1.125rem;
+  --ap-text-xl: 1.5rem;
+  --ap-text-2xl: 1.875rem;
+
+  --ap-space-1: 4px;
+  --ap-space-2: 8px;
+  --ap-space-3: 16px;
+  --ap-space-4: 24px;
+  --ap-space-5: 40px;
+  --ap-space-6: 64px;
+
+  --ap-radius-sm: 4px;
+  --ap-radius: 8px;
+  --ap-radius-lg: 12px;
+  --ap-radius-pill: 999px;
+
+  --ap-z-sticky: 10;
+  --ap-z-drawer: 50;
+  --ap-z-toast: 60;
+  --ap-z-skip: 100;
+
+  --ap-nav-width: 15rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --ap-bg: #0f1217;
+    --ap-surface: #161a21;
+    --ap-raised: #1d222b;
+    --ap-sunken: #0b0d11;
+    --ap-border: #2e343e;
+    --ap-border-strong: #8a93a1;
+    --ap-text: #e8eaee;
+    --ap-text-muted: #a6aebb;
+    --ap-primary: #8fb0ff;
+    --ap-primary-hover: #adc4ff;
+    --ap-on-primary: #0b1020;
+    --ap-danger: #ff8a80;
+    --ap-focus: #8fb0ff;
+    --ap-highlight: #5a4a00;
+    --ap-tone-neutral-fg: #d1d5db;
+    --ap-tone-neutral-bg: #262b34;
+    --ap-tone-info-fg: #a9c1ff;
+    --ap-tone-info-bg: #1a2540;
+    --ap-tone-success-fg: #7fd6a4;
+    --ap-tone-success-bg: #13291d;
+    --ap-tone-warning-fg: #f3c46b;
+    --ap-tone-warning-bg: #2e2410;
+    --ap-tone-danger-fg: #ff9e96;
+    --ap-tone-danger-bg: #3a1816;
+    --ap-shadow-1: none;
+    --ap-shadow-2: none;
+  }
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ap-bg: #0f1217;
+  --ap-surface: #161a21;
+  --ap-raised: #1d222b;
+  --ap-sunken: #0b0d11;
+  --ap-border: #2e343e;
+  --ap-border-strong: #8a93a1;
+  --ap-text: #e8eaee;
+  --ap-text-muted: #a6aebb;
+  --ap-primary: #8fb0ff;
+  --ap-primary-hover: #adc4ff;
+  --ap-on-primary: #0b1020;
+  --ap-danger: #ff8a80;
+  --ap-focus: #8fb0ff;
+  --ap-highlight: #5a4a00;
+  --ap-tone-neutral-fg: #d1d5db;
+  --ap-tone-neutral-bg: #262b34;
+  --ap-tone-info-fg: #a9c1ff;
+  --ap-tone-info-bg: #1a2540;
+  --ap-tone-success-fg: #7fd6a4;
+  --ap-tone-success-bg: #13291d;
+  --ap-tone-warning-fg: #f3c46b;
+  --ap-tone-warning-bg: #2e2410;
+  --ap-tone-danger-fg: #ff9e96;
+  --ap-tone-danger-bg: #3a1816;
+  --ap-shadow-1: none;
+  --ap-shadow-2: none;
+}

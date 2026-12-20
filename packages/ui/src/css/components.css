@@ -1,0 +1,226 @@
+/* The T-110 components, restyled on the v2 tokens (T-719). Later parts split this per component. */
+.ap-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ap-skip-link {
+  position: absolute;
+  left: var(--ap-space-2);
+  top: -4rem;
+  z-index: 100;
+  padding: var(--ap-space-2) var(--ap-space-3);
+  background: var(--ap-text);
+  color: var(--ap-bg);
+  border-radius: var(--ap-radius);
+}
+.ap-skip-link:focus {
+  top: var(--ap-space-2);
+}
+
+.ap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ap-space-2);
+  min-height: 44px;
+  padding: 0 var(--ap-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--ap-radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.ap-button[data-variant='primary'] {
+  background: var(--ap-primary);
+  color: var(--ap-on-primary);
+}
+.ap-button[data-variant='secondary'] {
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  border-color: var(--ap-border-strong);
+}
+.ap-button[data-variant='danger'] {
+  background: var(--ap-danger);
+  color: var(--ap-on-primary);
+}
+.ap-button[disabled],
+.ap-button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ap-card {
+  background: var(--ap-raised);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  padding: var(--ap-space-4);
+}
+
+.ap-badge {
+  display: inline-block;
+  padding: 0 var(--ap-space-2);
+  border: 1px solid var(--ap-tone-neutral-fg);
+  border-radius: var(--ap-radius-pill);
+  font-size: var(--ap-text-sm);
+  background: var(--ap-tone-neutral-bg);
+  color: var(--ap-tone-neutral-fg);
+}
+.ap-badge[data-tone='info'] {
+  border-color: var(--ap-tone-info-fg);
+  background: var(--ap-tone-info-bg);
+  color: var(--ap-tone-info-fg);
+}
+.ap-badge[data-tone='success'] {
+  border-color: var(--ap-tone-success-fg);
+  background: var(--ap-tone-success-bg);
+  color: var(--ap-tone-success-fg);
+}
+/* "attention" is the T-110 name for warning; T-720 removes its last use. */
+.ap-badge[data-tone='warning'],
+.ap-badge[data-tone='attention'] {
+  border-color: var(--ap-tone-warning-fg);
+  background: var(--ap-tone-warning-bg);
+  color: var(--ap-tone-warning-fg);
+}
+.ap-badge[data-tone='danger'] {
+  border-color: var(--ap-tone-danger-fg);
+  background: var(--ap-tone-danger-bg);
+  color: var(--ap-tone-danger-fg);
+}
+
+.ap-skeleton {
+  display: block;
+  min-height: 1rem;
+  border-radius: var(--ap-radius);
+  background: var(--ap-sunken);
+  animation: ap-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ap-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.ap-state {
+  display: grid;
+  gap: var(--ap-space-3);
+  justify-items: start;
+  max-width: 40rem;
+  padding: var(--ap-space-4) 0;
+}
+.ap-state h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ap-state p {
+  margin: 0;
+  color: var(--ap-text-muted);
+}
+
+.ap-shell {
+  display: grid;
+  grid-template-columns: var(--ap-nav-width) 1fr;
+  min-height: 100vh;
+}
+.ap-shell__nav {
+  padding: var(--ap-space-3);
+  background: var(--ap-surface);
+  border-right: 1px solid var(--ap-border);
+}
+.ap-shell__brand {
+  margin: 0 0 var(--ap-space-3);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.ap-shell__main {
+  padding: var(--ap-space-4) var(--ap-space-5);
+  min-width: 0;
+}
+.ap-shell__main h1 {
+  margin-top: 0;
+}
+.ap-nav {
+  display: grid;
+  gap: var(--ap-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ap-nav__link {
+  display: block;
+  padding: var(--ap-space-2) var(--ap-space-3);
+  border-radius: var(--ap-radius);
+  color: var(--ap-text);
+  text-decoration: none;
+  min-height: 44px;
+  line-height: 28px;
+}
+.ap-nav__link[aria-current='page'] {
+  background: var(--ap-primary);
+  color: var(--ap-on-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 48rem) {
+  .ap-shell {
+    grid-template-columns: 1fr;
+  }
+  .ap-shell__nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--ap-border);
+  }
+  .ap-shell__main {
+    padding: var(--ap-space-3);
+  }
+}
+
+/* Links and inputs inside lists of actions: at least 24px tall with room around them (WCAG 2.2 target size). */
+.ap-link-target {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--ap-space-1, 4px) 0;
+}
+.ap-input {
+  min-height: 44px;
+  padding: 0 var(--ap-space-2);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius-sm);
+  background: var(--ap-raised);
+  color: var(--ap-text);
+  font: inherit;
+}
+.ap-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  min-height: 9rem;
+  padding: var(--ap-space-2);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius-sm);
+  background: var(--ap-raised);
+  color: var(--ap-text);
+  font: inherit;
+}
+.ap-mark {
+  background: var(--ap-highlight);
+  color: var(--ap-text);
+  padding: 0 0.125rem;
+}
+
+/* The visual-test gallery (packages/ui/src/visual). Never imported by the app. */
+.ap-gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ap-space-3);
+  align-items: center;
+}

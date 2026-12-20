@@ -33,11 +33,13 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cx('ap-card', className)} {...rest} />;
 }
 
+export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'attention';
+
 export function Badge({
   tone = 'neutral',
   className,
   ...rest
-}: HTMLAttributes<HTMLSpanElement> & { readonly tone?: 'neutral' | 'attention' }) {
+}: HTMLAttributes<HTMLSpanElement> & { readonly tone?: BadgeTone }) {
   return <span className={cx('ap-badge', className)} data-tone={tone} {...rest} />;
 }
 
