@@ -24,7 +24,7 @@ export {
   type PendingActionInsert,
 } from './agents.js';
 export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
-export type { PoolOptions } from './client.js';
+export { createPool, type PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
 export {
@@ -179,3 +179,13 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
+export {
+  DEFAULT_RDS_CA_FILE,
+  iamConnectionString,
+  PoolAuthError,
+  parseDbUrl,
+  poolAuthFromEnv,
+  type IamAuth,
+  type IamTokenRequest,
+  type PoolAuth,
+} from './pool-auth.js';

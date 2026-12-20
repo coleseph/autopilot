@@ -19,6 +19,7 @@
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
+    "@aws-sdk/rds-signer": "^3.1194.0",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },

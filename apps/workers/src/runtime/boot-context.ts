@@ -4,7 +4,7 @@
  * the validated WorkerBootConfig, and network clients can be injected by tests.
  */
 import { AwsKms, LocalKms, type KeyManagementService } from '@autopilot/crypto';
-import { createDataAccess, type DataAccessHandle } from '@autopilot/db';
+import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autopilot/db';
 import {
   createAnthropicTransport,
   createDbLedger,
@@ -67,6 +67,11 @@ export function workerContext(
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: `autopilot-workers-${role}`,
+    auth: poolAuthFromEnv({
+      DB_IAM_AUTH: cfg.DB_IAM_AUTH,
+      DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,
+      AWS_REGION: cfg.AWS_REGION,
+    }),
   });
   return {
     cfg,

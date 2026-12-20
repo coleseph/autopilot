@@ -1,11 +1,36 @@
 /**
  * Migration entry (T-702 section 7): `node dist/migrate.js`, run as a one-off ECS task before every
- * deploy. Reads DATABASE_URL, applies pending migrations, prints the names of those it applied (names
+ * deploy. Reads DATABASE_URL, applies pending migrations, initialises the DBOS schema, prints the names of those it applied (names
  * only), and exits 0 on success or 1 on any failure so the deploy stops before a service changes.
  * It ships in the api image so migrations always match the build they belong to.
  */
 import { pathToFileURL } from 'node:url';
-import { MigrationSkippedError, migrateAndReport } from '@autopilot/db';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import {
+  DEFAULT_RDS_CA_FILE,
+  MigrationSkippedError,
+  iamConnectionString,
+  migrateAndReport,
+  poolAuthFromEnv,
+  type PoolAuth,
+} from '@autopilot/db';
+
+/** The group role both worker logins inherit; DBOS grants it use of the `dbos` schema it creates. */
+export const DBOS_APPLICATION_ROLE = 'autopilot_worker';
+
+/**
+ * Creates or upgrades the DBOS system schema once, here, so no service has to. Two worker services
+ * starting against an empty schema both ran the DDL and deadlocked (T-702 part 2); deployed workers
+ * launch with `runMigrations: false` and only verify it.
+ */
+export async function migrateDbosSchema(
+  url: string,
+  caFile: string,
+  auth?: PoolAuth,
+): Promise<void> {
+  const target = auth === undefined ? url : await iamConnectionString(url, auth, caFile);
+  await DBOS.migrate(target, { applicationRole: DBOS_APPLICATION_ROLE });
+}
 
 export const EXIT_MIGRATION_FAILED = 1;
 export const EXIT_MIGRATION_CONFIG = 78;
@@ -13,7 +38,8 @@ export const EXIT_MIGRATION_CONFIG = 78;
 export async function runMigrate(
   env: Readonly<Record<string, string | undefined>>,
   write: (line: string) => void,
-  migrate: (url: string) => Promise<string[]> = migrateAndReport,
+  migrate: (url: string, auth?: PoolAuth) => Promise<string[]> = migrateAndReport,
+  dbos: (url: string, caFile: string, auth?: PoolAuth) => Promise<void> = migrateDbosSchema,
 ): Promise<number> {
   const url = env['DATABASE_URL'];
   if (url === undefined || url === '') {
@@ -21,7 +47,9 @@ export async function runMigrate(
     return EXIT_MIGRATION_CONFIG;
   }
   try {
-    const applied = await migrate(url);
+    const auth = poolAuthFromEnv(env);
+    const applied = await migrate(url, auth);
+    await dbos(url, env['DB_SSL_CA_FILE'] ?? DEFAULT_RDS_CA_FILE, auth);
     for (const tag of applied) write(`applied ${tag}`);
     write(`autopilot-migrate: ok (${String(applied.length)} applied)`);
     return 0;
