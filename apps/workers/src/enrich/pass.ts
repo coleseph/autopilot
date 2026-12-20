@@ -15,6 +15,7 @@ import {
   type NormalizedJobFields,
 } from '@autopilot/core';
 import {
+  activeDemandTitleIds,
   applyEnrichment,
   claimPendingJobs,
   getEnrichment,
@@ -47,6 +48,12 @@ export interface EnrichOptions {
   readonly limit?: number;
   /** Jobs processed in parallel (model calls are the slow part). */
   readonly concurrency?: number;
+  /** Claim only these jobs (a profile upgrade claims exactly the jobs it marked). */
+  readonly only?: readonly string[];
+  /** Titles that count as in demand besides the active profiles' (the profile being upgraded). */
+  readonly extraDemandTitleIds?: readonly string[];
+  /** Give every job the model enrichment, in demand or not (backfills and tests). Default false. */
+  readonly enrichAll?: boolean;
 }
 
 export interface EnrichSummary {
@@ -54,6 +61,8 @@ export interface EnrichSummary {
   readonly enriched: number;
   /** Jobs served from job_enrichments without a model call. */
   readonly cacheHits: number;
+  /** Jobs written at the basic level: deterministic columns only, no model call (not in demand). */
+  readonly basic: number;
   readonly modelCalls: number;
   readonly costUsdMicros: number;
   /** Jobs left pending after a gateway error (counted attempt), by error code. */
@@ -140,10 +149,10 @@ export async function runEnrichPass(
 ): Promise<EnrichSummary> {
   const { data, gateway } = deps;
   const jobs = await sys(data, 'claim pending jobs', (tx) =>
-    claimPendingJobs(tx, options.limit ?? DEFAULT_LIMIT),
+    claimPendingJobs(tx, options.limit ?? DEFAULT_LIMIT, options.only),
   );
   const retried: Record<string, number> = {};
-  const totals = { enriched: 0, cacheHits: 0, modelCalls: 0, costUsdMicros: 0 };
+  const totals = { enriched: 0, cacheHits: 0, basic: 0, modelCalls: 0, costUsdMicros: 0 };
   let budgetExhausted = false;
   if (jobs.length === 0) return { claimed: 0, ...totals, retried, budgetExhausted };
 
@@ -193,6 +202,15 @@ export async function runEnrichPass(
     return map;
   });
 
+  // Demand (design 4.1): a job gets the model enrichment when its title is one an active profile
+  // targets. The read is title ids only, from a definer function; no user data reaches the pass.
+  const demand = new Set<string>(options.extraDemandTitleIds ?? []);
+  if (options.enrichAll !== true)
+    for (const id of await sys(data, 'read demanded titles', (tx) => activeDemandTitleIds(tx)))
+      demand.add(id);
+  const inDemand = (p: Prepared): boolean =>
+    options.enrichAll === true || (p.title !== null && demand.has(p.title.titleId));
+
   // One model enrichment per content hash, even when two claimed jobs share it.
   const inflight = new Map<string, Promise<{ row: EnrichmentRow; calls: number }>>();
   const refunded: string[] = [];
@@ -206,7 +224,8 @@ export async function runEnrichPass(
     }
     let enrichment = cached.get(job.contentHash) ?? null;
     const fromCache = enrichment !== null;
-    if (enrichment === null) {
+    // A content-hash hit is full at no cost; otherwise only jobs in demand pay for the model.
+    if (enrichment === null && inDemand(p)) {
       try {
         let pending = inflight.get(job.contentHash);
         const first = pending === undefined;
@@ -233,10 +252,10 @@ export async function runEnrichPass(
       }
     }
     const shared = enrichment;
-    const modelSeniority = fromModelSeniority(shared.modelSeniority);
+    const modelSeniority = fromModelSeniority(shared?.modelSeniority ?? null);
     const seniority = norm.seniority ?? modelSeniority;
     const wrote = await sys(data, 'write enrichment', async (tx) => {
-      const stored = await insertEnrichment(tx, shared);
+      const stored = shared === null ? null : await insertEnrichment(tx, shared);
       return applyEnrichment(tx, {
         jobId: job.id,
         contentHash: job.contentHash,
@@ -248,12 +267,14 @@ export async function runEnrichPass(
         remoteType: norm.remoteType,
         comp: norm.comp,
         locations: norm.locations.map((l) => ({ ...l })),
+        level: stored === null ? 'basic' : 'full',
         enrichment: stored,
         route: ROUTE_NAMES,
       });
     });
     if (wrote) {
       totals.enriched += 1;
+      if (shared === null) totals.basic += 1;
       if (fromCache) totals.cacheHits += 1;
     }
   };

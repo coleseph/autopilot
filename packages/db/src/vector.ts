@@ -128,7 +128,7 @@ export async function recallJobs(
       LIMIT ${fetch})
     SELECT c.job_id, c.distance
     FROM cand c JOIN jobs j ON j.id = c.job_id
-    WHERE j.closed_at IS NULL ${restrict}
+    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' ${restrict}
     ORDER BY c.distance
     LIMIT ${options.limit}`);
   return res.rows.map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }));

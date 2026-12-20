@@ -102,9 +102,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     expect(subjectless.rows[0]).toEqual({ u: 'autopilot_worker', id: '' });
   });
 
-  it('title recall uses jobs_title_recall_idx', async () => {
+  it('title recall uses jobs_title_recall_full_idx', async () => {
     const titleIds = ids.titleIds.slice(0, 2);
-    const used = await usesIndex('jobs_title_recall_idx', () =>
+    const used = await usesIndex('jobs_title_recall_full_idx', () =>
       withUserTx(db, ids.userIds[0] as string, (tx) => titleCandidates(tx, titleIds, 50)),
     );
     expect(used).toBe(true);

@@ -122,6 +122,8 @@ export const jobs = pgTable(
     compSource: text('comp_source'), // S0
     descriptionHash: text('description_hash'), // S0
     enrichStatus: text('enrich_status').default('pending').notNull(), // S0
+    /** T-713: 'none' | 'basic' (deterministic pass only) | 'full' (plus model requirements and knockouts). */
+    enrichLevel: text('enrich_level').default('none').notNull(), // S0
     enrichAttempts: integer('enrich_attempts').default(0).notNull(), // S0
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
@@ -143,6 +145,7 @@ export const jobs = pgTable(
       'jobs_enrich_status_ck',
       sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`,
     ),
+    check('jobs_enrich_level_ck', sql`${t.enrichLevel} in ('none', 'basic', 'full')`),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
@@ -167,6 +170,9 @@ export const jobs = pgTable(
     index('jobs_title_recall_idx')
       .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
       .where(sql`closed_at is null and enrich_status = 'done'`),
+    index('jobs_title_recall_full_idx')
+      .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
+      .where(sql`closed_at is null and enrich_level = 'full'`),
     check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
   ],
 );

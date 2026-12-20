@@ -183,8 +183,8 @@ export async function loadSeekerFacts(
 }
 
 /**
- * Open, enriched jobs mapped to one of `titleIds`, newest first. Each title reads its own top
- * `limit` straight off `jobs_title_recall_idx` (already in order), and the per-title heads are
+ * Open, fully enriched jobs mapped to one of `titleIds`, newest first. Each title reads its own top
+ * `limit` straight off `jobs_title_recall_full_idx` (already in order), and the per-title heads are
  * merged: the work is titles x limit rows, not every job of every title (T-715).
  */
 export async function titleCandidates(
@@ -202,7 +202,7 @@ export async function titleCandidates(
     FROM unnest(ARRAY[${ids}]) AS t(title_id)
     CROSS JOIN LATERAL (
       SELECT id, last_seen_at FROM jobs
-      WHERE title_id = t.title_id AND closed_at IS NULL AND enrich_status = 'done'
+      WHERE title_id = t.title_id AND closed_at IS NULL AND enrich_level = 'full'
       ORDER BY last_seen_at DESC NULLS LAST, id
       LIMIT ${limit}
     ) j

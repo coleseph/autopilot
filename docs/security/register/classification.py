@@ -207,7 +207,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
     ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
-    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"),
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts")))
 table("job_locations", "Discovery", "global", "T-306", "with the job", G(

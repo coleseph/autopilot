@@ -1,5 +1,5 @@
 {
-  "id": "c65c6e0f-4cb3-4bc5-90b1-d4465d8368a1",
+  "id": "7368b2da-3c6c-428a-94ac-48a0eb0af297",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4975,6 +4975,13 @@
           "notNull": true,
           "default": "'pending'"
         },
+        "enrich_level": {
+          "name": "enrich_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
         "enrich_attempts": {
           "name": "enrich_attempts",
           "type": "integer",
@@ -5197,6 +5204,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "jobs_title_recall_full_idx": {
+          "name": "jobs_title_recall_full_idx",
+          "columns": [
+            {
+              "expression": "title_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "closed_at is null and enrich_level = 'full'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -5273,6 +5308,10 @@
         "jobs_enrich_status_ck": {
           "name": "jobs_enrich_status_ck",
           "value": "\"jobs\".\"enrich_status\" in ('pending', 'done', 'failed', 'skipped')"
+        },
+        "jobs_enrich_level_ck": {
+          "name": "jobs_enrich_level_ck",
+          "value": "\"jobs\".\"enrich_level\" in ('none', 'basic', 'full')"
         },
         "jobs_seniority_source_ck": {
           "name": "jobs_seniority_source_ck",
