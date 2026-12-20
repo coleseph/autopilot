@@ -32,6 +32,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'agents.executeAction': { params: { actionId: R1 } },
   'practice.voiceStatus': {},
   'practice.voiceConsent': { body: { granted: true } },
+  'catalog.titlesSearch': { query: { q: 'engineer' } },
   'contacts.list': {},
   'contacts.add': { body: { name: 'Pat Lee', email: 'pat@example.com' } },
   'contacts.markSuppressed': { body: { contactId: R1 } },

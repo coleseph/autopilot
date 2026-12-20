@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
+import type { CatalogService } from './catalog/service';
 import type { OutreachService } from './outreach/types';
 import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
@@ -113,6 +114,8 @@ export interface AppDeps {
   queue: QueueService;
   /** Plan and limits view (T-508). */
   billing: BillingService;
+  /** Title catalog search for the profile screens (T-721). */
+  catalog: CatalogService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
   /** Interview practice sessions and the review queue (T-602). */

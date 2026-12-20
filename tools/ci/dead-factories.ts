@@ -23,7 +23,6 @@ export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
   createDbAutoKill: 'T-409: the runner reads auto.kill once the Auto lane is composed',
   createEcsLauncher: 'T-409: the worker composes the runner launcher with autoAvailable',
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
-  createCatalogService: 'unowned: no API route serves title search yet (watchdog to assign)',
   createHostBlocklist: 'unowned: site publish and takedown are not composed (watchdog to assign)',
 });
 /** Where a live reference may come from: every app and package source tree. */

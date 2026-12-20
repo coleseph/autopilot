@@ -3496,6 +3496,76 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/catalog/titles": {
+      "get": {
+        "operationId": "catalog.titlesSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hits": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "familyName": { "type": "string" },
+                          "seniority": { "type": ["string", "null"] }
+                        },
+                        "required": ["id", "title", "familyName", "seniority"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "attributions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tag": { "type": "string" },
+                          "text": { "type": "string" },
+                          "licence": { "type": "string" },
+                          "url": { "type": "string" }
+                        },
+                        "required": ["tag", "text", "licence", "url"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["hits", "attributions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/contacts": {
       "get": {
         "operationId": "contacts.list",

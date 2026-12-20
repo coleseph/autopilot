@@ -504,6 +504,9 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     autoAttempt: fakeAutoAttempt,
     queue: fakeQueue,
     billing: fakeBilling,
+    catalog: {
+      searchTitles: () => Promise.resolve({ hits: [], attributions: [] }),
+    },
     outreach: fakeOutreach,
     practice: fakePractice,
     agents: fakeAgents,

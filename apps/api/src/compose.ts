@@ -65,6 +65,7 @@ import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
+import { createCatalogService } from './catalog/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -310,6 +311,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     needsYou: createNeedsYouService({ answers }),
     onboarding: createOnboardingService({ answers }),
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
+    catalog: createCatalogService(data),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     agents: createAgentsApiService({
       db: data,

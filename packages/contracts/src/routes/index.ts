@@ -84,6 +84,7 @@ import {
   agentsActionReject,
   agentsActionsList,
 } from './agents';
+import { catalogTitlesSearch } from './catalog';
 import {
   contactsAdd,
   contactsList,
@@ -161,6 +162,7 @@ export const routes = {
   'auto_attempt.bundle': autoAttemptBundle,
   'auto_attempt.submit_intent': autoAttemptSubmitIntent,
   'auto_attempt.result': autoAttemptResult,
+  'catalog.titlesSearch': catalogTitlesSearch,
   'contacts.list': contactsList,
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,

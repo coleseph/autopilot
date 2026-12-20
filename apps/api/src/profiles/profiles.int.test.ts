@@ -149,6 +149,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         extension: fakeExtension,
         queue: fakeQueue,
         billing: fakeBilling,
+        catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
         outreach: fakeOutreach,
         practice: fakePractice,
         agents: fakeAgents,
