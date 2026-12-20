@@ -5,9 +5,16 @@
  */
 import { z } from 'zod';
 
+export const PairingStateName = z.enum(['never_paired', 'session_ended', 'revoked', 'paired']);
+export type PairingStateName = z.infer<typeof PairingStateName>;
+
 export const StateReply = z.object({
   paired: z.boolean(),
   prefs: z.object({ autoFillOnOpen: z.boolean() }),
+  /** Why the extension is (not) paired (T-726 §3.2). Absent from an older background: derived from `paired`. */
+  pairing: z
+    .object({ state: PairingStateName, deviceLabel: z.string().max(80).optional() })
+    .optional(),
 });
 export type StateReply = z.infer<typeof StateReply>;
 
@@ -33,6 +40,9 @@ const SaveReply = z.object({ saved: z.boolean(), error: z.string().max(40).optio
 
 export interface PanelView {
   readonly paired: boolean;
+  readonly pairing: PairingStateName;
+  /** The one primary button while not paired. */
+  readonly connectLabel: string;
   readonly autoFillOnOpen: boolean;
   /** One short status line; always one of the fixed strings below. */
   readonly status: string;
@@ -40,7 +50,11 @@ export interface PanelView {
 
 export const MESSAGES = {
   loading: 'Loading…',
-  unpaired: 'Connect Autopilot to your account to fill applications you approved.',
+  unpaired: 'Connect Autopilot to your account to fill applications.',
+  sessionEnded:
+    "You're signed out of the extension because the browser restarted. This keeps your account safe if someone copies your browser profile.",
+  revoked:
+    'This browser was disconnected from your account, from the web app or after a security check.',
   ready: 'Open an application you approved, then press Fill this page. You press Submit.',
   paired: 'Connected.',
   pairCancelled: 'Connecting was cancelled.',
@@ -67,14 +81,43 @@ export const MESSAGES = {
     'This version of the extension is no longer supported. Update it to keep using Autopilot.',
 } as const;
 
+const NOT_PAIRED: Record<
+  Exclude<PairingStateName, 'paired'>,
+  { readonly status: string; readonly connectLabel: string }
+> = {
+  never_paired: { status: MESSAGES.unpaired, connectLabel: 'Connect' },
+  session_ended: { status: MESSAGES.sessionEnded, connectLabel: 'Reconnect' },
+  revoked: { status: MESSAGES.revoked, connectLabel: 'Reconnect' },
+};
+
 export function viewOfState(raw: unknown): PanelView {
   const s = StateReply.safeParse(raw);
-  if (!s.success) return { paired: false, autoFillOnOpen: false, status: MESSAGES.failed };
-  return {
-    paired: s.data.paired,
-    autoFillOnOpen: s.data.prefs.autoFillOnOpen,
-    status: s.data.paired ? MESSAGES.ready : MESSAGES.unpaired,
-  };
+  if (!s.success) {
+    return {
+      paired: false,
+      pairing: 'never_paired',
+      connectLabel: 'Connect',
+      autoFillOnOpen: false,
+      status: MESSAGES.failed,
+    };
+  }
+  // `paired` is what the tokens say; a pairing name that disagrees with it never shows "paired".
+  const name: PairingStateName = s.data.paired
+    ? 'paired'
+    : s.data.pairing === undefined || s.data.pairing.state === 'paired'
+      ? 'never_paired'
+      : s.data.pairing.state;
+  const autoFillOnOpen = s.data.prefs.autoFillOnOpen;
+  if (name === 'paired') {
+    return {
+      paired: true,
+      pairing: name,
+      connectLabel: 'Connect',
+      autoFillOnOpen,
+      status: MESSAGES.ready,
+    };
+  }
+  return { paired: false, pairing: name, autoFillOnOpen, ...NOT_PAIRED[name] };
 }
 
 export function statusOfPair(raw: unknown): string {

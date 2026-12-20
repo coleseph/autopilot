@@ -3,7 +3,7 @@
  * these through withUserTx / withSystemTx and never builds its own queries.
  */
 import { createHmac, randomUUID } from 'node:crypto';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 import { extensionPairings, users } from './schema/identity.js';
 import type { Hmac } from './schema/columns.js';
@@ -16,6 +16,8 @@ const SIBLING_TTL_MS = 60_000;
 export interface NewPairing {
   readonly userId: string;
   readonly deviceLabel: string;
+  /** Install id from the extension (T-726); a re-pair from the same install replaces the old pairing. */
+  readonly installationId?: string | undefined;
   readonly tokenHash: Hmac;
   readonly now: Date;
   /** Absolute family lifetime (30 days). */
@@ -25,6 +27,8 @@ export interface NewPairing {
 export interface PairingRef {
   readonly pairingId: string;
   readonly familyId: string;
+  /** Pairings of the same user and install that this one replaced (revoked in the same transaction). */
+  readonly replaced: readonly string[];
 }
 
 export type RotateResult =
@@ -93,10 +97,32 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
     refreshFamilyId: familyId,
     pairingId,
     deviceLabel: input.deviceLabel,
+    installationId: input.installationId ?? null,
     audience: 'extension',
     expiresAt: new Date(input.now.getTime() + input.absoluteMs),
   });
-  return { pairingId, familyId };
+  // Same transaction as the insert above, and only reached after the PKCE exchange succeeded:
+  // the old pairing of this user's own install is revoked, or nothing is (T-726, D-24).
+  const replaced =
+    input.installationId === undefined
+      ? []
+      : await tx
+          .update(extensionPairings)
+          .set({ revokedAt: input.now })
+          .where(
+            and(
+              eq(extensionPairings.userId, input.userId),
+              eq(extensionPairings.installationId, input.installationId),
+              ne(extensionPairings.pairingId, pairingId),
+              isNull(extensionPairings.revokedAt),
+            ),
+          )
+          .returning({ pairingId: extensionPairings.pairingId });
+  return {
+    pairingId,
+    familyId,
+    replaced: [...new Set(replaced.flatMap((r) => (r.pairingId === null ? [] : [r.pairingId])))],
+  };
 }
 
 /**
@@ -161,6 +187,7 @@ async function insertSuccessor(
     refreshFamilyId: row.refreshFamilyId,
     pairingId: row.pairingId,
     deviceLabel: row.deviceLabel,
+    installationId: row.installationId,
     audience: row.audience,
     expiresAt: new Date(expires),
   });

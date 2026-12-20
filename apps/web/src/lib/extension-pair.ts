@@ -13,6 +13,8 @@ import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 const REDIRECT = /^https:\/\/[a-p]{32}\.chromiumapp\.org\/pair$/;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const STATE = /^[A-Za-z0-9_-]{22,128}$/;
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+const CONTROL = /[\u0000-\u001f\u007f]/;
 const LABEL = /^[a-z][a-z0-9-]{0,23}$/;
 
 /**
@@ -38,6 +40,10 @@ export interface PairRequest {
   /** Which build is asking (its allowlist label) and its extension id, for the approval screen. */
   readonly build: string;
   readonly extensionId: string;
+  /** `prompt=reconnect` from the extension: shown copy only, never changes what is checked (T-726). */
+  readonly reconnect: boolean;
+  /** The extension's own label for this browser (display and default only), or null. */
+  readonly deviceLabel: string | null;
 }
 
 export type PairRequestResult =
@@ -62,7 +68,23 @@ export function parsePairRequest(
     return { ok: false, reason: 'invalid' };
   if (state === undefined || !STATE.test(state)) return { ok: false, reason: 'invalid' };
   const extensionId = new URL(redirectUri).hostname.split('.')[0] ?? '';
-  return { ok: true, request: { codeChallenge, redirectUri, state, build, extensionId } };
+  const label = one(params.device_label)?.trim();
+  const deviceLabel =
+    label !== undefined && label.length > 0 && label.length <= 80 && !CONTROL.test(label)
+      ? label
+      : null;
+  return {
+    ok: true,
+    request: {
+      codeChallenge,
+      redirectUri,
+      state,
+      build,
+      extensionId,
+      reconnect: one(params.prompt) === 'reconnect',
+      deviceLabel,
+    },
+  };
 }
 
 /** Where the browser goes after approval. Only ever an allowlisted extension redirect. */
