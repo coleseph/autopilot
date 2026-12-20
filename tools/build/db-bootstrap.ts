@@ -7,6 +7,7 @@
  * The migrator login owns what it creates, so objects the migrations make belong to it, not to the
  * autopilot_migrator group role: every migration must GRANT explicitly (they already do).
  */
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
 export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
@@ -24,13 +25,15 @@ export function bootstrapStatements(db: string): string[] {
          CREATE ROLE ${MIGRATOR_LOGIN} LOGIN NOSUPERUSER NOCREATEDB CREATEROLE NOBYPASSRLS INHERIT IN ROLE autopilot_migrator;
        END IF;
      END $$`,
-    // rds_iam turns the password off for this login: it can only connect with an IAM token.
-    `GRANT rds_iam TO ${MIGRATOR_LOGIN}`,
+    // The extensions need rds_superuser, which the migrator must never hold: the master creates them
+    // here, and the migrations' CREATE EXTENSION IF NOT EXISTS become no-ops.
+    'CREATE EXTENSION IF NOT EXISTS vector',
+    'CREATE EXTENSION IF NOT EXISTS pg_trgm',
+    // rds_iam turns the password off for the login. ADMIN OPTION lets migration 0053 grant it to the
+    // service logins: on PG16 CREATEROLE alone cannot grant a role it has no admin right on.
+    `GRANT rds_iam TO ${MIGRATOR_LOGIN} WITH ADMIN OPTION`,
     `GRANT CREATE ON DATABASE ${db} TO autopilot_migrator`,
     `GRANT USAGE, CREATE ON SCHEMA public TO autopilot_migrator`,
-    // pgvector and pgcrypto are created by the first migration; RDS lets rds_superuser members do it,
-    // so the migrator needs that membership for the first run only (see the runbook to revoke it).
-    `GRANT rds_superuser TO ${MIGRATOR_LOGIN}`,
   ];
 }
 
@@ -44,7 +47,12 @@ if (process.argv[1]?.endsWith('db-bootstrap.ts') === true) {
     process.stderr.write('db-bootstrap: DATABASE_URL (the RDS master) is required\n');
     process.exit(78);
   }
-  const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: true } });
+  // Node's default trust store lacks the RDS CA: verify against the bundle in the repo.
+  const ca = readFileSync(
+    process.env['DB_SSL_CA_FILE'] ?? 'deploy/certs/rds-global-bundle.pem',
+    'utf8',
+  );
+  const client = new pg.Client({ connectionString: url, ssl: { ca, rejectUnauthorized: true } });
   await client.connect();
   try {
     const { rows } = await client.query<{ db: string }>('SELECT current_database() AS db');

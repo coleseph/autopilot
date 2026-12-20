@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT_MIGRATION_CONFIG, EXIT_MIGRATION_FAILED, runMigrate } from './migrate-main.js';
+import {
+  EXIT_MIGRATION_CONFIG,
+  EXIT_MIGRATION_FAILED,
+  migrateDbosSchema,
+  runMigrate,
+} from './migrate-main.js';
 
 describe('migrate entry (T-702 AC 3)', () => {
   it('exits 0 and names what it applied', async () => {
@@ -88,5 +93,54 @@ describe('migrate entry (T-702 AC 3)', () => {
     );
     expect(code).toBe(EXIT_MIGRATION_FAILED);
     expect(order).toEqual([]);
+  });
+
+  const SENTINEL = 'SENTINEL-IAM-TOKEN-9f3a';
+  const auth = {
+    iam: { region: 'us-east-1', token: () => Promise.resolve(SENTINEL) },
+    sslCa: '-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----',
+  };
+
+  it('hands DBOS a URL without the token and restores PGPASSWORD afterwards', async () => {
+    let seenUrl = '';
+    let seenEnv: string | undefined;
+    delete process.env['PGPASSWORD'];
+    await migrateDbosSchema('postgres://m@h:5432/d', '/app/ca.pem', auth, (u) => {
+      seenUrl = u;
+      seenEnv = process.env['PGPASSWORD'];
+      return Promise.resolve();
+    });
+    expect(seenUrl).not.toContain(SENTINEL);
+    expect(seenUrl).toContain('sslmode=verify-full');
+    expect(seenEnv).toBe(SENTINEL);
+    expect(process.env['PGPASSWORD']).toBeUndefined();
+  });
+
+  it('a failing DBOS step leaks the token to neither the error, stdout nor stderr', async () => {
+    const written: string[] = [];
+    const spies = [process.stdout, process.stderr].map((stream) => {
+      const orig = stream.write.bind(stream);
+      stream.write = ((chunk: unknown, ...rest: unknown[]) => {
+        written.push(String(chunk));
+        return (orig as (...a: unknown[]) => boolean)(chunk, ...rest);
+      }) as typeof stream.write;
+      return () => {
+        stream.write = orig;
+      };
+    });
+    const out: string[] = [];
+    try {
+      // The real DBOS.migrate against a closed port: it fails and logs the way it would in a deploy.
+      const code = await runMigrate(
+        { DATABASE_URL: 'postgres://m@127.0.0.1:1/d' },
+        (l) => out.push(l),
+        () => Promise.resolve([]),
+        (u, c) => migrateDbosSchema(u, c, auth),
+      );
+      expect(code).toBe(EXIT_MIGRATION_FAILED);
+    } finally {
+      for (const restore of spies) restore();
+    }
+    expect([...written, ...out].join('\n')).not.toContain(SENTINEL);
   });
 });

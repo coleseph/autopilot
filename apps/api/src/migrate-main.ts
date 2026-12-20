@@ -27,9 +27,23 @@ export async function migrateDbosSchema(
   url: string,
   caFile: string,
   auth?: PoolAuth,
+  migrate: typeof DBOS.migrate = (u, o) => DBOS.migrate(u, o),
 ): Promise<void> {
-  const target = auth === undefined ? url : await iamConnectionString(url, auth, caFile);
-  await DBOS.migrate(target, { applicationRole: DBOS_APPLICATION_ROLE });
+  if (auth === undefined) return migrate(url, { applicationRole: DBOS_APPLICATION_ROLE });
+  // DBOS takes only a URL, and its logger or a driver error may echo it. So the URL carries no secret:
+  // the token goes in PGPASSWORD (read by the driver, never printed) for the duration of the call, and
+  // the CA file is named in the URL (a path, not a secret).
+  const withToken = new URL(await iamConnectionString(url, auth, caFile));
+  const token = withToken.password;
+  withToken.password = '';
+  const previous = process.env['PGPASSWORD'];
+  process.env['PGPASSWORD'] = token;
+  try {
+    await migrate(withToken.href, { applicationRole: DBOS_APPLICATION_ROLE });
+  } finally {
+    if (previous === undefined) delete process.env['PGPASSWORD'];
+    else process.env['PGPASSWORD'] = previous;
+  }
 }
 
 export const EXIT_MIGRATION_FAILED = 1;

@@ -27,13 +27,21 @@ download, compare with AWS's published list, replace the file and update this ha
 
 ## One-time bootstrap (operator, once per environment)
 
-1. `DATABASE_URL=<RDS master URL> pnpm ops:db-bootstrap` creates `autopilot_migrator_login`.
+1. `DATABASE_URL=<RDS master URL> pnpm ops:db-bootstrap` (it verifies TLS against `deploy/certs/` or
+   `DB_SSL_CA_FILE`). It creates `autopilot_migrator_login` and, as the master, the `vector` and `pg_trgm`
+   extensions, so the migrator never needs `rds_superuser` (it is never granted, and a test asserts
+   the bootstrap never mentions it). It grants `rds_iam` to the migrator WITH ADMIN OPTION, which is what
+   lets migration 0053 grant `rds_iam` to the service logins; on PG16 `CREATEROLE` alone cannot grant a
+   role it has no admin right on. The group roles the migrations create are administered by the
+   migrator because it created them.
 2. Objects a login creates are owned by that login, not by its group role. Migrations therefore grant
    explicitly (they already do); never rely on default privileges for a table a migration creates.
-3. After the first migrate run succeeds, `REVOKE rds_superuser FROM autopilot_migrator_login;` The
-   extensions are in place and later migrations do not need it.
 
 ## Migrate task and the DBOS schema
+
+The IAM token never appears in a URL, a log or an error: DBOS accepts only a URL, so the URL carries no
+password and the token is passed in `PGPASSWORD` for the duration of that one call (test: a sentinel token
+must appear in no output when the DBOS step fails).
 
 `node migrate.js` applies the drizzle migrations, then runs `DBOS.migrate(url, { applicationRole:
 'autopilot_worker' })`, which creates or upgrades the `dbos` schema and grants the worker role the access
