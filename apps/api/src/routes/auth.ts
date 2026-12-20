@@ -6,6 +6,7 @@ import {
   authDevicesRevoke,
   authExtensionPair,
   authExtensionRefresh,
+  EXTENSION_VERSION_HEADER,
   authExtensionToken,
   authLinkConfirm,
   authLinkDecline,
@@ -324,11 +325,20 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         deviceLabel: ctx.body.deviceLabel,
       }),
   });
+  // An outdated extension build gets no new tokens (T-510 CO-8): it is told to update first.
+  const versionOk = (v: string | undefined) =>
+    s().extensionVersion?.check({ [EXTENSION_VERSION_HEADER]: v }) ?? Promise.resolve();
   defineRoute(app, authExtensionToken, {
-    handler: (ctx) => completePairing(s(), ctx.body.code, ctx.body.codeVerifier, ctx.traceId),
+    handler: async (ctx) => {
+      await versionOk(ctx.extensionVersion);
+      return completePairing(s(), ctx.body.code, ctx.body.codeVerifier, ctx.traceId);
+    },
   });
   defineRoute(app, authExtensionRefresh, {
-    handler: (ctx) => refresh(s(), ctx.body.refreshToken, ctx.traceId),
+    handler: async (ctx) => {
+      await versionOk(ctx.extensionVersion);
+      return refresh(s(), ctx.body.refreshToken, ctx.traceId);
+    },
   });
 
   defineRoute(app, authDevicesList, {

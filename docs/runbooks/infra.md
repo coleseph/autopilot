@@ -155,3 +155,12 @@ aws organizations attach-policy --policy-id <id> --target-id <ou-or-account-id>
 ```
 
 SCPs do not apply to the management account itself, so do not run Autopilot there. Until the SCP is attached, an administrator in the account could still grant itself `rds-db:connect`; the CloudTrail key-use and break-glass alarms do not cover that path.
+
+## Auto runner network: checks during the first dev soak (T-409 3b-2)
+
+Before the runner is opened to anyone, with the runner VPC deployed in dev:
+
+1. Run one real attempt-API call from a runner task in dev and confirm it succeeds end to end. The NLB security group admits only the runner VPC CIDR on 443; with `EnforceSecurityGroupInboundRulesOnPrivateLinkTraffic` on (the default) confirm the source address the group evaluates matches that rule. If it does not, adjust the NLB SG rule. Never turn enforcement off.
+2. Confirm each runner route's firewall endpoint is in the same AZ as its subnet (the endpoint ids come from a `DescribeFirewall` custom resource per AZ).
+3. From a runner task, confirm UDP, ICMP and TCP to a port other than 443 are dropped, and that a non-allowlisted host name does not resolve (DNS Firewall NODATA).
+4. Record the date and result here.

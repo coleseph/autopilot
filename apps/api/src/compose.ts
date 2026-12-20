@@ -39,6 +39,7 @@ import { CompositionError, type ApiClients, type Ctx, type Keys } from './compos
 
 import {
   createDbAuditSink,
+  createDbExtensionVersionGate,
   createDbFloorGate,
   createDbIdentityStore,
   createDbPairingStore,
@@ -191,8 +192,10 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     audit: createDbAuditSink(ctx.data, cfg.AUTH_COUNTER_KEY),
     identities: provisioningIdentities(createDbIdentityStore(ctx.data), keyring),
     pairings: createDbPairingStore(ctx.data),
-    // Bulk revocation floors (T-510 CO-8): every deployment reads them, fail closed.
+    // Bulk revocation floors and the minimum extension version (T-510 CO-8): every deployment
+    // reads them, fail closed.
     floors: createDbFloorGate(ctx.data),
+    extensionVersion: createDbExtensionVersionGate(ctx.data),
     secrets: {
       grantKey: cfg.AUTH_GRANT_KEY,
       csrfKey: cfg.AUTH_CSRF_KEY,

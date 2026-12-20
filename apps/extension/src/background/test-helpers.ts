@@ -4,6 +4,7 @@ import type { ChromeApi, MessageSender, SessionStorageArea, StorageArea } from '
 import type { CryptoLike } from './pkce.js';
 
 export const EXT_ID = 'abcdefghijklmnopabcdefghijklmnop';
+export const EXT_VERSION = '1.4.0';
 export const PANEL_URL = `chrome-extension://${EXT_ID}/sidepanel.html`;
 
 export function fakeArea(): StorageArea & { data: Map<string, unknown> } {
@@ -65,6 +66,7 @@ export function fakeChrome(
     runtime: {
       id: EXT_ID,
       getURL: (p) => `chrome-extension://${EXT_ID}/${p}`,
+      getManifest: () => ({ version: EXT_VERSION }),
       onMessage: {
         addListener: (cb) => {
           listeners.push(cb);
