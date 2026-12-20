@@ -73,6 +73,15 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
  * roles are fixed here so their permissions are reviewed in one place.
  * Policies list exact actions only: no `*` actions on data services.
  */
+/** The encryption context every Gmail refresh-token call must carry (T-504, TM-INB-01). */
+const gmailTokenContext = {
+  StringEquals: {
+    'kms:EncryptionContext:table': 'gmail_connections',
+    'kms:EncryptionContext:column': 'enc_refresh_token',
+  },
+  Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
+};
+
 export class Compute extends Construct {
   public readonly cluster: ecs.Cluster;
   /** One execution role per service, so each injects only its own secrets. */
@@ -235,13 +244,6 @@ export class Compute extends Construct {
 
     // Gmail credentials (T-504, TM-INB-01): the API seals a refresh token at consent and can never
     // open one. Every call must carry the row's encryption context for gmail_connections.
-    const gmailTokenContext = {
-      StringEquals: {
-        'kms:EncryptionContext:table': 'gmail_connections',
-        'kms:EncryptionContext:column': 'enc_refresh_token',
-      },
-      Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
-    };
     api.addToPolicy(
       new iam.PolicyStatement({
         sid: 'GmailTokenSealOnly',
@@ -375,6 +377,16 @@ export class Compute extends Construct {
       'Privacy workers: data export, export cleanup, account deletion; user key unwrap',
     );
     role.addToPolicy(dbConnect);
+    // Account deletion (T-701 1e, google.revoke): opens the user's Gmail refresh token once, to
+    // revoke the grant at Google before the row is deleted. Same key and context as the inbox worker.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GmailTokenRevokeOnDeletion',
+        actions: ['kms:Decrypt'],
+        resources: [keys.credentials.keyArn],
+        conditions: gmailTokenContext,
+      }),
+    );
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'DocumentsReadWrite',

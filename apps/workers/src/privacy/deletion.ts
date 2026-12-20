@@ -114,6 +114,18 @@ export async function runHooks(
   const done: DeletionProof['hooks'] = [];
   for (const hook of deps.hooks) {
     await hook.run(userId);
+    // Ids only, and no subject user, so the row survives the cascade: the hook is named by the actor.
+    await deps.data.withSystemTx(scope('record deletion hook', userId), (tx) =>
+      tx.insert(auditEvents).values({
+        userId: null,
+        actor: `system:hook.${hook.name}`,
+        action: 'account.delete.hook',
+        targetType: 'user',
+        targetId: userId,
+        reason: 'user_request',
+        traceId: currentTraceId() ?? null,
+      }),
+    );
     done.push({ name: hook.name, completedAt: (deps.now?.() ?? new Date()).toISOString() });
   }
   return done;

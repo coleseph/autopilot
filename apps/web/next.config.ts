@@ -1,7 +1,18 @@
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
+
+// The container image (T-702) builds with NEXT_OUTPUT=standalone: a self-contained server traced from
+// the repository root, so workspace packages are included. Other builds are unchanged.
+const standalone = process.env.NEXT_OUTPUT === 'standalone';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  ...(standalone
+    ? {
+        output: 'standalone' as const,
+        outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
+      }
+    : {}),
   // Test builds only (AUTOPILOT_E2E_BUILD=1) include the fixture data sources; inlining the value
   // lets the bundler drop them from every other build (T-727, checked by e2e/bundle.test.ts).
   env: { AUTOPILOT_E2E_BUILD: process.env.AUTOPILOT_E2E_BUILD === '1' ? '1' : '' },

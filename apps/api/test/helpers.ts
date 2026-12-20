@@ -494,6 +494,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     support: fakeSupport,
     voice: fakeVoice,
     preferences: fakePreferences,
+    catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,

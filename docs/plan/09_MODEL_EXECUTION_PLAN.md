@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **28** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **28** items
-- Pure Sonnet 5.5: **48** items
-- Sonnet work that gets an Opus 5.5 review before merge: **35** items
-- Sonnet writes the code for **76 of 104** items; Opus designs or owns **56**.
+- Pure Opus 5.5: **29** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **29** items
+- Pure Sonnet 5.5: **50** items
+- Sonnet work that gets an Opus 5.5 review before merge: **37** items
+- Sonnet writes the code for **79 of 108** items; Opus designs or owns **58**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 71 Opus 5.5 sessions, 89 Sonnet 5.5 sessions, and 35 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 73 Opus 5.5 sessions, 92 Sonnet 5.5 sessions, and 37 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -182,3 +182,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-727 | Schema and repo tooling debt | Sonnet 5.5 (Opus review) | M | MEDIUM | Bounded cleanups; Opus review for the packages/db part. |
 | T-728 | Full-stack system test of the core journey | Opus 5.5 | L | CRITICAL | Crosses every boundary and exercises the real-employer guard; needs judgement about what to assert. |
 | T-729 | Load and capacity baseline | Sonnet 5.5 | M | MEDIUM | Scripted measurement with a clear output. |
+| T-730 | Phone viewport e2e for the core screens | Sonnet 5.5 | S | HIGH | Mechanical test setup against an existing design; Sonnet. |
+| T-731 | Installable web app and service-worker CSP for push | Sonnet 5.5 (Opus review) | S | HIGH | Small, specified change; Sonnet builds, Opus reviews because the CSP is a security control. |
+| T-732 | Phone-to-desktop handoff for applying | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs the state and S3 handling; Sonnet builds. |
+| T-733 | ADR: native app client contract (docs only) | Opus 5.5 | S | MEDIUM | Security-relevant architecture decision; Opus writes it, no build. |

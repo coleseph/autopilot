@@ -45,6 +45,8 @@ export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> 
       }
     : {
         KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
+        KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
+        WORKOS_API_KEY: fakeApiKey('workos'),
         S3_TRACES_BUCKET: 'autopilot-staging-traces',
         DELETION_LEDGER_BUCKET: 'autopilot-staging-deletion-ledger',
         STRIPE_SECRET_KEY: fakeStripeKey('test'),

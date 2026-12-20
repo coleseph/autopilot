@@ -1,0 +1,24 @@
+# Build context for deploy/images/*.Dockerfile (T-702). Everything that is rebuilt inside the image,
+# or is not needed to build it, stays out of the context.
+**/node_modules
+**/dist
+**/.next
+**/.next-*
+**/.turbo
+**/coverage
+.git
+.github
+cdk.out
+infra/cdk.out
+fixtures
+docs
+**/*.test.ts
+**/*.test.tsx
+**/*.int.test.ts
+**/e2e
+**/.pytest_cache
+**/__pycache__
+.env
+.env.*
+*.pem
+!deploy/certs/*.pem
