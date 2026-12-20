@@ -57,6 +57,8 @@ export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
   'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
+  'workflow.submit':
+    'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
 });
 
 type Def<I> = WorkflowDefinition<I>;

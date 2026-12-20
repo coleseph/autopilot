@@ -184,6 +184,47 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
     expect(ledger.rows).toMatchObject([{ outcome: 'ok' }]);
   });
 
+  it('reports a failed settle and retries it once off the request path', async () => {
+    const inner = memoryBudget();
+    let settles = 0;
+    const flaky: BudgetStore = {
+      reserve: (req) => inner.reserve(req),
+      settle: (h, n) => {
+        settles += 1;
+        return settles === 1 ? Promise.reject(new Error('db blip')) : inner.settle(h, n);
+      },
+      release: (h) => inner.release(h),
+    };
+    const errors: { msg: string; fields: unknown }[] = [];
+    const logger = {
+      warn: () => undefined,
+      error: (msg: string, fields?: unknown) => {
+        errors.push({ msg, fields });
+      },
+    };
+    let wake: () => void = () => undefined;
+    const slept = new Promise<void>((r) => {
+      wake = r;
+    });
+    const gateway = createGateway({
+      transport: fakeTransport(() => reply({ answer: 'a' }, { usage: USAGE })),
+      ledger: createMemoryLedger(),
+      budget: flaky,
+      limits: noLimits,
+      logger,
+      sleep: () => slept,
+    });
+    await gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] });
+    expect(settles).toBe(1);
+    expect(errors).toMatchObject([
+      { fields: { event: 'llm.budget_settle_failed', route: userRoute.name, attempt: 1 } },
+    ]);
+    wake();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(settles).toBe(2);
+    expect(errors).toHaveLength(1);
+  });
+
   it('passes the user, route and limits to the store', async () => {
     const budget = spy(memoryBudget());
     const gateway = createGateway({

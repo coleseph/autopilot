@@ -1,0 +1,94 @@
+# Worker processes: build, run and configure (T-701 part 1b)
+
+One image, two ECS services (ADR-0026): `node apps/workers/dist/main.js` with
+`WORKER_ROLE=general` or `WORKER_ROLE=privacy`. Build it with `pnpm build:apps`
+(`BUILD_TARGET=prod` for the production image). In a checkout you can also run
+`WORKER_ROLE=general pnpm exec tsx apps/workers/src/main.ts`.
+
+The process reads only environment variables, validated once by
+`apps/workers/src/runtime/config.ts` (`loadWorkerConfig`, shared helpers in
+`packages/config/src/boot.ts`). A missing or malformed variable stops the boot with
+exit code 78 and one line per variable naming it and the problem, never its value.
+
+## Roles
+
+| Role      | Runs                                                                                                                                                                     | Never                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test)                     | unwraps a user DEK; runs a scheduled job |
+| `privacy` | data export, export download cleanup, account deletion, and every scheduled job (deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review) | calls a model; parses hostile input      |
+
+## Variables
+
+Always required: `WORKER_ROLE` (no default), `DATABASE_URL`.
+
+With defaults: `ENV` (dev), `LOG_LEVEL` (info), `SERVICE_VERSION`, `DB_POOL_MAX` (5),
+`DBOS_DATABASE_URL` (the app database), `HEALTH_HOST` (127.0.0.1), `HEALTH_PORT`
+(8081), `WEB_ORIGIN` (outreach opt-out link; https outside dev and test),
+`LLM_REPLAY_DIR` (fixtures/llm-replay), `OUTREACH_USER_AGENT` (derived from `WEB_ORIGIN`).
+
+Required in staging and prod (dev and test fall back to stand-ins, each named in a
+`dev stand-in in use` log line):
+
+| Role      | Variables                                                                                   | Dev/test fallback                                                 |
+| --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| both      | `AUTOPILOT_ENV` (must equal `ENV`), `AWS_REGION`                                            |                                                                   |
+| `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call          |
+| `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                             |
+| `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS (cannot unwrap keys the API wrapped until 1c dev:stack) |
+| `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase               |
+| `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                             |
+
+Optional groups (all or nothing; when unset the boot logs `worker integration not
+configured` with what stays off):
+
+- Storage: `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`. With `KMS_OBJECTS_KEY_ID`
+  the general role turns on the voice path (Transcribe); the privacy role runs the
+  audio sweeper and AI opt-out check.
+- Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_BILLING_HMAC_KEYS`.
+  General: `billing.sync`. Privacy: the `stripe.cancel` deletion hook.
+- Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+  `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
+  and test.
+
+## Refused on purpose
+
+- `LLM_MODE=record` in any worker (it is for the eval harness).
+- `ENV=prod` for the privacy role, until account deletion has the WorkOS, Google
+  grant and site takedown hooks (only `stripe.cancel` exists). A deletion must not
+  report success while a third party still holds the user.
+- Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
+  every import ends `extraction_failed` without reading the file, until the
+  dedicated import key lands (watchdog decision, option b).
+- The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
+  T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
+  everyone (`auto_runner`) until then.
+- Notifications have no production sender until T-717; outside dev and test the
+  `notify.*` topics stay pending.
+
+## Health and shutdown
+
+- `GET /healthz`: 200 while the process runs.
+- `GET /readyz`: 200 once DBOS has launched and the database answers within 2 s;
+  503 before that and while stopping.
+- SIGTERM or SIGINT: readyz turns 503, the drain loop and scheduled jobs finish their
+  current pass, DBOS shuts down, the pool closes, exit 0 (25 s ceiling, then exit 1).
+- A loop failure (database gone) or a crash logs the error class only (driver errors
+  can quote query parameters), drains the same way and exits 1.
+
+## Egress
+
+The egress guard is installed before any client exists. Outside prod a worker may
+reach loopback fixtures and `api.anthropic.com`, `api.voyageai.com`,
+`oauth2.googleapis.com`, `gmail.googleapis.com`, `api.stripe.com` and
+`*.amazonaws.com`; employer and job-board hosts are refused even if listed. So in
+staging the outreach agent's crawl is blocked by design.
+
+## IAM
+
+Account deletion erases every version under `users/`, `exports/`, `exports-tmp/`,
+`traces/` and `audio/` followed by the user id, in the documents, quarantine and
+traces buckets (`AccountDeletionObjects`, `AccountDeletionListVersions` on the
+privacy role; prefixes in `infra/src/constructs/storage.ts`, pinned equal to the
+worker's list by an infra test). None of the three buckets has Object Lock, which
+would make a version undeletable and the deletion step retry forever; the infra test
+fails if one gains it (that bucket would need a crypto-shred path instead).

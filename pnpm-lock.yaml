@@ -260,6 +260,9 @@ importers:
       '@autopilot/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -296,7 +299,13 @@ importers:
       '@aws-sdk/client-ecs':
         specifier: ^3.1194.0
         version: 3.1194.0
+      '@aws-sdk/client-kms':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@aws-sdk/client-lambda':
+        specifier: ^3.1194.0
+        version: 3.1194.0
+      '@aws-sdk/client-organizations':
         specifier: ^3.1194.0
         version: 3.1194.0
       '@aws-sdk/client-s3':
@@ -346,6 +355,9 @@ importers:
 
   infra:
     dependencies:
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../packages/observability

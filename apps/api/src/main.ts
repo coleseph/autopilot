@@ -6,13 +6,12 @@
  */
 import { pathToFileURL } from 'node:url';
 import { installEgressGuard, type InstalledEgressGuard } from '@autopilot/ats-core/egress';
-import { ConfigError } from '@autopilot/config';
+import { ConfigError, EXIT_CONFIG, formatConfigError as formatBootError } from '@autopilot/config';
 import { composeApi, CompositionError, type ComposedApi } from './compose.js';
 import { loadBootConfig } from './config.js';
 import { start, type Started } from './server.js';
 
-/** sysexits EX_CONFIG: the orchestrator should not restart-loop on it. */
-export const EXIT_CONFIG = 78;
+export { EXIT_CONFIG };
 
 /**
  * Hosts the API may reach outside prod (T-008 guard): identity, Google OAuth and Gmail, Stripe
@@ -34,10 +33,7 @@ export interface RunningApi extends Started {
 
 /** One line per bad variable: name and problem, never the value. */
 export function formatConfigError(err: ConfigError): string {
-  return [
-    'autopilot-api: invalid configuration',
-    ...err.issues.map((i) => `  ${i.path} ${i.message}`),
-  ].join('\n');
+  return formatBootError('autopilot-api', err);
 }
 
 export async function main(

@@ -13,7 +13,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
-import { currentTraceId } from '@autopilot/observability';
+import { col, currentTraceId, type Logger } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryBudget,
@@ -64,6 +64,10 @@ export interface GatewayDeps {
   /** Injected for tests; defaults to a real timer. */
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
+  /** Where a failed budget settle is reported (`llm.budget_settle_failed`, alarmed). */
+  readonly logger?: Pick<Logger, 'warn' | 'error'>;
+  /** Delay before the one background retry of a failed settle. Default 5 s. */
+  readonly settleRetryMs?: number;
 }
 
 export interface CallContext {
@@ -103,6 +107,8 @@ interface Runtime {
   readonly limiter: Limiter;
   readonly sleep: (ms: number) => Promise<void>;
   readonly random: () => number;
+  readonly logger: Pick<Logger, 'warn' | 'error'> | undefined;
+  readonly settleRetryMs: number;
 }
 
 interface Call<O> {
@@ -162,21 +168,48 @@ async function fail<O>(
 
 /**
  * Settles the open hold with what the call really cost (or releases it when it cost nothing).
- * A store error here is swallowed: the model call already happened, its ledger row still records
- * the cost, and an unsettled hold stops counting when it expires (15 minutes), so at worst the
- * budget over-counts one worst case for that long. It never under-counts.
+ * The model call already happened, so a store error never fails the call. It is not silent
+ * either: a hold that is never settled stops counting when it expires (15 minutes), and from
+ * then on the day under-counts the real spend. So a failed settle is logged as
+ * `llm.budget_settle_failed` (alarmed, see METRIC_EVENTS) and retried once in the background,
+ * off the request path. A failed release only over-counts until expiry, so it is just logged.
  */
 async function closeHold<O>(call: Call<O>, cost: number): Promise<void> {
   const hold = call.hold;
   if (hold === null) return;
   call.hold = null;
+  const { rt, route } = call;
+  if (cost <= 0) {
+    try {
+      await rt.budget.release(hold);
+    } catch {
+      rt.logger?.warn('budget release failed', {
+        event: 'llm.budget_release_failed',
+        route: route.name,
+        cols: [col('llm_reservations.id', hold.id)],
+      });
+    }
+    return;
+  }
+  const report = (attempt: number) =>
+    rt.logger?.error('budget settle failed', {
+      event: SETTLE_FAILED,
+      route: route.name,
+      attempt,
+      cols: [col('llm_reservations.id', hold.id)],
+    });
   try {
-    if (cost > 0) await call.rt.budget.settle(hold, cost);
-    else await call.rt.budget.release(hold);
+    await rt.budget.settle(hold, cost);
   } catch {
-    // See above: fail safe by letting the hold expire.
+    report(1);
+    void rt
+      .sleep(rt.settleRetryMs)
+      .then(() => rt.budget.settle(hold, cost))
+      .catch(() => report(2));
   }
 }
+
+const SETTLE_FAILED = 'llm.budget_settle_failed';
 
 async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promise<void> {
   const { route, rt } = call;
@@ -403,6 +436,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
           setTimeout(resolve, ms);
         })),
     random: deps.random ?? Math.random,
+    logger: deps.logger,
+    settleRetryMs: deps.settleRetryMs ?? 5_000,
   };
   return {
     run: async (route, ctx, input) => execute(prepare(rt, route, ctx, input)),

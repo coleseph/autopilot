@@ -12,6 +12,7 @@ import {
   rotateRefreshToken,
   setAuthLinkPending,
   findUserIdByWorkosId,
+  getExtensionMinVersion,
   getNotBeforeFloors,
   type DataAccess,
   type Hmac,
@@ -20,6 +21,7 @@ import { REFRESH_IDLE_MS, REFRESH_ABSOLUTE_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
 import { createFloorGate, type FloorGate } from './not-before.js';
+import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
@@ -119,4 +121,14 @@ export function createDbAuditSink(access: DataAccess, pepper: string): AuditSink
  */
 export function createDbFloorGate(access: DataAccess, now: Clock = Date.now): FloorGate {
   return createFloorGate(() => access.withGlobalReadTx((tx) => getNotBeforeFloors(tx)), now);
+}
+
+/**
+ * The minimum extension version read from `feature_flags` (T-510 CO-8 part 2a), through the gate's
+ * 15 s cache, in the same read-only user-less transaction as the floors.
+ */
+export function createDbExtensionVersionGate(access: DataAccess): ExtensionVersionGate {
+  return createExtensionVersionGate(() =>
+    access.withGlobalReadTx((tx) => getExtensionMinVersion(tx)),
+  );
 }

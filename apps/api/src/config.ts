@@ -1,4 +1,11 @@
-import { ConfigError } from '@autopilot/config';
+import {
+  deploymentIssues,
+  groupIssues,
+  parseBootEnv,
+  VersionedKeys,
+  type Issue,
+  type RawEnv,
+} from '@autopilot/config';
 import { z } from 'zod';
 
 /** What the HTTP layer reads (buildApp). Every field has a default, so route tests parse `{ ENV }` alone. */
@@ -38,15 +45,7 @@ const secret = (min: number) => z.string().min(min);
 const optional = <T extends z.ZodType>(s: T) => s.optional();
 
 /** `1:<base64>,2:<base64>`: every retained contact key version (T-604 rotation). */
-const ContactKeys = z
-  .string()
-  .regex(/^\d{1,4}:[A-Za-z0-9+/]{43}=?(,\d{1,4}:[A-Za-z0-9+/]{43}=?)*$/)
-  .transform((raw) =>
-    raw.split(',').map((part) => {
-      const [v, k] = part.split(':') as [string, string];
-      return { version: Number(v), key: new Uint8Array(Buffer.from(k, 'base64')) };
-    }),
-  );
+const ContactKeys = VersionedKeys;
 
 /** Comma-separated webhook signing secrets, current first (two during a rotation). */
 const WebhookSecrets = z
@@ -154,20 +153,13 @@ export function groupEnabled(cfg: BootConfig, group: Group): boolean {
   return GROUPS[group].every((k) => cfg[k as keyof BootConfig] !== undefined);
 }
 
-function crossChecks(raw: Record<string, string | undefined>, cfg: BootConfig) {
-  const issues: { path: string; message: string }[] = [];
+function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
+  const issues: Issue[] = [
+    ...groupIssues(raw, GROUPS),
+    ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
+  ];
   const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
-  for (const [name, keys] of Object.entries(GROUPS)) {
-    const set = keys.filter(has);
-    if (set.length > 0 && set.length < keys.length)
-      for (const k of keys.filter((x) => !has(x)))
-        issues.push({ path: k, message: `is required when any ${name} variable is set` });
-  }
-  if (cfg.AUTOPILOT_ENV !== undefined && cfg.AUTOPILOT_ENV !== cfg.ENV)
-    issues.push({ path: 'AUTOPILOT_ENV', message: 'must equal ENV' });
   if (!isLocal(cfg.ENV)) {
-    if (cfg.AUTOPILOT_ENV === undefined)
-      issues.push({ path: 'AUTOPILOT_ENV', message: 'is required outside dev and test' });
     for (const k of REQUIRED_OUTSIDE_DEV)
       if (!has(k) && !(k === 'AUTH_SIGNING_KEY_PEM' && cfg.ENV === 'prod'))
         issues.push({ path: k, message: 'is required outside dev and test' });
@@ -220,35 +212,12 @@ function crossChecks(raw: Record<string, string | undefined>, cfg: BootConfig) {
   return issues;
 }
 
-/** Message for a schema issue that never echoes the input (zod messages can quote it). */
-function describe(issue: z.core.$ZodIssue, raw: Record<string, string | undefined>): string {
-  const key = String(issue.path[0] ?? '');
-  if (raw[key] === undefined || raw[key] === '') return 'is required';
-  return 'is malformed';
-}
-
 /**
  * Validates the whole environment. Throws ConfigError whose issues name variables only; the
  * caller prints them and exits non-zero (AC 3). Empty strings count as unset.
  */
-export function loadBootConfig(env: Record<string, string | undefined> = process.env): BootConfig {
-  const raw: Record<string, string | undefined> = {};
-  for (const key of Object.keys(BootSchema.shape)) {
-    const v = env[key];
-    raw[key] = v === '' ? undefined : v;
-  }
-  const parsed = BootSchema.safeParse(raw);
-  if (!parsed.success) {
-    const seen = new Set<string>();
-    const issues = parsed.error.issues
-      .map((i) => ({ path: i.path.map(String).join('.') || '(root)', message: describe(i, raw) }))
-      .filter((i) => !seen.has(i.path) && seen.add(i.path));
-    throw new ConfigError(issues);
-  }
-  const cfg = Object.freeze(parsed.data);
-  const issues = crossChecks(raw, cfg);
-  if (issues.length > 0) throw new ConfigError(issues);
-  return cfg;
+export function loadBootConfig(env: RawEnv = process.env): BootConfig {
+  return parseBootEnv(BootSchema, env, crossChecks);
 }
 
 /** The HTTP subset buildApp needs. */

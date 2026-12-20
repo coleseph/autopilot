@@ -5,6 +5,7 @@ import { COOKIE } from '../../src/auth/cookies';
 import type { AuthMethod } from '@autopilot/contracts';
 import { createTestAuth, realResolver, type TestAuth } from '../auth-helpers';
 import type { AppDeps } from '../../src/deps';
+import type { AuthServices } from '../../src/auth/services';
 import { demoRoutes, testApp } from '../helpers';
 
 export class Jar {
@@ -42,8 +43,12 @@ export interface Stack {
   readonly auth: TestAuth;
 }
 
-export async function makeStack(over: Partial<AppDeps> = {}): Promise<Stack> {
-  const auth = createTestAuth();
+export async function makeStack(
+  over: Partial<AppDeps> = {},
+  authOver: Partial<AuthServices> = {},
+): Promise<Stack> {
+  const base = createTestAuth();
+  const auth: TestAuth = { ...base, services: { ...base.services, ...authOver } };
   const app = await testApp(
     { auth: auth.services, principals: realResolver(auth), ...over },
     { extraRoutes: demoRoutes },

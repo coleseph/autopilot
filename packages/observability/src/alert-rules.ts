@@ -73,6 +73,8 @@ export const METRIC_EVENTS = {
   transition: 'application.transition',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
+  /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
+  llmBudgetSettleFailed: 'llm.budget_settle_failed',
 } as const;
 
 /** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */

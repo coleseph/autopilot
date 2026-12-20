@@ -2948,6 +2948,262 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "AudioSweepListVersions",
             },
             {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionObjects",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                    "exports/*",
+                    "exports-tmp/*",
+                    "traces/*",
+                    "audio/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageTraces5D09ED83",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionListVersions",
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -4668,6 +4924,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Allow": {},
         },
         "Rules": [
+          {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
           {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {
@@ -6836,6 +7127,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityLlmBudgetSettleFailed0D036E27C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmBudgetSettleFailed1E7C95225": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmBudgetSettleFailed2175E6FC2": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCost0A46ADB0C": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -7521,6 +7863,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityllmbudgetsettlefailedB2AED952": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A model budget settle failed; daily LLM spend may be under-counted",
+        "AlarmName": "autopilot-dev-llm-budget-settle-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "LlmBudgetSettleFailed",
+        "Namespace": "Autopilot/App",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -13237,6 +13609,262 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "AudioSweepListVersions",
             },
             {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/audio/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports-tmp/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/exports/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/traces/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
+                      "/users/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionObjects",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                    "exports/*",
+                    "exports-tmp/*",
+                    "traces/*",
+                    "audio/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageTraces5D09ED83",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "AccountDeletionListVersions",
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -14896,6 +15524,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Allow": {},
         },
         "Rules": [
+          {
+            "Action": {
+              "Block": {},
+            },
+            "Name": "BlockInternalPaths",
+            "Priority": 5,
+            "Statement": {
+              "ByteMatchStatement": {
+                "FieldToMatch": {
+                  "UriPath": {},
+                },
+                "PositionalConstraint": "CONTAINS",
+                "SearchString": "/v1/internal/",
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "URL_DECODE",
+                  },
+                  {
+                    "Priority": 1,
+                    "Type": "LOWERCASE",
+                  },
+                  {
+                    "Priority": 2,
+                    "Type": "NORMALIZE_PATH",
+                  },
+                ],
+              },
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "MetricName": "BlockInternalPaths",
+              "SampledRequestsEnabled": true,
+            },
+          },
           {
             "Name": "AWSManagedRulesAmazonIpReputationList",
             "OverrideAction": {
@@ -17429,6 +18092,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityLlmBudgetSettleFailed0D036E27C": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmBudgetSettleFailed1E7C95225": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityLlmBudgetSettleFailed2175E6FC2": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "LlmBudgetSettleFailed",
+            "MetricNamespace": "Autopilot/App",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityLlmCost0A46ADB0C": {
       "Properties": {
         "FilterPattern": "{ $.event = "llm.call" }",
@@ -18114,6 +18828,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 33.333333333333336,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityllmbudgetsettlefailedB2AED952": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A model budget settle failed; daily LLM spend may be under-counted",
+        "AlarmName": "autopilot-prod-llm-budget-settle-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "LlmBudgetSettleFailed",
+        "Namespace": "Autopilot/App",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

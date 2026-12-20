@@ -5,8 +5,8 @@
  */
 import {
   claimDueBoards,
-  closeUnseenJobs,
   ensureJobSources,
+  reconcileBoardListing,
   recordBoardCheck,
   upsertDiscoveredJobs,
   type DataAccess,
@@ -80,9 +80,11 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
             jobs: list.map(toDiscovered),
           });
         }
-        // Closed detection (T-307): anything this refresh did not see is gone. An empty list is
-        // treated as an outage, not as "every job closed".
-        if (jobs.length > 0) await closeUnseenJobs(tx, board.id);
+        // Closed detection (T-706): a job is closed only after two complete listings without it, six
+        // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
+        // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
+        // never reach this sink at all.
+        if (jobs.length > 0) await reconcileBoardListing(tx, board.id);
       });
     },
   };

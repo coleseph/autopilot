@@ -173,6 +173,12 @@ export class Observability extends Construct {
       NS.app,
       'KvUnavailable',
     );
+    filter(
+      'LlmBudgetSettleFailed',
+      metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
+      NS.app,
+      'LlmBudgetSettleFailed',
+    );
 
     const errors = new cw.Metric({
       namespace: NS.app,
@@ -195,6 +201,21 @@ export class Observability extends Construct {
         period: Duration.minutes(5),
       }),
       { threshold: 5, description: 'The shared KV store is unavailable (auth fails closed)' },
+    );
+
+    // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
+    alarm(
+      'llm-budget-settle-failed',
+      new cw.Metric({
+        namespace: NS.app,
+        metricName: 'LlmBudgetSettleFailed',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A model budget settle failed; daily LLM spend may be under-counted',
+      },
     );
 
     const alb5xx = props.loadBalancer.metrics.httpCodeElb(elbv2Code5xx(), {

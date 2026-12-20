@@ -121,6 +121,8 @@ CREATE FUNCTION app_llm_budget_reserve_core(p_user uuid, p_route text, p_worst b
 AS $$
 #variable_conflict use_column
 DECLARE
+  -- The UTC day the hold is taken on. A hold reserved before midnight and settled after it is
+  -- charged to the earlier day (close_core uses the reservation's own day); accepted (T-712).
   v_day date := (now() AT TIME ZONE 'UTC')::date;
   v_route_spent bigint;
   v_route_open bigint;
