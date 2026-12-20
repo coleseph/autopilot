@@ -102,6 +102,7 @@ export {
   type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
+export { OUTBOX_CHANNEL, type ListenOptions, type OutboxListener } from './outbox-listen.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
