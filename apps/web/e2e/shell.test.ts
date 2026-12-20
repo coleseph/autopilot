@@ -1476,7 +1476,7 @@ describe('settings data (T-723)', () => {
         res.end(JSON.stringify(v));
       };
       const stepped = (req.headers.cookie ?? '').includes('__Host-ap_stepup=ok');
-      const needStepUp = () =>
+      const needStepUp = () => {
         send(403, {
           error: {
             code: 'step_up_required',
@@ -1484,6 +1484,7 @@ describe('settings data (T-723)', () => {
             traceId: 't',
           },
         });
+      };
       calls.push(`${req.method ?? ''} ${url}`);
       if (url === '/v1/auth/me') {
         send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
@@ -1505,7 +1506,10 @@ describe('settings data (T-723)', () => {
                 },
         });
       } else if (url === '/v1/privacy/exports' && req.method === 'POST') {
-        if (!stepped) return needStepUp();
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
         exp = { status: 'queued' };
         send(200, {
           exportId: EXPORT_ID,
@@ -1514,7 +1518,10 @@ describe('settings data (T-723)', () => {
           expiresAt: null,
         });
       } else if (url === `/v1/privacy/exports/${EXPORT_ID}/download` && req.method === 'POST') {
-        if (!stepped) return needStepUp();
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
         send(200, {
           url: 'https://exports.example.test/archive.zip?sig=1',
           expiresAt: '2026-12-20T01:00:00.000Z',
@@ -1523,13 +1530,19 @@ describe('settings data (T-723)', () => {
         let raw = '';
         req.on('data', (c: Buffer) => (raw += c.toString()));
         req.on('end', () => {
-          if (!stepped) return needStepUp();
+          if (!stepped) {
+            needStepUp();
+            return;
+          }
           bodies.push(JSON.parse(raw) as unknown);
           deletion = { status: 'scheduled', scheduledFor: '2026-12-27T00:00:00.000Z' };
           send(200, { ...deletion, requestedAt: '2026-12-20T00:00:00.000Z' });
         });
       } else if (url === '/v1/privacy/deletion' && req.method === 'DELETE') {
-        if (!stepped) return needStepUp();
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
         deletion = { status: 'cancelled', scheduledFor: null };
         send(200, { ...deletion, requestedAt: '2026-12-20T00:00:00.000Z' });
       } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
