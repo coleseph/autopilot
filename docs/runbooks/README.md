@@ -7,3 +7,4 @@ One per worker or operational procedure.
 - [billing.md](billing.md): duplicate-card blocks and the support path, K_billing rotation, nightly reconcile (T-508).
 - [extension-release.md](extension-release.md): one-time store and environment setup, and each browser extension release (T-408).
 - [api-process.md](api-process.md): building and running the API process, every environment variable and its dev fallback (T-701).
+- [workers-process.md](workers-process.md): the two worker roles, their variables, fallbacks, health endpoint and shutdown (T-701).

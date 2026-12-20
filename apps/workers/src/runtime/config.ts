@@ -1,0 +1,211 @@
+/**
+ * Worker boot configuration (T-701 part 1b). Every variable a worker process reads, validated once
+ * at startup with the shared helpers in @autopilot/config: errors name the variable and the kind
+ * of problem, never a value (AC 3).
+ *
+ * Both roles run the same image (ADR-0026); what each must have outside dev and test differs:
+ *
+ * - `general` parses hostile input and calls the models: live LLM keys and the contact keys.
+ * - `privacy` unwraps user keys and erases objects: the data key, every bucket that holds user
+ *   objects, the deletion ledger and the break-glass review wiring.
+ *
+ * Prod stays refused for the privacy role until account deletion has every external hook (only the
+ * Stripe hook exists; WorkOS, Google grant and site takedown do not), so a deletion cannot report
+ * success while a third party still holds the user.
+ */
+import {
+  DeployEnv,
+  VersionedKeys,
+  deploymentIssues,
+  groupIssues,
+  groupSet,
+  hasValue,
+  isLocalEnv,
+  parseBootEnv,
+  requiredOutsideLocal,
+  type Issue,
+  type RawEnv,
+} from '@autopilot/config';
+import { z } from 'zod';
+import { WorkerRole } from '../workflows/roles.js';
+
+const optional = <T extends z.ZodType>(s: T) => s.optional();
+const bucket = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/);
+const kmsKey = z.string().min(1).max(2048);
+/** `Name/1.0 (+https://contact-page)`: the T-301 honest user agent. */
+const UserAgent = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9-]*\/[0-9][0-9A-Za-z.-]* \(\+https:\/\/[^\s)]+\)$/);
+
+export const WorkerBootSchema = z.object({
+  ENV: DeployEnv.default('dev'),
+  AUTOPILOT_ENV: optional(DeployEnv),
+  WORKER_ROLE: WorkerRole,
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  SERVICE_VERSION: z.string().max(64).default('dev'),
+
+  DATABASE_URL: z.url(),
+  DBOS_DATABASE_URL: optional(z.url()),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(5),
+
+  /** Liveness and readiness for the container health check; loopback by default. */
+  HEALTH_HOST: z.string().default('127.0.0.1'),
+  HEALTH_PORT: z.coerce.number().int().min(0).max(65535).default(8081),
+
+  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+
+  AWS_REGION: optional(z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/)),
+  KMS_DATA_KEY_ID: optional(kmsKey),
+  KMS_CREDENTIALS_KEY_ID: optional(kmsKey),
+  /** The S3 objects CMK: Transcribe writes its output under it. */
+  KMS_OBJECTS_KEY_ID: optional(kmsKey),
+  S3_QUARANTINE_BUCKET: optional(bucket),
+  S3_DOCUMENTS_BUCKET: optional(bucket),
+  S3_TRACES_BUCKET: optional(bucket),
+  DELETION_LEDGER_BUCKET: optional(bucket),
+
+  LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
+  LLM_ALLOW_LIVE: optional(z.literal('1')),
+  CI: optional(z.string()),
+  ANTHROPIC_API_KEY: optional(z.string().min(20)),
+  VOYAGE_API_KEY: optional(z.string().min(20)),
+  /** Replay fixtures for dev and test; missing fixtures fail the call, never reach a provider. */
+  LLM_REPLAY_DIR: z.string().default('fixtures/llm-replay'),
+
+  CONTACT_KEYS: optional(VersionedKeys),
+  OUTREACH_USER_AGENT: optional(UserAgent),
+
+  STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
+  /** Every retained K_billing (`1:<base64>,...`), for duplicate-card fingerprints. */
+  STRIPE_BILLING_HMAC_KEYS: optional(VersionedKeys),
+
+  GOOGLE_OAUTH_CLIENT_ID: optional(z.string().min(8)),
+  GOOGLE_OAUTH_CLIENT_SECRET: optional(z.string().min(8)),
+  GMAIL_REDIRECT_URI: optional(z.url()),
+  /** projects/<p>/topics/<t>: where Gmail publishes mailbox changes. */
+  GMAIL_PUSH_TOPIC: optional(
+    z.string().regex(/^projects\/[a-z][a-z0-9-]{4,29}\/topics\/[A-Za-z][\w.~+%-]{2,254}$/),
+  ),
+
+  BREAKGLASS_REVIEW_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
+  BREAKGLASS_DB_LOG_GROUP: optional(z.string().regex(/^[\w#./-]{1,512}$/)),
+});
+export type WorkerBootConfig = Readonly<z.output<typeof WorkerBootSchema>>;
+type Key = keyof z.input<typeof WorkerBootSchema>;
+
+/** All-or-nothing integration groups. */
+export const WORKER_GROUPS = {
+  storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET'],
+  stripe: ['STRIPE_SECRET_KEY', 'STRIPE_BILLING_HMAC_KEYS'],
+  gmail: [
+    'GOOGLE_OAUTH_CLIENT_ID',
+    'GOOGLE_OAUTH_CLIENT_SECRET',
+    'GMAIL_REDIRECT_URI',
+    'GMAIL_PUSH_TOPIC',
+  ],
+  breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
+} as const satisfies Record<string, readonly Key[]>;
+export type WorkerGroup = keyof typeof WORKER_GROUPS;
+
+/** What each role cannot run without outside dev and test (beyond DATABASE_URL and WORKER_ROLE). */
+export const ROLE_REQUIRED_OUTSIDE_DEV = {
+  general: [
+    'AWS_REGION',
+    'LLM_MODE',
+    'ANTHROPIC_API_KEY',
+    'VOYAGE_API_KEY',
+    'CONTACT_KEYS',
+    'WEB_ORIGIN',
+  ],
+  privacy: [
+    'AWS_REGION',
+    'KMS_DATA_KEY_ID',
+    ...WORKER_GROUPS.storage,
+    'S3_TRACES_BUCKET',
+    'DELETION_LEDGER_BUCKET',
+    ...WORKER_GROUPS.breakglass,
+  ],
+} as const satisfies Record<WorkerRole, readonly Key[]>;
+
+export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): boolean {
+  return groupSet(cfg as unknown as RawEnv, WORKER_GROUPS[group]);
+}
+
+function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const issues: Issue[] = [];
+  if (cfg.LLM_MODE === 'record')
+    issues.push({ path: 'LLM_MODE', message: 'record is for the eval harness, never a worker' });
+  if (!isLocalEnv(cfg.ENV) && cfg.WORKER_ROLE === 'general' && hasValue(raw, 'LLM_MODE'))
+    if (cfg.LLM_MODE !== 'live')
+      issues.push({ path: 'LLM_MODE', message: 'must be live outside dev and test' });
+  if (cfg.LLM_MODE === 'live') {
+    if (cfg.LLM_ALLOW_LIVE === undefined)
+      issues.push({ path: 'LLM_ALLOW_LIVE', message: 'is required when LLM_MODE=live' });
+    for (const k of ['ANTHROPIC_API_KEY', 'VOYAGE_API_KEY'] as const)
+      if (!hasValue(raw, k)) issues.push({ path: k, message: 'is required when LLM_MODE=live' });
+  }
+  return issues;
+}
+
+function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const issues: Issue[] = [];
+  const awsKeys: readonly Key[] = [
+    'KMS_DATA_KEY_ID',
+    'KMS_CREDENTIALS_KEY_ID',
+    'KMS_OBJECTS_KEY_ID',
+    'S3_QUARANTINE_BUCKET',
+    'S3_DOCUMENTS_BUCKET',
+    'S3_TRACES_BUCKET',
+    'DELETION_LEDGER_BUCKET',
+    ...WORKER_GROUPS.breakglass,
+  ];
+  if (awsKeys.some((k) => hasValue(raw, k)) && !hasValue(raw, 'AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
+  if (
+    cfg.WORKER_ROLE === 'general' &&
+    workerGroupEnabled(cfg, 'gmail') &&
+    !isLocalEnv(cfg.ENV) &&
+    !hasValue(raw, 'KMS_CREDENTIALS_KEY_ID')
+  )
+    issues.push({
+      path: 'KMS_CREDENTIALS_KEY_ID',
+      message: 'is required with Gmail outside dev and test',
+    });
+  if (hasValue(raw, 'KMS_OBJECTS_KEY_ID') && !workerGroupEnabled(cfg, 'storage'))
+    issues.push({
+      path: 'KMS_OBJECTS_KEY_ID',
+      message: 'needs the storage buckets (voice practice)',
+    });
+  return issues;
+}
+
+function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const issues: Issue[] = [
+    ...groupIssues(raw, WORKER_GROUPS),
+    ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
+    ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
+    ...llmIssues(raw, cfg),
+    ...awsIssues(raw, cfg),
+  ];
+  if (
+    cfg.STRIPE_SECRET_KEY !== undefined &&
+    cfg.STRIPE_SECRET_KEY.includes('_live_') !== (cfg.ENV === 'prod')
+  )
+    issues.push({
+      path: 'STRIPE_SECRET_KEY',
+      message: 'live keys only in prod, test keys elsewhere',
+    });
+  if (cfg.ENV === 'prod' && cfg.WORKER_ROLE === 'privacy')
+    issues.push({
+      path: 'ENV',
+      message: 'prod needs every account deletion hook (WorkOS, Google grant, site takedown)',
+    });
+  if (!isLocalEnv(cfg.ENV) && new URL(cfg.WEB_ORIGIN).protocol !== 'https:')
+    issues.push({ path: 'WEB_ORIGIN', message: 'must be https outside dev and test' });
+  return issues;
+}
+
+/** Validates the whole environment; throws ConfigError naming variables only. */
+export function loadWorkerConfig(env: RawEnv = process.env): WorkerBootConfig {
+  return parseBootEnv(WorkerBootSchema, env, crossChecks);
+}
