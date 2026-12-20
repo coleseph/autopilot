@@ -92,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
     expect(await auditRows()).toBe(before);
   });
 
-  it('a pass that claims rows audits the claim and the settle, with the row count', async () => {
+  it('a pass that claims rows audits the claim and each settle, with the row count', async () => {
     const before = await auditRows();
     await enqueue(ghost());
     await enqueue(ghost());
@@ -104,9 +104,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
     const rows = await tdb.pool.query<{ reason: string }>(
       "SELECT reason FROM audit_events WHERE action = 'system_scope.use' AND target_id = 'outbox_drain' ORDER BY created_at, id",
     );
+    // One claim for both rows, then each row is settled as its handler ends (part 2).
     expect(rows.rows.slice(before ?? 0).map((r) => r.reason)).toEqual([
       'outbox dispatch (2 rows)',
-      'outbox dispatch (2 rows)',
+      'outbox settle (1 rows)',
+      'outbox settle (1 rows)',
     ]);
   });
 

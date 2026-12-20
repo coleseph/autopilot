@@ -90,13 +90,16 @@ export {
   claimOutbox,
   claimOutboxBatch,
   enqueueOutbox,
+  extendOutboxLease,
   markOutboxDelivered,
   markOutboxFailed,
   OUTBOX_ERROR_CODE,
   OUTBOX_LEASE_SECONDS,
   OUTBOX_MAX_ATTEMPTS,
+  releaseOutbox,
   type DeadOutboxRow,
   type OutboxClaim,
+  type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
 export {
