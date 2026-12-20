@@ -979,6 +979,18 @@ describe('responsive shell (T-719 part 2)', () => {
     await page.close();
   });
 
+  it('the top-bar account button has an accessible name at phone width', async () => {
+    const page = await (
+      await browser.newContext({ viewport: { width: 375, height: 800 } })
+    ).newPage();
+    await page.goto(`${base}/jobs`);
+    await page.locator('h1').waitFor();
+    const button = page.getByRole('button', { name: /Your account/ });
+    expect(await button.count()).toBe(1);
+    expect(await button.isVisible()).toBe(true);
+    await page.close();
+  });
+
   it('the account menu opens, closes on Escape and returns focus', async () => {
     const page = await (
       await browser.newContext({ viewport: { width: 1280, height: 800 } })

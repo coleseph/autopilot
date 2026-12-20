@@ -149,6 +149,7 @@ export function AccountMenu({
         type="button"
         ref={button}
         className={cx('ap-account__button')}
+        aria-label={`Account: ${label}`}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => {
