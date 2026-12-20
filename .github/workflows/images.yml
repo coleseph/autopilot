@@ -1,0 +1,51 @@
+name: images
+# T-702 (docs/design/T-702.md section 11): builds the four service images on an arm64 runner and runs
+# tools/build/image-check.sh on each (non-root, no shell, read-only root, entry starts hardened).
+# Separate from `ci` so a registry outage cannot block unrelated work; it is not part of ci-ok yet.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - '.dockerignore'
+      - 'apps/**'
+      - 'packages/**'
+      - 'tools/build/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/images.yml'
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: image (${{ matrix.app }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, workers, web, admin]
+    steps:
+      # Audit, not block: the build pulls from Docker Hub, gcr.io and their CDNs, whose host lists
+      # change. Tighten to an allow-list once the first runs show the endpoints.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        env:
+          APP: ${{ matrix.app }}
+          GIT_SHA: ${{ github.sha }}
+        run: docker build --build-arg "GIT_SHA=${GIT_SHA}" -f "deploy/images/${APP}.Dockerfile" -t "autopilot-${APP}:ci" .
+      - name: Check
+        env:
+          APP: ${{ matrix.app }}
+        run: tools/build/image-check.sh "autopilot-${APP}:ci" "${APP}"
