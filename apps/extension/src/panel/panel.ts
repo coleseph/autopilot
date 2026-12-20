@@ -5,7 +5,14 @@
  * The active tab id comes from `tabs.query`, which needs no `tabs` permission for the id.
  */
 import type { PanelMessage } from '../messages.js';
-import { MESSAGES, statusOfFill, statusOfPair, statusOfSave, viewOfState } from './view.js';
+import {
+  MESSAGES,
+  choicesOfFill,
+  statusOfFill,
+  statusOfPair,
+  statusOfSave,
+  viewOfState,
+} from './view.js';
 
 export interface PanelEnv {
   readonly document: Document;
@@ -65,12 +72,41 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     return of(await env.send({ type, tabId }));
   };
 
+  /** One button per form when a tab has several; each fills exactly that frame (T-726 §2.3.6). */
+  const forms = doc.createElement('div');
+  forms.id = 'forms';
+  status.after(forms);
+  const fillTab = async (): Promise<string> => {
+    const tabId = await env.activeTabId();
+    if (tabId === null) return MESSAGES.noTab;
+    forms.replaceChildren();
+    const reply = await env.send({ type: 'panel.fill', tabId });
+    for (const c of choicesOfFill(reply)) {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.textContent = c.label;
+      b.addEventListener('click', () => {
+        forms.replaceChildren();
+        void env
+          .send({ type: 'panel.fill', tabId, frameId: c.frameId })
+          .then((r) => {
+            say(statusOfFill(r));
+          })
+          .catch(() => {
+            say(MESSAGES.failed);
+          });
+      });
+      forms.append(b);
+    }
+    return statusOfFill(reply);
+  };
+
   action(connect, async () => statusOfPair(await env.send({ type: 'pair.start' })));
   action(disconnect, async () => {
     await env.send({ type: 'pair.disconnect' });
     return MESSAGES.disconnected;
   });
-  action(fill, () => onTab('panel.fill', statusOfFill));
+  action(fill, fillTab);
   action(save, () => onTab('panel.saveJob', statusOfSave));
   auto.addEventListener('change', () => {
     void env

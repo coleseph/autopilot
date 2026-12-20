@@ -120,6 +120,21 @@ export default defineConfig(
     },
   },
   {
+    // T-719 section 2: no inline styles anywhere in the UI. The CSP keeps `style-src 'self'` with
+    // no 'unsafe-inline', so a `style` prop would be blocked anyway; fail early instead.
+    files: ['packages/ui/src/**/*.tsx', 'apps/web/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: 'No inline styles (CSP). Use a data-* variant and a CSS class in packages/ui.',
+        },
+        TENANT_GUC,
+      ],
+    },
+  },
+  {
     // Integration tests create their own throwaway database.
     files: ['packages/observability/src/**/*.int.test.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS] }] },

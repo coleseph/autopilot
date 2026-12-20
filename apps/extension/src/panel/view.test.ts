@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MESSAGES, statusOfFill, statusOfPair, statusOfSave, viewOfState } from './view.js';
+import {
+  MESSAGES,
+  choicesOfFill,
+  statusOfFill,
+  statusOfPair,
+  statusOfSave,
+  viewOfState,
+} from './view.js';
 
 describe('side panel view (T-408 §4)', () => {
   it('shows connect when unpaired and the fill hint when paired', () => {
@@ -61,5 +68,40 @@ describe('side panel view (T-408 §4)', () => {
 
   it('every message is plain text', () => {
     for (const m of Object.values(MESSAGES)) expect(m).not.toMatch(/[<>&]/);
+  });
+});
+
+describe('embedded forms in the panel (T-726)', () => {
+  it.each([
+    ['nested_frame', MESSAGES.nestedFrame],
+    ['hidden_embedder', MESSAGES.hiddenEmbedder],
+    ['insecure_embedder', MESSAGES.insecureEmbedder],
+    ['blocked_embedder', MESSAGES.blockedEmbedder],
+    ['adapter_in_adapter', MESSAGES.adapterInAdapter],
+    ['frame_too_small', MESSAGES.frameTooSmall],
+    ['not_visible', MESSAGES.notVisible],
+  ])('shows a fixed message for the refusal %s', (reason, text) => {
+    expect(statusOfFill({ ok: false, reason })).toBe(text);
+  });
+
+  it('an unknown reason shows the generic message, never its own text', () => {
+    expect(statusOfFill({ ok: false, reason: '<b>hi</b>' })).toBe(MESSAGES.fillFailed);
+  });
+
+  it('lists the forms to pick from when there is more than one', () => {
+    const reply = {
+      ok: false,
+      choose: [
+        { frameId: 0, ats: 'top' },
+        { frameId: 3, ats: 'greenhouse', host: 'careers.acme.com' },
+      ],
+    };
+    expect(statusOfFill(reply)).toBe(MESSAGES.chooseForm);
+    expect(choicesOfFill(reply)).toEqual([
+      { frameId: 0, label: 'The application page itself' },
+      { frameId: 3, label: 'Greenhouse form on careers.acme.com' },
+    ]);
+    expect(choicesOfFill({ ok: true })).toEqual([]);
+    expect(choicesOfFill({ ok: false, choose: [{ frameId: 3, ats: 'greenhouse' }] })).toEqual([]);
   });
 });

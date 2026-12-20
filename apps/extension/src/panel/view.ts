@@ -22,7 +22,20 @@ const PairReply = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({ ok: z.literal(false), reason: z.string().max(40) }),
 ]);
-const FillReply = z.object({ ok: z.boolean() });
+const FillReply = z.object({
+  ok: z.boolean(),
+  reason: z.string().max(40).optional(),
+  choose: z
+    .array(
+      z.object({
+        frameId: z.number().int().nonnegative(),
+        ats: z.string().max(20),
+        host: z.string().max(253).optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
+});
 const SaveReply = z.object({ saved: z.boolean(), error: z.string().max(40).optional() });
 
 export interface PanelView {
@@ -55,6 +68,15 @@ export const MESSAGES = {
   saveNotPaired: 'Connect first to save jobs.',
   saveFailed: 'Could not save this job.',
   failed: 'Something went wrong. Try again.',
+  chooseForm: 'This page has more than one application form. Pick the one to fill:',
+  nestedFrame: 'This form sits inside another frame, so Autopilot will not fill it.',
+  hiddenEmbedder: 'This page hides where it is embedded, so Autopilot will not fill the form.',
+  insecureEmbedder:
+    'This form is embedded in a page that is not secure, so Autopilot will not fill it.',
+  blockedEmbedder: 'Autopilot does not fill forms embedded on this site.',
+  adapterInAdapter: 'Open the application page itself to fill it.',
+  frameTooSmall: 'This form is shown too small to fill safely. Open the application page itself.',
+  notVisible: 'Scroll the application form into view, then try again.',
   outdated:
     'This version of the extension is no longer supported. Update it to keep using Autopilot.',
 } as const;
@@ -106,9 +128,42 @@ export function statusOfPair(raw: unknown): string {
   return r.data.reason === 'cancelled' ? MESSAGES.pairCancelled : MESSAGES.pairFailed;
 }
 
+const FILL_REFUSALS: Readonly<Record<string, string>> = {
+  nested_frame: MESSAGES.nestedFrame,
+  hidden_embedder: MESSAGES.hiddenEmbedder,
+  insecure_embedder: MESSAGES.insecureEmbedder,
+  blocked_embedder: MESSAGES.blockedEmbedder,
+  adapter_in_adapter: MESSAGES.adapterInAdapter,
+  frame_too_small: MESSAGES.frameTooSmall,
+  not_visible: MESSAGES.notVisible,
+};
+
 export function statusOfFill(raw: unknown): string {
   const r = FillReply.safeParse(raw);
-  return r.success && r.data.ok ? MESSAGES.fillStarted : MESSAGES.fillFailed;
+  if (!r.success) return MESSAGES.fillFailed;
+  if (r.data.ok) return MESSAGES.fillStarted;
+  if (r.data.choose !== undefined && r.data.choose.length > 1) return MESSAGES.chooseForm;
+  const refusal = r.data.reason === undefined ? undefined : FILL_REFUSALS[r.data.reason];
+  return refusal ?? MESSAGES.fillFailed;
+}
+
+export interface FormChoice {
+  readonly frameId: number;
+  /** Fixed label; the embedder is a hostname the background validated, written as text only. */
+  readonly label: string;
+}
+
+/** The forms to pick from when a tab has more than one (T-726 §2.3.6). Empty otherwise. */
+export function choicesOfFill(raw: unknown): FormChoice[] {
+  const r = FillReply.safeParse(raw);
+  if (!r.success || r.data.ok || r.data.choose === undefined || r.data.choose.length < 2) return [];
+  return r.data.choose.map((c) => ({
+    frameId: c.frameId,
+    label:
+      c.host === undefined
+        ? 'The application page itself'
+        : `${c.ats[0]?.toUpperCase() ?? ''}${c.ats.slice(1)} form on ${c.host}`,
+  }));
 }
 
 export function statusOfSave(raw: unknown): string {

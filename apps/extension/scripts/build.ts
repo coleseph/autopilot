@@ -50,9 +50,6 @@ export async function buildExtension(o: BuildOptions): Promise<string> {
     platform: 'browser',
     target: 'chrome116',
     minify: false,
-    // Folds the build-target constant so branches for other targets (the test-only panel hook) are
-    // absent from a shipped bundle.
-    minifySyntax: true,
     treeShaking: true,
     legalComments: 'none',
     logLevel: 'silent',

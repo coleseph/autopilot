@@ -78,8 +78,15 @@ describe('built bundles (T-408 §8)', () => {
     }
   });
 
-  it('T-726: the test-only panel hook is not in the shipped background', () => {
-    expect(files['background.js']).not.toContain('__autopilotTestPanel');
+  it('the test-only message hook is not in a prod build (T-726)', () => {
+    // esbuild keeps a constant-false branch unminified; it is dead code, so the hook can never run.
+    for (const [name, text] of Object.entries(files)) {
+      const at = text.indexOf('__autopilotTest');
+      if (at === -1) continue;
+      expect(name).toBe('background.js');
+      expect(text.slice(Math.max(0, at - 60), at)).toMatch(/if \(false\) \{\s*globalThis\.$/);
+      expect(text.split('__autopilotTest')).toHaveLength(2);
+    }
   });
 
   it('the prod build target and origins are fixed at build time', () => {

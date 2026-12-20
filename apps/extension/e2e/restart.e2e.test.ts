@@ -142,13 +142,16 @@ const dump = (sw: Worker, area: 'local' | 'session') =>
 
 /** A panel message, sent through the test build's hook as the side panel would send it. */
 const panelSend = (sw: Worker, msg: object) =>
-  sw.evaluate(
-    (m) =>
-      (
-        globalThis as unknown as { __autopilotTestPanel: (m: object) => Promise<unknown> }
-      ).__autopilotTestPanel(m),
-    msg,
-  );
+  sw.evaluate((m) => {
+    const { __autopilotTest, chrome } = globalThis as unknown as {
+      __autopilotTest: { handle(raw: object, sender: object): Promise<unknown> };
+      chrome: { runtime: { id: string; getURL(p: string): string } };
+    };
+    return __autopilotTest.handle(m, {
+      id: chrome.runtime.id,
+      url: chrome.runtime.getURL('sidepanel.html'),
+    });
+  }, msg);
 const pairingState = async (sw: Worker) =>
   (
     (await panelSend(sw, { type: 'panel.state' })) as {

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-90 tables, 1006 columns: 5 S3, 69 S2, 610 S1, 322 S0.
+90 tables, 1007 columns: 5 S3, 69 S2, 610 S1, 323 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1692,6 +1692,7 @@ RLS on user_id for inserts from request transactions; drained by a system role w
 | `status` | S0 |  |  |
 | `attempts` | S0 |  |  |
 | `available_at` | S0 |  |  |
+| `last_error_code` | S0 |  | error code token of the last failed delivery (T-711); never a message |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

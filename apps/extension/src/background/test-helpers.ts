@@ -56,7 +56,7 @@ export type Listener = (
 export function fakeChrome(
   launch: (opts: { url: string; interactive: boolean }) => Promise<string | undefined> = () =>
     Promise.resolve(undefined),
-  tabMessages: (tabId: number, msg: unknown) => Promise<unknown> = () =>
+  tabMessages: (tabId: number, msg: unknown, opts?: object) => Promise<unknown> = () =>
     Promise.reject(new Error('no content script')),
 ) {
   const listeners: Listener[] = [];
@@ -75,7 +75,7 @@ export function fakeChrome(
     },
     storage: { session, local },
     identity: { launchWebAuthFlow: launch },
-    tabs: { sendMessage: (tabId, msg) => tabMessages(tabId, msg) },
+    tabs: { sendMessage: (tabId, msg, opts) => tabMessages(tabId, msg, opts) },
     sidePanel: { setPanelBehavior: () => Promise.resolve() },
   };
   return { chrome, listeners, session, local };
@@ -87,6 +87,7 @@ export const contentSender = (over: Partial<MessageSender> = {}): MessageSender 
   id: EXT_ID,
   url: 'https://boards.greenhouse.io/acme/jobs/123',
   frameId: 0,
+  documentId: 'doc-1',
   tab: { id: 7, url: 'https://boards.greenhouse.io/acme/jobs/123' },
   ...over,
 });
