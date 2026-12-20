@@ -26,6 +26,8 @@ export interface ProspectRow {
   readonly isOpen: boolean;
   readonly userIntent: boolean;
   readonly hasUserContact: boolean;
+  /** This user's outreach agent crawled the company's pages after `crawledSince` (T-604 9d). */
+  readonly crawledRecently: boolean;
 }
 
 const MATCH_STATUS = new Set(['scored', 'knocked_out', 'filtered']);
@@ -42,6 +44,7 @@ type ProspectDbRow = {
   posted: string | null;
   closed: boolean;
   has_user_contact: boolean;
+  crawled_recently: boolean;
 };
 
 const toProspect = (r: ProspectDbRow): ProspectRow => ({
@@ -59,14 +62,20 @@ const toProspect = (r: ProspectDbRow): ProspectRow => ({
   isOpen: !r.closed,
   userIntent: true,
   hasUserContact: r.has_user_contact,
+  crawledRecently: r.crawled_recently,
 });
 
 /**
  * The user's scored matches on jobs of a known company where the user has shown intent: an
  * application in any state but withdrawn, or a saved link that resolved to the job. Best fit per
- * job across profiles, at most `MAX_PROSPECT_ROWS`.
+ * job across profiles, at most `MAX_PROSPECT_ROWS`. `crawledRecently` marks a company this user's
+ * outreach agent crawled after `crawledSince`.
  */
-export async function loadProspectRows(tx: Tx, userId: string): Promise<ProspectRow[]> {
+export async function loadProspectRows(
+  tx: Tx,
+  userId: string,
+  opts: { readonly crawledSince: Date },
+): Promise<ProspectRow[]> {
   const res = await tx.execute<ProspectDbRow>(sql`
     WITH intent AS (
       SELECT a.job_id FROM applications a
@@ -93,7 +102,11 @@ export async function loadProspectRows(tx: Tx, userId: string): Promise<Prospect
                     WHERE k.user_id = ${userId} AND k.source = 'user'
                       AND (k.company_id = j.company_id
                            OR k.job_id IN (SELECT o.id FROM jobs o
-                                            WHERE o.company_id = j.company_id))) AS has_user_contact
+                                            WHERE o.company_id = j.company_id))) AS has_user_contact,
+           EXISTS (SELECT 1 FROM outreach_crawls oc
+                    WHERE oc.user_id = ${userId} AND oc.company_id = j.company_id
+                      AND oc.crawled_at > ${opts.crawledSince.toISOString()}::timestamptz)
+             AS crawled_recently
       FROM best b
       JOIN jobs j ON j.id = b.job_id
       JOIN companies c ON c.id = j.company_id

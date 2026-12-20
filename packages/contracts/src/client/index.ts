@@ -22,8 +22,12 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      detail: (...a: ArgsTuple<R['applications.detail']>) =>
+        callRoute(routes['applications.detail'], a[0], opts),
       file: (...a: ArgsTuple<R['applications.file']>) =>
         callRoute(routes['applications.file'], a[0], opts),
+      list: (...a: ArgsTuple<R['applications.list']>) =>
+        callRoute(routes['applications.list'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>

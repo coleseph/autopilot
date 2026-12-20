@@ -9,6 +9,9 @@ import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 
+/** Listener rule priority of the internal-route block; no service rule may use 1. */
+export const INTERNAL_BLOCK_PRIORITY = 1;
+
 export interface EdgeProps {
   readonly config: EnvConfig;
   readonly vpc: ec2.IVpc;
@@ -63,6 +66,18 @@ export class Edge extends Construct {
           messageBody: 'Service not deployed',
         }),
       });
+      // The attempt API for the Auto runner (T-409) is internal only: the one-time attempt token
+      // is its credential, so it must never be reachable from the internet. This rule wins over
+      // every service rule added later (priority 1), whatever the host or the target group.
+      new elbv2.ApplicationListenerRule(this, 'BlockInternalRoutes', {
+        listener: this.listener,
+        priority: INTERNAL_BLOCK_PRIORITY,
+        conditions: [elbv2.ListenerCondition.pathPatterns(['/v1/internal/*'])],
+        action: elbv2.ListenerAction.fixedResponse(404, {
+          contentType: 'text/plain',
+          messageBody: 'Not found',
+        }),
+      });
     }
 
     this.webAcl = this.createWebAcl(config.name);
@@ -80,6 +95,26 @@ export class Edge extends Construct {
       defaultAction: { allow: {} },
       visibilityConfig: metric(`autopilot-${envName}-alb`),
       rules: [
+        // Belt and braces with the listener rule (T-409): the attempt API is never public. Decode
+        // and normalise first so `%2F`, `..` and case tricks cannot slip past the prefix match.
+        {
+          name: 'BlockInternalPaths',
+          priority: 5,
+          action: { block: {} },
+          statement: {
+            byteMatchStatement: {
+              searchString: '/v1/internal/',
+              fieldToMatch: { uriPath: {} },
+              positionalConstraint: 'CONTAINS',
+              textTransformations: [
+                { priority: 0, type: 'URL_DECODE' },
+                { priority: 1, type: 'LOWERCASE' },
+                { priority: 2, type: 'NORMALIZE_PATH' },
+              ],
+            },
+          },
+          visibilityConfig: metric('BlockInternalPaths'),
+        },
         managedRule('AWSManagedRulesAmazonIpReputationList', 0),
         managedRule('AWSManagedRulesCommonRuleSet', 1),
         managedRule('AWSManagedRulesKnownBadInputsRuleSet', 2),

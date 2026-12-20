@@ -12,12 +12,16 @@ import {
   rotateRefreshToken,
   setAuthLinkPending,
   findUserIdByWorkosId,
+  getExtensionMinVersion,
+  getNotBeforeFloors,
   type DataAccess,
   type Hmac,
 } from '@autopilot/db';
 import { REFRESH_IDLE_MS, REFRESH_ABSOLUTE_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
+import { createFloorGate, type FloorGate } from './not-before.js';
+import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
@@ -61,6 +65,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           now: new Date(now()),
           idleMs: REFRESH_IDLE_MS,
           absoluteMs: REFRESH_ABSOLUTE_MS,
+          notBefore: input.notBefore ?? null,
         }),
       ),
     list: async (userId) => {
@@ -108,4 +113,22 @@ export function createDbAuditSink(access: DataAccess, pepper: string): AuditSink
       );
     },
   };
+}
+
+/**
+ * The bulk revocation floors read from `feature_flags` (T-510 CO-8 part 3), through the floor
+ * gate's 15 s cache, in a read-only user-less app transaction (no audit row per read).
+ */
+export function createDbFloorGate(access: DataAccess, now: Clock = Date.now): FloorGate {
+  return createFloorGate(() => access.withGlobalReadTx((tx) => getNotBeforeFloors(tx)), now);
+}
+
+/**
+ * The minimum extension version read from `feature_flags` (T-510 CO-8 part 2a), through the gate's
+ * 15 s cache, in the same read-only user-less transaction as the floors.
+ */
+export function createDbExtensionVersionGate(access: DataAccess): ExtensionVersionGate {
+  return createExtensionVersionGate(() =>
+    access.withGlobalReadTx((tx) => getExtensionMinVersion(tx)),
+  );
 }

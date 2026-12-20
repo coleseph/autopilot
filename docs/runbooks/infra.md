@@ -87,6 +87,13 @@ When the API and worker entrypoints are composed:
 
 Dev data stores are destroyed with the stack, except Postgres (final snapshot; deletion protection must be turned off first) and the two log buckets, whose objects stay under Object Lock until their retention ends. Prod retains every key, bucket and database; prod log objects are in compliance mode for 365 days and cannot be deleted by anyone, root included.
 
+## Incident switch role (T-510 CO-8)
+
+`autopilot_ops` is a NOLOGIN group role created by migration 0047, and `autopilot_ops_login` is its only member (30-second statement timeout, 60-second idle-in-transaction timeout). It reads `feature_flags` and may EXECUTE `app_set_global_flag`, the only writer of that table: it accepts the kill switches, the two revocation floors and `extension.min_version`, requires scope `ops_switch`, and writes the `ops.switch` / `agent.kill_switch` audit row itself. The API and worker roles only read `feature_flags`.
+
+- Infra grants `rds_iam` to `autopilot_ops_login` (no password); only the on-call operator's IAM role may `rds-db:connect` as it. No API or worker login may be a member of `autopilot_ops`. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_ops';` lists only that login.
+- `pnpm ops:switch` and `pnpm ops:revoke` take `DATABASE_URL` for that login (see docs/runbooks/incident-response.md).
+
 ## Break-glass database role (T-512 part 2c)
 
 `autopilot_breakglass` is a NOLOGIN, read-only group role created by migration 0031, and `autopilot_breakglass_login` is its only member and the login the broker hands out. Postgres applies role settings only to sessions that log in as that role, so the read-only default, the timeouts and the pgaudit setting live on the login, not the group. It can `SELECT` only the columns whose classification comment is S0, S1 or S2 with no E, K, H or N flag, on every classified table, across all users (a `FOR SELECT USING (true)` policy per row-secured table). It has no write privilege. The login has `default_transaction_read_only = on`, 60-second statement and idle-in-transaction timeouts, and `pgaudit.log = 'read,write,ddl,role'`.
@@ -148,3 +155,12 @@ aws organizations attach-policy --policy-id <id> --target-id <ou-or-account-id>
 ```
 
 SCPs do not apply to the management account itself, so do not run Autopilot there. Until the SCP is attached, an administrator in the account could still grant itself `rds-db:connect`; the CloudTrail key-use and break-glass alarms do not cover that path.
+
+## Auto runner network: checks during the first dev soak (T-409 3b-2)
+
+Before the runner is opened to anyone, with the runner VPC deployed in dev:
+
+1. Run one real attempt-API call from a runner task in dev and confirm it succeeds end to end. The NLB security group admits only the runner VPC CIDR on 443; with `EnforceSecurityGroupInboundRulesOnPrivateLinkTraffic` on (the default) confirm the source address the group evaluates matches that rule. If it does not, adjust the NLB SG rule. Never turn enforcement off.
+2. Confirm each runner route's firewall endpoint is in the same AZ as its subnet (the endpoint ids come from a `DescribeFirewall` custom resource per AZ).
+3. From a runner task, confirm UDP, ICMP and TCP to a port other than 443 are dropped, and that a non-allowlisted host name does not resolve (DNS Firewall NODATA).
+4. Record the date and result here.

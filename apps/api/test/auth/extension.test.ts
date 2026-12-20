@@ -1,8 +1,9 @@
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
-import { EXTENSION_ACCESS_TTL_S } from '@autopilot/contracts';
+import { EXTENSION_ACCESS_TTL_S, EXTENSION_VERSION_HEADER } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { signJwt, LocalEs256Signer, verifyJwt } from '../../src/auth/jwt';
 import { EXTENSION_AUDIENCE } from '../../src/auth/services';
+import { createExtensionVersionGate } from '../../src/auth/extension-version';
 import { errorCode, Jar, makeStack, person, request, signInWithStepUp, type Stack } from './flow';
 
 const b64u = (b: Buffer) => b.toString('base64url');
@@ -298,5 +299,64 @@ describe('devices', () => {
         await request(stack, other, 'DELETE', `/v1/auth/devices/${device?.pairingId ?? ''}`),
       ),
     ).toBe('not_found');
+  });
+});
+
+describe('minimum extension version (T-510 CO-8)', () => {
+  const v = (version: string) => ({ [EXTENSION_VERSION_HEADER]: version });
+
+  it('refuses API calls, token refresh and pairing from builds below the minimum', async () => {
+    let min: string | null = null;
+    const stack = await makeStack(
+      {},
+      { extensionVersion: createExtensionVersionGate(() => Promise.resolve(min), { ttlMs: 0 }) },
+    );
+    const { tokens } = await pair(stack);
+    min = '1.4.0';
+
+    const old = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: tokens.accessToken,
+      headers: v('1.3.9'),
+    });
+    expect(old.statusCode).toBe(426);
+    expect(errorCode(old)).toBe('upgrade_required');
+    const none = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: tokens.accessToken,
+    });
+    expect(none.statusCode).toBe(426);
+    const current = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: tokens.accessToken,
+      headers: v('1.4.0'),
+    });
+    expect(current.statusCode).toBe(200);
+
+    const oldRefresh = await request(stack, new Jar(), 'POST', '/v1/auth/extension/refresh', {
+      body: { refreshToken: tokens.refreshToken },
+      headers: v('1.0.0'),
+    });
+    expect(oldRefresh.statusCode).toBe(426);
+    // The refused refresh did not spend the token: the updated build can still use it.
+    const newRefresh = await request(stack, new Jar(), 'POST', '/v1/auth/extension/refresh', {
+      body: { refreshToken: tokens.refreshToken },
+      headers: v('1.4.1'),
+    });
+    expect(newRefresh.statusCode).toBe(200);
+
+    // A web session is not an extension call: no version needed.
+    const web = new Jar();
+    await signInWithStepUp(stack, web, person(2));
+    expect((await request(stack, web, 'GET', '/v1/auth/me')).statusCode).toBe(200);
+
+    const verifier = b64u(randomBytes(32));
+    const { code } = (
+      await request(stack, web, 'POST', '/v1/auth/extension/pair', {
+        body: { codeChallenge: challengeOf(verifier), deviceLabel: 'Old build' },
+      })
+    ).json<{ code: string }>();
+    const oldPair = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
+      body: { code, codeVerifier: verifier },
+      headers: v('1.2.0'),
+    });
+    expect(oldPair.statusCode).toBe(426);
   });
 });

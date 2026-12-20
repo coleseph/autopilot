@@ -1,22 +1,34 @@
 /**
- * T-510 CO-8: global kill switches. Only an operator under the `ops_switch` scope can turn one; the
- * app role can only read; a user override never counts; every change is audited.
+ * T-510 CO-8: global kill switches. Only an operator (role `autopilot_ops`, scope `ops_switch`,
+ * through the definer writer `app_set_global_flag`) can turn one; the app and worker roles can only
+ * read; a user override never counts; every change is audited.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
-import { anySwitchOn, setGlobalSwitch } from './switches.js';
-import { withSystemTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  anySwitchOn,
+  getExtensionMinVersion,
+  setExtensionMinVersion,
+  setGlobalSwitch,
+} from './switches.js';
+import { withGlobalReadTx, withOpsTx, withSystemTx, withUserTx } from './tx.js';
+import {
+  asRole,
+  createTestDatabase,
+  sqlState,
+  DATABASE_URL,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => {
   let tdb: TestDatabase;
   let db: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
-  const ops = { scope: 'ops_switch' as const, reason: 'incident', traceId: 'trace-ops' };
+  const ops = { reason: 'incident', traceId: 'trace-ops' };
   const turn = (key: 'agents.kill.outreach' | 'auto.kill', on: boolean) =>
-    withSystemTx(db, ops, (tx) => setGlobalSwitch(tx, { key, on, actor: staff, traceId: 't1' }));
+    withOpsTx(db, ops, (tx) => setGlobalSwitch(tx, { key, on, actor: staff, traceId: 't1' }));
   const read = (keys: Parameters<typeof anySwitchOn>[1]) =>
     withUserTx(db, user, (tx) => anySwitchOn(tx, keys));
 
@@ -78,7 +90,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       ),
     ).rejects.toThrow();
     await expect(
-      withSystemTx(db, ops, (tx) =>
+      withOpsTx(db, ops, (tx) =>
         setGlobalSwitch(tx, {
           key: 'auto.kil' as 'auto.kill',
           on: true,
@@ -88,10 +100,121 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       ),
     ).rejects.toThrow('unknown global switch');
     await expect(
-      withSystemTx(db, ops, (tx) =>
+      withOpsTx(db, ops, (tx) =>
         setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: 'system:x', traceId: 't' }),
       ),
     ).rejects.toThrow('actor');
     expect(await read(['auto.kill'])).toBe(true);
+  });
+
+  it('no role but autopilot_ops can write feature_flags, even the worker (migration 0047)', async () => {
+    const staffId = staff.slice('support:'.length);
+    const call = `SELECT app_set_global_flag('auto.kill', 'false'::jsonb, '${staffId}', 't')`;
+    for (const role of ['autopilot_app', 'autopilot_worker'] as const) {
+      await asRole(tdb.pool, role, user, async (c) => {
+        await c.query("SELECT set_config('app.system_scope', 'ops_switch', true)");
+        expect(
+          await sqlState(
+            c,
+            "UPDATE feature_flags SET default_value = 'false' WHERE key = 'auto.kill'",
+          ),
+        ).toBe('42501');
+        expect(await sqlState(c, "INSERT INTO feature_flags (key) VALUES ('auto.kill.x')")).toBe(
+          '42501',
+        );
+        expect(await sqlState(c, "DELETE FROM feature_flags WHERE key = 'auto.kill'")).toBe(
+          '42501',
+        );
+        expect(await sqlState(c, call)).toBe('42501');
+      });
+    }
+    // The worker's system transaction for the scope is no way in either.
+    await expect(
+      withSystemTx(db, { scope: 'ops_switch', reason: 'r', traceId: 't' }, (tx) =>
+        setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: staff, traceId: 't' }),
+      ),
+    ).rejects.toThrow();
+    expect(await read(['auto.kill'])).toBe(true);
+  });
+
+  it('the ops role writes only through the function, which checks scope, key and value', async () => {
+    const staffId = staff.slice('support:'.length);
+    const client = await tdb.pool.connect();
+    const state = async (q: string) => {
+      await client.query('SAVEPOINT s');
+      try {
+        await client.query(q);
+        await client.query('RELEASE SAVEPOINT s');
+        return null;
+      } catch (e) {
+        await client.query('ROLLBACK TO SAVEPOINT s');
+        return (e as { code?: string; message?: string }).message ?? 'error';
+      }
+    };
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE autopilot_ops');
+      expect(
+        await state("UPDATE feature_flags SET default_value = 'false' WHERE key = 'auto.kill'"),
+      ).toMatch('permission denied');
+      expect(
+        await state(`SELECT app_set_global_flag('auto.kill', 'false', '${staffId}', 't')`),
+      ).toMatch('ops_switch scope required');
+      await client.query("SELECT set_config('app.system_scope', 'ops_switch', true)");
+      expect(
+        await state(`SELECT app_set_global_flag('signup.enabled', 'true', '${staffId}', 't')`),
+      ).toMatch('unknown global flag');
+      expect(
+        await state(`SELECT app_set_global_flag('auto.kill', '"off"', '${staffId}', 't')`),
+      ).toMatch('true or false');
+      expect(
+        await state(
+          `SELECT app_set_global_flag('sessions.not_before', '"yesterday"', '${staffId}', 't')`,
+        ),
+      ).toMatch('ISO UTC time');
+      expect(
+        await state(
+          `SELECT app_set_global_flag('extension.min_version', '"1.x"', '${staffId}', 't')`,
+        ),
+      ).toMatch('dotted version');
+      expect(
+        await state(`SELECT app_set_global_flag('auto.kill', 'false', '${staffId}', 'bad trace!')`),
+      ).toMatch('trace');
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect(await read(['auto.kill'])).toBe(true);
+  });
+
+  it('stores the minimum extension version, readable by the app, audited, and clearable (CO-8 part 2)', async () => {
+    const setMin = (version: string | null) =>
+      withOpsTx(db, ops, (tx) =>
+        setExtensionMinVersion(tx, { version, actor: staff, traceId: 't2' }),
+      );
+    const readMin = () => withGlobalReadTx(db, (tx) => getExtensionMinVersion(tx));
+    expect(await readMin()).toBeNull();
+    await setMin('1.4.0');
+    expect(await readMin()).toBe('1.4.0');
+    await setMin(null);
+    expect(await readMin()).toBeNull();
+    await expect(setMin('1.4.0; drop')).rejects.toThrow('dotted integers');
+    await expect(
+      withOpsTx(db, ops, (tx) =>
+        setExtensionMinVersion(tx, { version: '2.0.0', actor: 'bob', traceId: 't3' }),
+      ),
+    ).rejects.toThrow('actor');
+    const rows = await tdb.pool.query(
+      "SELECT actor, target_id FROM audit_events WHERE target_id LIKE 'extension.min_version=%' ORDER BY created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { actor: staff, target_id: 'extension.min_version=1.4.0' },
+      { actor: staff, target_id: 'extension.min_version=none' },
+    ]);
+    // A stored value that is not a version reads as an error, so the API fails closed.
+    await tdb.pool.query(
+      "UPDATE feature_flags SET default_value = '\"latest\"'::jsonb WHERE key = 'extension.min_version'",
+    );
+    await expect(readMin()).rejects.toThrow('bad extension.min_version');
   });
 });

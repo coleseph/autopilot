@@ -1,0 +1,87 @@
+/**
+ * Chromium for the runner container (T-409 section 5). One fresh context per attempt, no
+ * stealth, no fingerprint changes, the stock Chromium user agent. Outside prod the T-008 route
+ * guard allows loopback fixtures only; in prod every request must be to the attempt's pinned
+ * host (or a vendor asset host the container's egress proxy also allows), so a redirect or a
+ * script cannot take the browser anywhere else even if the network layer failed open.
+ */
+import {
+  createPlaywrightDriver,
+  installRouteGuard,
+  type Deployment,
+  type GuardLogger,
+} from '@autopilot/ats-core';
+import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
+import { chromium, type Browser } from 'playwright';
+import type { OpenedPage } from './run.js';
+
+/** Vendor and asset hosts a form page may load from (one source with the runner network allowlist). */
+export const ASSET_SUFFIXES: readonly string[] = AUTO_EGRESS_DOMAINS;
+
+/** True when a prod request may go ahead: https to the target host or a vendor asset host. */
+export function prodRequestAllowed(rawUrl: string, targetHost: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:')
+    return true;
+  if (url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase();
+  if (host === targetHost.toLowerCase().split(':')[0]) return true;
+  return ASSET_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
+}
+
+export interface BrowserOpts {
+  readonly deployment: Deployment;
+  readonly logger?: GuardLogger;
+  readonly executablePath?: string;
+  /**
+   * Defines `__name` in every page. tsx and some bundlers wrap named functions with it, and
+   * Playwright serializes `page.evaluate` functions into the page, where it is missing. Dev tooling
+   * only (the soak CLI); the container's bundle is built without name keeping and never sets this.
+   */
+  readonly serializationShim?: boolean;
+}
+
+export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
+  return chromium.launch({
+    headless: true,
+    ...(opts.executablePath ? { executablePath: opts.executablePath } : {}),
+  });
+}
+
+export function opener(browser: Browser, opts: BrowserOpts) {
+  // The shim injects a global into the employer's page; prod promises stock Chromium.
+  if (opts.serializationShim === true && opts.deployment.isProd)
+    throw new Error('serializationShim is not allowed in prod');
+  return async (url: string, targetHost: string): Promise<OpenedPage> => {
+    const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: 'block' });
+    if (opts.deployment.isProd) {
+      await context.route('**/*', (route) =>
+        prodRequestAllowed(route.request().url(), targetHost) ? route.continue() : route.abort(),
+      );
+    } else {
+      await installRouteGuard(context, opts.logger ? { logger: opts.logger } : {});
+    }
+    if (opts.serializationShim === true)
+      await context.addInitScript(() => {
+        (globalThis as { __name?: (f: unknown) => unknown }).__name ??= (f) => f;
+      });
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
+    return {
+      driver: createPlaywrightDriver(page),
+      host: () => {
+        try {
+          return new URL(page.url()).host.toLowerCase();
+        } catch {
+          return null;
+        }
+      },
+      close: () => context.close(),
+    };
+  };
+}

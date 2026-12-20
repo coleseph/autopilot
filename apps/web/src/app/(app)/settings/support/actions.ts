@@ -12,18 +12,12 @@ import {
 } from '../../../../lib/support-api.js';
 import { parseSetCookie } from '../../../../lib/set-cookie.js';
 import { requireSession } from '../../../../lib/session.js';
+import { serverDeps } from '../../../../lib/server-api.js';
 
 const PAGE = '/settings/support';
 
 async function deps(): Promise<SupportApiDeps> {
-  const jar = await cookies();
-  return {
-    apiOrigin: process.env.API_INTERNAL_ORIGIN,
-    cookieHeader: jar
-      .getAll()
-      .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
-      .join('; '),
-  };
+  return await serverDeps();
 }
 
 const text = (form: FormData, key: string): string => {

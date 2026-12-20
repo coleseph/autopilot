@@ -29,7 +29,7 @@ export interface VoiceDeps {
   /** The clean bucket the audio object is read from and the provider output goes to. */
   readonly cleanBucket: string;
   /** False when the opt-out or sweep check is not fresh and ok: no audio is sent anywhere. */
-  readonly voiceAllowed: () => Promise<boolean>;
+  readonly voiceAllowed: (userId: string) => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -69,7 +69,7 @@ async function start(deps: VoiceDeps, req: Req): Promise<'started' | 'failed' | 
   const job = await deps.data.withUserTx(req.userId, (tx) => getVoiceJob(tx, req.sessionId));
   if (job === null || job.status !== 'transcribing') return 'skipped';
   if (job.objectKey === null) return 'failed';
-  if (!(await deps.voiceAllowed())) {
+  if (!(await deps.voiceAllowed(req.userId))) {
     await deps.data.withUserTx(req.userId, (tx) =>
       failPracticeSession(tx, req.sessionId, 'stt_failed'),
     );

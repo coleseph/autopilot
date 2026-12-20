@@ -1,6 +1,20 @@
+import { createHmac } from 'node:crypto';
+import { AppError } from '@autopilot/contracts';
 import type { Clock, KvStore } from './types.js';
 
-/** In-memory KvStore for tests and local dev. Production uses the shared rate-limit store. */
+/**
+ * The shared store could not be reached or did not answer in time (T-709). It is an `unavailable`
+ * AppError, so a request that needed auth state or a fail-closed rate limit ends in 503 and
+ * nothing is granted. Carries no key, value or store address.
+ */
+export class KvUnavailableError extends AppError {
+  constructor() {
+    super('unavailable', 'Temporarily unavailable');
+    this.name = 'KvUnavailableError';
+  }
+}
+
+/** In-memory KvStore for tests and local dev. Production uses the shared Valkey store. */
 export class MemoryKv implements KvStore {
   private readonly data = new Map<string, { value: string; expires: number }>();
   constructor(private readonly now: Clock = Date.now) {}
@@ -35,13 +49,7 @@ export class MemoryKv implements KvStore {
   }
 
   incr(key: string, ttlSeconds: number): Promise<number> {
-    const hit = this.live(key);
-    const next = hit ? Number(hit.value) + 1 : 1;
-    this.data.set(key, {
-      value: String(next),
-      expires: hit ? hit.expires : this.now() + ttlSeconds * 1000,
-    });
-    return Promise.resolve(next);
+    return this.hit(key, ttlSeconds * 1000).then((r) => r.count);
   }
 
   take(key: string): Promise<string | null> {
@@ -49,4 +57,35 @@ export class MemoryKv implements KvStore {
     this.data.delete(key);
     return Promise.resolve(hit?.value ?? null);
   }
+
+  hit(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }> {
+    const now = this.now();
+    const live = this.live(key);
+    const count = live ? Number(live.value) + 1 : 1;
+    const expires = live ? live.expires : now + windowMs;
+    this.data.set(key, { value: String(count), expires });
+    return Promise.resolve({ count, ttlMs: expires - now });
+  }
+}
+
+/** Keys of the shared store: a fixed prefix and an HMAC of the logical key (T-709 AC 5). */
+export const STORED_KEY_RE = /^ap:[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Wraps a store so every key it sees is `ap:` + HMAC-SHA256(secret, logical key), base64url. A
+ * logical key may name a user, a pairing or a hashed code; none of that reaches the store, and
+ * keys of different callers never collide. The secret is at least 32 bytes.
+ */
+export function hashKeys(inner: KvStore, secret: string | Buffer): KvStore {
+  if (Buffer.byteLength(secret) < 32) throw new Error('kv key secret must be at least 32 bytes');
+  const k = (key: string) => `ap:${createHmac('sha256', secret).update(key).digest('base64url')}`;
+  return {
+    get: (key) => inner.get(k(key)),
+    setNx: (key, value, ttl) => inner.setNx(k(key), value, ttl),
+    set: (key, value, ttl) => inner.set(k(key), value, ttl),
+    delete: (key) => inner.delete(k(key)),
+    incr: (key, ttl) => inner.incr(k(key), ttl),
+    take: (key) => inner.take(k(key)),
+    hit: (key, windowMs) => inner.hit(k(key), windowMs),
+  };
 }

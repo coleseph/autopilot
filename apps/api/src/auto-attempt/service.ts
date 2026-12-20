@@ -22,7 +22,7 @@ import {
   type AtsMatch,
   type FormSchema,
 } from '@autopilot/ats-core';
-import { AppError, type AutoBundle } from '@autopilot/contracts';
+import { AppError, type AutoBundle, type AutoRefusalReason } from '@autopilot/contracts';
 import {
   classifyLane,
   InvalidTransitionError,
@@ -37,12 +37,16 @@ import {
   loadLaneContext,
   loadSubmitFacts,
   parseAttemptToken,
+  attemptStartedAt,
+  recordRunnerTrace,
   peekAttempt,
   settleWithToken,
   type ParsedAttemptToken,
   type Tx,
 } from '@autopilot/db';
+import { writeAudit } from '@autopilot/observability';
 import { planWithContext } from '../fill/plan';
+import { snapshotSubmittedApplication } from '../fill/snapshot';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -69,6 +73,7 @@ interface Loaded {
   readonly applyUrl: string;
   readonly match: AtsMatch;
   readonly schema: FormSchema;
+  readonly formSchemaId: string | null;
 }
 
 async function loadApplication(
@@ -83,10 +88,10 @@ async function loadApplication(
   try {
     url = new URL(row.url);
   } catch {
-    throw new AppError('conflict', 'Application cannot run', [{ path: 'url', code: 'invalid' }]);
+    throw new Refused(['unavailable'], 'Application cannot run');
   }
   if (isFixtureHost(url) && opts.allowFixtureHosts !== true) {
-    throw new AppError('conflict', 'Application cannot run', [{ path: 'url', code: 'fixture' }]);
+    throw new Refused(['unavailable'], 'Application cannot run');
   }
   for (const adapter of opts.adapters) {
     const match = adapter.detect(url);
@@ -94,7 +99,7 @@ async function loadApplication(
     const schema = FormSchemaSchema.safeParse(row.schema);
     // Auto never plans from a form it has not seen (section 4): no stored schema, no run.
     if (!schema.success || schema.data.ats !== match.ats) {
-      throw new AppError('conflict', 'Form not available', [{ path: 'schema', code: 'missing' }]);
+      throw new Refused(['form_unavailable'], 'Form not available');
     }
     return {
       ats: adapter.ats,
@@ -103,9 +108,24 @@ async function loadApplication(
       applyUrl: url.href,
       match,
       schema: schema.data,
+      formSchemaId: row.formSchemaId,
     };
   }
-  throw new AppError('conflict', 'Application cannot run', [{ path: 'ats', code: 'unsupported' }]);
+  throw new Refused(['unavailable'], 'Application cannot run');
+}
+
+/** A bundle refusal that carries its closed reason codes, so the attempt can record why. */
+class Refused extends AppError {
+  constructor(
+    readonly reasons: readonly AutoRefusalReason[],
+    message: string,
+  ) {
+    super(
+      'conflict',
+      message,
+      reasons.map((code) => ({ path: 'auto', code })),
+    );
+  }
 }
 
 async function killed(opts: AutoAttemptOptions, tx: object): Promise<boolean> {
@@ -123,34 +143,56 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     const token = tokenOf(authorization);
     const claimed = await opts.db.withUserTx(token.userId, (tx) => claimBundle(db(tx), token));
     if (claimed === null) throw unauthorized();
+    try {
+      return await buildBundle(claimed, traceId);
+    } catch (err) {
+      if (err instanceof Refused) {
+        // Record why, so the workflow can send the application to One-tap with the reasons.
+        // The attempt is single use either way; a failure to record leaves it to expire.
+        await opts.db
+          .withUserTx(token.userId, (tx) =>
+            settleWithToken(db(tx), token, {
+              outcome: 'refused',
+              challenge: null,
+              endHost: null,
+              filled: 0,
+              needsYou: 0,
+              issues: 0,
+              reasons: [...err.reasons],
+            }),
+          )
+          .catch(() => null);
+      }
+      throw err;
+    }
+  }
+
+  async function buildBundle(
+    claimed: { userId: string; applicationId: string; attemptId: string; targetHost: string },
+    traceId: string,
+  ): Promise<AutoBundle> {
     const { userId, applicationId, attemptId, targetHost } = claimed;
 
     if (!(await opts.autoAvailable(userId))) {
-      throw new AppError('conflict', 'Auto is not available', [{ path: 'auto', code: 'off' }]);
+      throw new Refused(['auto_off'], 'Auto is not available');
     }
     const key = await opts.keys.get(userId);
     const built = await opts.db.withUserTx(userId, async (t) => {
       const tx = db(t);
       if (await killed(opts, tx)) {
-        throw new AppError('conflict', 'Auto is not available', [{ path: 'auto', code: 'kill' }]);
+        throw new Refused(['kill_switch'], 'Auto is not available');
       }
       const app = await loadApplication(tx, userId, applicationId, opts);
       if (app.state !== 'auto_ready' || app.lane !== 'auto') {
-        throw new AppError('conflict', 'Application is not ready', [
-          { path: 'state', code: app.state },
-        ]);
+        throw new Refused(['not_ready'], 'Application is not ready');
       }
       if (new URL(app.applyUrl).host.toLowerCase() !== targetHost.toLowerCase()) {
-        throw new AppError('conflict', 'Target changed', [{ path: 'url', code: 'host' }]);
+        throw new Refused(['host_changed'], 'Target changed');
       }
       const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
       const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
       if (!pre.ok) {
-        throw new AppError(
-          'conflict',
-          'Auto preflight failed',
-          pre.reasons.map((code) => ({ path: 'preflight', code })),
-        );
+        throw new Refused(pre.reasons, 'Auto preflight failed');
       }
       return { app, plan: pre.plan };
     });
@@ -160,9 +202,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (op.kind !== 'attach') continue;
       const file = await opts.readFile(userId, op.file.fileId);
       if (file === null || file.bytes.byteLength > MAX_FILE_BYTES) {
-        throw new AppError('conflict', 'A file is not available', [
-          { path: 'file', code: 'missing' },
-        ]);
+        throw new Refused(['file_unavailable'], 'A file is not available');
       }
       files.push({
         ref: op.signature,
@@ -183,7 +223,10 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     };
   }
 
-  async function submitIntent(authorization: string | undefined): Promise<IntentDecision> {
+  async function submitIntent(
+    authorization: string | undefined,
+    traceId: string,
+  ): Promise<IntentDecision> {
     const token = tokenOf(authorization);
     // KMS is I/O: fetch the key before the transaction (the plan decrypt needs it).
     const key = await opts.keys.get(token.userId);
@@ -233,7 +276,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           event: 'start_submit',
           actor: 'worker:auto_runner',
           reason: 'lane_policy',
-          trace: { traceId: null },
+          trace: { traceId },
         });
       } catch (err) {
         // The row is locked and `auto_ready` was checked above, so this is a race with a user
@@ -248,12 +291,61 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   async function result(
     authorization: string | undefined,
     body: Parameters<AutoAttemptService['result']>[1],
+    traceId: string,
   ): Promise<void> {
     const token = tokenOf(authorization);
-    const settled = await opts.db.withUserTx(token.userId, (tx) =>
-      settleWithToken(db(tx), token, body),
-    );
-    if (settled === null) throw unauthorized();
+    // The data key is I/O: fetch it before the transaction. Only a submit needs it (snapshot).
+    const key = body.outcome === 'submitted' ? await opts.keys.get(token.userId) : null;
+    await opts.db.withUserTx(token.userId, async (t) => {
+      const tx = db(t);
+      // A "submitted" report is believed only after the click gate passed for this attempt.
+      const clicked =
+        body.outcome === 'submitted' && (await peekAttempt(tx, token, 'submit_intent'));
+      // A submit report that never passed the click gate is an anomaly (a bug or a compromised
+      // container): the employer may already have the application, so it is stored as its own
+      // refusal, audited, and never retried (the orchestrator reads the reason).
+      const anomaly = body.outcome === 'submitted' && !clicked;
+      const stored = anomaly
+        ? { ...body, outcome: 'refused' as const, reasons: ['submit_without_intent' as const] }
+        : body;
+      const settled = await settleWithToken(tx, token, stored);
+      if (settled === null) throw unauthorized();
+      await recordRunnerTrace(tx, {
+        userId: settled.userId,
+        applicationId: settled.applicationId,
+        outcome: stored.outcome,
+        challengeDetected: stored.outcome === 'challenge' || stored.challenge !== null,
+        startedAt: (await attemptStartedAt(tx, settled.attemptId)) ?? now(),
+      });
+      if (anomaly)
+        await writeAudit(tx, {
+          userId: settled.userId,
+          actor: 'system:auto_runner',
+          action: 'application.submit.anomaly',
+          target: { type: 'application', id: settled.applicationId },
+        });
+      if (stored.outcome !== 'submitted' || key === null) return;
+      const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
+      await snapshotSubmittedApplication(
+        tx,
+        settled.userId,
+        settled.applicationId,
+        app?.formSchemaId ?? null,
+        key,
+      );
+      await applyTransition(tx, {
+        applicationId: settled.applicationId,
+        event: 'submit_succeeded',
+        actor: 'worker:auto_runner',
+        trace: { traceId },
+      });
+      await writeAudit(tx, {
+        userId: settled.userId,
+        actor: 'system:auto_runner',
+        action: 'application.submit.auto',
+        target: { type: 'application', id: settled.applicationId },
+      });
+    });
   }
 
   return { bundle, submitIntent, result };

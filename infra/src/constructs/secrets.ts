@@ -13,6 +13,8 @@ export const APP_SECRET_NAMES = [
   'stripe-secret-key',
   'stripe-webhook-secret',
   'stripe-billing-hmac-key',
+  // T-709: HMAC key for the shared store's keys (32+ random bytes; ADR-0027).
+  'kv-key-secret',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

@@ -101,6 +101,15 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Delete practice audio that is about to pass 24 hours; record voice health checks',
   },
+  /**
+   * Lists applications (any user) whose job has closed and that are still before submission
+   * (T-706): the app_closed_job_applications() SECURITY DEFINER function (migration 0049) returns
+   * user and application ids only. The worker then acts per user under `workflow_step`.
+   */
+  job_closure: {
+    subject: 'none',
+    description: 'Find applications that point at a closed job',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
@@ -129,10 +138,14 @@ export const SYSTEM_SCOPES = {
     description: 'Tell users that a break-glass session touched their data',
   },
   /**
-   * Incident kill switches (T-510 CO-8): an operator turns a global switch on or off. Writes only
-   * `feature_flags` rows named in `GLOBAL_SWITCH_KEYS` (global table, no user rows).
+   * Incident kill switches (T-510 CO-8): an operator turns a global switch on or off, or sets a
+   * bulk revocation floor. Writes only `feature_flags` rows named in `GLOBAL_SWITCH_KEYS` or
+   * `NOT_BEFORE_KEYS` (global table, no user rows). The API also reads the floors under it.
    */
-  ops_switch: { subject: 'none', description: 'Turn a global incident kill switch on or off' },
+  ops_switch: {
+    subject: 'none',
+    description: 'Turn a global incident switch or revocation floor on or off',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

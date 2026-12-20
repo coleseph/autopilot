@@ -1,7 +1,9 @@
 /**
  * Operator CLI for the global incident kill switches (T-510 CO-8). Usage:
  *
- *   DATABASE_URL=<ops connection> pnpm ops:switch on|off <switch> --staff <staff uuid>
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:switch on|off <switch> --staff <staff uuid>
+ *
+ *   DATABASE_URL=<autopilot_ops_login connection> pnpm ops:switch min-version <1.4.0|none> --staff <staff uuid>
  *
  * Runs one `ops_switch` system transaction: the switch row and its audit event commit together,
  * under the operator's `support:<uuid>` actor with reason `incident`. `status` prints every switch.
@@ -10,11 +12,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   anySwitchOn,
-  createDataAccess,
+  createOpsDataAccess,
+  getExtensionMinVersion,
+  setExtensionMinVersion,
   GLOBAL_SWITCH_KEYS,
   isGlobalSwitchKey,
   setGlobalSwitch,
-  type DataAccess,
+  type OpsDataAccess,
   type GlobalSwitchKey,
 } from '@autopilot/db';
 
@@ -25,14 +29,29 @@ export type SwitchCommand =
       readonly on: boolean;
       readonly staffId: string;
     }
+  | {
+      readonly kind: 'min-version';
+      /** Dotted integers, or null to remove the minimum. */
+      readonly version: string | null;
+      readonly staffId: string;
+    }
   | { readonly kind: 'status' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const USAGE = `usage: ops:switch on|off <${GLOBAL_SWITCH_KEYS.join('|')}> --staff <uuid> | ops:switch status`;
+const VERSION = /^\d{1,5}(?:\.\d{1,5}){0,3}$/;
+const USAGE = `usage: ops:switch on|off <${GLOBAL_SWITCH_KEYS.join('|')}> --staff <uuid> | ops:switch min-version <x.y.z|none> --staff <uuid> | ops:switch status`;
 
 export function parseSwitchArgs(argv: readonly string[]): SwitchCommand {
   const [verb, key, flag, staffId] = argv;
   if (verb === 'status' && argv.length === 1) return { kind: 'status' };
+  if (verb === 'min-version') {
+    if (argv.length !== 4 || key === undefined) throw new Error(USAGE);
+    if (key !== 'none' && !VERSION.test(key))
+      throw new Error(`version must be x.y.z or none\n${USAGE}`);
+    if (flag !== '--staff' || staffId === undefined || !UUID.test(staffId))
+      throw new Error(`--staff must be a staff uuid\n${USAGE}`);
+    return { kind: 'min-version', version: key === 'none' ? null : key, staffId };
+  }
   if ((verb !== 'on' && verb !== 'off') || argv.length !== 4) throw new Error(USAGE);
   if (key === undefined || !isGlobalSwitchKey(key)) throw new Error(`unknown switch\n${USAGE}`);
   if (flag !== '--staff' || staffId === undefined || !UUID.test(staffId))
@@ -40,37 +59,46 @@ export function parseSwitchArgs(argv: readonly string[]): SwitchCommand {
   return { kind: 'set', key, on: verb === 'on', staffId };
 }
 
+export interface SwitchState {
+  readonly switches: Record<GlobalSwitchKey, boolean>;
+  readonly extensionMinVersion: string | null;
+}
+
 export async function runSwitchCommand(
-  data: DataAccess,
+  data: OpsDataAccess,
   cmd: SwitchCommand,
-): Promise<Record<GlobalSwitchKey, boolean>> {
+): Promise<SwitchState> {
   const traceId = `ops-switch:${randomUUID()}`;
-  return data.withSystemTx(
-    { scope: 'ops_switch', reason: 'incident kill switch', traceId },
-    async (tx) => {
-      if (cmd.kind === 'set')
-        await setGlobalSwitch(tx, {
-          key: cmd.key,
-          on: cmd.on,
-          actor: `support:${cmd.staffId}`,
-          traceId,
-        });
-      const out = {} as Record<GlobalSwitchKey, boolean>;
-      for (const k of GLOBAL_SWITCH_KEYS) out[k] = await anySwitchOn(tx, [k]);
-      return out;
-    },
-  );
+  return data.withOpsTx({ reason: 'incident kill switch', traceId }, async (tx) => {
+    if (cmd.kind === 'set')
+      await setGlobalSwitch(tx, {
+        key: cmd.key,
+        on: cmd.on,
+        actor: `support:${cmd.staffId}`,
+        traceId,
+      });
+    if (cmd.kind === 'min-version')
+      await setExtensionMinVersion(tx, {
+        version: cmd.version,
+        actor: `support:${cmd.staffId}`,
+        traceId,
+      });
+    const switches = {} as Record<GlobalSwitchKey, boolean>;
+    for (const k of GLOBAL_SWITCH_KEYS) switches[k] = await anySwitchOn(tx, [k]);
+    return { switches, extensionMinVersion: await getExtensionMinVersion(tx) };
+  });
 }
 
 async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
   if (url === undefined || url === '') throw new Error('DATABASE_URL is required');
   const cmd = parseSwitchArgs(process.argv.slice(2));
-  const data = createDataAccess({ connectionString: url, max: 1 });
+  const data = createOpsDataAccess({ connectionString: url, max: 1 });
   try {
     const state = await runSwitchCommand(data, cmd);
-    for (const [k, on] of Object.entries(state))
+    for (const [k, on] of Object.entries(state.switches))
       process.stdout.write(`${k}\t${on ? 'ON' : 'off'}\n`);
+    process.stdout.write(`extension.min_version\t${state.extensionMinVersion ?? 'none'}\n`);
   } finally {
     await data.close();
   }

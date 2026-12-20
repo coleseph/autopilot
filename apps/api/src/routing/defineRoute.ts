@@ -1,6 +1,7 @@
 import {
   AppError,
   DEFAULT_BODY_LIMIT_BYTES,
+  EXTENSION_VERSION_HEADER,
   EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
@@ -45,6 +46,8 @@ export interface HandlerContext<C extends RouteContract> {
   /** Request cookies (T-103). */
   cookies: Record<string, string>;
   userAgent: string;
+  /** The browser extension's claimed version header (T-510 CO-8), or undefined. */
+  extensionVersion: string | undefined;
   /**
    * The raw Authorization header, only on EXTERNAL_BEARER_PATHS (public routes that verify a
    * third party's token themselves); undefined on every other route.
@@ -179,6 +182,7 @@ export function defineRoute<const C extends RouteContract>(
       setStatus: (code: number) => void reply.status(code),
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.headers['user-agent'] ?? '',
+      extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
       authorization: externalBearer ? req.headers.authorization : undefined,
       rawBody: rawHeader !== null && Buffer.isBuffer(req.body) ? req.body : undefined,
       signature: rawHeader !== null ? singleHeader(req.headers[rawHeader]) : undefined,
@@ -228,7 +232,13 @@ export function defineRoute<const C extends RouteContract>(
       bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
       config: {
         autopilotContract: contract, // an onRoute hook rejects routes without it
-        rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
+        rateLimit:
+          rate === 'none'
+            ? false
+            : {
+                ...RATE_LIMITS[rate],
+                keyGenerator: rateKey,
+              },
       },
       onRequest: (req, _reply, done) => {
         try {

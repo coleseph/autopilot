@@ -1,5 +1,6 @@
 import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
+import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
 
 interface Ack {
   /** Construct path below the stack, e.g. `Edge/Sg`. A trailing `*` matches one path segment by prefix. */
@@ -13,6 +14,7 @@ interface Ack {
 interface Ctx {
   readonly account: string;
   readonly region: string;
+  readonly envName: string;
   /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
   readonly arnOf: (path: string) => string;
 }
@@ -91,6 +93,60 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'Compute/WorkersTaskRole',
+    ids: (c) => {
+      // The Auto runner launcher grants exist only where the runner is deployed (T-409 part 3a).
+      try {
+        return [
+          res(
+            `arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-auto-runner:*`,
+          ),
+          res(`arn:aws:ecs:${c.region}:${c.account}:task/<ComputeCluster4F8E5F81>/*`),
+          res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+        ];
+      } catch {
+        return [];
+      }
+    },
+    reason:
+      'The launcher may start only the runner task definition family, stop and describe tasks of this ' +
+      'cluster, and write or delete per-attempt env files under attempts/ in the hand-off bucket (never read them).',
+  },
+  {
+    path: 'AutoRunner/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('AutoRunner/Logs')}:*`),
+      res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'AWS679f53fac002430cb0da5b7982bd2287',
+    ids: () => [
+      `${IAM4}[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]`,
+      'AwsSolutions::AwsSolutions-L1',
+    ],
+    reason:
+      'The CDK AwsCustomResource singleton (RunnerNetwork reads each AZ firewall endpoint id). It runs only at ' +
+      'deploy time, its policy is limited to network-firewall:DescribeFirewall on one firewall, and its ' +
+      'runtime is managed by the CDK version this repo pins.',
+  },
+  {
+    path: 'AttemptApi/Nlb',
+    ids: () => ['AwsSolutions::AwsSolutions-ELB2'],
+    reason:
+      'NLB access logs exist only for TLS listeners; this NLB passes TCP through to the internal ALB, which ' +
+      'logs every request (access logs on AttemptApi/Alb) after terminating TLS.',
+  },
+  {
+    path: 'AutoRunner/Task',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'Only ENV and the private attempt API URL are set, neither a secret. The per-attempt token is never ' +
+      'in the task definition or in RunTask overrides: it arrives as an env file the execution role reads.',
+  },
+  {
     path: 'Compute/PrivacyWorkersTaskRole',
     ids: (c) => [
       res(`${c.arnOf('Storage/Documents')}/*`),
@@ -101,6 +157,10 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio sweeper
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
+      // T-701 account deletion: every version under the user prefixes of the three user buckets.
+      ...['Storage/Documents', 'Storage/Quarantine', 'Storage/Traces'].flatMap((b) =>
+        USER_OBJECT_PREFIXES.map((p) => res(`${c.arnOf(b)}/${p}*`)),
+      ),
       // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
       res(
         `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,
@@ -205,6 +265,7 @@ export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,
     region: Token.isUnresolved(stack.region) ? '<AWS::Region>' : stack.region,
+    envName,
     arnOf: (path) => {
       const node = stack.node.findChild(path.split('/')[0] ?? '');
       const target = path

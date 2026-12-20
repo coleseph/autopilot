@@ -1,0 +1,7 @@
+{
+  "$comment": "T-409 go-live gate state (docs/runbooks/auto-runner-gate.md). Edited by hand after each step; tools/auto-gate/gate.ts checks the invariants in CI. Any failed run resets its count to 0.",
+  "fixtureSoak": { "consecutiveCleanRuns": 0, "lastRunOn": null, "commit": null },
+  "supervisedRuns": { "count": 0, "lastRunOn": null },
+  "watchdogReviewOn": null,
+  "openedForOthersOn": null
+}

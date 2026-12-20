@@ -1,7 +1,10 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import { allStacks, asArray, build, resources } from './helpers.js';
 
@@ -21,6 +24,7 @@ type Statement = {
   Action?: string | string[];
   NotAction?: unknown;
   Principal?: unknown;
+  Resource?: unknown;
 };
 
 function statementsOf(props: Record<string, unknown>): Statement[] {
@@ -210,7 +214,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(6); // the break-glass key is the sixth
+    expect(keys).toHaveLength(7); // the break-glass key and the cache key (T-709) included
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -484,12 +488,61 @@ describe('T-005 security acceptance', () => {
       '/stt/*',
       '/users/*/audio/*',
     ]);
-    expect(deletesOn('PrivacyWorkers', 'Documents').map(suffix).sort()).toEqual([
+    // Account deletion (T-701) erases the user prefixes; export cleanup and the sweeper their own.
+    expect([...new Set(deletesOn('PrivacyWorkers', 'Documents').map(suffix))].sort()).toEqual([
+      '/audio/*',
       '/exports-tmp/*',
       '/exports/*',
       '/stt/*',
+      '/traces/*',
+      '/users/*',
       '/users/*/audio/*',
     ]);
+  });
+
+  it('T-701: account deletion lists versions only under the user prefixes of the user buckets', () => {
+    const list = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'AccountDeletionListVersions',
+    );
+    expect(asArray(list?.Action)).toEqual(['s3:ListBucketVersions']);
+    expect(list?.Condition?.StringLike?.['s3:prefix']).toEqual([
+      'users/*',
+      'exports/*',
+      'exports-tmp/*',
+      'traces/*',
+      'audio/*',
+    ]);
+    const buckets = JSON.stringify(list?.Resource);
+    for (const b of ['StorageDocuments', 'StorageQuarantine', 'StorageTraces'])
+      expect(buckets).toContain(b);
+    expect(JSON.stringify(policyOf(prod, 'Workers'))).not.toContain('AccountDeletion');
+    const erase = policyOf(prod, 'PrivacyWorkers').find(
+      (st) => st.Sid === 'AccountDeletionObjects',
+    );
+    const resources = asArray(erase?.Resource as unknown[] | undefined).map((r) =>
+      JSON.stringify(r),
+    );
+    expect(resources).toHaveLength(15);
+    for (const r of resources)
+      expect(r).toMatch(/\/(users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
+  });
+
+  it('T-701: account deletion prefixes match the worker, and no user-object bucket is locked', () => {
+    // A prefix on one side only would leave user data behind (watchdog on #258).
+    const src = readFileSync(
+      fileURLToPath(new URL('../../apps/workers/src/privacy/deletion.ts', import.meta.url)),
+      'utf8',
+    );
+    const block = /USER_OBJECT_PREFIXES = \[([^\]]*)\]/u.exec(src)?.[1] ?? '';
+    const worker = [...block.matchAll(/'([a-z-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
+    expect(worker).toEqual([...USER_OBJECT_PREFIXES]);
+    // A locked version cannot be deleted: the deletion step would retry forever.
+    for (const [id, b] of Object.entries(prod.findResources('AWS::S3::Bucket')))
+      if (/^Storage(Documents|Quarantine|Traces)/u.test(id))
+        expect(
+          (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled,
+          id,
+        ).toBeUndefined();
   });
 
   it('T-602: Transcribe start is pinned to the clean bucket, stt/ and the objects key; jobs are stt-*', () => {
@@ -543,8 +596,11 @@ describe('T-005 security acceptance', () => {
 
   it('T-602: audio purges may delete every version, only under the audio and stt/ prefixes', () => {
     for (const role of ['Workers', 'PrivacyWorkers']) {
-      const versioned = policyOf(prod, role).filter((st) =>
-        asArray(st.Action).includes('s3:DeleteObjectVersion'),
+      // Account deletion's own statement is pinned by the T-701 test above.
+      const versioned = policyOf(prod, role).filter(
+        (st) =>
+          asArray(st.Action).includes('s3:DeleteObjectVersion') &&
+          st.Sid !== 'AccountDeletionObjects',
       );
       expect(versioned).toHaveLength(1);
       const res = asArray(versioned[0]?.Resource as unknown[] | undefined).map((r) =>
@@ -800,5 +856,104 @@ describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but neve
         .map((s) => (s as { Sid?: string }).Sid ?? p.id),
     );
     expect(openers).toEqual(['GmailTokenOpen']);
+  });
+});
+
+describe('T-709: the shared Valkey store (ADR-0027)', () => {
+  const t = Template.fromStack(built.stacks.prod.platform);
+  type Props = Record<string, unknown>;
+  const one = (type: string): Props => {
+    const found = Object.values(t.findResources(type)) as { Properties: Props }[];
+    expect(found).toHaveLength(1);
+    return found[0]?.Properties ?? {};
+  };
+
+  it('the cache has its own KMS key, never the key that wraps user DEKs', () => {
+    const caches = Object.values(t.findResources('AWS::ElastiCache::ServerlessCache')) as {
+      Properties: { KmsKeyId: unknown };
+    }[];
+    expect(caches).toHaveLength(1);
+    const keyRef = JSON.stringify(caches[0]?.Properties.KmsKeyId);
+    expect(keyRef).toMatch(/KeysCache/);
+    expect(keyRef).not.toMatch(/KeysData/);
+  });
+
+  it('is serverless Valkey 8 in the isolated subnets, on our KMS key, with no snapshots', () => {
+    const c = one('AWS::ElastiCache::ServerlessCache');
+    expect(c).toMatchObject({
+      Engine: 'valkey',
+      MajorEngineVersion: '8',
+      ServerlessCacheName: 'autopilot-prod-kv',
+      SnapshotRetentionLimit: 0,
+    });
+    expect(JSON.stringify(c.KmsKeyId)).toMatch(/KeysCache/);
+    // The isolated "data" subnets, the same tier as Postgres.
+    expect(JSON.stringify(c.SubnetIds)).toMatch(/NetworkVpcdataSubnet/);
+    expect(c.UserGroupId).toBeDefined();
+  });
+
+  it('only IAM users get in: default is off; the API user runs only KvStore commands on ap: keys', () => {
+    const users = (
+      Object.values(t.findResources('AWS::ElastiCache::User')) as { Properties: Props }[]
+    ).map((u) => u.Properties);
+    expect(users).toHaveLength(2);
+    const def = users.find((u) => u.UserName === 'default');
+    expect(def?.AccessString).toBe('off -@all');
+    const api = users.find((u) => u.UserName === 'autopilot-prod-api');
+    expect(api).toMatchObject({
+      UserId: 'autopilot-prod-api',
+      AuthenticationMode: { Type: 'iam' },
+    });
+    const access = String(api?.AccessString);
+    expect(access).toMatch(/^on ~ap:\* resetchannels -@all /);
+    expect(access).not.toMatch(/@all\b.*\+@|\+flushall|\+keys|\+config|\+@dangerous/);
+  });
+
+  it('accepts 6379 only from the API security group', () => {
+    const ingress = (
+      Object.values(t.findResources('AWS::EC2::SecurityGroupIngress')) as { Properties: Props }[]
+    ).filter((r) => r.Properties.FromPort === 6379);
+    expect(ingress).toHaveLength(1);
+    const p = ingress[0]?.Properties ?? {};
+    expect(p.CidrIp).toBeUndefined();
+    expect(JSON.stringify(p.SourceSecurityGroupId)).toMatch(/ComputeApiSg/);
+  });
+
+  it('only the API task role may connect, to this cache and its user alone', () => {
+    const policies = Object.entries(t.findResources('AWS::IAM::Policy')) as [
+      string,
+      { Properties: Props },
+    ][];
+    const connect = policies.flatMap(([id, r]) =>
+      statementsOf(r.Properties)
+        .filter((s) => JSON.stringify(s.Action ?? '').includes('elasticache:'))
+        .map((s) => ({ id, s: s })),
+    );
+    expect(connect).toHaveLength(1);
+    expect(connect[0]?.id).toMatch(/ComputeApiTaskRole/);
+    expect(connect[0]?.s.Action).toBe('elasticache:Connect');
+    const res = JSON.stringify(connect[0]?.s.Resource);
+    expect(res).toMatch(/CacheValkey/);
+    expect(res).toMatch(/:user:autopilot-prod-api/);
+    expect(res).not.toContain('*');
+  });
+
+  it('throttling, a near-full cache and kv.unavailable logs page the alarm topic', () => {
+    for (const name of [
+      'autopilot-prod-KvThrottled',
+      'autopilot-prod-KvNearFull',
+      'autopilot-prod-kv-unavailable',
+    ]) {
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: name,
+        AlarmActions: Match.anyValue(),
+      });
+    }
+  });
+
+  it('the KV key secret is injected into the API only', () => {
+    expect(SECRETS_BY_SERVICE.api).toContain('kv-key-secret');
+    expect(SECRETS_BY_SERVICE.workers).not.toContain('kv-key-secret');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('kv-key-secret');
   });
 });

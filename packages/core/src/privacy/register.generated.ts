@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'b54995580805cea852a74257602fa6f12db13e61f61e20ba3cbfd0a9d69d2c0d';
+export const REGISTER_HASH = '526fa2f61296540b8757cd9630f3e0d58e7882c667158715e26bc4303ce5e111';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1680,6 +1680,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'listing_held_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1835,6 +1840,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'missing_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_missing_at',
         cls: 'S0',
         flags: '',
       },
@@ -4058,6 +4073,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'request_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4265,6 +4285,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'suppressed',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'outreach_crawls',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'crawled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pages_read',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found',
         cls: 'S1',
         flags: '',
       },

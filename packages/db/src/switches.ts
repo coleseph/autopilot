@@ -6,7 +6,6 @@
  * `ops_switch` scope, and every change writes an audit row.
  */
 import { sql } from 'drizzle-orm';
-import { auditEvents } from './schema/index.js';
 import type { Tx } from './tx.js';
 
 /** The switches that exist. Anything else is refused, so a typo cannot create a dead switch. */
@@ -41,6 +40,15 @@ export async function anySwitchOn(tx: Tx, keys: readonly GlobalSwitchKey[]): Pro
   return res.rows[0]?.on === true;
 }
 
+/**
+ * The global `auto.kill` switch (T-510 CO-8), read in the caller's transaction. This is the
+ * reader behind SubmitGate's `autoKilled` and the T-409 attempt API's `autoKilled(tx)` port. A
+ * user override never counts. Callers treat a throw as on.
+ */
+export function isAutoKilled(tx: Tx): Promise<boolean> {
+  return anySwitchOn(tx, ['auto.kill']);
+}
+
 export interface SwitchChange {
   readonly key: GlobalSwitchKey;
   readonly on: boolean;
@@ -49,23 +57,61 @@ export interface SwitchChange {
   readonly traceId: string;
 }
 
-/** Turns a switch on or off and audits it. Run inside `withSystemTx({ scope: 'ops_switch' })`. */
+/**
+ * Turns a switch on or off. Run inside `withOpsTx` (role `autopilot_ops`): the write and its audit
+ * row happen in `app_set_global_flag`, the only writer of `feature_flags` (migration 0047).
+ */
 export async function setGlobalSwitch(tx: Tx, change: SwitchChange): Promise<void> {
   if (!isGlobalSwitchKey(change.key)) throw new Error('unknown global switch');
-  if (!/^support:[0-9a-f-]{36}$/.test(change.actor))
-    throw new Error('actor must be support:<uuid>');
-  const value = change.on ? 'true' : 'false';
-  await tx.execute(sql`
-    INSERT INTO feature_flags (key, description, default_value)
-    VALUES (${change.key}, 'Global incident kill switch (T-510 CO-8)', ${value}::jsonb)
-    ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`);
-  await tx.insert(auditEvents).values({
-    userId: null,
-    actor: change.actor,
-    action: change.key.startsWith('agents.') ? 'agent.kill_switch' : 'ops.switch',
-    targetType: 'system_scope',
-    targetId: `${change.key}=${change.on ? 'on' : 'off'}`,
-    reason: 'incident',
-    traceId: change.traceId,
-  });
+  await setGlobalFlag(tx, change.key, change.on, change.actor, change.traceId);
+}
+
+/** Calls the definer writer. Validates the actor here too, so a bad call fails before the database. */
+export async function setGlobalFlag(
+  tx: Tx,
+  key: string,
+  value: boolean | string | null,
+  actor: string,
+  traceId: string,
+): Promise<void> {
+  const m = /^support:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(actor);
+  if (m?.[1] === undefined) throw new Error('actor must be support:<uuid>');
+  await tx.execute(
+    sql`SELECT app_set_global_flag(${key}, ${JSON.stringify(value)}::jsonb, ${m[1]}::uuid, ${traceId})`,
+  );
+}
+
+/**
+ * The lowest browser-extension version the API accepts (T-510 CO-8). Kept in the `feature_flags`
+ * row of this key as a JSON string; no row, or JSON null, means no minimum.
+ */
+export const EXTENSION_MIN_VERSION_KEY = 'extension.min_version';
+const VERSION_RE = /^\d{1,5}(?:\.\d{1,5}){0,3}$/;
+
+/** The current minimum, or null. A malformed stored value throws (callers fail closed). */
+export async function getExtensionMinVersion(tx: Tx): Promise<string | null> {
+  const res = await tx.execute<{ v: unknown }>(sql`
+    SELECT default_value AS v FROM feature_flags WHERE key = ${EXTENSION_MIN_VERSION_KEY}`);
+  const v = res.rows[0]?.v ?? null;
+  if (v === null) return null;
+  if (typeof v !== 'string' || !VERSION_RE.test(v)) throw new Error('bad extension.min_version');
+  return v;
+}
+
+export interface MinVersionChange {
+  /** Dotted integers, or null to remove the minimum. */
+  readonly version: string | null;
+  /** `support:<staff uuid>`: the operator who set it. */
+  readonly actor: string;
+  readonly traceId: string;
+}
+
+/**
+ * Sets or clears the minimum. Run inside `withOpsTx` (role `autopilot_ops`): the write and its audit
+ * row happen in `app_set_global_flag`, which checks the version format again (migration 0047).
+ */
+export async function setExtensionMinVersion(tx: Tx, change: MinVersionChange): Promise<void> {
+  if (change.version !== null && !VERSION_RE.test(change.version))
+    throw new Error('version must be dotted integers');
+  await setGlobalFlag(tx, EXTENSION_MIN_VERSION_KEY, change.version, change.actor, change.traceId);
 }

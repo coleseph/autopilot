@@ -44,10 +44,17 @@ export interface AgentServiceDeps {
 export function createDbRunStore(deps: AgentServiceDeps): RunStore {
   const now = deps.now ?? (() => new Date());
   return {
-    createRun: (userId, agentType, budget) =>
-      deps.db.withUserTx(userId, (tx) =>
-        insertAgentRun(tx, { userId, agentType, budget: { ...budget }, startedAt: now() }),
-      ),
+    createRun: (userId, agentType, budget, requestKey) =>
+      deps.db.withUserTx(userId, async (tx) => {
+        const run = await insertAgentRun(tx, {
+          userId,
+          agentType,
+          budget: { ...budget },
+          startedAt: now(),
+          requestKey,
+        });
+        return { runId: run.id, existing: run.existing };
+      }),
     createPendingAction: (userId, runId, draft: DraftSpec) =>
       deps.db.withUserTx(userId, (tx) =>
         insertPendingAction(tx, {
@@ -107,7 +114,7 @@ export async function approveAction(
     const action = await getAgentAction(tx, actionId);
     if (!action) return { ok: false, reason: 'not_found' } as const;
     const agentType = action.agentType as AgentType;
-    const killed = await deps.killSwitch.isKilled(agentType);
+    const killed = await deps.killSwitch.isKilled(agentType, tx);
     const counts = await approvalCounts(tx, {
       userId,
       sessionId: session.id,
@@ -196,7 +203,7 @@ export async function executeAction(
     const action = await getAgentAction(tx, parsed.data.actionId);
     if (!action?.draft) return { ok: false, reason: 'not_found' };
     if (action.status !== 'approved') return { ok: false, reason: 'not_approved' };
-    if (await deps.killSwitch.isKilled(action.agentType as AgentType))
+    if (await deps.killSwitch.isKilled(action.agentType as AgentType, tx))
       return { ok: false, reason: 'kill_switch' };
     const channel = action.draft.channel as Channel;
     if (!ENABLED_CHANNELS.has(channel)) return { ok: false, reason: 'channel_not_enabled' };

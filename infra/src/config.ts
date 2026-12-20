@@ -22,6 +22,8 @@ export interface EnvConfig {
     readonly backupRetentionDays: number;
     readonly deletionProtection: boolean;
   };
+  /** Shared Valkey store limits (T-709): a cap on cost, not a sizing target. */
+  readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
   /** Optional ACM certificate for the public HTTPS listener. */
@@ -32,6 +34,14 @@ export interface EnvConfig {
   readonly logLock: { readonly mode: 'governance' | 'compliance'; readonly days: number };
   /** Retain stateful resources on stack deletion. */
   readonly retainData: boolean;
+  /**
+   * Private URL of the attempt API for the Auto runner (T-409 part 3). Unset means the runner
+   * task is not deployed: it waits for the private endpoint (part 3b), so a public listener
+   * never has to carry `/v1/internal/auto-attempt/*`.
+   */
+  readonly autoRunnerApiUrl: string | undefined;
+  /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
+  readonly autoRunnerApiCertificateArn: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -64,6 +74,8 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     account: lookup(`${name}Account`),
     certificateArn: lookup(`${name}CertificateArn`),
     alertEmail: lookup(`${name}AlertEmail`),
+    autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
+    autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
   };
   if (name === 'prod') {
     return {
@@ -79,6 +91,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
         backupRetentionDays: 30,
         deletionProtection: true,
       },
+      cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1000,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
@@ -97,6 +110,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       backupRetentionDays: 7,
       deletionProtection: true,
     },
+    cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
     monthlyBudgetUsd: 150,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,

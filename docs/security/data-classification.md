@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-89 tables, 993 columns: 5 S3, 69 S2, 601 S1, 318 S0.
+90 tables, 1005 columns: 5 S3, 69 S2, 609 S1, 322 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -85,6 +85,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`agent_actions`](#agent_actions) | Coach/agents | user | yes | S2 | T-607 | 1 year |
 | [`outbound_drafts`](#outbound_drafts) | Coach/agents | user | yes | S2 | T-607 | 1 year |
 | [`contacts`](#contacts) | Coach/agents | user | yes | S2 | T-604 | 1 year after last use; deleted with the user |
+| [`outreach_crawls`](#outreach_crawls) | Coach/agents | user | yes | S1 | T-604 | 30 days |
 | [`contact_suppressions`](#contact_suppressions) | Coach/agents | system | no | S2 | T-604 | kept indefinitely (opt-out proof) |
 | [`portfolio_sites`](#portfolio_sites) | Coach/agents | user | yes | S1 | T-605 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`files`](#files) | Platform | user | yes | S2 | T-109 | with the owning record |
@@ -621,6 +622,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `failure_count` | S0 |  |  |
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
+| `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -664,6 +666,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `missing_count` | S0 |  | consecutive complete listings without the job |
+| `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
 | `version` | S0 |  |  |
 | `terms_flags` | S0 |  |  |
@@ -1317,6 +1321,7 @@ Owner **user** · RLS **yes** · item T-607 · retention: 1 year
 | `started_at` | S1 |  |  |
 | `ended_at` | S1 |  |  |
 | `killed_by` | S1 |  |  |
+| `request_key` | S1 |  | the user request's outbox key (agent type, user id, UTC day); one run per key |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1378,6 +1383,21 @@ Data about people who are not users: minimised, never shared across users, no bu
 | `source_url` | S0 |  |  |
 | `source` | S1 |  | user \| company_page (GitHub is not a source) |
 | `suppressed` | S1 |  | this user's own mark; the global list is read through app_contact_is_suppressed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### outreach_crawls
+
+Owner **user** · RLS **yes** · item T-604 · retention: 30 days
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company_id` | S0 |  |  |
+| `crawled_at` | S1 |  | a company is not crawled again for this user within 7 days |
+| `pages_read` | S1 |  |  |
+| `found` | S1 |  | candidate count only; no page text or contact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

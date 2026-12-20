@@ -1,4 +1,9 @@
-import { applicationsPrepareAnswers, applicationsSnapshot } from './applications';
+import {
+  applicationsDetail,
+  applicationsList,
+  applicationsPrepareAnswers,
+  applicationsSnapshot,
+} from './applications';
 import {
   applicationsFile,
   applicationsOutcome,
@@ -121,6 +126,8 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
   'applications.snapshot': applicationsSnapshot,
+  'applications.list': applicationsList,
+  'applications.detail': applicationsDetail,
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
