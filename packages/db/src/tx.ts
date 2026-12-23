@@ -65,6 +65,38 @@ export class TenantScopeError extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const storage = new AsyncLocalStorage<DbScope>();
 
+/**
+ * Callbacks queued by `afterCommit` in the open transaction (T-718 §4.1). They run once the
+ * transaction has committed, outside it, and are dropped if it rolls back.
+ */
+const commitQueue = new AsyncLocalStorage<(() => void)[]>();
+
+/**
+ * Runs `cb` after the enclosing withUserTx / withSystemTx / withGlobalReadTx / withOpsTx commits,
+ * never when it rolls back. For observers only (metrics): `cb` must not throw or do I/O, and an
+ * error in it is swallowed. Outside those wrappers there is nothing to wait for, so `cb` is dropped
+ * and false is returned. A savepoint that rolls back inside a committed transaction still runs it.
+ */
+export function afterCommit(cb: () => void): boolean {
+  const queue = commitQueue.getStore();
+  if (queue === undefined) return false;
+  queue.push(cb);
+  return true;
+}
+
+async function committed<T>(run: () => Promise<T>): Promise<T> {
+  const queue: (() => void)[] = [];
+  const result = await commitQueue.run(queue, run);
+  for (const cb of queue) {
+    try {
+      cb();
+    } catch {
+      // An observer never fails a transaction that has already committed.
+    }
+  }
+  return result;
+}
+
 function assertUuid(value: unknown, what: string): asserts value is string {
   if (typeof value !== 'string' || !UUID.test(value))
     throw new TenantScopeError(`${what} must be a UUID`);
@@ -97,14 +129,16 @@ export async function withUserTx<T>(
 ): Promise<T> {
   assertUuid(userId, 'userId');
   assertNotNested();
-  return storage.run({ kind: 'user', userId }, () =>
-    db.transaction(async (tx) => {
-      // One round trip (T-715): the role and the tenant id are both transaction-local.
-      await tx.execute(
-        sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.user_id', ${userId}, true)`,
-      );
-      return fn(tx);
-    }),
+  return committed(() =>
+    storage.run({ kind: 'user', userId }, () =>
+      db.transaction(async (tx) => {
+        // One round trip (T-715): the role and the tenant id are both transaction-local.
+        await tx.execute(
+          sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.user_id', ${userId}, true)`,
+        );
+        return fn(tx);
+      }),
+    ),
   );
 }
 
@@ -177,35 +211,39 @@ async function runSystemTx<T>(
       reason,
       traceId: request.traceId,
     });
-  return storage.run({ kind: 'system', scope, userId }, () =>
-    db.transaction(async (tx) => {
-      // One round trip (T-715); a subjectless scope sets no user id.
-      await tx.execute(
-        userId === null
-          ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
-          : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
-      );
-      if (count === null) {
-        await audit(tx, request.reason);
-        return fn(tx);
-      }
-      const result = await fn(tx);
-      const n = count(result);
-      if (n > 0) await audit(tx, `${request.reason} (${String(n)} rows)`);
-      return result;
-    }),
+  return committed(() =>
+    storage.run({ kind: 'system', scope, userId }, () =>
+      db.transaction(async (tx) => {
+        // One round trip (T-715); a subjectless scope sets no user id.
+        await tx.execute(
+          userId === null
+            ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
+            : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
+        );
+        if (count === null) {
+          await audit(tx, request.reason);
+          return fn(tx);
+        }
+        const result = await fn(tx);
+        const n = count(result);
+        if (n > 0) await audit(tx, `${request.reason} (${String(n)} rows)`);
+        return result;
+      }),
+    ),
   );
 }
 
 /** Read-only, user-less app transaction for global tables (T-510 CO-8 floors and switches). */
 export async function withGlobalReadTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
   assertNotNested();
-  return storage.run({ kind: 'global_read' }, () =>
-    db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
-      await tx.execute(sql`SET TRANSACTION READ ONLY`);
-      return fn(tx);
-    }),
+  return committed(() =>
+    storage.run({ kind: 'global_read' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
+        await tx.execute(sql`SET TRANSACTION READ ONLY`);
+        return fn(tx);
+      }),
+    ),
   );
 }
 
@@ -227,11 +265,13 @@ export async function withOpsTx<T>(
   if (request.traceId.trim() === '')
     throw new TenantScopeError('an ops transaction needs a trace id');
   assertNotNested();
-  return storage.run({ kind: 'ops' }, () =>
-    db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE autopilot_ops`);
-      await tx.execute(sql`SELECT set_config('app.system_scope', 'ops_switch', true)`);
-      return fn(tx);
-    }),
+  return committed(() =>
+    storage.run({ kind: 'ops' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_ops`);
+        await tx.execute(sql`SELECT set_config('app.system_scope', 'ops_switch', true)`);
+        return fn(tx);
+      }),
+    ),
   );
 }
