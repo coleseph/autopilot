@@ -2682,27 +2682,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
-    "ComputeApiSgtoAutopilotdevplatformComputeScannerSgD2903C193310E49C5EC9": {
-      "Properties": {
-        "Description": "API to clamd",
-        "DestinationSecurityGroupId": {
-          "Fn::GetAtt": [
-            "ComputeScannerSg413BEEA6",
-            "GroupId",
-          ],
-        },
-        "FromPort": 3310,
-        "GroupId": {
-          "Fn::GetAtt": [
-            "ComputeApiSgAB2D61F4",
-            "GroupId",
-          ],
-        },
-        "IpProtocol": "tcp",
-        "ToPort": 3310,
-      },
-      "Type": "AWS::EC2::SecurityGroupEgress",
-    },
     "ComputeApiSgtoAutopilotdevplatformDatabaseSg5305241954323E4626D2": {
       "Properties": {
         "Description": "Postgres",
@@ -2822,21 +2801,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     ],
                   ],
                 },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageQuarantine381A7D7C",
-                          "Arn",
-                        ],
-                      },
-                      "/*",
-                    ],
-                  ],
-                },
               ],
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "QuarantineUploadOnly",
             },
             {
               "Action": "s3:PutObjectTagging",
@@ -3985,6 +3972,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4055,6 +4056,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4125,6 +4140,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4156,6 +4185,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     "exports-tmp/*",
                     "traces/*",
                     "audio/*",
+                    "review/users/*",
                   ],
                 },
               },
@@ -4523,27 +4553,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
-    },
-    "ComputeScannerSgfromAutopilotdevplatformComputeApiSg2EDF32563310B09D6323": {
-      "Properties": {
-        "Description": "clamd from API",
-        "FromPort": 3310,
-        "GroupId": {
-          "Fn::GetAtt": [
-            "ComputeScannerSg413BEEA6",
-            "GroupId",
-          ],
-        },
-        "IpProtocol": "tcp",
-        "SourceSecurityGroupId": {
-          "Fn::GetAtt": [
-            "ComputeApiSgAB2D61F4",
-            "GroupId",
-          ],
-        },
-        "ToPort": 3310,
-      },
-      "Type": "AWS::EC2::SecurityGroupIngress",
     },
     "ComputeScannerSgfromAutopilotdevplatformComputeWorkersSgC5AC61173310D12184C8": {
       "Properties": {
@@ -5396,6 +5405,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                         "Arn",
                       ],
                     },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
                   ],
                 },
               },
@@ -5406,6 +5421,85 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+            {
+              "Action": [
+                "s3:DeleteObjectVersion",
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "ScanQuarantineVersions",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/review/*",
+                  ],
+                ],
+              },
+              "Sid": "ScanReviewWrite",
+            },
+            {
+              "Action": "s3:PutObjectTagging",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "CleanCopyTag",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageQuarantine381A7D7C",
+                  "Arn",
+                ],
+              },
+              "Sid": "ScanListVersions",
             },
             {
               "Action": "kms:Decrypt",
@@ -12220,6 +12314,24 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
             },
+            {
+              "ExpirationInDays": 2,
+              "Id": "expire-unscanned-uploads",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 2,
+              },
+              "Prefix": "users/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 90,
+              "Id": "expire-review-copies",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 14,
+              },
+              "Prefix": "review/",
+              "Status": "Enabled",
+            },
           ],
         },
         "LoggingConfiguration": {
@@ -15417,27 +15529,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
-    "ComputeApiSgtoAutopilotprodplatformComputeScannerSg8A48D0AE3310E7BF3019": {
-      "Properties": {
-        "Description": "API to clamd",
-        "DestinationSecurityGroupId": {
-          "Fn::GetAtt": [
-            "ComputeScannerSg413BEEA6",
-            "GroupId",
-          ],
-        },
-        "FromPort": 3310,
-        "GroupId": {
-          "Fn::GetAtt": [
-            "ComputeApiSgAB2D61F4",
-            "GroupId",
-          ],
-        },
-        "IpProtocol": "tcp",
-        "ToPort": 3310,
-      },
-      "Type": "AWS::EC2::SecurityGroupEgress",
-    },
     "ComputeApiSgtoAutopilotprodplatformDatabaseSg11C0165C543212FCABBB": {
       "Properties": {
         "Description": "Postgres",
@@ -15557,21 +15648,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     ],
                   ],
                 },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetAtt": [
-                          "StorageQuarantine381A7D7C",
-                          "Arn",
-                        ],
-                      },
-                      "/*",
-                    ],
-                  ],
-                },
               ],
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "QuarantineUploadOnly",
             },
             {
               "Action": "s3:PutObjectTagging",
@@ -16720,6 +16819,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16790,6 +16903,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16860,6 +16987,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16891,6 +17032,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     "exports-tmp/*",
                     "traces/*",
                     "audio/*",
+                    "review/users/*",
                   ],
                 },
               },
@@ -17258,27 +17400,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroup",
-    },
-    "ComputeScannerSgfromAutopilotprodplatformComputeApiSg765297D53310A33A2509": {
-      "Properties": {
-        "Description": "clamd from API",
-        "FromPort": 3310,
-        "GroupId": {
-          "Fn::GetAtt": [
-            "ComputeScannerSg413BEEA6",
-            "GroupId",
-          ],
-        },
-        "IpProtocol": "tcp",
-        "SourceSecurityGroupId": {
-          "Fn::GetAtt": [
-            "ComputeApiSgAB2D61F4",
-            "GroupId",
-          ],
-        },
-        "ToPort": 3310,
-      },
-      "Type": "AWS::EC2::SecurityGroupIngress",
     },
     "ComputeScannerSgfromAutopilotprodplatformComputeWorkersSgA639D35A3310BB4A5600": {
       "Properties": {
@@ -18131,6 +18252,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                         "Arn",
                       ],
                     },
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
                   ],
                 },
               },
@@ -18141,6 +18268,85 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
+            },
+            {
+              "Action": [
+                "s3:DeleteObjectVersion",
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "ScanQuarantineVersions",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageQuarantine381A7D7C",
+                        "Arn",
+                      ],
+                    },
+                    "/review/*",
+                  ],
+                ],
+              },
+              "Sid": "ScanReviewWrite",
+            },
+            {
+              "Action": "s3:PutObjectTagging",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/users/*",
+                  ],
+                ],
+              },
+              "Sid": "CleanCopyTag",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "users/*",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageQuarantine381A7D7C",
+                  "Arn",
+                ],
+              },
+              "Sid": "ScanListVersions",
             },
             {
               "Action": "kms:Decrypt",
@@ -25263,6 +25469,24 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Value": "24h",
                 },
               ],
+            },
+            {
+              "ExpirationInDays": 2,
+              "Id": "expire-unscanned-uploads",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 2,
+              },
+              "Prefix": "users/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 90,
+              "Id": "expire-review-copies",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 14,
+              },
+              "Prefix": "review/",
+              "Status": "Enabled",
             },
           ],
         },

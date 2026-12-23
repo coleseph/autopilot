@@ -232,7 +232,8 @@ describe('notification settings', () => {
     // Defaults, and the zone defaults to the browser's.
     expect(await page.getByLabel('Needs you by email').isChecked()).toBe(true);
     expect(await page.getByLabel('Application updates by email').isChecked()).toBe(false);
-    expect(await page.getByLabel('Time zone').inputValue()).toBe('America/Chicago');
+    // The browser's zone is filled in after hydration, so wait for it.
+    await expect.poll(() => page.getByLabel('Time zone').inputValue()).toBe('America/Chicago');
     // Account kinds are shown, locked on.
     const locked = page.getByLabel('Billing problems by email, always on');
     expect(await locked.isChecked()).toBe(true);

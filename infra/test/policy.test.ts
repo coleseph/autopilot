@@ -493,6 +493,7 @@ describe('T-005 security acceptance', () => {
       '/audio/*',
       '/exports-tmp/*',
       '/exports/*',
+      '/review/users/*',
       '/stt/*',
       '/traces/*',
       '/users/*',
@@ -511,6 +512,7 @@ describe('T-005 security acceptance', () => {
       'exports-tmp/*',
       'traces/*',
       'audio/*',
+      'review/users/*',
     ]);
     const buckets = JSON.stringify(list?.Resource);
     for (const b of ['StorageDocuments', 'StorageQuarantine', 'StorageTraces'])
@@ -522,9 +524,9 @@ describe('T-005 security acceptance', () => {
     const resources = asArray(erase?.Resource as unknown[] | undefined).map((r) =>
       JSON.stringify(r),
     );
-    expect(resources).toHaveLength(15);
+    expect(resources).toHaveLength(18);
     for (const r of resources)
-      expect(r).toMatch(/\/(users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
+      expect(r).toMatch(/\/(users|review\/users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
   });
 
   it('T-701: account deletion prefixes match the worker, and no user-object bucket is locked', () => {
@@ -534,7 +536,7 @@ describe('T-005 security acceptance', () => {
       'utf8',
     );
     const block = /USER_OBJECT_PREFIXES = \[([^\]]*)\]/u.exec(src)?.[1] ?? '';
-    const worker = [...block.matchAll(/'([a-z-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
+    const worker = [...block.matchAll(/'([a-z/-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
     expect(worker).toEqual([...USER_OBJECT_PREFIXES]);
     // A locked version cannot be deleted: the deletion step would retry forever.
     for (const [id, b] of Object.entries(prod.findResources('AWS::S3::Bucket')))
@@ -600,7 +602,8 @@ describe('T-005 security acceptance', () => {
       const versioned = policyOf(prod, role).filter(
         (st) =>
           asArray(st.Action).includes('s3:DeleteObjectVersion') &&
-          st.Sid !== 'AccountDeletionObjects',
+          st.Sid !== 'AccountDeletionObjects' &&
+          st.Sid !== 'ScanQuarantineVersions', // T-716, pinned by its own test below
       );
       expect(versioned).toHaveLength(1);
       const res = asArray(versioned[0]?.Resource as unknown[] | undefined).map((r) =>
@@ -639,6 +642,82 @@ describe('T-005 security acceptance', () => {
       expect(JSON.stringify(policyOf(prod, role)), role).not.toMatch(
         /ReadDatabaseAuditLog|InvokeBreakglass/u,
       );
+  });
+
+  it('T-716: workers scan and move uploads; the API cannot delete from quarantine or read review/', () => {
+    const quarantine = (r: unknown): boolean => /StorageQuarantine/u.test(JSON.stringify(r));
+    const grants = (role: string): { action: string; resource: string }[] =>
+      policyOf(prod, role)
+        .filter((st) => st.Effect === 'Allow')
+        .flatMap((st) =>
+          asArray(st.Action).flatMap((action) =>
+            asArray(st.Resource as unknown[] | undefined)
+              .filter(quarantine)
+              .map((r) => ({ action, resource: JSON.stringify(r) })),
+          ),
+        );
+    const w = grants('Workers');
+    const on = (list: typeof w, action: string): string[] =>
+      list.filter((g) => g.action === action).map((g) => g.resource);
+    for (const a of ['s3:GetObject', 's3:GetObjectVersion', 's3:DeleteObjectVersion'])
+      expect(
+        on(w, a).some((r) => /\/users\/\*"/u.test(r)),
+        a,
+      ).toBe(true);
+    expect(on(w, 's3:PutObject').every((r) => /\/review\/\*"/u.test(r))).toBe(true);
+    expect(on(w, 's3:PutObject').length).toBeGreaterThan(0);
+    // Workers never reach review/ except to write into it, and never delete a current object blindly.
+    for (const a of ['s3:GetObject', 's3:GetObjectVersion', 's3:DeleteObjectVersion'])
+      expect(
+        on(w, a).some((r) => /\/review\//u.test(r)),
+        a,
+      ).toBe(false);
+    // The only plain DeleteObject on quarantine is the T-602 audio purge.
+    for (const r of on(w, 's3:DeleteObject')) expect(r).toMatch(/\/users\/\*\/audio\/\*"/u);
+    const list = policyOf(prod, 'Workers').find((st) => st.Sid === 'ScanListVersions');
+    expect(asArray(list?.Action)).toEqual(['s3:ListBucketVersions']);
+    expect(list?.Condition).toEqual({ StringLike: { 's3:prefix': ['users/*'] } });
+    const tag = policyOf(prod, 'Workers').find((st) => st.Sid === 'CleanCopyTag');
+    expect(asArray(tag?.Action)).toEqual(['s3:PutObjectTagging']);
+    expect(JSON.stringify(tag?.Resource)).toMatch(/StorageDocuments.*\/users\/\*"/u);
+    const kms = policyOf(prod, 'Workers').filter((st) =>
+      asArray(st.Action).includes('kms:GenerateDataKey'),
+    );
+    expect(JSON.stringify(kms)).toMatch(/StorageQuarantine/u);
+
+    const a = grants('Api');
+    expect(on(a, 's3:DeleteObject')).toEqual([]);
+    expect(on(a, 's3:DeleteObjectVersion')).toEqual([]);
+    for (const act of new Set(a.map((g) => g.action)))
+      expect(
+        on(a, act).some((r) => /\/review\//u.test(r)),
+        act,
+      ).toBe(false);
+    expect(on(a, 's3:PutObject').length).toBeGreaterThan(0);
+    expect(on(a, 's3:GetObject').length).toBeGreaterThan(0);
+  });
+
+  it('T-716: quarantine uploads expire in 2 days and the review prefix in 90', () => {
+    const found = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
+      id.startsWith('StorageQuarantine'),
+    );
+    const rules = (
+      found[0]?.[1] as { Properties: { LifecycleConfiguration: { Rules: unknown[] } } }
+    ).Properties.LifecycleConfiguration.Rules;
+    expect(rules).toContainEqual({
+      Id: 'expire-unscanned-uploads',
+      Status: 'Enabled',
+      Prefix: 'users/',
+      ExpirationInDays: 2,
+      NoncurrentVersionExpiration: { NoncurrentDays: 2 },
+    });
+    expect(rules).toContainEqual({
+      Id: 'expire-review-copies',
+      Status: 'Enabled',
+      Prefix: 'review/',
+      ExpirationInDays: 90,
+      NoncurrentVersionExpiration: { NoncurrentDays: 14 },
+    });
   });
 
   it('T-602: practice audio and Transcribe output expire within a day on both T-109 buckets', () => {

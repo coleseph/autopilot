@@ -253,3 +253,12 @@
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--ap-space-3);
 }
+
+/* Phone widths and touch screens: a card title link and a sort link are easy to hit (T-720). */
+@media (pointer: coarse), (max-width: 48rem) {
+  .ap-board__card h3 a,
+  .ap-table th a {
+    display: inline-block;
+    padding-block: var(--ap-space-2);
+  }
+}

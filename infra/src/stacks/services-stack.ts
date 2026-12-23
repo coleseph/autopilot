@@ -37,6 +37,9 @@ export interface ServicesStackProps extends StackProps {
 /** The scanner is infrastructure other services depend on: it never runs fewer than one task. */
 export const SCANNER_MIN_TASKS = 1;
 
+/** clamd size limits in MiB: at least the largest upload cap (50 MiB audio) with headroom (T-716). */
+export const CLAMD_MAX_MIB = 60;
+
 interface Sizing {
   readonly cpu: number;
   readonly memoryMiB: number;
@@ -263,7 +266,7 @@ export class ServicesStack extends Stack {
     const { compute, registry } = this.platform;
     // The upstream image is amd64 only (checked 2026-12-23: no arm64 manifest), so this one service
     // runs on x86_64 Fargate. It starts as root under s6 and writes signatures and sockets, so it
-    // keeps a writable root. No credential, no AWS permission, one inbound port from two groups.
+    // keeps a writable root. No credential, no AWS permission, one inbound port, from the workers only.
     const taskDef = this.taskDefinition('scanner', 'scanner', {
       cpuArchitecture: ecs.CpuArchitecture.X86_64,
       operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
@@ -287,6 +290,13 @@ export class ServicesStack extends Stack {
       linuxParameters: scannerLinux,
       image: ecs.ContainerImage.fromRegistry(registry.imageRef('clamav', this.images.clamav)),
       essential: true,
+      // T-716: clamd's 25 MB default would fail every 50 MiB audio upload, and a failed scan is never
+      // clean. The upload cap is 50 MiB (packages/files UPLOAD_POLICY); a test pins these to it.
+      environment: {
+        CLAMD_CONF_StreamMaxLength: `${CLAMD_MAX_MIB}M`,
+        CLAMD_CONF_MaxFileSize: `${CLAMD_MAX_MIB}M`,
+        CLAMD_CONF_MaxScanSize: `${CLAMD_MAX_MIB}M`,
+      },
       logging: ecs.LogDrivers.awsLogs({
         logGroup: compute.logGroups.scanner,
         streamPrefix: 'scanner',
