@@ -10,7 +10,11 @@ export interface RoutingEntry {
   readonly model: ModelId;
   readonly effort: Effort;
   readonly maxTokens: number;
-  /** Batch-eligible routes may be sent through the Message Batches API by their caller. */
+  /**
+   * Batch-eligible routes may be sent through the Message Batches API (gateway.submitBatch). Only
+   * all-S0 routes with a shared cache may be: batches get no zero data retention, and
+   * batchable-routes.test.ts fails the build for any other.
+   */
   readonly batchable: boolean;
 }
 
@@ -34,8 +38,10 @@ export const ROUTING_TABLE = {
   extractJobFacts: sonnetLow(6_000),
   mapField: sonnetLow(1_500, false),
   classifyIntent: sonnetLow(1_000, false),
-  classifyEmail: sonnetLow(1_000),
-  rerankMatches: sonnetLow(3_000),
+  /** Reads user mail (S2): never batched, a batch has no zero data retention (T-713). */
+  classifyEmail: sonnetLow(1_000, false),
+  /** Reads the user's profile (S1/S2): never batched (T-713). */
+  rerankMatches: sonnetLow(3_000, false),
   parseResume: sonnet('medium', 12_000),
   tailorResume: sonnet('high', 12_000),
   answerFreeText: sonnet('medium', 4_000),
@@ -58,7 +64,8 @@ export const ROUTING_TABLE = {
     model: 'claude-opus-5-5',
     effort: 'medium',
     maxTokens: 2_000,
-    batchable: true,
+    // Not batched until the nightly eval batch exists and the route has a shared cache (T-713 rule).
+    batchable: false,
   },
 } as const satisfies Record<string, RoutingEntry>;
 

@@ -21,6 +21,7 @@ import {
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
 import { users } from './identity.js';
+import { llmBatches } from './platform.js';
 
 /** Keys every terms_flags object must carry (T-301; full shape is TermsFlagsSchema in contracts). */
 const termsFlagsCheck = (col: AnyPgColumn) =>
@@ -140,6 +141,10 @@ export const jobs = pgTable(
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
     enrichClaimedAt: timestamp('enrich_claimed_at', TZ), // S0
+    /** T-713 part 3: the batch this job's enrichment is in flight in; cleared on collect or expiry. */
+    enrichBatchId: uuid('enrich_batch_id').references(() => llmBatches.id, {
+      onDelete: 'set null',
+    }), // S0
     /** T-307: the canonical posting this one repeats (same block, near-identical text); null for originals. */
     duplicateOf: uuid('duplicate_of').references((): AnyPgColumn => jobs.id, {
       onDelete: 'set null',
@@ -163,6 +168,9 @@ export const jobs = pgTable(
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
+    index('jobs_enrich_batch_idx')
+      .on(t.enrichBatchId)
+      .where(sql`enrich_batch_id is not null`),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_board_idx').on(t.boardId),
     index('jobs_dedupe_idx').on(t.dedupeFingerprint),

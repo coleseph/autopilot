@@ -29,7 +29,33 @@ export interface TransportResponse {
   readonly usage: TokenUsage;
 }
 
+/** One request in a batch. `key` is the provider's custom id: the gateway uses the item's fixture key. */
+export interface BatchItem {
+  readonly key: string;
+  readonly request: TransportRequest;
+}
+
+export type BatchItemResult =
+  | { readonly key: string; readonly kind: 'succeeded'; readonly response: TransportResponse }
+  | { readonly key: string; readonly kind: 'errored' | 'expired' | 'canceled' };
+
+/** `in_progress` until the provider reports the batch ended; then every item has a result. */
+export type BatchStatus =
+  | { readonly state: 'in_progress' }
+  | { readonly state: 'ended'; readonly results: readonly BatchItemResult[] };
+
+/**
+ * The Message Batches API (T-713 part 3): half price, results within 24 h, not covered by zero data
+ * retention (so the gateway only sends all-S0 routes here). Optional on a transport.
+ */
+export interface BatchTransport {
+  create(items: readonly BatchItem[]): Promise<string>;
+  poll(batchId: string): Promise<BatchStatus>;
+  cancel(batchId: string): Promise<void>;
+}
+
 export interface ModelTransport {
   readonly kind: 'live' | 'replay' | 'record';
   send(request: TransportRequest): Promise<TransportResponse>;
+  readonly batch?: BatchTransport;
 }
