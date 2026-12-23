@@ -3,7 +3,12 @@ import {
   applicationsDetail,
   applicationsList,
   applicationsPrepareAnswers,
+  applicationsReady,
   applicationsReview,
+  applicationsReviewApprove,
+  applicationsReviewApproveCover,
+  applicationsReviewEdit,
+  applicationsReviewSkip,
   applicationsSnapshot,
 } from '@autopilot/contracts';
 import { InvalidCursorError } from '@autopilot/db';
@@ -35,6 +40,10 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         throw e;
       }
     },
+  });
+  defineRoute(app, applicationsReady, {
+    handler: async (c) =>
+      svc.ready(need(c.tx, 'transaction'), need(c.principal, 'principal').userId),
   });
   defineRoute(app, applicationsDetail, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
@@ -84,5 +93,49 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         ]);
       return { result };
     },
+  });
+  defineRoute(app, applicationsReviewEdit, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) =>
+      svc.reviewEdit(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+        {
+          clientKey: c.body.clientKey,
+          baseVersion: c.body.baseVersion,
+          resume: c.body.resume,
+          ...(c.body.coverLetter === undefined ? {} : { coverLetter: c.body.coverLetter }),
+        },
+      ),
+  });
+  defineRoute(app, applicationsReviewApproveCover, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) =>
+      svc.reviewApproveCover(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+      ),
+  });
+  defineRoute(app, applicationsReviewApprove, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) =>
+      svc.reviewApprove(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+        c.body,
+      ),
+  });
+  defineRoute(app, applicationsReviewSkip, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) =>
+      svc.reviewSkip(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+        c.body,
+      ),
   });
 }

@@ -108,3 +108,16 @@
     min-height: 44px;
   }
 }
+
+/* Copy that depends on screen width only, never the user agent (T-732 §5). */
+.ap-phone-only {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .ap-phone-only {
+    display: revert;
+  }
+  .ap-desktop-only {
+    display: none;
+  }
+}

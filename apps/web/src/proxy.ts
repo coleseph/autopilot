@@ -6,6 +6,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
 
+const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
+
 export function proxy(request: NextRequest): NextResponse {
   const nonce = newNonce();
   const csp = buildCsp({
@@ -19,6 +21,10 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', csp);
   for (const [k, v] of Object.entries(securityHeaders())) response.headers.set(k, v);
+  // Pages that can show answers (T-732): never stored by the browser or an intermediary, and not
+  // restored from the back/forward cache.
+  if (NO_STORE_PAGES.test(request.nextUrl.pathname))
+    response.headers.set('cache-control', 'no-store');
   return response;
 }
 

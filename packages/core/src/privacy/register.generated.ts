@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '9c194e2ded13dde323551b619a58774992d81916573874faee65666804936e40';
+export const REGISTER_HASH = '05529414fd6aa376d1443ed8463711f0c82a50838e07506a4f596bb5c1e89ba6';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2014,6 +2014,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'enrich_batch_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'duplicate_of',
         cls: 'S0',
         flags: '',
@@ -2846,6 +2851,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'last_client_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cited_fact_ids',
         cls: 'S1',
         flags: '',
       },
@@ -5002,6 +5012,68 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'expires_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'batch',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'llm_batches',
+    owner: 'system',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'provider_batch_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reservation_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'group_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'item_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'collected_at',
         cls: 'S0',
         flags: '',
       },

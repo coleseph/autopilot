@@ -58,6 +58,7 @@ describe('Today streams and loads in parallel (T-725)', () => {
         await sleep(DELAY);
         return [];
       },
+      ready: () => Promise.resolve([]),
       get: () => Promise.resolve(null),
     });
     registerInsightSource({

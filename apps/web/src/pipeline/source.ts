@@ -5,9 +5,13 @@
  * (instrumentation.ts).
  */
 import { createApiPipelineSource } from './api-source.js';
-import { PipelineUnavailableError, type PipelineSource } from './source-types.js';
+import {
+  PipelineUnavailableError,
+  type PipelineSource,
+  type ReadyApplication,
+} from './source-types.js';
 
-export { PipelineUnavailableError, type PipelineSource };
+export { PipelineUnavailableError, type PipelineSource, type ReadyApplication };
 
 const KEY = Symbol.for('autopilot.web.pipelineSource');
 type Holder = { [KEY]?: PipelineSource };

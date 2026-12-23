@@ -20,6 +20,7 @@ import {
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
 import { FIXTURE_PREP_PACK } from '../src/interviews/fixture.js';
+import { horizontalOverflow, PHONE_CONTEXT, tapTargetViolations } from './phone-checks.js';
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 let server: ChildProcess;
@@ -422,8 +423,41 @@ describe('review and approve screen (T-412)', () => {
     const ready = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await ready.isDisabled()).toBe(false);
     await ready.click();
-    await page.getByRole('status').getByText('Approved.').first().waitFor();
+    await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
+    expect(await page.getByRole('button', { name: 'Approve and open in extension' }).count()).toBe(
+      0,
+    );
     await page.close();
+  });
+
+  it('skips an application with a confirmation', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_NEEDS_YOU_ID}`);
+    await page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await page.getByRole('status').getByText('Skipped.').first().waitFor();
+    await page.close();
+  });
+
+  it.each([
+    // Width alone decides the copy: a phone agent at desktop width gets the desktop copy.
+    ['phone width', { width: 390, height: 844 }, true],
+    ['desktop width', { width: 1280, height: 800 }, false],
+  ] as const)('once approved, at %s, says where to submit (T-732)', async (_n, viewport, phone) => {
+    const context = await browser.newContext({
+      viewport,
+      ...(phone ? {} : { userAgent: PHONE_CONTEXT.userAgent }),
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    // The fixture keeps its approval between tests, so approve only if no test has yet.
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    if ((await approve.count()) > 0) await approve.click();
+    await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
+    const handoff = page.getByText('Open Autopilot in Chrome on your computer to submit.');
+    const extension = page.getByText('It will open in the extension for you to submit.');
+    expect(await handoff.isVisible()).toBe(phone);
+    expect(await extension.isVisible()).toBe(!phone);
+    await context.close();
   });
 
   it('keeps Approve off until the first cover letter is approved', async () => {
@@ -435,7 +469,8 @@ describe('review and approve screen (T-412)', () => {
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
     await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
-    expect(await approve.isDisabled()).toBe(false);
+    // The toast shows before the refreshed page does.
+    await expect.poll(() => approve.isDisabled()).toBe(false);
     await page.close();
   });
 
@@ -465,7 +500,13 @@ describe('needs-you queue on Today (T-410)', () => {
       const url = req.url ?? '';
       if (url === '/v1/auth/me') {
         res.end(
-          JSON.stringify({ userId: USER, audience: 'web', stepUpFresh: false, linkPending: false }),
+          JSON.stringify({
+            userId: USER,
+            audience: 'web',
+            stepUpFresh: false,
+            linkPending: false,
+            displayName: 'Ada',
+          }),
         );
       } else if (url === '/v1/needs-you?limit=50' && req.method === 'GET') {
         const item = {
@@ -541,6 +582,9 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
+    // The shell shows the signed-in first name from /v1/auth/me.
+    await page.getByRole('button', { name: /Ada/ }).first().waitFor();
+    expect(await page.getByRole('button', { name: /Your account/ }).count()).toBe(0);
     await page
       .getByRole('heading', { name: 'Backend Engineer at Example Payments' })
       .first()
@@ -627,6 +671,35 @@ describe('applications pipeline (T-505)', () => {
     await page.close();
   });
 
+  it('lists ready applications first under "Ready to submit on your computer" at 390 px (T-732)', async () => {
+    const context = await browser.newContext({ ...PHONE_CONTEXT });
+    const page = await context.newPage();
+    await page.goto(`${base}/applications`);
+    const heading = page.getByRole('heading', { name: 'Ready to submit on your computer' });
+    await heading.waitFor();
+    const approved = FIXTURE_PIPELINE.find((a) => a.state === 'approved');
+    const link = page
+      .locator('section[aria-labelledby="ready"]')
+      .getByRole('link', { name: `${approved?.title ?? ''}, ${approved?.company ?? ''}` });
+    expect(await link.getAttribute('href')).toBe(`/applications/${approved?.id ?? ''}`);
+    // The section comes before the board.
+    const order = await page.evaluate(() => {
+      const ready = document.querySelector('section[aria-labelledby="ready"]');
+      const board = document.querySelector('.ap-board');
+      return ready !== null && board !== null
+        ? ready.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0;
+    });
+    expect(order).not.toBe(0);
+    expect(await page.locator('section[aria-labelledby="ready"]').getByRole('button').count()).toBe(
+      0,
+    );
+    expect(await tapTargetViolations(page)).toEqual([]);
+    expect(await horizontalOverflow(page)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
   it('an application page shows timeline, linked emails and strength; a bad id shows not found', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/applications/${FIXTURE_PIPELINE[0]?.id ?? ''}`);
@@ -692,6 +765,43 @@ describe('interview queue (T-506)', () => {
     expect(await page.getByRole('button', { name: 'Rebuild for this stage' }).isEnabled()).toBe(
       true,
     );
+    await page.close();
+  });
+
+  it('prep pack (T-720): a refused rebuild shows beside the form, with no redirect and no query string', async () => {
+    const page = await (await browser.newContext()).newPage();
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    await page.goto(prep);
+    await page.locator('h1').waitFor();
+    await page.getByRole('button', { name: 'Rebuild for this stage' }).click();
+    await page
+      .getByText('Interview prep is not available right now. Nothing was changed.')
+      .first()
+      .waitFor();
+    expect(page.url()).toBe(prep);
+    expect(await page.getByRole('button', { name: 'Rebuild for this stage' }).isEnabled()).toBe(
+      true,
+    );
+    await page.close();
+  });
+
+  it('prep pack (T-720): a story edit that is too short is refused inline and axe stays clean', async () => {
+    const page = await (await browser.newContext()).newPage();
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=stories`;
+    await page.goto(prep);
+    await page.locator('h1').waitFor();
+    await page.getByText('Edit in your words').first().click();
+    await page.getByLabel('Title').first().fill('ab');
+    await page.getByRole('button', { name: 'Save my words' }).first().click();
+    await page
+      .getByText('That could not be saved. Check the text and try again.')
+      .first()
+      .waitFor();
+    expect(page.url()).toBe(prep);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.close();
   });
 
@@ -1614,24 +1724,46 @@ describe('answers, self-ID and voice screens (T-722)', () => {
     await context.close();
   });
 
-  it('self-ID: showing a saved choice asks for step-up, then shows the label only', async () => {
+  it('self-ID: the choice is read only on a tap, after step-up, as a label', async () => {
     const context = await signedIn();
     const page = await context.newPage();
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
+    const reads = () =>
+      calls.filter((c) => c.method === 'GET' && c.url === '/v1/self-id/eeo_gender').length;
+    const before = reads();
     await page.goto(`${webBase}/answers/self-id`);
     await page.getByRole('link', { name: 'Show my saved choice for Gender' }).click();
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    // Opening and reloading the page reads nothing: the choice is fetched by a tap only.
+    await page.reload();
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    expect(reads()).toBe(before);
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    const doc = await context.request.get(`${webBase}/answers/self-id/eeo_gender`);
+    expect(doc.headers()['cache-control']).toContain('no-store');
+    expect(await doc.text()).not.toContain(SECRET_CHOICE_LABEL);
+    // The first tap meets the step-up wall and moves to the code box.
+    await page.getByRole('button', { name: 'Show my choice' }).click();
     await page.getByText('Showing a saved answer needs a recent check').waitFor();
+    expect(reads()).toBe(before + 1);
     expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
     await page.getByRole('button', { name: 'Check it is me' }).click();
     await page.getByLabel('Code from your authenticator app').fill('123456');
     expect(stepUpAsked).toBe(1);
     expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Confirm code' }).click();
+    // Verifying the code reads nothing either; the next tap does.
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    expect(reads()).toBe(before + 1);
     await page.getByRole('button', { name: 'Show my choice' }).click();
-    await page.getByText('Your saved choice:').waitFor();
-    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(1);
+    await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).waitFor();
+    expect(reads()).toBe(before + 2);
     expect(await page.content()).not.toContain(`"${SECRET_CHOICE_ID}"`);
     expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Hide' }).click();
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
     for (const u of urls) expect(u).not.toContain(SECRET_CHOICE_ID);
     expect(page.url()).toBe(`${webBase}/answers/self-id/eeo_gender`);
     await context.close();
@@ -2969,6 +3101,312 @@ describe('agents (T-724)', () => {
       .getByText(/Agents are switched off for now/)
       .first()
       .waitFor();
+    await context.close();
+  });
+});
+
+describe('Manual-lane copy sheet (T-732 part 2)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000c1';
+  const APP = '0190f000-0000-7000-8000-0000000000c2';
+  const OTHER = '0190f000-0000-7000-8000-0000000000c3';
+  const F_EMAIL = '0190f000-0000-7000-8000-0000000000d1';
+  const F_VET = '0190f000-0000-7000-8000-0000000000d2';
+  const F_NEW = '0190f000-0000-7000-8000-0000000000d3';
+  const SECRET = 'VETERAN-SECRET-VALUE';
+  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let steppedUp = false;
+  const reveals: string[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      req.resume();
+      req.on('end', () => {
+        const json = (status: number, v: unknown) => {
+          res.statusCode = status;
+          res.end(JSON.stringify(v));
+        };
+        if (url === '/v1/auth/me') {
+          json(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        } else if (url === `/v1/applications/${APP}/copy-sheet`) {
+          json(200, {
+            applicationId: APP,
+            title: 'Backend Engineer',
+            company: 'Example Co',
+            postingUrl: 'https://jobs.example.test/1',
+            rows: [
+              { kind: 'text', fieldId: F_EMAIL, label: 'Email', value: 'a@example.test' },
+              {
+                kind: 'hidden',
+                fieldId: F_VET,
+                label: 'Veteran status',
+                intentKey: 'veteran_status',
+              },
+              { kind: 'needs_you', fieldId: F_NEW, label: 'Why us?' },
+            ],
+          });
+        } else if (url === `/v1/applications/${OTHER}/copy-sheet`) {
+          json(409, { error: { code: 'conflict', message: 'not manual', traceId: 't' } });
+        } else if (url === `/v1/applications/${APP}/copy-sheet/${F_VET}`) {
+          if (!steppedUp) {
+            json(403, { error: { code: 'step_up_required', message: 'step up', traceId: 't' } });
+          } else {
+            reveals.push(url);
+            json(200, { fieldId: F_VET, value: SECRET });
+          }
+        } else if (url === '/v1/auth/step-up/challenge') {
+          json(200, { challengeId: 'chal-1' });
+        } else if (url === '/v1/auth/step-up/verify') {
+          steppedUp = true;
+          json(200, { method: 'totp' });
+        } else {
+          json(404, { error: { code: 'not_found', message: 'nf', traceId: 't' } });
+        }
+      });
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const phone = () =>
+    browser.newContext({
+      ...PHONE_CONTEXT,
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations.map(
+      (v) => `${v.id}: ${v.help}`,
+    );
+
+  it('shows answers as text, the posting in a new tab, and sensitive rows hidden, at 390 px', async () => {
+    const context = await phone();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/applications/${APP}/copy`);
+    await page.getByRole('heading', { name: 'Copy sheet: Backend Engineer, Example Co' }).waitFor();
+    expect(await page.getByText('a@example.test').count()).toBe(1);
+    expect(await page.getByRole('button', { name: 'Copy Email' }).count()).toBe(1);
+    const posting = page.getByRole('link', { name: 'Open the job posting (new tab)' });
+    expect(await posting.getAttribute('target')).toBe('_blank');
+    expect(await posting.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(await page.getByRole('link', { name: 'Show Veteran status' }).count()).toBe(1);
+    expect(await page.content()).not.toContain(SECRET);
+    expect(reveals).toHaveLength(0);
+    expect(await horizontalOverflow(page)).toBe(0);
+    expect(await tapTargetViolations(page)).toEqual([]);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('says plainly when the application is not one you send yourself', async () => {
+    const context = await phone();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/applications/${OTHER}/copy`);
+    await page.getByText('is not one you send yourself').waitFor();
+    await context.close();
+  });
+
+  it('shows a hidden answer only on a tap after step-up, never in the document, a URL or storage', async () => {
+    const context = await phone();
+    const page = await context.newPage();
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await page.goto(`${webBase}/applications/${APP}/copy`);
+    await page.getByRole('link', { name: 'Show Veteran status' }).click();
+    const reveal = page.getByRole('button', { name: 'Show Veteran status' });
+    await reveal.waitFor();
+    // Loading the page reads nothing: the value is fetched only by the tap's server action.
+    expect(reveals).toHaveLength(0);
+    expect(await page.content()).not.toContain(SECRET);
+    await reveal.click();
+    await page.getByRole('button', { name: 'Check it is me' }).click();
+    await page.getByLabel('Code from your authenticator app').fill('123456');
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Show Veteran status' }).click();
+    // Back on the page with a fresh step-up: still nothing read until the next tap.
+    await page.getByText('It stays hidden until you choose to show it').waitFor();
+    expect(reveals).toHaveLength(0);
+    expect(await page.content()).not.toContain(SECRET);
+    await page.getByRole('button', { name: 'Show Veteran status' }).click();
+    await page.getByRole('button', { name: 'Clear clipboard' }).waitFor();
+    expect(await page.getByLabel('Veteran status').textContent()).toBe(SECRET);
+    expect(reveals).toHaveLength(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Hide' }).click();
+    await page.getByRole('button', { name: 'Show Veteran status' }).waitFor();
+    expect(await page.content()).not.toContain(SECRET);
+    for (const u of urls) expect(u).not.toContain(SECRET);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([
+        Object.entries(localStorage),
+        Object.entries(sessionStorage),
+        document.cookie,
+      ]),
+    );
+    expect(stored).not.toContain(SECRET);
+    // A reload reads nothing either.
+    await page.reload();
+    await page.getByRole('button', { name: 'Show Veteran status' }).waitFor();
+    expect(reveals).toHaveLength(1);
+    expect(await page.content()).not.toContain(SECRET);
+    await context.close();
+  });
+
+  it('marks the sheet and reveal pages no-store', async () => {
+    for (const path of [`/applications/${APP}/copy`, `/applications/${APP}/copy/${F_VET}`]) {
+      const res = await fetch(`${webBase}${path}`, {
+        headers: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+      });
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+    }
+  });
+});
+
+describe('onboarding stepper (T-720)', () => {
+  const STEPS = [
+    { id: 'titles', label: 'Choose your titles', skippable: false },
+    { id: 'profile', label: 'Create your profile', skippable: false },
+    { id: 'title_pack', label: 'Role questions', skippable: true },
+  ] as const;
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let done = new Map<string, 'done' | 'skipped'>();
+  let refuse = false;
+  const view = () => {
+    const current = STEPS.find((s) => !done.has(s.id));
+    return {
+      steps: STEPS.map((s) => ({
+        ...s,
+        status: done.get(s.id) ?? (s === current ? 'current' : 'upcoming'),
+      })),
+      currentStep: current?.id ?? null,
+      complete: current === undefined,
+    };
+  };
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      const step = /^\/v1\/onboarding\/steps\/([a-z_]+)$/.exec(url)?.[1];
+      if (url === '/v1/auth/me') {
+        send(200, {
+          userId: '0190f000-0000-7000-8000-0000000000a1',
+          audience: 'web',
+          stepUpFresh: false,
+          linkPending: false,
+        });
+      } else if (url === '/v1/onboarding') {
+        send(200, view());
+      } else if (step !== undefined && req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          if (refuse) {
+            send(400, {
+              error: { code: 'invalid_request', message: 'x', traceId: 't', details: [] },
+            });
+            return;
+          }
+          const outcome = (JSON.parse(raw) as { outcome: 'done' | 'skipped' }).outcome;
+          if (STEPS.some((x) => x.id === step)) done.set(step, outcome);
+          send(200, view());
+        });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+  beforeEach(() => {
+    done = new Map();
+    refuse = false;
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) => {
+    await page.waitForFunction(() => document.title.trim().length > 0);
+    return (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  };
+
+  it('records a step in place, moves to the next one and keeps the page, with no axe violations', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/onboarding`);
+    await page.getByRole('heading', { level: 1, name: 'Get started' }).waitFor();
+    expect(await page.getByRole('button', { name: 'Skip for now' }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'I have finished this step' }).click();
+    await page.getByRole('status').filter({ hasText: '1 of 3 steps finished.' }).waitFor();
+    expect(page.url()).toBe(`${webBase}/onboarding`);
+    expect(await page.locator('li[aria-current="step"]').innerText()).toContain(
+      'Create your profile',
+    );
+    expect(Object.fromEntries(done)).toEqual({ titles: 'done' });
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('skips a skippable step, and shows the refusal beside the step without leaving the page', async () => {
+    done = new Map([
+      ['titles', 'done'],
+      ['profile', 'done'],
+    ]);
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/onboarding`);
+    await page.getByRole('heading', { level: 1, name: 'Get started' }).waitFor();
+    refuse = true;
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page
+      .getByText('That step cannot be completed yet. Finish the work for it first, then confirm.')
+      .first()
+      .waitFor();
+    expect(page.url()).toBe(`${webBase}/onboarding`);
+    expect(await axe(page)).toEqual([]);
+    refuse = false;
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.waitForURL(`${webBase}/`);
+    expect(done.get('title_pack')).toBe('skipped');
     await context.close();
   });
 });

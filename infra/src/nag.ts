@@ -106,7 +106,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ids: (c) => [
       res(`${c.arnOf('Storage/Documents')}/*`),
       res(`${c.arnOf('Storage/PracticeAudio')}/*`),
-      res(`${c.arnOf('Storage/Quarantine')}/*`), // T-109 upload quarantine
+      res(`${c.arnOf('Storage/Quarantine')}/users/*`), // T-716 presigned PUT and HEAD only
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`), // T-602 audio retention tag
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`), // T-602 tag on the clean copy
     ],
@@ -124,6 +124,10 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Quarantine')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/users/*/audio/*`),
       res(`${c.arnOf('Storage/Documents')}/stt/*`),
+      // T-716 files.scan: quarantine versions, review/ write-only, tagging of the clean copy.
+      res(`${c.arnOf('Storage/Quarantine')}/users/*`),
+      res(`${c.arnOf('Storage/Quarantine')}/review/*`),
+      res(`${c.arnOf('Storage/Documents')}/users/*`),
     ],
     reason: RESOURCE_SCOPED,
   },

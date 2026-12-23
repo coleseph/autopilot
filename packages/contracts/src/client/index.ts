@@ -36,8 +36,18 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
         callRoute(routes['applications.prepare_answers'], a[0], opts),
+      ready: (...a: ArgsTuple<R['applications.ready']>) =>
+        callRoute(routes['applications.ready'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
+      reviewApprove: (...a: ArgsTuple<R['applications.reviewApprove']>) =>
+        callRoute(routes['applications.reviewApprove'], a[0], opts),
+      reviewApproveCover: (...a: ArgsTuple<R['applications.reviewApproveCover']>) =>
+        callRoute(routes['applications.reviewApproveCover'], a[0], opts),
+      reviewEdit: (...a: ArgsTuple<R['applications.reviewEdit']>) =>
+        callRoute(routes['applications.reviewEdit'], a[0], opts),
+      reviewSkip: (...a: ArgsTuple<R['applications.reviewSkip']>) =>
+        callRoute(routes['applications.reviewSkip'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
       undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>

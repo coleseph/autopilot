@@ -110,13 +110,14 @@ describe('upload policy', () => {
     expect(repo.scanQueue).toEqual([]);
   });
 
-  it('discards an object over the purpose cap without reading it', async () => {
+  it('rejects an object over the purpose cap without reading or deleting it (lifecycle expires it)', async () => {
     const { svc, store, upload, repo } = setup();
     const u = await upload(USER_A, pdf());
     // The signed PUT pins the length, but the cap is still checked on what HEAD reports.
     await store.put('quarantine', u.key, new Uint8Array(4 * 1024 * 1024 + 1));
     await expect(svc.complete(USER_A, u.fileId)).rejects.toMatchObject({ code: 'invalid_request' });
-    expect(store.has('quarantine', u.key)).toBe(false);
+    // The API has no delete on quarantine (T-716); the 2-day lifecycle rule removes the object.
+    expect(store.has('quarantine', u.key)).toBe(true);
     expect(repo.rows.has(u.fileId)).toBe(false);
     expect(store.gets).toBe(0);
   });

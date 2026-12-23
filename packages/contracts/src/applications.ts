@@ -129,6 +129,8 @@ export const TRANSITION_REASONS = [
   /** T-708: the draft or the answers changed after the user approved. */
   'draft_edited',
   'answers_changed',
+  /** T-704: the draft workflow could not write a validated draft; the needs-you item names why. */
+  'draft_failed',
 ] as const;
 /** Reasons a user may give when skipping from review (T-708). */
 export const SKIP_REASONS = [

@@ -278,7 +278,7 @@ function checkWording(text: string, supportText: string, add: Add): void {
   else if (extra > 3 && ratio > 0.3) add('claim_drift', 'warn', String(extra));
 }
 
-function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): void {
+export function checkVoice(text: string, v: VoiceRules | null | undefined, add: Add): void {
   if (!v) return;
   if (v.avoidEmDash && text.includes('\u2014')) add('voice', 'warn', 'em_dash');
   if (v.avoidExclamation && text.includes('!')) add('voice', 'warn', 'exclamation');

@@ -1,4 +1,5 @@
 /** In-memory review source for browser tests. Registered only under the test-session flag. */
+import { OK } from './source-types.js';
 import type { ReviewSource } from './source.js';
 import type { ReviewData } from './view.js';
 
@@ -123,7 +124,7 @@ export function createFixtureReviewSource(): ReviewSource & {
     load: (id) => Promise.resolve(store.get(id) ?? null),
     saveEdit: (id, data) => {
       store.set(id, data);
-      return Promise.resolve();
+      return Promise.resolve(OK);
     },
     approveCoverTemplate: (id) => {
       const data = store.get(id);
@@ -134,15 +135,17 @@ export function createFixtureReviewSource(): ReviewSource & {
         });
       }
       decisions.push(`cover:${id}`);
-      return Promise.resolve();
+      return Promise.resolve(OK);
     },
     approve: (id) => {
       decisions.push(`approve:${id}`);
-      return Promise.resolve();
+      const data = store.get(id);
+      if (data) store.set(id, { ...data, state: 'approved' });
+      return Promise.resolve(OK);
     },
-    skip: (id) => {
-      decisions.push(`skip:${id}`);
-      return Promise.resolve();
+    skip: (id, reason) => {
+      decisions.push(`skip:${id}:${reason}`);
+      return Promise.resolve(OK);
     },
   };
 }

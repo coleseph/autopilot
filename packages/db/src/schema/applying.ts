@@ -172,6 +172,8 @@ export const applicationDrafts = pgTable(
     editedAt: timestamp('edited_at', TZ), // S1
     /** T-708: the client key of the last edit, so a repeated edit request is a no-op. */
     lastClientKey: uuid('last_client_key'), // S1
+    /** T-704: the fact ids the draft cites; the approval fingerprint covers these facts. */
+    citedFactIds: uuid('cited_fact_ids').array(), // S1
     ...timestamps(),
   },
   (t) => [

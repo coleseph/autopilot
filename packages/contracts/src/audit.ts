@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = [
   'auto.disable',
   'lane_policy.change',
   'application.submit.auto',
+  /** T-704: an Auto application whose first cover letter is unapproved goes to the user's review. */
+  'application.lane_demoted',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
   'application.submit.anomaly',
   'agent.action.approve',
@@ -72,6 +74,11 @@ export const AUDIT_ACTIONS = [
   'notify.push_unsubscribed',
   'notify.prefs_changed',
   'support.outbox.requeue',
+  /** T-708: the user edited the tailored resume or cover letter on the review screen. */
+  'application.review.edit',
+  'application.cover_template.approve',
+  'application.approve',
+  'application.skip',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -100,6 +107,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'auto.disable': 'T-310',
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
+  'application.lane_demoted': 'T-704',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
   'insights.accept': 'T-724',
@@ -146,6 +154,10 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'notify.push_unsubscribed': 'T-717',
   'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
+  'application.review.edit': 'T-708',
+  'application.cover_template.approve': 'T-708',
+  'application.approve': 'T-708',
+  'application.skip': 'T-708',
 };
 
 export const AUDIT_TARGET_TYPES = [
