@@ -1,4 +1,4 @@
-/** Batch holds and the batch ledger (T-713 part 3, migration 0069). */
+/** Batch holds and the batch ledger (T-713 part 3, migration 0070). */
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

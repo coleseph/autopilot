@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3eb6d6b7614f53b8a1ae80ecdd2cdfa07b3071f90d8a3dc6f590f41b61c955b4';
+export const REGISTER_HASH = '1dae48e17d048a2acd9b2cef02e74f818356b2ba2264c045f69b72eb06999101';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -59,6 +59,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_answers.validator_report': { cls: 'S1', flags: 'F' },
   'application_answers.value': { cls: 'S2', flags: 'F' },
   'application_drafts.application_id': { cls: 'S1', flags: '' },
+  'application_drafts.cited_fact_ids': { cls: 'S1', flags: '' },
   'application_drafts.cover_letter': { cls: 'S2', flags: 'F' },
   'application_drafts.created_at': { cls: 'S1', flags: '' },
   'application_drafts.edited_at': { cls: 'S1', flags: '' },

@@ -444,4 +444,14 @@ describe('side effects', () => {
     expect(resumed.to).toBe('awaiting_review');
     expect(resumed.effects.map((f) => f.topic)).not.toContain('workflow.prepare_answers');
   });
+
+  it('a resume into drafting starts a new draft run; other resumes do not (T-704)', () => {
+    const topicsOf = (resumeTo: ApplicationState) =>
+      transition(app('needs_you'), { event: 'resolve_needs_you', actor, resumeTo }).effects.map(
+        (f) => f.topic,
+      );
+    expect(topicsOf('drafting')).toEqual(['workflow.draft']);
+    expect(topicsOf('drafted')).not.toContain('workflow.draft');
+    expect(topicsOf('awaiting_review')).not.toContain('workflow.draft');
+  });
 });

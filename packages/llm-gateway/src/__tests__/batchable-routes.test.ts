@@ -51,6 +51,17 @@ describe('batchable routes', () => {
     expect(routes.map((r) => r.name)).toContain('extractJobFacts');
   });
 
+  it('lists every key of the routing table, so a new route cannot be missed', () => {
+    const listed = new Set<string>(routes.map((r) => r.name));
+    // Table entries with no route definition yet: add each to the list above when its route is written.
+    const tableOnly = ['mapField', 'coachFeedback', 'weeklyStrategyNarrative'];
+    const missing = Object.keys(ROUTING_TABLE).filter(
+      (k) => !listed.has(k) && !tableOnly.includes(k),
+    );
+    expect(missing).toEqual([]);
+    for (const k of tableOnly) expect(Object.keys(ROUTING_TABLE), k).toContain(k);
+  });
+
   it('every batchable route in the routing table is all-S0 with a shared cache', () => {
     const bad = routes
       .filter((r) => isRouteName(r.name) && ROUTING_TABLE[r.name].batchable)

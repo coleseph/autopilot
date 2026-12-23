@@ -242,10 +242,23 @@ export async function submitBatch<O>(
     const batchId = await batch.create(sendItems);
     return { handle: { batchId, holdId: hold.id }, submitted, cached, rejected };
   } catch (err) {
-    await closeBudgetHold(rt, route.name, hold, 0);
-    throw toError(err, route.name);
+    const failure = toError(err, route.name);
+    // Only a definite rejection may free the hold. A timeout, a reset or a 5xx can arrive after the
+    // provider accepted the batch, which then runs and bills; settling at 0 would hide that spend.
+    // Otherwise the hold stays open until it expires (bounded at 26 h) and the caller is told which.
+    if (REJECTED_CODES.has(failure.code)) {
+      await closeBudgetHold(rt, route.name, hold, 0);
+      throw failure;
+    }
+    throw new LlmGatewayError(failure.code, failure.message, route.name, {
+      cause: failure,
+      ambiguousHoldId: hold.id,
+    });
   }
 }
+
+/** Provider answers that mean the batch was not created (400-class and 429). */
+const REJECTED_CODES: ReadonlySet<LlmErrorCode> = new Set(['permanent', 'rate_limited']);
 
 const FAILED_ITEM_OUTCOME: Record<'errored' | 'expired' | 'canceled', LedgerOutcome> = {
   errored: 'transport_failed',
