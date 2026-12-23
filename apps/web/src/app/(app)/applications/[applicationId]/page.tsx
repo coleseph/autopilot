@@ -77,6 +77,11 @@ export default async function ApplicationPage({ params }: Props) {
             </ul>
           )}
         </section>
+        {app.state === 'manual_prep' ? (
+          <p>
+            <Link href={`/applications/${app.id}/copy`}>Open the copy sheet</Link>
+          </p>
+        ) : null}
         {app.state === 'awaiting_review' || app.state === 'needs_you' ? (
           <p>
             <Link href={`/review/${app.id}`}>Open the review screen</Link>
