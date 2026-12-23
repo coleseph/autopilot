@@ -142,8 +142,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
       }),
       pushTargets: loader(),
       pushGone: createPushGone(data),
-      // Fixed midday: the default quiet hours defer a needs_you pushed at night (UTC).
-      now: () => new Date('2026-12-19T12:00:00Z'),
     };
     const key = `test:${randomUUID()}`;
     await data.withUserTx(user, (tx) =>
