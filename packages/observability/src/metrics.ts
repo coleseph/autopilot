@@ -39,7 +39,7 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   topic: oneOf(OUTBOX_TOPICS),
   job: oneOf(Object.keys(SCHEDULED_JOBS)),
   /** Workflow names are code constants (`account.deletion`, `workflow.match_profile`). */
-  workflow: { kind: 'pattern', re: /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/ },
+  workflow: { kind: 'pattern', re: /^[a-z][a-z0-9_.]{2,60}$/ },
   model: oneOf(['sonnet', 'opus']),
   error_code: oneOf([...ERROR_CODES, 'timeout', 'unknown'], 'other'),
   host_class: oneOf(['ats_api', 'company']),

@@ -407,6 +407,20 @@ export class PlatformStack extends Stack {
         'Something other than the workers or API role used the resume import key (staged resume ' +
         'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
+    // TM-INB-01 (watchdog on #419): Gmail refresh tokens may be opened only by the workers (sync)
+    // and the privacy workers (revoke on deletion). Any other Decrypt of the credentials key, such
+    // as the API role, a human or a stray service, is an incident.
+    new KeyUseAlarm(this, 'CredentialsKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.credentials,
+      name: 'CredentialsKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.privacyWorkers],
+      threshold: 1,
+      description:
+        'Something other than the workers or privacy workers role called Decrypt on the credentials ' +
+        'key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants ' +
+        'and follow the data key exposure playbook.',
+    });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,
       name: 'DataKeyDecryptDenied',

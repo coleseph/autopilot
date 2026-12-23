@@ -9,6 +9,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { TraceCarrierPayloadSchema } from '@autopilot/contracts';
 import { injectCarrier, withExtractedContext, type TraceCarrier } from '@autopilot/observability';
 import { z } from 'zod';
+import { workflowRuns } from '../runtime/metrics.js';
 
 export const WORKFLOW_NAME = /^[a-z][a-z0-9_.]{2,60}$/;
 
@@ -59,7 +60,9 @@ export function defineWorkflow<S extends z.ZodObject>(
   const registered = DBOS.registerWorkflow(
     async (envelope: Envelope<z.infer<S>>) => {
       const parsed = envelopeSchema.parse(envelope) as Envelope<z.infer<S>>;
-      return withExtractedContext(parsed.trace, `workflow ${name}`, () => body(parsed.input));
+      return withExtractedContext(parsed.trace, `workflow ${name}`, () =>
+        countedRun(name, () => body(parsed.input)),
+      );
     },
     { name },
   );
@@ -84,4 +87,16 @@ export function defineWorkflow<S extends z.ZodObject>(
       return handle.getResult();
     },
   };
+}
+
+/** Counts one execution of a workflow body as `workflow.runs` (T-718 3.2); a recovery counts again. */
+export async function countedRun<R>(name: string, run: () => Promise<R>): Promise<R> {
+  try {
+    const result = await run();
+    workflowRuns.add(1, { workflow: name, outcome: 'ok' });
+    return result;
+  } catch (err) {
+    workflowRuns.add(1, { workflow: name, outcome: 'failed' });
+    throw err;
+  }
 }
