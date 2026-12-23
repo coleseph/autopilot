@@ -4,6 +4,7 @@
  * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
+import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { OutboxTopic } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
@@ -76,6 +77,7 @@ export interface WorkerWiring {
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
     readonly practice?: Def<PracticeInput>;
+    readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
     readonly billingSync?: Def<BillingSyncInput>;
@@ -131,6 +133,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
+    ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
