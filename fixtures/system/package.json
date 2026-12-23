@@ -1,0 +1,28 @@
+{
+  "name": "@autopilot/fixtures-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Loopback stand-ins for the vendor APIs the system test needs (board APIs, a fake Gmail and Google token endpoint, the dev object store). Never talks to the internet.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
+    "@autopilot/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@autopilot/inbox": "workspace:*",
+    "@autopilot/sources": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
