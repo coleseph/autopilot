@@ -2096,7 +2096,7 @@ describe('settings billing (T-723)', () => {
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);
   const stubStripe = (page: Page) =>
-    page.route(/https:\/\/(checkout|billing)\.stripe\.com\/.*/, (r) =>
+    page.route(/^https:\/\/(checkout|billing)\.stripe\.com\/.*$/, (r) =>
       r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe</h1>' }),
     );
 
