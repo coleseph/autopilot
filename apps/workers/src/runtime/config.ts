@@ -44,6 +44,8 @@ export const WorkerBootSchema = z.object({
   AUTOPILOT_ENV: optional(DeployEnv),
   WORKER_ROLE: WorkerRole,
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  /** T-718: `emf` in staging and prod unless set; `none` turns the metric lines off. */
+  METRICS_EXPORT: optional(z.enum(['emf', 'none'])),
   SERVICE_VERSION: z.string().max(64).default('dev'),
 
   DATABASE_URL: z.url(),

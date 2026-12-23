@@ -39,6 +39,7 @@ import {
 import { currentTraceId, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
 import type { WorkerRole } from './roles.js';
+import { schedulerRunDuration, schedulerRuns } from '../runtime/metrics.js';
 
 export interface ScheduledJob {
   /** `signal` aborts when the run outlives its timeout; a job should stop soon after. */
@@ -235,6 +236,8 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       durationMs,
       ...(errorCode === null ? {} : { errorCode }),
     };
+    schedulerRuns.add(1, { job: name, outcome });
+    schedulerRunDuration.record(durationMs, { job: name });
     if (outcome === 'ok') opts.log.info('scheduled job ran', fields);
     else opts.log.error('scheduled job did not complete', fields);
   }
