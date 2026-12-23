@@ -18,6 +18,7 @@ CREATE FUNCTION notify_soft_bounce(p_hash bytea, p_message bytea, p_key_version 
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = ''
 AS $$
 DECLARE v_count integer; v_n integer := 0;
 BEGIN
