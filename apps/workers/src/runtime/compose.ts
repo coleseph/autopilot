@@ -31,7 +31,7 @@ import {
 } from '../breakglass/index.js';
 import { runDedupePass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
-import { runOpsSnapshot, unknownTopics, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
@@ -173,7 +173,7 @@ export interface WorkerWiring {
     readonly onSummary?: (summary: MatchFanoutSummary) => void;
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
-  readonly opsSnapshot?: OpsSnapshotDeps & { readonly onUnknownTopics?: (n: number) => void };
+  readonly opsSnapshot?: OpsSnapshotDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
   readonly billingJobs?: {
     readonly reconcile: ReconcileDeps;
@@ -367,9 +367,7 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'ops.metrics_snapshot': {
             run: async () => {
-              const ops = w.opsSnapshot as NonNullable<WorkerWiring['opsSnapshot']>;
-              const n = unknownTopics(await runOpsSnapshot(ops));
-              if (n > 0) ops.onUnknownTopics?.(n);
+              await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
             },
           },
         }

@@ -1,8 +1,8 @@
 /**
  * The `ops.metrics_snapshot` scheduled job (T-718 D5, section 3.4). Once a minute, one read through
- * `app_ops_snapshot` (scope `ops_metrics`, aggregates only) sets the database gauges. Topics and job
- * names come back as map keys and are checked against the catalogs here, so an attribute value is
- * always a catalog token. A topic with nothing pending is set to 0, so a drained queue does not keep
+ * `app_ops_snapshot` (scope `ops_metrics`, aggregates only) sets the database gauges. The maps are
+ * keyed by the catalogs the read passes in, and checked again here, so an attribute value is always
+ * a catalog token. Every topic is set each run (0 when drained), so a drained queue does not keep
  * reporting its last count.
  */
 import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
@@ -47,7 +47,6 @@ export const reviewBacklogOldest = defineGauge({
   attributes: [],
 });
 
-const TOPICS: ReadonlySet<string> = new Set(OUTBOX_TOPICS);
 const isJob = (name: string): name is keyof typeof SCHEDULED_JOBS =>
   Object.prototype.hasOwnProperty.call(SCHEDULED_JOBS, name);
 
@@ -60,11 +59,6 @@ export function setOpsGauges(s: OpsSnapshot): void {
     if (isJob(job)) schedulerLastOkAge.set(age, { job });
   boardsFreshRatio.set(s.boardsActive === 0 ? 1 : s.boardsFresh / s.boardsActive, {});
   reviewBacklogOldest.set(s.backlogOldestSeconds, {});
-}
-
-/** Topics the snapshot reported that are not in the catalog (logged by count, never by name). */
-export function unknownTopics(s: OpsSnapshot): number {
-  return Object.keys(s.pendingByTopic).filter((t) => !TOPICS.has(t)).length;
 }
 
 export interface OpsSnapshotDeps {

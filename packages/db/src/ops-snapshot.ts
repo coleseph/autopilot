@@ -1,8 +1,10 @@
 /**
  * The operations snapshot (T-718 D5, section 3.4). Run under system scope `ops_metrics`, one
  * statement. `app_ops_snapshot` returns aggregates only: ages in seconds, counts, and maps keyed
- * by outbox topic or scheduled job name. No id, user or row leaves the function.
+ * by outbox topic or scheduled job name. The keys are the catalogs passed in here, never values
+ * read from a row. No id, user or row leaves the function.
  */
+import { OUTBOX_TOPICS, SCHEDULED_JOB_NAMES } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
@@ -11,9 +13,9 @@ export interface OpsSnapshot {
   readonly oldestPendingSeconds: number;
   /** Rows the outbox gave up on (status dead). */
   readonly dead: number;
-  /** Pending rows by topic (only topics that have any). */
+  /** Pending rows for every catalog topic (0 when none). */
   readonly pendingByTopic: Readonly<Record<string, number>>;
-  /** Seconds since each job's last good run (or since its row was created, if never). */
+  /** Seconds since each catalog job's last good run (or since its row was created, if never). */
   readonly lastOkAgeByJob: Readonly<Record<string, number>>;
   readonly boardsActive: number;
   /** Active boards with no failure since their last refresh, checked within twice their cadence. */
@@ -30,7 +32,16 @@ const counts = (v: unknown): Record<string, number> => {
   return out;
 };
 
-export async function readOpsSnapshot(tx: Tx): Promise<OpsSnapshot> {
+const textArray = (values: readonly string[]) =>
+  sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
+
+export async function readOpsSnapshot(
+  tx: Tx,
+  catalog: { readonly topics: readonly string[]; readonly jobs: readonly string[] } = {
+    topics: OUTBOX_TOPICS,
+    jobs: SCHEDULED_JOB_NAMES,
+  },
+): Promise<OpsSnapshot> {
   const res = await tx.execute<{
     oldest_pending_seconds: number | null;
     dead: number | null;
@@ -39,7 +50,7 @@ export async function readOpsSnapshot(tx: Tx): Promise<OpsSnapshot> {
     boards_active: number | null;
     boards_fresh: number | null;
     backlog_oldest_seconds: number | null;
-  }>(sql`SELECT * FROM app_ops_snapshot()`);
+  }>(sql`SELECT * FROM app_ops_snapshot(${textArray(catalog.topics)}, ${textArray(catalog.jobs)})`);
   const row = res.rows[0];
   return {
     oldestPendingSeconds: row?.oldest_pending_seconds ?? 0,
