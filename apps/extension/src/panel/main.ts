@@ -3,7 +3,13 @@ import type { PanelMessage } from '../messages.js';
 import { startPanel } from './panel.js';
 
 interface PanelChrome {
-  readonly runtime: { sendMessage(msg: PanelMessage): Promise<unknown> };
+  readonly runtime: {
+    readonly id: string;
+    sendMessage(msg: PanelMessage): Promise<unknown>;
+    readonly onMessage: {
+      addListener(cb: (msg: unknown, sender: { id?: string; tab?: object }) => void): void;
+    };
+  };
   readonly tabs: {
     query(q: { active: true; lastFocusedWindow: true }): Promise<readonly { id?: number }[]>;
   };
@@ -16,5 +22,11 @@ startPanel({
   activeTabId: async () => {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     return tab?.id ?? null;
+  },
+  onBackground: (cb) => {
+    // Only this extension's background: a content script's message carries its tab.
+    chrome.runtime.onMessage.addListener((msg, sender) => {
+      if (sender.id === chrome.runtime.id && sender.tab === undefined) cb(msg);
+    });
   },
 });

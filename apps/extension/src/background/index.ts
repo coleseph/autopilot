@@ -65,6 +65,13 @@ export function startBackground(
     now: io.now ?? (() => Date.now()),
     fetch: io.fetch,
     filesOrigin: config.filesOrigin,
+    appOrigin: config.appOrigin,
+    openTab: async (url) => {
+      await chrome.tabs.create({ url, active: true });
+    },
+    notifyPanel: async (msg) => {
+      await chrome.runtime.sendMessage(msg);
+    },
   });
   const ready = createReadyController({
     api,
@@ -125,6 +132,8 @@ export function startBackground(
         return ready.list();
       case 'panel.openReady':
         return ready.open(a.msg.applicationId);
+      case 'panel.openReview':
+        return fill.openReview(a.msg.tabId);
     }
   };
 
