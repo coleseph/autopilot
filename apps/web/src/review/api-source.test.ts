@@ -1,6 +1,6 @@
 import { ApiError } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
-import { outcomeOf } from './api-source.js';
+import { outcomeOf, resumeOutcomeOf } from './api-source.js';
 
 const refusal = (code: string, details: { path: string; code: string; span?: unknown }[]) =>
   new ApiError(409, { error: { code, message: 'x', details } } as never);
@@ -45,5 +45,21 @@ describe('outcomeOf (T-708 error mapping)', () => {
   it('treats anything else as unavailable', () => {
     expect(outcomeOf(new Error('boom'))).toEqual({ ok: false, kind: 'unavailable' });
     expect(outcomeOf(refusal('internal', []))).toEqual({ ok: false, kind: 'unavailable' });
+  });
+});
+
+describe('resumeOutcomeOf (T-704 part 2 error mapping)', () => {
+  it('maps the render refusal, the busy state and a missing application', () => {
+    expect(resumeOutcomeOf(refusal('conflict', [{ path: 'resume', code: 'too_long' }]))).toEqual({
+      ok: false,
+      kind: 'render_refused',
+    });
+    expect(resumeOutcomeOf(refusal('rate_limited', []))).toEqual({ ok: false, kind: 'busy' });
+    expect(resumeOutcomeOf(refusal('not_found', []))).toEqual({ ok: false, kind: 'not_found' });
+  });
+
+  it('treats anything else as unavailable', () => {
+    expect(resumeOutcomeOf(new Error('boom'))).toEqual({ ok: false, kind: 'unavailable' });
+    expect(resumeOutcomeOf(refusal('internal', []))).toEqual({ ok: false, kind: 'unavailable' });
   });
 });

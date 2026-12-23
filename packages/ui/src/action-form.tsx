@@ -12,6 +12,30 @@ import { ErrorSummary, FormErrorsContext } from './field.js';
 import { InlineStatus } from './controls.js';
 import { useToast } from './toast.js';
 
+/** A file the action produced; the browser saves it when the result arrives (a resume download). */
+export interface ActionDownload {
+  readonly filename: string;
+  readonly mimeType: string;
+  /** Standard base64 of the file's bytes. */
+  readonly contentBase64: string;
+}
+
+/** Saves a produced file through a temporary link; nothing is navigated or opened. */
+function saveDownload(file: ActionDownload): void {
+  const bytes = Uint8Array.from(atob(file.contentBase64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 0);
+}
+
 export interface ActionResult {
   readonly ok: boolean;
   /** Plain-language result, shown inline and as a toast. Never an exception message. */
@@ -20,6 +44,8 @@ export interface ActionResult {
   readonly fieldErrors?: Readonly<Record<string, string>>;
   /** Problems that belong to no field. */
   readonly summary?: readonly string[];
+  /** A file to save in the browser once this result arrives. */
+  readonly download?: ActionDownload;
 }
 
 export function ActionForm({
@@ -49,8 +75,10 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(
     async (previous: ActionResult, formData: FormData): Promise<ActionResult> => {
       const result = await action(previous, formData);
-      if (result.message) toast({ tone: result.ok ? 'success' : 'danger', title: result.message });
-      return result;
+      const { download, ...kept } = result;
+      if (download) saveDownload(download);
+      if (kept.message) toast({ tone: kept.ok ? 'success' : 'danger', title: kept.message });
+      return kept;
     },
     initial,
   );
