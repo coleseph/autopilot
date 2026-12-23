@@ -6,7 +6,7 @@
 -- gate (GUC app.llm_budget) for one read, and pins all other gates. It writes nothing.
 CREATE FUNCTION llm_budget_remaining(p_route text, p_route_limit bigint)
   RETURNS bigint
-  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
