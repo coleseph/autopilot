@@ -169,7 +169,9 @@ export class PlatformStack extends Stack {
       const hostName = new URL(config.autoRunnerApiUrl).hostname;
       // 3b-2: the runner lives in its own VPC (firewalled egress) and reaches the attempt API only
       // through PrivateLink. `egressIsolated` flips in 3b-2c, after the dev soak.
-      const runnerCidr = config.name === 'prod' ? '10.31.0.0/23' : '10.30.0.0/23';
+      const runnerCidr = { dev: '10.30.0.0/23', staging: '10.32.0.0/23', prod: '10.31.0.0/23' }[
+        config.name
+      ];
       runnerNetwork = new RunnerNetwork(this, 'RunnerNetwork', {
         config,
         logKey: this.keys.telemetry,
