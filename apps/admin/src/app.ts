@@ -446,6 +446,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
             <li><a href="/billing">Allow a blocked card</a></li>
             ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
             ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
+            ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
           </ul>
           <form method="post" action="/signout-all">
             <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
@@ -713,6 +714,88 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
           same card.
         </p>`,
       ),
+    );
+  });
+
+  // ---- admin: dead outbox rows, requeue with a ticket (T-711 AC 4) ----
+  async function outboxPage(ctx: Ctx, outcome: Raw | null): Promise<string> {
+    const dead = await supportTx(ctx, (tx) => tx.listDeadOutbox(100));
+    const rows = dead.map(
+      (d) =>
+        html`<tr>
+          <td><code>${d.id}</code></td>
+          <td>${d.topic}</td>
+          <td>${d.attempts}</td>
+          <td>${d.lastErrorCode ?? ''}</td>
+          <td>${d.deadSince.toISOString()}</td>
+          <td>
+            <form method="post" action="/outbox/requeue" class="inline">
+              <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+              <input type="hidden" name="id" value="${d.id}" />
+              <input
+                name="ticketRef"
+                required
+                pattern="[A-Za-z0-9-]{1,40}"
+                maxlength="40"
+                placeholder="Ticket"
+              />
+              <button>Requeue</button>
+            </form>
+          </td>
+        </tr>`,
+    );
+    return layout(
+      ctx,
+      'Dead background tasks',
+      html`<h1>Dead background tasks</h1>
+        <p class="note">
+          These deliveries failed every retry. Fix the cause first, then requeue: the row gets a
+          fresh set of retries and runs at once. Each requeue is recorded in the owning user's audit
+          log. Payloads and users are not shown here.
+        </p>
+        ${outcome ?? raw('')}
+        ${
+          dead.length === 0
+            ? html`<p>None.</p>`
+            : html`<table>
+                <tr>
+                  <th>Id</th>
+                  <th>Topic</th>
+                  <th>Attempts</th>
+                  <th>Last error</th>
+                  <th>Dead since</th>
+                  <th></th>
+                </tr>
+                ${rows}
+              </table>`
+        }`,
+    );
+  }
+
+  app.get('/outbox', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    return send(reply, 200, await outboxPage(ctx, null));
+  });
+
+  const RequeueBody = z.object({
+    id: z.uuid(),
+    ticketRef: z.string().regex(/^[A-Za-z0-9-]{1,40}$/u),
+    _csrf: z.string(),
+  });
+  app.post('/outbox/requeue', async (req, reply) => {
+    const ctx = await guard(req, reply, 'admin');
+    if (ctx === null) return reply;
+    const body = RequeueBody.safeParse(req.body);
+    if (!csrfOk(req, ctx.session) || !body.success) return deny(reply, 400);
+    const requeued = await supportTx(ctx, (tx) =>
+      tx.requeueOutbox(body.data.id, body.data.ticketRef),
+    );
+    if (!requeued) return deny(reply, 404);
+    return send(
+      reply,
+      200,
+      await outboxPage(ctx, html`<p class="ok">Requeued. Workers pick it up now.</p>`),
     );
   });
 

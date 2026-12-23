@@ -58,6 +58,7 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
+  filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
     broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
     source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
@@ -71,6 +72,7 @@ const WIRED_JOBS = [
   'privacy.audio_sweep',
   'privacy.breakglass_review',
   'privacy.deletion_scheduler',
+  'privacy.files_sweep',
   'privacy.retention_purge',
 ];
 const GENERAL_JOBS = ['discovery.closed_job_sweep'];
@@ -309,6 +311,10 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
       expect(jobAllowed(role, 'toString')).toBe(false);
       expect(() => jobsForRole(role, { 'privacy.unlisted': job })).toThrow(WorkerRoleError);
     }
+  });
+
+  it('the abandoned upload sweep runs hourly (T-716)', () => {
+    expect(workerScheduledJobs(full)['privacy.files_sweep']?.everyMs).toBe(60 * 60_000);
   });
 
   it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {

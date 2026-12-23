@@ -75,6 +75,11 @@ export const METRIC_EVENTS = {
   outboxFailed: 'outbox.failed',
   /** One line per outbox row that went dead (T-711); alarms at the first one. */
   outboxDead: 'outbox.dead',
+  /**
+   * T-717: SES refused to send for a reason about our account or setup (paused, suspended, an
+   * unverified sender), not about one message. Mail is held and retried; the first one alarms.
+   */
+  notifySenderUnavailable: 'notify.sender_unavailable',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */

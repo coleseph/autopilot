@@ -5,6 +5,9 @@
  * S2/S3 values. Register every workflow before `launchEngine()`.
  */
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import type { createPool } from '@autopilot/db';
+
+type Pool = ReturnType<typeof createPool>;
 
 export interface EngineOptions {
   /** Postgres URL for DBOS's own tables (the app database is fine; schema `dbos`). */
@@ -13,6 +16,16 @@ export interface EngineOptions {
   readonly logLevel?: 'error' | 'warn' | 'info' | 'debug';
   /** Per worker role (`executorIdFor`), so a service recovers only workflows it registered. */
   readonly executorId?: string;
+  /**
+   * Our own pool for the system database (T-702): it authenticates with an IAM token per connection.
+   * DBOS uses it instead of building one from the URL.
+   */
+  readonly systemDatabasePool?: Pool;
+  /**
+   * False in deployed services: the migrate task initialises the `dbos` schema once, and launch only
+   * verifies it. Two workers racing to create it deadlock, and the service role has no DDL rights.
+   */
+  readonly runMigrations?: boolean;
 }
 
 export function configureEngine(options: EngineOptions): void {
@@ -21,6 +34,10 @@ export function configureEngine(options: EngineOptions): void {
     systemDatabaseUrl: options.systemDatabaseUrl,
     logLevel: options.logLevel ?? 'warn',
     ...(options.executorId === undefined ? {} : { executorID: options.executorId }),
+    ...(options.systemDatabasePool === undefined
+      ? {}
+      : { systemDatabasePool: options.systemDatabasePool }),
+    ...(options.runMigrations === undefined ? {} : { runMigrations: options.runMigrations }),
   });
 }
 

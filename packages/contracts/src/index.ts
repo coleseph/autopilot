@@ -19,6 +19,8 @@ export * from './routes/extension';
 export * from './routes/queue';
 export * from './routes/billing';
 export * from './support';
+export * from './notifications';
+export * from './routes/notifications';
 export * from './routes/voice';
 export * from './routes/privacy';
 export * from './routes/onboarding';

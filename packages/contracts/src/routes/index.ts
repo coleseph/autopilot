@@ -1,4 +1,6 @@
 import {
+  applicationsCopySheet,
+  applicationsCopySheetField,
   applicationsDetail,
   applicationsList,
   applicationsPrepareAnswers,
@@ -122,6 +124,7 @@ import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './a
 import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
+import { notificationsSubscribePush, notificationsUnsubscribePush } from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
@@ -136,6 +139,8 @@ export const routes = {
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
+  'applications.copySheet': applicationsCopySheet,
+  'applications.copySheetField': applicationsCopySheetField,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
@@ -196,6 +201,8 @@ export const routes = {
   'billing.stripe_webhook': billingStripeWebhook,
   'billing.checkout': billingCheckout,
   'billing.portal': billingPortal,
+  'notifications.subscribePush': notificationsSubscribePush,
+  'notifications.unsubscribePush': notificationsUnsubscribePush,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

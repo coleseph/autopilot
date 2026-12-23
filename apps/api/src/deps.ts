@@ -11,6 +11,7 @@ import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
+import type { NotificationsService } from './notifications/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { CatalogService } from './catalog/service';
@@ -18,6 +19,7 @@ import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
+import type { CopySheetService } from './copy-sheet/service';
 import type { InterviewsService } from './interviews/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
@@ -95,6 +97,7 @@ export interface AppDeps {
   privacy: PrivacyService;
   onboarding: OnboardingService;
   support: SupportService;
+  notifications: NotificationsService;
   voice: VoiceService;
   preferences: PreferencesService;
   catalog: CatalogService;
@@ -103,6 +106,8 @@ export interface AppDeps {
   answers: AnswersService;
   experience: ExperienceService;
   applications: ApplicationsService;
+  /** Manual-lane copy sheet (T-732): answers as text, S3 values only one at a time behind step-up. */
+  copySheet: CopySheetService;
   /** Needs-you queue (T-410). */
   needsYou: NeedsYouService;
   /** Interview action queue (T-506). */
