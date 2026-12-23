@@ -104,6 +104,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-production-imports-fixtures',
+      comment:
+        'Production code never imports test fixtures (T-728 D12 amendment): the scripted model answers in fixtures/llm-script load only through a computed dev-only import. Tests may, and so may the runner soak harness (a loopback dev tool, T-409).',
+      severity: 'error',
+      from: {
+        path: '(^|/)(apps|packages)/',
+        pathNot: [
+          '\\.(test|int\\.test|e2e\\.test|system\\.test)\\.tsx?$',
+          '(^|/)(__tests__|test|e2e)/',
+          '(^|/)apps/runner/src/soak/',
+        ],
+      },
+      // Top-level fixtures/ only (the self-test tree itself lives under tools/boundaries/fixtures).
+      to: { path: ['^fixtures/', '(^|/)fixtures/llm-script/'] },
+    },
+    {
+      name: 'soak-imports-only-fixtures-ats',
+      comment:
+        'The runner soak harness (T-409) may import the fake ATS fixtures and nothing else under fixtures/, never the scripted model answers.',
+      severity: 'error',
+      from: { path: '(^|/)apps/runner/src/soak/' },
+      to: { path: ['^fixtures/', '(^|/)fixtures/llm-script/'], pathNot: '^fixtures/ats/' },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

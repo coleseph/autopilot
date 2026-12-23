@@ -26,7 +26,7 @@ REVIEW = {
     },
     "TM-API-03": {
         # Stays Medium: no load test has run against a deployed stack yet (nothing is deployed).
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "first-staging-deploy",
         "evidence": [
             "#12 WAF on the load balancer with an IP rate rule (infra/src/constructs/edge.ts "
             "rateBasedStatement 2000/IP); infra/test/policy.test.ts 'has no plain-HTTP listener "

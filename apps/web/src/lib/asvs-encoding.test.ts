@@ -33,4 +33,13 @@ describe('T-510 ASVS output encoding evidence', () => {
       .map((f) => relative(ROOT, f));
     expect(offenders).toEqual([]);
   });
+  it('T-510: test for ASVS V3.7.1 no web, UI or extension source embeds plugin content', () => {
+    const files = DIRS.flatMap((d) => sources(join(ROOT, d)));
+    const offenders = files
+      .filter((f) =>
+        /<(object|embed|applet)\b|application\/x-shockwave-flash/u.test(readFileSync(f, 'utf8')),
+      )
+      .map((f) => relative(ROOT, f));
+    expect(offenders).toEqual([]);
+  });
 });

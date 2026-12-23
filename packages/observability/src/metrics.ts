@@ -45,6 +45,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   host_class: oneOf(['ats_api', 'company']),
   role: oneOf(['api', 'general', 'privacy', 'admin']),
   lane: oneOf(['review', 'auto']),
+  /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
+  latency_class: oneOf(['standard', 'llm']),
   /** Audit export streams (CO-20): audit_events and staff_audit_events. */
   stream: oneOf(['audit', 'staff']),
 } satisfies Record<string, Domain>);
@@ -75,6 +77,12 @@ export interface InstrumentSpec<A extends MetricAttribute, O extends string> {
   readonly attributes: readonly A[];
   /** Required when `attributes` has `outcome`: the only tokens this instrument accepts. */
   readonly outcomes?: readonly O[];
+  /**
+   * Extra EMF dimension sets, each a subset of `attributes` (`[]` is the total). CloudWatch then
+   * also publishes the sum over the left-out attributes, which alarms need: an alarm cannot add up
+   * dimension values itself (T-718 §5).
+   */
+  readonly rollups?: readonly (readonly A[])[];
 }
 
 /** Every declared attribute is required, so each instrument has one fixed dimension set. */
@@ -84,6 +92,23 @@ export type MetricAttrs<A extends MetricAttribute, O extends string> = {
 
 const NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 const registered = new Set<string>();
+const rollupsByName = new Map<string, readonly (readonly string[])[]>();
+
+const dimensionsByName = new Map<string, readonly (readonly string[])[]>();
+
+/** The extra dimension sets of an instrument, each sorted (the EMF exporter reads them). */
+export function metricRollups(name: string): readonly (readonly string[])[] {
+  return rollupsByName.get(name) ?? [];
+}
+
+/**
+ * Every dimension set an instrument publishes (its attributes, then its rollups), each sorted;
+ * undefined for a name never defined. Tests compare it with EMF_DIMENSION_SETS in alert-rules.ts,
+ * so an alarm never reads a dimension set nothing publishes.
+ */
+export function metricDimensionSets(name: string): readonly (readonly string[])[] | undefined {
+  return dimensionsByName.get(name);
+}
 
 function checkSpec<A extends MetricAttribute, O extends string>(spec: InstrumentSpec<A, O>): void {
   if (!NAME.test(spec.name)) throw new MetricAttributeError(`bad metric name ${spec.name}`);
@@ -95,7 +120,22 @@ function checkSpec<A extends MetricAttribute, O extends string>(spec: Instrument
   const hasOutcome = (spec.attributes as readonly string[]).includes('outcome');
   if (hasOutcome !== (spec.outcomes !== undefined && spec.outcomes.length > 0))
     throw new MetricAttributeError(`metric ${spec.name}: outcome needs its token list`);
+  for (const r of spec.rollups ?? [])
+    for (const a of r as readonly string[])
+      if (!(spec.attributes as readonly string[]).includes(a))
+        throw new MetricAttributeError(
+          `metric ${spec.name}: rollup attribute ${a} is not declared`,
+        );
   registered.add(spec.name);
+  dimensionsByName.set(spec.name, [
+    [...(spec.attributes as readonly string[])].sort(),
+    ...(spec.rollups ?? []).map((r) => [...(r as readonly string[])].sort()),
+  ]);
+  if (spec.rollups !== undefined)
+    rollupsByName.set(
+      spec.name,
+      spec.rollups.map((r) => [...(r as readonly string[])].sort()),
+    );
 }
 
 /** The attributes to record, or null when a value is outside its domain (strict mode throws). */

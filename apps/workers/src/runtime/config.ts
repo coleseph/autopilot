@@ -95,7 +95,8 @@ export const WorkerBootSchema = z.object({
   AUDIT_EXPORT_BUCKET: optional(bucket),
   KMS_AUDIT_EXPORT_KEY_ID: optional(kmsKey),
 
-  LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
+  // scripted: the T-728 system test only (refused outside dev/test by systemTestIssues).
+  LLM_MODE: optional(z.enum(['replay', 'record', 'live', 'scripted'])),
   LLM_ALLOW_LIVE: optional(z.literal('1')),
   CI: optional(z.string()),
   ANTHROPIC_API_KEY: optional(z.string().min(20)),

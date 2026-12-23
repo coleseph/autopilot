@@ -2,7 +2,7 @@
  * Database side of the audit export (CO-20, TM-OBS-02 second half). Run under system scope
  * `audit_export`. Every read and write goes through the app_audit_export_* SECURITY DEFINER
  * functions (gate app.audit_export): the worker gets pseudonymised JSON lines, never a user id,
- * and has no DML on the cursor. See migration 0073 and docs/design/CO-20.md.
+ * and has no DML on the cursor. See migration 0075 and docs/design/CO-20.md.
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';

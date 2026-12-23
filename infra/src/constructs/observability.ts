@@ -10,6 +10,7 @@ import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
   CRAWL_BUDGET_USED_ALARM_RATIO,
+  SPEND_FORECAST_ALARM_RATIO,
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
   METRIC_EVENTS,
@@ -19,8 +20,11 @@ import {
   metricFilterPattern,
   SCHEDULER_CHECK_MISSING_MINUTES,
   SCHEDULER_ROLES,
+  EMF_NAMESPACE,
+  SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
+import { emfMetric, SloAlarms } from './slo-alarms.js';
 
 export interface ObservabilityProps {
   readonly config: EnvConfig;
@@ -55,6 +59,8 @@ export class Observability extends Construct {
    * on nothing but log group names.
    */
   public readonly filters: NestedStack;
+  /** T-718 threshold and burn-rate alarms (their own nested stack). */
+  public readonly sloAlarms: SloAlarms;
 
   constructor(scope: Construct, id: string, props: ObservabilityProps) {
     super(scope, id);
@@ -83,6 +89,7 @@ export class Observability extends Construct {
       this.topic.addSubscription(new subs.EmailSubscription(config.alertEmail));
     }
     const action = new cwActions.SnsAction(this.topic);
+    const platformAlarms: cw.Alarm[] = [];
 
     const alarm = (
       alarmId: string,
@@ -105,6 +112,7 @@ export class Observability extends Construct {
         treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
       });
       a.addAlarmAction(action);
+      platformAlarms.push(a);
       return a;
     };
 
@@ -272,6 +280,20 @@ export class Observability extends Construct {
       { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
     );
     filter(
+      'EnrichBacklog',
+      metricFilterPattern(METRIC_EVENTS.enrichBacklog),
+      NS.workers,
+      'EnrichBacklog',
+      { metricValue: '$.count', dimensions: { Level: '$.level' }, workersOnly: true },
+    );
+    filter(
+      'SpendForecastRatio',
+      metricFilterPattern(METRIC_EVENTS.spendForecast),
+      NS.workers,
+      'SpendForecastRatio',
+      { metricValue: '$.ratio', dimensions: { Route: '$.route' }, workersOnly: true },
+    );
+    filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
       NS.app,
@@ -332,6 +354,26 @@ export class Observability extends Construct {
         description: 'An ATS API host has used over 80% of its hourly crawl cap for 3 hours',
       },
     );
+
+    // T-713 section 6: a route's forecast spend is over 80% of its daily limit for 3 passes. The
+    // pass runs about every 15 minutes, so three 15-minute periods are three passes.
+    for (const route of ['extractRequirements', 'extractKnockouts']) {
+      alarm(
+        `spend-forecast-high-${route}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'SpendForecastRatio',
+          dimensionsMap: { Route: route },
+          statistic: 'Maximum',
+          period: Duration.minutes(15),
+        }),
+        {
+          threshold: SPEND_FORECAST_ALARM_RATIO,
+          periods: 3,
+          description: `The ${route} spend forecast is over 80% of its daily budget for 3 passes`,
+        },
+      );
+    }
 
     // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
     alarm(
@@ -466,24 +508,200 @@ export class Observability extends Construct {
       description: `LLM spend exceeded twice its daily budget share ($${dailyLlmBudget.toFixed(2)}/day)`,
     });
 
+    // T-718: threshold and burn-rate alarms on the EMF metrics, in their own nested stack.
+    const slo = new SloAlarms(this, 'Slo', { envName: config.name, topic: this.topic });
+    this.sloAlarms = slo;
+
     const latency = props.loadBalancer.metrics.targetResponseTime({
       period: Duration.minutes(5),
       statistic: 'p95',
     });
+    const search = (expression: string, label = '') =>
+      new cw.MathExpression({ expression, label, period: Duration.minutes(5) });
+    const inNs = (dims: string, metric: string, stat: string, period = 300) =>
+      `SEARCH('{${EMF_NAMESPACE},${dims}} MetricName="${metric}"', '${stat}', ${String(period)})`;
+    const target = (value: number, label: string): cw.HorizontalAnnotation => ({ value, label });
+    const header = (text: string) =>
+      new cw.TextWidget({ markdown: `## ${text}`, width: 24, height: 1 });
+
+    const sloErrors = emfMetric('api.slo.requests', { dims: { status_class: '5xx' }, minutes: 5 });
+    const sloTotal = emfMetric('api.slo.requests', { minutes: 5 });
+    const day30 = (m: string, dims?: Readonly<Record<string, string>>) =>
+      emfMetric(m, { ...(dims ? { dims } : {}), minutes: 30 * 24 * 60 });
+
     this.dashboard = new cw.Dashboard(this, 'Dashboard', {
       dashboardName: `autopilot-${config.name}`,
     });
+    // Row 1: the SLOs (docs/runbooks/slo.md).
+    this.dashboard.addWidgets(header('SLOs'));
     this.dashboard.addWidgets(
-      new cw.GraphWidget({ title: 'API latency p95 (s)', left: [latency], width: 8 }),
       new cw.GraphWidget({
-        title: 'Worker queue depth and oldest age (s)',
+        title: 'API availability',
+        left: [
+          new cw.MathExpression({
+            expression: '1 - FILL(e, 0) / t',
+            usingMetrics: { e: sloErrors, t: sloTotal },
+            label: 'non-5xx share',
+            period: Duration.minutes(5),
+          }),
+        ],
+        leftAnnotations: [target(SLO.availabilityTarget, 'target')],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'API latency p95 (ms)',
+        left: [
+          emfMetric('api.slo.duration', {
+            dims: { latency_class: 'standard' },
+            statistic: 'p95',
+            minutes: 5,
+            label: 'standard',
+          }),
+        ],
+        right: [
+          emfMetric('api.slo.duration', {
+            dims: { latency_class: 'llm' },
+            statistic: 'p95',
+            minutes: 5,
+            label: 'model routes',
+          }),
+        ],
+        leftAnnotations: [target(SLO.latencyStandardMs, 'standard target')],
+        rightAnnotations: [target(SLO.latencyLlmMs, 'model target')],
+        width: 6,
+      }),
+      new cw.SingleValueWidget({
+        title: 'Availability error budget left, 30 days (%)',
+        metrics: [
+          new cw.MathExpression({
+            expression: `100 * (1 - (FILL(e, 0) / t) / ${String(Number((1 - SLO.availabilityTarget).toFixed(6)))})`,
+            usingMetrics: {
+              e: day30('api.slo.requests', { status_class: '5xx' }),
+              t: day30('api.slo.requests'),
+            },
+            label: 'budget left',
+            period: Duration.days(30),
+          }),
+        ],
+        width: 4,
+      }),
+      new cw.GraphWidget({
+        title: 'Accept to ready for review p90 (s)',
+        left: (['review', 'auto'] as const).map((lane) =>
+          emfMetric('review.ready.latency', {
+            dims: { lane },
+            statistic: 'p90',
+            minutes: 60,
+            label: lane,
+          }),
+        ),
+        leftAnnotations: [target(SLO.reviewReadyP90Seconds, 'target')],
+        width: 4,
+      }),
+      new cw.GraphWidget({
+        title: 'Board freshness (share fresh)',
+        left: [emfMetric('discovery.boards_fresh_ratio', { statistic: 'Minimum', minutes: 5 })],
+        leftAnnotations: [target(SLO.boardFreshGoodRatio, 'good minute')],
+        width: 4,
+      }),
+    );
+    // Row 2: the API.
+    this.dashboard.addWidgets(header('API'));
+    this.dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'Requests by route (top 10)',
+        left: [
+          search(
+            `SORT(${inNs('method,route,status_class', 'http.server.requests', 'Sum')}, SUM, DESC, 10)`,
+          ),
+        ],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: '5xx by route',
+        left: [
+          search(
+            `SEARCH('{${EMF_NAMESPACE},method,route,status_class} MetricName="http.server.requests" status_class="5xx"', 'Sum', 300)`,
+          ),
+        ],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'p95 by route (ms, top 10)',
+        left: [
+          search(
+            `SORT(${inNs('method,route,status_class', 'http.server.duration', 'p95')}, MAX, DESC, 10)`,
+          ),
+        ],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'Errors, 5xx and ALB p95 (s)',
+        left: [errors, alb5xx],
+        right: [latency],
+        width: 6,
+      }),
+    );
+    // Row 3: workers and the outbox.
+    this.dashboard.addWidgets(header('Workers and outbox'));
+    this.dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'Outbox oldest due (s) and dead',
+        left: [
+          emfMetric('outbox.oldest_pending_seconds', { statistic: 'Maximum', label: 'oldest due' }),
+        ],
+        right: [emfMetric('outbox.dead', { statistic: 'Maximum', label: 'dead' })],
+        leftAnnotations: [target(SLO.outboxGoodBelowSeconds, 'SLO')],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'Pending by topic',
+        left: [search(inNs('topic', 'outbox.pending', 'Maximum'))],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'Deliveries by outcome',
+        left: [search(inNs('outcome', 'outbox.deliveries', 'Sum'))],
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'Workflow runs by outcome',
+        left: [search(inNs('outcome', 'workflow.runs', 'Sum'))],
+        width: 6,
+      }),
+    );
+    // Row 4: the scheduler.
+    this.dashboard.addWidgets(header('Scheduler'));
+    this.dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'Seconds since last good run, by job',
+        left: [search(inNs('job', 'scheduler.last_ok_age_seconds', 'Maximum'))],
+        width: 8,
+      }),
+      new cw.GraphWidget({
+        title: 'Runs by job and outcome',
+        left: [search(inNs('job,outcome', 'scheduler.runs', 'Sum'))],
+        width: 8,
+      }),
+      new cw.GraphWidget({
+        title: 'Job queue depth and oldest age (s)',
         left: [new cw.Metric({ namespace: NS.workers, metricName: 'Depth', statistic: 'Maximum' })],
         right: [queueAge],
         width: 8,
       }),
-      new cw.GraphWidget({ title: 'Errors and 5xx', left: [errors, alb5xx], width: 8 }),
     );
+    // Row 5: discovery and the model gateway.
+    this.dashboard.addWidgets(header('Discovery and LLM'));
     this.dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'Crawl budget used by host class',
+        left: [
+          search(
+            `SEARCH('{${NS.workers},HostClass} MetricName="CrawlHostBudgetUsed"', 'Maximum', 3600)`,
+          ),
+        ],
+        width: 6,
+      }),
       new cw.GraphWidget({
         title: 'LLM cost per route (USD per day)',
         left: [
@@ -493,7 +711,12 @@ export class Observability extends Construct {
             period: Duration.days(1),
           }),
         ],
-        width: 12,
+        width: 6,
+      }),
+      new cw.GraphWidget({
+        title: 'Model calls by outcome',
+        left: [search(inNs('outcome', 'llm.calls', 'Sum'))],
+        width: 6,
       }),
       new cw.GraphWidget({
         title: 'Application funnel (transitions by state)',
@@ -504,13 +727,15 @@ export class Observability extends Construct {
             period: Duration.hours(1),
           }),
         ],
-        width: 12,
+        width: 6,
       }),
     );
+    // Row 6: every alarm in this construct, not only the security ones.
+    this.dashboard.addWidgets(header('Alarms'));
     this.dashboard.addWidgets(
       new cw.AlarmStatusWidget({
-        title: 'Security and platform alarms',
-        alarms: securityAlarms,
+        title: 'Security, platform and SLO alarms',
+        alarms: [...platformAlarms, ...slo.alarms],
         width: 24,
       }),
     );

@@ -77,7 +77,7 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** One person opens many accounts.
 - **How:** Many emails or Google accounts, same device and payment method.
-- **Controls:** Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits; plus-address and contact-email reuse detection across accounts.
+- **Controls:** Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Not built: plus-address and contact-email reuse detection across accounts (CO-24).
 - **Owner items:** T-103, T-508, T-504
 - **Detection signal:** Same mailbox, card or legal name across accounts.
 
@@ -127,7 +127,7 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** A user publishes phishing or malware links on our sites domain.
 - **How:** Puts lookalike login links in project URLs.
-- **Controls:** Fixed themes, no raw HTML/JS, links checked against Safe Browsing-style lists, separate registrable domain, report/takedown runbook.
+- **Controls:** Fixed themes, no raw HTML/JS, links checked against Safe Browsing-style lists, separate registrable domain (not verifiable until the T-605b publisher is built), report/takedown runbook.
 - **Owner items:** T-605
 - **Detection signal:** Link-scan hits; abuse reports.
 
@@ -167,7 +167,7 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** An attacker takes over an account to get resumes and self-ID answers.
 - **How:** Phished magic link, session theft, then export.
-- **Controls:** Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export link emailed to the verified address and valid 10 minutes; new-device notification.
+- **Controls:** Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export downloaded in the app after step-up as a short-lived link; the export-ready notice carries no link. Not built: new-device notification (CO-21).
 - **Owner items:** T-103, T-210, T-206
 - **Detection signal:** Export or S3 view shortly after a new-device login.
 

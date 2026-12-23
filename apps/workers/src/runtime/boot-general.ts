@@ -495,7 +495,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
-    enrich: { data, gateway },
+    enrich: { data, gateway, pacing: { limits: DEFAULT_LIMITS, log: ctx.log } },
     // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },

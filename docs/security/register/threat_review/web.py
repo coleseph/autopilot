@@ -13,10 +13,12 @@ REVIEW = {
         "evidence": [
             "#70 nonce CSP with no unsafe-inline or unsafe-eval: apps/web/src/lib/csp.ts; "
             "apps/web/src/lib/lib.test.ts 'production allows scripts and styles only by nonce, with no "
-            "unsafe-* sources (AC 2)'; apps/web/e2e/shell.test.ts 'the page runs with no CSP violations'",
+            "unsafe-* sources (AC 2)'; apps/web/e2e/pages.test.ts 'the page runs with no CSP violations'",
             "No dangerouslySetInnerHTML in apps/web or packages/ui, and no Markdown renderer at all; "
             "the lint rule the control names was missing and is added here (eslint.config.mjs, "
-            "JSXAttribute dangerouslySetInnerHTML).",
+            "JSXAttribute dangerouslySetInnerHTML). #409's source scan covers every raw HTML sink: "
+            "apps/web/src/lib/asvs-web.test.ts 'T-510: test for ASVS V3.2.2 and V1.2.1 text reaches "
+            "the page through React, never a raw HTML sink'.",
             "API and page text is rendered as React text; the extension panel uses textContent only "
             "(apps/extension/e2e 'the side panel shows the ready list first, as text', #384).",
         ],
@@ -47,7 +49,7 @@ REVIEW = {
             "#70 apps/web/src/lib/lib.test.ts 'logout clears local, session, IndexedDB and Cache "
             "storage' and 'no source file outside client-cache.ts and the sign-out button reads or "
             "writes browser storage'",
-            "apps/web/e2e/shell.test.ts 'T-510: test for ASVS V14.3.2 authenticated pages are served "
+            "apps/web/e2e/pages.test.ts 'T-510: test for ASVS V14.3.2 authenticated pages are served "
             "no-store'; S3 reveals live only in component state (#375, 'shows a hidden answer only "
             "on a tap after step-up, never in the document, a URL or storage').",
         ],
@@ -60,6 +62,8 @@ REVIEW = {
             "Error report scrubbing: apps/web/src/lib/scrub.ts, apps/web/src/lib/lib.test.ts "
             "'error report scrubbing (TM-WEB-05)'; server side packages/observability/src/"
             "exporters.test.ts 'removes user, cookies, bodies, query strings and scrubs values'",
+            "Sentry itself is not integrated (no SDK in any package.json), so no page data reaches it "
+            "today; the scrubbers above become its beforeSend when it is.",
         ],
     },
 }

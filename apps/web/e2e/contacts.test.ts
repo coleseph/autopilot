@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type ChildProcess } from 'node:child_process';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startDefaultServer } from './support/harness.js';
+import { settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
 let base = '';
@@ -28,7 +28,7 @@ afterAll(async () => {
 describe('outreach contacts and opt-out (T-604)', () => {
   const axe = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);

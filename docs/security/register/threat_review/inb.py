@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-INB-01": {
         # Stays Medium: the decrypting role is the general workers role, not a gmail-only role.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "gmail-ga",
         "evidence": [
             "#96 infra/test/policy.test.ts 'TM-INB-01: Gmail tokens use a dedicated key; the API can "
             "seal but never open them': 'API role: kms:Encrypt only, bound to the gmail_connections "
@@ -15,8 +15,11 @@ REVIEW = {
             "#78 packages/inbox/src/gmail/gmail.int.test.ts 'connects in dry-run with the refresh "
             "token encrypted under the credentials key (AC 1)', 'stops processing at once, then "
             "revokes at Google and purges derived data', 'purges even when Google keeps failing'",
-            "Deviation: the control names a gmail worker role; the decrypting role is the general "
-            "Workers task role, scoped by the encryption context.",
+            "Accepted residual (watchdog on #419): the decrypting role is the general Workers task role, "
+            "scoped by the token encryption context. Compensating control: #438 CredentialsKeyOtherCaller "
+            "alarm (infra/test/policy.test.ts 'TM-INB-01: alarms on a Decrypt of the credentials key by "
+            "any caller but the two worker roles'). Follow-up CO-18: a Gmail-only decrypt role before "
+            "Gmail goes GA.",
         ],
     },
     "TM-INB-02": {
@@ -30,7 +33,7 @@ REVIEW = {
     },
     "TM-INB-03": {
         # Stays Medium: a model answer above the threshold can still be wrong on new mail shapes.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "gmail-ga",
         "evidence": [
             "#61 classifier.eval.test.ts 'AC 1: interview and assessment mail is never classified "
             "rejection or auto-ack', 'never decide wrongly: precision 1.0 on every rule-decided "

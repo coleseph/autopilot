@@ -1,5 +1,5 @@
 {
-  "id": "505bffce-3a20-4bea-b699-35e7d2f0189d",
+  "id": "236d261a-9428-4bcf-a7df-634dbc89a479",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11907,6 +11907,12 @@
         },
         "trace_id": {
           "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transport": {
+          "name": "transport",
           "type": "text",
           "primaryKey": false,
           "notNull": false

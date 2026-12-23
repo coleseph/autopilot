@@ -8,16 +8,16 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 
 | Chapter | L1 | L2 | Mapped | N/A |
 |---|---|---|---|---|
-| V1 Encoding and Sanitization | 8 | 19 | 20 | 7 |
+| V1 Encoding and Sanitization | 8 | 19 | 19 | 8 |
 | V2 Validation and Business Logic | 4 | 7 | 11 | 0 |
 | V3 Web Frontend Security | 8 | 11 | 19 | 0 |
-| V4 API and Web Service | 2 | 8 | 8 | 2 |
+| V4 API and Web Service | 2 | 8 | 4 | 6 |
 | V5 File Handling | 4 | 5 | 9 | 0 |
 | V6 Authentication | 13 | 22 | 20 | 15 |
 | V7 Session Management | 6 | 12 | 18 | 0 |
 | V8 Authorization | 4 | 3 | 7 | 0 |
 | V9 Self-contained Tokens | 4 | 3 | 7 | 0 |
-| V10 OAuth and OIDC | 5 | 24 | 11 | 18 |
+| V10 OAuth and OIDC | 5 | 24 | 10 | 19 |
 | V11 Cryptography | 3 | 11 | 13 | 1 |
 | V12 Secure Communication | 3 | 6 | 8 | 1 |
 | V13 Configuration | 1 | 12 | 13 | 0 |
@@ -25,7 +25,7 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 | V15 Secure Coding and Architecture | 3 | 10 | 13 | 0 |
 | V16 Security Logging and Error Handling | 0 | 16 | 16 | 0 |
 | V17 WebRTC | 0 | 7 | 0 | 7 |
-| **Total** | **70** | **183** | **202** | **51** |
+| **Total** | **70** | **183** | **196** | **57** |
 
 ## Requirements per item
 
@@ -59,17 +59,14 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 | T-402 | Resume renderer (PDF and DOCX) | 2 |
 | T-408 | Browser extension (fill, review, user submits, save job) | 5 |
 | T-409 | Auto lane cloud runner (off by default) | 1 |
-| T-412 | Review and approve screen | 1 |
 | T-501 | Plus-address and Gmail filter generator (fallback for users who decline Gmail access) | 2 |
-| T-504 | Gmail OAuth (gmail.modify) integration from day one | 6 |
+| T-504 | Gmail OAuth (gmail.modify) integration from day one | 5 |
 | T-508 | Billing, plans and usage metering | 2 |
 | T-509 | Notifications | 1 |
 | T-512 | Support console with consented, audited access | 3 |
 | T-601 | Interview prep pack | 1 |
-| T-602 | Voice practice mode with STAR feedback | 4 |
 | T-603 | Follow-up agent | 1 |
 | T-605 | Portfolio / personal site generator | 3 |
-| T-606 | Content agent (LinkedIn and blog drafts) | 1 |
 
 ## V1 Encoding and Sanitization
 
@@ -86,7 +83,7 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 | V1.2.7 | 2 | Verify that the application is protected against XPath injection attacks by using query parameterization or precompiled queries. | N/A | No XPath queries built from user or untrusted input (adapters use CSS/role locators over fixed selectors). |
 | V1.2.8 | 2 | Verify that LaTeX processors are configured securely (such as not using the "--shell-escape" flag) and an allowlist of commands is used to prevent LaTeX injection attacks. | N/A | No LaTeX processing; the renderer (T-402) uses PDF/DOCX libraries. |
 | V1.2.9 | 2 | Verify that the application escapes special characters in regular expressions (typically using a backslash) to prevent them from being misinterpreted as metacharacters. | T-205, T-501 | Lexicon regexes are built from escaped phrases; Gmail filter queries escape operators. |
-| V1.3.1 | 1 | Verify that all untrusted HTML input from WYSIWYG editors or similar is sanitized using a well-known and secure HTML sanitization library or framework feature. | T-412, T-606 | Rich-text edits are stored as structured text or Markdown and rendered through an allowlist sanitizer. |
+| V1.3.1 | 1 | Verify that all untrusted HTML input from WYSIWYG editors or similar is sanitized using a well-known and secure HTML sanitization library or framework feature. | N/A | No rich-text, WYSIWYG or HTML input anywhere: every user text field is plain text that React renders as text (apps/web/src/lib/asvs-encoding.test.ts). Re-open if a rich-text editor is added. |
 | V1.3.2 | 1 | Verify that the application avoids the use of eval() or other dynamic code execution features such as Spring Expression Language (SpEL). Where there is no alternative, any user input being included must be sanitized… | T-003, T-408 | ESLint no-eval/no-implied-eval/no-new-func; MV3 forbids remote code. |
 | V1.3.3 | 2 | Verify that data being passed to a potentially dangerous context is sanitized beforehand to enforce safety measures, such as only allowing characters which are safe for this context and trimming input which is too long. | T-501, T-402 | Filter XML built with an XML writer; renderer inputs are plain text. |
 | V1.3.4 | 2 | Verify that user-supplied Scalable Vector Graphics (SVG) scriptable content is validated or sanitized to contain only tags and attributes (such as draw graphics) that are safe for the application, e.g., do not contain… | T-109 | SVG uploads rejected. |
@@ -153,10 +150,10 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 | V4.2.1 | 2 | Verify that all application components (including load balancers, firewalls, and application servers) determine boundaries of incoming HTTP messages using the appropriate mechanism for the HTTP version to prevent HTTP… | T-006 | ALB desync mitigation mode 'strictest'; single HTTP parser path. |
 | V4.3.1 | 2 | Verify that a query allowlist, depth limiting, amount limiting, or query cost analysis is used to prevent GraphQL or data layer expression Denial of Service (DoS) as a result of expensive, nested queries. | N/A | No GraphQL: REST + OpenAPI only (E-3). |
 | V4.3.2 | 2 | Verify that GraphQL introspection queries are disabled in the production environment unless the GraphQL API is meant to be used by other parties. | N/A | No GraphQL: REST + OpenAPI only (E-3). |
-| V4.4.1 | 1 | Verify that WebSocket over TLS (WSS) is used for all WebSocket connections. | T-602 | Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token. |
-| V4.4.2 | 2 | Verify that, during the initial HTTP WebSocket handshake, the Origin header field is checked against a list of origins allowed for the application. | T-602 | Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token. |
-| V4.4.3 | 2 | Verify that, if the application's standard session management cannot be used, dedicated tokens are being used for this, which comply with the relevant Session Management security requirements. | T-602 | Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token. |
-| V4.4.4 | 2 | Verify that dedicated WebSocket session management tokens are initially obtained or validated through the previously authenticated HTTPS session when transitioning an existing HTTPS session to a WebSocket channel. | T-602 | Applies only if voice practice streams browser audio to our API over a WebSocket (to relay into Amazon Transcribe streaming): WSS, Origin check, session-bound token. |
+| V4.4.1 | 1 | Verify that WebSocket over TLS (WSS) is used for all WebSocket connections. | N/A | No WebSocket anywhere: voice practice uploads recorded audio and transcribes it with Amazon Transcribe batch jobs (ADR-0019), so no browser audio streams to our API. Re-open if streaming is added. |
+| V4.4.2 | 2 | Verify that, during the initial HTTP WebSocket handshake, the Origin header field is checked against a list of origins allowed for the application. | N/A | No WebSocket anywhere: voice practice uploads recorded audio and transcribes it with Amazon Transcribe batch jobs (ADR-0019), so no browser audio streams to our API. Re-open if streaming is added. |
+| V4.4.3 | 2 | Verify that, if the application's standard session management cannot be used, dedicated tokens are being used for this, which comply with the relevant Session Management security requirements. | N/A | No WebSocket anywhere: voice practice uploads recorded audio and transcribes it with Amazon Transcribe batch jobs (ADR-0019), so no browser audio streams to our API. Re-open if streaming is added. |
+| V4.4.4 | 2 | Verify that dedicated WebSocket session management tokens are initially obtained or validated through the previously authenticated HTTPS session when transitioning an existing HTTPS session to a WebSocket channel. | N/A | No WebSocket anywhere: voice practice uploads recorded audio and transcribes it with Amazon Transcribe batch jobs (ADR-0019), so no browser audio streams to our API. Re-open if streaming is added. |
 
 ## V5 File Handling
 
@@ -266,7 +263,7 @@ ASVS text © OWASP Foundation, CC BY-SA 4.0 (https://github.com/OWASP/ASVS). Req
 | V10.1.1 | 2 | Verify that tokens are only sent to components that strictly need them. For example, when using a backend-for-frontend pattern for browser-based JavaScript applications, access and refresh tokens shall only be… | T-504, T-103 | Google tokens only in the gmail worker; web gets an httpOnly session, never provider tokens. |
 | V10.1.2 | 2 | Verify that the client only accepts values from the authorization server (such as the authorization code or ID Token) if these values result from an authorization flow that was initiated by the same user agent session… | T-504 | Only accept codes from flows we started (state bound to the session). |
 | V10.2.1 | 2 | Verify that, if the code flow is used, the OAuth client has protection against browser-based request forgery attacks, commonly known as cross-site request forgery (CSRF), which trigger token requests, either by using… | T-504 | Authorization code + PKCE + state for Gmail consent; issuer checked (mix-up defence). |
-| V10.2.2 | 2 | Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization server return the 'iss' parameter… | T-504 | Authorization code + PKCE + state for Gmail consent; issuer checked (mix-up defence). |
+| V10.2.2 | 2 | Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization server return the 'iss' parameter… | N/A | Each OAuth client talks to exactly one authorization server: Gmail connect only to Google, sign-in only to WorkOS (which brokers Google sign-in), so no mix-up is possible. |
 | V10.3.1 | 2 | Verify that the resource server only accepts access tokens that are intended for use with that service (audience). The audience may be included in a structured access token (such as the 'aud' claim in JWT), or it can… | T-103 | API validates audience, scopes/claims and sub from provider access tokens. |
 | V10.3.2 | 2 | Verify that the resource server enforces authorization decisions based on claims from the access token that define delegated authorization. If claims such as 'sub', 'scope', and 'authorization_details' are present,… | T-103 | API validates audience, scopes/claims and sub from provider access tokens. |
 | V10.3.3 | 2 | Verify that if an access control decision requires identifying a unique user from an access token (JWT or related token introspection response), the resource server identifies the user from claims that cannot be… | T-103 | API validates audience, scopes/claims and sub from provider access tokens. |

@@ -361,7 +361,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', (
 
   it('selects only open, unmarked basic jobs of the demanded titles that the gateway would accept', async () => {
     const ok = await makeJob({});
-    await makeJob({ level: 'full' });
+    const fullCurrent = await makeJob({ level: 'full', hash: 'full-current' });
+    await tdb.pool.query(
+      `INSERT INTO job_enrichments (content_hash, enrichment_version, requirements, knockouts, prompt_versions, cost_usd_micros)
+       VALUES ('full-current', 7, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 0)`,
+    );
     await makeJob({ status: 'pending' });
     await makeJob({ closed: true });
     await makeJob({ description: null });
@@ -378,8 +382,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', (
     );
     const found = await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 50));
     expect(found.map((j) => j.id)).toEqual([ok]);
+    expect(found.map((j) => j.id)).not.toContain(fullCurrent);
     expect(await withSystemTx(db, disc, (tx) => batchCandidates(tx, [], 7, 50))).toEqual([]);
     expect(await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 0))).toEqual([]);
+  });
+
+  it('also selects a full job whose content has no enrichment at the current version, after the basic ones', async () => {
+    const stale = await makeJob({ level: 'full', hash: 'stale-v6' });
+    await tdb.pool.query(
+      `INSERT INTO job_enrichments (content_hash, enrichment_version, requirements, knockouts, prompt_versions, cost_usd_micros)
+       VALUES ('stale-v6', 6, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 0)`,
+    );
+    const basic = await makeJob({});
+    const found = await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 500));
+    const ids = found.map((j) => j.id);
+    expect(ids).toContain(stale);
+    expect(ids.indexOf(basic)).toBeLessThan(ids.indexOf(stale));
+  });
+
+  it('releases a collected stale full job to pending so the pass rewrites it', async () => {
+    const b = await newBatch('collected');
+    const stale = await makeJob({ level: 'full', batch: b });
+    const back = await withSystemTx(db, disc, (tx) =>
+      releaseBatchJobs(tx, [stale], { upgrade: true }),
+    );
+    expect(back).toEqual([stale]);
+    const r = await tdb.pool.query<{ enrich_status: string; enrich_level: string }>(
+      'SELECT enrich_status, enrich_level FROM jobs WHERE id = $1',
+      [stale],
+    );
+    expect(r.rows[0]).toEqual({ enrich_status: 'pending', enrich_level: 'full' });
   });
 
   it('marks a job once, and a marked job is no longer a candidate', async () => {
@@ -423,13 +455,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', (
     expect(after.rows[0]).toMatchObject({ enrich_status: 'done', marked: false });
   });
 
-  it('markJobsPending touches only open, unmarked basic jobs', async () => {
+  it('markJobsPending touches only open, unmarked, finished jobs', async () => {
     const a = await makeJob({});
     const full = await makeJob({ level: 'full' });
     const marked = await makeJob({ batch: await newBatch() });
-    expect(await withSystemTx(db, disc, (tx) => markJobsPending(tx, [a, full, marked]))).toEqual([
-      a,
-    ]);
+    expect(
+      await withSystemTx(db, disc, (tx) => markJobsPending(tx, [a, full, marked])).then((ids) =>
+        ids.sort(),
+      ),
+    ).toEqual([a, full].sort());
   });
 
   it('lists a finished set only when every batch of its group is closed and jobs are still marked', async () => {
