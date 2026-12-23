@@ -434,8 +434,27 @@ DRILLS = []
 
 # --------------------------------------------------------------------------------------------
 # G8: threat model and abuse case re-review. Every TM-* and AB-* id needs a row.
-# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?}}
-THREAT_REVIEW = {}
+# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?,
+#                "evidence": [what on main mitigates it: PR, test or file]}}
+# One file per threats.py section in register/threat_review/ (each defines REVIEW), so sections
+# can be reviewed in parallel PRs without touching the same lines. An id in two files is an error.
+def _threat_reviews():
+    import importlib.util
+    import pathlib
+
+    out = {}
+    for path in sorted((pathlib.Path(__file__).parent / "threat_review").glob("*.py")):
+        spec = importlib.util.spec_from_file_location(f"sec_threat_review_{path.stem}", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        twice = sorted(out.keys() & mod.REVIEW.keys())
+        if twice:
+            raise ValueError(f"threat_review/{path.name}: reviewed twice: {', '.join(twice)}")
+        out.update(mod.REVIEW)
+    return out
+
+
+THREAT_REVIEW = _threat_reviews()
 
 # --------------------------------------------------------------------------------------------
 # G9: terms review for every discovery source and apply adapter in the code (design 2, ADR-0010).
