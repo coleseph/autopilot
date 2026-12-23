@@ -1,10 +1,15 @@
 'use server';
 
 import type { ActionResult } from '@autopilot/ui';
+import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '../../../../lib/session.js';
 import { getReviewSource } from '../../../../review/source.js';
-import type { ReviewOutcome } from '../../../../review/source-types.js';
+import type {
+  ResumeFileOutcome,
+  ResumeFormat,
+  ReviewOutcome,
+} from '../../../../review/source-types.js';
 import { applyEdit, buildReviewView } from '../../../../review/view.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -131,4 +136,58 @@ export async function approveCoverAction(
   const refused = refusal(await source.approveCoverTemplate(id));
   if (refused) return refused;
   return done(id, 'Cover letter approved. Later letters for this profile will not ask again.');
+}
+
+const RESUME_TEXT = {
+  render_refused:
+    'This resume could not be made into a file. A line is too long or has something the file cannot hold. Edit the lines and try again.',
+  busy: 'Too many resume downloads just now. Wait a minute and try again.',
+  not_found: NOT_FOUND,
+  unavailable: 'The resume file is not available right now. Nothing was changed.',
+} as const satisfies Record<Extract<ResumeFileOutcome, { ok: false }>['kind'], string>;
+
+/** What each format must be, whatever the API says: the file is saved under our name and type. */
+const RESUME_FILE = {
+  pdf: { mime: 'application/pdf', label: 'PDF' },
+  docx: {
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    label: 'Word',
+  },
+} as const satisfies Record<ResumeFormat, { mime: string; label: string }>;
+
+function formatOf(form: FormData): ResumeFormat | null {
+  const f = field(form, 'format');
+  return f === 'pdf' || f === 'docx' ? f : null;
+}
+
+/**
+ * Downloads the tailored resume as a PDF or Word file. The API renders it from the stored draft
+ * (the same lines the user is reviewing), audits the download and rate-limits it; its two refusals
+ * (a draft that breaks a render bound, a busy renderer) show inline. The bytes are checked against
+ * the API's digest and saved by the browser under our own file name; nothing is stored here.
+ */
+export async function downloadResumeAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  const format = formatOf(form);
+  if (id === null || format === null) return fail(NOT_FOUND);
+  const out = await getReviewSource().resumeFile(id, format);
+  if (!out.ok) return fail(RESUME_TEXT[out.kind]);
+  const { file } = out;
+  const bytes = Buffer.from(file.contentBase64, 'base64');
+  if (
+    bytes.length === 0 ||
+    bytes.length !== file.size ||
+    createHash('sha256').update(bytes).digest('hex') !== file.sha256
+  )
+    return fail(RESUME_TEXT.unavailable);
+  const { mime, label } = RESUME_FILE[format];
+  return {
+    ok: true,
+    message: `Your resume is downloading as a ${label} file.`,
+    download: { filename: `resume.${format}`, mimeType: mime, contentBase64: file.contentBase64 },
+  };
 }

@@ -1,4 +1,5 @@
 /** In-memory review source for browser tests. Registered only under the test-session flag. */
+import { createHash } from 'node:crypto';
 import { OK } from './source-types.js';
 import type { ReviewSource } from './source.js';
 import type { ReviewData } from './view.js';
@@ -100,6 +101,11 @@ function base(id: string, needsYou: boolean): ReviewData {
   };
 }
 
+const RESUME_MIME = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+} as const;
+
 export function createFixtureReviewSource(): ReviewSource & {
   readonly decisions: string[];
 } {
@@ -146,6 +152,25 @@ export function createFixtureReviewSource(): ReviewSource & {
     skip: (id, reason) => {
       decisions.push(`skip:${id}:${reason}`);
       return Promise.resolve(OK);
+    },
+    resumeFile: (id, format) => {
+      decisions.push(`resume:${id}:${format}`);
+      // The two other fixture applications stand in for the API's refusals.
+      if (id === FIXTURE_NEEDS_YOU_ID)
+        return Promise.resolve({ ok: false, kind: 'render_refused' });
+      if (id === FIXTURE_FIRST_COVER_ID) return Promise.resolve({ ok: false, kind: 'busy' });
+      if (!store.has(id)) return Promise.resolve({ ok: false, kind: 'not_found' });
+      const bytes = Buffer.from(`fixture ${format} resume for ${id}`);
+      return Promise.resolve({
+        ok: true,
+        file: {
+          filename: `resume.${format}`,
+          mimeType: RESUME_MIME[format],
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.length,
+          contentBase64: bytes.toString('base64'),
+        },
+      });
     },
   };
 }

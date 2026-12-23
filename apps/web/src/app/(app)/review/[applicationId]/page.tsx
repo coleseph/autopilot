@@ -8,7 +8,13 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import { approveAction, approveCoverAction, editBulletAction, skipAction } from './actions.js';
+import {
+  approveAction,
+  approveCoverAction,
+  downloadResumeAction,
+  editBulletAction,
+  skipAction,
+} from './actions.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -191,6 +197,27 @@ function ReviewBody({ view }: { view: ReviewView }) {
             ))}
           </tbody>
         </table>
+      </section>
+      <section aria-labelledby="download-h">
+        <h2 id="download-h">Download resume</h2>
+        <p>The tailored resume as a file, made from the lines above.</p>
+        {(
+          [
+            ['pdf', 'Download resume (PDF)', 'Preparing PDF…'],
+            ['docx', 'Download resume (DOCX)', 'Preparing DOCX…'],
+          ] as const
+        ).map(([format, label, pending]) => (
+          <ActionForm
+            key={format}
+            action={downloadResumeAction}
+            submitLabel={label}
+            variant="secondary"
+            pendingText={pending}
+          >
+            <input type="hidden" name="applicationId" value={view.applicationId} />
+            <input type="hidden" name="format" value={format} />
+          </ActionForm>
+        ))}
       </section>
       <section aria-labelledby="decide-h">
         <h2 id="decide-h">Decide</h2>
