@@ -303,4 +303,37 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     const marked = await q('SELECT count(*)::int AS n FROM jobs WHERE enrich_batch_id IS NOT NULL');
     expect(marked.rows[0]).toMatchObject({ n: 0 });
   });
+
+  it('closes a batch as expired when it ends cancelled after its age limit, not as collected', async () => {
+    finishAll();
+    await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 0 });
+    await q(
+      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd2'",
+      [titleId],
+    );
+    const sent = await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 1 });
+    expect(sent).toMatchObject({ submitted: 1 });
+    const ids = [...batch.created.keys()].slice(-2);
+    // The provider accepts the cancel but is still winding the batches down (canceling).
+    const realCancel = batch.cancel.bind(batch);
+    batch.cancel = () => Promise.resolve();
+    try {
+      const day = 25 * 3_600_000;
+      const first = await runEnrichBatch(
+        { data, gateway: dbGateway },
+        { now: () => new Date(Date.now() + day), maxItems: 0 },
+      );
+      expect(first).toMatchObject({ expired: 0, collected: 0 });
+    } finally {
+      batch.cancel = realCancel;
+    }
+    // The cancel lands: the provider now reports the batches ended, every item cancelled.
+    for (const id of ids) await realCancel(id);
+    const second = await runEnrichBatch(
+      { data, gateway: dbGateway },
+      { now: () => new Date(Date.now() + 26 * 3_600_000), maxItems: 0 },
+    );
+    expect(second).toMatchObject({ expired: 2, collected: 0 });
+    expect((await batches()).slice(-2).map((b) => b.state)).toEqual(['expired', 'expired']);
+  });
 });
