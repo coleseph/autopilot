@@ -1,5 +1,6 @@
 /** Adaptive cadence, conditional requests and detail only on change (T-714 §3, §4, AC 2). */
 import { describe, expect, it } from 'vitest';
+import { safeLastModified, validators } from '../../ats/common.js';
 import { greenhouseConnector } from '../../ats/greenhouse.js';
 import {
   DEMAND_MAX_INTERVAL_S,
@@ -56,6 +57,28 @@ describe('nextInterval (T-714 §3.2)', () => {
     expect(dueInSeconds(10_000, () => 0)).toBe(9_000);
     expect(dueInSeconds(10_000, () => 0.5)).toBe(10_000);
     expect(dueInSeconds(10_000, () => 0.999_999)).toBe(11_000);
+  });
+});
+
+describe('Last-Modified is echoed only as a valid HTTP-date (T-714 §3.3)', () => {
+  it('keeps an IMF-fixdate and drops anything else', () => {
+    expect(safeLastModified('Sat, 19 Dec 2026 10:00:00 GMT')).toBe('Sat, 19 Dec 2026 10:00:00 GMT');
+    for (const bad of [
+      'Sat, 19 Dec 2026 10:00:00 GMT\r\nX-Evil: 1',
+      'Saturday, 19-Dec-26 10:00:00 GMT',
+      'yesterday',
+      `Sat, 19 Dec 2026 10:00:00 GMT${' '.repeat(64)}`,
+      '',
+    ]) {
+      expect(safeLastModified(bad)).toBeUndefined();
+    }
+    expect(validators({ etag: '"e"', lastModified: 'not a date' })).toEqual({ etag: '"e"' });
+  });
+
+  it('a stored value that is not an HTTP-date is never sent', async () => {
+    const { server, deps, board } = harness();
+    await refreshBoard(deps, board({ lastModified: 'Sat, 19 Dec 2026 10:00:00 GMT\r\nX: 1' }));
+    expect(server.transport.requests[0]?.headers['if-modified-since']).toBeUndefined();
   });
 });
 

@@ -72,14 +72,13 @@ export async function getJson(
   | { notModified: true }
   | { notModified: false; json: unknown; etag?: string; lastModified?: string }
 > {
+  const ifModifiedSince = safeLastModified(cond.lastModified ?? undefined);
   const res = await client.fetch(
     {
       url,
       accept: 'application/json',
       ...(cond.etag === null ? {} : { etag: cond.etag }),
-      ...(cond.lastModified === null || cond.lastModified === undefined
-        ? {}
-        : { lastModified: cond.lastModified }),
+      ...(ifModifiedSince === undefined ? {} : { lastModified: ifModifiedSince }),
     },
     signal,
   );
@@ -91,14 +90,29 @@ export async function getJson(
   };
 }
 
+/** RFC 9110 IMF-fixdate, the only Last-Modified form we echo back (the obsolete forms are dropped). */
+const HTTP_DATE =
+  /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+export const MAX_LAST_MODIFIED_LENGTH = 64;
+
+/**
+ * A third-party Last-Modified we may send back as If-Modified-Since: an IMF-fixdate of at most 64
+ * characters, or nothing. Anything else is dropped, which only costs the board a conditional.
+ */
+export function safeLastModified(value: string | undefined): string | undefined {
+  if (value === undefined || value.length > MAX_LAST_MODIFIED_LENGTH) return undefined;
+  return HTTP_DATE.test(value) ? value : undefined;
+}
+
 /** The response validators to store for the next conditional request. */
 export function validators(res: { readonly etag?: string; readonly lastModified?: string }): {
   etag?: string;
   lastModified?: string;
 } {
+  const lastModified = safeLastModified(res.lastModified);
   return {
     ...(res.etag === undefined ? {} : { etag: res.etag }),
-    ...(res.lastModified === undefined ? {} : { lastModified: res.lastModified }),
+    ...(lastModified === undefined ? {} : { lastModified }),
   };
 }
 

@@ -61,11 +61,13 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
-export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
+export { searchTitles, searchTitlesMany, scoreTitleRow, type TitleHit } from './catalog/search.js';
 export {
   mapTitleToCatalog,
+  mapTitlesToCatalog,
   TITLE_MATCH_MARGIN,
   TITLE_MATCH_MIN,
   type TitleMapping,
