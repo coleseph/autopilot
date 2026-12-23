@@ -122,6 +122,27 @@ describe('SharedHostLimiter (T-714 AC 1)', () => {
     expect(new Set(windows).size).toBe(10);
   });
 
+  it('reports hourly use after each admitted start, for the budget-used metric', async () => {
+    const { clock, drain } = virtualClock();
+    const seen: [string, number, number][] = [];
+    const limiter = new SharedHostLimiter(new HostLimiter(undefined, clock), {
+      store: sharedStore(clock),
+      budgetFor: () => ATS,
+      clock,
+      jitterMs: () => 0,
+      onAdmit: (host, used, cap) => seen.push([host, used, cap]),
+    });
+    for (let i = 0; i < 2; i += 1) {
+      const p = limiter.admit(HOST);
+      await drain(p);
+      await p;
+    }
+    expect(seen).toEqual([
+      [HOST, 1, 6_000],
+      [HOST, 2, 6_000],
+    ]);
+  });
+
   it('over the hourly cap a start is deferred to the next hour, not failed', async () => {
     const { clock, drain } = virtualClock();
     const store = sharedStore(clock);

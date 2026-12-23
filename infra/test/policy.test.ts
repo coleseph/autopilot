@@ -214,7 +214,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(7); // the break-glass key and the cache key (T-709) included
+    expect(keys).toHaveLength(8); // the break-glass key, the cache key (T-709) and the notify key (T-717) included
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -981,6 +981,7 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
       'autopilot-prod-KvNearFull',
       'autopilot-prod-kv-unavailable',
       'autopilot-prod-crawl-budget-unavailable',
+      'autopilot-prod-crawl-host-budget-high',
     ]) {
       t.hasResourceProperties('AWS::CloudWatch::Alarm', {
         AlarmName: name,
@@ -999,5 +1000,79 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     expect(SECRETS_BY_SERVICE.workers).toContain('crawl-key-secret');
     expect(SECRETS_BY_SERVICE.api).not.toContain('crawl-key-secret');
     expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('crawl-key-secret');
+  });
+});
+
+describe('T-717: push secrets use a dedicated key; the API seals, the workers open', () => {
+  const platform = built.stacks.prod.platform;
+  const policies = [...resources(platform)]
+    .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
+    .map(([id, r]) => ({ id, statements: statementsOf(r.Properties ?? {}) }));
+  const sid = (name: string) =>
+    policies.flatMap((p) =>
+      p.statements
+        .filter((s) => (s as { Sid?: string }).Sid === name)
+        .map((s) => ({ policy: p.id, statement: s })),
+    );
+
+  it('API role: kms:Encrypt only, bound to purpose=push and the user and subscription ids', () => {
+    const found = sid('PushSecretSealOnly');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.policy).toMatch(/Api/);
+    expect(found[0]?.statement.Action).toBe('kms:Encrypt');
+    const text = JSON.stringify(found[0]?.statement);
+    expect(text).toContain('"kms:EncryptionContext:purpose":"push"');
+    expect(text).toContain('kms:EncryptionContext:subscription_id');
+    expect(text).toContain('kms:EncryptionContext:user_id');
+  });
+
+  it('Workers role: kms:Decrypt with the same context; no other role can decrypt', () => {
+    const found = sid('PushSecretOpen');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.policy).toMatch(/Workers/);
+    expect(found[0]?.policy).not.toMatch(/PrivacyWorkers/);
+    expect(found[0]?.statement.Action).toBe('kms:Decrypt');
+    expect(JSON.stringify(found[0]?.statement)).toContain('"kms:EncryptionContext:purpose":"push"');
+    const keyIds = [...resources(platform)]
+      .filter(([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('Notify'))
+      .map(([id]) => id);
+    expect(keyIds).toHaveLength(1);
+    const openers = policies.flatMap((p) =>
+      p.statements
+        .filter((s) => JSON.stringify(s).includes(keyIds[0] ?? '?'))
+        .filter((s) => asArray(s.Action).some((a) => a === 'kms:Decrypt' || a === 'kms:*'))
+        .map((s) => (s as { Sid?: string }).Sid ?? p.id),
+    );
+    expect(openers).toEqual(['PushSecretOpen']);
+  });
+
+  it('the notify key rotates and has its own alias', () => {
+    const t = Template.fromStack(platform);
+    t.hasResourceProperties('AWS::KMS::Key', { EnableKeyRotation: true });
+    t.hasResourceProperties('AWS::KMS::Alias', { AliasName: 'alias/autopilot/prod/notify' });
+  });
+
+  it('alarms on a Decrypt of the notify key by any caller other than the workers role', () => {
+    const t = Template.fromStack(platform);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('NotifyKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('Decrypt');
+    // Both branches: another role, and any identity with no session issuer (user, root).
+    expect(pattern).toMatch(/sessionIssuer\.arn\s*!=/);
+    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    expect(pattern).toContain('||');
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-NotifyKeyOtherCaller',
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('K_notify is injected into the API and the workers, never the privacy workers', () => {
+    expect(SECRETS_BY_SERVICE.api).toContain('notify-hmac-key');
+    expect(SECRETS_BY_SERVICE.workers).toContain('notify-hmac-key');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('notify-hmac-key');
   });
 });

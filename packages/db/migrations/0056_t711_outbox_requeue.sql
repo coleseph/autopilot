@@ -105,7 +105,8 @@ GRANT EXECUTE ON FUNCTION support_outbox_dead(integer) TO autopilot_support;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION support_outbox_requeue(uuid, text) TO autopilot_support;
 --> statement-breakpoint
--- Every definer function pins the new gate, as the catalog test requires. The two support_outbox_*
+-- Every definer function pins the new gate (and app.notify_lookup, from 0055, for the functions
+-- above), as the catalog test requires. The two support_outbox_*
 -- functions too: they open it with set_config inside, and the pin closes it on exit whatever happens.
 DO $$
 DECLARE r record;
@@ -117,5 +118,6 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
   LOOP
     EXECUTE format('ALTER FUNCTION %s SET app.outbox_admin = ''''', r.fn);
+    EXECUTE format('ALTER FUNCTION %s SET app.notify_lookup = ''''', r.fn);
   END LOOP;
 END $$;
