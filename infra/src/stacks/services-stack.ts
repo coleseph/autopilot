@@ -260,13 +260,17 @@ export class ServicesStack extends Stack {
     const scannerLinux = new ecs.LinuxParameters(this, 'scannerLinux', {
       initProcessEnabled: true,
     });
-    // Only what s6 and freshclam need to chown, switch to the clamav user and write signatures.
-    scannerLinux.dropCapabilities(ecs.Capability.ALL);
-    scannerLinux.addCapabilities(
-      ecs.Capability.CHOWN,
-      ecs.Capability.SETUID,
-      ecs.Capability.SETGID,
-      ecs.Capability.DAC_OVERRIDE,
+    // Fargate cannot add capabilities (only SYS_PTRACE is accepted), so keep its defaults and drop what
+    // s6, clamd and freshclam do not use. KILL and FOWNER stay: s6 signals its services and freshclam
+    // owns the signature files.
+    scannerLinux.dropCapabilities(
+      ecs.Capability.NET_RAW,
+      ecs.Capability.MKNOD,
+      ecs.Capability.SYS_CHROOT,
+      ecs.Capability.AUDIT_WRITE,
+      ecs.Capability.SETFCAP,
+      ecs.Capability.SETPCAP,
+      ecs.Capability.NET_BIND_SERVICE,
     );
     taskDef.addContainer('scanner', {
       linuxParameters: scannerLinux,

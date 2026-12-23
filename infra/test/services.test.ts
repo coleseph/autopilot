@@ -133,18 +133,22 @@ describe('services stack', () => {
     const scanner = taskDefs().find((d) => d.Family.endsWith('scanner'));
     const c = scanner?.ContainerDefinitions[0] as unknown as {
       PortMappings: { ContainerPort: number; AppProtocol?: string }[];
-      LinuxParameters: { Capabilities: { Add: string[]; Drop: string[] } };
+      LinuxParameters: { Capabilities: { Add?: string[]; Drop: string[] } };
     };
     expect(c.PortMappings).toHaveLength(1);
     expect(c.PortMappings[0]?.ContainerPort).toBe(3310);
     // An http/http2 app protocol would put an HTTP codec in front of clamd's INSTREAM and fail every scan.
     expect(c.PortMappings[0]).not.toHaveProperty('AppProtocol');
-    expect(c.LinuxParameters.Capabilities.Drop).toEqual(['ALL']);
-    expect([...c.LinuxParameters.Capabilities.Add].sort()).toEqual([
-      'CHOWN',
-      'DAC_OVERRIDE',
-      'SETGID',
-      'SETUID',
+    // Fargate accepts no added capability but SYS_PTRACE, so none may be added; drop the unused ones.
+    expect(c.LinuxParameters.Capabilities.Add).toBeUndefined();
+    expect([...c.LinuxParameters.Capabilities.Drop].sort()).toEqual([
+      'AUDIT_WRITE',
+      'MKNOD',
+      'NET_BIND_SERVICE',
+      'NET_RAW',
+      'SETFCAP',
+      'SETPCAP',
+      'SYS_CHROOT',
     ]);
   });
 
