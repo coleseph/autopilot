@@ -799,7 +799,7 @@ CARRYOVERS = [
     {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
-    {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-19", "sourcePr": 421, "status": "done", "fixPr": 459, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
                 "the authenticated subject."},
     {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
