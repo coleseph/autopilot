@@ -2055,19 +2055,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "importId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": { "type": "string", "const": "available" },
+                        "importId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "before": { "type": "string" },
+                        "quote": { "type": "string" },
+                        "after": { "type": "string" }
+                      },
+                      "required": ["status", "importId", "before", "quote", "after"],
+                      "additionalProperties": false
                     },
-                    "before": { "type": "string" },
-                    "quote": { "type": "string" },
-                    "after": { "type": "string" }
-                  },
-                  "required": ["importId", "before", "quote", "after"],
-                  "additionalProperties": false
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": { "type": "string", "const": "expired" },
+                        "importId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": ["status", "importId"],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               }
             }

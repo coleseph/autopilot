@@ -1729,6 +1729,7 @@ describe('experience bank (T-721)', () => {
           send(200, {});
         } else if (fact !== null && fact[2] !== undefined) {
           send(200, {
+            status: 'available',
             importId: ITEM,
             before: 'Worked on ',
             quote: 'the billing service',

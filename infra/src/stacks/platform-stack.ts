@@ -390,6 +390,19 @@ export class PlatformStack extends Stack {
         'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
         'Find the caller in CloudTrail and rotate the affected subscriptions.',
     });
+    // ADR-0026 amendment (T-203): only the general workers (generate and open) and the API (open,
+    // for the 24-hour review view) use the import staging key. Any other caller is an incident.
+    new KeyUseAlarm(this, 'ImportKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.importKey,
+      name: 'ImportKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.api],
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the workers or API role used the resume import key (staged resume ' +
+        'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
+    });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,
       name: 'DataKeyDecryptDenied',

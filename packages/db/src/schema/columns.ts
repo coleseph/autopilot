@@ -38,8 +38,11 @@ export function ciphertext(name: string) {
   return bytea<Ciphertext>()(name);
 }
 
-/** users.wrapped_dek: the user's DEK wrapped by KMS (flag K). */
-export function wrappedKey(name: 'wrapped_dek') {
+/**
+ * A key wrapped by KMS (flag K): users.wrapped_dek (the user's DEK) and resume_imports.wrapped_key
+ * (a per-import staging key under the import CMK).
+ */
+export function wrappedKey(name: 'wrapped_dek' | 'wrapped_key') {
   return bytea<WrappedKey>()(name);
 }
 

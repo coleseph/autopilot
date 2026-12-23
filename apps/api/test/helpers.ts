@@ -485,7 +485,8 @@ export const fakeExperience: ExperienceService = {
   ownsItem: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   bank: () =>
     Promise.resolve({ items: [], otherFacts: [], projects: [], skills: [], latestImportId: null }),
-  factSource: () => Promise.resolve({ importId: R1, before: '', quote: 'q', after: '' }),
+  factSource: () =>
+    Promise.resolve({ status: 'available', importId: R1, before: '', quote: 'q', after: '' }),
   updateFact: () => Promise.resolve(FAKE_FACT),
   deleteFact: () => Promise.resolve(),
   createFact: () => Promise.resolve(FAKE_FACT),

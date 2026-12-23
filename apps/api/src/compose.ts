@@ -20,7 +20,13 @@ import {
   createInMemoryFlagStore,
   type FlagDefinition,
 } from '@autopilot/config';
-import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
+import {
+  AwsKms,
+  ImportKeyService,
+  LocalKms,
+  UserKeyring,
+  type KeyManagementService,
+} from '@autopilot/crypto';
 import { createDataAccess, createWrappedKeyStore, poolAuthFromEnv } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
@@ -141,6 +147,7 @@ function buildKeys(ctx: Ctx): Keys {
   let kms: KeyManagementService;
   let dataKeyId: string;
   let credentialsKeyId = cfg.KMS_CREDENTIALS_KEY_ID;
+  let importKeyId = cfg.KMS_IMPORT_KEY_ID;
   let notifyKeyId = cfg.KMS_NOTIFY_KEY_ID;
   if (cfg.KMS_DATA_KEY_ID !== undefined) {
     kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
@@ -154,6 +161,7 @@ function buildKeys(ctx: Ctx): Keys {
     dataKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, 'data');
     credentialsKeyId ??=
       seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
+    importKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'import');
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
   }
   const keyring = new UserKeyring({
@@ -161,7 +169,7 @@ function buildKeys(ctx: Ctx): Keys {
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
   });
-  return { kms, keyring, credentialsKeyId, notifyKeyId };
+  return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId };
 }
 
 /**
@@ -323,7 +331,13 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     auth,
     principals: createPrincipalResolver(auth),
     ...{ files, filesRepo, answers },
-    experience: createExperienceService({ db, keys: keyring, logger: obs }),
+    experience: createExperienceService({
+      db,
+      ...(keys.importKeyId === undefined
+        ? {}
+        : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
+      logger: obs,
+    }),
     profiles: createProfilesService(),
     preferences: createPreferencesService(),
     catalog: createCatalogService(),

@@ -23,6 +23,7 @@ export interface ComputeProps {
     readonly secrets: kms.IKey;
     readonly telemetry: kms.IKey;
     readonly credentials: kms.IKey;
+    readonly importKey: kms.IKey;
     readonly notify: kms.IKey;
   };
   readonly buckets: {
@@ -113,6 +114,12 @@ const gmailTokenContext = {
     'kms:EncryptionContext:column': 'enc_refresh_token',
   },
   Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
+};
+
+/** Resume import staging keys (ADR-0026 amendment): every call names its user and import. */
+const importKeyContext = {
+  StringEquals: { 'kms:EncryptionContext:purpose': 'resume_import' },
+  Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:import_id': 'false' },
 };
 
 /**
@@ -321,6 +328,17 @@ export class Compute extends Construct {
       }),
     );
 
+    // Staged resume text (ADR-0026 amendment): the API only opens it, to show it read-only during
+    // the 24-hour review. It can never mint a staging key or re-wrap the text under a user DEK.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
+      }),
+    );
+
     // Push subscription secrets (T-717): the API seals at subscribe and can never open one.
     api.addToPolicy(
       new iam.PolicyStatement({
@@ -359,6 +377,16 @@ export class Compute extends Construct {
         actions: ['kms:Decrypt'],
         resources: [keys.credentials.keyArn],
         conditions: gmailTokenContext,
+      }),
+    );
+
+    // Resume import (T-203): a fresh staging key per import, never a user DEK (ADR-0026 amendment).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingKeys',
+        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
       }),
     );
 

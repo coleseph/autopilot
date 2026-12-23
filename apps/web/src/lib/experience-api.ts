@@ -25,11 +25,18 @@ export function loadBank(deps: ApiDeps): Promise<Outcome<ExperienceBank>> {
   return call(deps, (opts) => callRoute(experienceGet, {}, opts));
 }
 
-export interface FactSource {
-  readonly before: string;
-  readonly quote: string;
-  readonly after: string;
-}
+/**
+ * The resume text around a fact, shown only while the import's text is staged (24 hours, ADR-0026
+ * amendment). Afterwards the API answers `expired`: the fact and its provenance stay.
+ */
+export type FactSource =
+  | {
+      readonly status: 'available';
+      readonly before: string;
+      readonly quote: string;
+      readonly after: string;
+    }
+  | { readonly status: 'expired' };
 
 export function loadFactSource(deps: ApiDeps, factId: string): Promise<Outcome<FactSource>> {
   return call(deps, (opts) => callRoute(experienceFactSource, { params: { factId } }, opts));
