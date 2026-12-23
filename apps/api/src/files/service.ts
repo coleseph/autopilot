@@ -90,7 +90,7 @@ export function createFilesService({ repo, store }: FilesServiceDeps) {
       const head = await store.head('quarantine', row.objectKey);
       if (!head) throw new AppError('conflict', 'Upload not received yet');
       if (head.sizeBytes > policy.maxBytes) {
-        await store.delete('quarantine', row.objectKey);
+        // The API cannot delete from quarantine (T-716); the lifecycle rule expires the object.
         await repo.remove(userId, fileId);
         throw new AppError('invalid_request', 'File too large');
       }

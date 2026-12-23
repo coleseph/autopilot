@@ -40,8 +40,6 @@ const STAGING_ENV: Record<string, string> = {
   S3_QUARANTINE_BUCKET: 'autopilot-prod-quarantine',
   S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents',
   FILES_ENDPOINT: 'https://files.example.com',
-  CLAMD_HOST: 'clamd.internal',
-  CLAMD_PORT: '3310',
   CONTACT_KEYS: CONTACT,
   NOTIFY_KEYS: CONTACT,
 };
