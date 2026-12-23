@@ -25,6 +25,7 @@ import type { PrivacyService } from '../src/privacy/types';
 import type { VoiceService } from '../src/voice/types';
 import type { AnswersService } from '../src/answers/types';
 import type { ApplicationsService } from '../src/applications/types';
+import type { CopySheetService } from '../src/copy-sheet/service';
 import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
@@ -238,6 +239,18 @@ export const fakeAgents: AgentsApiService = {
 };
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
+export const fakeCopySheet: CopySheetService = {
+  sheet: (_tx, _userId, applicationId) =>
+    Promise.resolve({
+      applicationId,
+      title: 'Engineer',
+      company: 'Example',
+      postingUrl: null,
+      rows: [],
+    }),
+  field: () => Promise.resolve('fake'),
+};
+
 export const fakeApplications: ApplicationsService = {
   list: () => Promise.resolve({ items: [], nextCursor: null, total: 0 }),
   detail: (_tx, userId, id) =>
@@ -499,6 +512,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     answers: fakeAnswers,
     experience: fakeExperience,
     applications: fakeApplications,
+    copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
     interviews: fakeInterviews,
     extension: fakeExtension,
