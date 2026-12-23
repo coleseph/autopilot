@@ -188,6 +188,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'fetched_at', duration: { amount: 90, unit: 'days' } },
   },
   {
+    table: 'posting_reports',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
+    table: 'posting_report_flags',
+    register: 'with the job',
+    rule: { kind: 'with_parent', parent: 'jobs' },
+  },
+  {
     table: 'job_requirements',
     register: 'with the job',
     rule: { kind: 'with_parent', parent: 'jobs' },

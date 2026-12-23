@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2f01053084ca85160ea668f8f2eb4089233aacffa5b4f6cf90d7c47e53f3d55c';
+export const REGISTER_HASH = '956ee16ee9657b5efe301b87a619bb289c5b3c417269d67064fb651132099da0';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -763,6 +763,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.theme': { cls: 'S1', flags: '' },
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
+  'posting_report_flags.created_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.flagged_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.id': { cls: 'S0', flags: '' },
+  'posting_report_flags.job_id': { cls: 'S0', flags: '' },
+  'posting_report_flags.report_count': { cls: 'S0', flags: '' },
+  'posting_report_flags.updated_at': { cls: 'S0', flags: '' },
+  'posting_reports.created_at': { cls: 'S1', flags: '' },
+  'posting_reports.id': { cls: 'S1', flags: '' },
+  'posting_reports.job_id': { cls: 'S0', flags: '' },
+  'posting_reports.note': { cls: 'S1', flags: 'F' },
+  'posting_reports.reason': { cls: 'S1', flags: '' },
+  'posting_reports.updated_at': { cls: 'S1', flags: '' },
+  'posting_reports.user_id': { cls: 'S1', flags: '' },
   'practice_schedule.box': { cls: 'S1', flags: '' },
   'practice_schedule.created_at': { cls: 'S1', flags: '' },
   'practice_schedule.due_at': { cls: 'S1', flags: '' },

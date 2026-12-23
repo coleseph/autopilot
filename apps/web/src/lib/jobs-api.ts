@@ -4,10 +4,12 @@
  */
 import {
   callRoute,
+  postingsReport,
   profilesList,
   queueAccept,
   queueList,
   queueSkip,
+  type PostingReportReason,
   type Profile,
   type QueueItem,
   type QueueSkipReason,
@@ -35,6 +37,22 @@ export function loadFeed(deps: ApiDeps, profileId: string): Promise<Outcome<Feed
 
 export function acceptMatch(deps: ApiDeps, matchId: string) {
   return call(deps, (opts) => callRoute(queueAccept, { params: { matchId } }, opts));
+}
+
+/** Reports a posting (CO-16): hidden for this user, counted once, flagged for review at three users. */
+export function reportJob(
+  deps: ApiDeps,
+  jobId: string,
+  reason: PostingReportReason,
+  note: string | undefined,
+) {
+  return call(deps, (opts) =>
+    callRoute(
+      postingsReport,
+      { params: { jobId }, body: note === undefined ? { reason } : { reason, note } },
+      opts,
+    ),
+  );
 }
 
 export function skipMatch(deps: ApiDeps, matchId: string, reason: QueueSkipReason) {
