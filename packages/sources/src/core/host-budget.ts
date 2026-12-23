@@ -67,11 +67,19 @@ export interface SharedHostLimiterOptions {
   readonly jitterMs?: () => number;
   /** Called once per store failure, with no key, host or value. */
   readonly onUnavailable?: () => void;
+  /**
+   * Called after each admitted start with the host's use of its hourly cap (T-714 §6.4), for the
+   * `crawl.host.budget_used` metric. Host names here are public job-board hosts (S0).
+   */
+  readonly onAdmit?: (host: string, usedThisHour: number, perHour: number) => void;
 }
 
 const pauseKey = (host: string) => `pause:${host}`;
 const hourKey = (host: string, hour: number) => `h:${host}:${hour}`;
-const slotKey = (host: string, window: number) => `s:${host}:${window}`;
+// windowMs is in the key so workers that disagree on a host's window (one has its Crawl-delay
+// cached, one not yet) never count against the same slot.
+const slotKey = (host: string, windowMs: number, window: number) =>
+  `s:${host}:${String(windowMs)}:${String(window)}`;
 
 export class SharedHostLimiter {
   private readonly store: HostBudgetStore;
@@ -80,6 +88,7 @@ export class SharedHostLimiter {
   private readonly maxPauseWaitMs: number;
   private readonly jitterMs: () => number;
   private readonly onUnavailable: () => void;
+  private readonly onAdmit: (host: string, usedThisHour: number, perHour: number) => void;
 
   constructor(
     private readonly local: HostLimiter,
@@ -91,6 +100,7 @@ export class SharedHostLimiter {
     this.maxPauseWaitMs = opts.maxPauseWaitMs ?? DEFAULT_MAX_PAUSE_WAIT_MS;
     this.jitterMs = opts.jitterMs ?? (() => Math.floor(Math.random() * 101));
     this.onUnavailable = opts.onUnavailable ?? (() => undefined);
+    this.onAdmit = opts.onAdmit ?? (() => undefined);
   }
 
   private async call<T>(op: () => Promise<T>): Promise<T> {
@@ -131,8 +141,13 @@ export class SharedHostLimiter {
     for (;;) {
       const t = this.clock.now();
       const window = Math.floor(t / budget.windowMs);
-      const slot = await this.call(() => this.store.hit(slotKey(host, window), budget.windowMs));
-      if (slot.count <= budget.perWindow) return;
+      const slot = await this.call(() =>
+        this.store.hit(slotKey(host, budget.windowMs, window), budget.windowMs),
+      );
+      if (slot.count <= budget.perWindow) {
+        this.onAdmit(host, used.count, budget.perHour);
+        return;
+      }
       await this.clock.sleep((window + 1) * budget.windowMs - t + this.jitterMs());
     }
   }

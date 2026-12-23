@@ -102,8 +102,24 @@ export function SkipLink({
 }
 
 /** Placeholder block while content loads. Decorative, so hidden from assistive tech. */
-export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLSpanElement>) {
-  return <span aria-hidden="true" className={cx('ap-skeleton', className)} {...rest} />;
+export function Skeleton({
+  className,
+  shape = 'block',
+  size = 'md',
+  ...rest
+}: HTMLAttributes<HTMLSpanElement> & {
+  readonly shape?: 'line' | 'block' | 'circle';
+  readonly size?: 'sm' | 'md' | 'lg';
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('ap-skeleton', className)}
+      data-shape={shape}
+      data-size={size}
+      {...rest}
+    />
+  );
 }
 
 export function LoadingState({ label = 'Loading' }: { readonly label?: string }) {
