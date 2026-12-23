@@ -4,6 +4,7 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { awsIamToken, parseDbUrl, type PoolAuth } from './pool-auth.js';
 import * as schema from './schema/index.js';
 
 export type Schema = typeof schema;
@@ -13,16 +14,41 @@ export interface PoolOptions {
   readonly connectionString: string;
   readonly max?: number;
   readonly applicationName?: string;
+  /** IAM token authentication with a verified TLS connection (T-702); omit for a plain connection string. */
+  readonly auth?: PoolAuth | undefined;
   /** Called with the SQLSTATE code (never the message) when an idle client dies. Wire to the redacting logger; defaults to a no-op. */
   readonly onIdleError?: (code: string | undefined) => void;
 }
 
+function iamPoolConfig(
+  connectionString: string,
+  auth: PoolAuth,
+  base: { max: number; application_name: string },
+): pg.PoolConfig {
+  const { host, port, user, database } = parseDbUrl(connectionString);
+  const token = auth.iam.token ?? awsIamToken;
+  return {
+    ...base,
+    host,
+    port,
+    user,
+    database,
+    // Asked for on every new connection, so a token never outlives its 15 minutes in a long-lived pool.
+    password: () => token({ hostname: host, port, username: user, region: auth.iam.region }),
+    ssl: { ca: auth.sslCa, rejectUnauthorized: true },
+  };
+}
+
 export function createPool(options: PoolOptions): pg.Pool {
-  const pool = new pg.Pool({
-    connectionString: options.connectionString,
+  const base = {
     max: options.max ?? 10,
     application_name: options.applicationName ?? 'autopilot',
-  });
+  };
+  const pool = new pg.Pool(
+    options.auth === undefined
+      ? { ...base, connectionString: options.connectionString }
+      : iamPoolConfig(options.connectionString, options.auth, base),
+  );
   // An idle client can be terminated by the server (failover, admin command, forced DROP DATABASE).
   // pg emits that as a pool 'error'; without a listener it becomes an uncaught exception that kills
   // the process or fails a test run. The pool discards the dead client and reconnects on demand.

@@ -21,7 +21,7 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
-import { createDataAccess, createWrappedKeyStore } from '@autopilot/db';
+import { createDataAccess, createWrappedKeyStore, poolAuthFromEnv } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -255,6 +255,14 @@ function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
+function dbAuthEnv(cfg: BootConfig): Record<string, string | undefined> {
+  return {
+    DB_IAM_AUTH: cfg.DB_IAM_AUTH,
+    DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,
+    AWS_REGION: cfg.AWS_REGION,
+  };
+}
+
 function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const obs = createLogger({
     service: 'api',
@@ -267,6 +275,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: 'autopilot-api',
+    auth: poolAuthFromEnv(dbAuthEnv(cfg)),
     onIdleError: (code) => {
       logger.warn({ code: code ?? 'unknown' }, 'db idle client error');
     },
