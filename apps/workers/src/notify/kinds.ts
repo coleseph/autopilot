@@ -84,6 +84,7 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   skip_other: 'was skipped',
   draft_edited: 'changed after you approved it and needs your approval again',
   answers_changed: 'changed after you approved it and needs your approval again',
+  draft_failed: 'could not be drafted without your help',
 };
 
 export interface NotificationContent {

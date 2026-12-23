@@ -127,6 +127,9 @@ function effectsFor(
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
   if (to === 'queued') effects.push({ topic: 'workflow.draft', payload: ids });
+  // T-704: the draft workflow ends when it raises needs-you; the user's fix starts a new run.
+  if (event === 'resolve_needs_you' && to === 'drafting')
+    effects.push({ topic: 'workflow.draft', payload: ids });
   if (event === 'approve') effects.push({ topic: 'application.approved', payload: ids });
   // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers.
   if (event === 'route_to_lane' && PREPARE_ON.has(to))

@@ -72,6 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
       await saveApplicationDraft(tx, {
         userId: a,
         applicationId: app,
+        citedFactIds: [],
         resume: {
           summary: null,
           sections: [
@@ -170,7 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
   it('refuses to save a draft for an application the user does not own', async () => {
     await expect(
       data.withUserTx(b, (tx) =>
-        saveApplicationDraft(tx, { userId: b, applicationId: app, resume: {} }),
+        saveApplicationDraft(tx, { userId: b, applicationId: app, resume: {}, citedFactIds: [] }),
       ),
     ).rejects.toThrow('application not found');
   });

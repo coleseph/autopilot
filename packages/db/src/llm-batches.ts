@@ -1,5 +1,5 @@
 /**
- * The batch ledger (T-713 part 3, migration 0069): one row per submitted Message Batch. System
+ * The batch ledger (T-713 part 3, migration 0070): one row per submitted Message Batch. System
  * scope `enrich_batch` only. Holds the provider's batch id and the budget hold id, never a request
  * body, a posting or anything about a user.
  */
