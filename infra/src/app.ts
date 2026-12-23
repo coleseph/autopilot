@@ -97,7 +97,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
     for (const stack of [platform, ci, ...(services ? [services] : []), ...(mail ? [mail] : [])]) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
-      applySuppressions(stack, name);
+      applySuppressions(stack, name, previous?.account);
     }
     return { platform, ci, services, mail };
   };

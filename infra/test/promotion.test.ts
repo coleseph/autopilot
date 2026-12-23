@@ -84,4 +84,34 @@ describe('image promotion', { timeout: 60_000 }, () => {
       '333333333333:repository/autopilot/clamav',
     );
   });
+
+  it('the registry key lets the next deploy role decrypt only through ECR, and the role may use it', () => {
+    const keyStatements = (stack: Parameters<typeof Template.fromStack>[0]): PolicyStatement[] =>
+      Object.values(Template.fromStack(stack).findResources('AWS::KMS::Key')).flatMap(
+        (r) =>
+          (r as { Properties: { KeyPolicy: { Statement: PolicyStatement[] } } }).Properties
+            .KeyPolicy.Statement,
+      );
+    const grant = keyStatements(built.stacks.dev.platform).filter(
+      (s) => s.Sid === 'PromotionDecryptViaEcr',
+    );
+    expect(grant).toHaveLength(1);
+    const json = JSON.stringify(grant[0]);
+    expect(json).toContain('role/autopilot-staging-github-deploy');
+    expect(json).toContain('ecr.us-east-1.amazonaws.com');
+    expect(grant[0]?.Action).toEqual(['kms:Decrypt', 'kms:DescribeKey']);
+    // Prod has no next environment; nothing is added to its keys.
+    expect(
+      keyStatements(built.stacks.prod.platform).some((s) => s.Sid === 'PromotionDecryptViaEcr'),
+    ).toBe(false);
+    const identity = Object.values(Template.fromStack(staging.ci).findResources('AWS::IAM::Policy'))
+      .flatMap(
+        (r) =>
+          (r as { Properties: { PolicyDocument: { Statement: PolicyStatement[] } } }).Properties
+            .PolicyDocument.Statement,
+      )
+      .find((s) => s.Sid === 'PromotionDecryptViaEcr');
+    expect(JSON.stringify(identity)).toContain('111111111111:key/*');
+    expect(JSON.stringify(identity)).toContain('ecr.us-east-1.amazonaws.com');
+  });
 });

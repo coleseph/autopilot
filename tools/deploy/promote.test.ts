@@ -51,7 +51,7 @@ if [ "$1" = copy ]; then dest="\${@: -1}"; repo=\${dest##*autopilot/}; touch "${
     ...extra,
   };
   const r = spawnSync('bash', [script], { env, encoding: 'utf8' });
-  let calls: string[] = [];
+  let calls: string[];
   try {
     calls = readFileSync(log, 'utf8').split('\n').filter(Boolean);
   } catch {

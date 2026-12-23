@@ -55,7 +55,13 @@ A job is skipped until `AWS_<ENV>_ACCOUNT_ID` is set. A failed smoke test rolls 
 
 Set up once, in GitHub: the `prod` environment needs required reviewers (the approval gate before anything reaches production) and `staging` and `prod` need the deployment branch rule `main`. In AWS, deploy the platform and CI stacks of the earlier environment with the next account configured first: that is what adds the registry's pull policy for the next deploy role and gives that role read access to the earlier registry. Deploy order for a new account is therefore: previous environment's platform stack (with `CDK_<NEXT>_ACCOUNT` set), then the new account's CI stack, then run the workflow.
 
-Not verified against AWS: cross-account pulls from the KMS-encrypted repositories (the pull policy grants ECR actions only; if the first promotion fails with a KMS error, the repository key policy needs a `kms:Decrypt` statement for the next deploy role, via `ecr.<region>.amazonaws.com` only) and the runner's `skopeo` (preinstalled on the GitHub-hosted Ubuntu images; the script fails at its first call if absent).
+Launch checklist before the first staging or prod run (both jobs skip while their account variable is empty, so neither blocks a merge):
+
+- [ ] GitHub environment `prod` has required reviewers and deploys only from `main`. The workflow relies on this gate and cannot enforce it: a `GITHUB_TOKEN` is not guaranteed to read an environment's protection rules, so a check that fails when it cannot would block every prod deploy. Set it in Settings, Environments, prod.
+- [ ] `staging` deploys only from `main`.
+- [ ] The earlier environment's platform stack was deployed with `CDK_<NEXT>_ACCOUNT` set (this adds the repository pull policy and the key grant `PromotionDecryptViaEcr`, which lets the next deploy role decrypt only through ECR in this region).
+
+Not verified against AWS: the cross-account pull from the KMS-encrypted repositories (both the repository policy and the key grant are tested for shape only) and the runner's `skopeo` (preinstalled on the GitHub-hosted Ubuntu images; the script fails at its first call if absent).
 
 ## Not done here
 

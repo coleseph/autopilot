@@ -201,5 +201,15 @@ export class CiStack extends Stack {
         ),
       }),
     );
+    // The previous registry's repositories are encrypted with its key; the key policy there allows this
+    // role to decrypt only through ECR, and this is the matching identity side of that cross-account grant.
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PromotionDecryptViaEcr',
+        actions: ['kms:Decrypt', 'kms:DescribeKey'],
+        resources: [`arn:aws:kms:${this.region}:${from.account}:key/*`],
+        conditions: { StringEquals: { 'kms:ViaService': `ecr.${this.region}.amazonaws.com` } },
+      }),
+    );
   }
 }

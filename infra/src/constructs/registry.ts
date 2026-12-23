@@ -2,6 +2,7 @@ import { Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as ecr from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
+import { Stack } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 
 /** The app images (built from this repo) and the mirrored ClamAV image the `scanner` service runs. */
@@ -40,9 +41,11 @@ export interface RegistryProps {
  */
 export class Registry extends Construct {
   public readonly repositories: Record<ImageName, ecr.Repository>;
+  private readonly key: kms.IKey;
 
   constructor(scope: Construct, id: string, props: RegistryProps) {
     super(scope, id);
+    this.key = props.key;
     const entries = IMAGE_NAMES.map(
       (name) =>
         [
@@ -79,9 +82,23 @@ export class Registry extends Construct {
    * Lets the next environment's deploy role pull these images, so promotion copies by digest instead
    * of rebuilding (T-702 section 9). The principal is the account root narrowed by `aws:PrincipalArn`,
    * so the policy is valid before that role exists; no other role in that account, and no push, is
-   * allowed. Cross-account pulls from a KMS-encrypted repository are untested until a real promotion.
+   * allowed. The repositories use a customer key, so the same role may decrypt with it, only through ECR
+   * in this region (`kms:ViaService`): it can't read the key's other data.
    */
   public allowPromotionTo(account: string, deployRoleName: string): void {
+    const role = `arn:aws:iam::${account}:role/${deployRoleName}`;
+    this.key.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'PromotionDecryptViaEcr',
+        principals: [new iam.AccountPrincipal(account)],
+        actions: ['kms:Decrypt', 'kms:DescribeKey'],
+        resources: ['*'],
+        conditions: {
+          ArnEquals: { 'aws:PrincipalArn': role },
+          StringEquals: { 'kms:ViaService': `ecr.${Stack.of(this).region}.amazonaws.com` },
+        },
+      }),
+    );
     for (const repo of Object.values(this.repositories)) {
       repo.addToResourcePolicy(
         new iam.PolicyStatement({
@@ -94,7 +111,7 @@ export class Registry extends Construct {
             'ecr:GetDownloadUrlForLayer',
           ],
           conditions: {
-            ArnEquals: { 'aws:PrincipalArn': `arn:aws:iam::${account}:role/${deployRoleName}` },
+            ArnEquals: { 'aws:PrincipalArn': role },
           },
         }),
       );
