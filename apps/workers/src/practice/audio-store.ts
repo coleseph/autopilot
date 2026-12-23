@@ -35,7 +35,7 @@ interface VersionRef {
 }
 
 /** Every version and delete marker under `prefix` (both buckets are versioned). */
-async function listVersions(
+export async function listVersions(
   client: Pick<S3Client, 'send'>,
   Bucket: string,
   Prefix: string,
