@@ -42,6 +42,7 @@ const full: WorkerWiring = {
     resumeImport: def('resume.import'),
     resumeImportPurge: def('resume.import_purge'),
     matchProfile: def('match.profile'),
+    draft: def('application.draft'),
     prepareAnswers: def('application.prepare_answers'),
     agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),

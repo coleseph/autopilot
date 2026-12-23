@@ -283,7 +283,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       await toReview();
       const save = () =>
         withUserTx(db, user, (tx) =>
-          saveApplicationDraft(tx, { userId: user, applicationId: appId, resume: { roles: [] } }),
+          saveApplicationDraft(tx, {
+            userId: user,
+            applicationId: appId,
+            resume: { roles: [] },
+            citedFactIds: [],
+          }),
         );
       const version = async () =>
         (await withUserTx(db, user, (tx) => loadApplicationDraft(tx, appId)))?.version;
@@ -397,6 +402,60 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
         await approveWith();
         await tdb.pool.query("INSERT INTO profiles (user_id, name) VALUES ($1, 'Other')", [user]);
         expect(await current()).toBe(true);
+      });
+
+      describe('the facts the draft cites (T-704)', () => {
+        const fact = (text: string) =>
+          q('INSERT INTO experience_facts (user_id, text) VALUES ($1, $2) RETURNING id', [
+            user,
+            text,
+          ]);
+        let cited: string;
+        let uncited: string;
+        beforeEach(async () => {
+          cited = await fact('Moved orders to PostgreSQL.');
+          uncited = await fact('Ran the on-call rota.');
+          await withUserTx(db, user, (tx) =>
+            saveApplicationDraft(tx, {
+              userId: user,
+              applicationId: appId,
+              resume: { roles: [] },
+              citedFactIds: [cited],
+            }),
+          );
+          await approveWith();
+        });
+
+        it('a cited fact deleted after approval', async () => {
+          await tdb.pool.query('DELETE FROM experience_facts WHERE id = $1', [cited]);
+          expect(await current()).toBe(false);
+        });
+
+        it('a cited fact edited after approval', async () => {
+          await tdb.pool.query("UPDATE experience_facts SET text = 'Led it.' WHERE id = $1", [
+            cited,
+          ]);
+          expect(await current()).toBe(false);
+        });
+
+        it('a cited fact marked never-use after approval', async () => {
+          await tdb.pool.query('UPDATE experience_facts SET never_use = true WHERE id = $1', [
+            cited,
+          ]);
+          expect(await current()).toBe(false);
+        });
+
+        it('a touch that leaves the cited fact saying the same, or an uncited edit, keeps it', async () => {
+          // The embedding pass and verification move updated_at without changing what it says.
+          await tdb.pool.query(
+            'UPDATE experience_facts SET user_verified_at = now() WHERE id = $1',
+            [cited],
+          );
+          await tdb.pool.query("UPDATE experience_facts SET text = 'Other.' WHERE id = $1", [
+            uncited,
+          ]);
+          expect(await current()).toBe(true);
+        });
       });
     });
 

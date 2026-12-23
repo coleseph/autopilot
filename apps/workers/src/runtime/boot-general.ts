@@ -32,6 +32,7 @@ import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
 import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
+import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { registerPrepPack } from '../coach/workflow.js';
@@ -323,6 +324,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
+      draft: registerDraftWorkflow({ data, gateway }),
       prepareAnswers: registerPrepareAnswers({
         data,
         gateway,

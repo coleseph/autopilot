@@ -281,7 +281,8 @@ table("application_drafts", "Applying", "user", "T-412", KEEP, U(
     ("prompt_version", "S1"),
     ("version", "S1", "", "draft version an approval names; each edit increments it (T-708)"),
     ("edited_at", "S1", "", "time of the last review-screen edit (T-708)"),
-    ("last_client_key", "S1", "", "client key of the last edit, so a repeated edit is a no-op (T-708)")),
+    ("last_client_key", "S1", "", "client key of the last edit, so a repeated edit is a no-op (T-708)"),
+    ("cited_fact_ids", "S1", "", "experience fact ids the resume and letter cite; part of an approval's input fingerprint (T-704)")),
     note="Written only after the provenance validator passed; edits from the review screen re-run it before saving.")
 table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),
