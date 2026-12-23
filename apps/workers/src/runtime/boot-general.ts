@@ -215,6 +215,8 @@ function buildNotify(
 ): { notify: NotifyDeps; events?: { deps: EventDeps; queue: QueueLike } } | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'notify')) {
+    // No events queue, so the bounce poller is off by name (scheduler.disabled, not unwired).
+    ctx.disabled.push('notify.ses_events');
     if (!isLocalEnv(cfg.ENV)) {
       ctx.disabled.push('notify.*');
       return undefined;
