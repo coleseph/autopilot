@@ -397,7 +397,8 @@ describe('review and approve screen (T-412)', () => {
       .fill('Moved the orders database to PostgreSQL without downtime.');
     await again.getByRole('button', { name: 'Check and save' }).click();
     await page.getByRole('status').getByText('Saved.').first().waitFor();
-    expect(await page.content()).toContain('without downtime.');
+    // The toast can show before the refreshed page does.
+    await expect.poll(() => page.content()).toContain('without downtime.');
     await page.close();
   });
 
