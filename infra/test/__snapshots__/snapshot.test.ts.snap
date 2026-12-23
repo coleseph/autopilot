@@ -7695,6 +7695,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityNotifySenderUnavailable0DDC32D34": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityNotifySenderUnavailable1C234C24A": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityNotifySenderUnavailable29BE5A529": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityOutboxDead03DAB504F": {
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
@@ -8523,6 +8574,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "never-llm-guard-hit",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitynotifysenderunavailable85DF8E54": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "SES refused to send for an account or setup reason (T-717): mail is held and retried. Check the SES account status and the verified sender.",
+        "AlarmName": "autopilot-dev-notify-sender-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "NotifySenderUnavailable",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [
@@ -19325,6 +19406,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilityNotifySenderUnavailable0DDC32D34": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityNotifySenderUnavailable1C234C24A": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityNotifySenderUnavailable29BE5A529": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifySenderUnavailable",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityOutboxDead03DAB504F": {
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
@@ -20153,6 +20285,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "never-llm-guard-hit",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitynotifysenderunavailable85DF8E54": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "SES refused to send for an account or setup reason (T-717): mail is held and retried. Check the SES account status and the verified sender.",
+        "AlarmName": "autopilot-prod-notify-sender-unavailable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "NotifySenderUnavailable",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [

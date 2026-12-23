@@ -18,6 +18,21 @@ export class PermanentSendError extends Error {
   }
 }
 
+/**
+ * The transport cannot send right now for a reason about us, not the message (SES paused or
+ * suspended, an unverified sender). Delivery releases the claim so the outbox retries, and the
+ * worker logs `notify.sender_unavailable`, which alarms.
+ */
+export class SenderUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = 'SenderUnavailableError';
+  }
+}
+
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;

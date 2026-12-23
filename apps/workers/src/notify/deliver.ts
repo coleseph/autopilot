@@ -24,7 +24,7 @@ import {
   type OutboxMessage,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
+import { createLogger, currentTraceId, type Logger } from '@autopilot/observability';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
 import {
@@ -42,6 +42,7 @@ import { addressHashes, currentKey, tokenHash, unsubscribeToken, type NotifyKey 
 import { decide, localParts, resolvePrefs, type ResolvedPrefs } from './prefs.js';
 import {
   PermanentSendError,
+  SenderUnavailableError,
   guardedEmail,
   guardedPush,
   type EmailSender,
@@ -62,6 +63,8 @@ export interface NotifyDeps {
    * sender is wired (dev and test): the SES sender refuses a message with no token.
    */
   readonly notifyKeys?: readonly NotifyKey[];
+  /** Where `notify.sender_unavailable` goes (it alarms). Defaults to the process logger. */
+  readonly log?: Pick<Logger, 'error'>;
   readonly now?: () => Date;
 }
 
@@ -172,6 +175,19 @@ async function claimUnsent(
   }));
 }
 
+/** Log events that alarm (alert-rules.ts METRIC_EVENTS.notifySenderUnavailable). */
+export const NOTIFY_EVENTS = { senderUnavailable: 'notify.sender_unavailable' } as const;
+
+let defaultLog: Pick<Logger, 'error'> | undefined;
+function processLog(): Pick<Logger, 'error'> {
+  defaultLog ??= createLogger({
+    service: 'workers',
+    env: process.env['ENV'] ?? 'dev',
+    version: process.env['APP_VERSION'] ?? '0.0.0',
+  });
+  return defaultLog;
+}
+
 interface Prepared {
   readonly claimed: readonly Claimed[];
   /** One token per user, set when an email will be sent. */
@@ -256,6 +272,12 @@ async function sendClaimed(
     } catch (error) {
       // A permanent refusal keeps the claim: a retry would be refused again.
       if (error instanceof PermanentSendError) continue;
+      // Our account or setup, not the message: the claim is released below and the outbox retries.
+      if (error instanceof SenderUnavailableError)
+        (deps.log ?? processLog()).error('email sender unavailable', {
+          event: NOTIFY_EVENTS.senderUnavailable,
+          errorCode: error.code,
+        });
       failed.push(row.id);
       firstError ??= error;
     }

@@ -8,7 +8,12 @@ import { createHash } from 'node:crypto';
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { KINDS } from './kinds.js';
 import { assertAppLink, assertHeaderSafe, UnsafeMessageError } from './safety.js';
-import { PermanentSendError, type EmailMessage, type EmailSender } from './senders.js';
+import {
+  PermanentSendError,
+  SenderUnavailableError,
+  type EmailMessage,
+  type EmailSender,
+} from './senders.js';
 import { TOKEN_PATTERN } from './hash.js';
 
 /** The slice of the SES v2 client this sender needs, so tests pass a fake. */
@@ -27,12 +32,16 @@ export interface SesSenderOptions {
   readonly onMetric?: (name: string) => void;
 }
 
-/** SES errors that retrying cannot fix. Throttling and 5xx are not listed: those retry. */
-const PERMANENT_CODES = new Set([
-  'MessageRejected',
-  'MailFromDomainNotVerifiedException',
-  'AccountSuspendedException',
+/** Refused for this message or recipient: retrying cannot help. */
+const PERMANENT_CODES = new Set(['MessageRejected']);
+/**
+ * Refused because of our account or setup. Every message sent during the incident would be lost if
+ * these kept their claim, so they release it and retry; the alarm tells a person.
+ */
+const SENDER_UNAVAILABLE_CODES = new Set([
   'SendingPausedException',
+  'AccountSuspendedException',
+  'MailFromDomainNotVerifiedException',
   'NotFoundException',
 ]);
 
@@ -48,10 +57,29 @@ export function messageHeaderValue(idempotencyKey: string): string {
   return createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 32);
 }
 
-export function createSesEmailSender(options: SesSenderOptions): EmailSender {
-  const origin = options.appOrigin.replace(/\/+$/, '');
-  if (!/^https:\/\/[^/\s]+$/.test(origin) && !/^http:\/\/localhost(:\d+)?$/.test(origin))
+/** An https origin (http only for localhost), nothing else: no path, query, fragment or login. */
+function parseOrigin(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
     throw new Error('appOrigin must be an https origin');
+  }
+  const local = url.protocol === 'http:' && url.hostname === 'localhost';
+  if (
+    (url.protocol !== 'https:' && !local) ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username !== '' ||
+    url.password !== ''
+  )
+    throw new Error('appOrigin must be an https origin');
+  return url.origin;
+}
+
+export function createSesEmailSender(options: SesSenderOptions): EmailSender {
+  const origin = parseOrigin(options.appOrigin);
   return {
     send: async (m: EmailMessage) => {
       if (m.unsubscribeToken === undefined || !TOKEN_PATTERN.test(m.unsubscribeToken))
@@ -90,6 +118,10 @@ export function createSesEmailSender(options: SesSenderOptions): EmailSender {
         if (PERMANENT_CODES.has(name)) {
           options.onMetric?.('notify.email.rejected');
           throw new PermanentSendError(`SES refused the message: ${name}`, name);
+        }
+        if (SENDER_UNAVAILABLE_CODES.has(name)) {
+          options.onMetric?.('notify.email.sender_unavailable');
+          throw new SenderUnavailableError(`SES cannot send: ${name}`, name);
         }
         throw error instanceof Error ? error : new Error('SES send failed');
       }
