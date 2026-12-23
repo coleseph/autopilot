@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-97 tables, 1080 columns: 5 S3, 73 S2, 627 S1, 375 S0.
+97 tables, 1081 columns: 5 S3, 73 S2, 628 S1, 375 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1875,6 +1875,7 @@ Owner **system** · RLS **yes** · item T-717 · retention: 7 days (pruned on wr
 |---|---|---|---|
 | `id` | S0 |  | uuid v7 |
 | `address_hash` | S2 | H | HMAC of the normalised address |
+| `message_hash` | S1 | H | HMAC of the SES message id: one count per message, so a redelivery cannot double-count |
 | `key_version` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |

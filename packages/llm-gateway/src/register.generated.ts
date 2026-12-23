@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3f614c5c25546bcc25d1a770e5f9d546e8f9d4edab146870d49cb31f551e1358';
+export const REGISTER_HASH = '946ac119fe4648fb19c73fbd5f459ec45b3e98294d7faa1dadcaf2dacc33512f';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -275,6 +275,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_soft_bounces.created_at': { cls: 'S0', flags: '' },
   'email_soft_bounces.id': { cls: 'S0', flags: '' },
   'email_soft_bounces.key_version': { cls: 'S0', flags: '' },
+  'email_soft_bounces.message_hash': { cls: 'S1', flags: 'H' },
   'email_soft_bounces.updated_at': { cls: 'S0', flags: '' },
   'email_suppressions.address_hash': { cls: 'S2', flags: 'H' },
   'email_suppressions.created_at': { cls: 'S0', flags: '' },
