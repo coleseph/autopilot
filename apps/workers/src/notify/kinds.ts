@@ -75,6 +75,15 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   outcome_unknown: 'may have been submitted: check your email for a confirmation',
   submit_interrupted:
     'may already have been submitted before a check interrupted it: look for a confirmation email before you send it again',
+  // T-708 skip and revise reasons never raise needs-you; the phrases keep the map total.
+  skip_not_a_fit: 'was skipped',
+  skip_location: 'was skipped',
+  skip_compensation: 'was skipped',
+  skip_company: 'was skipped',
+  skip_already_applied: 'was skipped',
+  skip_other: 'was skipped',
+  draft_edited: 'changed after you approved it and needs your approval again',
+  answers_changed: 'changed after you approved it and needs your approval again',
 };
 
 export interface NotificationContent {

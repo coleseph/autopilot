@@ -88,12 +88,20 @@ export {
 export {
   applyTransition,
   ApplicationNotFoundError,
+  ClientKeyReusedError,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
   type TraceRef,
 } from './applications.js';
+export {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+  type ReviseInput,
+} from './approval.js';
 export {
   claimOutbox,
   claimOutboxBatch,

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '31f16369c5d978a2c4767457a36a46d0a728f53e11128e7fe929a87314ca24ce';
+export const REGISTER_HASH = 'e3f0461a9aed55e5b1472830a24814c87e48ec1da9ad79cab50eaab05d0ae03e';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -61,14 +61,18 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_drafts.application_id': { cls: 'S1', flags: '' },
   'application_drafts.cover_letter': { cls: 'S2', flags: 'F' },
   'application_drafts.created_at': { cls: 'S1', flags: '' },
+  'application_drafts.edited_at': { cls: 'S1', flags: '' },
   'application_drafts.field_labels': { cls: 'S1', flags: 'UF' },
   'application_drafts.id': { cls: 'S1', flags: '' },
+  'application_drafts.last_client_key': { cls: 'S1', flags: '' },
   'application_drafts.prompt_version': { cls: 'S1', flags: '' },
   'application_drafts.resume': { cls: 'S2', flags: 'F' },
   'application_drafts.updated_at': { cls: 'S1', flags: '' },
   'application_drafts.user_id': { cls: 'S1', flags: '' },
+  'application_drafts.version': { cls: 'S1', flags: '' },
   'application_events.actor': { cls: 'S1', flags: '' },
   'application_events.application_id': { cls: 'S1', flags: '' },
+  'application_events.client_key': { cls: 'S1', flags: '' },
   'application_events.created_at': { cls: 'S1', flags: '' },
   'application_events.event': { cls: 'S1', flags: '' },
   'application_events.from_state': { cls: 'S1', flags: '' },
@@ -90,6 +94,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_snapshots.submitted_at': { cls: 'S1', flags: '' },
   'application_snapshots.updated_at': { cls: 'S1', flags: '' },
   'application_snapshots.user_id': { cls: 'S1', flags: '' },
+  'applications.approval_inputs': { cls: 'S1', flags: 'H' },
   'applications.ats': { cls: 'S0', flags: '' },
   'applications.created_at': { cls: 'S1', flags: '' },
   'applications.external_application_id': { cls: 'S1', flags: '' },
