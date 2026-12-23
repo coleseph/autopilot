@@ -14,7 +14,12 @@ import {
 import { KINDS } from './kinds.js';
 import { assertBodyClean, UnsafeMessageError } from './safety.js';
 import { createSesEmailSender, messageHeaderValue } from './ses.js';
-import { PermanentSendError, guardedEmail, type EmailMessage } from './senders.js';
+import {
+  PermanentSendError,
+  SenderUnavailableError,
+  guardedEmail,
+  type EmailMessage,
+} from './senders.js';
 
 const key: NotifyKey = { version: 2, key: Uint8Array.from({ length: 32 }, (_, i) => i + 1) };
 const old: NotifyKey = { version: 1, key: Uint8Array.from({ length: 32 }, (_, i) => 200 - i) };
@@ -170,18 +175,32 @@ describe('SES sender', () => {
     expect(commands).toHaveLength(0);
   });
 
-  it('turns permanent SES refusals into a metric and a permanent error, and lets throttling retry', async () => {
-    for (const name of ['MessageRejected', 'MailFromDomainNotVerifiedException']) {
-      const { metrics, sender } = setup(Object.assign(new Error('no'), { name }));
-      await expect(sender.send(message())).rejects.toBeInstanceOf(PermanentSendError);
-      expect(metrics).toEqual(['notify.email.rejected']);
+  it('keeps a MessageRejected as permanent, and retries account and setup errors with a metric', async () => {
+    const rejected = setup(Object.assign(new Error('no'), { name: 'MessageRejected' }));
+    await expect(rejected.sender.send(message())).rejects.toBeInstanceOf(PermanentSendError);
+    expect(rejected.metrics).toEqual(['notify.email.rejected']);
+    for (const name of [
+      'SendingPausedException',
+      'AccountSuspendedException',
+      'MailFromDomainNotVerifiedException',
+      'NotFoundException',
+    ]) {
+      const { metrics, sender } = setup(Object.assign(new Error('x'), { name }));
+      const error = await sender.send(message()).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SenderUnavailableError);
+      expect(error).not.toBeInstanceOf(PermanentSendError);
+      expect(metrics).toEqual(['notify.email.sender_unavailable']);
     }
+  });
+
+  it('lets throttling and server errors retry without a metric', async () => {
     const { metrics, sender } = setup(
       Object.assign(new Error('slow'), { name: 'TooManyRequestsException' }),
     );
     const error = await sender.send(message()).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(PermanentSendError);
+    expect(error).not.toBeInstanceOf(SenderUnavailableError);
     expect(metrics).toEqual([]);
   });
 
@@ -192,6 +211,9 @@ describe('SES sender', () => {
     expect(() => make('http://app.example')).toThrow();
     expect(() => make('https://app.example/path')).toThrow();
     expect(() => make('https://app.example/')).not.toThrow();
+    expect(() => make('https://user:pw@app.example')).toThrow();
+    expect(() => make('https://app.example/?q=1')).toThrow();
+    expect(() => make('not a url')).toThrow();
     expect(() => make('http://localhost:3000')).not.toThrow();
   });
 });

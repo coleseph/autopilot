@@ -23,7 +23,12 @@ import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { handleSesEvent, parseSesEvent, pollEventsOnce, type QueueLike } from './events.js';
 import { addressHashes, tokenHash, TOKEN_PATTERN, type NotifyKey } from './hash.js';
-import { MemoryEmailSender, MemoryPushSender, PermanentSendError } from './senders.js';
+import {
+  MemoryEmailSender,
+  MemoryPushSender,
+  PermanentSendError,
+  SenderUnavailableError,
+} from './senders.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe', () => {
   let tdb: TestDatabase;
@@ -186,6 +191,35 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
     await tdb.pool.query("UPDATE outbox SET status = 'pending', available_at = NULL");
     await drain();
     expect(calls).toBe(1);
+  });
+
+  it('releases the claim, retries and logs an alarm event when SES is paused', async () => {
+    let paused = true;
+    const logged: unknown[] = [];
+    deps = {
+      ...deps,
+      log: { error: (...args: unknown[]) => logged.push(args) } as never,
+      email: {
+        send: (m) => {
+          if (paused)
+            return Promise.reject(new SenderUnavailableError('paused', 'SendingPausedException'));
+          mail.sent.push(m);
+          return Promise.resolve();
+        },
+      },
+    };
+    await enqueue();
+    await drain();
+    expect(mail.sent).toHaveLength(0);
+    expect(JSON.stringify(logged)).toContain('notify.sender_unavailable');
+    const claimed = await tdb.pool.query(
+      "SELECT 1 FROM notifications WHERE channel = 'email' AND sent_at IS NOT NULL",
+    );
+    expect(claimed.rows).toHaveLength(0);
+    paused = false;
+    await tdb.pool.query("UPDATE outbox SET status = 'pending', available_at = NULL");
+    await drain();
+    expect(mail.sent).toHaveLength(1);
   });
 
   it('suppresses on a complaint and counts soft bounces, three in a week suppress', async () => {
