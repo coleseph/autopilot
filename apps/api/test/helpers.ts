@@ -3,6 +3,7 @@ import {
   defineContract,
   strict,
   Id,
+  resolveNotificationPrefs,
   type Profile,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -118,6 +119,15 @@ export const fakeSupport: SupportService = {
 export const fakeNotifications: NotificationsService = {
   subscribePush: () => Promise.resolve({ id: R1 }),
   unsubscribePush: () => Promise.resolve({ removed: true }),
+  getPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  setPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  vapidKey: () => ({ publicKey: null }),
 };
 
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */

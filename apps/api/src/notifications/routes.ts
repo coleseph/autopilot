@@ -1,7 +1,10 @@
 import {
   AppError,
+  notificationsGetPrefs,
+  notificationsSetPrefs,
   notificationsSubscribePush,
   notificationsUnsubscribePush,
+  notificationsVapidKey,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal } from '../deps';
@@ -21,5 +24,14 @@ export function registerNotificationsRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, notificationsUnsubscribePush, {
     handler: (c) => svc().unsubscribePush(uid(c), c.body.endpoint),
+  });
+  defineRoute(app, notificationsGetPrefs, {
+    handler: (c) => svc().getPrefs(c.tx, uid(c)),
+  });
+  defineRoute(app, notificationsSetPrefs, {
+    handler: (c) => svc().setPrefs(c.tx, uid(c), c.body),
+  });
+  defineRoute(app, notificationsVapidKey, {
+    handler: () => Promise.resolve(svc().vapidKey()),
   });
 }

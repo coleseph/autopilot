@@ -124,7 +124,13 @@ import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './a
 import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { preferencesGet, preferencesPut } from './preferences';
-import { notificationsSubscribePush, notificationsUnsubscribePush } from './notifications';
+import {
+  notificationsGetPrefs,
+  notificationsSetPrefs,
+  notificationsSubscribePush,
+  notificationsUnsubscribePush,
+  notificationsVapidKey,
+} from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
@@ -203,6 +209,9 @@ export const routes = {
   'billing.portal': billingPortal,
   'notifications.subscribePush': notificationsSubscribePush,
   'notifications.unsubscribePush': notificationsUnsubscribePush,
+  'notifications.getPrefs': notificationsGetPrefs,
+  'notifications.setPrefs': notificationsSetPrefs,
+  'notifications.vapidKey': notificationsVapidKey,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

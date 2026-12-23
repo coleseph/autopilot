@@ -1,5 +1,6 @@
 /**
- * Web push subscribe and unsubscribe (T-717 part 3, docs/design/T-717.md sections 4 and 13).
+ * Web push subscribe and unsubscribe, and notification preferences (T-717 parts 3 and 4,
+ * docs/design/T-717.md sections 4, 8 and 13).
  *
  * - The endpoint is checked against the push-host allow-list again here, whatever the contract said.
  * - The auth secret is encrypted under the notify key with context { user_id, subscription_id,
@@ -12,11 +13,14 @@ import {
   AppError,
   MAX_PUSH_SUBSCRIPTIONS,
   parsePushEndpoint,
+  resolveNotificationPrefs,
+  storedNotificationPrefs,
+  type NotificationPrefsViewValue,
   type PushSubscribeInput,
 } from '@autopilot/contracts';
 import type { KeyManagementService } from '@autopilot/crypto';
 import { uuidv7 } from '@autopilot/crypto';
-import { pushSubscriptions, type Ciphertext, type Tx } from '@autopilot/db';
+import { pushSubscriptions, userSettings, type Ciphertext, type Tx } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../deps';
@@ -27,12 +31,23 @@ export interface NotificationsServiceOptions {
   readonly kms: KeyManagementService;
   /** The notify key. Unset: push is unavailable and subscribing fails closed. */
   readonly notifyKeyId: string | undefined;
+  /** The VAPID public key the browser subscribes with. Public by design; unset until push is set up. */
+  readonly vapidPublicKey?: string | undefined;
+}
+
+async function readPrefs(tx: Tx, userId: string): Promise<NotificationPrefsViewValue> {
+  const [row] = await tx.select().from(userSettings).where(eq(userSettings.userId, userId));
+  return resolveNotificationPrefs({
+    notificationPrefs: row?.notificationPrefs,
+    quietHours: row?.quietHours,
+    timezone: row?.timezone ?? null,
+  });
 }
 
 export function createNotificationsService(
   opts: NotificationsServiceOptions,
 ): NotificationsService {
-  const { db, kms, notifyKeyId } = opts;
+  const { db, kms, notifyKeyId, vapidPublicKey } = opts;
   return {
     async subscribePush(userId, input: PushSubscribeInput) {
       const url = parsePushEndpoint(input.endpoint);
@@ -110,6 +125,36 @@ export function createNotificationsService(
         }
         return { removed: gone.length > 0 };
       });
+    },
+
+    getPrefs: (tx, userId) => readPrefs(tx as Tx, userId),
+
+    async setPrefs(tx, userId, input) {
+      const t = tx as Tx;
+      const values = {
+        notificationPrefs: storedNotificationPrefs(input),
+        quietHours: input.quiet,
+        timezone: input.timezone,
+      };
+      await t
+        .insert(userSettings)
+        .values({ userId, ...values })
+        .onConflictDoUpdate({
+          target: userSettings.userId,
+          set: { ...values, updatedAt: new Date() },
+        });
+      // The audit row names the change, never the values (the timezone is a location hint, S1).
+      await writeAudit(t, {
+        userId,
+        actor: `user:${userId}`,
+        action: 'notify.prefs_changed',
+        target: { type: 'user', id: userId },
+      });
+      return readPrefs(t, userId);
+    },
+
+    vapidKey() {
+      return { publicKey: vapidPublicKey ?? null };
     },
   };
 }

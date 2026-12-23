@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parsePushEndpoint, PushSubscribeBody } from './notifications';
+import {
+  NotificationPrefsView,
+  parsePushEndpoint,
+  PushSubscribeBody,
+  resolveNotificationPrefs,
+  SetNotificationPrefsBody,
+  StoredNotificationPrefs,
+  storedNotificationPrefs,
+} from './notifications';
 
 /** Fixed filler bytes as unpadded base64url, so no key-shaped literal sits in the repository. */
 const b64url = (bytes: number): string =>
@@ -62,5 +70,61 @@ describe('PushSubscribeBody', () => {
     ];
     for (const b of bad)
       expect(PushSubscribeBody.safeParse(b).success, JSON.stringify(b)).toBe(false);
+  });
+});
+
+describe('notification preferences (T-717 part 4)', () => {
+  const quiet = { enabled: true, start: '22:00', end: '07:00' };
+  const body = {
+    kinds: [{ kind: 'needs_you', email: true, push: false }],
+    digestHour: 8,
+    quiet,
+    timezone: 'America/New_York',
+  };
+
+  it('accepts a normal save and rejects account kinds, duplicates and a bad zone or time', () => {
+    expect(SetNotificationPrefsBody.safeParse(body).success).toBe(true);
+    const account = { ...body, kinds: [{ kind: 'billing_blocked', email: false, push: false }] };
+    expect(SetNotificationPrefsBody.safeParse(account).success).toBe(false);
+    const twice = { ...body, kinds: [body.kinds[0], body.kinds[0]] };
+    expect(SetNotificationPrefsBody.safeParse(twice).success).toBe(false);
+    expect(SetNotificationPrefsBody.safeParse({ ...body, timezone: 'Mars/Base' }).success).toBe(
+      false,
+    );
+    expect(SetNotificationPrefsBody.safeParse({ ...body, timezone: '+02:00' }).success).toBe(false);
+    expect(SetNotificationPrefsBody.safeParse({ ...body, digestHour: 24 }).success).toBe(false);
+    const late = { ...body, quiet: { ...quiet, start: '25:00' } };
+    expect(SetNotificationPrefsBody.safeParse(late).success).toBe(false);
+    expect(SetNotificationPrefsBody.safeParse({ ...body, extra: 1 }).success).toBe(false);
+  });
+
+  it('resolves defaults for nothing stored and for corrupt values, locking account kinds on', () => {
+    const view = resolveNotificationPrefs({
+      notificationPrefs: { kinds: { needs_you: { sms: true } } },
+      quietHours: 'nope',
+      timezone: 'Not/AZone',
+    });
+    expect(view.timezone).toBe('UTC');
+    expect(view.quiet).toEqual({ enabled: true, start: '22:00', end: '07:00' });
+    expect(view.digestHour).toBe(8);
+    const byKind = Object.fromEntries(view.kinds.map((k) => [k.kind, k]));
+    expect(byKind.needs_you).toMatchObject({ email: true, push: true, locked: false });
+    expect(byKind.billing_blocked).toMatchObject({ email: true, locked: true });
+    expect(NotificationPrefsView.safeParse(view).success).toBe(true);
+  });
+
+  it('round-trips a save through the stored shape', () => {
+    const input = SetNotificationPrefsBody.parse(body);
+    const view = resolveNotificationPrefs({
+      notificationPrefs: storedNotificationPrefs(input),
+      quietHours: input.quiet,
+      timezone: input.timezone,
+    });
+    expect(view.kinds.find((k) => k.kind === 'needs_you')).toMatchObject({
+      email: true,
+      push: false,
+    });
+    expect(view.timezone).toBe('America/New_York');
+    expect(StoredNotificationPrefs.safeParse(storedNotificationPrefs(input)).success).toBe(true);
   });
 });

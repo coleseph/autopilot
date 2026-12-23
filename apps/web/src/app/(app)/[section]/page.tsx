@@ -28,6 +28,9 @@ export default async function SectionPage({ params }: Props) {
         <nav aria-label="Settings sections">
           <ul>
             <li>
+              <Link href="/settings/notifications">Notifications</Link>
+            </li>
+            <li>
               <Link href="/settings/support">Support access</Link>
             </li>
           </ul>

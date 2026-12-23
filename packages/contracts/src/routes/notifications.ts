@@ -1,12 +1,15 @@
 import { defineContract } from '../route';
 import {
+  NotificationPrefsView,
+  SetNotificationPrefsBody,
+  VapidKeyView,
   PushSubscribeBody,
   PushSubscribed,
   PushUnsubscribeBody,
   PushUnsubscribed,
 } from '../notifications';
 
-/** Web push subscription routes (docs/design/T-717.md section 4). Preference routes follow in part 4. */
+/** Web push subscription routes (docs/design/T-717.md section 4). Preferences and the VAPID key (part 4) follow. */
 export const notificationsSubscribePush = defineContract({
   id: 'notifications.subscribePush',
   method: 'POST',
@@ -26,5 +29,32 @@ export const notificationsUnsubscribePush = defineContract({
   response: PushUnsubscribed,
   auth: { kind: 'authenticated', audiences: ['web'] },
   // The service opens its own transaction, like subscribePush.
+  externalIo: true,
+});
+
+export const notificationsGetPrefs = defineContract({
+  id: 'notifications.getPrefs',
+  method: 'GET',
+  path: '/v1/notifications/prefs',
+  response: NotificationPrefsView,
+  auth: { kind: 'authenticated', audiences: ['web'] },
+});
+
+export const notificationsSetPrefs = defineContract({
+  id: 'notifications.setPrefs',
+  method: 'PUT',
+  path: '/v1/notifications/prefs',
+  body: SetNotificationPrefsBody,
+  response: NotificationPrefsView,
+  auth: { kind: 'authenticated', audiences: ['web'] },
+});
+
+export const notificationsVapidKey = defineContract({
+  id: 'notifications.vapidKey',
+  method: 'GET',
+  path: '/v1/notifications/vapid-public-key',
+  response: VapidKeyView,
+  auth: { kind: 'authenticated', audiences: ['web'] },
+  // Reads configuration only, so there is nothing to open a transaction for.
   externalIo: true,
 });
