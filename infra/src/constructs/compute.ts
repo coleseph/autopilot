@@ -4,6 +4,7 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as servicediscovery from 'aws-cdk-lib/aws-servicediscovery';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
@@ -41,7 +42,21 @@ export interface ComputeProps {
  * `privacyWorkers` runs the same workers image with `WORKER_ROLE=privacy` (T-510 G11, ADR-0026): it
  * alone may unwrap user DEKs, so the fleet that parses hostile input (email, crawled pages) cannot.
  */
-export type ServiceName = 'api' | 'workers' | 'privacyWorkers';
+export type ServiceName = 'api' | 'workers' | 'privacyWorkers' | 'web' | 'admin' | 'scanner';
+
+/**
+ * The database login each task role may connect as (T-702 part 2, migration 0057). One login per role:
+ * a role that can mint a token for one login cannot become another, and the SCP names the roles.
+ */
+export const DB_LOGIN_BY_SERVICE = {
+  api: 'autopilot_app_login',
+  workers: 'autopilot_worker_login',
+  privacyWorkers: 'autopilot_privacy_login',
+  admin: 'autopilot_support_login',
+} as const satisfies Partial<Record<ServiceName, string>>;
+export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
+/** The Service Connect namespace: `api.autopilot.internal`, `scanner.autopilot.internal`. */
+export const SERVICE_NAMESPACE = 'autopilot.internal';
 
 /**
  * Which third-party secrets each service's execution role may inject (least privilege; the Stripe
@@ -58,6 +73,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'kv-key-secret',
     // T-717: derive the unsubscribe token and suppression hashes (K_notify).
     'notify-hmac-key',
+    // T-702: the AUTH_* keys, the cookie password and the contact keys the API cannot boot without.
+    'api-auth-keys',
+    'contact-keys',
   ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [
@@ -69,9 +87,17 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'notify-hmac-key',
     // T-714: the shared crawl budget's key HMAC (not kv-key-secret, which stays API-only).
     'crawl-key-secret',
+    // T-604: sealed contact data is opened by the outreach jobs.
+    'contact-keys',
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
+  // The web app is a thin client of the API: it holds no credential of its own (T-702 5.1).
+  web: [],
+  // Staff sign-in through the WorkOS staff organization, and the session cookie seal (T-512).
+  admin: ['workos-api-key', 'admin-session-secret'],
+  // ClamAV needs nothing and is never handed a credential.
+  scanner: [],
 };
 
 /**
@@ -114,6 +140,13 @@ export class Compute extends Construct {
   public readonly taskRoles: Record<ServiceName, iam.Role>;
   public readonly securityGroups: Record<ServiceName, ec2.SecurityGroup>;
   public readonly logGroups: Record<ServiceName, logs.LogGroup>;
+  /** The one-off migrate task (T-702 section 7): its own roles, log group and security group. */
+  public readonly migrate: {
+    readonly executionRole: iam.Role;
+    readonly taskRole: iam.Role;
+    readonly logGroup: logs.LogGroup;
+    readonly securityGroup: ec2.SecurityGroup;
+  };
 
   /** Fixes task role names so the organization SCP's exemption matches them (org-guardrails.ts). */
   private readonly envName: string;
@@ -134,6 +167,9 @@ export class Compute extends Construct {
       api: mkLogs('Api'),
       workers: mkLogs('Workers'),
       privacyWorkers: mkLogs('PrivacyWorkers'),
+      web: mkLogs('Web'),
+      admin: mkLogs('Admin'),
+      scanner: mkLogs('Scanner'),
     };
 
     const { account, region } = Stack.of(this);
@@ -147,9 +183,13 @@ export class Compute extends Construct {
       api: this.createExecutionRole('Api', 'api', ecsTasks, props),
       workers: this.createExecutionRole('Workers', 'workers', ecsTasks, props),
       privacyWorkers: this.createExecutionRole('PrivacyWorkers', 'privacyWorkers', ecsTasks, props),
+      web: this.createExecutionRole('Web', 'web', ecsTasks, props),
+      admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
+      scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
     };
     this.taskRoles = this.createTaskRoles(ecsTasks, props);
     this.securityGroups = this.createSecurityGroups(props.vpc);
+    this.migrate = this.createMigrate(ecsTasks, props, removalPolicy);
   }
 
   private createCluster(props: ComputeProps, removalPolicy: RemovalPolicy): ecs.Cluster {
@@ -160,6 +200,13 @@ export class Compute extends Construct {
     });
     return new ecs.Cluster(this, 'Cluster', {
       vpc: props.vpc,
+      // Service Connect: web reaches the API, and the API and workers reach clamd, by name inside the
+      // cluster (T-702 decision 9). An HTTP namespace needs no DNS records and no hosted zone.
+      defaultCloudMapNamespace: {
+        name: SERVICE_NAMESPACE,
+        type: servicediscovery.NamespaceType.HTTP,
+        useForServiceConnect: true,
+      },
       containerInsightsV2: ecs.ContainerInsights.ENHANCED,
       executeCommandConfiguration: {
         kmsKey: props.keys.telemetry,
@@ -216,20 +263,21 @@ export class Compute extends Construct {
     const { keys, buckets } = props;
     const { account, region } = Stack.of(this);
     const objectRw = ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:DeleteObject'];
-    const dbConnect = new iam.PolicyStatement({
-      sid: 'RdsIamAuth',
-      actions: ['rds-db:connect'],
-      resources: [
-        `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/autopilot_app`,
-      ],
-    });
+    const dbConnect = (login: string): iam.PolicyStatement =>
+      new iam.PolicyStatement({
+        sid: 'RdsIamAuth',
+        actions: ['rds-db:connect'],
+        resources: [
+          `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/${login}`,
+        ],
+      });
 
     const api = this.mkTaskRole(
       'Api',
       assumedBy,
       'API task: documents, practice audio, envelope keys',
     );
-    api.addToPolicy(dbConnect);
+    api.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.api));
     api.addToPolicy(
       new iam.PolicyStatement({
         actions: objectRw,
@@ -305,7 +353,7 @@ export class Compute extends Construct {
       assumedBy,
       'Workers: traces, documents (read and write), resume sandbox; no user keys',
     );
-    workers.addToPolicy(dbConnect);
+    workers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.workers));
     workers.addToPolicy(
       new iam.PolicyStatement({
         actions: objectRw,
@@ -353,10 +401,31 @@ export class Compute extends Construct {
 
     this.addPracticeVoice(workers, props);
 
-    const privacyWorkers = this.createPrivacyWorkersRole(assumedBy, props, dbConnect);
-    for (const role of [api, workers, privacyWorkers])
+    const privacyWorkers = this.createPrivacyWorkersRole(
+      assumedBy,
+      props,
+      dbConnect(DB_LOGIN_BY_SERVICE.privacyWorkers),
+    );
+
+    // The web app reaches the API only; it holds no AWS permission at all (T-702 5.1).
+    const web = this.mkTaskRole(
+      'Web',
+      assumedBy,
+      'Web: thin client of the API; no AWS permissions',
+    );
+    // The admin console reaches the database as the support login and nothing else in AWS here: its
+    // break-glass invoke is `ConsoleRole`, attached by the services stack only once CO-15 is live.
+    const admin = this.mkTaskRole(
+      'Admin',
+      assumedBy,
+      'Admin console: support database login only; break-glass invoke is added when live (CO-15)',
+    );
+    admin.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.admin));
+    // ClamAV makes outbound signature fetches only (freshclam); it needs no AWS permission.
+    const scanner = this.mkTaskRole('Scanner', assumedBy, 'ClamAV scanner: no AWS permissions');
+    for (const role of [api, workers, privacyWorkers, web, admin, scanner])
       role.addToPolicy(this.denyLogTampering(props));
-    return { api, workers, privacyWorkers };
+    return { api, workers, privacyWorkers, web, admin, scanner };
   }
 
   /**
@@ -595,15 +664,85 @@ export class Compute extends Construct {
   private createSecurityGroups(vpc: ec2.IVpc): Record<ServiceName, ec2.SecurityGroup> {
     const mkSg = (name: string, description: string): ec2.SecurityGroup =>
       new ec2.SecurityGroup(this, `${name}Sg`, { vpc, description, allowAllOutbound: false });
-    const api = mkSg('Api', 'API tasks: ingress from the load balancer only');
-    const workers = mkSg('Workers', 'Workers: no ingress');
-    const privacyWorkers = mkSg('PrivacyWorkers', 'Privacy workers: no ingress');
-    // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages).
+    const sgs = {
+      api: mkSg('Api', 'API tasks: ingress from the load balancer only'),
+      workers: mkSg('Workers', 'Workers: no ingress'),
+      privacyWorkers: mkSg('PrivacyWorkers', 'Privacy workers: no ingress'),
+      web: mkSg('Web', 'Web tasks: ingress from the load balancer only'),
+      admin: mkSg('Admin', 'Admin console: ingress from the internal load balancer only'),
+      scanner: mkSg('Scanner', 'ClamAV: ingress from the services that scan, on 3310 only'),
+    };
+    // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages, the signature mirror).
     // TODO(T-409): per-service egress allowlists and crawler egress through a
     // proxy / AWS Network Firewall (T-005 S3); security groups cannot filter by domain.
-    for (const sg of [api, workers, privacyWorkers])
+    for (const sg of Object.values(sgs))
       sg.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS egress');
-    return { api, workers, privacyWorkers };
+    return sgs;
+  }
+
+  /**
+   * The migrate task (T-702 section 7): the api image's `migrate.js`, run once before every deploy as
+   * `autopilot_migrator_login`. Own roles, so a service role never holds the migrator's database login
+   * and the migrator never holds a service's secrets or buckets (it has none).
+   */
+  private createMigrate(
+    ecsTasks: iam.IPrincipal,
+    props: ComputeProps,
+    removalPolicy: RemovalPolicy,
+  ): Compute['migrate'] {
+    const { account, region } = Stack.of(this);
+    const logGroup = new logs.LogGroup(this, 'MigrateLogs', {
+      retention: logs.RetentionDays.THREE_MONTHS,
+      encryptionKey: props.keys.telemetry,
+      removalPolicy,
+    });
+    const executionRole = new iam.Role(this, 'MigrateExecutionRole', {
+      assumedBy: ecsTasks,
+      description: 'ECS task execution (migrate): image pull and logs only',
+    });
+    executionRole.addToPolicy(
+      new iam.PolicyStatement({ actions: ['ecr:GetAuthorizationToken'], resources: ['*'] }),
+    );
+    executionRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:BatchGetImage',
+        ],
+        resources: [`arn:aws:ecr:${region}:${account}:repository/autopilot/api`],
+      }),
+    );
+    executionRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [`${logGroup.logGroupArn}:*`],
+      }),
+    );
+    const taskRole = this.mkTaskRole(
+      'Migrate',
+      ecsTasks,
+      'Migrate task: database login as the migrator only; no buckets, keys or secrets',
+    );
+    taskRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RdsIamAuth',
+        actions: ['rds-db:connect'],
+        resources: [
+          `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/${MIGRATOR_LOGIN}`,
+        ],
+      }),
+    );
+    taskRole.addToPolicy(this.denyLogTampering(props));
+    const securityGroup = new ec2.SecurityGroup(this, 'MigrateSg', {
+      vpc: props.vpc,
+      description: 'Migrate task: no ingress; Postgres and the AWS APIs it signs tokens for',
+      allowAllOutbound: false,
+    });
+    // The signer is local (SigV4 over the task role's credentials); the task needs the ECS credential
+    // endpoint and the ECR pull path, so HTTPS egress stays open as for every other service.
+    securityGroup.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS egress');
+    return { executionRole, taskRole, logGroup, securityGroup };
   }
 
   private mkTaskRole(name: string, assumedBy: iam.IPrincipal, description: string): iam.Role {

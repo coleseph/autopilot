@@ -4,6 +4,35 @@
  */
 import { assertAddress, assertAppLink, assertBodyClean, assertHeaderSafe } from './safety.js';
 
+/**
+ * A transport refused the message for good (an unverified sender, a rejected message). Retrying
+ * cannot help, so delivery keeps the claim and the outbox is not asked to retry.
+ */
+export class PermanentSendError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = 'PermanentSendError';
+  }
+}
+
+/**
+ * The transport cannot send right now for a reason about us, not the message (SES paused or
+ * suspended, an unverified sender). Delivery releases the claim so the outbox retries, and the
+ * worker logs `notify.sender_unavailable`, which alarms.
+ */
+export class SenderUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = 'SenderUnavailableError';
+  }
+}
+
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
@@ -13,9 +42,15 @@ export interface EmailMessage {
   readonly link: string;
   /** Stable per logical notification; a transport that supports idempotency should pass it on. */
   readonly idempotencyKey: string;
+  /** For the SES configuration-set tag only (an enum value); never in a header or the body. */
+  readonly kind?: string;
+  /** The opaque unsubscribe token for List-Unsubscribe (43 base64url characters). */
+  readonly unsubscribeToken?: string;
 }
 
 export interface PushTarget {
+  /** The subscription row, so a push service's "gone" answer deletes the right one. */
+  readonly subscriptionId?: string;
   readonly endpoint: string;
   readonly p256dh: string;
   readonly authSecret: string;
@@ -26,13 +61,22 @@ export interface PushMessage {
   readonly body: string;
   readonly link: string;
   readonly idempotencyKey: string;
+  /** Push urgency: `high` for needs_you and interview, `normal` for the rest. */
+  readonly urgency?: 'high' | 'normal';
 }
 
 export interface EmailSender {
   send(message: EmailMessage): Promise<void>;
 }
+/**
+ * What a push service said. `gone`: the subscription is dead (404 or 410) or its endpoint is not on
+ * the allow-list any more, so the caller deletes it. `rejected`: a permanent refusal of this one
+ * message (413); it is not retried. Anything else that fails throws and the outbox retries.
+ */
+export type PushResult = 'sent' | 'gone' | 'rejected';
+
 export interface PushSender {
-  send(target: PushTarget, message: PushMessage): Promise<void>;
+  send(target: PushTarget, message: PushMessage): Promise<PushResult | undefined>;
 }
 
 /** Validates every message before it reaches a provider adapter. */
@@ -54,7 +98,7 @@ export function guardedPush(inner: PushSender): PushSender {
       assertHeaderSafe('title', m.title);
       assertBodyClean(m.body);
       assertAppLink(m.link);
-      await inner.send(t, m);
+      return inner.send(t, m);
     },
   };
 }
@@ -75,8 +119,8 @@ export class MemoryEmailSender implements EmailSender {
 
 export class MemoryPushSender implements PushSender {
   readonly sent: { target: PushTarget; message: PushMessage }[] = [];
-  send(target: PushTarget, message: PushMessage): Promise<void> {
+  send(target: PushTarget, message: PushMessage): Promise<PushResult> {
     this.sent.push({ target, message });
-    return Promise.resolve();
+    return Promise.resolve('sent');
   }
 }

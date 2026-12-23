@@ -49,6 +49,9 @@ export const WorkerBootSchema = z.object({
   DATABASE_URL: z.url(),
   DBOS_DATABASE_URL: optional(z.url()),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(5),
+  /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
+  DB_IAM_AUTH: optional(z.literal('1')),
+  DB_SSL_CA_FILE: optional(z.string().min(1)),
 
   /** Liveness and readiness for the container health check; loopback by default. */
   HEALTH_HOST: z.string().default('127.0.0.1'),
@@ -61,11 +64,16 @@ export const WorkerBootSchema = z.object({
   KMS_CREDENTIALS_KEY_ID: optional(kmsKey),
   /** The S3 objects CMK: Transcribe writes its output under it. */
   KMS_OBJECTS_KEY_ID: optional(kmsKey),
+  /** The notify CMK: the workers open push subscription secrets with it (T-717). */
+  KMS_NOTIFY_KEY_ID: optional(kmsKey),
   /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
   LOCAL_KMS_SEED: optional(LocalKmsSeed),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
+  /** clamd for the upload scan (T-716); both or neither. Without it uploads stay pending. */
+  CLAMD_HOST: optional(z.string().min(1)),
+  CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
   DELETION_LEDGER_BUCKET: optional(bucket),
 
   LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
@@ -94,6 +102,20 @@ export const WorkerBootSchema = z.object({
     z.string().regex(/^projects\/[a-z][a-z0-9-]{4,29}\/topics\/[A-Za-z][\w.~+%-]{2,254}$/),
   ),
 
+  /** Every retained K_notify (`1:<base64>,...`): unsubscribe tokens and suppression hashes (T-717). */
+  NOTIFY_KEYS: optional(VersionedKeys),
+  /** The one address mail is sent from (the IAM policy pins `ses:FromAddress` to it). */
+  SES_FROM_ADDRESS: optional(z.email()),
+  SES_CONFIGURATION_SET: optional(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)),
+  /** The bounce and complaint queue the notify loop drains. */
+  NOTIFY_EVENTS_QUEUE_URL: optional(
+    z
+      .url()
+      .refine((u) => new URL(u).protocol === 'https:' && /(^|\.)sqs\./.test(new URL(u).hostname)),
+  ),
+  /** The Secrets Manager id of the VAPID key pair (read on the first push). */
+  NOTIFY_VAPID_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
+
   BREAKGLASS_REVIEW_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
   BREAKGLASS_DB_LOG_GROUP: optional(z.string().regex(/^[\w#./-]{1,512}$/)),
 });
@@ -103,6 +125,7 @@ type Key = keyof z.input<typeof WorkerBootSchema>;
 /** All-or-nothing integration groups. */
 export const WORKER_GROUPS = {
   storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET'],
+  clamd: ['CLAMD_HOST', 'CLAMD_PORT'],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_BILLING_HMAC_KEYS'],
   gmail: [
     'GOOGLE_OAUTH_CLIENT_ID',
@@ -111,6 +134,15 @@ export const WORKER_GROUPS = {
     'GMAIL_PUSH_TOPIC',
   ],
   breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
+  /** Email, push and the bounce loop together (T-717): all of it, or the memory senders in dev. */
+  notify: [
+    'KMS_NOTIFY_KEY_ID',
+    'NOTIFY_KEYS',
+    'SES_FROM_ADDRESS',
+    'SES_CONFIGURATION_SET',
+    'NOTIFY_EVENTS_QUEUE_URL',
+    'NOTIFY_VAPID_SECRET_ID',
+  ],
 } as const satisfies Record<string, readonly Key[]>;
 export type WorkerGroup = keyof typeof WORKER_GROUPS;
 
@@ -173,12 +205,15 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     'KMS_DATA_KEY_ID',
     'KMS_CREDENTIALS_KEY_ID',
     'KMS_OBJECTS_KEY_ID',
+    ...WORKER_GROUPS.notify,
     'S3_QUARANTINE_BUCKET',
     'S3_DOCUMENTS_BUCKET',
     'S3_TRACES_BUCKET',
     'DELETION_LEDGER_BUCKET',
     ...WORKER_GROUPS.breakglass,
   ];
+  if (cfg.DB_IAM_AUTH !== undefined && !hasValue(raw, 'AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   if (awsKeys.some((k) => hasValue(raw, k)) && !hasValue(raw, 'AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (

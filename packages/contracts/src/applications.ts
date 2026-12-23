@@ -14,6 +14,8 @@ export const APPLICATION_STATES = [
   'drafting',
   'drafted',
   'awaiting_review',
+  /** T-708: the user approved the One-tap draft and answers; only now may the extension fill. */
+  'approved',
   'auto_ready',
   'manual_prep',
   'needs_you',
@@ -44,6 +46,10 @@ export const APPLICATION_EVENTS = [
   'start_draft',
   'draft_ready',
   'route_to_lane',
+  /** T-708: the user approves the reviewed draft (One-tap). User actor only. */
+  'approve',
+  /** T-708: the draft or answers changed after approval: back to review for a new approval. */
+  'revise',
   'start_submit',
   'submit_succeeded',
   'submit_failed_retryable',
@@ -113,7 +119,28 @@ export const TRANSITION_REASONS = [
   'outcome_unknown',
   /** The Auto runner clicked submit and then met a challenge: it may already have been submitted. */
   'submit_interrupted',
+  /** T-708: why the user skipped an application from review (a closed set, never free text). */
+  'skip_not_a_fit',
+  'skip_location',
+  'skip_compensation',
+  'skip_company',
+  'skip_already_applied',
+  'skip_other',
+  /** T-708: the draft or the answers changed after the user approved. */
+  'draft_edited',
+  'answers_changed',
 ] as const;
+/** Reasons a user may give when skipping from review (T-708). */
+export const SKIP_REASONS = [
+  'skip_not_a_fit',
+  'skip_location',
+  'skip_compensation',
+  'skip_company',
+  'skip_already_applied',
+  'skip_other',
+] as const satisfies readonly (typeof TRANSITION_REASONS)[number][];
+export type SkipReason = (typeof SKIP_REASONS)[number];
+export const SkipReasonSchema = z.enum(SKIP_REASONS);
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
 
@@ -186,6 +213,13 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /**
+   * T-716: scan one uploaded file off the request path. Ids only; the worker reads the pinned
+   * object version from the row, so a re-delivered row never scans a different object.
+   */
+  'files.scan': z
+    .object({ fileId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   /** T-602: score one practice answer (text, or voice once the speech adapter lands); ids only. */
   'workflow.practice': z
     .object({ sessionId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -255,6 +289,13 @@ export const OUTBOX_PAYLOADS = {
       stage: PrepStageSchema,
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /**
+   * T-708: the user approved a One-tap application. Consumed by T-732 (phone handoff reminder);
+   * ids and the trace carrier only.
+   */
+  'application.approved': z
+    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   'notify.needs_you': z
     .object({

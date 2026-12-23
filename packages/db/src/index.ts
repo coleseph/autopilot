@@ -24,7 +24,7 @@ export {
   type PendingActionInsert,
 } from './agents.js';
 export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
-export type { PoolOptions } from './client.js';
+export { createPool, type PoolOptions } from './client.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
 export {
@@ -49,6 +49,7 @@ export {
 } from './migrate.js';
 export * from './application-answers.js';
 export * from './contacts.js';
+export * from './notify.js';
 export * from './cover-approval.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
@@ -60,11 +61,13 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
-export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
+export { searchTitles, searchTitlesMany, scoreTitleRow, type TitleHit } from './catalog/search.js';
 export {
   mapTitleToCatalog,
+  mapTitlesToCatalog,
   TITLE_MATCH_MARGIN,
   TITLE_MATCH_MIN,
   type TitleMapping,
@@ -85,12 +88,20 @@ export {
 export {
   applyTransition,
   ApplicationNotFoundError,
+  ClientKeyReusedError,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
   type TraceRef,
 } from './applications.js';
+export {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+  type ReviseInput,
+} from './approval.js';
 export {
   claimOutbox,
   claimOutboxBatch,
@@ -112,13 +123,18 @@ export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
   claimDueBoards,
+  DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
+  loadListingHashes,
+  markPostingsSeen,
   recordBoardCheck,
   upsertDiscoveredJobs,
+  type BoardCadence,
   type BoardCheck,
   type DiscoveredJob,
   type DueBoard,
   type JobSourceDef,
+  type SeenPosting,
 } from './discovery.js';
 export * from './retention.js';
 export {
@@ -170,6 +186,7 @@ export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
 export * from './audio-sweep.js';
+export * from './files-sweep.js';
 export * from './system-checks.js';
 export * from './practice.js';
 export * from './cogs.js';
@@ -180,3 +197,14 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
+export {
+  DEFAULT_RDS_CA_FILE,
+  iamConnectionString,
+  PoolAuthError,
+  parseDbUrl,
+  poolAuthFromEnv,
+  type IamAuth,
+  type IamTokenRequest,
+  type PoolAuth,
+} from './pool-auth.js';
+export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';

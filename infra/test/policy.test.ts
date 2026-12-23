@@ -6,7 +6,7 @@ import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
-import { allStacks, asArray, build, resources } from './helpers.js';
+import { allStacks, asArray, build, nestedStacks, resources } from './helpers.js';
 
 const built = build();
 const stacks = allStacks(built);
@@ -780,9 +780,16 @@ describe('T-112 observability', () => {
       expect(names.some((n) => n.endsWith(`-${id}`))).toBe(true);
     }
     t.resourceCountIs('AWS::CloudWatch::Dashboard', 1);
-    t.hasResourceProperties('AWS::Logs::MetricFilter', {
-      FilterPattern: '{ $.event = "authz.denied" }',
-    });
+    // The per-log-group filters live in a nested stack (500-resource cap).
+    const nested = nestedStacks(stack).map((n) => Template.fromStack(n));
+    expect(nested.length).toBeGreaterThan(0);
+    expect(
+      nested.some((n) =>
+        Object.values(n.findResources('AWS::Logs::MetricFilter')).some((f) =>
+          JSON.stringify(f).includes('authz.denied'),
+        ),
+      ),
+    ).toBe(true);
   });
 });
 

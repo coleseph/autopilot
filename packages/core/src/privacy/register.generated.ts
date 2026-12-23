@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '7afb8073ceae0990c51f9eaa3bf9a7299836cf9fc8a4b2500cd4b67fdc09b2c2';
+export const REGISTER_HASH = '4acaad08a5a93681b0358a7259763f7803504a701971785c439efcf608dc4242';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1700,6 +1700,41 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'refresh_interval_s',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_modified',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_sweep_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1965,6 +2000,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'ghost_reasons',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
         cls: 'S0',
         flags: '',
       },
@@ -2584,6 +2624,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'approval_inputs',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -2642,6 +2687,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'client_key',
         cls: 'S1',
         flags: '',
       },
@@ -2756,6 +2806,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_client_key',
         cls: 'S1',
         flags: '',
       },
@@ -4503,6 +4568,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'scan_engine_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'scan_requested_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'scan_version_id',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'scan_attempts',
         cls: 'S1',
         flags: '',
       },

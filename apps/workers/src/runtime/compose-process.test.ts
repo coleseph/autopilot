@@ -12,7 +12,7 @@ import { workflowAllowed, type WorkerRole } from '../workflows/roles.js';
 import { stagingEnv } from './__fixtures__/env.js';
 import { UNCONSUMED_TOPICS, workerOutboxHandlers, workerScheduledJobs } from './compose.js';
 import { composeWorker, type ComposedWorker } from './compose-process.js';
-import { loadWorkerConfig } from './config.js';
+import { loadWorkerConfig, WORKER_GROUPS, workerGroupEnabled } from './config.js';
 import { roleHandlers, roleJobs } from './start.js';
 
 const noS3 = { send: () => Promise.reject(new Error('no network in unit tests')) };
@@ -46,19 +46,18 @@ describe('worker composition (T-701 AC 2)', () => {
     for (const topic of OUTBOX_TOPICS) {
       const roles = [general, privacy].filter((r) => r.topics.includes(topic)).length;
       const unconsumed = UNCONSUMED_TOPICS[topic] !== undefined;
-      // Notifications have no production sender until T-717 (logged at boot).
-      const later = topic.startsWith('notify.');
-      expect(roles, topic).toBe(unconsumed || later ? 0 : 1);
+      expect(roles, topic).toBe(unconsumed ? 0 : 1);
     }
   });
 
-  it('the privacy role runs every scheduled job; the general role none', () => {
-    expect(general.jobs).toEqual([]);
+  it('the privacy role runs every privacy job; the general role runs the bounce loop only', () => {
+    expect(general.jobs).toEqual(['notify.ses_events']);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',
       'privacy.audio_sweep',
       'privacy.breakglass_review',
       'privacy.deletion_scheduler',
+      'privacy.files_sweep',
       'privacy.retention_purge',
     ]);
   });
@@ -66,12 +65,27 @@ describe('worker composition (T-701 AC 2)', () => {
   it('staging uses no stand-in; resume import is the only workflow left fail-closed', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual(['notify.*', 'workflow.resume_import']);
+    expect(general.composed.disabled).toEqual(['workflow.resume_import']);
     expect(privacy.composed.disabled).toEqual([]);
   });
 
   it('every disabled tag survives the log redactor, so the boot warning names it', () => {
     const tags = [...general.composed.disabled, ...privacy.composed.disabled];
     for (const component of tags) expect(redactFields({ component }).component).toBe(component);
+  });
+});
+
+describe('notifications when the notify group is not configured (T-717)', () => {
+  it('the group is off without every variable, so the stand-in is never offered outside dev', () => {
+    expect(workerGroupEnabled(loadWorkerConfig(stagingEnv('general')), 'notify')).toBe(true);
+    const partial = { ...stagingEnv('general'), NOTIFY_VAPID_SECRET_ID: undefined };
+    // A partly set group is refused at load, by name (the all-or-nothing rule).
+    expect(() => loadWorkerConfig(partial)).toThrow(/NOTIFY_VAPID_SECRET_ID/);
+    const none = Object.fromEntries(
+      Object.entries(stagingEnv('general')).filter(
+        ([k]) => !WORKER_GROUPS.notify.some((n) => n === k),
+      ),
+    );
+    expect(workerGroupEnabled(loadWorkerConfig(none), 'notify')).toBe(false);
   });
 });

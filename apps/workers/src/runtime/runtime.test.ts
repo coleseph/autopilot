@@ -3,7 +3,7 @@ import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NotifyDeps } from '../notify/index.js';
+import type { EventDeps, NotifyDeps, QueueLike } from '../notify/index.js';
 import {
   defineWorkflow,
   restrictWorkflowRegistration,
@@ -48,6 +48,7 @@ const full: WorkerWiring = {
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
     practice: def('coach.practice'),
+    filesScan: def('files.scan'),
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
@@ -59,12 +60,14 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
+  filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
     broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
     source: { fetch: () => Promise.resolve({ lines: [], coveredUntil: new Date(0) }) },
     page: () => undefined,
   },
   notify: {} as NotifyDeps,
+  notifyEvents: { deps: {} as EventDeps, queue: {} as QueueLike },
   gmail: {} as GmailWorker,
 };
 const WIRED_JOBS = [
@@ -72,9 +75,10 @@ const WIRED_JOBS = [
   'privacy.audio_sweep',
   'privacy.breakglass_review',
   'privacy.deletion_scheduler',
+  'privacy.files_sweep',
   'privacy.retention_purge',
 ];
-const GENERAL_JOBS = ['discovery.closed_job_sweep'];
+const GENERAL_JOBS = ['discovery.closed_job_sweep', 'notify.ses_events'];
 
 const engine = () => ({
   configure: vi.fn(),
@@ -284,7 +288,7 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
 
   const entries = Object.entries(SCHEDULED_JOB_ROLES);
 
-  it('every privacy job is a privacy workflow name; the only general job is the closed-job sweep', () => {
+  it('every privacy job is a privacy workflow name; the general jobs are the closed-job sweep and the bounce loop', () => {
     for (const [name, role] of entries.filter(([, r]) => r === 'privacy')) {
       expect(role, name).toBe('privacy');
       expect(workflowAllowed('privacy', name), name).toBe(true);
@@ -310,6 +314,10 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
       expect(jobAllowed(role, 'toString')).toBe(false);
       expect(() => jobsForRole(role, { 'privacy.unlisted': job })).toThrow(WorkerRoleError);
     }
+  });
+
+  it('the abandoned upload sweep runs hourly (T-716)', () => {
+    expect(workerScheduledJobs(full)['privacy.files_sweep']?.everyMs).toBe(60 * 60_000);
   });
 
   it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {

@@ -407,6 +407,11 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     expect((await enrol('AGENT-CODE-0001')).statusCode).toBe(200);
     expect((await call('GET', '/')).statusCode).toBe(200);
     expect((await call('GET', '/staff')).statusCode).toBe(403);
+    expect((await call('GET', '/outbox')).statusCode).toBe(403);
+    expect(
+      (await call('POST', '/outbox/requeue', { form: { id: grantId, ticketRef: 'X-1' } }))
+        .statusCode,
+    ).toBe(403);
   });
 
   it('ends a session at once when the member is disabled', async () => {
@@ -517,6 +522,53 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       [consumer],
     );
     expect(lifted.rowCount).toBe(1);
+  });
+
+  it('lists dead outbox rows for an admin without payloads and requeues one with a ticket (T-711)', async () => {
+    const dead = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO outbox (user_id, topic, payload, idempotency_key, status, attempts, last_error_code)
+       VALUES ($1, 'workflow.ghost_timer', $2, 'k:admin-dead', 'dead', 8, 'Timeout') RETURNING id`,
+      [consumer, JSON.stringify({ applicationId: grantId, userId: consumer, days: 7 })],
+    );
+    const id = dead.rows[0]?.id ?? '';
+    await signInThroughSso('admin');
+    const csrf0 = await csrfFromMfa();
+    nextCounter = 700;
+    await call('POST', '/mfa/assert/options', { csrf: csrf0 });
+    await call('POST', '/mfa/assert/verify', {
+      body: { response: { id: await keyId() } },
+      csrf: csrf0,
+    });
+    const list = await call('GET', '/outbox');
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain(id);
+    expect(list.body).toContain('workflow.ghost_timer');
+    expect(list.body).toContain('Timeout');
+    expect(list.body).not.toContain(consumer); // neither the user nor the payload
+    const csrf = list.body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const form = { id, ticketRef: 'SUP-9' };
+    expect((await call('POST', '/outbox/requeue', { form })).statusCode).toBe(400);
+    expect(
+      (await call('POST', '/outbox/requeue', { form: { ...form, ticketRef: 'no!', _csrf: csrf } }))
+        .statusCode,
+    ).toBe(400);
+    const ok = await call('POST', '/outbox/requeue', { form: { ...form, _csrf: csrf } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toContain('Requeued');
+    expect(ok.body).not.toContain(id); // no longer dead
+    expect(
+      (await call('POST', '/outbox/requeue', { form: { ...form, _csrf: csrf } })).statusCode,
+    ).toBe(404);
+    const row = await ctx.pool.query<{ status: string; attempts: number }>(
+      'SELECT status, attempts FROM outbox WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ status: 'pending', attempts: 0 });
+    const audited = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'support.outbox.requeue' AND target_id = $2 AND actor = $3",
+      [consumer, id, `support:${adminId}`],
+    );
+    expect(audited.rowCount).toBe(1);
   });
 
   it('expires an idle session and sends security headers on every response', async () => {

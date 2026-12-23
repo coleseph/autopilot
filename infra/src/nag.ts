@@ -66,6 +66,40 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ],
     reason: RESOURCE_SCOPED,
   },
+  ...['Web', 'Admin', 'Scanner'].map((name): Ack => ({
+    path: `Compute/${name}ExecutionRole`,
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
+      res(`${c.arnOf(`Compute/${name}Logs`)}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  })),
+  {
+    path: 'Compute/MigrateExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('Compute/MigrateLogs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'MigrateTask',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'The environment holds only non-secret settings (IAM auth switch, region, database host and login). ' +
+      'The task has no password: it signs a short-lived token with its task role.',
+  },
+  ...['apiTask', 'webTask', 'workersTask', 'privacy-workersTask', 'adminTask', 'scannerTask'].map(
+    (path) => ({
+      path,
+      ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+      reason:
+        'The plain environment holds only settings (hosts, regions, ARNs, bucket names, ports); every ' +
+        'credential is a Secrets Manager field injected by the execution role (test/services.test.ts keeps ' +
+        'secret names out of it).',
+    }),
+  ),
   {
     path: 'Compute/ApiTaskRole',
     ids: (c) => [

@@ -91,6 +91,8 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
   'privacy.breakglass_review': 'privacy',
   /** T-602 (CO-14): every 15 min, deletes every version of practice audio past retention. */
   'privacy.audio_sweep': 'privacy',
+  /** T-716 (AC 4): hourly, removes pending uploads older than 24 h with every quarantine version. */
+  'privacy.files_sweep': 'privacy',
   /** T-602 (AC 5): daily, records whether the AWS AI services opt-out policy is in effect. */
   'privacy.ai_optout_check': 'privacy',
   /**
@@ -99,6 +101,11 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
    * role and runs in the general service.
    */
   'discovery.closed_job_sweep': 'general',
+  /**
+   * T-717: drains the SES bounce and complaint queue into the email suppression list. It sits with
+   * the sender (the general service), holds no data key and deletes nothing.
+   */
+  'notify.ses_events': 'general',
 } as const satisfies Record<string, WorkerRole>);
 export type ScheduledJobName = keyof typeof SCHEDULED_JOB_ROLES;
 
