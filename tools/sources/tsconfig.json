@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "target": "ES2022"
+  },
+  "include": ["*.ts"]
+}

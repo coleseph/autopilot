@@ -37,6 +37,14 @@ export const SYSTEM_SCOPES = {
   billing_sync: { subject: 'user', description: 'Sync a user’s plan and limits from Stripe' },
   /** Notifications for one user (T-509). */
   notification_send: { subject: 'user', description: 'Send a notification to a user' },
+  /**
+   * Records email suppressions from SES bounce and complaint events (T-717): notify_suppress and
+   * notify_soft_bounce only. No user: the address is a hash and the event belongs to no session.
+   */
+  notification_suppress: {
+    subject: 'none',
+    description: 'Suppress an email address after a bounce or complaint',
+  },
   /** Workflow steps acting for one user (T-107). */
   workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
   /** Sign-in lookup of a users row by its WorkOS id, before the user is known (T-103). Served by the app_auth_user_id() SECURITY DEFINER function (no cross-user policy). */

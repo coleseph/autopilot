@@ -331,7 +331,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authExtensionToken, {
     handler: async (ctx) => {
       await versionOk(ctx.extensionVersion);
-      return completePairing(s(), ctx.body.code, ctx.body.codeVerifier, ctx.traceId);
+      return completePairing(
+        s(),
+        ctx.body.code,
+        ctx.body.codeVerifier,
+        ctx.traceId,
+        ctx.body.installationId,
+      );
     },
   });
   defineRoute(app, authExtensionRefresh, {

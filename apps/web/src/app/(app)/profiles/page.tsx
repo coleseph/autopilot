@@ -85,7 +85,8 @@ function Row({ card }: { card: ProfileCard }) {
   return (
     <li>
       <h3>
-        {card.name} {card.isDefault ? <Badge tone="neutral">Default</Badge> : null}{' '}
+        <Link href={`/profiles/${card.id}`}>{card.name}</Link>{' '}
+        {card.isDefault ? <Badge tone="neutral">Default</Badge> : null}{' '}
         {card.archived ? <Badge tone="attention">Archived</Badge> : null}
       </h3>
       <p>{card.autonomy}</p>

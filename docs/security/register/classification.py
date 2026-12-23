@@ -74,7 +74,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
     ("pairing_id", "S1", "", "groups every refresh-token row of one paired device"),
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
-    ("device_label", "S2"), ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("device_label", "S2"),
+    ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
+    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),
@@ -486,6 +488,18 @@ table("notifications", "Platform", "user", "T-509", "90 days", U(
     ("dedupe_key", "S1"), ("sent_at", "S1")))
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
+table("notification_unsubscribe_tokens", "Platform", "system", "T-717", "with the user (deleted with the account)", [
+    ("id", "S0", "", "uuid v7"), ("user_id", "S1", "", "FK; reached only through the notify_* definer functions"),
+    ("token_hash", "S2", "H", "HMAC-SHA-256 under K_notify of the derived token; the token is never stored"),
+    ("generation", "S0", "", "bumped to invalidate the old link (email change)"), ("key_version", "S0"),
+    ("created_at", "S0"), ("updated_at", "S0")], rls=True)
+table("email_suppressions", "Platform", "system", "T-717", "kept indefinitely (delivery proof)", G(
+    ("address_hash", "S2", "H", "HMAC of the normalised address; the address is never stored or logged"),
+    ("reason", "S0", "", "hard_bounce | complaint | soft_bounce_repeat | staff"),
+    ("source_message_id_hash", "S1", "H", "HMAC of the SES message id, for support lookups"),
+    ("key_version", "S0")), rls=True)
+table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on write)", G(
+    ("address_hash", "S2", "H", "HMAC of the normalised address"), ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
     ("session_epoch", "S0", "", "raised to end every session of the member")))

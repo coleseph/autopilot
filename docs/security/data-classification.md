@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1031 columns: 5 S3, 69 S2, 615 S1, 342 S0.
+96 tables, 1051 columns: 5 S3, 72 S2, 618 S1, 356 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -109,6 +109,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`dbos_workflow_state`](#dbos_workflow_state) | Platform | system | no | S1 | T-107 | 30 days after completion |
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
+| [`notification_unsubscribe_tokens`](#notification_unsubscribe_tokens) | Platform | system | yes | S2 | T-717 | with the user (deleted with the account) |
+| [`email_suppressions`](#email_suppressions) | Platform | system | yes | S2 | T-717 | kept indefinitely (delivery proof) |
+| [`email_soft_bounces`](#email_soft_bounces) | Platform | system | yes | S2 | T-717 | 7 days (pruned on write) |
 | [`staff_users`](#staff_users) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
@@ -186,6 +189,7 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `pairing_id` | S1 |  | groups every refresh-token row of one paired device |
 | `used_at` | S1 |  | set on rotation; a second presentation is reuse (TM-EXT-03) |
 | `device_label` | S2 |  |  |
+| `installation_id` | S1 |  | random id of one extension install (T-726); links a user's own re-pairs, grants nothing |
 | `audience` | S1 |  |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |
@@ -1795,6 +1799,46 @@ Owner **user** · RLS **yes** · item T-509 · retention: until revoked or expir
 | `enc_auth_secret` | S2 | K |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### notification_unsubscribe_tokens
+
+Owner **system** · RLS **yes** · item T-717 · retention: with the user (deleted with the account)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | FK; reached only through the notify_* definer functions |
+| `token_hash` | S2 | H | HMAC-SHA-256 under K_notify of the derived token; the token is never stored |
+| `generation` | S0 |  | bumped to invalidate the old link (email change) |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### email_suppressions
+
+Owner **system** · RLS **yes** · item T-717 · retention: kept indefinitely (delivery proof)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `address_hash` | S2 | H | HMAC of the normalised address; the address is never stored or logged |
+| `reason` | S0 |  | hard_bounce \| complaint \| soft_bounce_repeat \| staff |
+| `source_message_id_hash` | S1 | H | HMAC of the SES message id, for support lookups |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### email_soft_bounces
+
+Owner **system** · RLS **yes** · item T-717 · retention: 7 days (pruned on write)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `address_hash` | S2 | H | HMAC of the normalised address |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 #### staff_users
 

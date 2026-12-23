@@ -7,7 +7,8 @@ import {
   startPairing,
   type PairingDeps,
 } from './pairing.js';
-import { EXT_ID, fakeSession, testCrypto } from './test-helpers.js';
+import { createPairingMeta } from './pairing-state.js';
+import { EXT_ID, fakeArea, fakeSession, testCrypto } from './test-helpers.js';
 import { createTokenStore, TOKENS_KEY } from './tokens.js';
 
 const REDIRECT = `https://${EXT_ID}.chromiumapp.org/pair`;
@@ -15,6 +16,8 @@ const CODE = 'c'.repeat(32);
 
 function setup(answer: (url: URL) => string | undefined | Promise<never>) {
   const session = fakeSession();
+  const local = fakeArea();
+  const meta = createPairingMeta(local, testCrypto);
   const tokens = createTokenStore({ session, refresh: () => Promise.reject(new Error('unused')) });
   const exchange = vi.fn<PairingDeps['exchange']>(() =>
     Promise.resolve({ accessToken: 'a', refreshToken: 'r'.repeat(40), expiresIn: 900 }),
@@ -32,8 +35,9 @@ function setup(answer: (url: URL) => string | undefined | Promise<never>) {
     },
     exchange,
     tokens,
+    meta,
   };
-  return { deps, session, exchange, launched: () => launched };
+  return { deps, session, exchange, local, meta, launched: () => launched };
 }
 
 const echo = (u: URL, over: Record<string, string> = {}) => {

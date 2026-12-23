@@ -138,6 +138,8 @@ export const authExtensionToken = defineContract({
   body: strict({
     code: z.string().min(16).max(128),
     codeVerifier: z.string().min(43).max(128),
+    /** Random id of this extension install (T-726); a re-pair from it replaces the old pairing. */
+    installationId: z.uuid().optional(),
   }),
   response: ExtensionTokenPair,
   auth: { kind: 'public' },
