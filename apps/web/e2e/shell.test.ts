@@ -1660,7 +1660,7 @@ describe('experience bank (T-721)', () => {
       await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
-    ).violations.map((v) => `${v.id}: ${v.help}`);
+    ).violations.map((v) => `${v.id}: ${v.help} ${JSON.stringify(v.nodes.map((n) => n.target))}`);
   const signedIn = () =>
     browser.newContext({
       extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
