@@ -2077,7 +2077,7 @@ describe('settings security (T-723)', () => {
     const page = await context.newPage();
     await page.goto(`${webBase}/settings/security`);
     await page.getByRole('button', { name: 'Sign out this session' }).click();
-    await page.getByRole('status').waitFor();
+    await page.locator('main').getByRole('status').waitFor();
     expect(calls).toContain('DELETE /v1/auth/sessions/sess-other');
     await page.getByRole('button', { name: 'Remove this device' }).click();
     await page.getByText('That device can no longer use your account.').waitFor();
@@ -2425,7 +2425,7 @@ describe('settings data (T-723)', () => {
     await page.goto(`${webBase}/settings/data`);
     await page.getByLabel(/Type DELETE to confirm/).fill('please');
     await page.getByRole('button', { name: 'Delete my account' }).click();
-    await page.getByRole('alert').waitFor();
+    await page.locator('main').getByRole('alert').waitFor();
     expect(calls.some((c) => c.startsWith('POST /v1/privacy/deletion'))).toBe(false);
     await context.close();
   });
