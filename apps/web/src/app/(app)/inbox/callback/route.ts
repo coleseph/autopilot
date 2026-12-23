@@ -15,7 +15,15 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const state = q.get('state');
   // A relative Location keeps the visitor on the host they came in on, whatever the proxy says.
   const to = (qs: string) =>
-    new NextResponse(null, { status: 303, headers: { location: `/inbox?${qs}` } });
+    new NextResponse(null, {
+      status: 303,
+      headers: {
+        location: `/inbox?${qs}`,
+        // The request URL carried an auth code: keep the response out of caches. The shell's
+        // global Referrer-Policy (strict-origin-when-cross-origin) already sends no path or query.
+        'cache-control': 'no-store',
+      },
+    });
   if (q.get('error') !== null) return to('notice=declined');
   if (code === null || state === null) return to('error=invalid');
   const res = await completeConnect(await serverDeps(), code, state);

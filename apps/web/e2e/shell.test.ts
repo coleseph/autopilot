@@ -2131,7 +2131,12 @@ describe('inbox (T-723)', () => {
   it('completes the connection from Google and starts in preview mode', async () => {
     const context = await signedIn();
     const page = await context.newPage();
-    await page.goto(`${webBase}/inbox/callback?code=abc&state=st_1`);
+    const landed = await page.goto(`${webBase}/inbox/callback?code=abc&state=st_1`);
+    const redirect = await landed?.request().redirectedFrom()?.response();
+    expect(redirect?.status()).toBe(303);
+    expect(redirect?.headers()['cache-control']).toBe('no-store');
+    expect(redirect?.headers()['referrer-policy']).not.toBe('unsafe-url');
+    expect(redirect?.headers().location).toBe('/inbox?notice=connected');
     await page.getByText(/Gmail is connected/).waitFor();
     expect(bodies).toContainEqual({ code: 'abc', state: 'st_1' });
     expect(page.url()).not.toContain('code=');
