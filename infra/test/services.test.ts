@@ -225,6 +225,8 @@ describe('services stack', { timeout: 60_000 }, () => {
       dataKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/data',
       credentialsKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/creds',
       objectsKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/objects',
+      importKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/import',
+      resumeExtractFunction: 'autopilot-dev-resume-extract',
       documentsBucket: 'autopilot-dev-documents',
       quarantineBucket: 'autopilot-dev-quarantine',
       tracesBucket: 'autopilot-dev-traces',

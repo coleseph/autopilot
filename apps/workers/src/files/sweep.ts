@@ -5,10 +5,16 @@
  *
  * Objects go first, so a failed delete leaves the row and the next run retries; a row that turned
  * clean or quarantined between the list and the delete survives, because the definer function
- * deletes only rows that are still pending and still past 24 h. Idempotent. Audited like the audio
+ * deletes only rows that are still pending and still past 24 h. Then it queues a fresh `files.scan`
+ * row for each scan that stalled (design section 4). Idempotent. Audited like the audio
  * sweep: one `data.delete` line with counts, never a file name or key.
  */
-import { finishAbandonedUploads, listAbandonedUploads, type DataAccess } from '@autopilot/db';
+import {
+  finishAbandonedUploads,
+  listAbandonedUploads,
+  requeueStalledScans,
+  type DataAccess,
+} from '@autopilot/db';
 import { currentTraceId, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import type { QuarantineStore } from './quarantine-store.js';
@@ -22,6 +28,8 @@ export interface FilesSweepSummary {
   readonly failed: number;
   /** True when the batch cap stopped the run before it ran dry. */
   readonly more: boolean;
+  /** Stalled scans (pending, requested over an hour ago, under the attempts cap) queued again. */
+  readonly requeued: number;
 }
 
 export async function runFilesSweep(deps: {
@@ -66,6 +74,12 @@ export async function runFilesSweep(deps: {
     );
   }
 
+  // After the delete, so a file about to be removed is not queued for a scan. Ids only.
+  const requeued = await deps.data.withSystemTx(
+    { ...request, reason: 'files sweep requeue' },
+    (tx) => requeueStalledScans(tx, FILES_SWEEP_BATCH),
+  );
+
   if (deleted > 0 || failed > 0) {
     await deps.data.withSystemTx({ ...request, reason: 'files sweep audit' }, (tx) =>
       writeAudit(tx, {
@@ -83,5 +97,5 @@ export async function runFilesSweep(deps: {
       }),
     );
   }
-  return { deleted, failed, more };
+  return { deleted, failed, more, requeued };
 }

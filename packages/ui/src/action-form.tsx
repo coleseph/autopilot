@@ -27,12 +27,20 @@ export function ActionForm({
   submitLabel,
   initial = { ok: true },
   className,
+  variant = 'primary',
+  pendingText = 'Saving…',
+  disabled = false,
   children,
 }: {
   readonly action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
   readonly submitLabel: string;
   readonly initial?: ActionResult;
   readonly className?: string;
+  /** `secondary` for a quiet action beside a primary one (a skip next to an add), `danger` for ending or removing. */
+  readonly variant?: 'primary' | 'secondary' | 'danger';
+  readonly pendingText?: string;
+  /** Keeps the submit button off, for an action the user cannot take yet. */
+  readonly disabled?: boolean;
   readonly children: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, initial);
@@ -53,11 +61,11 @@ export function ActionForm({
       {!state.ok ? <ErrorSummary errors={problems} focusKey={state} /> : null}
       <FormErrorsContext value={fieldErrors}>{children}</FormErrorsContext>
       <div className="ap-form-actions">
-        <Button type="submit" pending={pending}>
+        <Button type="submit" variant={variant} pending={pending} disabled={disabled}>
           {submitLabel}
         </Button>
         <InlineStatus tone={state.ok ? 'success' : 'danger'}>
-          {pending ? 'Saving…' : (state.message ?? '')}
+          {pending ? pendingText : (state.message ?? '')}
         </InlineStatus>
       </div>
     </form>

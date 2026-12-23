@@ -182,6 +182,10 @@ export const jobs = pgTable(
     index('jobs_title_recall_idx')
       .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
       .where(sql`closed_at is null and enrich_status = 'done'`),
+    // T-705: the match fan-out's "new job since the last run" probe per title.
+    index('jobs_title_enriched_idx')
+      .on(t.titleId, t.enrichedAt)
+      .where(sql`closed_at is null and enrich_status = 'done'`),
     check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
   ],
 );

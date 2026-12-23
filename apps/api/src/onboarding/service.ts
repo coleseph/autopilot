@@ -7,7 +7,13 @@ import {
   type OnboardingStep,
   type StepOutcome,
 } from '@autopilot/core';
-import { onboardingSteps, profilePreferences, profiles, type Tx } from '@autopilot/db';
+import {
+  enqueueOnboardingMatches,
+  onboardingSteps,
+  profilePreferences,
+  profiles,
+  type Tx,
+} from '@autopilot/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { AnswersService } from '../answers/types';
@@ -86,6 +92,8 @@ export function createOnboardingService(deps: {
           target: [onboardingSteps.userId, onboardingSteps.step],
           set: { outcome, completedAt: new Date() },
         });
+      // T-705 D2: the first results must not wait for the fan-out. Once per profile ever (key).
+      if (stepId === 'targets' && outcome === 'done') await enqueueOnboardingMatches(tx, userId);
       return view(tx, userId);
     },
   };

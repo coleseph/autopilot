@@ -40,6 +40,10 @@ export interface EnvInputs {
   readonly dataKeyArn: string;
   readonly credentialsKeyArn: string;
   readonly objectsKeyArn: string;
+  /** Resume import staging keys (T-203, ADR-0026 amendment). */
+  readonly importKeyArn: string;
+  /** The no-egress resume extractor Lambda (T-203 section 4.1). */
+  readonly resumeExtractFunction: string;
   readonly documentsBucket: string;
   readonly quarantineBucket: string;
   readonly tracesBucket: string;
@@ -95,6 +99,7 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         WORKOS_CLIENT_ID: services.workosClientId ?? '',
         KMS_DATA_KEY_ID: i.dataKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
+        KMS_IMPORT_KEY_ID: i.importKeyArn,
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         FILES_ENDPOINT: `https://${i.hosts.files}`,
@@ -115,6 +120,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         LLM_ALLOW_LIVE: '1',
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         KMS_OBJECTS_KEY_ID: i.objectsKeyArn,
+        KMS_IMPORT_KEY_ID: i.importKeyArn,
+        RESUME_EXTRACT_FUNCTION: i.resumeExtractFunction,
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,

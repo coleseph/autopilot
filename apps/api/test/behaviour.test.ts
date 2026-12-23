@@ -482,3 +482,42 @@ describe('security event logging (ASVS V16.3)', () => {
     expect(logged.traceId).toBe(res.json<{ error: { traceId: string } }>().error.traceId);
   });
 });
+
+describe('last active (T-705 D6)', () => {
+  const recording = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      db: {
+        withUserTx: async <T>(_u: string, fn: (tx: object) => Promise<T>) => fn({}),
+        ping: () => Promise.resolve(),
+        markActive: (_tx: object, userId: string) => {
+          calls.push(userId);
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+
+  it('marks a signed-in web request active, in its transaction', async () => {
+    const r = recording();
+    const app = await testApp({ db: r.db });
+    const res = await app.inject({ method: 'GET', url: '/v1/widgets', headers: as(USER_A) });
+    expect(res.statusCode).toBe(200);
+    expect(r.calls).toEqual([USER_A]);
+  });
+
+  it('does not mark extension, anonymous or refused requests', async () => {
+    const r = recording();
+    const app = await testApp({ db: r.db });
+    await app.inject({
+      method: 'GET',
+      url: `/v1/widgets/${R1}`,
+      headers: as(USER_A, { 'x-test-audience': 'extension' }),
+    });
+    await app.inject({ method: 'GET', url: '/v1/widgets' });
+    // Owned by A: B's request is refused before the handler, and the stamp is not written.
+    await app.inject({ method: 'GET', url: `/v1/widgets/${R1}`, headers: as(USER_B) });
+    expect(r.calls).toEqual([]);
+  });
+});

@@ -66,6 +66,8 @@ export const WorkerBootSchema = z.object({
   KMS_OBJECTS_KEY_ID: optional(kmsKey),
   /** The notify CMK: the workers open push subscription secrets with it (T-717). */
   KMS_NOTIFY_KEY_ID: optional(kmsKey),
+  /** Resume import staging keys (T-203, ADR-0026 amendment); general role only. */
+  KMS_IMPORT_KEY_ID: optional(kmsKey),
   /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
   LOCAL_KMS_SEED: optional(LocalKmsSeed),
   S3_QUARANTINE_BUCKET: optional(bucket),
@@ -102,6 +104,16 @@ export const WorkerBootSchema = z.object({
     z.string().regex(/^projects\/[a-z][a-z0-9-]{4,29}\/topics\/[A-Za-z][\w.~+%-]{2,254}$/),
   ),
 
+  /**
+   * Shared crawl budget (T-714, ADR-0027): the ElastiCache Valkey endpoint as `rediss://host:6379`
+   * (`redis://` only in dev and test), the workers' IAM cache user (output KvWorkersUser), the cache
+   * name for the IAM token, and the HMAC secret for crawl keys (`crawl-key-secret`, never the API's).
+   * Without them board crawling stays off: it never runs on a per-process budget.
+   */
+  CRAWL_KV_URL: optional(z.string().regex(/^rediss?:\/\/[^\s]+$/)),
+  CRAWL_KV_KEY_SECRET: optional(z.string().min(32)),
+  CRAWL_KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+  CRAWL_KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
   /** Every retained K_notify (`1:<base64>,...`): unsubscribe tokens and suppression hashes (T-717). */
   NOTIFY_KEYS: optional(VersionedKeys),
   /** The one address mail is sent from (the IAM policy pins `ses:FromAddress` to it). */
@@ -125,6 +137,8 @@ export const WorkerBootSchema = z.object({
   NOTIFY_ALLOW_USER_IDS: optional(z.string().max(2000)),
 
   BREAKGLASS_REVIEW_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
+  /** The no-egress resume extractor Lambda (T-203 section 4.1); name or ARN. */
+  RESUME_EXTRACT_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
   BREAKGLASS_DB_LOG_GROUP: optional(z.string().regex(/^[\w#./-]{1,512}$/)),
 });
 export type WorkerBootConfig = Readonly<z.output<typeof WorkerBootSchema>>;
@@ -142,6 +156,7 @@ export const WORKER_GROUPS = {
     'GMAIL_PUSH_TOPIC',
   ],
   breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
+  crawl: ['CRAWL_KV_URL', 'CRAWL_KV_KEY_SECRET'],
   /** Email, push and the bounce loop together (T-717): all of it, or the memory senders in dev. */
   notify: [
     'KMS_NOTIFY_KEY_ID',
@@ -191,6 +206,24 @@ function groupsFor(role: WorkerRole): Partial<Record<WorkerGroup, readonly strin
   return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
 }
 
+/** The crawl store: IAM over TLS outside dev and test; a plain local Valkey only in dev and test. */
+function crawlIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const url = cfg.CRAWL_KV_URL;
+  if (url === undefined) return [];
+  const issues: Issue[] = [];
+  if (url.startsWith('rediss://')) {
+    for (const k of ['CRAWL_KV_USER', 'CRAWL_KV_CACHE_NAME', 'AWS_REGION'] as const)
+      if (!hasValue(raw, k))
+        issues.push({ path: k, message: 'is required with a rediss:// crawl store' });
+  } else if (!isLocalEnv(cfg.ENV)) {
+    issues.push({
+      path: 'CRAWL_KV_URL',
+      message: 'must be rediss:// (IAM over TLS) outside dev and test',
+    });
+  }
+  return issues;
+}
+
 function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   const issues: Issue[] = [];
   if (cfg.LLM_MODE === 'record')
@@ -214,6 +247,8 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     'KMS_CREDENTIALS_KEY_ID',
     'KMS_OBJECTS_KEY_ID',
     ...WORKER_GROUPS.notify,
+    'KMS_IMPORT_KEY_ID',
+    'RESUME_EXTRACT_FUNCTION',
     'S3_QUARANTINE_BUCKET',
     'S3_DOCUMENTS_BUCKET',
     'S3_TRACES_BUCKET',
@@ -234,6 +269,7 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
       path: 'KMS_CREDENTIALS_KEY_ID',
       message: 'is required with Gmail outside dev and test',
     });
+  issues.push(...resumeImportIssues(raw, cfg));
   if (hasValue(raw, 'KMS_OBJECTS_KEY_ID') && !workerGroupEnabled(cfg, 'storage'))
     issues.push({
       path: 'KMS_OBJECTS_KEY_ID',
@@ -242,9 +278,34 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   return issues;
 }
 
+/**
+ * Resume import (T-203): the general role only. The extractor needs the storage buckets, and
+ * outside dev and test a real import key (the local KMS cannot be used there).
+ */
+function resumeImportIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const issues: Issue[] = [];
+  const set = (['KMS_IMPORT_KEY_ID', 'RESUME_EXTRACT_FUNCTION'] as const).filter((k) =>
+    hasValue(raw, k),
+  );
+  if (cfg.WORKER_ROLE !== 'general') {
+    for (const k of set) issues.push({ path: k, message: 'is for the general role only' });
+    return issues;
+  }
+  if (!hasValue(raw, 'RESUME_EXTRACT_FUNCTION')) return issues;
+  if (!workerGroupEnabled(cfg, 'storage'))
+    issues.push({ path: 'RESUME_EXTRACT_FUNCTION', message: 'needs the storage buckets' });
+  if (!isLocalEnv(cfg.ENV) && !hasValue(raw, 'KMS_IMPORT_KEY_ID'))
+    issues.push({
+      path: 'KMS_IMPORT_KEY_ID',
+      message: 'is required with RESUME_EXTRACT_FUNCTION outside dev and test',
+    });
+  return issues;
+}
+
 function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, groupsFor(cfg.WORKER_ROLE)),
+    ...crawlIssues(raw, cfg),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
     ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
     ...llmIssues(raw, cfg),

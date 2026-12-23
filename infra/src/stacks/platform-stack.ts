@@ -54,6 +54,8 @@ export class PlatformStack extends Stack {
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
+  /** The no-egress resume extractor (T-203); the general workers invoke it. */
+  public readonly resumeSandbox: ResumeSandbox;
   public readonly appSecrets: AppSecrets;
   public readonly alarmTopic: sns.ITopic;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
@@ -151,11 +153,11 @@ export class PlatformStack extends Stack {
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
     cache.grantConnect(this.compute.taskRoles.workers, 'workers');
 
-    const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
+    const resumeSandbox = (this.resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
       vpc,
       logKey: this.keys.telemetry,
-    });
+    }));
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
     // The Auto lane runner (T-409 part 3). Deployed only once its private attempt API URL is set.
@@ -169,7 +171,9 @@ export class PlatformStack extends Stack {
       const hostName = new URL(config.autoRunnerApiUrl).hostname;
       // 3b-2: the runner lives in its own VPC (firewalled egress) and reaches the attempt API only
       // through PrivateLink. `egressIsolated` flips in 3b-2c, after the dev soak.
-      const runnerCidr = config.name === 'prod' ? '10.31.0.0/23' : '10.30.0.0/23';
+      const runnerCidr = { dev: '10.30.0.0/23', staging: '10.32.0.0/23', prod: '10.31.0.0/23' }[
+        config.name
+      ];
       runnerNetwork = new RunnerNetwork(this, 'RunnerNetwork', {
         config,
         logKey: this.keys.telemetry,

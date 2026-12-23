@@ -4,7 +4,7 @@
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { CredentialCipher } from '@autopilot/crypto';
+import { CredentialCipher, ImportKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
 import {
   createGatewayEmailModel,
@@ -20,9 +20,17 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
+import {
+  CRAWL_KEY_PREFIX,
+  createValkeyKv,
+  createValkeyKvWithIam,
+  iamTokenProvider,
+} from '@autopilot/kv';
 import type { Gateway } from '@autopilot/llm-gateway';
+import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
+import { LambdaClient } from '@aws-sdk/client-lambda';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { SQSClient } from '@aws-sdk/client-sqs';
@@ -33,6 +41,7 @@ import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/in
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
+import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
@@ -53,6 +62,7 @@ import {
   type QueueLike,
 } from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
+import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
@@ -206,6 +216,53 @@ function buildBilling(ctx: WorkerCtx) {
   };
 }
 
+/** IAM over TLS (ElastiCache); a plain local Valkey only in dev and test (config checks the url). */
+function connectCrawlStore(ctx: WorkerCtx) {
+  const { cfg } = ctx;
+  const url = cfg.CRAWL_KV_URL ?? '';
+  const keySecret = cfg.CRAWL_KV_KEY_SECRET ?? '';
+  if (!url.startsWith('rediss://')) {
+    localOnly(ctx, 'a local crawl store without IAM', 'local-crawl-store');
+    return Promise.resolve(createValkeyKv({ url, keySecret, keyPrefix: CRAWL_KEY_PREFIX }));
+  }
+  const user = cfg.CRAWL_KV_USER ?? '';
+  return createValkeyKvWithIam({
+    url,
+    keySecret,
+    keyPrefix: CRAWL_KEY_PREFIX,
+    username: user,
+    token: iamTokenProvider({
+      cacheName: cfg.CRAWL_KV_CACHE_NAME ?? '',
+      userId: user,
+      region: cfg.AWS_REGION ?? '',
+    }),
+  });
+}
+
+/**
+ * T-301/T-714: board crawling on the shared per-host budget. Off without the crawl store: N tasks
+ * on per-process budgets would multiply the load on each ATS host (AB-04), so it never falls back.
+ */
+function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
+  const { cfg } = ctx;
+  // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
+  // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
+  if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
+    ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
+    return undefined;
+  }
+  const crawl = deferredCrawlStore(connectCrawlStore(ctx));
+  ctx.closers.push(() => crawl.close());
+  return {
+    registry: boardConnectors(),
+    runtime: createWorkerDiscoveryRuntime({
+      userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
+      budgetStore: crawl.store,
+      log: ctx.log,
+    }),
+  };
+}
+
 /**
  * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
  * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
@@ -271,18 +328,35 @@ function buildNotify(
 }
 
 /**
- * T-203: still refused until the worker can read the stored file and reach the sandbox (the next
- * PR); the key side exists (ADR-0026 amendment, per-import keys under the import CMK). The import
- * fails at extraction with a code the user sees, and no file is read.
+ * T-203 resume import. Runs only with the clean bucket, the sandbox Lambda and the import key
+ * (ADR-0026 amendment: per-import staging keys, never a user DEK). Without them it fails closed:
+ * the import ends at extraction with a code the user sees, and no file is read.
  */
-function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import'); // fails closed until file read and sandbox
-  const refuse = () => Promise.reject(new WorkerCompositionError('resume import is not wired yet'));
+function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
+  const { cfg } = ctx;
+  const fn = cfg.RESUME_EXTRACT_FUNCTION;
+  if (fn === undefined || !workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('workflow.resume_import'); // needs the clean bucket and the sandbox Lambda
+    const refuse = () =>
+      Promise.reject(new WorkerCompositionError('resume import is not configured'));
+    return registerResumeImport({
+      data: ctx.data,
+      importKeys: { create: refuse, open: refuse },
+      readFile: () => Promise.resolve(new Uint8Array()),
+      extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+      gateway,
+    });
+  }
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_IMPORT_KEY_ID, 'resume import keys', 'import');
+  const keys = new ImportKeyService(kms, keyId);
   return registerResumeImport({
     data: ctx.data,
-    importKeys: { create: refuse, open: refuse },
-    readFile: () => Promise.resolve(new Uint8Array()),
-    extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+    importKeys: {
+      create: (userId, importId) => keys.create(userId, importId),
+      open: (userId, importId, wrapped) => keys.open(userId, importId, wrapped),
+    },
+    readFile: createS3ResumeReader(s3Client(ctx), cfg.S3_DOCUMENTS_BUCKET ?? ''),
+    extract: createLambdaExtractor(ctx.clients.lambda ?? new LambdaClient(ctx.region), fn),
     gateway,
   });
 }
@@ -294,14 +368,13 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
-  // Board crawling waits for the shared crawl budget store in the worker config (T-703 part 2b).
-  ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
+  const discovery = buildDiscovery(ctx);
   const built = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
     data,
     workflows: {
-      resumeImport: failClosedResumeImport(ctx, gateway),
+      resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
       prepareAnswers: registerPrepareAnswers({
@@ -328,7 +401,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(built ? { notify: built.notify } : {}),
     ...(built?.events ? { notifyEvents: built.events } : {}),
     ...(gmail ? { gmail } : {}),
-    // Scheduled work (T-703 part 2). Board crawling needs the shared crawl budget store (part 2b).
+    // Scheduled work (T-703 part 2).
+    ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     enrich: { data, gateway },
     embed: { data, embedder },
