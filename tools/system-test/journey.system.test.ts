@@ -26,7 +26,12 @@ run('core journey (T-728)', () => {
   let pool: pg.Pool | undefined;
   let api: Api;
   let objectDir: string;
-  const ctx: { profileId?: string; importId?: string } = {};
+  const ctx: {
+    profileId?: string;
+    importId?: string;
+    matchId?: string;
+    applicationId?: string;
+  } = {};
 
   beforeAll(async () => {
     const admin = new pg.Pool({ connectionString: BASE, max: 1 });
@@ -76,7 +81,9 @@ run('core journey (T-728)', () => {
     const titleId = rows[0]?.id;
     expect(titleId, 'the curated catalog has Software Engineer').toBeDefined();
     const profile = await api.profiles.create({
-      body: { name: 'Engineering', titles: [{ titleId: titleId ?? '' }] },
+      // The scripted persona scores in the 60s against the fixture posting; a threshold below
+      // that keeps the match in the queue rather than in `held`.
+      body: { name: 'Engineering', titles: [{ titleId: titleId ?? '' }], fitThreshold: 50 },
     });
     ctx.profileId = profile.id;
   });
@@ -114,6 +121,12 @@ run('core journey (T-728)', () => {
         };
       },
     });
+    // The user reviews the import and confirms each fact; only confirmed facts are citable.
+    const bank = await api.experience.get({});
+    const facts = bank.items.flatMap((it) => it.facts);
+    expect(facts.length, 'the import produced facts').toBeGreaterThanOrEqual(4);
+    for (const f of facts)
+      await api.experience.factUpdate({ params: { factId: f.id }, body: { verified: true } });
   });
   it('3. discovers a fixture posting and queues it', async () => {
     if (pool === undefined || fixtures === undefined || ctx.profileId === undefined)
@@ -160,5 +173,40 @@ run('core journey (T-728)', () => {
         return { done: q.items.length > 0, seen: `queue ${String(q.items.length)}` };
       },
     });
+    const q = await api.queue.list({ params: { profileId } });
+    const item = q.items.find((i) => i.title === 'Senior Software Engineer');
+    expect(item, 'the fixture posting is in the queue').toBeDefined();
+    ctx.matchId = item?.matchId;
+  });
+  it('4. accepts the match and drafts materials that cite only real facts', async () => {
+    if (pool === undefined || ctx.matchId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const accepted = await api.queue.accept({ params: { matchId: ctx.matchId } });
+    expect(accepted.created).toBe(true);
+    const applicationId = accepted.applicationId;
+    ctx.applicationId = applicationId;
+    await waitFor('draft ready for review', {
+      pool: db,
+      timeoutMs: 180_000,
+      probe: async () => {
+        const r = await db.query<{ state: string }>(
+          'SELECT state FROM applications WHERE id = $1',
+          [applicationId],
+        );
+        const state = r.rows[0]?.state ?? 'missing';
+        return { done: state === 'awaiting_review', seen: `application ${state}` };
+      },
+    });
+    const review = await api.applications.review({ params: { applicationId } });
+    const known = new Set(review.context.facts.map((f) => f.id));
+    const bullets = review.resume.sections.flatMap((sec) => sec.bullets);
+    expect(bullets.length, 'the tailored resume has bullets').toBeGreaterThan(0);
+    for (const b of bullets) {
+      expect(b.factIds.length, `"${b.text}" cites a fact`).toBeGreaterThan(0);
+      for (const id of b.factIds) expect(known.has(id), `"${b.text}" cites ${id}`).toBe(true);
+    }
+    for (const id of review.coverLetter?.factIds ?? [])
+      expect(known.has(id), `cover letter cites ${id}`).toBe(true);
   });
 });
