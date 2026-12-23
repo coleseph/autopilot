@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   BURN_SLOS,
   BURN_WINDOWS,
+  EMF_DIMENSION_SETS,
   EMF_NAMESPACE,
   OPS_ALARMS,
   SLO,
@@ -142,6 +143,10 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Threshold: 0.072,
       EvaluationPeriods: 1,
     });
+    // Low-traffic guard: under the minimum the share is 0.
+    expect(JSON.stringify(named('slo-availability-burn-page-long')?.['Metrics'])).toContain(
+      `IF(t >= ${String(SLO.availabilityMinRequests)}`,
+    );
     expect(named('slo-availability-burn-ticket-short')).toMatchObject({ Threshold: 0.03 });
   });
 
@@ -159,6 +164,34 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       expect(body, row).toContain(`## ${row}`);
     for (const id of T718_ALARM_IDS) expect(byName(id), id).toBeDefined();
     expect(body).toContain('Security, platform and SLO alarms');
+  });
+
+  it('every alarm on an EMF metric reads a dimension set the instrument publishes', () => {
+    const reads: { metric: string; dims: string[] }[] = [];
+    const collect = (m: Props) => {
+      if (m['Namespace'] === EMF_NAMESPACE && typeof m['MetricName'] === 'string')
+        reads.push({
+          metric: m['MetricName'],
+          dims: ((m['Dimensions'] as { Name: string }[] | undefined) ?? [])
+            .map((d) => d.Name)
+            .sort(),
+        });
+    };
+    for (const a of alarms) {
+      collect(a);
+      for (const q of (a['Metrics'] as { MetricStat?: { Metric: Props } }[] | undefined) ?? [])
+        if (q.MetricStat) collect(q.MetricStat.Metric);
+    }
+    const emf = reads.filter((r) => r.metric.includes('.'));
+    expect(emf.length).toBeGreaterThan(10);
+    for (const r of emf) {
+      const sets = EMF_DIMENSION_SETS[r.metric];
+      expect(sets, r.metric).toBeDefined();
+      expect(
+        sets?.some((s) => JSON.stringify(s) === JSON.stringify(r.dims)),
+        `${r.metric} [${r.dims.join(',')}]`,
+      ).toBe(true);
+    }
   });
 
   it('adds no metric filter for instrument metrics (D1)', () => {

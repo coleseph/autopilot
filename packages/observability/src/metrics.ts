@@ -92,9 +92,20 @@ const NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 const registered = new Set<string>();
 const rollupsByName = new Map<string, readonly (readonly string[])[]>();
 
+const dimensionsByName = new Map<string, readonly (readonly string[])[]>();
+
 /** The extra dimension sets of an instrument, each sorted (the EMF exporter reads them). */
 export function metricRollups(name: string): readonly (readonly string[])[] {
   return rollupsByName.get(name) ?? [];
+}
+
+/**
+ * Every dimension set an instrument publishes (its attributes, then its rollups), each sorted;
+ * undefined for a name never defined. Tests compare it with EMF_DIMENSION_SETS in alert-rules.ts,
+ * so an alarm never reads a dimension set nothing publishes.
+ */
+export function metricDimensionSets(name: string): readonly (readonly string[])[] | undefined {
+  return dimensionsByName.get(name);
 }
 
 function checkSpec<A extends MetricAttribute, O extends string>(spec: InstrumentSpec<A, O>): void {
@@ -114,6 +125,10 @@ function checkSpec<A extends MetricAttribute, O extends string>(spec: Instrument
           `metric ${spec.name}: rollup attribute ${a} is not declared`,
         );
   registered.add(spec.name);
+  dimensionsByName.set(spec.name, [
+    [...(spec.attributes as readonly string[])].sort(),
+    ...(spec.rollups ?? []).map((r) => [...(r as readonly string[])].sort()),
+  ]);
   if (spec.rollups !== undefined)
     rollupsByName.set(
       spec.name,

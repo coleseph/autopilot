@@ -5,7 +5,13 @@
  * id, never a URL. A path no contract matches counts as `unmatched`.
  */
 import { routeTable } from '@autopilot/contracts';
-import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
+import {
+  EmfMetricExporter,
+  initMetrics,
+  metricDimensionSets,
+  type MetricsHandle,
+} from '@autopilot/observability';
+import { EMF_DIMENSION_SETS } from '@autopilot/observability/alert-rules';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CALLERS, runMatrix } from './authz-matrix';
@@ -132,5 +138,10 @@ describe('per-route request metrics (T-718 AC 1)', () => {
       }),
     ]);
     expect(JSON.stringify(docs)).not.toContain(USER_A);
+  });
+
+  it('the SLO instruments publish the dimension sets the alarms read (T-718 §5)', () => {
+    for (const name of ['api.slo.requests', 'api.slo.duration'])
+      expect(metricDimensionSets(name), name).toEqual(EMF_DIMENSION_SETS[name]);
   });
 });

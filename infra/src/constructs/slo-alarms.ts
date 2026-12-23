@@ -201,7 +201,8 @@ export class SloAlarms extends Construct {
           alarm(
             `slo-availability-burn-${w.severity}-${win}`,
             new cw.MathExpression({
-              expression: 'FILL(e, 0) / t',
+              // Low traffic: under the minimum, the share is 0, so a lone 5xx never pages.
+              expression: `IF(t >= ${String(SLO.availabilityMinRequests)}, FILL(e, 0) / t, 0)`,
               usingMetrics: {
                 e: emfMetric('api.slo.requests', { dims: { status_class: '5xx' }, minutes }),
                 t: emfMetric('api.slo.requests', { minutes }),

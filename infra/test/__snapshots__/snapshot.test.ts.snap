@@ -9566,7 +9566,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/de3c6373a15936c61f6e62c40c33175e208aea7db7a3a885573097971c3bba62.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/abb9a3de68fd580f668d62b97d96912b1e328a24bd7d3f80868c9b93520e1bd1.json",
             ],
           ],
         },
@@ -23014,7 +23014,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/a3bd46efb8efd2d223a626dcf56a21c9d48dc68413c54da3421b3345a57f7eef.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/a30e8ed4d1469a94b089e96b4849a764c8970feed99307cd65806e131ae55894.json",
             ],
           ],
         },

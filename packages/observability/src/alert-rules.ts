@@ -138,6 +138,8 @@ export const EMF_NAMESPACE = 'Autopilot/App';
 export const SLO = {
   /** api.slo.requests: share of responses that are not 5xx. */
   availabilityTarget: 0.995,
+  /** Below this many requests in a window the 5xx share counts as 0, so one error at night never pages. */
+  availabilityMinRequests: 20,
   /** p95 of api.slo.duration, latency_class standard and llm, 3 of 5 one-minute periods. */
   latencyStandardMs: 800,
   latencyLlmMs: 20_000,
@@ -200,3 +202,18 @@ export const T718_ALARM_IDS = [
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
 ] as const;
+
+/**
+ * The EMF dimension sets each alarm-read metric must publish (sorted names; `[]` is the total).
+ * An alarm cannot sum dimensions, so it reads one of these exactly. The infra test checks every
+ * alarm reads a listed set; the instrument tests check each instrument publishes its sets.
+ */
+export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  'api.slo.requests': [['status_class'], []],
+  'api.slo.duration': [['latency_class']],
+  'outbox.oldest_pending_seconds': [[]],
+  'discovery.boards_fresh_ratio': [[]],
+  'review.backlog_oldest_seconds': [[]],
+  'workflow.runs': [['outcome', 'workflow'], ['outcome']],
+  'llm.calls': [['model', 'outcome'], ['outcome']],
+};
