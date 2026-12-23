@@ -797,8 +797,11 @@ CARRYOVERS = [
     {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
-    {"id": "CO-23", "sourcePr": 429, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "first-prod-deploy",
+    {"id": "CO-23", "sourcePr": 429, "status": "open", "fixPr": None, "owner": "S5", "dueOn": "first-prod-deploy",
      "summary": "TM-SUP-02: provenance attestations on the service images."},
     {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
      "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
+    {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
+                "definition as the k >= 5 promotion rule."},
 ]
