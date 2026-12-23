@@ -2346,7 +2346,7 @@ describe('agents (T-724)', () => {
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
-  let st: Record<string, string> = {};
+  let st = new Map<string, string>();
   let killed = false;
   let copyChannel = false;
   const calls: string[] = [];
@@ -2381,8 +2381,8 @@ describe('agents (T-724)', () => {
       } else if (url.startsWith('/v1/agents/actions?')) {
         send(200, {
           items: [
-            view(PENDING, st[PENDING] ?? 'pending_approval', 'Hi Pat, I admire your team.'),
-            view(APPROVED, st[APPROVED] ?? 'approved', 'Second draft.'),
+            view(PENDING, st.get(PENDING) ?? 'pending_approval', 'Hi Pat, I admire your team.'),
+            view(APPROVED, st.get(APPROVED) ?? 'approved', 'Second draft.'),
             view(DONE, 'executed', 'Old draft.'),
           ],
           nextCursor: null,
@@ -2409,10 +2409,10 @@ describe('agents (T-724)', () => {
             });
             return;
           }
-          st[id] = 'approved';
+          st.set(id, 'approved');
           send(200, { id, status: 'approved' });
         } else if (m[2] === 'reject') {
-          st[id] = 'rejected';
+          st.set(id, 'rejected');
           send(200, { id, status: 'rejected' });
         } else {
           send(200, {
@@ -2442,7 +2442,7 @@ describe('agents (T-724)', () => {
     await waitFor(webBase);
   });
   beforeEach(() => {
-    st = {};
+    st = new Map();
     killed = false;
     copyChannel = false;
     calls.length = 0;
