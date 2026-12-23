@@ -15,7 +15,6 @@
     "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
-    "G8: 16 threat(s) or abuse case(s) not re-reviewed",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -102,9 +101,9 @@
       "title": "Restore drill under RTO and RPO"
     },
     "G8": {
-      "blocking": 1,
+      "blocking": 0,
       "excepted": false,
-      "ok": false,
+      "ok": true,
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {

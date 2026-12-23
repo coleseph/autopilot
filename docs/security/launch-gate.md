@@ -13,7 +13,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
-| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
+| G8 | Threat model and abuse cases re-reviewed | pass | 0 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
@@ -53,10 +53,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 ### G7 Restore drill under RTO and RPO
 
 - no restore drill recorded
-
-### G8 Threat model and abuse cases re-reviewed
-
-- 16 threat(s) or abuse case(s) not re-reviewed
 
 ### G9 ATS and aggregator terms reviewed
 
