@@ -93,7 +93,7 @@ describe('phone checks fail on a broken page (negative fixture)', () => {
     );
     expect((await tapTargetViolations(page)).join('\n')).toContain('"Tiny" is 20px tall');
     expect(await horizontalOverflow(page)).toBeGreaterThan(0);
-    await page.close();
+    await page.context().close();
   });
 
   it('passes a page with a tall button and no overflow', async () => {
@@ -101,7 +101,7 @@ describe('phone checks fail on a broken page (negative fixture)', () => {
     await page.setContent('<!doctype html><button style="height:48px">Fine</button>');
     expect(await tapTargetViolations(page)).toEqual([]);
     expect(await horizontalOverflow(page)).toBe(0);
-    await page.close();
+    await page.context().close();
   });
 });
 
@@ -111,7 +111,7 @@ describe('core screens on a phone', () => {
     await page.goto(base + path);
     await page.locator('h1').waitFor();
     expect(await tapTargetViolations(page)).toEqual([]);
-    await page.close();
+    await page.context().close();
   });
 
   it.each(SCREENS)('%s: nothing scrolls sideways at 320px', async (_name, path) => {
@@ -147,7 +147,7 @@ describe('drawer navigation on a phone', () => {
     await page.keyboard.press('Escape');
     await drawer.waitFor({ state: 'hidden' });
     expect(await menu.evaluate((b) => b === document.activeElement)).toBe(true);
-    await page.close();
+    await page.context().close();
   });
 
   it('opens from the keyboard and a tap on a link closes it', async () => {
@@ -162,6 +162,6 @@ describe('drawer navigation on a phone', () => {
     await drawer.getByRole('link', { name: 'Inbox', exact: true }).tap();
     await page.waitForURL('**/inbox');
     await drawer.waitFor({ state: 'hidden' });
-    await page.close();
+    await page.context().close();
   });
 });
