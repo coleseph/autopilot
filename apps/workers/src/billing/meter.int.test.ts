@@ -84,6 +84,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
     for (let i = 0; i < 3; i += 1) await usage(pro2, 'applications_submitted', 2);
     await usage(free, 'applications_submitted', 0);
 
+    // The scheduler's timeout already fired: nothing is sent, and every row is still there next run.
+    const stop = new AbortController();
+    stop.abort();
+    await expect(
+      reportMeterUsage({ data, stripe, now: () => NOW }, stop.signal),
+    ).resolves.toMatchObject({ sent: 0, local: 0, expired: 0 });
+
     const expired: number[] = [];
     const first = await reportMeterUsage({
       data,

@@ -48,8 +48,9 @@ const SENDER_UNAVAILABLE_CODES = new Set([
 const errorName = (error: unknown): string =>
   typeof error === 'object' && error !== null && 'name' in error ? String(error.name) : '';
 
+/** The List-Unsubscribe target: the one-click POST route, which never acts on a GET. */
 export function unsubscribeUrl(appOrigin: string, token: string, kind: string): string {
-  return `${appOrigin}/u/${token}?k=${kind}`;
+  return `${appOrigin}/u/${token}/one-click?k=${kind}`;
 }
 
 /** The opaque value of the message-id header: a hash of the outbox key, with no ids in it. */

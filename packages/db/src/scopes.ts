@@ -45,6 +45,14 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Suppress an email address after a bounce or complaint',
   },
+  /**
+   * The public unsubscribe redeem (T-717): calls notify_unsubscribe only, which resolves the
+   * token to a user inside the definer. No user is named, so the scope is subjectless.
+   */
+  notification_unsubscribe: {
+    subject: 'none',
+    description: 'Redeem an unsubscribe link from an email',
+  },
   /** Workflow steps acting for one user (T-107). */
   workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
   /** Sign-in lookup of a users row by its WorkOS id, before the user is known (T-103). Served by the app_auth_user_id() SECURITY DEFINER function (no cross-user policy). */
@@ -129,6 +137,11 @@ export const SYSTEM_SCOPES = {
   },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
+  /**
+   * Scheduled job leases (T-703): claims a due job in job_runs and records its outcome. Policy:
+   * job_runs_scheduler. The table holds job names and timings only, no user data.
+   */
+  job_scheduler: { subject: 'none', description: 'Claim and record scheduled job runs' },
   /**
    * Seed and version the global question intent catalog, and read the exemplar review queue
    * (T-205). Cross-user access is only the aggregate function app_intent_exemplar_candidates

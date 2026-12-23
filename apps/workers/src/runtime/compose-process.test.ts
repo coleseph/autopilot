@@ -50,8 +50,17 @@ describe('worker composition (T-701 AC 2)', () => {
     }
   });
 
-  it('the privacy role runs every privacy job; the general role runs the bounce loop only', () => {
-    expect(general.jobs).toEqual(['notify.ses_events']);
+  it('each role runs its scheduled jobs; board crawling waits for the crawl budget store', () => {
+    expect([...general.jobs].sort()).toEqual([
+      'billing.meter_report',
+      'billing.reconcile',
+      'discovery.closed_job_sweep',
+      'discovery.dedupe',
+      'discovery.embed_jobs',
+      'discovery.enrich',
+      'inbox.gmail_poll',
+      'notify.ses_events',
+    ]);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',
       'privacy.audio_sweep',
@@ -62,10 +71,10 @@ describe('worker composition (T-701 AC 2)', () => {
     ]);
   });
 
-  it('staging uses no stand-in, and the resume import runs with its bucket, sandbox and key', () => {
+  it('staging uses no stand-in; the resume import runs, board crawling is left off', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual([]);
+    expect(general.composed.disabled).toEqual(['discovery.crawl', 'discovery.registry_health']);
     expect(privacy.composed.disabled).toEqual([]);
   });
 

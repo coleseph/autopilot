@@ -6,11 +6,18 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  PageHeader,
+  Select,
+  StatGroup,
+  StatTile,
+  Textarea,
   VisuallyHidden,
 } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { loadInsights } from '../../lib/insights-api.js';
+import { topCard } from '../../lib/insights-view.js';
 import { NAV_SECTIONS } from '../../lib/nav.js';
 import { loadNeedsYou } from '../../lib/needs-you-api.js';
 import {
@@ -21,7 +28,7 @@ import {
 } from '../../lib/needs-you-view.js';
 import {
   InsightUnavailableError,
-  getInsightSource,
+  getRegisteredInsightSource,
   type InsightCard,
 } from '../../today/insight.js';
 import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/source.js';
@@ -59,7 +66,7 @@ function AnswerField({ item }: { item: NeedsYouItem }) {
     return (
       <label htmlFor={id}>
         Your answer{' '}
-        <select id={id} name="text" required defaultValue="">
+        <Select id={id} name="text" required defaultValue="">
           <option value="" disabled>
             Choose one
           </option>
@@ -68,14 +75,14 @@ function AnswerField({ item }: { item: NeedsYouItem }) {
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     );
   }
   return (
     <>
       <label htmlFor={id}>Your answer</label>
-      <textarea
+      <Textarea
         id={id}
         name="text"
         rows={4}
@@ -234,8 +241,18 @@ async function QueueSections() {
       </>
     );
   }
+  const count = (s: TodayView['oneTap']): string => String(s.entries.length + s.more);
   return (
     <>
+      <StatGroup>
+        <StatTile label="Ready to review" value={count(view.oneTap)} href="#one-tap-heading" />
+        <StatTile
+          label="Interviews to schedule"
+          value={count(view.interviews)}
+          href="#interviews-heading"
+        />
+        <StatTile label="Follow-ups due" value={count(view.followUps)} href="#follow-ups-heading" />
+      </StatGroup>
       <QueueSection
         id="one-tap-heading"
         heading="Ready to review"
@@ -268,7 +285,14 @@ async function InsightSlot() {
   let card: InsightCard | null = null;
   let insightFailed = false;
   try {
-    card = await getInsightSource().top();
+    const registered = getRegisteredInsightSource();
+    if (registered !== undefined) {
+      card = await registered.top();
+    } else {
+      const res = await loadInsights(await serverDeps());
+      if (res.ok) card = topCard(res.value);
+      else insightFailed = true;
+    }
   } catch (e) {
     if (!(e instanceof InsightUnavailableError)) throw e;
     insightFailed = true;
@@ -280,7 +304,15 @@ export default async function TodayPage({ searchParams }: Props) {
   const q = await searchParams;
   return (
     <>
-      <h1>Today</h1>
+      <PageHeader
+        title="Today"
+        description="What needs you, what is ready, and what is waiting."
+        actions={
+          <a className="ap-button" href="/applications">
+            All applications
+          </a>
+        }
+      />
       <Banner error={one(q.error)} notice={one(q.notice)} />
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>
         <NeedsYouSection />

@@ -67,13 +67,13 @@ import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
-import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
 import { createInsightsService } from './insights/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
+import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createCatalogService } from './catalog/service.js';
@@ -251,21 +251,21 @@ function buildStorage(ctx: Ctx) {
     localOnly(ctx, 'the in-memory object store', 'memory-object-store');
     store = createMemoryObjectStore(cfg.ENV);
   }
-  let scanner: Scanner;
-  if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
-    scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
-  } else {
-    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
-    scanner = createEicarScanner();
-  }
   const filesRepo = createDrizzleFilesRepo(ctx.data);
-  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store, scanner }) };
+  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store }) };
 }
 
 /** T-604: suppression must work wherever outreach does. */
 function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   if (ctx.cfg.CONTACT_KEYS !== undefined) return ctx.cfg.CONTACT_KEYS;
   localOnly(ctx, 'an ephemeral contact key', 'ephemeral-contact-key');
+  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
+}
+
+/** T-717: unsubscribe links must work wherever email is sent. Dev and test get a per-process key. */
+function buildNotifyKeys(ctx: Ctx) {
+  if (ctx.cfg.NOTIFY_KEYS !== undefined) return ctx.cfg.NOTIFY_KEYS;
+  localOnly(ctx, 'an ephemeral notify key', 'ephemeral-notify-key');
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
@@ -342,7 +342,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),
-    notifications: createNotificationsService({ db, kms: keys.kms, notifyKeyId: keys.notifyKeyId }),
+    notifications: createNotificationsService({
+      db,
+      kms: keys.kms,
+      notifyKeyId: keys.notifyKeyId,
+      vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
+    }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),
@@ -353,6 +358,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     onboarding: createOnboardingService({ answers }),
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
+    notify: createNotifyService({ data, keys: buildNotifyKeys(ctx) }),
     agents: createAgentsApiService({
       db: data,
       killSwitch: switches.agents,

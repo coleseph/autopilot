@@ -257,7 +257,7 @@ EVIDENCE = {
         {"kind": "test", "path": "packages/observability/src/audit.int.test.ts", "name": "rolls back with the action"},
     ],
     "V1.3.4": [
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+        {"kind": "test", "path": "packages/files/src/content.test.ts", "name": "rejects SVG or HTML bytes hidden behind a text extension"},
     ],
     "V5.1.1": [
         {"kind": "doc", "path": "docs/runbooks/file-uploads.md", "heading": "Policy per purpose (ASVS V5.1.1; source: `apps/api/src/files/policy.ts`)"},
@@ -266,14 +266,15 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "declared type must match extension and be allowed for the purpose"},
     ],
     "V5.2.2": [
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "mismatched extension/content is rejected and the object is removed (AC 2)"},
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "SVG or HTML bytes hidden behind a text extension are rejected"},
+        {"kind": "test", "path": "packages/files/src/content.test.ts", "name": "rejects a file whose bytes do not match its extension (AC 2)"},
+        {"kind": "test", "path": "apps/workers/src/files/scan.int.test.ts", "name": "discards a file whose content does not match its type, and audits it"},
+        {"kind": "test", "path": "packages/files/src/content.test.ts", "name": "rejects SVG or HTML bytes hidden behind a text extension"},
     ],
     "V5.2.3": [
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "DOCX: valid is accepted; zip bomb, too many entries, macros and path traversal are rejected"},
+        {"kind": "test", "path": "packages/files/src/content.test.ts", "name": "DOCX: a valid one passes; zip bomb, too many entries, macros and a missing body fail"},
     ],
     "V5.3.1": [
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "clean PDF is released from quarantine and downloadable as an attachment"},
+        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "a clean row is reported as is, and download works once the worker marked it clean"},
         {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "downloadUrl refuses server-encrypted objects (served through getServerObject)"},
     ],
     "V5.3.2": [
@@ -286,8 +287,8 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/api/test/files-disposition.test.ts", "name": "T-510: test for ASVS V5.4.2 the name in Content-Disposition is RFC 6266 and 8187 encoded"},
     ],
     "V5.4.3": [
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "EICAR test file is quarantined and never served (AC 1)"},
-        {"kind": "test", "path": "apps/api/test/files.test.ts", "name": "a scanner failure fails closed: the file stays pending in quarantine"},
+        {"kind": "test", "path": "apps/workers/src/files/scan.int.test.ts", "name": "moves an infected file to review, marks it quarantined, audits it, never promotes it"},
+        {"kind": "test", "path": "apps/workers/src/files/scan.int.test.ts", "name": "leaves the file pending and promotes nothing when the scanner is down (AC 3)"},
     ],
     # V16.3.2-4: denials are log-only by design. The `authz-denial-spike` alarm reads the `authz.denied`
     # log line, so a scan cannot flood audit_events; the catalog action of that name is not emitted.

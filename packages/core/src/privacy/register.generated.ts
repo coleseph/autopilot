@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '4acaad08a5a93681b0358a7259763f7803504a701971785c439efcf608dc4242';
+export const REGISTER_HASH = 'c9ed7edb2819d11e379c3533d3cbf7a30c39265df5c6c112cb658296e98a93a4';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4837,6 +4837,63 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'job_runs',
+    owner: 'system',
+    retention: 'kept (one row per scheduled job)',
+    columns: [
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locked_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locked_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_started_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_ok_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'llm_spend_days',
     owner: 'system',
     retention: '35 days (pruned by llm_budget_reserve)',
@@ -5755,6 +5812,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'address_hash',
         cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'message_hash',
+        cls: 'S1',
         flags: 'H',
       },
       {

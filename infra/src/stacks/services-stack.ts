@@ -13,7 +13,7 @@ import {
   ADMIN_PORT,
   API_PORT,
   CLAMD_PORT,
-  SECRET_ENV,
+  secretEnvFor,
   WEB_PORT,
   WORKERS_HEALTH_PORT,
   deployEnv,
@@ -22,6 +22,7 @@ import {
   type AppService,
   type EnvInputs,
 } from '../constructs/service-env.js';
+import type { MailStack } from './mail-stack.js';
 import type { PlatformStack } from './platform-stack.js';
 
 export interface ServicesStackProps extends StackProps {
@@ -29,6 +30,8 @@ export interface ServicesStackProps extends StackProps {
   readonly platform: PlatformStack;
   /** Digests of the images to run: required, never a default (T-702 section 5). */
   readonly images: ImageDigests;
+  /** Present when the environment sends notifications (T-717 part 5c). */
+  readonly mail?: MailStack;
 }
 
 /** The scanner is infrastructure other services depend on: it never runs fewer than one task. */
@@ -70,7 +73,7 @@ export class ServicesStack extends Stack {
 
   constructor(scope: Construct, id: string, props: ServicesStackProps) {
     super(scope, id, props);
-    const { config, platform, images } = props;
+    const { config, platform, images, mail } = props;
     const { domain } = config.services;
     if (domain === undefined) throw new Error(`${config.name}: services need ${config.name}Domain`);
     this.platform = platform;
@@ -95,6 +98,11 @@ export class ServicesStack extends Stack {
       breakerFunction: broker.functionName,
       reviewerFunction: reviewer.functionName,
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
+      notifyKeyArn: platform.keys.notify.keyArn,
+      ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
+      ...(config.services.vapidPublicKey === undefined
+        ? {}
+        : { vapidPublicKey: config.services.vapidPublicKey }),
       version: images.api.slice('sha256:'.length, 'sha256:'.length + 12),
     };
 
@@ -144,7 +152,7 @@ export class ServicesStack extends Stack {
     const { compute, registry } = this.platform;
     const taskDef = this.taskDefinition(service, family, ARM64);
     const secrets: Record<string, ecs.Secret> = {};
-    for (const f of SECRET_ENV[service]) {
+    for (const f of secretEnvFor(service, this.inputs.notify !== undefined)) {
       if (f.notIn === this.cfg.name) continue;
       secrets[f.name] = ecs.Secret.fromSecretsManager(
         this.platform.appSecrets.secrets[f.secret],

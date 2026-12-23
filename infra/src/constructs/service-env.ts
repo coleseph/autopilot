@@ -51,6 +51,15 @@ export interface EnvInputs {
   readonly breakerFunction: string;
   readonly reviewerFunction: string;
   readonly dbAuditLogGroup: string;
+  readonly notifyKeyArn: string;
+  /**
+   * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
+   * the environment has a mail stack. The workers' notify settings are all or nothing (a partial
+   * group refuses to boot), so every one of them keys off this.
+   */
+  readonly notify?: Readonly<Record<string, string>>;
+  /** The public half of the VAPID key pair (not a secret), for the API's `vapid-public-key` route. */
+  readonly vapidPublicKey?: string;
   /** Short build identity (the image digest prefix) logged with every line. */
   readonly version: string;
 }
@@ -96,6 +105,10 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         FILES_ENDPOINT: `https://${i.hosts.files}`,
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),
+        ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn }),
+        ...(i.notify === undefined || i.vapidPublicKey === undefined
+          ? {}
+          : { VAPID_PUBLIC_KEY: i.vapidPublicKey }),
       };
     case 'workers':
       return {
@@ -112,6 +125,14 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,
+        ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
+        // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
+        ...(i.notify === undefined || env === 'prod'
+          ? {}
+          : {
+              NOTIFY_ALLOW_EMAILS: services.notifyAllowEmails,
+              NOTIFY_ALLOW_USER_IDS: services.notifyAllowUserIds,
+            }),
       };
     case 'privacyWorkers':
       return {
@@ -182,6 +203,8 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('api-auth-keys', 'WORKOS_COOKIE_PASSWORD'),
     field('api-auth-keys', 'AUTH_SIGNING_KEY_PEM', 'prod'),
     field('contact-keys', 'CONTACT_KEYS'),
+    // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
+    field('notify-hmac-key', 'NOTIFY_KEYS'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],
@@ -202,3 +225,14 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
   ],
   web: [],
 };
+
+/**
+ * The secret fields one service gets in an environment with or without the notification stack. The
+ * workers' `NOTIFY_KEYS` (K_notify, `1:<base64>`) joins the other notify settings only when the mail
+ * stack exists, so the group is never half set.
+ */
+export function secretEnvFor(service: AppService, notify: boolean): readonly SecretField[] {
+  return service === 'workers' && notify
+    ? [...SECRET_ENV.workers, field('notify-hmac-key', 'NOTIFY_KEYS')]
+    : SECRET_ENV[service];
+}

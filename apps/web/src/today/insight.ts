@@ -1,7 +1,7 @@
 /**
  * Weekly insight card source for Today (T-511). Reads the strongest recommendation from the
- * insights pipeline (T-507); until the insights API ships the default source reports unavailable and
- * the card shows an error state, never invented numbers. The "sample too small" state stays visible
+ * insights pipeline (T-507); the page reads `GET /v1/insights` (T-724) unless a test or fixture source is registered, and
+ * the card shows an error state when the API is down, never invented numbers. The "sample too small" state stays visible
  * (watchdog review of T-507): hiding it would make the card look like it has nothing to say.
  */
 export type InsightCard =
@@ -29,6 +29,11 @@ export class InsightUnavailableError extends Error {
   constructor() {
     super('insight source is not available');
   }
+}
+
+/** The source tests and fixture builds registered, if any. Production registers none and reads the API. */
+export function getRegisteredInsightSource(): InsightSource | undefined {
+  return (globalThis as Holder)[KEY];
 }
 
 export function getInsightSource(): InsightSource {

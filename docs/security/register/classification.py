@@ -440,6 +440,13 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
+    ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),
+    ("locked_until", "S0"), ("lease_id", "S0", "", "fencing token of the current claim"),
+    ("last_started_at", "S0"), ("last_ok_at", "S0"),
+    ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),
@@ -513,7 +520,9 @@ table("email_suppressions", "Platform", "system", "T-717", "kept indefinitely (d
     ("source_message_id_hash", "S1", "H", "HMAC of the SES message id, for support lookups"),
     ("key_version", "S0")), rls=True)
 table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on write)", G(
-    ("address_hash", "S2", "H", "HMAC of the normalised address"), ("key_version", "S0")), rls=True)
+    ("address_hash", "S2", "H", "HMAC of the normalised address"),
+    ("message_hash", "S1", "H", "HMAC of the SES message id: one count per message, so a redelivery cannot double-count"),
+    ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
     ("session_epoch", "S0", "", "raised to end every session of the member")))
