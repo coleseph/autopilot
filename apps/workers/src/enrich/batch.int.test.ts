@@ -230,6 +230,28 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
       expect(Number(r.spent_micros)).toBe(2 * ((1000 * 2 + 100 * 10) / 2));
   });
 
+  it('re-enriches full jobs whose enrichment is from an older version, with no synchronous model call', async () => {
+    // A version bump leaves the jobs full but their enrichment rows at the old version.
+    await q('UPDATE job_enrichments SET enrichment_version = 0');
+    await q("UPDATE job_requirements SET text = 'old text'");
+    const callsBefore = syncCalls;
+    const first = await runEnrichBatch({ data, gateway: dbGateway });
+    expect(first).toMatchObject({ budgetDenied: false });
+    finishAll();
+    await runEnrichBatch({ data, gateway: dbGateway });
+    await runEnrichBatch({ data, gateway: dbGateway });
+    expect(syncCalls).toBe(callsBefore);
+    for (const id of ['b1', 'b2'])
+      expect(await state(id)).toMatchObject({ enrich_level: 'full', marked: false, reqs: 1 });
+    const texts = await q<{ text: string }>('SELECT DISTINCT text FROM job_requirements');
+    expect(texts.rows).toEqual([{ text: '5+ years of Go' }]);
+    const current = await q<{ n: string }>(
+      'SELECT count(*) AS n FROM job_enrichments WHERE enrichment_version = 1',
+    );
+    expect(Number(current.rows[0]?.n)).toBe(2);
+    expect(await openHolds()).toBe(0);
+  });
+
   it('cancels a batch that has not ended after 24 hours, releases its hold and unmarks the jobs', async () => {
     await upsert([job('c1', 'Data Scientist')]);
     // Stand in for backlog: basic and done, with a title mapped and nothing cached for it.

@@ -283,9 +283,11 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
                         lat double precision, lon double precision, kind text)`);
   }
 
-  // Replace the model rows when the content moved on, or when a basic job is being upgraded.
+  // Replace the model rows when the content moved on, or whenever a model enrichment is written:
+  // a job put back to pending (an upgrade, or a re-enrichment after an ENRICHMENT_VERSION bump)
+  // must end with the rows of the enrichment it was given, not the ones it had.
   const enrichment = w.enrichment;
-  if (job.enriched_hash !== w.contentHash || (enrichment !== null && job.enrich_level !== 'full')) {
+  if (job.enriched_hash !== w.contentHash || enrichment !== null) {
     await tx.execute(sql`DELETE FROM job_requirements WHERE job_id = ${w.jobId}`);
     await tx.execute(sql`DELETE FROM job_knockouts WHERE job_id = ${w.jobId}`);
     if (enrichment !== null && enrichment.requirements.length > 0) {
