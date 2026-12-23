@@ -73,8 +73,13 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
       children.map(
         (child) =>
           new Promise<void>((resolve) => {
-            if (child.exitCode !== null || child.pid === undefined) return resolve();
-            child.once('exit', () => resolve());
+            if (child.exitCode !== null || child.pid === undefined) {
+              resolve();
+              return;
+            }
+            child.once('exit', () => {
+              resolve();
+            });
             try {
               process.kill(-child.pid, 'SIGTERM');
             } catch {
