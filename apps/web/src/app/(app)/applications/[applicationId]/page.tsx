@@ -33,6 +33,10 @@ export default async function ApplicationPage({ params }: Props) {
               <a className="ap-button" href={`/review/${app.id}`}>
                 Open the review screen
               </a>
+            ) : app.state === 'manual_prep' ? (
+              <a className="ap-button" href={`/applications/${app.id}/copy`}>
+                Open the copy sheet
+              </a>
             ) : undefined
           }
         />
