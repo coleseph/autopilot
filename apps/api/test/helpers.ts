@@ -398,6 +398,7 @@ export const fakeDocuments: DocumentsService = {
       size: 4,
       contentBase64: 'JVBERg==',
     }),
+  ensureResume: () => Promise.resolve(null),
 };
 
 export const fakeInsights: InsightsService = {
@@ -495,6 +496,14 @@ export const fakeExtension: ExtensionService = {
       name: 'resume.pdf',
       mimeType: 'application/pdf',
       size: 1024,
+    }),
+  resumeArtifact: () =>
+    Promise.resolve({
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
     }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };

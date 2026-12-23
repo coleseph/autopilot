@@ -74,6 +74,7 @@ import {
 } from './dev-objects.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
+import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
   buildModels,
   kmsFor,
@@ -465,6 +466,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       prepPack: registerPrepPack({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
+      readyReminder: registerReadyReminder(data),
       ...(filesScan ? { filesScan } : {}),
       ...(billing ? { billingSync: billing.sync } : {}),
     },

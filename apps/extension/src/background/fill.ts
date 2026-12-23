@@ -16,8 +16,10 @@ import {
   ApiError,
   applicationsFile,
   applicationsOutcome,
+  applicationsResumeArtifact,
   extensionFillSession,
   jobsSave,
+  MAX_RENDERED_RESUME_BYTES,
   type ExtensionOutcome,
 } from '@autopilot/contracts';
 import { FillPlanSchema, type FillPlan } from '@autopilot/ats-core';
@@ -30,6 +32,10 @@ import type { StorageArea } from './chrome.js';
 import { checkEmbed, type EmbedReason } from './embed.js';
 import { NotPairedError } from './tokens.js';
 import { ExtensionOutdatedError } from './api.js';
+
+/** The renderer's cap on a resume (T-704 §7), and the base64 length that encodes it. */
+const MAX_INLINE_BYTES = MAX_RENDERED_RESUME_BYTES;
+const MAX_INLINE_BASE64 = Math.ceil(MAX_INLINE_BYTES / 3) * 4;
 
 /** How long after a seen submit the next page may report the outcome. */
 export const OUTCOME_WINDOW_MS = 10 * 60 * 1000;
@@ -47,6 +53,8 @@ const TabState = z.strictObject({
   submitObservedAt: z.number().int().optional(),
   /** File ids the current plan attaches: the only files this tab may ask for. */
   files: z.array(z.uuid()).max(10).optional(),
+  /** Of those, the rendered resumes the API serves inline (T-704 §8), never by URL. */
+  inline: z.array(z.uuid()).max(10).optional(),
 });
 type TabState = z.infer<typeof TabState>;
 
@@ -320,11 +328,19 @@ export function createFillController(deps: FillDeps) {
         ? { ...prev, url }
         : { applicationId: res.applicationId, url };
     delete next.files;
-    await writeTab(
-      tabId,
-      frameId,
-      files.length > 0 ? { ...next, files: files.slice(0, 10) } : next,
-    );
+    delete next.inline;
+    const inline = [
+      ...new Set(
+        parsed.data.ops.flatMap((op) =>
+          op.kind === 'attach' && op.file.delivery === 'inline' ? [op.file.fileId] : [],
+        ),
+      ),
+    ].filter((id) => files.includes(id));
+    await writeTab(tabId, frameId, {
+      ...next,
+      ...(files.length > 0 ? { files: files.slice(0, 10) } : {}),
+      ...(inline.length > 0 ? { inline: inline.slice(0, 10) } : {}),
+    });
     return { type: 'plan', applicationId: res.applicationId, plan: parsed.data };
   };
 
@@ -376,6 +392,37 @@ export function createFillController(deps: FillDeps) {
     return { posted: true };
   };
 
+  /**
+   * A rendered resume (T-704 §8): the API sends the bytes in the response. The base64 is capped
+   * before decoding, and the bytes must match the size and sha256 the API reported. They go only
+   * to the content script's reply: never to storage, a log or the panel.
+   */
+  const inlineFile = async (applicationId: string, fileId: string): Promise<FileReply> => {
+    let res;
+    try {
+      res = await deps.api.call(applicationsResumeArtifact, {
+        params: { applicationId },
+        body: { fileId },
+      });
+    } catch (err) {
+      return { error: errorOf(err).error };
+    }
+    if (res.contentBase64.length > MAX_INLINE_BASE64 || res.size > MAX_INLINE_BYTES) {
+      return { error: 'failed' };
+    }
+    let bytes: Uint8Array<ArrayBuffer>;
+    try {
+      bytes = Uint8Array.from(atob(res.contentBase64), (c) => c.charCodeAt(0));
+    } catch {
+      return { error: 'failed' };
+    }
+    if (bytes.length !== res.size || bytes.length > MAX_FILE_BYTES) return { error: 'failed' };
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const hex = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== res.sha256) return { error: 'failed' };
+    return { type: 'file', base64: res.contentBase64 };
+  };
+
   const file = async (
     tabId: number,
     frameId: number,
@@ -387,6 +434,7 @@ export function createFillController(deps: FillDeps) {
       return { error: 'not_allowed' };
     }
     if (t.url === undefined || !sameHost(t.url, url)) return { error: 'not_allowed' };
+    if (t.inline?.includes(fileId) === true) return inlineFile(t.applicationId, fileId);
     let res;
     try {
       res = await deps.api.call(applicationsFile, {

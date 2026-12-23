@@ -58,6 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 unsubscribe service', () => {
       'digest',
       'interview',
       'needs_you',
+      'ready_on_computer',
       'status_change',
     ]);
     const audit = await tdb.pool.query<{ actor: string }>(

@@ -73,7 +73,7 @@ describe.skipIf(DATABASE_URL === undefined)('bundled worker entry (T-701 AC 1)',
   });
 
   it.each([
-    ['general', 14], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704)
+    ['general', 16], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732)
     ['privacy', 2],
   ] as const)(
     '`node apps/workers/dist/main.js` runs the %s role, serves /readyz and stops on SIGTERM',

@@ -82,6 +82,8 @@ export const NOTIFICATION_KINDS = [
   'digest',
   'export_ready',
   'billing_blocked',
+  /** T-732 §6: approved applications wait on the user's computer. Counts only. */
+  'ready_on_computer',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Account messages the user cannot turn off. */
@@ -101,6 +103,7 @@ export const DEFAULT_NOTIFICATION_CHANNELS: Readonly<
   digest: { email: true, push: false },
   export_ready: { email: true, push: false },
   billing_blocked: { email: true, push: false },
+  ready_on_computer: { email: false, push: true },
 };
 export const DEFAULT_QUIET_HOURS = { enabled: true, start: '22:00', end: '07:00' } as const;
 export const DEFAULT_DIGEST_HOUR = 8;
@@ -166,6 +169,7 @@ export const StoredNotificationPrefs = z
         interview: StoredFlags,
         status_change: StoredFlags,
         digest: StoredFlags,
+        ready_on_computer: StoredFlags,
       })
       .partial()
       .strict()

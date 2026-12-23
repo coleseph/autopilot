@@ -1,6 +1,7 @@
 import type { ApplicationState, ExtensionOutcome } from '@autopilot/contracts';
 import type { AtsAdapter, FillPlan, JsonFetcher } from '@autopilot/ats-core';
 import type { KeyProvider } from '../answers/types';
+import type { DocumentsService } from '../applications/documents-types';
 
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
@@ -42,12 +43,26 @@ export interface ExtensionService {
    * other file, 409 outside the fillable states. Opens its own transaction; presigns outside it.
    */
   resumeFile(userId: string, applicationId: string, fileId: string): Promise<ResumeFileResult>;
+  /**
+   * The tailored resume a plan attaches inline (T-704 §8): 404 unless `fileId` is this application's
+   * rendered resume, 409 unless approved with a current approval, 409 `file` unless it is what the
+   * current render records. Audited as `artifact.downloaded` and `extension.file_read`.
+   */
+  resumeArtifact(userId: string, applicationId: string, fileId: string): Promise<InlineResume>;
   saveJob(
     tx: UserTx,
     userId: string,
     url: string,
     title: string,
   ): Promise<{ id: string; created: boolean }>;
+}
+
+export interface InlineResume {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sha256: string;
+  readonly size: number;
+  readonly contentBase64: string;
 }
 
 export interface ResumeFileResult {
@@ -77,6 +92,11 @@ export interface ExtensionServiceOptions {
    * It must go through the route guard (fixture hosts outside prod; never a submit).
    */
   readonly http?: JsonFetcher;
+  /**
+   * Renders and records the tailored resume (T-704 §8). An approved application with a tailored
+   * resume attaches it instead of the upload, served inline by `resumeArtifact`.
+   */
+  readonly documents: Pick<DocumentsService, 'ensureResume'>;
   /** Presigns resume downloads for the extension. Unset: resume transfer is refused (409). */
   readonly files?: ResumeDownloads;
   /** Accept loopback fixture URLs (T-007). Only outside prod. */

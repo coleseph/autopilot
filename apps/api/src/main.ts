@@ -7,6 +7,7 @@
 import { pathToFileURL } from 'node:url';
 import { installEgressGuard, type InstalledEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError, EXIT_CONFIG, formatConfigError as formatBootError } from '@autopilot/config';
+import { initMetrics } from '@autopilot/observability';
 import { composeApi, CompositionError, type ComposedApi } from './compose.js';
 import { loadBootConfig } from './config.js';
 import { start, type Started } from './server.js';
@@ -51,8 +52,15 @@ export async function main(
   // Before any client exists: every outbound call from here on goes through the guard.
   const egress = installEgressGuard({ extraAllowedHosts: API_EGRESS_HOSTS });
   const composed = composeApi(cfg);
+  // T-718: per-route metrics go out as EMF lines; the last interval is flushed before exit.
+  const meters = initMetrics({
+    mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
+    service: 'api',
+  });
   const started = await start(composed.deps, {
     onClose: async () => {
+      await meters.forceFlush().catch(() => undefined);
+      await meters.shutdown().catch(() => undefined);
       await composed.close();
       egress.uninstall();
     },

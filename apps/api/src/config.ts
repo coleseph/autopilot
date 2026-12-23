@@ -61,6 +61,8 @@ export const BootSchema = ConfigSchema.extend({
   /** Must equal AUTOPILOT_ENV (the deployment signal the submit guard reads); checked below. */
   AUTOPILOT_ENV: z.enum(['dev', 'test', 'staging', 'prod']).optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  /** T-718: `emf` writes metrics to stdout for CloudWatch. Default: emf in staging and prod, else none. */
+  METRICS_EXPORT: optional(z.enum(['emf', 'none'])),
   SERVICE_VERSION: z.string().max(64).default('dev'),
 
   DATABASE_URL: z.url(),

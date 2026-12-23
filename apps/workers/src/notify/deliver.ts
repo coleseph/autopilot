@@ -14,6 +14,7 @@
 import type { ApplicationState, OutboxPayload } from '@autopilot/contracts';
 import {
   applications,
+  countReadyApplications,
   isEmailSuppressed,
   notifications,
   registerUnsubToken,
@@ -33,6 +34,7 @@ import {
   exportReadyContent,
   needsYouContent,
   NOTIFY_STATES,
+  readyOnComputerContent,
   statusContent,
   type Channel,
   type Kind,
@@ -383,6 +385,23 @@ export async function sendDigest(deps: NotifyDeps, userId: string): Promise<'sen
   return 'sent';
 }
 
+/**
+ * T-732 §6: one reminder a day that approved applications wait on the user's computer. The count
+ * is read when it is delivered, so a user who submitted them all in the meantime gets nothing.
+ */
+export async function sendReadyOnComputer(
+  deps: NotifyDeps,
+  userId: string,
+  baseKey: string,
+): Promise<'sent' | 'skipped'> {
+  const count = await deps.data.withSystemTx(request(userId, 'count ready applications'), (tx) =>
+    countReadyApplications(tx, userId),
+  );
+  if (count === 0) return 'skipped';
+  await deliverNotification(deps, userId, baseKey, readyOnComputerContent(count));
+  return 'sent';
+}
+
 /** Outbox handlers for the notify topics. Wire into `drainOutboxOnce`. */
 export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
   return {
@@ -409,6 +428,9 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         message.idempotencyKey,
         billingBlockedContent(),
       ),
+    'notify.ready_on_computer': async (message: OutboxMessage<'notify.ready_on_computer'>) => {
+      await sendReadyOnComputer(deps, message.payload.userId, message.idempotencyKey);
+    },
     'notify.status_change': (message: OutboxMessage<'notify.status_change'>) => {
       const p: OutboxPayload<'notify.status_change'> = message.payload;
       const toState: ApplicationState = p.toState;
