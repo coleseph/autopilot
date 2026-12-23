@@ -164,3 +164,10 @@ Before the runner is opened to anyone, with the runner VPC deployed in dev:
 2. Confirm each runner route's firewall endpoint is in the same AZ as its subnet (the endpoint ids come from a `DescribeFirewall` custom resource per AZ).
 3. From a runner task, confirm UDP, ICMP and TCP to a port other than 443 are dropped, and that a non-allowlisted host name does not resolve (DNS Firewall NODATA).
 4. Record the date and result here.
+
+## Images, database logins and the migrate task (T-702 part 3a)
+
+- **Registry.** The platform stack creates `autopilot/{api,workers,web,admin,clamav}` in ECR: immutable tags, scan on push, KMS (objects key), untagged images expire after 7 days and the last 30 are kept. Tasks name an image by digest only. A deploy passes `-c images='{"api":"sha256:…","workers":"sha256:…","web":"sha256:…","admin":"sha256:…","clamav":"sha256:…"}'`; a tag, a short hash or a missing entry fails synth. Without the `images` context the platform stack still synthesizes, but has no migrate task definition.
+- **One database login per task role.** `rds-db:connect` names exactly one `dbuser` per role: api `autopilot_app_login`, workers `autopilot_worker_login`, privacy workers `autopilot_privacy_login`, admin `autopilot_support_login`, migrate `autopilot_migrator_login`. Web and the scanner hold no AWS permission. The roles are created by migration 0057 and `pnpm ops:db-bootstrap` (docs/runbooks/db-iam.md). All task roles keep the `autopilot-<env>-<service>-task` names the SCP exempts.
+- **Migrate task.** Family `autopilot-<env>-migrate` (0.25 vCPU, 0.5 GB, arm64, read-only root, user 65532, all capabilities dropped): the api image's `/app/migrate.js` as the migrator, no secrets. Run it with `aws ecs run-task` before every services deploy; a non-zero exit stops the deploy. Its security group reaches Postgres and HTTPS only. The stack outputs `MigrateSecurityGroupId` and `PrivateSubnetIds` for the run-task call.
+- **Admin session secret.** `autopilot/<env>/admin-session-secret` is new: set it to 32+ random bytes, base64, before the admin service starts.
