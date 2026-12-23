@@ -5,17 +5,24 @@ import { redirect } from 'next/navigation';
 import {
   deleteSamples,
   loadSelfId,
+  revealSelfId,
   saveAnswer,
   saveBannedPhrases,
   saveSamples,
   saveSelfId,
   type ApiDeps,
 } from '../../../lib/answers-api.js';
-import { parsePhrases, parseSamples, validChoices } from '../../../lib/answers-view.js';
+import {
+  OPTIONS_CHANGED,
+  chosenLabels,
+  parsePhrases,
+  parseSamples,
+  validChoices,
+} from '../../../lib/answers-view.js';
 import { parseSetCookie } from '../../../lib/set-cookie.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
-import { startStepUp, verifyStepUp } from '../../../lib/support-api.js';
+import { startStepUp, verifyStepUp, type FailureReason } from '../../../lib/support-api.js';
 
 const KEY = /^[a-z0-9_]{1,80}$/;
 
@@ -120,4 +127,30 @@ export async function deleteSamplesAction(): Promise<void> {
   const res = await deleteSamples(await deps());
   if (!res.ok) redirect(`/answers/voice?error=${res.reason}`);
   redirect('/answers/voice?notice=samples_deleted');
+}
+
+export type SelfIdRevealResult =
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly reason: FailureReason | typeof OPTIONS_CHANGED };
+
+/**
+ * Reads one saved self-ID choice when the person taps "Show" (T-732 follow-up, watchdog review of
+ * #346). A POST, never part of a page render: the labels travel only in this action's response
+ * into component state, so they are not in the document, a reload or prefetch does not spend the
+ * shared reveal budget, and each audited read is a deliberate tap. Only option labels come back,
+ * never the stored ids.
+ */
+export async function revealSelfIdAction(intentKey: string): Promise<SelfIdRevealResult> {
+  await requireSession();
+  if (!KEY.test(intentKey)) return { ok: false, reason: 'invalid' };
+  const d = await deps();
+  const status = await loadSelfId(d);
+  if (!status.ok) return status;
+  const question = status.value.questions.find((x) => x.intentKey === intentKey);
+  if (question === undefined) return { ok: false, reason: 'not_found' };
+  const res = await revealSelfId(d, intentKey);
+  if (!res.ok) return res;
+  const labels = chosenLabels(question, res.value);
+  if (labels.length === 0) return { ok: false, reason: OPTIONS_CHANGED };
+  return { ok: true, value: labels.join(', ') };
 }
