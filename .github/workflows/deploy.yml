@@ -69,6 +69,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      checks: read
       id-token: write
     env:
       AWS_REGION: us-east-1
@@ -94,8 +95,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
           # The commit CI passed (workflow_run), else the one dispatched; never a moving branch tip.
           ref: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
+      # Before any AWS credential: a sha can name a PR head or a fork commit, and the OIDC role trusts
+      # this workflow on main whatever commit it was pointed at.
+      - name: Verify the commit is on main and passed ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: COMMIT="$(git rev-parse HEAD)" tools/deploy/verify-commit.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

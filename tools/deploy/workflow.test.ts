@@ -25,6 +25,14 @@ describe('deploy workflow', () => {
     expect(workflow).toContain('environment: dev');
   });
 
+  it('verifies the commit is on main and passed ci before any AWS credential is requested', () => {
+    const verify = workflow.indexOf('tools/deploy/verify-commit.sh');
+    const creds = workflow.indexOf('aws-actions/configure-aws-credentials');
+    expect(verify).toBeGreaterThan(0);
+    expect(verify).toBeLessThan(creds);
+    expect(workflow).toContain('fetch-depth: 0');
+  });
+
   it('is skipped until an account is configured', () => {
     expect(workflow).toContain("vars.AWS_DEV_ACCOUNT_ID != ''");
   });
@@ -49,5 +57,16 @@ describe('push-images.sh', () => {
     expect(script).toContain('"$REGISTRY/autopilot/$repo:$GIT_SHA"');
     expect(script).toContain('CRITICAL');
     expect(script).not.toMatch(/:latest|--force/u);
+  });
+});
+
+describe('verify-commit.sh', () => {
+  const script = readFileSync(root('tools/deploy/verify-commit.sh'), 'utf8');
+
+  it('fails closed: full sha, ancestor of origin/main, ci-ok success', () => {
+    expect(script).toContain('set -euo pipefail');
+    expect(script).toContain('git merge-base --is-ancestor "$COMMIT" origin/main');
+    expect(script).toContain('select(.name == "ci-ok")');
+    expect(script).toContain('!= "success"');
   });
 });
