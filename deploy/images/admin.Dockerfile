@@ -27,6 +27,8 @@ WORKDIR /app
 # keeps its repo layout under /app.
 COPY --from=build --chown=0:0 /src/apps/admin/dist/ /app/apps/admin/dist/
 COPY --from=build --chown=0:0 /src/apps/admin/public/ /app/apps/admin/public/
+# RDS CA bundle for TLS verify-full with IAM database auth (T-702 section 6); sha256 in docs/runbooks/deploy.md.
+COPY --chown=0:0 deploy/certs/rds-global-bundle.pem /app/certs/rds-global-bundle.pem
 ENV NODE_ENV=production \
     NODE_OPTIONS="--disallow-code-generation-from-strings --enable-source-maps"
 USER 65532:65532

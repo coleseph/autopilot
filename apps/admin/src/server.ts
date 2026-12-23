@@ -3,7 +3,7 @@
  * connection, WorkOS staff SSO and sessions, WebAuthn with the FIDO metadata, and the break-glass
  * broker when configured. Adds /readyz (database ping, 503 while draining) and a bounded graceful stop.
  */
-import { connectSupport } from '@autopilot/db/support';
+import { connectSupport, poolAuthFromEnv } from '@autopilot/db/support';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -46,7 +46,15 @@ export async function start(
   const origin = new URL(config.ADMIN_ORIGIN);
   // Fail closed: without the FIDO metadata the app must not start, since registration would trust any chain.
   await initFidoMetadata(parseList(config.FIDO_MDS_SERVERS), opts.fido);
-  const conn = connectSupport(config.DATABASE_URL);
+  const conn = connectSupport(
+    config.DATABASE_URL,
+    5,
+    poolAuthFromEnv({
+      DB_IAM_AUTH: config.DB_IAM_AUTH,
+      DB_SSL_CA_FILE: config.DB_SSL_CA_FILE,
+      AWS_REGION: config.AWS_REGION,
+    }),
+  );
   const breakglass = brokerFor(config);
   const app = await buildAdminApp({
     db: conn.db,

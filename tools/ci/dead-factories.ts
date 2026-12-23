@@ -23,6 +23,10 @@ export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
   createDbAutoKill: 'T-409: the runner reads auto.kill once the Auto lane is composed',
   createEcsLauncher: 'T-409: the worker composes the runner launcher with autoAvailable',
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
+  createSesEmailSender:
+    'T-717 part 5: boot-general composes SES with NOTIFY_KEYS and the mail infra (mail.ts)',
+  createSqsQueue:
+    'T-717 part 5: the worker runs the SES events loop once the queue URL is injected (mail.ts)',
   createHostBlocklist:
     'T-605b: compose site publishing (sites bucket, publisher, route, blocklist feed)',
 });
