@@ -133,6 +133,9 @@ export const ALLOWED_FETCH_ARGS: Readonly<Record<string, Readonly<Record<string,
   'src/lib/practice-api.ts': {
     'up.uploadUrl': 'presigned upload URL returned by the files upload route (T-109)',
   },
+  'src/lib/experience-api.ts': {
+    'up.uploadUrl': 'presigned upload URL returned by the files upload route (T-109, T-721)',
+  },
 };
 
 const FETCH_CALL = /\bfetch\)?\s*\(\s*([`'"])([^`'"]*)/g;

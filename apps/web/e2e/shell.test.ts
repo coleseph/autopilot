@@ -1661,6 +1661,20 @@ describe('experience bank (T-721)', () => {
     hasSource: boolean;
   }
   let facts: FakeFact[] = [];
+  let apiBase = '';
+  const IMPORT = '0190f000-0000-7000-8000-0000000005a1';
+  const UPLOADED = '0190f000-0000-7000-8000-0000000006a1';
+  let filePolls = 0;
+  let importPolls = 0;
+  const importView = (status: string) => ({
+    id: IMPORT,
+    fileId: UPLOADED,
+    status,
+    errorCode: null,
+    nameCheck: null,
+    stats: status === 'review' ? { roles: 1, facts: 3, new: 2, merged: 1 } : null,
+    createdAt: '2026-12-19T00:00:00.000Z',
+  });
   let items: { id: string; title: string }[] = [];
   const full = (f: FakeFact) => ({ ...f, metric: null, tools: [], isPublic: false });
 
@@ -1675,7 +1689,8 @@ describe('experience bank (T-721)', () => {
       let raw = '';
       req.on('data', (c: Buffer) => (raw += c.toString()));
       req.on('end', () => {
-        const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
+        const body =
+          raw === '' || req.method === 'PUT' ? {} : (JSON.parse(raw) as Record<string, unknown>);
         const fact = /^\/v1\/experience\/facts\/([0-9a-f-]{36})(\/source)?$/.exec(url);
         if (url === '/v1/auth/me') {
           send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
@@ -1745,6 +1760,33 @@ describe('experience bank (T-721)', () => {
           bodies.push({ deleted: fact[1] });
           facts = facts.filter((f) => f.id !== fact[1]);
           send(200, { deleted: true });
+        } else if (url === '/v1/files/uploads' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, {
+            fileId: UPLOADED,
+            uploadUrl: `${apiBase}/put`,
+            uploadHeaders: {},
+            expiresInSeconds: 300,
+          });
+        } else if (url === '/put' && req.method === 'PUT') {
+          bodies.push({ put: raw.length });
+          send(200, {});
+        } else if (url === `/v1/files/${UPLOADED}/complete`) {
+          send(200, { fileId: UPLOADED, status: 'pending' });
+        } else if (url === `/v1/files/${UPLOADED}` && req.method === 'GET') {
+          filePolls += 1; // the scan finishes on the second look
+          send(200, {
+            fileId: UPLOADED,
+            status: filePolls < 2 ? 'pending' : 'clean',
+            purpose: 'resume',
+            sizeBytes: 12,
+          });
+        } else if (url === '/v1/experience/imports' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, importView('queued'));
+        } else if (url === `/v1/experience/imports/${IMPORT}` && req.method === 'GET') {
+          importPolls += 1; // parsing first, then ready for review
+          send(200, importView(importPolls < 2 ? 'parsing' : 'review'));
         } else {
           send(404, {});
         }
@@ -1752,6 +1794,7 @@ describe('experience bank (T-721)', () => {
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
     const apiPort = (api.address() as { port: number }).port;
+    apiBase = `http://127.0.0.1:${String(apiPort)}`;
     const port = await freePort();
     webBase = `http://127.0.0.1:${String(port)}`;
     web = startServer(port, {
@@ -1766,6 +1809,8 @@ describe('experience bank (T-721)', () => {
   });
   beforeEach(() => {
     bodies.length = 0;
+    filePolls = 0;
+    importPolls = 0;
     items = [{ id: ITEM, title: 'Backend engineer' }];
     facts = [
       {
@@ -1857,6 +1902,53 @@ describe('experience bank (T-721)', () => {
       .getByText('Led the migration to Postgres', { exact: true })
       .first()
       .waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('imports a resume: upload, scan, progress, then the facts wait for review', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByRole('heading', { level: 2, name: 'Import a resume' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 a resume'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Importing your resume.').waitFor();
+    expect(bodies).toContainEqual({
+      purpose: 'resume',
+      filename: 'cv.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 17,
+    });
+    expect(bodies).toContainEqual({ fileId: UPLOADED });
+    await page.getByRole('listitem').filter({ hasText: 'Finding roles and facts (now)' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByRole('link', { name: 'Check again' }).click();
+    await page.getByText('Your resume was imported.').waitFor();
+    await page.getByText('2 new facts added, 1 matched facts you already had.').waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('refuses a file type the policy does not take, before anything is uploaded', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('plain'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Choose a PDF or a Word (.docx) file of 4 MB or less.').waitFor();
+    expect(bodies).toEqual([]);
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
