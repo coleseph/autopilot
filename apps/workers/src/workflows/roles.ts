@@ -91,6 +91,8 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
   'privacy.breakglass_review': 'privacy',
   /** T-602 (CO-14): every 15 min, deletes every version of practice audio past retention. */
   'privacy.audio_sweep': 'privacy',
+  /** T-716 (AC 4): hourly, removes pending uploads older than 24 h with every quarantine version. */
+  'privacy.files_sweep': 'privacy',
   /** T-602 (AC 5): daily, records whether the AWS AI services opt-out policy is in effect. */
   'privacy.ai_optout_check': 'privacy',
   /**
