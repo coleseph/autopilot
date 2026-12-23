@@ -107,6 +107,25 @@ export interface SupportTx {
    * without a grant, 23514 without a ticket reference.
    */
   allowBillingCard(userId: string, grantId: string, ticketRef: string): Promise<number>;
+  /**
+   * T-711, admin role only: the newest dead outbox rows (ids, topic, attempts, error code; never the
+   * payload or the user). Throws 42501 for anyone but an active admin.
+   */
+  listDeadOutbox(limit: number): Promise<DeadOutboxEntry[]>;
+  /**
+   * T-711, admin role only: puts a dead row back in the queue with a fresh attempt budget, audited
+   * as support.outbox.requeue in the owning user's log, and wakes the workers. Returns false when no
+   * dead row has that id. Throws 42501 for anyone but an active admin, 23514 without a ticket.
+   */
+  requeueOutbox(id: string, ticketRef: string): Promise<boolean>;
+}
+
+export interface DeadOutboxEntry {
+  readonly id: string;
+  readonly topic: string;
+  readonly attempts: number;
+  readonly lastErrorCode: string | null;
+  readonly deadSince: Date;
 }
 
 function wrap(tx: SupportDbTx): SupportTx {
@@ -152,6 +171,28 @@ function wrap(tx: SupportDbTx): SupportTx {
         sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
       );
       return res.rows[0]?.n ?? 0;
+    },
+    async listDeadOutbox(limit) {
+      const res = await tx.execute<{
+        id: string;
+        topic: string;
+        attempts: number;
+        last_error_code: string | null;
+        dead_since: Date | string;
+      }>(sql`select * from support_outbox_dead(${limit}::integer)`);
+      return res.rows.map((r) => ({
+        id: r.id,
+        topic: r.topic,
+        attempts: r.attempts,
+        lastErrorCode: r.last_error_code,
+        deadSince: new Date(r.dead_since),
+      }));
+    },
+    async requeueOutbox(id, ticketRef) {
+      const res = await tx.execute<{ ok: boolean }>(
+        sql`select support_outbox_requeue(${id}::uuid, ${ticketRef}) as ok`,
+      );
+      return res.rows[0]?.ok === true;
     },
   };
 }
