@@ -63,12 +63,40 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('groups are all-or-nothing', () => {
     const full = stagingEnv('general');
     const privacy = stagingEnv('privacy');
+    // The staging fixture leaves board crawling off; give the crawl group a value here.
+    const crawl: Record<string, string> = { CRAWL_KV_URL: 'redis://127.0.0.1:6379' };
     for (const [, keys] of Object.entries(WORKER_GROUPS)) {
       const [first, ...rest] = keys;
-      const value = full[first] ?? privacy[first];
+      const value = full[first] ?? privacy[first] ?? crawl[first];
       const out = paths({ ...devEnv('general'), AWS_REGION: 'us-east-1', [first]: value });
       for (const k of rest) expect(out).toContain(k);
     }
+  });
+
+  it('the crawl store is IAM over TLS outside dev and test (T-703 part 2b)', () => {
+    const secret = 'k'.repeat(32);
+    const tls = {
+      CRAWL_KV_URL: 'rediss://autopilot-staging-kv.example.cache.amazonaws.com:6379',
+      CRAWL_KV_KEY_SECRET: secret,
+    };
+    expect(paths({ ...stagingEnv('general'), ...tls })).toEqual([
+      'CRAWL_KV_USER',
+      'CRAWL_KV_CACHE_NAME',
+    ]);
+    expect(
+      issuesOf({
+        ...stagingEnv('general'),
+        ...tls,
+        CRAWL_KV_USER: 'autopilot-staging-workers',
+        CRAWL_KV_CACHE_NAME: 'autopilot-staging-kv',
+      }),
+    ).toEqual([]);
+    const plain = { CRAWL_KV_URL: 'redis://10.0.0.5:6379', CRAWL_KV_KEY_SECRET: secret };
+    expect(paths({ ...stagingEnv('general'), ...plain })).toEqual(['CRAWL_KV_URL']);
+    expect(issuesOf({ ...devEnv('general'), ...plain })).toEqual([]);
+    expect(paths({ ...devEnv('general'), CRAWL_KV_KEY_SECRET: 'short' })).toContain(
+      'CRAWL_KV_KEY_SECRET',
+    );
   });
 
   it('prod takes the privacy role once every deletion hook has its key (T-701 1e)', () => {

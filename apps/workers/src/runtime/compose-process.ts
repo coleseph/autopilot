@@ -43,6 +43,9 @@ export function composeWorker(cfg: WorkerBootConfig, clients: WorkerClients = {}
     ping: () => ctx.data.ping(),
     fallbacks: ctx.fallbacks,
     disabled: ctx.disabled,
-    close: () => ctx.data.close(),
+    close: async () => {
+      await ctx.data.close();
+      await Promise.allSettled(ctx.closers.map((c) => c()));
+    },
   };
 }
