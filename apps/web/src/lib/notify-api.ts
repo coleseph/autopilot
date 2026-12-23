@@ -3,6 +3,7 @@
  * the call carries no cookies and the answer is always "ok" for a well-formed token: the page
  * cannot be used to learn which tokens exist.
  */
+import { isIP } from 'node:net';
 import { ApiError, callRoute, notifyUnsubscribe, UNSUBSCRIBE_KINDS } from '@autopilot/contracts';
 
 export type UnsubscribeKind = (typeof UNSUBSCRIBE_KINDS)[number];
@@ -21,11 +22,26 @@ export const KIND_LABEL: Readonly<Record<UnsubscribeKind, string>> = {
   all: 'all',
 };
 
+/**
+ * The caller's address as the load balancer saw it: the last X-Forwarded-For entry (the hop the
+ * ALB appended), never an earlier one the client typed. Anything that is not an IP is dropped.
+ */
+export function clientIpOf(headers: Headers): string | null {
+  const last = headers.get('x-forwarded-for')?.split(',').pop()?.trim();
+  return last !== undefined && isIP(last) !== 0 ? last : null;
+}
+
+/**
+ * The API limits per IP and sees only this server, so the client address is forwarded as
+ * X-Forwarded-For. The API takes it from this task alone (its trusted hop count); a request that
+ * reaches the API through the load balancer has its own value appended on the right.
+ */
 export async function sendUnsubscribe(
   apiOrigin: string | undefined,
   token: string,
   kind: UnsubscribeKind,
   fetchImpl?: typeof fetch,
+  clientIp?: string | null,
 ): Promise<'ok' | 'invalid' | 'unavailable'> {
   if (apiOrigin === undefined) return 'unavailable';
   if (!TOKEN_PATTERN.test(token)) return 'invalid';
@@ -35,7 +51,7 @@ export async function sendUnsubscribe(
       { body: { token, kind } },
       {
         baseUrl: apiOrigin,
-        getAuth: () => ({}),
+        getAuth: () => (clientIp ? { 'x-forwarded-for': clientIp } : {}),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       },
     );

@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { kindFromQuery, sendUnsubscribe, TOKEN_PATTERN } from '../../../../lib/notify-api.js';
+import {
+  clientIpOf,
+  kindFromQuery,
+  sendUnsubscribe,
+  TOKEN_PATTERN,
+} from '../../../../lib/notify-api.js';
 
 /**
  * RFC 8058 one-click unsubscribe: the mail provider POSTs `List-Unsubscribe=One-Click` to the
@@ -18,7 +23,13 @@ export async function POST(
   )
     return new NextResponse(null, { status: 400 });
   const kind = kindFromQuery(request.nextUrl.searchParams.get('k'));
-  const res = await sendUnsubscribe(process.env.API_INTERNAL_ORIGIN, token, kind);
+  const res = await sendUnsubscribe(
+    process.env.API_INTERNAL_ORIGIN,
+    token,
+    kind,
+    undefined,
+    clientIpOf(request.headers),
+  );
   return new NextResponse(null, { status: res === 'ok' ? 200 : res === 'invalid' ? 400 : 503 });
 }
 

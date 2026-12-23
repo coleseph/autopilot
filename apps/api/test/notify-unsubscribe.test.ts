@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fakeNotify, testApp } from './helpers';
+import { fakeNotify, testApp, testConfig } from './helpers';
 
 /** T-717 public unsubscribe redeem: no session, strict body, always ok, limited per IP. */
 const TOKEN = 'A'.repeat(43);
@@ -52,5 +52,25 @@ describe('POST /v1/notify/unsubscribe', () => {
     for (let i = 0; i < 12; i += 1)
       codes.push((await post(app, { token: String(i % 10).repeat(43) })).statusCode);
     expect(codes).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 429, 429]);
+  });
+
+  it('behind the web task, each forwarded client IP has its own bucket; a spoofed left hop does not', async () => {
+    const app = await testApp({ config: testConfig({ TRUST_PROXY_HOPS: '1' }) });
+    // The web task is the one trusted hop and forwards the client IP it saw.
+    const from = (ip: string, xff = ip) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/notify/unsubscribe',
+        remoteAddress: '10.0.0.7',
+        headers: { 'x-forwarded-for': xff },
+        payload: { token: TOKEN },
+      });
+    for (let i = 0; i < 10; i += 1) expect((await from('203.0.113.1')).statusCode).toBe(200);
+    expect((await from('203.0.113.1')).statusCode).toBe(429);
+    // One abuser out of budget leaves every other address untouched.
+    expect((await from('203.0.113.2')).statusCode).toBe(200);
+    // A client-supplied left entry never picks the bucket: the hop the proxy added does.
+    expect((await from('203.0.113.1', '198.51.100.9, 203.0.113.1')).statusCode).toBe(429);
+    expect((await from('203.0.113.3', '203.0.113.1, 203.0.113.3')).statusCode).toBe(200);
   });
 });

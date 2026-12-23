@@ -233,6 +233,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     });
   });
 
+  it('keeps the previous two-argument soft bounce callable during a rollout (expand/contract)', async () => {
+    const addr = h();
+    await asWorker('notification_suppress', null, async (c) => {
+      const out: (boolean | undefined)[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const r = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+        out.push(r.rows[0]?.n);
+      }
+      // The old form counts every call, as before; only the new form is idempotent per message.
+      expect(out).toEqual([false, false, true]);
+    });
+  });
+
   it('refuses suppression calls from the wrong scope or the app role', async () => {
     await asWorker('notification_send', null, async (c) => {
       expect(await sqlState(c, "SELECT notify_suppress($1, 'hard_bounce', NULL, 1)", [h()])).toBe(

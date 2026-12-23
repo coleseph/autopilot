@@ -9,8 +9,9 @@ GRANT EXECUTE ON FUNCTION notify_unsubscribe(bytea, text) TO autopilot_worker;--
 ALTER TABLE "email_soft_bounces" ADD COLUMN "message_hash" "bytea";--> statement-breakpoint
 CREATE UNIQUE INDEX "email_soft_bounces_message_key" ON "email_soft_bounces" USING btree ("address_hash","message_hash") WHERE "email_soft_bounces"."message_hash" IS NOT NULL;--> statement-breakpoint
 COMMENT ON COLUMN "email_soft_bounces"."message_hash" IS 'class=S1 flags=H';--> statement-breakpoint
--- The old two-argument form counted every call; the new one takes the SES message id hash.
-DROP FUNCTION notify_soft_bounce(bytea, integer);--> statement-breakpoint
+-- Expand/contract: the two-argument form from 0055 stays, unchanged and still callable, so a worker
+-- running the previous build keeps working while this rolls out. A later contract migration drops it
+-- once no deployed code calls it. The new form takes the SES message id hash.
 CREATE FUNCTION notify_soft_bounce(p_hash bytea, p_message bytea, p_key_version integer)
   RETURNS boolean
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE

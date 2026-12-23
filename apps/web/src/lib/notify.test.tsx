@@ -2,8 +2,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kindFromQuery, sendUnsubscribe } from './notify-api.js';
+import { clientIpOf, kindFromQuery, sendUnsubscribe } from './notify-api.js';
 
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ 'x-forwarded-for': '198.51.100.1, 203.0.113.9' })),
+}));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect:${to}`);
@@ -37,6 +40,24 @@ describe('unsubscribe api call', () => {
     expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ token: TOKEN, kind: 'digest' });
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('cookie');
+  });
+
+  it('forwards the client IP so the API limits each address on its own (T-717 review)', async () => {
+    const { f, calls } = recorder(() => json({ ok: true }));
+    await sendUnsubscribe(ORIGIN, TOKEN, 'all', f, '203.0.113.9');
+    await sendUnsubscribe(ORIGIN, TOKEN, 'all', f);
+    const headers = (i: number) => calls[i]?.init.headers as Record<string, string>;
+    expect(headers(0)['x-forwarded-for']).toBe('203.0.113.9');
+    expect(Object.keys(headers(1)).map((k) => k.toLowerCase())).not.toContain('x-forwarded-for');
+  });
+
+  it('the client IP is the hop the load balancer appended, never a left entry the client typed', () => {
+    const h = (v?: string) => new Headers(v === undefined ? {} : { 'x-forwarded-for': v });
+    expect(clientIpOf(h('198.51.100.1, 203.0.113.9'))).toBe('203.0.113.9');
+    expect(clientIpOf(h('203.0.113.9'))).toBe('203.0.113.9');
+    expect(clientIpOf(h('2001:db8::1'))).toBe('2001:db8::1');
+    for (const bad of [undefined, '', 'not-an-ip', '1.1.1.1, <script>', '999.1.1.1'])
+      expect(clientIpOf(h(bad))).toBeNull();
   });
 
   it('refuses a malformed token without calling the API, and reports unavailable', async () => {
@@ -102,6 +123,9 @@ describe('/u/:token', () => {
       `redirect:/u/${TOKEN}?k=needs_you&result=ok`,
     );
     expect(calls).toHaveLength(1);
+    expect((calls[0]?.init.headers as Record<string, string>)['x-forwarded-for']).toBe(
+      '203.0.113.9',
+    );
     const bad = new FormData();
     bad.set('token', 'x');
     await expect(unsubscribeAction(bad)).rejects.toThrow('redirect:/u/invalid');
