@@ -45,6 +45,9 @@ import {
   createWebPushSender,
   lazyPushTransport,
   loadVapid,
+  parseAllowList,
+  restrictEmailSender,
+  restrictPushTargets,
   type EventDeps,
   type NotifyDeps,
   type QueueLike,
@@ -223,24 +226,29 @@ function buildNotify(
   const count = (name: string): void => {
     ctx.log.info('notify counter', { event: name });
   };
+  // Outside prod only test recipients get anything (empty lists refuse everyone).
+  const restricted = cfg.ENV !== 'prod';
+  const allow = parseAllowList(cfg.NOTIFY_ALLOW_EMAILS, cfg.NOTIFY_ALLOW_USER_IDS);
+  const ses = createSesEmailSender({
+    client: ctx.clients.ses ?? new SESv2Client(ctx.region),
+    from: cfg.SES_FROM_ADDRESS ?? '',
+    configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
+    appOrigin: new URL(cfg.WEB_ORIGIN).origin,
+    onMetric: count,
+  });
+  const targets = createPushTargetLoader({
+    data: ctx.data,
+    kms,
+    notifyKeyId: keyId,
+    onSkipped: () => {
+      count('notify.push.skipped');
+    },
+  });
   const notify: NotifyDeps = {
     data: ctx.data,
-    email: createSesEmailSender({
-      client: ctx.clients.ses ?? new SESv2Client(ctx.region),
-      from: cfg.SES_FROM_ADDRESS ?? '',
-      configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
-      appOrigin: new URL(cfg.WEB_ORIGIN).origin,
-      onMetric: count,
-    }),
+    email: restricted ? restrictEmailSender(ses, allow, count) : ses,
     push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
-    pushTargets: createPushTargetLoader({
-      data: ctx.data,
-      kms,
-      notifyKeyId: keyId,
-      onSkipped: () => {
-        count('notify.push.skipped');
-      },
-    }),
+    pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
     pushGone: createPushGone(ctx.data),
     notifyKeys: keys,
     log: ctx.log,
