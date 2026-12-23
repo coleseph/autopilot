@@ -37,6 +37,8 @@ export const authMe = defineContract({
     audience: z.enum(['web', 'extension']),
     stepUpFresh: z.boolean(),
     linkPending: z.boolean(),
+    /** The profile first name for the shell label; absent when the provider has none. */
+    displayName: z.string().min(1).max(60).optional(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
   rateLimit: 'auth',

@@ -190,6 +190,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         audience: p?.audience ?? 'web',
         stepUpFresh: fresh(p?.authTime) && fresh(p?.stepUp?.at),
         linkPending: p?.linkPending === true,
+        ...(p?.displayName === undefined ? {} : { displayName: p.displayName }),
       });
     },
   });
