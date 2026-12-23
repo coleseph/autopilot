@@ -45,6 +45,7 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/v1/auth/*',
   '/v1/webhooks/gmail',
   '/v1/optout',
+  '/v1/notify/unsubscribe',
   '/v1/webhooks/stripe',
   '/v1/internal/auto-attempt/*',
 ] as const;

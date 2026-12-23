@@ -8,7 +8,7 @@
  * The raw address and the raw token never leave these functions' callers.
  */
 import { createHmac } from 'node:crypto';
-import { keyedHash, normalizeNotifyAddress, type Hmac } from '@autopilot/db';
+import { keyedHash, normalizeNotifyAddress, unsubscribeTokenHash, type Hmac } from '@autopilot/db';
 
 export interface NotifyKey {
   readonly version: number;
@@ -52,5 +52,5 @@ export function unsubscribeToken(key: NotifyKey, userId: string, generation: num
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function tokenHash(key: NotifyKey, token: string): Hmac {
-  return keyedHash(key.key, `notify-unsub-hash:v1:${token}`);
+  return unsubscribeTokenHash(key.key, token);
 }

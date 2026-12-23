@@ -6,6 +6,7 @@
  * module.
  */
 import { sql } from 'drizzle-orm';
+import { keyedHash } from './auth-repo.js';
 import { normalizeEmail } from './contacts.js';
 import type { Hmac } from './schema/columns.js';
 import type { Tx } from './tx.js';
@@ -15,6 +16,14 @@ export type SuppressionReason = 'hard_bounce' | 'complaint';
 
 /** The one address normalisation for suppression: the same as contacts (trim, lowercase). */
 export const normalizeNotifyAddress = normalizeEmail;
+
+/**
+ * What the database keeps of an unsubscribe token: HMAC-SHA-256 under one version of K_notify with
+ * a domain label. Shared by the worker (which registers it) and the API (which redeems by it).
+ */
+export function unsubscribeTokenHash(key: Uint8Array, token: string): Hmac {
+  return keyedHash(key, `notify-unsub-hash:v1:${token}`);
+}
 
 const bytea = (h: Uint8Array) => sql`${Buffer.from(h)}`;
 
@@ -80,14 +89,18 @@ export async function suppressEmail(
   return res.rows[0]?.n === true;
 }
 
-/** Scope notification_suppress, no user. True when the third soft bounce suppressed the address. */
+/**
+ * Scope notification_suppress, no user. Counted once per SES message id (a redelivery adds
+ * nothing). True when the third soft bounce suppressed the address.
+ */
 export async function recordSoftBounce(
   tx: Tx,
   addressHash: Hmac,
+  messageIdHash: Hmac,
   keyVersion: number,
 ): Promise<boolean> {
   const res = await tx.execute<{ n: boolean }>(
-    sql`SELECT notify_soft_bounce(${bytea(addressHash)}, ${keyVersion}) AS n`,
+    sql`SELECT notify_soft_bounce(${bytea(addressHash)}, ${bytea(messageIdHash)}, ${keyVersion}) AS n`,
   );
   return res.rows[0]?.n === true;
 }
