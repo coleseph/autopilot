@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd1ffd7666ca0a48298c744d2f53a41364e4dc6c9756e660df1a129f19fc2d79d';
+export const REGISTER_HASH = '643cb1a9270b99241e2e4691ad961548b94dacf99f1aeb637e929dd80bbfd134';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -375,8 +375,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'files.object_key': { cls: 'S2', flags: 'P' },
   'files.original_filename': { cls: 'S2', flags: 'U' },
   'files.purpose': { cls: 'S1', flags: '' },
+  'files.scan_attempts': { cls: 'S1', flags: '' },
   'files.scan_engine_version': { cls: 'S1', flags: '' },
+  'files.scan_requested_at': { cls: 'S1', flags: '' },
   'files.scan_status': { cls: 'S1', flags: '' },
+  'files.scan_version_id': { cls: 'S1', flags: 'F' },
   'files.sha256': { cls: 'S1', flags: '' },
   'files.size_bytes': { cls: 'S1', flags: '' },
   'files.updated_at': { cls: 'S1', flags: '' },

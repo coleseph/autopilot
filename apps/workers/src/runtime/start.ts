@@ -11,6 +11,7 @@
  *    job today is a privacy job, so the general service runs none.
  */
 import type { OutboxTopic } from '@autopilot/contracts';
+import { createPool, poolAuthFromEnv } from '@autopilot/db';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
 import {
   createOutboxDispatcher,
@@ -94,7 +95,22 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
   if (systemDatabaseUrl === undefined || systemDatabaseUrl === '')
     throw new Error('DATABASE_URL (or DBOS_DATABASE_URL) is required');
   restrictWorkflowRegistration((name) => workflowAllowed(role, name));
-  engine.configure({ systemDatabaseUrl, executorId: executorIdFor(role) });
+  // Deployed services (IAM auth) never create the dbos schema: the migrate task did, and launch verifies it.
+  const auth = poolAuthFromEnv(opts.env);
+  const dbosPool =
+    auth === undefined
+      ? undefined
+      : createPool({
+          connectionString: systemDatabaseUrl,
+          max: 4,
+          applicationName: `autopilot-dbos-${role}`,
+          auth,
+        });
+  engine.configure({
+    systemDatabaseUrl,
+    executorId: executorIdFor(role),
+    ...(dbosPool === undefined ? {} : { systemDatabasePool: dbosPool, runMigrations: false }),
+  });
   const wiring = await opts.build(role);
   const handlers = roleHandlers(role, workerOutboxHandlers(wiring));
   const jobs = roleJobs(role, workerScheduledJobs(wiring));
@@ -118,6 +134,7 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
       await listener?.close();
       await dispatcher.settled();
       await engine.shutdown();
+      await dbosPool?.end();
     },
   };
 }
