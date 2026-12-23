@@ -522,11 +522,16 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
     // forwards to the real background, as the side panel's own messages would arrive.
     const panel = await ctx.newPage();
     await panel.exposeFunction('__panelSend', (m: object) => panelSend(m));
-    const html = readFileSync(join(extDir, 'sidepanel.html'), 'utf8').replace(
-      /<script\b[^>]*><\/script>/,
-      '',
-    );
-    await panel.setContent(html);
+    // The page's own script tag is dropped with the DOM parser, then the bundle is added below.
+    const html = readFileSync(join(extDir, 'sidepanel.html'), 'utf8');
+    await panel.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      for (const s of doc.querySelectorAll('script')) s.remove();
+      document.replaceChild(
+        document.importNode(doc.documentElement, true),
+        document.documentElement,
+      );
+    }, html);
     await panel.evaluate(() => {
       const w = window as unknown as { __panelSend(m: object): Promise<unknown>; chrome: object };
       w.chrome = {
