@@ -25,6 +25,7 @@ import {
   createValkeyKv,
   createValkeyKvWithIam,
   iamTokenProvider,
+  MemoryKv,
 } from '@autopilot/kv';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
 import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
@@ -43,6 +44,7 @@ import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
+import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
@@ -277,6 +279,23 @@ function connectCrawlStore(ctx: WorkerCtx) {
  */
 function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   const { cfg } = ctx;
+  const fixture = cfg.FIXTURE_NETWORK_ORIGIN;
+  if (fixture !== undefined && !workerGroupEnabled(cfg, 'crawl')) {
+    // T-728 D6 and review condition 6: on the fixture network only (dev/test, loopback, a fixed
+    // host list), so a per-process budget cannot add load to any real ATS host (AB-04). With a
+    // crawl store configured, the shared budget below is used as everywhere else.
+    localOnly(ctx, 'discovery on the fixture network', 'fixture-discovery');
+    return {
+      registry: boardConnectors(),
+      runtime: createWorkerDiscoveryRuntime({
+        userAgent: crawlerUserAgent(`https://${new URL(cfg.WEB_ORIGIN).host}`),
+        budgetStore: new MemoryKv(),
+        transport: fixtureTransport(fixture),
+        resolve: fixtureResolver,
+        log: ctx.log,
+      }),
+    };
+  }
   // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
   // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
   if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {

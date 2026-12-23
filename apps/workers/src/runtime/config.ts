@@ -27,6 +27,7 @@ import {
   withSystemTestRefusal,
   FixtureNetworkOrigin,
   LocalFlag,
+  ScheduleScale,
   requiredOutsideLocal,
   type Issue,
   type RawEnv,
@@ -79,6 +80,8 @@ export const WorkerBootSchema = z.object({
   DEV_OBJECT_DIR: optional(z.string().regex(/^\/[^\0]*$/)),
   /** T-728 D5: extract resumes in the locked local sandbox child instead of the Lambda. */
   RESUME_EXTRACT_LOCAL: optional(LocalFlag),
+  /** T-728 D7: divides scheduler periods (only periods) for the system test. */
+  SCHEDULE_SCALE: optional(ScheduleScale),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
