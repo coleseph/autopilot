@@ -35,10 +35,17 @@ export const profiles = pgTable(
     contactEmailOverride: text('contact_email_override'), // S2 N
     archivedAt: timestamp('archived_at', TZ), // S1
     coverTemplateApprovedAt: timestamp('cover_template_approved_at', TZ), // S1
+    matchRequestedAt: timestamp('match_requested_at', TZ), // S1
+    matchEnqueuedAt: timestamp('match_enqueued_at', TZ), // S1
+    lastMatchedAt: timestamp('last_matched_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
     index('profiles_user_idx').on(t.userId),
+    // T-705: the match fan-out reads the stalest profiles first.
+    index('profiles_match_due_idx')
+      .on(t.lastMatchedAt.asc().nullsFirst())
+      .where(sql`${t.archivedAt} is null`),
     check('profiles_autonomy_ck', sql`${t.autonomy} in ('manual', 'one_tap', 'auto')`),
     // T-202 (docs/design/T-202.md section 4): one active default per user, unique active names, DB-level cap floors (AB-01).
     uniqueIndex('profiles_one_default_per_user')
