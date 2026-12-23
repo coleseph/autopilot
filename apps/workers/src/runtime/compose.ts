@@ -33,7 +33,12 @@ import {
 import { runDedupePass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
-import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
+import {
+  runEnrichBatch,
+  runEnrichPass,
+  type EnrichBatchDeps,
+  type EnrichDeps,
+} from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
 import { runHealthPass } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
@@ -162,6 +167,8 @@ export interface WorkerWiring {
   };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
+  /** Backlog enrichment through the Message Batches API (T-713 part 3b); absent unless ENRICH_BATCH is on. */
+  readonly enrichBatch?: EnrichBatchDeps;
   /** Job embeddings (T-308). */
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
@@ -309,7 +316,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
 
 /** The general role's periodic work (T-703 part 2): discovery, enrichment, inbox, billing. */
 function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
-  const { discovery, enrich, embed, gmail, billingJobs } = w;
+  const { discovery, enrich, enrichBatch, embed, gmail, billingJobs } = w;
   return {
     ...(discovery
       ? {
@@ -330,6 +337,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.enrich': {
             run: async (signal) => {
               await runEnrichPass(enrich, { signal });
+            },
+          },
+        }
+      : {}),
+    ...(enrichBatch
+      ? {
+          'discovery.enrich_batch': {
+            run: async (signal) => {
+              await runEnrichBatch(enrichBatch, { signal });
             },
           },
         }

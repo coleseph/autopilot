@@ -24,6 +24,8 @@ import {
   LocalKmsSeed,
   localOnlyIssues,
   parseBootEnv,
+  refuseSystemTestLeaks,
+  FixtureNetworkOrigin,
   requiredOutsideLocal,
   type Issue,
   type RawEnv,
@@ -70,6 +72,8 @@ export const WorkerBootSchema = z.object({
   KMS_IMPORT_KEY_ID: optional(kmsKey),
   /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
   LOCAL_KMS_SEED: optional(LocalKmsSeed),
+  /** T-728 system test only (dev/test, never in a deployed process): the fixture network. */
+  FIXTURE_NETWORK_ORIGIN: optional(FixtureNetworkOrigin),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
@@ -85,6 +89,12 @@ export const WorkerBootSchema = z.object({
   VOYAGE_API_KEY: optional(z.string().min(20)),
   /** Replay fixtures for dev and test; missing fixtures fail the call, never reach a provider. */
   LLM_REPLAY_DIR: z.string().default('fixtures/llm-replay'),
+  /**
+   * "1": backlog enrichment goes through the Message Batches API (T-713 part 3b): the
+   * discovery.enrich_batch job runs, and the gateway uses the shared database budget and response
+   * cache, which the batch path needs. Off by default.
+   */
+  ENRICH_BATCH: optional(z.literal('1')),
 
   CONTACT_KEYS: optional(VersionedKeys),
   OUTREACH_USER_AGENT: optional(UserAgent),
@@ -327,5 +337,7 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
 
 /** Validates the whole environment; throws ConfigError naming variables only. */
 export function loadWorkerConfig(env: RawEnv = process.env): WorkerBootConfig {
-  return parseBootEnv(WorkerBootSchema, env, crossChecks);
+  const cfg = parseBootEnv(WorkerBootSchema, env, crossChecks);
+  refuseSystemTestLeaks(cfg.ENV, env);
+  return cfg;
 }
