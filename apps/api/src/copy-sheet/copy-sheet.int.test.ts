@@ -78,7 +78,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
   const call = (
     user: string,
     url: string,
-    opts: { stepUp?: boolean; method?: string; body?: object } = {},
+    opts: { stepUp?: boolean; method?: string; body?: object; extension?: boolean } = {},
   ) =>
     app.inject({
       method: (opts.method ?? 'GET') as 'GET',
@@ -87,6 +87,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
         'x-test-user': user,
         'x-csrf-token': 'csrf-1',
         ...(opts.stepUp === true ? { 'x-test-stepup': '1' } : {}),
+        ...(opts.extension === true ? { 'x-test-audience': 'extension' } : {}),
       },
       ...(opts.body === undefined ? {} : { payload: opts.body }),
     });
@@ -153,7 +154,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
               typeof h['x-test-user'] === 'string'
                 ? {
                     userId: h['x-test-user'],
-                    audience: 'web' as const,
+                    audience:
+                      h['x-test-audience'] === 'extension'
+                        ? ('extension' as const)
+                        : ('web' as const),
                     csrfToken: 'csrf-1',
                     authTime: now,
                     ...(h['x-test-stepup']
@@ -269,6 +273,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
     });
     expect(vet.statusCode, vet.body).toBe(200);
     expect(vet.json()).toEqual({ fieldId: ids.sig_vet, value: VET });
+    expect(vet.headers['cache-control']).toBe('no-store');
     expect(await audits('answers.s3.view')).toBe(before + 1);
 
     // Encrypted self-ID choices are decrypted for the owner and joined for pasting.
@@ -277,6 +282,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
     });
     expect(gender.json()).toEqual({ fieldId: ids.sig_gender, value: 'female' });
     expect(await audits('answers.s3.view')).toBe(before + 2);
+  });
+
+  it('is web only: an extension token is refused before anything is read', async () => {
+    const before = await audits('answers.s3.view');
+    const url = `/v1/applications/${manual}/copy-sheet/${ids.sig_vet}`;
+    const res = await call(A, url, { stepUp: true, extension: true });
+    expect(res.statusCode).toBe(403);
+    expect(res.body).not.toContain(VET);
+    expect(
+      (await call(A, `/v1/applications/${manual}/copy-sheet`, { extension: true })).statusCode,
+    ).toBe(403);
+    expect(await audits('answers.s3.view')).toBe(before);
   });
 
   it('refuses plain, needs-you and unknown rows, which the sheet already shows or cannot show', async () => {
@@ -321,7 +338,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
     expect(await audits('answers.s3.view')).toBe(before);
   });
 
-  it('never writes a shown value to the logs', () => {
+  // The capturing logger is the app's only logger (Fastify's own is off), so it sees the request,
+  // error-handler and audit paths of every test above, including refused and failed reveals.
+  it('never writes a shown value or a response body to the logs', () => {
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.join('\n')).not.toMatch(/"value":|copy-sheet\/[0-9a-f-]+"?.*"body"/);
     expect(logs.join('\n')).not.toContain(VET);
     expect(logs.join('\n')).not.toContain('female');
   });
