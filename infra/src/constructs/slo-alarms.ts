@@ -150,6 +150,27 @@ export class SloAlarms extends Construct {
         description: `${String(OPS_ALARMS.llmBudgetRefusals)} or more model calls refused for budget in an hour: users are hitting their caps`,
       },
     );
+    alarm(
+      'scan-failures',
+      emfMetric('files.scans', {
+        dims: { outcome: 'error' },
+        minutes: OPS_ALARMS.scanFailuresMinutes,
+      }),
+      {
+        threshold: OPS_ALARMS.scanFailures,
+        description: `${String(OPS_ALARMS.scanFailures)} or more upload scan attempts failed in ${String(OPS_ALARMS.scanFailuresMinutes)} minutes: new uploads stay pending`,
+      },
+    );
+    // Missing data is not breaching: an unreachable clamd already raises scan-failures.
+    alarm(
+      'scanner-signature-stale',
+      emfMetric('scanner.signature_age_seconds', { statistic: 'Maximum', minutes: 5 }),
+      {
+        threshold: OPS_ALARMS.scannerSignatureStaleSeconds,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description: 'The scanner signature database is more than 24 hours old',
+      },
+    );
     // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
     for (const [cls, target] of [
       ['standard', SLO.latencyStandardMs],

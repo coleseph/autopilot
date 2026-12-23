@@ -15,6 +15,25 @@ export interface Scanner {
    * file is never treated as clean.
    */
   scanStream(chunks: AsyncIterable<Uint8Array>): Promise<ScanResult>;
+  /**
+   * The engine's signature database date, from clamd `VERSION` (T-718). Null when the engine does
+   * not report one. Rejects when the engine cannot be reached.
+   */
+  signaturesAt?(): Promise<Date | null>;
+}
+
+/**
+ * Parses a clamd `VERSION` reply, `ClamAV <engine>/<db version>/<db build time>`, into the build
+ * time of the signature database. Null for any other shape, so a changed reply never reads as fresh.
+ */
+export function parseClamdVersion(reply: string): Date | null {
+  const m =
+    /^ClamAV [^/\s]{1,40}\/\d{1,10}\/([A-Za-z]{3} [A-Za-z]{3} {1,2}\d{1,2} \d{2}:\d{2}:\d{2} \d{4})$/.exec(
+      reply.trim(),
+    );
+  if (m?.[1] === undefined) return null;
+  const at = Date.parse(`${m[1]} UTC`);
+  return Number.isNaN(at) ? null : new Date(at);
 }
 
 const toBytes = (b: Uint8Array): Buffer => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
@@ -125,5 +144,26 @@ export function clamdScanner(opts: ClamdOptions): Scanner {
     });
   }
 
-  return { scan: (bytes) => scanStream(parts(bytes)), scanStream };
+  /** One short command on its own connection; clamd closes it after the reply. */
+  function version(): Promise<Date | null> {
+    return new Promise((resolve, reject) => {
+      const socket = net.createConnection({ host: opts.host, port: opts.port });
+      const reply: Buffer[] = [];
+      socket.setTimeout(opts.timeoutMs ?? 30_000, () => {
+        socket.destroy(new Error('clamd timeout'));
+      });
+      socket.on('error', reject);
+      socket.on('data', (d: Buffer) => {
+        reply.push(d);
+      });
+      socket.on('connect', () => {
+        socket.write('zVERSION\0');
+      });
+      socket.on('close', () => {
+        resolve(parseClamdVersion(Buffer.concat(reply).toString('utf8').replace(/\0/g, '')));
+      });
+    });
+  }
+
+  return { scan: (bytes) => scanStream(parts(bytes)), scanStream, signaturesAt: version };
 }

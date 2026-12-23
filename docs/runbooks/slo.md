@@ -71,6 +71,16 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `llm-refusals-high`: 50 or more model calls were refused for budget in an hour, so users are
   hitting their daily caps. Check whether one route or one user is the cause before raising a
   limit (`DEFAULT_LIMITS` in packages/llm-gateway).
+- `scan-failures`: 3 or more upload scan attempts failed in 15 minutes (`files.scans` outcome
+  `error`), so uploads stay pending (fail closed) and the hourly sweep removes them after 24 hours.
+  Check the scanner service is running and reachable from the workers on port 3310
+  (`docs/runbooks/infra.md`), then the quarantine bucket permissions. Each failed attempt is logged
+  by the `files.scan` workflow; an outage ends when clamd answers again and the sweep requeues.
+- `scanner-signature-stale`: clamd's signature database is more than 24 hours old
+  (`scanner.signature_age_seconds`, from clamd `VERSION`). Scans still run, but with old
+  signatures. Check the scanner task's freshclam logs (the mirror may be down or rate limiting
+  the task); restarting the scanner task pulls a fresh database. If clamd is unreachable, the
+  gauge has no data and `scan-failures` is the alarm that fires.
 - `api-latency-standard`: the p95 of standard API routes is over 800 ms in 3 of 5 minutes. Check
   dashboard row 2 (p95 by route) for the slow route, then the database (`db-hot-paths.md`).
 - `api-latency-llm`: the p95 of model routes is over 20 s in 3 of 5 minutes. Check the provider
