@@ -398,6 +398,9 @@ importers:
       '@autopilot/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
     devDependencies:
       '@autopilot/inbox':
         specifier: workspace:*

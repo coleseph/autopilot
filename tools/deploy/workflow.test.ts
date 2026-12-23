@@ -68,6 +68,16 @@ describe('deploy workflow', () => {
     expect(workflow).toContain('fetch-depth: 0');
   });
 
+  it('passes the Gmail settings to every environment job', () => {
+    for (const [name, env] of [
+      ['dev', 'DEV'],
+      ['staging', 'STAGING'],
+      ['prod', 'PROD'],
+    ] as const)
+      for (const k of ['CLIENT_ID', 'PUSH_SERVICE_ACCOUNT', 'PUSH_TOPIC', 'PUSH_SUBSCRIPTION'])
+        expect(job(name)).toContain(`CDK_${env}_GMAIL_${k}: \${{ vars.AWS_${env}_GMAIL_${k} }}`);
+  });
+
   it('is skipped until an account is configured', () => {
     for (const [name, env] of [
       ['dev', 'DEV'],

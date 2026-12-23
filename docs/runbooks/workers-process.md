@@ -25,6 +25,8 @@ With defaults: `ENV` (dev), `LOG_LEVEL` (info), `SERVICE_VERSION`, `DB_POOL_MAX`
 `DBOS_DATABASE_URL` (the app database), `HEALTH_HOST` (127.0.0.1), `HEALTH_PORT`
 (8081), `WEB_ORIGIN` (outreach opt-out link; https outside dev and test),
 `LLM_REPLAY_DIR` (fixtures/llm-replay), `OUTREACH_USER_AGENT` (derived from `WEB_ORIGIN`).
+`METRICS_EXPORT` (`emf` in staging and prod, `none` elsewhere: T-718 outbox, scheduler, workflow
+and model-call metrics as CloudWatch EMF lines on stdout, flushed on graceful stop).
 
 Required in staging and prod (dev and test fall back to stand-ins, each named in a
 `dev stand-in in use` log line):

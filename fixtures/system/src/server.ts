@@ -7,22 +7,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { FIXTURE_NETWORK_HOSTS } from '@autopilot/config';
+import type { DevObjectDir } from '@autopilot/files';
 import { BOARD_HOSTS, createBoards, type BoardControls, type BoardVendor } from './boards.js';
 import { createFakeGoogle, type GmailControls } from './gmail.js';
 
-/** What the dev object store needs from a request; `DevObjectDir` (packages/files) fits it. */
-export interface ObjectDirLike {
-  serve(
-    method: string,
-    url: URL,
-    headers: Readonly<Record<string, string | undefined>>,
-    body: Uint8Array,
-  ): Promise<{ status: number; body?: Uint8Array; headers?: Record<string, string> }>;
-}
-
 export interface SystemFixturesOptions {
   /** Serves `/objects/*` (presigned PUT and GET) when given. */
-  readonly objectDir?: ObjectDirLike;
+  readonly objectDir?: Pick<DevObjectDir, 'serve'>;
   /** Defaults to 0, an ephemeral port. */
   readonly port?: number;
   /** The inbox address the fake Gmail reports; a synthetic one by default. */

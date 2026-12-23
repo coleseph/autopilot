@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "@autopilot/ats-core": "workspace:*",
-    "@autopilot/config": "workspace:*"
+    "@autopilot/config": "workspace:*",
+    "@autopilot/files": "workspace:*"
   },
   "devDependencies": {
     "@autopilot/inbox": "workspace:*",

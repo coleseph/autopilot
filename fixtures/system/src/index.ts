@@ -1,10 +1,5 @@
 export { startSystemFixtures } from './server.js';
-export type {
-  ObjectDirLike,
-  RecordedRequest,
-  SystemFixtures,
-  SystemFixturesOptions,
-} from './server.js';
+export type { RecordedRequest, SystemFixtures, SystemFixturesOptions } from './server.js';
 export { BOARD_HOSTS, DEFAULT_QUESTIONS } from './boards.js';
 export type {
   BoardControls,
