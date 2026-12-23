@@ -92,8 +92,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   ) => {
     const id = await one(
       `INSERT INTO jobs (title, title_id, seniority, remote_type, comp_min, comp_max, comp_currency,
-                         posted_at, first_seen_at, last_seen_at, closed_at, terms_flags, enrich_status)
-       VALUES ($1, $2, 'senior', $3, $4, $5, 'USD', $6, $6, $6, $7, $8, 'done') RETURNING id`,
+                         posted_at, first_seen_at, last_seen_at, closed_at, terms_flags, enrich_status, enrich_level)
+       VALUES ($1, $2, 'senior', $3, $4, $5, 'USD', $6, $6, $6, $7, $8, 'done', 'full') RETURNING id`,
       [
         `Job ${key}`,
         o.titleId,

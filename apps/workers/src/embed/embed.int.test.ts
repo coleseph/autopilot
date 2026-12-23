@@ -63,10 +63,15 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
   let sourceId = '';
   let boardId = '';
 
-  const upsert = (jobs: DiscoveredJob[]) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, (tx) =>
-      upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }),
+  // Vector recall reads fully enriched jobs only (T-713), and these tests are about the vectors.
+  const upsert = async (jobs: DiscoveredJob[]) => {
+    const n = await data.withSystemTx(
+      { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+      (tx) => upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }),
     );
+    await tdb.pool.query("UPDATE jobs SET enrich_level = 'full' WHERE enrich_level = 'none'");
+    return n;
+  };
   const queryVec = async (text: string) =>
     (await embedderOf().embedder.embed('userQuery', { userId: randomUUID() }, [text], 'query'))
       .vectors[0] as number[];
