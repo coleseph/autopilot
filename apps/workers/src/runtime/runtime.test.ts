@@ -83,7 +83,11 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
-  auditExport: { data, sink: { put: () => Promise.resolve() } },
+  auditExport: {
+    data,
+    sink: { put: () => Promise.resolve() },
+    log: { info: () => undefined, warn: () => undefined },
+  },
   billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [

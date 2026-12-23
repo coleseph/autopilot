@@ -83,6 +83,13 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
       [alice, `user:${alice}`, alice, `${when}.${String(n).padStart(3, '0')}Z`],
     );
   const sink = createMemoryAuditSink();
+  const events: { event: unknown; stream: unknown; ageSeconds?: unknown; count?: unknown }[] = [];
+  const log = {
+    info: (_m: string, f?: Record<string, unknown>) =>
+      void events.push(f as (typeof events)[number]),
+    warn: (_m: string, f?: Record<string, unknown>) =>
+      void events.push(f as (typeof events)[number]),
+  };
   const texts = () =>
     [...sink.objects.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -105,7 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
 
   it('writes the old rows with pseudonyms only, then nothing on the next run', async () => {
     for (let i = 0; i < 3; i++) await audit('2026-03-01T10:00:00', i);
-    const s = await runAuditExport({ data, sink });
+    const s = await runAuditExport({ data, sink, log });
     expect(s.rows).toBe(3);
     expect(s.objects).toBe(1);
     const [o] = texts();
@@ -118,13 +125,19 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
       .map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lines).toHaveLength(4);
     expect(lines[1]).toMatchObject({ stream: 'audit', action: 'test.action' });
-    expect(await runAuditExport({ data, sink })).toEqual({ objects: 0, rows: 0 });
+    // Every run reports the lag per stream, so the alarm can tell a stopped job from an idle one.
+    expect(events.filter((e) => e.event === 'audit.export.lag').map((e) => e.stream)).toEqual([
+      'audit',
+      'staff',
+    ]);
+    expect(events.find((e) => e.event === 'audit.export.lag')?.ageSeconds).toBeGreaterThan(0);
+    expect(await runAuditExport({ data, sink, log })).toEqual({ objects: 0, rows: 0 });
     expect(sink.objects.size).toBe(1);
   });
 
   it('chains the next object to the last one by SHA-256', async () => {
     await audit('2026-03-02T10:00:00', 1);
-    await runAuditExport({ data, sink });
+    await runAuditExport({ data, sink, log });
     const [first, second] = texts();
     expect(sink.objects.size).toBe(2);
     const header = JSON.parse((second?.text ?? '').split('\n')[0] ?? '{}') as Record<
@@ -143,9 +156,12 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
   it('keeps rows on a failed write and sends them on the next run, in order', async () => {
     await audit('2026-03-03T10:00:00', 1);
     const failing: AuditSink = { put: () => Promise.reject(new Error('s3 down')) };
-    await expect(runAuditExport({ data, sink: failing })).rejects.toThrow('s3 down');
+    await expect(runAuditExport({ data, sink: failing, log })).rejects.toThrow('s3 down');
+    expect(events.filter((e) => e.event === 'audit.export.failed')).toEqual([
+      { event: 'audit.export.failed', stream: 'audit' },
+    ]);
     expect(sink.objects.size).toBe(2);
-    const s = await runAuditExport({ data, sink });
+    const s = await runAuditExport({ data, sink, log });
     expect(s.rows).toBe(1);
     const latest = texts().at(-1);
     expect(JSON.parse((latest?.text ?? '').split('\n')[0] ?? '{}')).toMatchObject({ seq: 2 });
@@ -171,15 +187,18 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
         );
       },
     };
-    await expect(runAuditExport({ data, sink: racing })).rejects.toThrow(/another writer/);
+    await expect(runAuditExport({ data, sink: racing, log })).rejects.toThrow(/another writer/);
   });
 
   it('reconciles: a row behind the cursor that was never exported is reported as a gap day', async () => {
-    expect((await runAuditExportReconcile({ data })).gaps).toEqual({ audit: [], staff: [] });
+    expect((await runAuditExportReconcile({ data, log })).gaps).toEqual({ audit: [], staff: [] });
     // Commits late with an old timestamp, after the cursor moved past its day.
     await audit('2026-03-01T09:00:00', 9);
-    const r = await runAuditExportReconcile({ data }, 60);
+    const r = await runAuditExportReconcile({ data, log }, 60);
     expect(r.gaps.audit).toContain('2026-03-01');
+    const gap = events.filter((e) => e.event === 'audit.export.gap');
+    expect(gap.at(-2)).toMatchObject({ stream: 'audit', count: 1 });
+    expect(gap.at(-1)).toMatchObject({ stream: 'staff', count: 0 });
     expect(r.gaps.staff).toEqual([]);
   });
 });

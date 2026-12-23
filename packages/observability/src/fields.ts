@@ -39,6 +39,8 @@ export const SAFE_KEYS = [
   // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
   'level',
   'forecastMicros',
+  // CO-20: audit.export.* events carry the stream (audit | staff).
+  'stream',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

@@ -28,7 +28,8 @@ import {
   type AuditExportStream,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, defineCounter, defineGauge } from '@autopilot/observability';
+import { currentTraceId, type Logger } from '@autopilot/observability';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { createHash, randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
@@ -55,33 +56,14 @@ export interface AuditSink {
 export interface AuditExportDeps {
   readonly data: DataAccess;
   readonly sink: AuditSink;
+  /** Carries the lag, failure and gap events the alarms count (infra observability). */
+  readonly log: Pick<Logger, 'info' | 'warn'>;
 }
 
 export interface AuditExportSummary {
   readonly objects: number;
   readonly rows: number;
 }
-
-const exportLag = defineGauge({
-  name: 'audit_export.lag_seconds',
-  description: 'Age of the oldest audit row that is past the lag window and not yet exported',
-  unit: 's',
-  attributes: ['stream'],
-  ttlMs: 20 * 60_000,
-});
-const exportFailures = defineCounter({
-  name: 'audit_export.failures',
-  description: 'Audit export runs that failed to write or to move the cursor',
-  unit: '1',
-  attributes: ['stream'],
-});
-const exportGapDays = defineGauge({
-  name: 'audit_export.gap_days',
-  description: 'UTC days with more audit rows in the table than were exported',
-  unit: '1',
-  attributes: ['stream'],
-  ttlMs: 36 * 60 * 60_000,
-});
 
 const scope = (reason: string) => ({
   scope: 'audit_export' as const,
@@ -209,13 +191,17 @@ export async function runAuditExport(deps: AuditExportDeps): Promise<AuditExport
   for (const stream of STREAMS) {
     const read = first.get(stream);
     if (read === undefined) continue;
-    exportLag.set(read.cursor.oldestPendingSeconds, { stream });
+    deps.log.info('audit export lag', {
+      event: METRIC_EVENTS.auditExportLag,
+      stream,
+      ageSeconds: read.cursor.oldestPendingSeconds,
+    });
     try {
       const s = await exportStream(deps, stream, read);
       objects += s.objects;
       rows += s.rows;
     } catch (err) {
-      exportFailures.add(1, { stream });
+      deps.log.warn('audit export failed', { event: METRIC_EVENTS.auditExportFailed, stream });
       failure ??= err;
     }
   }
@@ -230,11 +216,11 @@ export interface ReconcileSummary {
 
 /**
  * The daily reconciliation: UTC days behind the cursor on which the table holds more rows than
- * were exported (a row that committed after the lag window). The gauge is the number of such days;
- * any value above 0 pages. Only day names and counts leave the database.
+ * were exported (a row that committed after the lag window). The event carries the number of such
+ * days per stream (0 included, so the alarm sees the check ran); any value above 0 pages. Only day names and counts leave the database.
  */
 export async function runAuditExportReconcile(
-  deps: Pick<AuditExportDeps, 'data'>,
+  deps: Pick<AuditExportDeps, 'data' | 'log'>,
   days = 30,
 ): Promise<ReconcileSummary> {
   const gaps = { audit: [] as string[], staff: [] as string[] };
@@ -242,6 +228,11 @@ export async function runAuditExportReconcile(
     for (const stream of STREAMS)
       for (const g of await reconcileAuditExport(tx, stream, days)) gaps[stream].push(g.day);
   });
-  for (const stream of STREAMS) exportGapDays.set(gaps[stream].length, { stream });
+  for (const stream of STREAMS) {
+    const days = gaps[stream].length;
+    const fields = { event: METRIC_EVENTS.auditExportGap, stream, count: days };
+    if (days > 0) deps.log.warn('audit export has missing days', fields);
+    else deps.log.info('audit export reconciled', fields);
+  }
   return { gaps };
 }

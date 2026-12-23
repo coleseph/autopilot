@@ -439,6 +439,7 @@ function buildAuditExport(ctx: WorkerCtx): WorkerWiring['auditExport'] {
   }
   return {
     data: ctx.data,
+    log: ctx.log,
     sink: createS3AuditSink({
       client: s3Client(ctx),
       bucket: cfg.AUDIT_EXPORT_BUCKET as string,
