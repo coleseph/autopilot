@@ -49,6 +49,11 @@ export interface ObjectStore {
     key: string,
     opts: { filename: string; ttlSeconds: number },
   ): Promise<string>;
+  /**
+   * Size and S3 VersionId of the current object, or null when there is none. Reads no bytes
+   * (T-716): `complete` pins the scan to this version.
+   */
+  head(bucket: Bucket, key: string): Promise<{ sizeBytes: number; versionId: string } | null>;
   get(bucket: Bucket, key: string): Promise<Uint8Array | null>;
   put(
     bucket: Bucket,
