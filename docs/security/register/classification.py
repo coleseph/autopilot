@@ -74,7 +74,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
     ("pairing_id", "S1", "", "groups every refresh-token row of one paired device"),
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
-    ("device_label", "S2"), ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("device_label", "S2"),
+    ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
+    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),
@@ -249,7 +251,8 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("profile_id", "S1"), ("job_id", "S0"), ("match_id", "S1"),
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
-    ("idempotency_key", "S1")))
+    ("idempotency_key", "S1"),
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
     ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),

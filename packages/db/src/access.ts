@@ -3,6 +3,7 @@
  * only; there is no raw pool or query method outside this package.
  */
 import { createDatabase, createPool, type PoolOptions } from './client.js';
+import { listenOutboxOn, type ListenOptions, type OutboxListener } from './outbox-listen.js';
 import {
   withSystemTx,
   withSystemTxIfAny,
@@ -26,6 +27,11 @@ export interface DataAccess {
   ): Promise<T>;
   /** Read-only and user-less, for global tables such as `feature_flags`. */
   withGlobalReadTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /**
+   * Holds one pooled connection on `LISTEN outbox_ready` (T-711) and calls `onReady` when rows
+   * are enqueued. Optional: a facade without it (tests, fakes) is polled only.
+   */
+  listenOutbox?(options: ListenOptions): Promise<OutboxListener>;
   close(): Promise<void>;
 }
 
@@ -58,6 +64,7 @@ export function createDataAccess(options: PoolOptions): DataAccessHandle {
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
     withSystemTxIfAny: (request, fn, count) => withSystemTxIfAny(db, request, fn, count),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn),
+    listenOutbox: (options) => listenOutboxOn(pool, options),
     close: () => pool.end(),
     ping: async () => {
       await pool.query('select 1');

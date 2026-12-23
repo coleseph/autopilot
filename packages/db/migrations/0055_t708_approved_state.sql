@@ -29,6 +29,12 @@ CREATE UNIQUE INDEX "application_events_client_key" ON "application_events" USIN
 --> statement-breakpoint
 COMMENT ON COLUMN "application_events"."client_key" IS 'class=S1 flags=';
 --> statement-breakpoint
+-- The fingerprint of the approval's inputs (SHA-256 over each input row's id and updated_at), so
+-- a fill can tell that an input was changed or deleted after the approval (T-708 review).
+ALTER TABLE "applications" ADD COLUMN "approval_inputs" bytea;
+--> statement-breakpoint
+COMMENT ON COLUMN "applications"."approval_inputs" IS 'class=S1 flags=H';
+--> statement-breakpoint
 -- An approval names the draft version it covers; an edit increments it (section 2.3).
 ALTER TABLE "application_drafts" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;
 --> statement-breakpoint

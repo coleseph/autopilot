@@ -54,6 +54,11 @@ export interface RunningWorker {
    * waiting; `delivered` counts the rows taken, so 0 means nothing to do (the loop idles).
    */
   drainOnce(): Promise<DrainResult>;
+  /**
+   * Resolves after `ms`, when `signal` aborts, or as soon as there may be work: a row was enqueued
+   * (LISTEN/NOTIFY, when the data facade supports it) or a handler slot freed up (T-711).
+   */
+  waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   /** Runs the role's scheduled jobs until `signal` aborts. */
   runJobs(
     signal: AbortSignal,
@@ -94,15 +99,23 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
   const handlers = roleHandlers(role, workerOutboxHandlers(wiring));
   const jobs = roleJobs(role, workerScheduledJobs(wiring));
   await engine.launch();
-  const dispatcher = createOutboxDispatcher(wiring.data, handlers);
+  const wake = createWake();
+  const dispatcher = createOutboxDispatcher(wiring.data, handlers, { onSlotFree: wake.notify });
+  // LISTEN on one pooled connection; without it (or while it reconnects) the loop polls.
+  const listener =
+    Object.keys(handlers).length === 0
+      ? undefined
+      : await wiring.data.listenOutbox?.({ onReady: wake.notify });
   return {
     role,
     topics: Object.keys(handlers) as OutboxTopic[],
     jobs: Object.keys(jobs) as ScheduledJobName[],
     drainOnce: async () => ({ delivered: await dispatcher.pump(), failed: 0 }),
+    waitForWork: (ms, signal) => wake.wait(ms, signal),
     runJobs: (signal, onError) => runScheduledJobs(jobs, signal, onError),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {
+      await listener?.close();
       await dispatcher.settled();
       await engine.shutdown();
     },
@@ -111,28 +124,55 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
 
 /** Waits `ms`, or until `signal` aborts; the abort listener is removed either way (T-710 d). */
 function idle(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const onAbort = () => {
-      clearTimeout(t);
-      resolve();
-    };
-    const t = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
+  return createWake().wait(ms, signal);
 }
 
-/** Drains until `signal` aborts, pausing `idleMs` whenever a pass found nothing to do. */
+/** A latch the drain loop sleeps on: `notify` ends the current wait, or the next one at once. */
+export interface Wake {
+  readonly notify: () => void;
+  wait(ms: number, signal: AbortSignal): Promise<void>;
+}
+
+export function createWake(): Wake {
+  let pending = false;
+  let wakeUp: (() => void) | undefined;
+  return {
+    notify: () => {
+      if (wakeUp === undefined) pending = true;
+      else wakeUp();
+    },
+    wait(ms, signal) {
+      if (signal.aborted || pending) {
+        pending = false;
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(t);
+          signal.removeEventListener('abort', done);
+          wakeUp = undefined;
+          resolve();
+        };
+        const t = setTimeout(done, ms);
+        signal.addEventListener('abort', done, { once: true });
+        wakeUp = done;
+      });
+    },
+  };
+}
+
+/**
+ * Drains until `signal` aborts. After a pass that found nothing to do it waits up to `idleMs` (the
+ * polling fallback), or less when the worker signals possible work (T-711).
+ */
 export async function runDrainLoop(
-  worker: Pick<RunningWorker, 'drainOnce'>,
+  worker: Pick<RunningWorker, 'drainOnce'> & Partial<Pick<RunningWorker, 'waitForWork'>>,
   signal: AbortSignal,
   idleMs = 2000,
 ): Promise<void> {
   while (!signal.aborted) {
     const r = await worker.drainOnce();
-    if (r.delivered + r.failed === 0) await idle(idleMs, signal);
+    if (r.delivered + r.failed === 0)
+      await (worker.waitForWork ? worker.waitForWork(idleMs, signal) : idle(idleMs, signal));
   }
 }

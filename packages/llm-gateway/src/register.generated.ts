@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3c8c944ba7f42a2411f5646ecfb5cda5a9a0e2cfd444669dbccd3f26813e0715';
+export const REGISTER_HASH = '6fd002e18086de2c8b52d909d598d46d4725a8e5191252b5439c6f4f7ff5c793';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -94,6 +94,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_snapshots.submitted_at': { cls: 'S1', flags: '' },
   'application_snapshots.updated_at': { cls: 'S1', flags: '' },
   'application_snapshots.user_id': { cls: 'S1', flags: '' },
+  'applications.approval_inputs': { cls: 'S1', flags: 'H' },
   'applications.ats': { cls: 'S0', flags: '' },
   'applications.created_at': { cls: 'S1', flags: '' },
   'applications.external_application_id': { cls: 'S1', flags: '' },
@@ -328,6 +329,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'extension_pairings.device_label': { cls: 'S2', flags: '' },
   'extension_pairings.expires_at': { cls: 'S1', flags: '' },
   'extension_pairings.id': { cls: 'S1', flags: '' },
+  'extension_pairings.installation_id': { cls: 'S1', flags: '' },
   'extension_pairings.pairing_id': { cls: 'S1', flags: '' },
   'extension_pairings.refresh_family_id': { cls: 'S1', flags: '' },
   'extension_pairings.revoked_at': { cls: 'S1', flags: '' },

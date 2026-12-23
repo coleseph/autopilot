@@ -1,5 +1,5 @@
 {
-  "id": "411edd2e-79eb-48a3-adb6-6687bc8bd538",
+  "id": "9d811c37-0ace-4b91-985b-8c534263d1ea",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -172,6 +172,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "audience": {
           "name": "audience",
           "type": "text",
@@ -226,6 +232,27 @@
           "columns": [
             {
               "expression": "refresh_family_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "extension_pairings_installation_idx": {
+          "name": "extension_pairings_installation_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "installation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6228,6 +6255,12 @@
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_inputs": {
+          "name": "approval_inputs",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },

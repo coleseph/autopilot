@@ -19,6 +19,7 @@ interface Tokens {
 async function pair(
   stack: Stack,
   who = person(),
+  installationId?: string,
 ): Promise<{ tokens: Tokens; web: Jar; verifier: string; code: string }> {
   const web = new Jar();
   await signInWithStepUp(stack, web, who);
@@ -29,7 +30,7 @@ async function pair(
   expect(res.statusCode).toBe(200);
   const { code } = res.json<{ code: string }>();
   const ex = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
-    body: { code, codeVerifier: verifier },
+    body: { code, codeVerifier: verifier, ...(installationId ? { installationId } : {}) },
   });
   expect(ex.statusCode).toBe(200);
   return { tokens: ex.json<Tokens>(), web, verifier, code };
@@ -112,6 +113,74 @@ describe('pairing (PKCE, single use, 60 s)', () => {
     stack.auth.advance(61_000);
     const res = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
       body: { code, codeVerifier: verifier },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('re-pairing from the same install (T-726, D-24)', () => {
+  const INSTALL = '0b8f6a52-4c1d-4f53-9a4e-2d6c1f0a9e11';
+
+  it("a completed re-pair revokes the install's older pairing and audits it with ids only", async () => {
+    const stack = await makeStack();
+    const first = await pair(stack, person(), INSTALL);
+    const second = await pair(stack, person(), INSTALL);
+    expect((await refresh(stack, first.tokens.refreshToken)).statusCode).toBe(401);
+    expect((await refresh(stack, second.tokens.refreshToken)).statusCode).toBe(200);
+    // The old access token dies with its pairing, not at its 15 minute expiry.
+    const old = await request(stack, new Jar(), 'GET', '/v1/auth/me', {
+      bearer: first.tokens.accessToken,
+    });
+    expect(old.statusCode).toBe(401);
+    const ev = stack.auth.audit.events.filter((e) => e.name === 'auth.extension.pairing_replaced');
+    expect(ev).toHaveLength(1);
+    expect(JSON.stringify(ev[0])).not.toContain(INSTALL);
+  });
+
+  it('nothing is revoked unless the exchange completes (wrong verifier, burnt or missing code)', async () => {
+    const stack = await makeStack();
+    const first = await pair(stack, person(), INSTALL);
+    const web = new Jar();
+    await signInWithStepUp(stack, web, person());
+    const verifier = b64u(randomBytes(32));
+    const { code } = (
+      await request(stack, web, 'POST', '/v1/auth/extension/pair', {
+        body: { codeChallenge: challengeOf(verifier), deviceLabel: 'again' },
+      })
+    ).json<{ code: string }>();
+    const wrong = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
+      body: { code, codeVerifier: 'z'.repeat(43), installationId: INSTALL },
+    });
+    expect(wrong.statusCode).toBe(400);
+    const missing = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
+      body: { code: 'q'.repeat(43), codeVerifier: verifier, installationId: INSTALL },
+    });
+    expect(missing.statusCode).toBe(400);
+    expect((await refresh(stack, first.tokens.refreshToken)).statusCode).toBe(200);
+    expect(stack.auth.audit.events.some((e) => e.name === 'auth.extension.pairing_replaced')).toBe(
+      false,
+    );
+  });
+
+  it("another user pairing with the same install id revokes nothing of the first user's", async () => {
+    const stack = await makeStack();
+    const first = await pair(stack, person(1), INSTALL);
+    const other = await pair(stack, person(2), INSTALL);
+    expect((await refresh(stack, first.tokens.refreshToken)).statusCode).toBe(200);
+    expect((await refresh(stack, other.tokens.refreshToken)).statusCode).toBe(200);
+  });
+
+  it('a pairing without an install id replaces nothing', async () => {
+    const stack = await makeStack();
+    const first = await pair(stack, person(), INSTALL);
+    await pair(stack, person());
+    expect((await refresh(stack, first.tokens.refreshToken)).statusCode).toBe(200);
+  });
+
+  it('refuses an install id that is not a UUID', async () => {
+    const stack = await makeStack();
+    const res = await request(stack, new Jar(), 'POST', '/v1/auth/extension/token', {
+      body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43), installationId: 'nope' },
     });
     expect(res.statusCode).toBe(400);
   });

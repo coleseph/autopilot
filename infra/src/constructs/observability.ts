@@ -9,6 +9,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
+  CRAWL_BUDGET_USED_ALARM_RATIO,
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
   METRIC_EVENTS,
@@ -186,6 +187,19 @@ export class Observability extends Construct {
       'KvUnavailable',
     );
     filter(
+      'CrawlBudgetUnavailable',
+      metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
+      NS.workers,
+      'CrawlBudgetUnavailable',
+    );
+    filter(
+      'CrawlHostBudgetUsed',
+      metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
+      NS.workers,
+      'CrawlHostBudgetUsed',
+      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' } },
+    );
+    filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
       NS.app,
@@ -213,6 +227,38 @@ export class Observability extends Construct {
         period: Duration.minutes(5),
       }),
       { threshold: 5, description: 'The shared KV store is unavailable (auth fails closed)' },
+    );
+
+    // T-714: the shared crawl budget is failing, so discovery is paused (it never falls back).
+    alarm(
+      'crawl-budget-unavailable',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'CrawlBudgetUnavailable',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 3,
+        description: 'The shared crawl budget store is unavailable; discovery is paused',
+      },
+    );
+
+    // T-714 §6.4: an ATS API host above 80% of its hourly cap for 3 hours; grow the cap or cadence.
+    alarm(
+      'crawl-host-budget-high',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'CrawlHostBudgetUsed',
+        dimensionsMap: { HostClass: 'ats_api' },
+        statistic: 'Maximum',
+        period: Duration.hours(1),
+      }),
+      {
+        threshold: CRAWL_BUDGET_USED_ALARM_RATIO,
+        periods: 3,
+        description: 'An ATS API host has used over 80% of its hourly crawl cap for 3 hours',
+      },
     );
 
     // T-712: a model budget hold was not settled; once it expires the day under-counts spend.

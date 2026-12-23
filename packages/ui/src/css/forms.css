@@ -1,0 +1,125 @@
+/* Forms and feedback (T-719 section 7.2, 7.9). */
+.ap-field {
+  display: grid;
+  gap: var(--ap-space-1);
+  margin-bottom: var(--ap-space-3);
+  max-width: 40rem;
+}
+.ap-field__label {
+  font-weight: 600;
+}
+.ap-field__required {
+  font-weight: 400;
+  color: var(--ap-text-muted);
+}
+.ap-field__hint {
+  margin: 0;
+  color: var(--ap-text-muted);
+  font-size: var(--ap-text-sm);
+}
+.ap-field__error {
+  margin: 0;
+  color: var(--ap-danger);
+  font-size: var(--ap-text-sm);
+  font-weight: 600;
+}
+.ap-field .ap-input,
+.ap-field .ap-select,
+.ap-field .ap-textarea {
+  width: 100%;
+  max-width: none;
+}
+.ap-field [aria-invalid='true'],
+.ap-radio-group[aria-invalid='true'] {
+  border-color: var(--ap-danger);
+}
+
+.ap-select {
+  min-height: 44px;
+  padding: 0 var(--ap-space-5) 0 var(--ap-space-2);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius-sm);
+  background-color: var(--ap-raised);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='%236b7380' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--ap-space-2) center;
+  color: var(--ap-text);
+  font: inherit;
+  appearance: none;
+}
+
+.ap-check {
+  display: flex;
+  gap: var(--ap-space-2);
+  align-items: flex-start;
+  min-height: 44px;
+  padding: var(--ap-space-2) 0;
+}
+.ap-check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 2px 0 0;
+  accent-color: var(--ap-primary);
+}
+.ap-check__hint {
+  display: block;
+  color: var(--ap-text-muted);
+  font-size: var(--ap-text-sm);
+}
+.ap-check--switch input {
+  width: 2.25rem;
+}
+.ap-radio-group {
+  margin: 0 0 var(--ap-space-3);
+  padding: 0;
+  border: 0;
+}
+.ap-radio-group legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.ap-error-summary {
+  margin-bottom: var(--ap-space-3);
+  padding: var(--ap-space-3);
+  border: 2px solid var(--ap-danger);
+  border-radius: var(--ap-radius);
+  background: var(--ap-tone-danger-bg);
+  color: var(--ap-tone-danger-fg);
+}
+.ap-error-summary h2 {
+  margin: 0 0 var(--ap-space-2);
+  font-size: var(--ap-text-lg);
+}
+.ap-error-summary ul {
+  margin: 0;
+  padding-inline-start: var(--ap-space-4);
+}
+.ap-error-summary a {
+  color: inherit;
+}
+
+.ap-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ap-space-3);
+  align-items: center;
+}
+.ap-inline-status {
+  color: var(--ap-text-muted);
+}
+.ap-inline-status[data-tone='success'] {
+  color: var(--ap-tone-success-fg);
+}
+.ap-inline-status[data-tone='danger'] {
+  color: var(--ap-tone-danger-fg);
+}
+
+.ap-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ap-space-2);
+  align-items: center;
+  margin-bottom: var(--ap-space-3);
+}

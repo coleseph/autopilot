@@ -1,6 +1,6 @@
 /** T-709: the memory store meets the shared contract; keys are hashed. */
 import { describe, expect, it } from 'vitest';
-import { MemoryKv, STORED_KEY_RE, hashKeys } from './kv';
+import { CRAWL_KEY_PREFIX, MemoryKv, STORED_CRAWL_KEY_RE, STORED_KEY_RE, hashKeys } from './kv';
 import { describeKvContract } from './kv-contract';
 import type { KvStore } from './types';
 
@@ -57,6 +57,21 @@ describe('hashKeys (AC 5)', () => {
     const other = recording();
     await hashKeys(other.kv, 'z'.repeat(32)).get(`deny:pair:${userId}`);
     expect(other.keys[0]).not.toBe(r.keys[0]);
+  });
+
+  it('T-714: the crawl prefix keeps crawl keys apart from auth keys', async () => {
+    const r = recording();
+    const kv = hashKeys(r.kv, SECRET, CRAWL_KEY_PREFIX);
+    await kv.hit('s:boards-api.greenhouse.io:1', 1_000);
+    await kv.set('pause:boards-api.greenhouse.io', '1', 1);
+    expect(r.keys.every((k) => STORED_CRAWL_KEY_RE.test(k))).toBe(true);
+    expect(r.keys.some((k) => STORED_KEY_RE.test(k))).toBe(false);
+    expect(r.keys.join(' ')).not.toContain('greenhouse');
+  });
+
+  it('T-714: refuses a prefix that is not lowercase letters and a colon', () => {
+    expect(() => hashKeys(new MemoryKv(), SECRET, 'ap:*')).toThrow(/prefix/);
+    expect(() => hashKeys(new MemoryKv(), SECRET, '')).toThrow(/prefix/);
   });
 
   it('refuses a short secret', () => {

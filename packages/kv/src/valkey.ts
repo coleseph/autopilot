@@ -109,6 +109,11 @@ export interface ValkeyKvConfig {
   readonly url: string;
   /** HMAC key for store keys (T-709 AC 5), at least 32 bytes. */
   readonly keySecret: string | Buffer;
+  /**
+   * Stored key prefix: `ap:` (default) for the API's auth state, `crawl:` (CRAWL_KEY_PREFIX) for the
+   * workers' crawl budget (T-714). Each role's cache user may touch only its own prefix.
+   */
+  readonly keyPrefix?: string;
   readonly username?: string;
   /** Static password, or the current IAM auth token (part 2 wires the token refresh). */
   readonly password?: string;
@@ -139,7 +144,7 @@ export function createValkeyKv(cfg: ValkeyKvConfig): { kv: KvStore; close: () =>
   // Errors surface per command as KvUnavailableError; this only stops an unhandled 'error' event.
   client.on('error', () => undefined);
   return {
-    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret),
+    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret, cfg.keyPrefix),
     close: async () => {
       client.disconnect();
       await Promise.resolve();
@@ -250,7 +255,7 @@ export async function createValkeyKvWithIam(
   refreshOnReconnect(client, cfg);
   const stop = startIamRefresh(client, cfg);
   return {
-    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret),
+    kv: hashKeys(new ValkeyKv(client, cfg.commandTimeoutMs), cfg.keySecret, cfg.keyPrefix),
     close: async () => {
       stop();
       client.disconnect();

@@ -905,7 +905,7 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     const users = (
       Object.values(t.findResources('AWS::ElastiCache::User')) as { Properties: Props }[]
     ).map((u) => u.Properties);
-    expect(users).toHaveLength(2);
+    expect(users).toHaveLength(3);
     const def = users.find((u) => u.UserName === 'default');
     expect(def?.AccessString).toBe('off -@all');
     const api = users.find((u) => u.UserName === 'autopilot-prod-api');
@@ -918,17 +918,37 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     expect(access).not.toMatch(/@all\b.*\+@|\+flushall|\+keys|\+config|\+@dangerous/);
   });
 
-  it('accepts 6379 only from the API security group', () => {
+  it('T-714: the workers user runs the same commands on crawl: keys only, never ap: keys', () => {
+    const users = (
+      Object.values(t.findResources('AWS::ElastiCache::User')) as { Properties: Props }[]
+    ).map((u) => u.Properties);
+    const workers = users.find((u) => u.UserName === 'autopilot-prod-workers');
+    expect(workers).toMatchObject({
+      UserId: 'autopilot-prod-workers',
+      AuthenticationMode: { Type: 'iam' },
+    });
+    const access = String(workers?.AccessString);
+    expect(access).toMatch(/^on ~crawl:\* resetchannels -@all /);
+    expect(access).not.toContain('~ap:');
+    const api = users.find((u) => u.UserName === 'autopilot-prod-api');
+    expect(String(api?.AccessString)).not.toContain('crawl:');
+    // Same command list; only the key pattern differs.
+    expect(access.replace('~crawl:*', '')).toBe(String(api?.AccessString).replace('~ap:*', ''));
+  });
+
+  it('accepts 6379 only from the API and worker security groups (never privacy workers)', () => {
     const ingress = (
       Object.values(t.findResources('AWS::EC2::SecurityGroupIngress')) as { Properties: Props }[]
     ).filter((r) => r.Properties.FromPort === 6379);
-    expect(ingress).toHaveLength(1);
-    const p = ingress[0]?.Properties ?? {};
-    expect(p.CidrIp).toBeUndefined();
-    expect(JSON.stringify(p.SourceSecurityGroupId)).toMatch(/ComputeApiSg/);
+    expect(ingress).toHaveLength(2);
+    const sources = ingress.map((r) => JSON.stringify(r.Properties.SourceSecurityGroupId)).sort();
+    for (const r of ingress) expect(r.Properties.CidrIp).toBeUndefined();
+    expect(sources[0]).toMatch(/ComputeApiSg/);
+    expect(sources[1]).toMatch(/ComputeWorkersSg/);
+    expect(sources.join(' ')).not.toMatch(/Privacy/);
   });
 
-  it('only the API task role may connect, to this cache and its user alone', () => {
+  it('the API and worker task roles connect, each as its own cache user alone', () => {
     const policies = Object.entries(t.findResources('AWS::IAM::Policy')) as [
       string,
       { Properties: Props },
@@ -938,13 +958,21 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
         .filter((s) => JSON.stringify(s.Action ?? '').includes('elasticache:'))
         .map((s) => ({ id, s: s })),
     );
-    expect(connect).toHaveLength(1);
-    expect(connect[0]?.id).toMatch(/ComputeApiTaskRole/);
-    expect(connect[0]?.s.Action).toBe('elasticache:Connect');
-    const res = JSON.stringify(connect[0]?.s.Resource);
-    expect(res).toMatch(/CacheValkey/);
-    expect(res).toMatch(/:user:autopilot-prod-api/);
-    expect(res).not.toContain('*');
+    expect(connect).toHaveLength(2);
+    const byRole = (re: RegExp) => connect.find((c) => re.test(c.id));
+    for (const [role, user, other] of [
+      [/ComputeApiTaskRole/, 'autopilot-prod-api', 'autopilot-prod-workers'],
+      [/ComputeWorkersTaskRole/, 'autopilot-prod-workers', 'autopilot-prod-api'],
+    ] as const) {
+      const c = byRole(role);
+      expect(c?.s.Action).toBe('elasticache:Connect');
+      const res = JSON.stringify(c?.s.Resource);
+      expect(res).toMatch(/CacheValkey/);
+      expect(res).toContain(`:user:${user}`);
+      expect(res).not.toContain(`:user:${other}`);
+      expect(res).not.toContain('*');
+    }
+    expect(connect.map((c) => c.id).join(' ')).not.toMatch(/Privacy/);
   });
 
   it('throttling, a near-full cache and kv.unavailable logs page the alarm topic', () => {
@@ -952,6 +980,8 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
       'autopilot-prod-KvThrottled',
       'autopilot-prod-KvNearFull',
       'autopilot-prod-kv-unavailable',
+      'autopilot-prod-crawl-budget-unavailable',
+      'autopilot-prod-crawl-host-budget-high',
     ]) {
       t.hasResourceProperties('AWS::CloudWatch::Alarm', {
         AlarmName: name,
@@ -964,5 +994,11 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     expect(SECRETS_BY_SERVICE.api).toContain('kv-key-secret');
     expect(SECRETS_BY_SERVICE.workers).not.toContain('kv-key-secret');
     expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('kv-key-secret');
+  });
+
+  it('T-714: the crawl key secret is injected into the general workers only', () => {
+    expect(SECRETS_BY_SERVICE.workers).toContain('crawl-key-secret');
+    expect(SECRETS_BY_SERVICE.api).not.toContain('crawl-key-secret');
+    expect(SECRETS_BY_SERVICE.privacyWorkers).not.toContain('crawl-key-secret');
   });
 });

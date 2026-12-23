@@ -8261,6 +8261,7 @@
                                   "format": "uuid",
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                 },
+                                "title": { "type": "string" },
                                 "seniorityLevelId": {
                                   "anyOf": [
                                     {
@@ -8282,7 +8283,7 @@
                                   ]
                                 }
                               },
-                              "required": ["titleId", "seniorityLevelId", "priority"],
+                              "required": ["titleId", "title", "seniorityLevelId", "priority"],
                               "additionalProperties": false
                             }
                           },
@@ -8465,6 +8466,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -8486,7 +8488,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -8621,6 +8623,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -8642,7 +8645,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -8829,6 +8832,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -8850,7 +8854,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -8990,6 +8994,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -9011,7 +9016,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -9151,6 +9156,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -9172,7 +9178,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -9312,6 +9318,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -9333,7 +9340,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -9519,6 +9526,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "title": { "type": "string" },
                           "seniorityLevelId": {
                             "anyOf": [
                               {
@@ -9540,7 +9548,7 @@
                             ]
                           }
                         },
-                        "required": ["titleId", "seniorityLevelId", "priority"],
+                        "required": ["titleId", "title", "seniorityLevelId", "priority"],
                         "additionalProperties": false
                       }
                     },
@@ -10320,7 +10328,12 @@
                 "type": "object",
                 "properties": {
                   "code": { "type": "string", "minLength": 16, "maxLength": 128 },
-                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 }
+                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 },
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
                 },
                 "required": ["code", "codeVerifier"],
                 "additionalProperties": false

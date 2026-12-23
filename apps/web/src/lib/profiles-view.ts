@@ -87,7 +87,15 @@ export function fieldErrors(issues: readonly FieldIssue[]): Record<string, strin
   return out;
 }
 
-const FIELDS = ['name', 'autonomy', 'dailyCap', 'weeklyCap'] as const;
+const FIELDS = [
+  'name',
+  'autonomy',
+  'dailyCap',
+  'weeklyCap',
+  'fitThreshold',
+  'contactEmailOverride',
+  'titles',
+] as const;
 
 /** `?fe=name.too_small,dailyCap.too_big`: the redirect carries codes only, never messages. */
 export function encodeIssues(issues: readonly FieldIssue[]): string {
@@ -125,6 +133,9 @@ export const NOTICE_TEXT: Readonly<Record<string, string>> = {
   duplicated: 'Profile copied. The copy is named after the original.',
   archived: 'Profile archived. Its applications stay where they are.',
   made_default: 'This is now your default profile.',
+  saved: 'Settings saved.',
+  title_added: 'Target title added.',
+  title_removed: 'Target title removed.',
 };
 
 export const FAILURE_TEXT: Readonly<Record<string, string>> = {
@@ -139,3 +150,26 @@ export const failureText = (reason: string): string =>
   Object.hasOwn(FAILURE_TEXT, reason)
     ? (FAILURE_TEXT[reason] ?? 'Profiles are unavailable right now. Nothing was changed.')
     : 'Profiles are unavailable right now. Nothing was changed.';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isId = (v: string): boolean => UUID.test(v);
+
+/** Ids in priority order, as the titles route stores them. */
+export function titleIds(p: Profile): string[] {
+  return [...p.titles]
+    .sort((a, b) => (a.priority ?? 1e9) - (b.priority ?? 1e9))
+    .map((t) => t.titleId);
+}
+
+export const addTitle = (ids: readonly string[], id: string): string[] =>
+  ids.includes(id) ? [...ids] : [...ids, id];
+export const removeTitle = (ids: readonly string[], id: string): string[] =>
+  ids.filter((x) => x !== id);
+
+/** A blank optional number is "not set" (null); text that is not a number is 'invalid' (never sent). */
+export function optionalNumber(raw: string): number | null | 'invalid' {
+  const t = raw.trim();
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : 'invalid';
+}
