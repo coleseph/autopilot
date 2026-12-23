@@ -47,6 +47,8 @@ export interface EnrichOptions {
   readonly limit?: number;
   /** Jobs processed in parallel (model calls are the slow part). */
   readonly concurrency?: number;
+  /** The scheduler's timeout: stops between batches; unprocessed claims expire and retry. */
+  readonly signal?: AbortSignal;
 }
 
 export interface EnrichSummary {
@@ -262,6 +264,7 @@ export async function runEnrichPass(
 
   const width = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
   for (let i = 0; i < prepared.length; i += width) {
+    if (options.signal?.aborted === true) break;
     await Promise.all(prepared.slice(i, i + width).map(handle));
   }
   // Release the leases of jobs this pass did not finish. A budget stop is not the job's fault, so

@@ -58,14 +58,15 @@ const isBudget = (err: unknown): boolean =>
 
 export async function runEmbedJobsPass(
   deps: EmbedDeps,
-  options: { readonly limit?: number } = {},
+  options: { readonly limit?: number; readonly signal?: AbortSignal } = {},
 ): Promise<EmbedSummary> {
   const { data, embedder } = deps;
   const { pruned, jobs } = await sys(data, 'list jobs to embed', async (tx) => ({
     pruned: await pruneClosedJobEmbeddings(tx),
     jobs: await listJobsToEmbed(tx, EMBEDDING_MODEL, options.limit ?? DEFAULT_LIMIT),
   }));
-  if (jobs.length === 0) {
+  // Also stop before the model call once the scheduler's timeout fired; the jobs stay listed.
+  if (jobs.length === 0 || options.signal?.aborted === true) {
     return { embedded: 0, pruned, costUsdMicros: 0, budgetExhausted: false, skippedStale: 0 };
   }
   const texts = jobs.map((j) => jobEmbeddingText(j.title, j.descriptionText));
