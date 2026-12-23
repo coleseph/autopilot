@@ -1,5 +1,4 @@
 /** In-memory review source for browser tests. Registered only under the test-session flag. */
-import { createHash } from 'node:crypto';
 import { OK } from './source-types.js';
 import type { ReviewSource } from './source.js';
 import type { ReviewData } from './view.js';
@@ -153,24 +152,24 @@ export function createFixtureReviewSource(): ReviewSource & {
       decisions.push(`skip:${id}:${reason}`);
       return Promise.resolve(OK);
     },
-    resumeFile: (id, format) => {
+    resumeFile: async (id, format) => {
       decisions.push(`resume:${id}:${format}`);
       // The two other fixture applications stand in for the API's refusals.
-      if (id === FIXTURE_NEEDS_YOU_ID)
-        return Promise.resolve({ ok: false, kind: 'render_refused' });
-      if (id === FIXTURE_FIRST_COVER_ID) return Promise.resolve({ ok: false, kind: 'busy' });
-      if (!store.has(id)) return Promise.resolve({ ok: false, kind: 'not_found' });
-      const bytes = Buffer.from(`fixture ${format} resume for ${id}`);
-      return Promise.resolve({
+      if (id === FIXTURE_NEEDS_YOU_ID) return { ok: false, kind: 'render_refused' };
+      if (id === FIXTURE_FIRST_COVER_ID) return { ok: false, kind: 'busy' };
+      if (!store.has(id)) return { ok: false, kind: 'not_found' };
+      const bytes = new TextEncoder().encode(`fixture ${format} resume for ${id}`);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      return {
         ok: true,
         file: {
           filename: `resume.${format}`,
           mimeType: RESUME_MIME[format],
-          sha256: createHash('sha256').update(bytes).digest('hex'),
+          sha256: Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join(''),
           size: bytes.length,
-          contentBase64: bytes.toString('base64'),
+          contentBase64: btoa(String.fromCharCode(...bytes)),
         },
-      });
+      };
     },
   };
 }

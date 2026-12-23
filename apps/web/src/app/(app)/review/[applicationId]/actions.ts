@@ -1,7 +1,6 @@
 'use server';
 
 import type { ActionResult } from '@autopilot/ui';
-import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '../../../../lib/session.js';
 import { getReviewSource } from '../../../../review/source.js';
@@ -155,6 +154,14 @@ const RESUME_FILE = {
   },
 } as const satisfies Record<ResumeFormat, { mime: string; label: string }>;
 
+/** True when the bytes are the size and SHA-256 the API reported (Web Crypto, no node import). */
+async function matchesDigest(file: { contentBase64: string; size: number; sha256: string }) {
+  const bytes = Uint8Array.from(atob(file.contentBase64), (c) => c.charCodeAt(0));
+  if (bytes.length === 0 || bytes.length !== file.size) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') === file.sha256;
+}
+
 function formatOf(form: FormData): ResumeFormat | null {
   const f = field(form, 'format');
   return f === 'pdf' || f === 'docx' ? f : null;
@@ -177,13 +184,7 @@ export async function downloadResumeAction(
   const out = await getReviewSource().resumeFile(id, format);
   if (!out.ok) return fail(RESUME_TEXT[out.kind]);
   const { file } = out;
-  const bytes = Buffer.from(file.contentBase64, 'base64');
-  if (
-    bytes.length === 0 ||
-    bytes.length !== file.size ||
-    createHash('sha256').update(bytes).digest('hex') !== file.sha256
-  )
-    return fail(RESUME_TEXT.unavailable);
+  if (!(await matchesDigest(file))) return fail(RESUME_TEXT.unavailable);
   const { mime, label } = RESUME_FILE[format];
   return {
     ok: true,
