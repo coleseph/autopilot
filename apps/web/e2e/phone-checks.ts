@@ -38,14 +38,14 @@ export function tapTargetViolations(page: Page): Promise<string[]> {
         el.tagName === 'A' &&
         parent !== null &&
         parent.closest('p, figcaption, dd') !== null &&
-        (parent.textContent ?? '').trim() !== (el.textContent ?? '').trim();
+        parent.textContent.trim() !== el.textContent.trim();
       const compact =
         inline ||
         el.getAttribute('data-size') === 'sm' ||
         el.closest('table, .ap-board__card') !== null;
       const min = compact ? 24 : 44;
       if (Math.max(r.height, box.height) + 0.5 < min) {
-        const name = (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40);
+        const name = (el.textContent.trim() || el.getAttribute('aria-label') || '').slice(0, 40);
         out.push(
           `${el.tagName.toLowerCase()} "${name}" is ${r.height.toFixed(0)}px tall, needs ${String(min)}`,
         );
