@@ -113,6 +113,26 @@ describe('parseResume responder', () => {
     expect(ledger.rows[0]).toMatchObject({ transport: 'scripted', costUsdMicros: 0 });
   });
 
+  it('stays linear on hostile lines (no whole-line regular expressions)', () => {
+    const hostile = [
+      `a,${' '.repeat(50_000)}x`,
+      `- ${'0'.repeat(50_000)}%`,
+      `${'a,'.repeat(20_000)}2019 - 2020`,
+    ].join('\n');
+    const started = performance.now();
+    const out = RESPONDERS['parseResume']?.({ resume: hostile });
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(out).toMatchObject({ roles: [] });
+  });
+
+  it('reads percentages and en-dash ranges', () => {
+    const out = RESPONDERS['parseResume']?.({
+      resume: 'Engineer, Initech, Jan 2020 – 2022\n- Cut cost by 12.5% in a year',
+    }) as { roles: { end: unknown; facts: { metric: unknown }[] }[] };
+    expect(out.roles[0]?.end).toEqual({ year: 2022, month: null });
+    expect(out.roles[0]?.facts[0]?.metric).toEqual({ value: 12.5, unit: '%' });
+  });
+
   it('is deterministic', () => {
     const input = { resume: RESUME };
     expect(RESPONDERS['parseResume']?.(input)).toEqual(RESPONDERS['parseResume']?.(input));
