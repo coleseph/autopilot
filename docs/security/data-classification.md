@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1070 columns: 5 S3, 73 S2, 627 S1, 365 S0.
+97 tables, 1080 columns: 5 S3, 73 S2, 627 S1, 375 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -93,6 +93,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`deletion_requests`](#deletion_requests) | Platform | system | no | S1 | T-210 | 3 years (proof of deletion) |
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
+| [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
 | [`llm_response_cache`](#llm_response_cache) | Platform | system | no | S1 | T-712 | 30 days |
@@ -1550,6 +1551,25 @@ No prompt or completion text in prod. user_id NULL for shared job-enrichment cal
 | `trace_id` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### job_runs
+
+Owner **system** · RLS **yes** · item T-703 · retention: kept (one row per scheduled job)
+
+Scheduler leases (T-703): written only under system scope job_scheduler; no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `name` | S0 |  | scheduled job name (SCHEDULED_JOBS) |
+| `due_at` | S0 |  |  |
+| `locked_by` | S0 |  | worker task id |
+| `locked_until` | S0 |  |  |
+| `lease_id` | S0 |  | fencing token of the current claim |
+| `last_started_at` | S0 |  |  |
+| `last_ok_at` | S0 |  |  |
+| `last_error_code` | S0 |  | error code token of the last failed run; never a message |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 #### llm_spend_days
 

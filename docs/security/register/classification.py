@@ -440,6 +440,13 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
+    ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),
+    ("locked_until", "S0"), ("lease_id", "S0", "", "fencing token of the current claim"),
+    ("last_started_at", "S0"), ("last_ok_at", "S0"),
+    ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),

@@ -492,6 +492,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data' },
   },
   {
+    table: 'job_runs',
+    register: 'kept (one row per scheduled job)',
+    rule: { kind: 'keep', reason: 'one scheduler lease row per job name; no user data' },
+  },
+  {
     table: 'feature_flag_overrides',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
