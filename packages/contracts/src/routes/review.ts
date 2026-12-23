@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApplicationStateSchema, SkipReasonSchema } from '../applications';
 import { Id, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
@@ -39,6 +40,10 @@ export const ReviewAnswerSource = z.enum(['bank', 'pack', 'derived', 'composed',
 
 export const ApplicationReview = z.object({
   applicationId: Id,
+  /** The application's state (T-708): the screen offers approve only in `awaiting_review`. */
+  state: ApplicationStateSchema,
+  /** The draft version an edit or an approval names (T-708): it covers exactly what the user saw. */
+  draftVersion: z.number().int().positive(),
   posting: z.object({
     title: z.string(),
     company: z.string(),
@@ -103,5 +108,69 @@ export const applicationsReview = defineContract({
   path: '/v1/applications/:applicationId/review',
   params: strict({ applicationId: Id }),
   response: ApplicationReview,
+  auth: applicationOwner,
+});
+
+/**
+ * Review actions (T-708, docs/design/T-708.md section 5). Each runs in one user transaction. A
+ * `clientKey` is one random UUID per user intent: a repeat with the same key answers the stored
+ * result and writes nothing; the same key on another action answers 409 `client_key_reused`.
+ * Refusals are 409 with a stable detail code (`state`, `draft_changed`, `needs_you_open`,
+ * `cover_template_pending`, `no_cover_letter`, `client_key_reused`); a failed provenance check is
+ * 400 `invalid_request` whose details are `{ path, code, span }` per issue, never the text.
+ */
+const ClientKey = z.uuid();
+
+export const ReviewDraftSaved = z.object({
+  version: z.number().int().positive(),
+  state: ApplicationStateSchema,
+});
+
+export type ReviewDraftSaved = z.infer<typeof ReviewDraftSaved>;
+
+export const applicationsReviewEdit = defineContract({
+  id: 'applications.reviewEdit',
+  method: 'PUT',
+  path: '/v1/applications/:applicationId/review/draft',
+  params: strict({ applicationId: Id }),
+  body: strict({
+    clientKey: ClientKey,
+    baseVersion: z.number().int().positive(),
+    resume: ReviewResume,
+    coverLetter: z
+      .object({ text: z.string().min(1).max(10000), factIds: z.array(Ref).max(50) })
+      .optional(),
+  }),
+  response: ReviewDraftSaved,
+  auth: applicationOwner,
+});
+
+export const applicationsReviewApproveCover = defineContract({
+  id: 'applications.reviewApproveCover',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/review/approve-cover',
+  params: strict({ applicationId: Id }),
+  body: strict({}),
+  response: z.object({ firstApprovalPending: z.literal(false) }),
+  auth: applicationOwner,
+});
+
+export const applicationsReviewApprove = defineContract({
+  id: 'applications.reviewApprove',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/review/approve',
+  params: strict({ applicationId: Id }),
+  body: strict({ clientKey: ClientKey, draftVersion: z.number().int().positive() }),
+  response: z.object({ state: z.literal('approved'), approvedAt: z.iso.datetime() }),
+  auth: applicationOwner,
+});
+
+export const applicationsReviewSkip = defineContract({
+  id: 'applications.reviewSkip',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/review/skip',
+  params: strict({ applicationId: Id }),
+  body: strict({ clientKey: ClientKey, reason: SkipReasonSchema }),
+  response: z.object({ state: z.literal('skipped') }),
   auth: applicationOwner,
 });

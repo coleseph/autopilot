@@ -78,6 +78,7 @@ const full: WorkerWiring = {
   enrich: {} as NonNullable<WorkerWiring['enrich']>,
   embed: {} as NonNullable<WorkerWiring['embed']>,
   dedupe: true,
+  matchFanout: { data, userLimitMicros: 1 },
   billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [
@@ -96,6 +97,7 @@ const GENERAL_JOBS = [
   'discovery.enrich',
   'discovery.embed_jobs',
   'discovery.dedupe',
+  'match.fanout',
   'inbox.gmail_poll',
   'billing.reconcile',
   'billing.meter_report',

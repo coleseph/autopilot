@@ -51,6 +51,7 @@ export * from './application-answers.js';
 export * from './contacts.js';
 export * from './notify.js';
 export * from './cover-approval.js';
+export * from './review-actions.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';
@@ -172,6 +173,7 @@ export {
 export * from './experience.js';
 export * from './dedupe.js';
 export * from './job-closure.js';
+export * from './match-fanout.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
