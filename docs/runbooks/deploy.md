@@ -60,6 +60,9 @@ Launch checklist before the first staging or prod run (both jobs skip while thei
 - [ ] GitHub environment `prod` has required reviewers and deploys only from `main`. The workflow relies on this gate and cannot enforce it: a `GITHUB_TOKEN` is not guaranteed to read an environment's protection rules, so a check that fails when it cannot would block every prod deploy. Set it in Settings, Environments, prod.
 - [ ] `staging` deploys only from `main`.
 - [ ] The earlier environment's platform stack was deployed with `CDK_<NEXT>_ACCOUNT` set (this adds the repository pull policy and the key grant `PromotionDecryptViaEcr`, which lets the next deploy role decrypt only through ECR in this region).
+- [ ] After the first real dev run: take the endpoint list from the harden-runner report of `deploy.yml` and `images.yml` and switch both from `egress-policy: audit` to `block` with `allowed-endpoints` (Docker Hub, ECR in each account, STS, CloudFormation, SSM, npm, GitHub).
+- [ ] Prod needs the KMS token signer (T-701 note; docs/design/T-702.md section on what is not part of T-702). Staging may use the PEM signer the API config allows; prod must not. The KMS signer is not built yet (a follow-up), so the first prod deploy waits for it.
+- [ ] Decide who reviews HIGH ECR scan findings and how soon. The deploy only logs HIGH (`scan_gate`), and stops on CRITICAL. Pick an owner and a window (for example, review within 7 days, fix or accept with a note within 30) and write it here.
 
 Not verified against AWS: the cross-account pull from the KMS-encrypted repositories (both the repository policy and the key grant are tested for shape only) and the runner's `skopeo` (preinstalled on the GitHub-hosted Ubuntu images; the script fails at its first call if absent).
 

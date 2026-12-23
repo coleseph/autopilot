@@ -21,6 +21,10 @@ export const KIND_TEXT: Readonly<Record<NotificationKind, { label: string; hint:
   digest: { label: 'Daily digest', hint: 'One summary of the day, at the hour you pick.' },
   export_ready: { label: 'Data export ready', hint: 'Your export is ready to download.' },
   billing_blocked: { label: 'Billing problems', hint: 'A payment needs attention.' },
+  ready_on_computer: {
+    label: 'Ready on your computer',
+    hint: 'Applications you approved wait for you to submit them in Chrome. At most once a day.',
+  },
 };
 
 export const FIELD = {

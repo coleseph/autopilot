@@ -4,7 +4,7 @@
  * ENV defaults to `dev`, so a task definition that loses its ENV must still refuse them.
  */
 import { z } from 'zod';
-import { hasValue, isLocalEnv, type Deploy, type Issue, type RawEnv } from './boot.js';
+import { DeployEnv, hasValue, isLocalEnv, type Deploy, type Issue, type RawEnv } from './boot.js';
 import { ConfigError } from './env.js';
 
 export const SYSTEM_TEST_KEYS = [
@@ -41,10 +41,24 @@ export function systemTestIssues(deploy: Deploy, env: RawEnv): Issue[] {
   return issues;
 }
 
-/** Throws ConfigError (names only) when systemTestIssues finds any; each process entry calls it. */
-export function refuseSystemTestLeaks(deploy: Deploy, env: RawEnv): void {
-  const issues = systemTestIssues(deploy, env);
-  if (issues.length > 0) throw new ConfigError(issues);
+/**
+ * Runs a process's config `parse` and adds systemTestIssues to whatever it reports, so one error
+ * names every problem. ENV is read the way the schemas read it (unset or empty means dev).
+ */
+export function withSystemTestRefusal<T>(env: RawEnv, parse: () => T): T {
+  const raw = env['ENV'] === '' ? undefined : env['ENV'];
+  const deploy = DeployEnv.safeParse(raw ?? 'dev');
+  const leaks = deploy.success ? systemTestIssues(deploy.data, env) : [];
+  let cfg: T;
+  try {
+    cfg = parse();
+  } catch (err) {
+    if (err instanceof ConfigError && leaks.length > 0)
+      throw new ConfigError([...leaks, ...err.issues]);
+    throw err;
+  }
+  if (leaks.length > 0) throw new ConfigError(leaks);
+  return cfg;
 }
 
 /**
