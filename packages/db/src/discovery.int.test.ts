@@ -258,6 +258,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
       expect((await board(id))?.due_in_s).toBeNull();
     });
 
+    it('stores Last-Modified only as printable text of at most 64 chars', async () => {
+      const id = await addBoard('lm');
+      await sys((tx) =>
+        recordBoardCheck(tx, id, { status: 'ok', etag: null, lastModified: 'a\r\nb' }),
+      );
+      expect((await board(id))?.last_modified).toBeNull();
+      await sys((tx) =>
+        recordBoardCheck(tx, id, { status: 'ok', etag: null, lastModified: 'x'.repeat(65) }),
+      );
+      expect((await board(id))?.last_modified).toBeNull();
+    });
+
     it('not_modified keeps the hash, updates validators when given, and stretches the interval', async () => {
       const id = await addBoard('quiet');
       await sys((tx) =>
