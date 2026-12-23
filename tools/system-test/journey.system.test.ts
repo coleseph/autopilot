@@ -2,6 +2,7 @@
  * T-728: the core journey on the real processes, on loopback only (docs/design/T-728.md section 3).
  * Run with `pnpm test:system` against a Postgres in DATABASE_URL (a fresh database is created).
  */
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,6 +32,8 @@ run('core journey (T-728)', () => {
     importId?: string;
     matchId?: string;
     applicationId?: string;
+    draftVersion?: number;
+    coverPending?: boolean;
   } = {};
 
   beforeAll(async () => {
@@ -208,5 +211,31 @@ run('core journey (T-728)', () => {
     }
     for (const id of review.coverLetter?.factIds ?? [])
       expect(known.has(id), `cover letter cites ${id}`).toBe(true);
+    ctx.draftVersion = review.draftVersion;
+    ctx.coverPending = review.coverLetter?.firstApprovalPending ?? false;
+  });
+
+  it('5. approves the draft, with an audit event and the approval fingerprint', async () => {
+    if (pool === undefined || ctx.applicationId === undefined || ctx.draftVersion === undefined)
+      throw new Error('earlier steps did not run');
+    const applicationId = ctx.applicationId;
+    // The first cover letter needs its own approval before the application can be approved.
+    if (ctx.coverPending)
+      await api.applications.reviewApproveCover({ params: { applicationId }, body: {} });
+    const approved = await api.applications.reviewApprove({
+      params: { applicationId },
+      body: { clientKey: randomUUID(), draftVersion: ctx.draftVersion },
+    });
+    expect(approved.state).toBe('approved');
+    const row = await pool.query<{ state: string; fingerprint: boolean }>(
+      'SELECT state, approval_inputs IS NOT NULL AS fingerprint FROM applications WHERE id = $1',
+      [applicationId],
+    );
+    expect(row.rows[0]).toEqual({ state: 'approved', fingerprint: true });
+    const audit = await pool.query<{ action: string }>(
+      `SELECT action FROM audit_events WHERE target_id = $1 ORDER BY created_at`,
+      [applicationId],
+    );
+    expect(audit.rows.map((r) => r.action)).toContain('application.approve');
   });
 });
