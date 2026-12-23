@@ -276,6 +276,7 @@ export const fakeCopySheet: CopySheetService = {
 
 export const fakeApplications: ApplicationsService = {
   list: () => Promise.resolve({ items: [], nextCursor: null, total: 0 }),
+  ready: () => Promise.resolve({ items: [] }),
   detail: (_tx, userId, id) =>
     Promise.resolve(
       OWNERS[id] === userId
@@ -288,6 +289,7 @@ export const fakeApplications: ApplicationsService = {
             lane: null,
             updatedAt: new Date(0).toISOString(),
             strength: null,
+            ready: false,
             strengthParts: [],
             timeline: [],
             emails: [],

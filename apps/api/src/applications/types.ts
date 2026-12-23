@@ -4,6 +4,7 @@ import type {
   ApplicationSnapshotView,
   ApplicationsListView,
   ApplicationState,
+  ReadyListView,
 } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
@@ -16,6 +17,8 @@ export interface ApplicationsService {
     userId: string,
     filter: { cursor?: string; profileId?: string; state?: ApplicationState },
   ): Promise<ApplicationsListView>;
+  /** Ready to submit on the user's computer (T-732 §3): oldest approval first, at most 50. */
+  ready(tx: UserTx, userId: string): Promise<ReadyListView>;
   /** One application with its timeline and linked emails; null when it is not the user's. */
   detail(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationDetailView | null>;
   /** RLS-scoped: true only when the application exists and belongs to `userId`. */

@@ -36,6 +36,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
         callRoute(routes['applications.prepare_answers'], a[0], opts),
+      ready: (...a: ArgsTuple<R['applications.ready']>) =>
+        callRoute(routes['applications.ready'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>

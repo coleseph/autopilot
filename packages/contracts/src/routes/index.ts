@@ -4,6 +4,7 @@ import {
   applicationsDetail,
   applicationsList,
   applicationsPrepareAnswers,
+  applicationsReady,
   applicationsSnapshot,
 } from './applications';
 import {
@@ -149,6 +150,7 @@ export const routes = {
   'applications.review': applicationsReview,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
+  'applications.ready': applicationsReady,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
