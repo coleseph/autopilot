@@ -129,6 +129,33 @@ describe('services stack', () => {
     expect(rules).toContain('/*');
   });
 
+  it('keeps the scanner port plain TCP and its capabilities minimal', () => {
+    const scanner = taskDefs().find((d) => d.Family.endsWith('scanner'));
+    const c = scanner?.ContainerDefinitions[0] as unknown as {
+      PortMappings: { ContainerPort: number; AppProtocol?: string }[];
+      LinuxParameters: { Capabilities: { Add: string[]; Drop: string[] } };
+    };
+    expect(c.PortMappings).toHaveLength(1);
+    expect(c.PortMappings[0]?.ContainerPort).toBe(3310);
+    // An http/http2 app protocol would put an HTTP codec in front of clamd's INSTREAM and fail every scan.
+    expect(c.PortMappings[0]).not.toHaveProperty('AppProtocol');
+    expect(c.LinuxParameters.Capabilities.Drop).toEqual(['ALL']);
+    expect([...c.LinuxParameters.Capabilities.Add].sort()).toEqual([
+      'CHOWN',
+      'DAC_OVERRIDE',
+      'SETGID',
+      'SETUID',
+    ]);
+  });
+
+  it('checks web targets on /healthz (not /readyz, which calls the API) and api on /readyz', () => {
+    const paths = Object.values(t.findResources('AWS::ElasticLoadBalancingV2::TargetGroup')).map(
+      (r) => (r as { Properties: { Port: number; HealthCheckPath: string } }).Properties,
+    );
+    expect(paths.find((p) => p.Port === 3000)?.HealthCheckPath).toBe('/healthz');
+    expect(paths.find((p) => p.Port === 8080)?.HealthCheckPath).toBe('/readyz');
+  });
+
   it('alarms when the scanner is not running', () => {
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       MetricName: 'RunningTaskCount',

@@ -257,16 +257,28 @@ export class ServicesStack extends Stack {
       cpuArchitecture: ecs.CpuArchitecture.X86_64,
       operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
     });
+    const scannerLinux = new ecs.LinuxParameters(this, 'scannerLinux', {
+      initProcessEnabled: true,
+    });
+    // Only what s6 and freshclam need to chown, switch to the clamav user and write signatures.
+    scannerLinux.dropCapabilities(ecs.Capability.ALL);
+    scannerLinux.addCapabilities(
+      ecs.Capability.CHOWN,
+      ecs.Capability.SETUID,
+      ecs.Capability.SETGID,
+      ecs.Capability.DAC_OVERRIDE,
+    );
     taskDef.addContainer('scanner', {
+      linuxParameters: scannerLinux,
       image: ecs.ContainerImage.fromRegistry(registry.imageRef('clamav', this.images.clamav)),
       essential: true,
       logging: ecs.LogDrivers.awsLogs({
         logGroup: compute.logGroups.scanner,
         streamPrefix: 'scanner',
       }),
-      portMappings: [
-        { containerPort: CLAMD_PORT, name: 'scanner', appProtocol: ecs.AppProtocol.http2 },
-      ],
+      // No appProtocol: Service Connect proxies plain TCP. clamd speaks its own INSTREAM protocol, and an
+      // http/http2 codec in the proxy would reject every scan.
+      portMappings: [{ containerPort: CLAMD_PORT, name: 'scanner' }],
       // The image's own check; signatures load for several minutes after a cold start.
       healthCheck: {
         command: ['CMD-SHELL', 'clamdcheck.sh'],
@@ -293,6 +305,7 @@ export class ServicesStack extends Stack {
       id: string,
       port: number,
       svc: ecs.FargateService,
+      path = '/readyz',
     ): elbv2.ApplicationTargetGroup => {
       const group = new elbv2.ApplicationTargetGroup(this, id, {
         vpc,
@@ -301,7 +314,7 @@ export class ServicesStack extends Stack {
         targetType: elbv2.TargetType.IP,
         deregistrationDelay: Duration.seconds(30),
         healthCheck: {
-          path: '/readyz',
+          path,
           healthyHttpCodes: '200',
           healthyThresholdCount: 2,
           unhealthyThresholdCount: 3,
@@ -314,7 +327,7 @@ export class ServicesStack extends Stack {
       return group;
     };
     const apiGroup = tg('ApiTargets', API_PORT, api);
-    const webGroup = tg('WebTargets', WEB_PORT, web);
+    const webGroup = tg('WebTargets', WEB_PORT, web, '/healthz');
     const adminGroup = tg('AdminTargets', ADMIN_PORT, admin);
     if (edge.listener === undefined || adminEndpoint === undefined)
       throw new Error('services need the public certificate and the admin certificate');
