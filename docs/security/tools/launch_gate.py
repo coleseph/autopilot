@@ -290,6 +290,15 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
         for s in IR_SECTIONS:
             if not re.search(rf"^##\s+.*{re.escape(s)}", ir, re.M | re.I):
                 g6.append(f"incident response runbook lacks a '{s}' section")
+        # A control the runbook marks **gap** must be tracked by an open carry-over (G12), so a gap
+        # can neither be forgotten nor outlive the carry-over that closed it.
+        open_cos = {c["id"] for c in reg.CARRYOVERS if c.get("status") == "open"}
+        for line in ir.splitlines():
+            if "**gap**" not in line or line.startswith("Controls marked **gap**"):
+                continue
+            cited = set(re.findall(r"\bCO-\d+\b", line))
+            if not cited & open_cos:
+                g6.append("runbook marks a gap with no open carry-over: " + line.strip()[:80])
     if not reg.TABLETOP_ON:
         g6.append("tabletop not run")
     elif (as_of - day(reg.TABLETOP_ON)).days > TABLETOP_MAX_AGE_DAYS:
