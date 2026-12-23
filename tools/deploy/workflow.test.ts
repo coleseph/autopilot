@@ -18,9 +18,9 @@ describe('deploy workflow', () => {
     return workflow.slice(start, next === null ? undefined : start + 1 + next.index);
   };
 
-  it('never runs on pull_request_target and only the three deploy jobs get an OIDC token', () => {
+  it('never runs on pull_request_target and only the three deploy jobs and attest get an OIDC token', () => {
     expect(workflow).not.toContain('pull_request_target');
-    expect(workflow.match(/id-token: write/gu) ?? []).toHaveLength(3);
+    expect(workflow.match(/id-token: write/gu) ?? []).toHaveLength(4);
     for (const name of ['dev', 'staging', 'prod']) {
       expect(job(name)).toContain('id-token: write');
       expect(job(name)).toContain(`environment: ${name}`);
@@ -30,13 +30,17 @@ describe('deploy workflow', () => {
   });
 
   it('promotes in order and rebuilds nothing past dev', () => {
-    expect(job('staging')).toContain('needs: dev');
+    expect(job('staging')).toContain('needs: [dev, attest]');
     expect(job('prod')).toContain('needs: staging');
     for (const name of ['staging', 'prod']) {
       expect(job(name)).toContain('tools/deploy/promote-images.sh');
       expect(job(name)).not.toContain('push-images.sh');
       expect(job(name)).not.toContain('docker build');
-      expect(job(name)).not.toMatch(/inputs\.commit|github\.sha/u);
+      // The commit comes only from the previous job; github.sha is allowed for the attestation check
+      // alone (ATTEST_RUN_SHA), which never selects what is deployed.
+      expect(job(name).replace('ATTEST_RUN_SHA: ${{ github.sha }}', '')).not.toMatch(
+        /inputs\.commit|github\.sha/u,
+      );
       expect(job(name)).toContain('tools/deploy/verify-commit.sh');
       expect(job(name).indexOf('verify-commit.sh')).toBeLessThan(
         job(name).indexOf('configure-aws-credentials'),
@@ -45,6 +49,54 @@ describe('deploy workflow', () => {
     expect(job('dev')).toContain('push-images.sh');
     expect(job('staging')).toContain('SRC_IMAGES: ${{ needs.dev.outputs.images }}');
     expect(job('prod')).toContain('SRC_IMAGES: ${{ needs.staging.outputs.images }}');
+  });
+
+  it('signs provenance for each built image digest in a job of its own (CO-23, TM-SUP-02)', () => {
+    const attest = job('attest');
+    expect(attest).toContain('needs: dev');
+    // The signing token never shares a runner with AWS credentials, a checkout or project code.
+    expect(attest).toMatch(/id-token: write\n\s+attestations: write/u);
+    expect(attest.match(/id-token: write/gu) ?? []).toHaveLength(1);
+    expect(attest).not.toMatch(
+      /environment:|role-to-assume|configure-aws-credentials|actions\/checkout|pnpm|run:/u,
+    );
+    expect(attest).toContain('app: [api, workers, web, admin]');
+    expect(attest).not.toContain('clamav');
+    expect(attest).toContain('actions/attest-build-provenance@');
+    expect(attest).toContain(
+      'subject-digest: ${{ fromJSON(needs.dev.outputs.images)[matrix.app] }}',
+    );
+    expect(attest).toContain('autopilot/${{ matrix.app }}');
+    // Only the attest job may write attestations.
+    const code = workflow
+      .split('\n')
+      .filter((l) => !l.trimStart().startsWith('#'))
+      .join('\n');
+    expect(code.match(/attestations: write/gu) ?? []).toHaveLength(1);
+  });
+
+  it('pins every action in the attest job by commit sha', () => {
+    for (const line of job('attest')
+      .split('\n')
+      .filter((l) => l.includes('uses:'))) {
+      expect(line).toMatch(/uses: [\w./-]+@[0-9a-f]{40} # v\d/u);
+    }
+  });
+
+  it('promotes only after attestation, and verifies it with a read-only token (CO-23)', () => {
+    expect(job('staging')).toContain('needs: [dev, attest]');
+    expect(job('staging')).toContain("needs.attest.result == 'success'");
+    expect(job('prod')).toContain('needs: staging');
+    for (const name of ['staging', 'prod']) {
+      const j = job(name);
+      expect(j).toContain('attestations: read');
+      expect(j).not.toContain('attestations: write');
+      expect(j).toContain('GH_TOKEN: ${{ github.token }}');
+      expect(j).toContain('ATTEST_REPO: ${{ github.repository }}');
+      // The provenance records the run's sha, so an older-commit redeploy still verifies.
+      expect(j).toContain('ATTEST_RUN_SHA: ${{ github.sha }}');
+      expect(j.indexOf('promote-images.sh')).toBeGreaterThan(j.indexOf('ATTEST_REPO'));
+    }
   });
 
   it('gives every synth every environment account (the app refuses a partial set)', () => {
