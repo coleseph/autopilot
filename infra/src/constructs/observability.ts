@@ -10,6 +10,7 @@ import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
   CRAWL_BUDGET_USED_ALARM_RATIO,
+  SPEND_FORECAST_ALARM_RATIO,
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
   METRIC_EVENTS,
@@ -294,6 +295,20 @@ export class Observability extends Construct {
       { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
     );
     filter(
+      'EnrichBacklog',
+      metricFilterPattern(METRIC_EVENTS.enrichBacklog),
+      NS.workers,
+      'EnrichBacklog',
+      { metricValue: '$.count', dimensions: { Level: '$.level' }, workersOnly: true },
+    );
+    filter(
+      'SpendForecastRatio',
+      metricFilterPattern(METRIC_EVENTS.spendForecast),
+      NS.workers,
+      'SpendForecastRatio',
+      { metricValue: '$.ratio', dimensions: { Route: '$.route' }, workersOnly: true },
+    );
+    filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
       NS.app,
@@ -354,6 +369,26 @@ export class Observability extends Construct {
         description: 'An ATS API host has used over 80% of its hourly crawl cap for 3 hours',
       },
     );
+
+    // T-713 section 6: a route's forecast spend is over 80% of its daily limit for 3 passes. The
+    // pass runs about every 15 minutes, so three 15-minute periods are three passes.
+    for (const route of ['extractRequirements', 'extractKnockouts']) {
+      alarm(
+        `spend-forecast-high-${route}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'SpendForecastRatio',
+          dimensionsMap: { Route: route },
+          statistic: 'Maximum',
+          period: Duration.minutes(15),
+        }),
+        {
+          threshold: SPEND_FORECAST_ALARM_RATIO,
+          periods: 3,
+          description: `The ${route} spend forecast is over 80% of its daily budget for 3 passes`,
+        },
+      );
+    }
 
     // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
     alarm(

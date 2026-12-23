@@ -171,7 +171,7 @@ export const SYSTEM_SCOPES = {
   /**
    * Worker slots (T-702): a worker task leases a slot number and runs DBOS under that slot's executor
    * id; a sweep recovers slots nobody holds. Only the app_worker_slot_* SECURITY DEFINER functions
-   * (migration 0074) touch worker_slots; the worker role has no privilege on it. Names, numbers and
+   * (migration 0075) touch worker_slots; the worker role has no privilege on it. Names, numbers and
    * timings only.
    */
   worker_slots: { subject: 'none', description: 'Lease worker slots and recover orphaned ones' },

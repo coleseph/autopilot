@@ -9378,6 +9378,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilityspendforecasthighextractRequirementsA248E21B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityspendforecasthighextractKnockoutsDF8DE71B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -9620,7 +9634,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/5dfc9c251b32d7919a02290ef2cf2027079e6fadd4e019ecd5e5d93939a74f7c.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/494db83f620f491f49fb588a4e52d9bf0667cfc25719f8786d4a72dec9210166.json",
             ],
           ],
         },
@@ -10287,6 +10301,78 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityspendforecasthighextractKnockoutsDF8DE71B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The extractKnockouts spend forecast is over 80% of its daily budget for 3 passes",
+        "AlarmName": "autopilot-dev-spend-forecast-high-extractKnockouts",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Route",
+            "Value": "extractKnockouts",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "SpendForecastRatio",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityspendforecasthighextractRequirementsA248E21B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The extractRequirements spend forecast is over 80% of its daily budget for 3 passes",
+        "AlarmName": "autopilot-dev-spend-forecast-high-extractRequirements",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Route",
+            "Value": "extractRequirements",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "SpendForecastRatio",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 0.8,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -22974,6 +23060,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilityspendforecasthighextractRequirementsA248E21B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityspendforecasthighextractKnockoutsDF8DE71B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -23216,7 +23316,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/ac85740b6a03e6da7be1875be5127648c40ef22348669a7ca23e992d66b5848c.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/f2f4bd1f48563035000a629a7c07e81363da4f2ffb18accd32866f1296f86ead.json",
             ],
           ],
         },
@@ -23883,6 +23983,78 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityspendforecasthighextractKnockoutsDF8DE71B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The extractKnockouts spend forecast is over 80% of its daily budget for 3 passes",
+        "AlarmName": "autopilot-prod-spend-forecast-high-extractKnockouts",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Route",
+            "Value": "extractKnockouts",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "SpendForecastRatio",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityspendforecasthighextractRequirementsA248E21B": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The extractRequirements spend forecast is over 80% of its daily budget for 3 passes",
+        "AlarmName": "autopilot-prod-spend-forecast-high-extractRequirements",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Route",
+            "Value": "extractRequirements",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "SpendForecastRatio",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 0.8,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

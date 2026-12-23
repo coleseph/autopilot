@@ -40,6 +40,7 @@ REVIEW = {
             "when the store is unreachable'",
             "Stuck jobs: infra/test/scheduler-alarms.test.ts 'alarms on any stale job line', 'alarms "
             "on a run that ignored its timeout'.",
+            "The outbox-lag alarm is pending: it lands with #398 (T-718), not merged yet.",
         ],
     },
 }

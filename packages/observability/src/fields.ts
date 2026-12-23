@@ -38,6 +38,9 @@ export const SAFE_KEYS = [
   'skippedBudget',
   // T-702: the worker slot number (a small integer) on worker.slot.* lines.
   'slot',
+  // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
+  'level',
+  'forecastMicros',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 
