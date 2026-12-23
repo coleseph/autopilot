@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '1dae48e17d048a2acd9b2cef02e74f818356b2ba2264c045f69b72eb06999101';
+export const REGISTER_HASH = '57defecc0179a94453e43dd211887140acd5a45d4df94c50138acc90b6e0ce42';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -143,6 +143,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.trace_id': { cls: 'S1', flags: '' },
   'audit_events.updated_at': { cls: 'S1', flags: '' },
   'audit_events.user_id': { cls: 'S1', flags: '' },
+  'audit_export_cursor.after_created_at': { cls: 'S0', flags: '' },
+  'audit_export_cursor.after_id': { cls: 'S0', flags: '' },
+  'audit_export_cursor.created_at': { cls: 'S0', flags: '' },
+  'audit_export_cursor.id': { cls: 'S0', flags: '' },
+  'audit_export_cursor.last_sha256': { cls: 'S0', flags: '' },
+  'audit_export_cursor.seq': { cls: 'S0', flags: '' },
+  'audit_export_cursor.stream': { cls: 'S0', flags: '' },
+  'audit_export_cursor.updated_at': { cls: 'S0', flags: '' },
+  'audit_export_days.created_at': { cls: 'S0', flags: '' },
+  'audit_export_days.day': { cls: 'S0', flags: '' },
+  'audit_export_days.id': { cls: 'S0', flags: '' },
+  'audit_export_days.row_count': { cls: 'S0', flags: '' },
+  'audit_export_days.stream': { cls: 'S0', flags: '' },
+  'audit_export_days.updated_at': { cls: 'S0', flags: '' },
   'auto_attempts.application_id': { cls: 'S1', flags: '' },
   'auto_attempts.created_at': { cls: 'S1', flags: '' },
   'auto_attempts.expires_at': { cls: 'S1', flags: '' },
@@ -1077,6 +1091,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'usage_ledger.source_id': { cls: 'S1', flags: '' },
   'usage_ledger.updated_at': { cls: 'S1', flags: '' },
   'usage_ledger.user_id': { cls: 'S1', flags: '' },
+  'user_audit_salts.created_at': { cls: 'S0', flags: '' },
+  'user_audit_salts.id': { cls: 'S0', flags: '' },
+  'user_audit_salts.salt': { cls: 'S2', flags: 'N' },
+  'user_audit_salts.updated_at': { cls: 'S0', flags: '' },
+  'user_audit_salts.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },

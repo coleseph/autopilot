@@ -547,6 +547,17 @@ table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry",
 table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
     ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
     ("trace_id", "S0")))
+table("user_audit_salts", "Platform", "system", "CO-20", "deleted with the user (cascade)", G(
+    ("user_id", "S1", "", "FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table"),
+    ("salt", "S2", "N", "random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it")),
+    note="Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator role inside app_audit_export_*; erased with the account so the locked copy cannot be linked back.")
+table("audit_export_cursor", "Platform", "system", "CO-20", "kept", G(
+    ("stream", "S0", "", "audit | staff"), ("seq", "S0", "", "fence: advance succeeds only from the expected value"),
+    ("after_created_at", "S0"), ("after_id", "S0"), ("last_sha256", "S0", "", "hash of the last exported object (the prev_sha256 chain)")),
+    note="Position of the audit export per stream (CO-20). No user data; the worker moves it only through app_audit_export_advance.")
+table("audit_export_days", "Platform", "system", "CO-20", "kept", G(
+    ("stream", "S0"), ("day", "S0", "", "UTC day"), ("row_count", "S0", "", "rows exported for the day")),
+    note="Exported row counts per day for the daily reconciliation (CO-20).")
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
     ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("scopes", "S1"),
     ("ticket_ref", "S1"), ("reason", "S1", "F"), ("expires_at", "S1"), ("revoked_at", "S1")))

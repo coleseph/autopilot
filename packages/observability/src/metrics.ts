@@ -45,6 +45,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   host_class: oneOf(['ats_api', 'company']),
   role: oneOf(['api', 'general', 'privacy', 'admin']),
   lane: oneOf(['review', 'auto']),
+  /** Audit export streams (CO-20): audit_events and staff_audit_events. */
+  stream: oneOf(['audit', 'staff']),
 } satisfies Record<string, Domain>);
 export type MetricAttribute = keyof typeof METRIC_ATTRIBUTES;
 

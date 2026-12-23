@@ -83,6 +83,7 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  auditExport: { data, sink: { put: () => Promise.resolve() } },
   billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [
@@ -104,6 +105,8 @@ const GENERAL_JOBS = [
   'discovery.dedupe',
   'match.fanout',
   'ops.metrics_snapshot',
+  'audit.export',
+  'audit.export_reconcile',
   'inbox.gmail_poll',
   'billing.reconcile',
   'billing.meter_report',

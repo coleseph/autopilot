@@ -177,6 +177,7 @@ export * from './experience.js';
 export * from './dedupe.js';
 export * from './job-closure.js';
 export * from './match-fanout.js';
+export * from './audit-export.js';
 export * from './ops-snapshot.js';
 export {
   observeReviewReady,

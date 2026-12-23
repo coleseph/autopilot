@@ -91,6 +91,9 @@ export const WorkerBootSchema = z.object({
   CLAMD_HOST: optional(z.string().min(1)),
   CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
   DELETION_LEDGER_BUCKET: optional(bucket),
+  /** The Object Lock bucket and key of the audit export (CO-20); both or neither. */
+  AUDIT_EXPORT_BUCKET: optional(bucket),
+  KMS_AUDIT_EXPORT_KEY_ID: optional(kmsKey),
 
   LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
   LLM_ALLOW_LIVE: optional(z.literal('1')),
@@ -176,6 +179,7 @@ export const WORKER_GROUPS = {
     'GMAIL_PUSH_TOPIC',
   ],
   breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
+  auditExport: ['AUDIT_EXPORT_BUCKET', 'KMS_AUDIT_EXPORT_KEY_ID'],
   crawl: ['CRAWL_KV_URL', 'CRAWL_KV_KEY_SECRET'],
   /** Email, push and the bounce loop together (T-717): all of it, or the memory senders in dev. */
   notify: [
@@ -273,6 +277,7 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     'S3_DOCUMENTS_BUCKET',
     'S3_TRACES_BUCKET',
     'DELETION_LEDGER_BUCKET',
+    ...WORKER_GROUPS.auditExport,
     ...WORKER_GROUPS.breakglass,
   ];
   if (cfg.DB_IAM_AUTH !== undefined && !hasValue(raw, 'AWS_REGION'))

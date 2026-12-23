@@ -161,6 +161,16 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Read aggregate operations gauges for the dashboard',
   },
+  /**
+   * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
+   * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
+   * functions (gate app.audit_export); the worker never sees a user id (the functions return
+   * pseudonyms) and has no DML on any table involved.
+   */
+  audit_export: {
+    subject: 'none',
+    description: 'Export the audit trail, with pseudonymised user ids, to the Object Lock store',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
