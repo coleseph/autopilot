@@ -176,6 +176,27 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
     expect((await fanout()).enqueued).toBe(0); // pending now
   });
 
+  it('an edit waiting for the next bucket does not hold back this hour’s cycle for a new job (T-728)', async () => {
+    const { profile } = await seed({ requested: 'now()' });
+    expect((await fanout()).enqueued).toBe(1); // this hour's edit run
+    // That run finished; the user edited again in the same hour (confirming imported facts).
+    await q(
+      `UPDATE profiles SET last_matched_at = now() + interval '1 second',
+                           match_requested_at = now() + interval '2 seconds' WHERE id = $1`,
+      [profile],
+    );
+    expect((await fanout()).enqueued).toBe(0); // the edit waits, as designed
+    // A new job is enriched on the profile's title: the cycle allowance for this hour is unused.
+    await q("UPDATE jobs SET enriched_at = now() + interval '3 seconds' WHERE id = $1", [
+      await job('now()'),
+    ]);
+    expect(await fanout()).toEqual({ enqueued: 1, skippedInactive: 0, skippedBudget: 0 });
+    const keys = (await rows(profile)).map((r) => r.idempotency_key);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toMatch(new RegExp(`^match_profile:${profile}:cycle:\\d{10}$`));
+    expect((await fanout()).enqueued).toBe(0); // and the cycle is now pending
+  });
+
   it('a lost run stops counting as pending after 2 hours (watchdog condition 1)', async () => {
     const recent = await seed({
       requested: "now() - interval '90 minutes'",
