@@ -48,7 +48,7 @@ CREATE FUNCTION app_match_fanout(p_batch integer, p_inactive_days integer, p_use
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
 AS $$
 #variable_conflict use_column
 DECLARE
