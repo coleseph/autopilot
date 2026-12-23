@@ -503,9 +503,22 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/workers/src/privacy/external/hooks.int.test.ts", "name": "revokes the grant, unpublishes the site and deletes the WorkOS user, for that user only"},
         {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "ends a session at once when the member is disabled"},
     ],
+    "V2.1.2": [
+        {"kind": "doc", "path": "docs/security/cross-field-rules.md", "heading": "How cross-field rules are validated"},
+        {"kind": "test", "path": "apps/api/test/asvs-crossfield.test.ts", "name": "T-510: test for ASVS V2.1.2 experience end_before_start and current_with_end"},
+        {"kind": "test", "path": "packages/core/src/preferences/preferences.test.ts", "name": "floor may not exceed target"},
+        {"kind": "test", "path": "packages/core/src/answers/self-id.test.ts", "name": "validates choices and keeps declining on its own"},
+    ],
+    "V3.7.2": [
+        {"kind": "test", "path": "apps/web/src/lib/auth-flow.test.ts", "name": "T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect"},
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL"},
+        {"kind": "test", "path": "apps/web/src/lib/inbox-view.test.ts", "name": "only sends the browser to https accounts.google.com"},
+        {"kind": "test", "path": "apps/web/src/lib/privacy-view.test.ts", "name": "follows only https download links"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-510: test for ASVS V3.7.2 web pins export download links"},
+    ],
     "V7.4.4": [
         {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
+        {"kind": "test", "path": "apps/web/e2e/auth.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
     ],
     "V7.4.5": [
         {"kind": "test", "path": "packages/db/src/support.int.test.ts", "name": "session revoke needs no grant, audits in the user log and revokes extension tokens (V7.4.5)"},
@@ -552,6 +565,197 @@ EVIDENCE = {
     ],
     "V10.5.4": [
         {"kind": "provider", "provider": "WorkOS"},
+    ],
+    # T-510 G1 batch 2 (T-006, T-108): encoding, API platform, TLS, secrets, images.
+    "V1.1.1": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V1.1.1"},
+    ],
+    "V1.1.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V1.1.2 and V1.2.3"},
+        {"kind": "test", "path": "apps/admin/src/admin.unit.test.ts", "name": "escapes interpolated values and leaves nothing to inject"},
+    ],
+    "V1.2.3": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V1.1.2 and V1.2.3"},
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources"},
+    ],
+    "V1.5.2": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V15.3.6 and V1.5.2"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "non-JSON content type returns 415"},
+    ],
+    "V2.1.1": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "3. Schemas (S2)"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "generated openapi.json and client match committed files"},
+    ],
+    "V4.1.1": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V4.1.1"},
+    ],
+    "V4.1.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "has no plain-HTTP listener and a WAF on the load balancer"},
+    ],
+    "V6.3.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "test", "path": "packages/db/src/bootstrap.test.ts", "name": "creates the migrator login with IAM only, never a password or superuser"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "no stack creates IAM users or access keys"},
+    ],
+    "V8.1.1": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "2. Route contract and authorization (AC 1, S1)"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "every operation carries its authz policy and every contract is in the table"},
+    ],
+    "V8.1.2": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "3. Schemas (S2)"},
+        {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "shows consented grants and their scoped views, audited"},
+    ],
+    "V8.2.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "undeclared response field is stripped"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+    ],
+    "V12.2.2": [
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "is not built without the domain, certificates and WorkOS values"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.3.2": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V12.3.2"},
+        {"kind": "test", "path": "packages/db/src/pool-auth.test.ts", "name": "reads the CA bundle from the default path and carries the region"},
+    ],
+    "V12.3.4": [
+        {"kind": "test", "path": "tools/build/dockerfiles.test.ts", "name": "ships the RDS CA bundle at the default path"},
+        {"kind": "test", "path": "infra/test/attempt-api.test.ts", "name": "refuses to build without the internal certificate"},
+    ],
+    "V13.1.1": [
+        {"kind": "doc", "path": "docs/legal/subprocessors.md", "heading": "Subprocessors"},
+        {"kind": "doc", "path": "docs/design/T-702.md", "heading": "5.5 Security groups"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+    ],
+    "V13.2.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "G11: the privacy service runs as PrivacyWorkersTaskRole"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the API and worker task roles connect, each as its own cache user alone"},
+    ],
+    "V13.2.3": [
+        {"kind": "test", "path": "packages/db/src/bootstrap.test.ts", "name": "creates the migrator login with IAM only, never a password or superuser"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "only IAM users get in: default is off"},
+    ],
+    "V13.2.4": [
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "apps/api/src/main.int.test.ts", "name": "installs the egress guard before composing: employer hosts are refused"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
+    ],
+    "V13.3.1": [
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "injects only secrets the service may read, and each is a JSON field"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "keeps secrets out of the plain environment"},
+    ],
+    "V13.3.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "T-508 / ADR-0026: each execution role injects only its own secrets"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the KV key secret is injected into the API only"},
+    ],
+    "V13.4.1": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V13.4.1"},
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V13.4.3 and V13.4.1"},
+    ],
+    "V13.4.3": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V13.4.3 and V13.4.1"},
+    ],
+    "V14.2.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "is serverless Valkey 8 in the isolated subnets, on our KMS key, with no snapshots"},
+    ],
+    "V15.2.3": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V15.2.3"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-728: no task definition names a dev/test-only setting"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "/openapi.json is served outside prod and is a 404 in prod"},
+    ],
+    "V15.3.6": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V15.3.6 and V1.5.2"},
+    ],
+    "V16.4.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "task role is denied deleting or reconfiguring logs"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "S4: a multi-region, validated, encrypted trail writes to an Object Lock bucket"},
+    ],
+    # T-510 G1 batch 3: the remaining owners (T-002 to T-606).
+    "V1.2.9": [
+        {"kind": "test", "path": "packages/core/src/voice/voice.test.ts", "name": "treats regex characters in phrases literally"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/robots.test.ts", "name": "hostile robots.txt (no regex from remote text)"},
+        {"kind": "test", "path": "packages/inbox/src/filters/generate.test.ts", "name": "rejects injection through domains, phrases and the address"},
+    ],
+    "V1.3.2": [
+        {"kind": "test", "path": "tools/eslint/asvs-lint-rules.test.ts", "name": "T-510: test for ASVS V1.3.2 and V15.3.5"},
+        {"kind": "ci", "job": "lint"},
+        {"kind": "test", "path": "tools/build/dockerfiles.test.ts", "name": "no string eval at runtime"},
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V1.1.2 and V1.2.3"},
+    ],
+    "V1.3.3": [
+        {"kind": "test", "path": "packages/inbox/src/filters/generate.test.ts", "name": "escapes XML special characters in attribute values"},
+        {"kind": "test", "path": "packages/inbox/src/filters/generate.test.ts", "name": "rejects injection through domains, phrases and the address"},
+    ],
+    "V1.3.5": [
+        {"kind": "test", "path": "apps/workers/src/site/site.test.ts", "name": "escapes hostile text and never emits script, handlers or javascript: links"},
+        {"kind": "test", "path": "apps/workers/src/site/site.test.ts", "name": "rejects input with unknown keys (no raw html or css field can be smuggled in)"},
+    ],
+    "V1.3.7": [
+        {"kind": "test", "path": "packages/llm-gateway/src/__tests__/gateway.test.ts", "name": "delimits untrusted fields in the rendered prompt"},
+        {"kind": "test", "path": "apps/workers/src/site/site.test.ts", "name": "rejects input with unknown keys (no raw html or css field can be smuggled in)"},
+    ],
+    "V1.3.10": [
+        {"kind": "test", "path": "packages/observability/src/logger.test.ts", "name": "keeps hostile input inside one JSON line (V16.4.1)"},
+    ],
+    "V1.3.11": [
+        {"kind": "test", "path": "apps/workers/src/notify/notify.test.ts", "name": "rejects CR/LF and control characters in headers (ASVS V1.3.11)"},
+        {"kind": "test", "path": "apps/web/src/lib/agents-view.test.ts", "name": "accepts only a plain mailto link for the hand-off"},
+    ],
+    "V1.4.2": [
+        {"kind": "test", "path": "apps/api/src/profiles/profiles.int.test.ts", "name": "DB and API reject fit_threshold 40 and daily_cap 50"},
+        {"kind": "test", "path": "apps/api/src/preferences/preferences.int.test.ts", "name": "rejects a floor above the target, unknown places and bad shapes"},
+    ],
+    "V2.1.3": [
+        {"kind": "doc", "path": "docs/security/threat-model.md", "heading": "7. Resource-intensive functions and business limits"},
+        {"kind": "doc", "path": "docs/design/T-508.md", "heading": "6. Entitlements and caps (AC 2, TM-BIL-02)"},
+    ],
+    "V2.2.3": [
+        {"kind": "test", "path": "apps/api/src/preferences/preferences.int.test.ts", "name": "rejects a floor above the target, unknown places and bad shapes"},
+    ],
+    "V2.3.2": [
+        {"kind": "test", "path": "apps/api/src/profiles/profiles.int.test.ts", "name": "company cooldown and caps (AC 2, S1)"},
+        {"kind": "test", "path": "apps/api/src/billing/billing.int.test.ts", "name": "AC 2: the free plan caps accepts server-side, and the synced paid plan lifts it"},
+    ],
+    "V2.3.4": [
+        {"kind": "test", "path": "apps/api/src/profiles/profiles.int.test.ts", "name": "two concurrent applications to the same company: exactly one succeeds"},
+        {"kind": "test", "path": "apps/api/src/profiles/profiles.int.test.ts", "name": "max 10 active profiles; concurrent create at the limit yields one 409"},
+    ],
+    "V3.5.4": [
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "routes api and app hosts on the public listener and everything on the admin listener"},
+    ],
+    "V3.7.1": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V3.7.1"},
+        {"kind": "test", "path": "apps/extension/src/manifest.test.ts", "name": "is MV3 with a module service worker and the side panel"},
+    ],
+    "V10.1.2": [
+        {"kind": "test", "path": "packages/inbox/src/gmail/gmail.int.test.ts", "name": "state is single-use and bound to the user"},
+    ],
+    "V10.2.1": [
+        {"kind": "test", "path": "packages/inbox/src/gmail/gmail.test.ts", "name": "asks for gmail.modify only, offline, with PKCE"},
+        {"kind": "test", "path": "packages/inbox/src/gmail/gmail.int.test.ts", "name": "state is single-use and bound to the user"},
+    ],
+    "V13.4.2": [
+        {"kind": "test", "path": "packages/config/src/config.test.ts", "name": "rejects %s when ENV=prod"},
+        {"kind": "test", "path": "packages/observability/src/logger.test.ts", "name": "omits the stack in production"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "thrown Error returns 500 with generic message and traceId, no stack"},
+    ],
+    "V15.1.3": [
+        {"kind": "doc", "path": "docs/security/threat-model.md", "heading": "7. Resource-intensive functions and business limits"},
+    ],
+    "V15.3.5": [
+        {"kind": "test", "path": "tools/eslint/asvs-lint-rules.test.ts", "name": "T-510: test for ASVS V1.3.2 and V15.3.5"},
+        {"kind": "ci", "job": "lint"},
+        {"kind": "ci", "job": "typecheck"},
+    ],
+    "V16.4.3": [
+        {"kind": "test", "path": "infra/test/asvs-logs.test.ts", "name": "T-510: test for ASVS V16.4.3"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "task role is denied deleting or reconfiguring logs"},
+    ],
+    "V16.5.2": [
+        {"kind": "test", "path": "packages/llm-gateway/src/__tests__/resilience.test.ts", "name": "five consecutive 529s open it; then calls fail fast without reaching the provider"},
+        {"kind": "test", "path": "apps/api/test/kv.test.ts", "name": "route fails closed when the store is down (AC 4)"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/host-budget.test.ts", "name": "the shared fetcher pauses every worker on a 429 with Retry-After"},
     ],
 }
 
@@ -641,12 +845,11 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
-    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
-     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
-                "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
-                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session "
-                "and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill "
-                "(PRs 229, 246); left: minimum extension version (PR 223)."},
+    {"id": "CO-8", "sourcePr": None, "status": "done", "fixPr": 223,
+     "summary": "Global kill switches the incident runbook marked as gaps, all built: agents pause and "
+                "auto.kill (ops:switch, PR 218), bulk session and pairing revoke floors (ops:revoke, "
+                "PR 230), SubmitGate reads auto.kill (PRs 229, 246), minimum extension version "
+                "(ops:switch min-version, PR 223)."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
@@ -672,4 +875,32 @@ CARRYOVERS = [
                 "<env>BreakglassReview=live switch that alone lets the admin task invoke the broker "
                 "(infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS "
                 "organization, deploy, see the review job run green, then set BreakglassReview=live."},
+    # G8 follow-ups (watchdog on #432): launch-gate work under T-510, each with an owner and dueOn
+    # (a DUE_MILESTONES value or an ISO date).
+    {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings."},
+    {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
+     "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
+                "the target ATS host (SNI). The Auto lane stays off until both are done."},
+    {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+     "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
+                "alarm from #438 is the compensating control until then)."},
+    {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
+                "the authenticated subject."},
+    {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
+    {"id": "CO-21", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
+     "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
+    {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
+                "session."},
+    {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",
+     "summary": "TM-SUP-02: provenance attestations on the service images, verified before staging and prod "
+                "promotion. TM-SUP-02 stays Medium until the first live deploy run."},
+    {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
+     "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
+    {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
+                "definition as the k >= 5 promotion rule."},
 ]

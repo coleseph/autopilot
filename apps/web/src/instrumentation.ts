@@ -1,3 +1,4 @@
+import { exportHostBootProblem } from './lib/privacy-view.js';
 import { e2eSessionAllowed } from './lib/session.js';
 
 export async function register(): Promise<void> {
@@ -5,6 +6,10 @@ export async function register(): Promise<void> {
     // Fail loudly rather than silently ignoring the flag in a real environment.
     throw new Error('AUTOPILOT_E2E_SESSION is only allowed with AUTOPILOT_ENV=test or local');
   }
+  // A deployed web process without its pinned export host would refuse every download, so refuse
+  // to start instead of failing later (ASVS V3.7.2).
+  const exportHost = exportHostBootProblem(process.env);
+  if (exportHost !== null) throw new Error(exportHost);
   // AUTOPILOT_E2E_BUILD is inlined at build time (next.config.ts), so in a normal build this
   // branch and the fixture modules it imports are removed from the bundle entirely.
   if (process.env.AUTOPILOT_E2E_BUILD === '1' && e2eSessionAllowed(process.env)) {

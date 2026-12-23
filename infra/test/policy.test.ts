@@ -1126,6 +1126,20 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     }
   });
 
+  it('T-713: each paced route alarms when its spend forecast stays over 80% for 3 passes', () => {
+    for (const route of ['extractRequirements', 'extractKnockouts']) {
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-spend-forecast-high-${route}`,
+        MetricName: 'SpendForecastRatio',
+        Dimensions: [{ Name: 'Route', Value: route }],
+        Threshold: 0.8,
+        EvaluationPeriods: 3,
+        Period: 900,
+        AlarmActions: Match.anyValue(),
+      });
+    }
+  });
+
   it('the KV key secret is injected into the API only', () => {
     expect(SECRETS_BY_SERVICE.api).toContain('kv-key-secret');
     expect(SECRETS_BY_SERVICE.workers).not.toContain('kv-key-secret');
@@ -1221,6 +1235,29 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     expect(pattern).toContain('||');
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'autopilot-prod-ImportKeyOtherCaller',
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the two worker roles', () => {
+    const t = Template.fromStack(platform);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('Decrypt');
+    expect(pattern).toContain('KeysCredentials');
+    // Workers and privacy workers are excluded; the API role and identities with no session
+    // issuer (user, root) still count.
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
+    expect(pattern).toContain('ComputeWorkersTaskRole');
+    expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+    expect(pattern).not.toContain('ComputeApiTaskRole');
+    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-CredentialsKeyOtherCaller',
+      Threshold: 1,
       AlarmActions: Match.anyValue(),
     });
   });

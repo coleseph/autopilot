@@ -120,6 +120,14 @@ module.exports = {
       to: { path: ['^fixtures/', '(^|/)fixtures/llm-script/'] },
     },
     {
+      name: 'soak-imports-only-fixtures-ats',
+      comment:
+        'The runner soak harness (T-409) may import the fake ATS fixtures and nothing else under fixtures/, never the scripted model answers.',
+      severity: 'error',
+      from: { path: '(^|/)apps/runner/src/soak/' },
+      to: { path: ['^fixtures/', '(^|/)fixtures/llm-script/'], pathNot: '^fixtures/ats/' },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

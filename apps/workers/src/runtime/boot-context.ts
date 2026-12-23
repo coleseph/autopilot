@@ -169,11 +169,11 @@ export function buildModels(ctx: WorkerCtx): {
     gateway: createGateway({
       transport,
       ledger,
-      // The batch path (T-713 part 3b) needs holds that outlive a process and answers that survive
-      // between runs, so the database budget and the shared response cache are used with it.
-      ...(cfg.ENRICH_BATCH === '1'
-        ? { budget: createDbBudget(ctx.data), cache: createDbSharedCache(ctx.data) }
-        : {}),
+      // The route-day cap must hold across worker tasks, so every process uses the atomic database
+      // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
+      // answers must survive between runs, so it stays behind that flag.
+      budget: createDbBudget(ctx.data),
+      ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
     }),
     embedder: createEmbedder({ transport: embedding.transport, ledger }),
   };

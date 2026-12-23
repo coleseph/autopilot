@@ -22,7 +22,11 @@ afterAll(async () => {
 describe('auth guard', () => {
   it('redirects to /login when no session source is registered (fails closed)', async () => {
     const port = await freePort();
-    const closed = startServer(port, { AUTOPILOT_ENV: 'prod' });
+    // A deployed web process refuses to boot without its pinned export host (V3.7.2), so give it one.
+    const closed = startServer(port, {
+      AUTOPILOT_ENV: 'prod',
+      EXPORTS_DOWNLOAD_HOST: 'files.autopilot.test',
+    });
     try {
       await waitFor(`http://127.0.0.1:${String(port)}`);
       const res = await fetch(`http://127.0.0.1:${String(port)}/jobs`, { redirect: 'manual' });
@@ -80,7 +84,11 @@ describe('session through the API (T-103)', () => {
         res.setHeader('set-cookie', '__Host-ap_session=; Path=/; Max-Age=0; Secure; HttpOnly');
         res.end(JSON.stringify({ ok: true }));
       } else if (req.url === '/v1/auth/sign-in') {
-        res.end(JSON.stringify({ authorizationUrl: 'https://auth.example.test/authorize?x=1' }));
+        res.end(
+          JSON.stringify({
+            authorizationUrl: 'https://api.workos.com/user_management/authorize?x=1',
+          }),
+        );
       } else {
         res.statusCode = 404;
         res.end('{}');
@@ -127,7 +135,9 @@ describe('session through the API (T-103)', () => {
   it('sign-in redirects to the provider URL the API returned', async () => {
     const res = await fetch(`${webBase}/auth/login`, { redirect: 'manual' });
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('https://auth.example.test/authorize?x=1');
+    expect(res.headers.get('location')).toBe(
+      'https://api.workos.com/user_management/authorize?x=1',
+    );
   });
 
   it('sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back', async () => {

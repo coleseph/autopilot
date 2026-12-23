@@ -44,6 +44,7 @@ describe('dependency-cruiser boundary rules', () => {
 
   it('fails when production code imports the scripted model answers (T-728)', () => {
     expect(cruise('bad').out).toContain('no-production-imports-fixtures');
+    expect(cruise('bad').out).toContain('soak-imports-only-fixtures-ats');
   });
 
   it('fails when the resume sandbox imports a workspace package (T-203)', () => {

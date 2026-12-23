@@ -6,6 +6,14 @@ import { defineContract } from '../route';
 const WEB = ['web'] as ('web' | 'extension')[];
 const ok = z.object({ ok: z.literal(true) });
 
+/**
+ * The only page outside the app that browser sign-in may redirect to (ASVS V3.7.2): the WorkOS
+ * AuthKit authorize endpoint, matched on exact origin and path by apps/web/src/lib/auth-flow.ts.
+ * The WorkOS SDK builds it from its default host; apps/api/test/auth/asvs-auth.test.ts pins that the
+ * real provider still produces it. A custom AuthKit domain is a reviewed change here, never config.
+ */
+export const WORKOS_AUTHORIZE_URL = 'https://api.workos.com/user_management/authorize';
+
 export const authSignIn = defineContract({
   id: 'auth.sign_in',
   method: 'GET',
