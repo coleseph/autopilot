@@ -15,6 +15,7 @@ const item = {
   lane: 'one_tap' as const,
   updatedAt: '2026-12-19T10:00:00.000Z',
   strength: 80,
+  ready: false,
 };
 
 describe('api pipeline source mappers (T-707)', () => {

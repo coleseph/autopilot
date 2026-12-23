@@ -3,6 +3,7 @@ import {
   applicationsDetail,
   applicationsList,
   applicationsPrepareAnswers,
+  applicationsReady,
   applicationsReview,
   applicationsReviewApprove,
   applicationsReviewApproveCover,
@@ -39,6 +40,10 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         throw e;
       }
     },
+  });
+  defineRoute(app, applicationsReady, {
+    handler: async (c) =>
+      svc.ready(need(c.tx, 'transaction'), need(c.principal, 'principal').userId),
   });
   defineRoute(app, applicationsDetail, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),

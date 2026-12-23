@@ -88,6 +88,11 @@ export const ApplicationListItem = z.object({
   updatedAt: z.iso.datetime(),
   /** 0 to 100, from the match score; null before matching finishes. */
   strength: z.number().int().min(0).max(100).nullable(),
+  /**
+   * Approved in One-tap with an approval that still covers every fill input: ready to submit on
+   * the user's computer (T-732 §2). Defaults to false for older servers.
+   */
+  ready: z.boolean().default(false),
 });
 export type ApplicationListItem = z.infer<typeof ApplicationListItem>;
 
@@ -111,6 +116,38 @@ export const applicationsList = defineContract({
   }),
   response: ApplicationsListView,
   auth: pipelineUser,
+});
+
+export const READY_LIST_CAP = 50;
+
+/**
+ * One application ready to submit on the user's computer (T-732 §3). `applyUrl` is read from the
+ * posting row and checked again against the API's ATS adapters; it is null (with `ats`) when it
+ * is not a supported posting, and the client then says to open it from the web app.
+ */
+export const ReadyItem = z.object({
+  applicationId: Id,
+  title: z.string(),
+  company: z.string(),
+  applyUrl: z.url({ protocol: /^https?$/ }).nullable(),
+  ats: z.enum(['greenhouse', 'lever', 'ashby']).nullable(),
+  approvedAt: z.iso.datetime(),
+});
+export type ReadyItem = z.infer<typeof ReadyItem>;
+
+export const ReadyListView = z.object({ items: z.array(ReadyItem).max(READY_LIST_CAP) });
+export type ReadyListView = z.infer<typeof ReadyListView>;
+
+/**
+ * The ready list, oldest approval first (T-732 §3). For the web Applications screen and the paired
+ * extension's side panel. A read of the user's own list: no answers, no audit row.
+ */
+export const applicationsReady = defineContract({
+  id: 'applications.ready',
+  method: 'GET',
+  path: '/v1/applications/ready',
+  response: ReadyListView,
+  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
 });
 
 export const STRENGTH_PART_KEYS = [
