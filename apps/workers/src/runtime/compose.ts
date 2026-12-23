@@ -54,6 +54,8 @@ import {
 } from '../practice/index.js';
 import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
+import { runFilesSweep } from '../files/sweep.js';
+import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
@@ -110,6 +112,11 @@ export interface WorkerWiring {
     readonly store: AudioStore;
     readonly organizations: OptOutCheckDeps['organizations'];
   };
+  /**
+   * Abandoned upload sweep (T-716, AC 4): hourly, removes pending files older than 24 h with every
+   * version of their quarantine object. Deletes user data, so only the privacy service sets it.
+   */
+  readonly filesSweep?: { readonly store: QuarantineStore };
   /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
   readonly breakglassReview?: {
     readonly broker: ReviewBroker;
@@ -187,6 +194,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
   const audio = w.practiceAudio;
   const breakglass = w.breakglassReview;
+  const filesSweep = w.filesSweep;
   return {
     ...(deletion
       ? {
@@ -220,6 +228,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'privacy.ai_optout_check': {
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
+            },
+          },
+        }
+      : {}),
+    ...(filesSweep
+      ? {
+          'privacy.files_sweep': {
+            run: async () => {
+              await runFilesSweep({ data: w.data, store: filesSweep.store });
             },
           },
         }
