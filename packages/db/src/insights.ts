@@ -231,3 +231,55 @@ export async function refreshInsights(
   await saveRecommendations(tx, userId, [...stats.recommendations], stats, narrative);
   return { facts, stats, narrative };
 }
+
+export interface RecommendationRow {
+  readonly id: string;
+  readonly ruleKey: string;
+  readonly status: string;
+  readonly payload: unknown;
+  readonly statsPayload: unknown;
+  readonly narrative: string | null;
+  readonly createdAt: Date;
+}
+
+/** The user's stored advice, newest first. RLS and the `user_id` filter both limit it to them. */
+export async function listRecommendations(tx: Tx, userId: string): Promise<RecommendationRow[]> {
+  const rows = await tx
+    .select({
+      id: recommendations.id,
+      ruleKey: recommendations.ruleKey,
+      status: recommendations.status,
+      payload: recommendations.payload,
+      statsPayload: recommendations.statsPayload,
+      narrative: recommendations.narrative,
+      createdAt: recommendations.createdAt,
+    })
+    .from(recommendations)
+    .where(eq(recommendations.userId, userId))
+    .orderBy(sql`${recommendations.createdAt} DESC`);
+  return rows;
+}
+
+/**
+ * Accept (`applied`) or dismiss a recommendation that is still `new`. Returns false when the row is
+ * not the user's or was already decided: a decision is never overwritten.
+ */
+export async function decideRecommendation(
+  tx: Tx,
+  userId: string,
+  id: string,
+  status: 'applied' | 'dismissed',
+): Promise<boolean> {
+  const rows = await tx
+    .update(recommendations)
+    .set({ status })
+    .where(
+      and(
+        eq(recommendations.id, id),
+        eq(recommendations.userId, userId),
+        eq(recommendations.status, 'new'),
+      ),
+    )
+    .returning({ id: recommendations.id });
+  return rows.length > 0;
+}

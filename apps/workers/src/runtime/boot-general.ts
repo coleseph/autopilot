@@ -50,7 +50,7 @@ import {
   type QueueLike,
 } from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
-import { registerResumeImport } from '../resume/index.js';
+import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
   buildModels,
@@ -261,16 +261,16 @@ function buildNotify(
 }
 
 /**
- * T-203: refused until the import key exists (watchdog decision, option b). The general role cannot
- * unwrap user DEKs, so the import fails at extraction with a code the user sees, and no file is read.
+ * T-203: still refused until the worker can read the stored file and reach the sandbox (the next
+ * PR); the key side exists (ADR-0026 amendment, per-import keys under the import CMK). The import
+ * fails at extraction with a code the user sees, and no file is read.
  */
 function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import'); // fails closed until the import key
+  ctx.disabled.push('workflow.resume_import'); // fails closed until file read and sandbox
+  const refuse = () => Promise.reject(new WorkerCompositionError('resume import is not wired yet'));
   return registerResumeImport({
     data: ctx.data,
-    keys: {
-      get: () => Promise.reject(new WorkerCompositionError('resume import has no key yet')),
-    },
+    importKeys: { create: refuse, open: refuse },
     readFile: () => Promise.resolve(new Uint8Array()),
     extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
     gateway,
@@ -292,6 +292,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     data,
     workflows: {
       resumeImport: failClosedResumeImport(ctx, gateway),
+      resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
       prepareAnswers: registerPrepareAnswers({
         data,

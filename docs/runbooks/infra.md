@@ -4,7 +4,7 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
 ## One-time setup per account (an admin, from a workstation with SSO)
 
-1. **Bootstrap CDK with a scoped execution policy.** The default bootstrap gives CloudFormation `AdministratorAccess`; do not use it. Create a customer-managed policy `autopilot-cfn-exec` that allows the services in `infra/` (ec2, rds, s3, kms, secretsmanager, ecs, elasticloadbalancing, wafv2, logs, iam scoped to `role/Autopilot-*` and `role/autopilot-*`, sns, budgets, lambda, serverlessrepo, cloudformation) and deny `iam:CreateUser` and `iam:CreateAccessKey`. Then:
+1. **Bootstrap CDK with a scoped execution policy.** The default bootstrap gives CloudFormation `AdministratorAccess`; do not use it. Create a customer-managed policy `autopilot-cfn-exec` that allows the services in `infra/` (ec2, rds, s3, kms, secretsmanager, ecs, elasticloadbalancing, wafv2, logs, iam scoped to `role/Autopilot-*` and `role/autopilot-*`, sns, sqs, ses, budgets, lambda, serverlessrepo, cloudformation) and deny `iam:CreateUser` and `iam:CreateAccessKey`. Then:
 
    ```sh
    cd infra
@@ -184,3 +184,4 @@ The services stack `Autopilot-<env>-services` runs api, web, workers, privacy-wo
 - **Deploys.** Rolling, minimum healthy 100%, maximum 200%, circuit breaker with rollback. Tasks use immutable image digests; the deploy workflow (part 4) also pushes a git-sha tag so the ECR lifecycle rule cannot expire a live digest.
 - **Stack size.** CloudFormation allows 500 resources per stack. The per-log-group metric filters (about 120) live in a nested stack under `Observability`, which left the prod platform stack at 285 and dev with the runner at 384. `infra/test/services.test.ts` fails any stack over 450, so the next split is planned, not forced by a failed deploy.
 - **Image retention.** The lifecycle rules keep the last 30 images per repository, so a rollback target older than that is gone; the deploy workflow (part 4) tags every image with its git sha so a live digest is never untagged.
+- **Deploy role permissions (part 4a).** Besides assuming the CDK bootstrap roles, `autopilot-<env>-github-deploy` can push to the five `autopilot/*` repositories of its account, run only `autopilot-<env>-migrate` on `autopilot-<env>` (passing only the migrate execution and task roles to ECS), read how that task ended (`ecs:DescribeTasks`, its log group), read the platform stack's outputs, and read and write `/autopilot/<env>/deploy/*` in SSM (the last good digests; never a secret). The names are fixed in `infra/src/names.ts` so this stack needs no output from the platform stack. `infra/test/ci-pipeline.test.ts` pins each statement.

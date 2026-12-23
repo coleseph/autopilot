@@ -40,6 +40,7 @@ const full: WorkerWiring = {
   data,
   workflows: {
     resumeImport: def('resume.import'),
+    resumeImportPurge: def('resume.import_purge'),
     matchProfile: def('match.profile'),
     prepareAnswers: def('application.prepare_answers'),
     agentRun: def('agent.run'),
