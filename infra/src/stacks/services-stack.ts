@@ -1,0 +1,427 @@
+import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import * as cw from 'aws-cdk-lib/aws-cloudwatch';
+import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as ecs from 'aws-cdk-lib/aws-ecs';
+import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type { Construct } from 'constructs';
+import type { EnvConfig } from '../config.js';
+import { SERVICE_NAMESPACE, type ServiceName } from '../constructs/compute.js';
+import type { ImageDigests } from '../constructs/registry.js';
+import {
+  ADMIN_PORT,
+  API_PORT,
+  CLAMD_PORT,
+  SECRET_ENV,
+  WEB_PORT,
+  WORKERS_HEALTH_PORT,
+  deployEnv,
+  plainEnvironment,
+  serviceHosts,
+  type AppService,
+  type EnvInputs,
+} from '../constructs/service-env.js';
+import type { PlatformStack } from './platform-stack.js';
+
+export interface ServicesStackProps extends StackProps {
+  readonly config: EnvConfig;
+  readonly platform: PlatformStack;
+  /** Digests of the images to run: required, never a default (T-702 section 5). */
+  readonly images: ImageDigests;
+}
+
+/** The scanner is infrastructure other services depend on: it never runs fewer than one task. */
+export const SCANNER_MIN_TASKS = 1;
+
+interface Sizing {
+  readonly cpu: number;
+  readonly memoryMiB: number;
+}
+
+const SIZE: Record<ServiceName, Sizing> = {
+  api: { cpu: 512, memoryMiB: 1024 },
+  web: { cpu: 512, memoryMiB: 1024 },
+  workers: { cpu: 1024, memoryMiB: 2048 },
+  privacyWorkers: { cpu: 256, memoryMiB: 512 },
+  admin: { cpu: 256, memoryMiB: 512 },
+  scanner: { cpu: 512, memoryMiB: 2048 },
+};
+
+const ARM64: ecs.RuntimePlatform = {
+  cpuArchitecture: ecs.CpuArchitecture.ARM64,
+  operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
+};
+
+/**
+ * The running services (T-702 section 5): api, web, workers, privacy-workers and admin from our
+ * images, plus the ClamAV `scanner`. Everything they need from the platform (roles, security groups,
+ * log groups, listeners, secrets) is read from `PlatformStack`; this stack adds no security group rule
+ * and no IAM statement, so the network and the permissions are reviewed in one place.
+ */
+export class ServicesStack extends Stack {
+  public readonly services: Record<ServiceName, ecs.FargateService>;
+  public readonly taskDefinitions: Record<ServiceName, ecs.TaskDefinition>;
+  private readonly platform: PlatformStack;
+  private readonly cfg: EnvConfig;
+  private readonly images: ImageDigests;
+  private readonly inputs: EnvInputs;
+  private readonly groups = new Map<string, elbv2.ApplicationTargetGroup>();
+
+  constructor(scope: Construct, id: string, props: ServicesStackProps) {
+    super(scope, id, props);
+    const { config, platform, images } = props;
+    const { domain } = config.services;
+    if (domain === undefined) throw new Error(`${config.name}: services need ${config.name}Domain`);
+    this.platform = platform;
+    this.cfg = config;
+    this.images = images;
+    const hosts = serviceHosts(domain);
+    const { broker, reviewer } = platform.breakglass;
+    this.inputs = {
+      config,
+      hosts,
+      region: this.region,
+      dbEndpoint: platform.database.instance.dbInstanceEndpointAddress,
+      dataKeyArn: platform.keys.data.keyArn,
+      credentialsKeyArn: platform.keys.credentials.keyArn,
+      objectsKeyArn: platform.keys.objects.keyArn,
+      documentsBucket: platform.storage.documents.bucketName,
+      quarantineBucket: platform.storage.quarantine.bucketName,
+      tracesBucket: platform.storage.traces.bucketName,
+      deletionLedgerBucket: platform.storage.deletionLedger.bucketName,
+      breakerFunction: broker.functionName,
+      reviewerFunction: reviewer.functionName,
+      dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
+      version: images.api.slice('sha256:'.length, 'sha256:'.length + 12),
+    };
+
+    const api = this.appService('api', 'api', images.api);
+    const web = this.appService('web', 'web', images.web);
+    const workers = this.appService('workers', 'workers', images.workers);
+    const privacyWorkers = this.appService('privacyWorkers', 'privacy-workers', images.workers);
+    const admin = this.appService('admin', 'admin', images.admin);
+    const scanner = this.scannerService();
+    this.taskDefinitions = {
+      api: api.taskDefinition,
+      web: web.taskDefinition,
+      workers: workers.taskDefinition,
+      privacyWorkers: privacyWorkers.taskDefinition,
+      admin: admin.taskDefinition,
+      scanner: scanner.taskDefinition,
+    };
+    this.services = { api, web, workers, privacyWorkers, admin, scanner };
+    this.route(api, web, admin);
+    this.scale(api, web);
+    this.scannerAlarm(scanner);
+  }
+
+  private get prod(): boolean {
+    return this.cfg.name === 'prod';
+  }
+
+  private role(name: string, arn: string): iam.IRole {
+    // Immutable: the platform stack owns every statement on these roles; nothing is added here.
+    return iam.Role.fromRoleArn(this, name, arn, { mutable: false });
+  }
+
+  private taskDefinition(service: ServiceName, family: string, arch: ecs.RuntimePlatform) {
+    const { compute } = this.platform;
+    return new ecs.FargateTaskDefinition(this, `${family}Task`, {
+      family: `autopilot-${this.cfg.name}-${family}`,
+      cpu: SIZE[service].cpu,
+      memoryLimitMiB: SIZE[service].memoryMiB,
+      runtimePlatform: arch,
+      executionRole: this.role(`${family}Exec`, compute.executionRoles[service].roleArn),
+      taskRole: this.role(`${family}Role`, compute.taskRoles[service].roleArn),
+    });
+  }
+
+  /** The common shape of a service from our own images (T-702 5.1 and section 3.3). */
+  private appService(service: AppService, family: string, digest: string): ecs.FargateService {
+    const { compute, registry } = this.platform;
+    const taskDef = this.taskDefinition(service, family, ARM64);
+    const secrets: Record<string, ecs.Secret> = {};
+    for (const f of SECRET_ENV[service]) {
+      if (f.notIn === this.cfg.name) continue;
+      secrets[f.name] = ecs.Secret.fromSecretsManager(
+        this.platform.appSecrets.secrets[f.secret],
+        f.name,
+      );
+    }
+    const image = registry.imageRef(service === 'privacyWorkers' ? 'workers' : service, digest);
+    const linux = new ecs.LinuxParameters(this, `${family}Linux`, { initProcessEnabled: true });
+    linux.dropCapabilities(ecs.Capability.ALL);
+    const ports: Partial<Record<AppService, number>> = {
+      api: API_PORT,
+      web: WEB_PORT,
+      admin: ADMIN_PORT,
+    };
+    const port: number | undefined = ports[service];
+    taskDef.addVolume({ name: 'tmp' });
+    const container = taskDef.addContainer(family, {
+      image: ecs.ContainerImage.fromRegistry(image),
+      essential: true,
+      user: '65532:65532',
+      readonlyRootFilesystem: true,
+      linuxParameters: linux,
+      stopTimeout: Duration.seconds(30),
+      environment: plainEnvironment(service, this.inputs),
+      secrets,
+      logging: ecs.LogDrivers.awsLogs({
+        logGroup: compute.logGroups[service],
+        streamPrefix: family,
+      }),
+      healthCheck: {
+        command: ['CMD', '/nodejs/bin/node', ...healthProbe(service)],
+        interval: Duration.seconds(15),
+        timeout: Duration.seconds(5),
+        retries: 3,
+        startPeriod: Duration.seconds(30),
+      },
+      ...(port === undefined
+        ? {}
+        : {
+            portMappings: [
+              { containerPort: port, name: family, appProtocol: ecs.AppProtocol.http },
+            ],
+          }),
+    });
+    container.addMountPoints({ sourceVolume: 'tmp', containerPath: '/tmp', readOnly: false });
+    return this.fargateService(service, family, taskDef, port);
+  }
+
+  private fargateService(
+    service: ServiceName,
+    family: string,
+    taskDefinition: ecs.FargateTaskDefinition,
+    port: number | undefined,
+    serviceConnect?: ecs.ServiceConnectProps,
+  ): ecs.FargateService {
+    const { compute } = this.platform;
+    const desired = this.desiredCount(service);
+    return new ecs.FargateService(this, `${family}Service`, {
+      serviceName: `autopilot-${this.cfg.name}-${family}`,
+      cluster: compute.cluster,
+      taskDefinition,
+      desiredCount: desired,
+      platformVersion: ecs.FargatePlatformVersion.VERSION1_4,
+      circuitBreaker: { enable: true, rollback: true },
+      minHealthyPercent: 100,
+      maxHealthyPercent: 200,
+      securityGroups: [compute.securityGroups[service]],
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      assignPublicIp: false,
+      propagateTags: ecs.PropagatedTagSource.SERVICE,
+      enableExecuteCommand: false,
+      serviceConnectConfiguration: serviceConnect ?? this.connectConfig(service, family, port),
+      ...(port !== undefined && service !== 'scanner'
+        ? { healthCheckGracePeriod: Duration.seconds(60) }
+        : {}),
+    });
+  }
+
+  /**
+   * Service Connect: the API is reachable as `api.autopilot.internal` (web calls it) and the scanner
+   * as `scanner.autopilot.internal` (the API and workers call it). A client-only member names the
+   * namespace and exposes nothing.
+   */
+  private connectConfig(
+    service: ServiceName,
+    family: string,
+    port: number | undefined,
+  ): ecs.ServiceConnectProps | undefined {
+    if (service === 'api' && port !== undefined) {
+      return {
+        namespace: SERVICE_NAMESPACE,
+        services: [{ portMappingName: family, dnsName: `api.${SERVICE_NAMESPACE}`, port }],
+      };
+    }
+    // web and workers call other services; admin and privacy workers call none.
+    if (service === 'web' || service === 'workers') return { namespace: SERVICE_NAMESPACE };
+    return undefined;
+  }
+
+  private desiredCount(service: ServiceName): number {
+    if (service === 'api' || service === 'web') return this.prod ? 2 : 1;
+    return 1;
+  }
+
+  /** The ClamAV scanner (decision 10): its own small service, a pinned image mirrored into ECR. */
+  private scannerService(): ecs.FargateService {
+    const { compute, registry } = this.platform;
+    // The upstream image is amd64 only (checked 2026-12-23: no arm64 manifest), so this one service
+    // runs on x86_64 Fargate. It starts as root under s6 and writes signatures and sockets, so it
+    // keeps a writable root. No credential, no AWS permission, one inbound port from two groups.
+    const taskDef = this.taskDefinition('scanner', 'scanner', {
+      cpuArchitecture: ecs.CpuArchitecture.X86_64,
+      operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
+    });
+    taskDef.addContainer('scanner', {
+      image: ecs.ContainerImage.fromRegistry(registry.imageRef('clamav', this.images.clamav)),
+      essential: true,
+      logging: ecs.LogDrivers.awsLogs({
+        logGroup: compute.logGroups.scanner,
+        streamPrefix: 'scanner',
+      }),
+      portMappings: [
+        { containerPort: CLAMD_PORT, name: 'scanner', appProtocol: ecs.AppProtocol.http2 },
+      ],
+      // The image's own check; signatures load for several minutes after a cold start.
+      healthCheck: {
+        command: ['CMD-SHELL', 'clamdcheck.sh'],
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(10),
+        retries: 3,
+        startPeriod: Duration.seconds(300),
+      },
+    });
+    return this.fargateService('scanner', 'scanner', taskDef, CLAMD_PORT, {
+      namespace: SERVICE_NAMESPACE,
+      services: [
+        { portMappingName: 'scanner', dnsName: `scanner.${SERVICE_NAMESPACE}`, port: CLAMD_PORT },
+      ],
+    });
+  }
+
+  /** Public host rules on the shared listener, and the admin rule on the internal one. */
+  private route(api: ecs.FargateService, web: ecs.FargateService, admin: ecs.FargateService): void {
+    const { edge, adminEndpoint, attemptApi } = this.platform;
+    const { vpc } = this.platform.network;
+    const hosts = this.inputs.hosts;
+    const tg = (
+      id: string,
+      port: number,
+      svc: ecs.FargateService,
+    ): elbv2.ApplicationTargetGroup => {
+      const group = new elbv2.ApplicationTargetGroup(this, id, {
+        vpc,
+        port,
+        protocol: elbv2.ApplicationProtocol.HTTP,
+        targetType: elbv2.TargetType.IP,
+        deregistrationDelay: Duration.seconds(30),
+        healthCheck: {
+          path: '/readyz',
+          healthyHttpCodes: '200',
+          healthyThresholdCount: 2,
+          unhealthyThresholdCount: 3,
+          interval: Duration.seconds(15),
+          timeout: Duration.seconds(5),
+        },
+      });
+      svc.attachToApplicationTargetGroup(group);
+      this.groups.set(id, group);
+      return group;
+    };
+    const apiGroup = tg('ApiTargets', API_PORT, api);
+    const webGroup = tg('WebTargets', WEB_PORT, web);
+    const adminGroup = tg('AdminTargets', ADMIN_PORT, admin);
+    if (edge.listener === undefined || adminEndpoint === undefined)
+      throw new Error('services need the public certificate and the admin certificate');
+    new elbv2.ApplicationListenerRule(this, 'ApiHost', {
+      listener: edge.listener,
+      priority: 10,
+      conditions: [elbv2.ListenerCondition.hostHeaders([hosts.api])],
+      action: elbv2.ListenerAction.forward([apiGroup]),
+    });
+    new elbv2.ApplicationListenerRule(this, 'WebHost', {
+      listener: edge.listener,
+      priority: 20,
+      conditions: [elbv2.ListenerCondition.hostHeaders([hosts.app])],
+      action: elbv2.ListenerAction.forward([webGroup]),
+    });
+    // The apex sends people to the app; it never serves anything itself.
+    new elbv2.ApplicationListenerRule(this, 'ApexRedirect', {
+      listener: edge.listener,
+      priority: 30,
+      conditions: [elbv2.ListenerCondition.hostHeaders([hosts.app.replace(/^app\./u, '')])],
+      action: elbv2.ListenerAction.redirect({
+        host: hosts.app,
+        protocol: 'HTTPS',
+        port: '443',
+        permanent: true,
+      }),
+    });
+    new elbv2.ApplicationListenerRule(this, 'AdminAll', {
+      listener: adminEndpoint.listener,
+      priority: 10,
+      conditions: [elbv2.ListenerCondition.pathPatterns(['/*'])],
+      action: elbv2.ListenerAction.forward([adminGroup]),
+    });
+    // The runner's private attempt API terminates on the same API tasks (T-409 3b).
+    if (attemptApi !== undefined) api.attachToApplicationTargetGroup(attemptApi.targetGroup);
+  }
+
+  /**
+   * api and web scale on requests per task and CPU in prod (min 2, so two AZs); dev stays at one.
+   * The workers stay at one task per role until DBOS executor identity is settled (design Q1).
+   */
+  private scale(api: ecs.FargateService, web: ecs.FargateService): void {
+    if (!this.prod) return;
+    const wire = (svc: ecs.FargateService, max: number, requests: number, group: string): void => {
+      const target = svc.autoScaleTaskCount({ minCapacity: 2, maxCapacity: max });
+      target.scaleOnCpuUtilization(`${group}Cpu`, {
+        targetUtilizationPercent: 60,
+        scaleInCooldown: Duration.seconds(300),
+      });
+      target.scaleOnRequestCount(`${group}Requests`, {
+        requestsPerTarget: requests,
+        targetGroup: this.targetGroup(`${group}Targets`),
+        scaleInCooldown: Duration.seconds(300),
+      });
+    };
+    wire(api, 8, 200, 'Api');
+    wire(web, 6, 100, 'Web');
+  }
+
+  private targetGroup(id: string): elbv2.ApplicationTargetGroup {
+    const group = this.groups.get(id);
+    if (group === undefined) throw new Error(`no target group ${id}`);
+    return group;
+  }
+
+  /** A scanner that is not running leaves every upload pending: page, do not wait for a user. */
+  private scannerAlarm(scanner: ecs.FargateService): void {
+    const alarm = new cw.Alarm(this, 'ScannerDown', {
+      alarmDescription:
+        'Fewer than one ClamAV task is running: uploads stay pending until it is back (fail closed).',
+      metric: new cw.Metric({
+        namespace: 'ECS/ContainerInsights',
+        metricName: 'RunningTaskCount',
+        dimensionsMap: {
+          ClusterName: this.platform.compute.cluster.clusterName,
+          ServiceName: scanner.serviceName,
+        },
+        statistic: 'Minimum',
+        period: Duration.minutes(1),
+      }),
+      threshold: SCANNER_MIN_TASKS,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    alarm.addAlarmAction(new SnsAction(this.platform.alarmTopic));
+  }
+}
+
+/** The container health check command: the image has no shell or curl, so a small script probes. */
+function healthProbe(service: AppService): string[] {
+  switch (service) {
+    case 'api':
+      return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(API_PORT)}/readyz`];
+    case 'web':
+      // Liveness only: /readyz calls the API, and a web task must not restart when the API is down.
+      return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WEB_PORT)}/healthz`];
+    case 'workers':
+    case 'privacyWorkers':
+      return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`];
+    case 'admin':
+      return [
+        '/app/apps/admin/dist/healthcheck.mjs',
+        `http://127.0.0.1:${String(ADMIN_PORT)}/readyz`,
+      ];
+  }
+}
+
+export { deployEnv };

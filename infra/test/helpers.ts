@@ -26,7 +26,9 @@ export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp 
 }
 
 export function allStacks(built: BuiltApp): Stack[] {
-  return Object.values(built.stacks).flatMap((s) => [s.platform, s.ci]);
+  return Object.values(built.stacks).flatMap((s) =>
+    s.services === undefined ? [s.platform, s.ci] : [s.platform, s.ci, s.services],
+  );
 }
 
 export type CfnResource = { Type: string; Properties?: Record<string, unknown> };
@@ -49,4 +51,15 @@ export const RUNNER_CONTEXT: Record<string, string> = {
     'arn:aws:acm:us-east-1:111111111111:certificate/11111111-1111-1111-1111-111111111111',
   prodAutoRunnerApiCertificateArn:
     'arn:aws:acm:us-east-1:222222222222:certificate/22222222-2222-2222-2222-222222222222',
+};
+
+/** Context that deploys the services stack in dev (domain, both certificates, WorkOS values). */
+export const SERVICES_CONTEXT: Record<string, string> = {
+  ...TEST_CONTEXT,
+  devDomain: 'dev.example.test',
+  devAdminCertificateArn:
+    'arn:aws:acm:us-east-1:111111111111:certificate/33333333-3333-3333-3333-333333333333',
+  devWorkosClientId: 'client_test',
+  devWorkosStaffOrgId: 'org_test',
+  devStaffEmailDomain: 'example.test',
 };

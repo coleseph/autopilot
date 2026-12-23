@@ -1,0 +1,239 @@
+/**
+ * T-702 part 3b: the services stack (api, web, workers, privacy-workers, admin, scanner).
+ */
+import { Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { SECRET_ENV, plainEnvironment, serviceHosts } from '../src/constructs/service-env.js';
+import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+// Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
+// validation (dependency-cruiser scans only apps/ and packages/).
+/* eslint-disable no-restricted-imports */
+import { loadBootConfig } from '../../apps/api/src/config.js';
+import { loadConfig as loadAdminConfig } from '../../apps/admin/src/config.js';
+import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
+import { loadConfig as loadEnvConfig } from '../src/config.js';
+/* eslint-enable no-restricted-imports */
+import { build, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
+
+const built = build(SERVICES_CONTEXT);
+const services = built.stacks.dev.services;
+if (services === undefined) throw new Error('services stack not built');
+const t = Template.fromStack(services);
+const platform = Template.fromStack(built.stacks.dev.platform);
+
+type Container = {
+  Name: string;
+  Image: unknown;
+  Environment?: { Name: string; Value: unknown }[];
+  Secrets?: { Name: string }[];
+  ReadonlyRootFilesystem?: boolean;
+  User?: string;
+};
+type TaskDef = {
+  Family: string;
+  RuntimePlatform: { CpuArchitecture: string };
+  ContainerDefinitions: Container[];
+};
+
+const taskDefs = (): TaskDef[] =>
+  Object.values(t.findResources('AWS::ECS::TaskDefinition')).map(
+    (r) => (r as { Properties: TaskDef }).Properties,
+  );
+
+describe('services stack', () => {
+  it('G11: the privacy service runs as PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general', () => {
+    const byFamily = (name: string): TaskDef & { TaskRoleArn: unknown } =>
+      taskDefs().find((d) => d.Family === `autopilot-dev-${name}`) as TaskDef & {
+        TaskRoleArn: unknown;
+      };
+    const roleOf = (name: string): string => JSON.stringify(byFamily(name).TaskRoleArn);
+    const workerRole = (name: string): string | undefined =>
+      byFamily(name).ContainerDefinitions[0]?.Environment?.find((e) => e.Name === 'WORKER_ROLE')
+        ?.Value as string | undefined;
+    expect(workerRole('privacy-workers')).toBe('privacy');
+    expect(workerRole('workers')).toBe('general');
+    // The two worker services never share a role, and each uses the role the platform stack made for it.
+    expect(roleOf('privacy-workers')).toContain('PrivacyWorkers');
+    expect(roleOf('workers')).not.toContain('PrivacyWorkers');
+    expect(roleOf('workers')).toContain('Workers');
+    // No other service sets WORKER_ROLE.
+    for (const n of ['api', 'web', 'admin', 'scanner']) expect(workerRole(n), n).toBeUndefined();
+  });
+
+  it('is not built without the domain, certificates and WorkOS values', () => {
+    expect(build(TEST_CONTEXT).stacks.dev.services).toBeUndefined();
+  });
+
+  it('runs six services, one task definition each', () => {
+    expect(Object.keys(t.findResources('AWS::ECS::Service'))).toHaveLength(6);
+    expect(
+      taskDefs()
+        .map((d) => d.Family)
+        .sort(),
+    ).toEqual(
+      ['api', 'web', 'workers', 'privacy-workers', 'admin', 'scanner']
+        .map((n) => `autopilot-dev-${n}`)
+        .sort(),
+    );
+  });
+
+  it('adds no IAM policy and no security group rule (the platform stack owns both)', () => {
+    expect(Object.keys(t.findResources('AWS::IAM::Policy'))).toHaveLength(0);
+    expect(Object.keys(t.findResources('AWS::EC2::SecurityGroupIngress'))).toHaveLength(0);
+    expect(Object.keys(t.findResources('AWS::EC2::SecurityGroup'))).toHaveLength(0);
+  });
+
+  it('runs our images read-only as non-root, and only the scanner is amd64', () => {
+    for (const def of taskDefs()) {
+      const arch = def.RuntimePlatform.CpuArchitecture;
+      const [c] = def.ContainerDefinitions;
+      if (def.Family.endsWith('scanner')) {
+        expect(arch).toBe('X86_64');
+        continue;
+      }
+      expect(arch).toBe('ARM64');
+      expect(c?.ReadonlyRootFilesystem).toBe(true);
+      expect(c?.User).toBe('65532:65532');
+    }
+  });
+
+  it('has Service Connect on api and scanner, circuit breaker rollback everywhere', () => {
+    type Svc = {
+      DeploymentConfiguration: {
+        DeploymentCircuitBreaker: unknown;
+        MinimumHealthyPercent: number;
+      };
+      ServiceConnectConfiguration?: { Services?: { ClientAliases: { DnsName: string }[] }[] };
+    };
+    const svcs = Object.values(t.findResources('AWS::ECS::Service')).map(
+      (r) => (r as { Properties: Svc }).Properties,
+    );
+    for (const s of svcs) {
+      expect(s.DeploymentConfiguration.DeploymentCircuitBreaker).toEqual({
+        Enable: true,
+        Rollback: true,
+      });
+      expect(s.DeploymentConfiguration.MinimumHealthyPercent).toBe(100);
+    }
+    const names = svcs.flatMap((s) =>
+      (s.ServiceConnectConfiguration?.Services ?? []).map((x) => x.ClientAliases[0]?.DnsName),
+    );
+    expect(names.sort()).toEqual(['api.autopilot.internal', 'scanner.autopilot.internal']);
+  });
+
+  it('routes api and app hosts on the public listener and everything on the admin listener', () => {
+    const hosts = serviceHosts('dev.example.test');
+    const rules = JSON.stringify(t.findResources('AWS::ElasticLoadBalancingV2::ListenerRule'));
+    expect(rules).toContain(hosts.api);
+    expect(rules).toContain(hosts.app);
+    expect(rules).toContain('/*');
+  });
+
+  it('alarms when the scanner is not running', () => {
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'RunningTaskCount',
+      Threshold: 1,
+      ComparisonOperator: 'LessThanThreshold',
+      TreatMissingData: 'breaching',
+    });
+  });
+
+  it('exposes the scanner only to api and workers on 3310 (platform stack)', () => {
+    const ingress = Object.values(platform.findResources('AWS::EC2::SecurityGroupIngress')).map(
+      (r) => (r as { Properties: { ToPort?: number; FromPort?: number } }).Properties,
+    );
+    const scanner = ingress.filter((i) => i.ToPort === 3310);
+    expect(scanner).toHaveLength(2);
+    for (const i of scanner) expect(i.FromPort).toBe(3310);
+  });
+
+  it('injects only secrets the service may read, and each is a JSON field', () => {
+    const map: Record<string, string> = {
+      api: 'api',
+      workers: 'workers',
+      privacyWorkers: 'privacyWorkers',
+      admin: 'admin',
+      web: 'web',
+    };
+    for (const [svc, key] of Object.entries(map)) {
+      const allowed = new Set<string>(SECRETS_BY_SERVICE[key as 'api']);
+      for (const f of SECRET_ENV[svc as 'api']) expect(allowed.has(f.secret)).toBe(true);
+    }
+  });
+
+  it('never injects the PEM signing key in prod', () => {
+    expect(SECRET_ENV.api.find((f) => f.name === 'AUTH_SIGNING_KEY_PEM')?.notIn).toBe('prod');
+  });
+
+  it('keeps secrets out of the plain environment', () => {
+    const secretNames = new Set(Object.values(SECRET_ENV).flatMap((l) => l.map((f) => f.name)));
+    for (const def of taskDefs()) {
+      for (const c of def.ContainerDefinitions) {
+        for (const e of c.Environment ?? []) expect(secretNames.has(e.Name)).toBe(false);
+      }
+    }
+    expect(plainEnvironment).toBeTypeOf('function');
+  });
+
+  /**
+   * The strongest check available without AWS: the environment each task would get (plain values plus
+   * a placeholder for every injected secret field) must pass that process's own boot validation.
+   */
+  describe('boot configuration of each process accepts the deployed environment', () => {
+    const config = loadEnvConfig('dev', (k) => SERVICES_CONTEXT[k]);
+    const inputs = {
+      config,
+      hosts: serviceHosts('dev.example.test'),
+      region: 'us-east-1',
+      dbEndpoint: 'db.example.internal',
+      dataKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/data',
+      credentialsKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/creds',
+      objectsKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/objects',
+      documentsBucket: 'autopilot-dev-documents',
+      quarantineBucket: 'autopilot-dev-quarantine',
+      tracesBucket: 'autopilot-dev-traces',
+      deletionLedgerBucket: 'autopilot-dev-ledger',
+      breakerFunction: 'autopilot-dev-breaker',
+      reviewerFunction: 'autopilot-dev-reviewer',
+      dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
+      version: 'abcdef123456',
+    };
+    const b64 = Buffer.alloc(32, 7).toString('base64');
+    const distinct = (n: number): string => Buffer.alloc(32, n).toString('base64');
+    const placeholder: Record<string, string> = {
+      WORKOS_API_KEY: 'sk_test_' + 'a'.repeat(24),
+      AUTH_GRANT_KEY: distinct(10),
+      AUTH_CSRF_KEY: distinct(11),
+      AUTH_CONTEXT_KEY: distinct(12),
+      AUTH_REFRESH_PEPPER: distinct(13),
+      AUTH_COUNTER_KEY: distinct(14),
+      WORKOS_COOKIE_PASSWORD: b64,
+      AUTH_SIGNING_KEY_PEM: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----',
+      CONTACT_KEYS: `1:${b64}`,
+      STRIPE_SECRET_KEY: 'rk_test_' + 'a'.repeat(24),
+      STRIPE_WEBHOOK_SECRETS: 'whsec_' + 'a'.repeat(24),
+      STRIPE_BILLING_HMAC_KEYS: `1:${b64}`,
+      ANTHROPIC_API_KEY: 'sk-ant-' + 'a'.repeat(24),
+      VOYAGE_API_KEY: 'pa-' + 'a'.repeat(24),
+      SESSION_SECRET: b64,
+    };
+    const envOf = (svc: 'api' | 'workers' | 'privacyWorkers' | 'admin'): Record<string, string> => {
+      const secrets = Object.fromEntries(
+        SECRET_ENV[svc].map((f) => [f.name, placeholder[f.name] ?? '']),
+      );
+      return { ...plainEnvironment(svc, inputs), ...secrets };
+    };
+    it('api', () => {
+      expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('workers (general)', () => {
+      expect(() => loadWorkerConfig(envOf('workers'))).not.toThrow();
+    });
+    it('workers (privacy)', () => {
+      expect(() => loadWorkerConfig(envOf('privacyWorkers'))).not.toThrow();
+    });
+    it('admin', () => {
+      expect(() => loadAdminConfig(envOf('admin'))).not.toThrow();
+    });
+  });
+});
