@@ -83,6 +83,7 @@ const full: WorkerWiring = {
   embed: {} as NonNullable<WorkerWiring['embed']>,
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
+  opsSnapshot: { data },
   billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [
@@ -103,6 +104,7 @@ const GENERAL_JOBS = [
   'discovery.embed_jobs',
   'discovery.dedupe',
   'match.fanout',
+  'ops.metrics_snapshot',
   'inbox.gmail_poll',
   'billing.reconcile',
   'billing.meter_report',

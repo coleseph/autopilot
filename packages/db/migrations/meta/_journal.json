@@ -481,8 +481,15 @@
     {
       "idx": 68,
       "version": "7",
-      "when": 1798059900000,
-      "tag": "0072_t702_worker_slots",
+      "when": 1798059583803,
+      "tag": "0072_t718_ops_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798060183803,
+      "tag": "0073_t702_worker_slots",
       "breakpoints": true
     }
   ]

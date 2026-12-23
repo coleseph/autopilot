@@ -151,6 +151,16 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Enqueue match runs for profiles with new edits or new jobs',
   },
+  /**
+   * Operations snapshot (T-718 D5): reads aggregates for the dashboard gauges (outbox lag, dead
+   * count, scheduler ages, board freshness, drafting backlog) through the app_ops_snapshot
+   * SECURITY DEFINER function (gate app.ops_metrics). It returns numbers and catalog tokens,
+   * never an id or a row; no cross-user policy for the worker, and it writes nothing.
+   */
+  ops_metrics: {
+    subject: 'none',
+    description: 'Read aggregate operations gauges for the dashboard',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
