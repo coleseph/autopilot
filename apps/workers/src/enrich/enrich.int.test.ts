@@ -31,7 +31,20 @@ import {
 } from '@autopilot/llm-gateway';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runEnrichPass, runEnrichUntilIdle } from './pass.js';
+import {
+  runEnrichPass as pass,
+  runEnrichUntilIdle as untilIdle,
+  type EnrichDeps,
+  type EnrichLoopOptions,
+  type EnrichOptions,
+} from './pass.js';
+
+// These tests cover the model path, so every job gets it; the demand tiers have their own file
+// (demand.int.test.ts).
+const runEnrichPass = (deps: EnrichDeps, o: EnrichOptions = {}) =>
+  pass(deps, { enrichAll: true, ...o });
+const runEnrichUntilIdle = (deps: EnrichDeps, o: EnrichLoopOptions) =>
+  untilIdle(deps, { enrichAll: true, ...o });
 
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const ok = (value: unknown): TransportResponse => ({
