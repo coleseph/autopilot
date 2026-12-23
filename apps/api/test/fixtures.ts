@@ -166,6 +166,7 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'files.complete': { params: { id: R1 } },
+  'files.get': { params: { id: R1 } },
   'files.download': { params: { id: R1 } },
 };
 

@@ -67,7 +67,6 @@ import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
-import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
@@ -251,15 +250,8 @@ function buildStorage(ctx: Ctx) {
     localOnly(ctx, 'the in-memory object store', 'memory-object-store');
     store = createMemoryObjectStore(cfg.ENV);
   }
-  let scanner: Scanner;
-  if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
-    scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
-  } else {
-    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
-    scanner = createEicarScanner();
-  }
   const filesRepo = createDrizzleFilesRepo(ctx.data);
-  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store, scanner }) };
+  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store }) };
 }
 
 /** T-604: suppression must work wherever outreach does. */
