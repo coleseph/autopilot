@@ -28,6 +28,7 @@ import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
+import type { DocumentsService } from './applications/documents-types';
 
 export interface Principal {
   userId: string;
@@ -113,6 +114,8 @@ export interface AppDeps {
   answers: AnswersService;
   experience: ExperienceService;
   applications: ApplicationsService;
+  /** Rendered resume files (T-704 part 2). Absent in tests that fake the stores; the route is then 503. */
+  documents?: DocumentsService;
   /** Manual-lane copy sheet (T-732): answers as text, S3 values only one at a time behind step-up. */
   copySheet: CopySheetService;
   /** Needs-you queue (T-410). */

@@ -174,3 +174,32 @@ export const applicationsReviewSkip = defineContract({
   response: z.object({ state: z.literal('skipped') }),
   auth: applicationOwner,
 });
+
+/** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */
+export const MAX_RENDERED_RESUME_BYTES = 2 * 1024 * 1024;
+
+export const ResumeFormat = z.enum(['pdf', 'docx']);
+export type ResumeFormat = z.infer<typeof ResumeFormat>;
+
+/**
+ * The tailored resume as a file (T-704 part 2, docs/design/T-704.md section 7). The API renders
+ * the stored draft with the owner's header on first request, seals it under the user's DEK and
+ * records an artifact; equal draft and header answer the same file. Another user's application is
+ * 404. A draft that breaks the render bounds is 409 `conflict` with detail `{ path: "resume", code }`.
+ */
+export const applicationsResumeFile = defineContract({
+  id: 'applications.resumeFile',
+  method: 'GET',
+  path: '/v1/applications/:applicationId/review/resume',
+  params: strict({ applicationId: Id }),
+  query: strict({ format: ResumeFormat }),
+  response: z.object({
+    filename: z.string().min(1).max(255),
+    mimeType: z.string().min(1).max(127),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    size: z.number().int().positive().max(MAX_RENDERED_RESUME_BYTES),
+    contentBase64: z.base64(),
+  }),
+  auth: applicationOwner,
+  externalIo: true,
+});

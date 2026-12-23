@@ -102,6 +102,7 @@ export const fixtures: Record<string, RouteFixture> = {
     params: { applicationId: R1 },
     body: { clientKey: '11111111-1111-4111-8111-111111111111', reason: 'skip_other' },
   },
+  'applications.resumeFile': { params: { applicationId: R1 }, query: { format: 'pdf' } },
   'applications.copySheet': { params: { applicationId: R1 } },
   'applications.copySheetField': { params: { applicationId: R1, fieldId: R1 } },
   'answers.list': {},
