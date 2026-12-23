@@ -50,6 +50,9 @@ describe('composeApi guards (T-701)', () => {
     expect(composed.integrations).toEqual({ gmail: false, stripe: false });
     // T-510 CO-8: the bulk revocation floors are always wired (database-backed, fail closed).
     expect(composed.deps.auth.floors).toBeTypeOf('function');
+    // T-705 D6: optional on Database for test fakes, but the real root must wire it, or every user
+    // looks inactive to the match fan-out's 30-day filter.
+    expect(typeof composed.deps.db.markActive).toBe('function');
     return composed.close();
   });
 

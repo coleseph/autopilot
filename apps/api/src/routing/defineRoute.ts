@@ -218,6 +218,9 @@ export function defineRoute<const C extends RouteContract>(
             throw new AppError('not_found', 'Not found');
           }
         }
+        // T-705 D6: a signed-in web request marks the user active (at most one write per UTC day).
+        // Extension calls do not: an installed extension polling is not the user being active.
+        if (principal.audience === 'web') await app.autopilot.db.markActive?.(tx, principal.userId);
         return impl.handler({ ...base, tx });
       });
     } else {

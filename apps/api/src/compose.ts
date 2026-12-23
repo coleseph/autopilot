@@ -27,7 +27,13 @@ import {
   UserKeyring,
   type KeyManagementService,
 } from '@autopilot/crypto';
-import { createDataAccess, createWrappedKeyStore, poolAuthFromEnv } from '@autopilot/db';
+import {
+  createDataAccess,
+  createWrappedKeyStore,
+  poolAuthFromEnv,
+  touchLastActive,
+  type Tx,
+} from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -310,7 +316,13 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
 export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedApi {
   const ctx = context(cfg, clients);
   const { data, logger, obs } = ctx;
-  const db: Database = { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => data.ping() };
+  const db: Database = {
+    withUserTx: (u, fn) => data.withUserTx(u, fn),
+    ping: () => data.ping(),
+    markActive: async (tx, userId) => {
+      await touchLastActive(tx as Tx, userId);
+    },
+  };
   const keys = buildKeys(ctx);
   const [{ keyring }, kv] = [keys, new MemoryKv()];
   const auth = buildAuth(ctx, keyring, kv);

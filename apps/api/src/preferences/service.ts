@@ -5,7 +5,7 @@ import {
   parseLocation,
   type PreferredLocation,
 } from '@autopilot/core';
-import { companies, profilePreferences, type Tx } from '@autopilot/db';
+import { companies, profilePreferences, requestMatchRefresh, type Tx } from '@autopilot/db';
 import { eq, inArray } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { PreferencesInputValue, PreferencesService } from './types';
@@ -105,6 +105,26 @@ async function view(
   };
 }
 
+const MATCH_INPUTS = [
+  'compFloor',
+  'compTarget',
+  'compCurrency',
+  'compBasis',
+  'locations',
+  'workModes',
+  'relocationOk',
+  'companySizes',
+  'industries',
+  'excludedCompanyIds',
+  'visaSponsorshipNeeded',
+  'startDate',
+] as const satisfies readonly (keyof Row)[];
+
+/** True when no stored preference changed (the comparison is on the stored values, as read). */
+export function samePreferences(a: Row, b: Row): boolean {
+  return MATCH_INPUTS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+}
+
 async function load(tx: Tx, profileId: string): Promise<Row | undefined> {
   const [row] = await tx
     .select()
@@ -144,11 +164,16 @@ export function createPreferencesService(): PreferencesService {
         visaSponsorshipNeeded: input.visaSponsorshipNeeded ?? null,
         startDate: input.startDate ?? null,
       };
+      const before = await load(tx, profileId);
       await tx
         .insert(profilePreferences)
         .values({ userId, profileId, ...values })
         .onConflictDoUpdate({ target: profilePreferences.profileId, set: values });
-      return view(tx, profileId, await load(tx, profileId), unresolved);
+      const after = await load(tx, profileId);
+      // T-705 D1: a real change asks for a fresh match; an unchanged save does not.
+      if (before === undefined || after === undefined || !samePreferences(before, after))
+        await requestMatchRefresh(tx, userId, [profileId]);
+      return view(tx, profileId, after, unresolved);
     },
   };
 }
