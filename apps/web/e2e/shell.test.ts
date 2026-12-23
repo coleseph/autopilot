@@ -2141,7 +2141,7 @@ describe('insights (T-724)', () => {
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
-  let status: Record<string, string> = {};
+  let status = new Map<string, string>();
   let resolved = 55;
   let empty = false;
   const calls: string[] = [];
@@ -2184,12 +2184,16 @@ describe('insights (T-724)', () => {
           totals: { submitted: 60, resolved, positive: 20, pending: 5 },
           items: empty
             ? []
-            : [item(NEW_ID, status[NEW_ID] ?? 'new'), item(OLD_ID, status[OLD_ID] ?? 'applied')],
+            : [
+                item(NEW_ID, status.get(NEW_ID) ?? 'new'),
+                item(OLD_ID, status.get(OLD_ID) ?? 'applied'),
+              ],
         });
       } else if (m !== null && req.method === 'POST') {
         const id = m[1] ?? '';
-        status[id] = m[2] === 'accept' ? 'applied' : 'dismissed';
-        send(200, { id, status: status[id] });
+        const next = m[2] === 'accept' ? 'applied' : 'dismissed';
+        status.set(id, next);
+        send(200, { id, status: next });
       } else if (url.startsWith('/v1/needs-you')) {
         send(200, { items: [], nextCursor: null });
       } else {
@@ -2207,7 +2211,7 @@ describe('insights (T-724)', () => {
     await waitFor(webBase);
   });
   beforeEach(() => {
-    status = {};
+    status = new Map();
     resolved = 55;
     empty = false;
     calls.length = 0;
