@@ -12,6 +12,8 @@ import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
+import { MemoryKv } from '@autopilot/kv';
+import { createRevealBudget } from '../answers/reveal-budget';
 import { createAnswersService } from '../answers/service';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
@@ -117,7 +119,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
       ping: () => Promise.resolve(),
     };
     const key = new UserKey(A, 1, randomBytes(32));
-    const answers = createAnswersService({ db, keys: { get: () => Promise.resolve(key) } });
+    const answers = createAnswersService({
+      db,
+      keys: { get: () => Promise.resolve(key) },
+      reveals: createRevealBudget(new MemoryKv()),
+    });
     app = await buildApp(
       testDeps({
         db,

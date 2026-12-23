@@ -22,6 +22,10 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      copySheet: (...a: ArgsTuple<R['applications.copySheet']>) =>
+        callRoute(routes['applications.copySheet'], a[0], opts),
+      copySheetField: (...a: ArgsTuple<R['applications.copySheetField']>) =>
+        callRoute(routes['applications.copySheetField'], a[0], opts),
       detail: (...a: ArgsTuple<R['applications.detail']>) =>
         callRoute(routes['applications.detail'], a[0], opts),
       file: (...a: ArgsTuple<R['applications.file']>) =>
