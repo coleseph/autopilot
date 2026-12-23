@@ -56,7 +56,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G8 Threat model and abuse cases re-reviewed
 
-- 31 threat(s) or abuse case(s) not re-reviewed
+- 29 threat(s) or abuse case(s) not re-reviewed
 
 ### G9 ATS and aggregator terms reviewed
 
