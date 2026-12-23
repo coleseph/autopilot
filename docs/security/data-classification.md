@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-98 tables, 1099 columns: 5 S3, 73 S2, 634 S1, 387 S0.
+100 tables, 1112 columns: 5 S3, 73 S2, 640 S1, 394 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -59,6 +59,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`job_embeddings`](#job_embeddings) | Discovery | global | no | S0 | T-308 | with the job |
 | [`saved_links`](#saved_links) | Discovery | user | yes | S1 | T-408 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`matches`](#matches) | Matching | user | yes | S1 | T-309 | until job closes + 1 year |
+| [`posting_reports`](#posting_reports) | Matching | user | yes | S1 | T-301 | with the job |
+| [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S0 | T-301 | with the job |
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -875,6 +877,37 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### posting_reports
+
+Owner **user** · RLS **yes** · item T-301 · retention: with the job
+
+CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `job_id` | S0 |  |  |
+| `reason` | S1 |  | closed list: scam \| fake_company \| asks_for_payment \| other |
+| `note` | S1 | F | the user's own words, at most 500 characters |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### posting_report_flags
+
+Owner **global** · RLS **no** · item T-301 · retention: with the job
+
+CO-16 part 1 counter; holds no user id.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `report_count` | S0 |  | distinct users who reported it, kept by a trigger |
+| `flagged_at` | S0 |  | set when the third distinct user reports; queues human review, never deletes |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 ### Applying
 

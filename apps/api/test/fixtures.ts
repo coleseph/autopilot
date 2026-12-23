@@ -139,6 +139,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },
+  'postings.report': { params: { jobId: R1 }, body: { reason: 'scam' } },
   'profiles.update': { params: P, body: { name: 'Renamed' } },
   'profiles.duplicate': { params: P },
   'profiles.archive': { params: P },
