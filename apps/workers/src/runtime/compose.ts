@@ -32,6 +32,7 @@ import {
 } from '../breakglass/index.js';
 import { runDedupePass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
+import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
   runEnrichBatch,
@@ -185,6 +186,8 @@ export interface WorkerWiring {
   readonly matchFanout?: MatchFanoutDeps & {
     readonly onSummary?: (summary: MatchFanoutSummary) => void;
   };
+  /** Database gauges for the dashboard (T-718 D5); database only. */
+  readonly opsSnapshot?: OpsSnapshotDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
   readonly billingJobs?: {
     readonly reconcile: ReconcileDeps;
@@ -388,6 +391,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
               const fanout = w.matchFanout as NonNullable<WorkerWiring['matchFanout']>;
               const summary = await runMatchFanout(fanout, { signal });
               fanout.onSummary?.(summary);
+            },
+          },
+        }
+      : {}),
+    ...(w.opsSnapshot
+      ? {
+          'ops.metrics_snapshot': {
+            run: async () => {
+              await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
             },
           },
         }
