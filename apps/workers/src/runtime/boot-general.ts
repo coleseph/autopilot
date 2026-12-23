@@ -129,18 +129,26 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
   };
 }
 
-/** T-508: plan sync from Stripe. */
-function buildBillingSync(ctx: WorkerCtx) {
+/** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */
+function buildBilling(ctx: WorkerCtx) {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'stripe')) {
-    ctx.disabled.push('billing.sync');
+    ctx.disabled.push('billing.sync', 'billing.reconcile', 'billing.meter_report');
     return undefined;
   }
-  return registerBillingSync({
+  const stripe = createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' });
+  const sync = registerBillingSync({
     data: ctx.data,
-    stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' }),
+    stripe,
     fingerprintKeys: cfg.STRIPE_BILLING_HMAC_KEYS ?? [],
   });
+  return {
+    sync,
+    jobs: {
+      reconcile: { data: ctx.data, workflow: sync, stripe },
+      meter: { data: ctx.data, stripe },
+    },
+  };
 }
 
 /** T-509: dev and test deliver to memory; the real senders are T-717. */
@@ -175,7 +183,9 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   const voice = buildVoice(ctx);
-  const billingSync = buildBillingSync(ctx);
+  const billing = buildBilling(ctx);
+  // Board crawling waits for the shared crawl budget store in the worker config (T-703 part 2b).
+  ctx.disabled.push('discovery.crawl');
   const notify = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
@@ -201,9 +211,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       prepPack: registerPrepPack({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
-      ...(billingSync ? { billingSync } : {}),
+      ...(billing ? { billingSync: billing.sync } : {}),
     },
     ...(notify ? { notify } : {}),
     ...(gmail ? { gmail } : {}),
+    // Scheduled work (T-703 part 2). Board crawling needs the shared crawl budget store (part 2b).
+    closedJobSweep: true,
+    enrich: { data, gateway },
+    embed: { data, embedder },
+    dedupe: true,
+    ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

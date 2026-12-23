@@ -249,14 +249,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     expect(runs).toBeGreaterThanOrEqual(2); // next period (due in whole seconds)
   });
 
-  it('stale checks report registered jobs only, and log a check line', async () => {
-    // retention_purge registered long ago and never succeeded; breakglass_review has no row.
+  it('stale checks report only the jobs this process registers, and log a check line', async () => {
+    // retention_purge registered long ago and never succeeded.
     await tdb.pool.query(
       "INSERT INTO job_runs (name, due_at, created_at) VALUES ($1, now(), now() - interval '30 days')",
       [JOB],
     );
-    const s = sched({}, 86_400_000, 'privacy:s:1:abcd');
+    const s = sched({ [JOB]: { run: () => Promise.resolve() } }, 86_400_000, 'privacy:s:1:abcd');
     expect(await s.checkStale()).toEqual([JOB]);
+    // A process that does not register the job never reports it (e.g. a job no longer wired).
+    expect(await sched({}, 86_400_000, 'general:s:2:abcd').checkStale()).toEqual([]);
     expect(lines.find((l) => l.fields['event'] === 'scheduler.stale')?.fields).toMatchObject({
       component: JOB,
     });

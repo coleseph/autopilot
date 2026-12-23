@@ -7917,6 +7917,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySchedulerAbandoned0720BC278": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerAbandoned1711BA838": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerAbandoned2CCCA0572": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySchedulerCheck03B733188": {
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
@@ -8884,6 +8935,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
         "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
         "Statistic": "Sum",
         "Tags": [
           {
@@ -19847,6 +19928,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySchedulerAbandoned0720BC278": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerAbandoned1711BA838": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerAbandoned2CCCA0572": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "abandoned" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerAbandoned",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySchedulerCheck03B733188": {
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
@@ -20814,6 +20946,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
         "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
         "Statistic": "Sum",
         "Tags": [
           {

@@ -1,3 +1,4 @@
+import { ConnectorRegistry } from '@autopilot/sources';
 import { getEventListeners } from 'node:events';
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
@@ -66,6 +67,14 @@ const full: WorkerWiring = {
   },
   notify: {} as NotifyDeps,
   gmail: {} as GmailWorker,
+  discovery: {
+    registry: new ConnectorRegistry([]),
+    runtime: {} as NonNullable<WorkerWiring['discovery']>['runtime'],
+  },
+  enrich: {} as NonNullable<WorkerWiring['enrich']>,
+  embed: {} as NonNullable<WorkerWiring['embed']>,
+  dedupe: true,
+  billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [
   'privacy.ai_optout_check',
@@ -74,7 +83,17 @@ const WIRED_JOBS = [
   'privacy.deletion_scheduler',
   'privacy.retention_purge',
 ];
-const GENERAL_JOBS = ['discovery.closed_job_sweep'];
+const GENERAL_JOBS = [
+  'discovery.closed_job_sweep',
+  'discovery.crawl',
+  'discovery.registry_health',
+  'discovery.enrich',
+  'discovery.embed_jobs',
+  'discovery.dedupe',
+  'inbox.gmail_poll',
+  'billing.reconcile',
+  'billing.meter_report',
+];
 
 const engine = () => ({
   configure: vi.fn(),
@@ -284,7 +303,7 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
 
   const entries = Object.entries(SCHEDULED_JOB_ROLES);
 
-  it('every privacy job is a privacy workflow name; the only general job is the closed-job sweep', () => {
+  it('every privacy job is a privacy workflow name; general jobs are not', () => {
     for (const [name, role] of entries.filter(([, r]) => r === 'privacy')) {
       expect(role, name).toBe('privacy');
       expect(workflowAllowed('privacy', name), name).toBe(true);

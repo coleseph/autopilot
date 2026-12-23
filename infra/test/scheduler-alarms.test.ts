@@ -39,6 +39,11 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
     });
   });
 
+  it('alarms on a run that ignored its timeout', () => {
+    expect(byMetric('SchedulerAbandoned')).toHaveLength(1);
+    expect(byMetric('SchedulerAbandoned')[0]).toMatchObject({ Threshold: 1 });
+  });
+
   it('has no per-job heartbeat alarms', () => {
     expect(byMetric('SchedulerRunOk')).toHaveLength(0);
   });

@@ -23,7 +23,6 @@
 import {
   firstRunDelaySeconds,
   nextRunDelaySeconds,
-  SCHEDULED_JOB_NAMES,
   SCHEDULED_JOBS,
   type ScheduledJobName,
 } from '@autopilot/contracts';
@@ -262,7 +261,9 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       while (running.size > 0) await Promise.allSettled([...running.values()]);
     },
     async checkStale() {
-      const specs = SCHEDULED_JOB_NAMES.map((n) => ({ name: n, everyMs: spec(n).everyMs }));
+      // Only the jobs this process registers: a job left in job_runs by an older deployment that no
+      // longer wires it is not this scheduler's to report. Each role checks its own jobs.
+      const specs = names.map((n) => ({ name: n, everyMs: spec(n).everyMs }));
       const stale = await opts.data.withSystemTxIfAny(
         request('scheduler check'),
         (tx) => staleJobRuns(tx, specs),

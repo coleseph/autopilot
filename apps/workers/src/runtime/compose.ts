@@ -8,10 +8,18 @@ import type { OutboxTopic } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
+import type { ConnectorRegistry, DiscoveryRuntime } from '@autopilot/sources';
 import { autoAttemptHandler, type AutoAttemptInput } from '../auto-runner/index.js';
 import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
-import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
+import {
+  billingSyncHandler,
+  reconcileBilling,
+  reportMeterUsage,
+  type BillingSyncInput,
+  type MeterReportDeps,
+  type ReconcileDeps,
+} from '../billing/index.js';
 import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
 import {
   reviewBreakglassSession,
@@ -20,7 +28,11 @@ import {
   type ReviewBroker,
   type ScheduleSummary,
 } from '../breakglass/index.js';
-import { gmailHandlers } from '../gmail/index.js';
+import { runDedupePass } from '../dedupe/index.js';
+import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
+import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
+import { gmailHandlers, pollGmail } from '../gmail/index.js';
+import { runHealthPass } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
 import {
@@ -30,7 +42,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep } from '../discovery/closed-jobs.js';
+import { runClosedJobSweep, runDiscovery } from '../discovery/index.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -103,7 +115,29 @@ export interface WorkerWiring {
     readonly onRun?: (summary: ScheduleSummary) => void;
   };
   readonly notify?: NotifyDeps;
+  /** Mailbox sync handlers, and the polling fallback and watch renewal (`inbox.gmail_poll`). */
   readonly gmail?: GmailWorker;
+  /**
+   * Board discovery (T-301, T-714): the crawl tick and the board health pass. The runtime must carry
+   * the shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
+   */
+  readonly discovery?: {
+    readonly registry: ConnectorRegistry;
+    readonly runtime: DiscoveryRuntime & {
+      readonly shared: NonNullable<DiscoveryRuntime['shared']>;
+    };
+  };
+  /** Job enrichment through the gateway (T-306). */
+  readonly enrich?: EnrichDeps;
+  /** Job embeddings (T-308). */
+  readonly embed?: EmbedDeps;
+  /** Dedupe and freshness pass (T-307); database only. */
+  readonly dedupe?: boolean;
+  /** Nightly Stripe reconcile and the hourly meter report (T-508). */
+  readonly billingJobs?: {
+    readonly reconcile: ReconcileDeps;
+    readonly meter: MeterReportDeps;
+  };
 }
 
 const ghostTimerHandler = (workflow: Def<GhostTimerInput>) =>
@@ -142,8 +176,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
 
 /**
  * Every scheduled job this process can run (CO-13). Pass through `jobsForRole` before running:
- * all but `discovery.closed_job_sweep` belong to the privacy role, so the general service refuses
- * the rest at boot.
+ * each job's role comes from SCHEDULED_JOBS, and a service refuses the other role's jobs at boot.
  */
 export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
@@ -186,6 +219,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...generalScheduledJobs(w),
     ...(breakglass
       ? {
           'privacy.breakglass_review': {
@@ -200,6 +234,77 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
                   ),
               });
               breakglass.onRun?.(summary);
+            },
+          },
+        }
+      : {}),
+  };
+}
+
+/** The general role's periodic work (T-703 part 2): discovery, enrichment, inbox, billing. */
+function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
+  const { discovery, enrich, embed, gmail, billingJobs } = w;
+  return {
+    ...(discovery
+      ? {
+          'discovery.crawl': {
+            run: async () => {
+              await runDiscovery(w.data, discovery.registry, discovery.runtime);
+            },
+          },
+          'discovery.registry_health': {
+            run: async (signal) => {
+              await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
+            },
+          },
+        }
+      : {}),
+    ...(enrich
+      ? {
+          'discovery.enrich': {
+            run: async () => {
+              await runEnrichPass(enrich);
+            },
+          },
+        }
+      : {}),
+    ...(embed
+      ? {
+          'discovery.embed_jobs': {
+            run: async () => {
+              await runEmbedJobsPass(embed);
+            },
+          },
+        }
+      : {}),
+    ...(w.dedupe === true
+      ? {
+          'discovery.dedupe': {
+            run: async () => {
+              await runDedupePass(w.data);
+            },
+          },
+        }
+      : {}),
+    ...(gmail
+      ? {
+          'inbox.gmail_poll': {
+            run: async () => {
+              await pollGmail(gmail);
+            },
+          },
+        }
+      : {}),
+    ...(billingJobs
+      ? {
+          'billing.reconcile': {
+            run: async () => {
+              await reconcileBilling(billingJobs.reconcile);
+            },
+          },
+          'billing.meter_report': {
+            run: async () => {
+              await reportMeterUsage(billingJobs.meter);
             },
           },
         }

@@ -199,6 +199,12 @@ export class Observability extends Construct {
     // Stale-job checks (T-703 AC 2): the scheduler logs a check line every minute and a stale
     // line per registered job without a success in two periods. Jobs not wired have no row.
     filter(
+      'SchedulerAbandoned',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "abandoned" }`,
+      NS.workers,
+      'SchedulerAbandoned',
+    );
+    filter(
       'SchedulerCheck',
       metricFilterPattern(METRIC_EVENTS.schedulerCheck),
       NS.workers,
@@ -343,6 +349,20 @@ export class Observability extends Construct {
       {
         threshold: 1,
         description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
+      },
+    );
+    // A run ignored its timeout's abort: its task holds the job until the run settles (T-703).
+    alarm(
+      'scheduler-abandoned',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerAbandoned',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job ignored its timeout and still holds its lease (T-703)',
       },
     );
     // No scheduler has checked in: none is running, so no job runs and none can be found stale.
