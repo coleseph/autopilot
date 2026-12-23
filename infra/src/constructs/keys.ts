@@ -46,6 +46,12 @@ export class Keys extends Construct {
    * Separate from the data key so the per-user DEK grant never opens a push secret.
    */
   public readonly notify: kms.Key;
+  /**
+   * The audit export bucket (CO-20, TM-OBS-02): its own key, so a grant on any other key never
+   * opens the locked audit trail. The workers may only generate data keys (S3 PUT); only the MFA
+   * verifier role may decrypt; any other caller pages (AuditExportKeyOtherCaller).
+   */
+  public readonly auditExport: kms.Key;
 
   constructor(scope: Construct, id: string, props: KeysProps) {
     super(scope, id);
@@ -67,6 +73,7 @@ export class Keys extends Construct {
     this.cache = make('Cache', 'shared KV store (rate limits, auth state)');
     this.importKey = make('Import', 'per-import resume staging keys');
     this.notify = make('Notify', 'web push subscription secrets');
+    this.auditExport = make('AuditExport', 'audit export (Object Lock) objects');
 
     const { region, account } = Stack.of(this);
     this.telemetry.addToResourcePolicy(

@@ -25,6 +25,7 @@ export interface ComputeProps {
     readonly credentials: kms.IKey;
     readonly importKey: kms.IKey;
     readonly notify: kms.IKey;
+    readonly auditExport: kms.IKey;
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -32,6 +33,7 @@ export interface ComputeProps {
     readonly traces: s3.IBucket;
     readonly practiceAudio: s3.IBucket;
     readonly deletionLedger: s3.IBucket;
+    readonly auditExport: s3.IBucket;
   };
   readonly appSecrets: Record<string, secretsmanager.ISecret>;
   /** Buckets that hold logs; app roles get an explicit deny on tampering. */
@@ -377,6 +379,30 @@ export class Compute extends Construct {
       this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents, buckets.quarantine]),
     );
     this.addScanAccess(workers, buckets);
+    // Audit export (CO-20, TM-OBS-02): put-only into the Object Lock bucket, under its own key. No
+    // get, list, delete or retention change (the bucket policy denies those to everyone as well),
+    // and no Decrypt: one plain PUT per object, so no multipart upload that would need it.
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AuditExportPut',
+        actions: ['s3:PutObject'],
+        resources: [
+          buckets.auditExport.arnForObjects('audit/*'),
+          buckets.auditExport.arnForObjects('staff-audit/*'),
+        ],
+      }),
+    );
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AuditExportKeyUse',
+        actions: ['kms:GenerateDataKey', 'kms:Encrypt'],
+        resources: [keys.auditExport.keyArn],
+        conditions: {
+          StringEquals: { 'kms:ViaService': `s3.${Stack.of(this).region}.amazonaws.com` },
+          StringLike: { 'kms:EncryptionContext:aws:s3:arn': [buckets.auditExport.bucketArn] },
+        },
+      }),
+    );
     // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
     workers.addToPolicy(
       new iam.PolicyStatement({

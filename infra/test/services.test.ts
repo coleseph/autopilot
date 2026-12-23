@@ -68,6 +68,24 @@ describe('services stack', { timeout: 60_000 }, () => {
     for (const n of ['api', 'web', 'admin', 'scanner']) expect(workerRole(n), n).toBeUndefined();
   });
 
+  it('CO-20: only the general workers know the audit export bucket and key', () => {
+    const env = (name: string): Record<string, string> =>
+      Object.fromEntries(
+        (
+          taskDefs().find((d) => d.Family === `autopilot-dev-${name}`)?.ContainerDefinitions[0]
+            ?.Environment ?? []
+        ).map((e) => [e.Name, String(e.Value)]),
+      );
+    expect(Object.keys(env('workers'))).toEqual(
+      expect.arrayContaining(['AUDIT_EXPORT_BUCKET', 'KMS_AUDIT_EXPORT_KEY_ID']),
+    );
+    for (const n of ['privacy-workers', 'api', 'web', 'admin', 'scanner'])
+      expect(
+        Object.keys(env(n)).filter((k) => /AUDIT_EXPORT/.test(k)),
+        n,
+      ).toEqual([]);
+  });
+
   it('is not built without the domain, certificates and WorkOS values', () => {
     expect(build(TEST_CONTEXT).stacks.dev.services).toBeUndefined();
   });
@@ -281,6 +299,8 @@ describe('services stack', { timeout: 60_000 }, () => {
       quarantineBucket: 'autopilot-dev-quarantine',
       tracesBucket: 'autopilot-dev-traces',
       deletionLedgerBucket: 'autopilot-dev-ledger',
+      auditExportBucket: 'autopilot-dev-audit-export',
+      auditExportKeyArn: 'arn:aws:kms:us-east-1:111122223333:key/audit-export',
       breakerFunction: 'autopilot-dev-breaker',
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',

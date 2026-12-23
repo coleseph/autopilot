@@ -203,6 +203,8 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
     'VOYAGE_API_KEY',
     'CONTACT_KEYS',
     'WEB_ORIGIN',
+    // The locked copy of the audit trail (CO-20): no staging or prod worker runs without it.
+    ...WORKER_GROUPS.auditExport,
   ],
   privacy: [
     'AWS_REGION',
