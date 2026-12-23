@@ -193,7 +193,11 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("company_id", "S0"), ("ats", "S0"), ("slug", "S0"), ("url", "S0"), ("health", "S0"),
     ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
     ("discovered_via", "S0"),
-    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs")))
+    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
+    ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
+    ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
+    ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
+    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0")))
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -211,7 +215,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
-    ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts")))
+    ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
+    ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)")))
 table("job_locations", "Discovery", "global", "T-306", "with the job", G(
     ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
     ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))
@@ -251,10 +256,12 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("profile_id", "S1"), ("job_id", "S0"), ("match_id", "S1"),
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
-    ("idempotency_key", "S1")))
+    ("idempotency_key", "S1"),
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
-    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1")),
+    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
+    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
 table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
@@ -265,7 +272,10 @@ table("application_drafts", "Applying", "user", "T-412", KEEP, U(
     ("resume", "S2", "F", "tailored resume document: roles and lines, each with the fact ids behind it"),
     ("cover_letter", "S2", "F", "cover letter text and fact ids, null until one is drafted"),
     ("field_labels", "S1", "UF", "form field signature to the employer's label, so the review screen can name each answer"),
-    ("prompt_version", "S1")),
+    ("prompt_version", "S1"),
+    ("version", "S1", "", "draft version an approval names; each edit increments it (T-708)"),
+    ("edited_at", "S1", "", "time of the last review-screen edit (T-708)"),
+    ("last_client_key", "S1", "", "client key of the last edit, so a repeated edit is a no-op (T-708)")),
     note="Written only after the provenance validator passed; edits from the review screen re-run it before saving.")
 table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),

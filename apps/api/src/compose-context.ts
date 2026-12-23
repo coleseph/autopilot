@@ -39,4 +39,5 @@ export interface Keys {
   readonly kms: KeyManagementService;
   readonly keyring: UserKeyring;
   readonly credentialsKeyId: string | undefined;
+  readonly notifyKeyId: string | undefined;
 }

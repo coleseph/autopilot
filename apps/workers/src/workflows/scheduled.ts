@@ -69,6 +69,7 @@ export type SchedulerLog = Pick<Logger, 'info' | 'warn' | 'error'>;
 export interface CadenceSpec {
   readonly everyMs: number;
   readonly timeoutMs: number;
+  readonly staleAfterMs?: number;
 }
 
 export interface SchedulerOptions {
@@ -287,7 +288,10 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
         (tx) =>
           staleJobRuns(
             tx,
-            expected.map((n) => ({ name: n, everyMs: spec(n).everyMs })),
+            expected.map((n) => {
+              const { everyMs, staleAfterMs } = spec(n);
+              return { name: n, everyMs, ...(staleAfterMs === undefined ? {} : { staleAfterMs }) };
+            }),
           ),
         () => 0,
       );

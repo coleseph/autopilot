@@ -48,6 +48,8 @@ jobs:
       - name: Checkov
         working-directory: infra
         run: |
+          # The metric filters live in a nested stack; fail if its template is not in the scan.
+          ls cdk.out/*.nested.template.json > /dev/null
           python -m pip install --quiet 'checkov==3.4.15'
           checkov -d cdk.out --config-file .checkov.yaml
 

@@ -61,6 +61,13 @@ configured` with what stays off):
   `crawl.budget_unavailable` persists (alarm `crawl-budget-unavailable`), restart
   the general workers service: a task whose first connection to the store failed
   stays fail-closed until it restarts.
+- Notifications (general, T-717): `KMS_NOTIFY_KEY_ID`, `NOTIFY_KEYS` (every retained K_notify as
+  `1:<base64 of 32 bytes>,...`), `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`,
+  `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. With all six, email goes through SES, push
+  through web-push (the VAPID pair is read from Secrets Manager on the first push) and the
+  `notify.ses_events` job drains the bounce queue. With none, dev and test deliver to memory and any
+  other environment leaves the `notify.*` topics unhandled (`notify.*` in the boot warning); the
+  outbox keeps the rows. See `notify-mail.md`.
 
 ## Account deletion hooks (T-701 part 1e)
 

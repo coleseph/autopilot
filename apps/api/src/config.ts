@@ -115,6 +115,8 @@ export const BootSchema = ConfigSchema.extend({
   GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
   /** Dedicated credentials key (TM-INB-01). Unset with local KMS: a local key. */
   KMS_CREDENTIALS_KEY_ID: optional(z.string().min(1)),
+  /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
+  KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
 
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),

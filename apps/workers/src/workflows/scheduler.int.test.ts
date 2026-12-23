@@ -306,6 +306,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     ).toMatchObject({ outcome: 'unwired' });
   });
 
+  it('a long-poll job is stale after its own limit, not after two of its short periods', async () => {
+    await tdb.pool.query(
+      "INSERT INTO job_runs (name, due_at, created_at, last_ok_at) VALUES ($1, now(), now() - interval '1 day', now() - interval '60 seconds')",
+      [JOB],
+    );
+    const poll = (staleAfterMs: number) =>
+      createScheduler({
+        data,
+        jobs: { [JOB]: { run: () => Promise.resolve() } },
+        owner: 'privacy:s:1:abcd',
+        role: 'privacy',
+        disabled: OTHER_PRIVACY,
+        log,
+        random: () => 0,
+        cadence: { [JOB]: { everyMs: 1000, timeoutMs: 60_000, staleAfterMs } },
+      });
+    // 60 s since the last success: far past two 1 s periods, inside a 15 minute limit.
+    expect((await poll(15 * 60_000).checkStale()).stale).toEqual([]);
+    expect((await poll(30_000).checkStale()).stale).toEqual([JOB]);
+  });
+
   it('idle polls write no audit rows; a claim and a finish write one each', async () => {
     await tdb.pool.query(
       "INSERT INTO job_runs (name, due_at) VALUES ($1, now() + interval '1 hour')",

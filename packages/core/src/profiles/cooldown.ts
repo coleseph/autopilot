@@ -6,6 +6,7 @@ export const COOLDOWN_COUNTED_STATES = [
   'drafting',
   'drafted',
   'awaiting_review',
+  'approved',
   'auto_ready',
   'manual_prep',
   'needs_you',

@@ -156,6 +156,8 @@ export interface StaleJobSpec {
   readonly name: string;
   /** The job's period; it is stale after `stalePeriods` periods without a success. */
   readonly everyMs: number;
+  /** Overrides `stalePeriods` x `everyMs` (a long-poll job, whose period is only a pause). */
+  readonly staleAfterMs?: number;
 }
 
 export interface StaleJob {
@@ -179,7 +181,7 @@ export async function staleJobRuns(
     throw new Error('stalePeriods must be 1..10');
   const limits = new Map<string, number>();
   for (const s of specs) {
-    const seconds = Math.ceil((s.everyMs * stalePeriods) / 1000);
+    const seconds = Math.ceil((s.staleAfterMs ?? s.everyMs * stalePeriods) / 1000);
     assertSeconds('stale limit', seconds, 10 * 31 * 86_400);
     limits.set(s.name, seconds);
   }

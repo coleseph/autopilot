@@ -8,6 +8,8 @@ import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { chunks } from './batch.js';
+import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 export interface JobSourceDef {
@@ -23,13 +25,51 @@ export type DueBoard = {
   readonly slug: string;
   readonly url: string | null;
   readonly etag: string | null;
+  /** T-714 §3: validators and cadence state for the next conditional refresh. */
+  readonly lastModified: string | null;
+  readonly listingHash: string | null;
+  readonly refreshIntervalS: number;
+  /** T-714 §4: the detail sweep bucket (0-6) due on this refresh, or null. */
+  readonly sweepBucket: number | null;
+  /** T-714 §3.2 demand floor. Always false until T-713's demand set reaches discovery. */
+  readonly hasDemand: boolean;
+  /** An open job on the board is counting absences (T-706): the next listing must be complete. */
+  readonly closurePending: boolean;
 };
 
+/** When the board is due next (T-714 §3.2): new interval and jittered delay, seconds. */
+export interface BoardCadence {
+  readonly intervalS: number;
+  readonly dueInS: number;
+}
+
 export type BoardCheck =
-  | { readonly status: 'ok'; readonly etag: string | null }
-  | { readonly status: 'not_modified' }
+  | {
+      readonly status: 'ok';
+      readonly etag: string | null;
+      readonly lastModified?: string | null;
+      readonly listingHash?: string;
+      /** The listing differs from the stored one (stamps last_changed_at). */
+      readonly changed?: boolean;
+      /** This refresh ran the day's detail sweep bucket. */
+      readonly swept?: boolean;
+      readonly next?: BoardCadence;
+    }
+  | {
+      readonly status: 'not_modified';
+      readonly next?: BoardCadence;
+      /** New validators from a 200 whose listing was unchanged. */
+      readonly etag?: string;
+      readonly lastModified?: string;
+    }
   | { readonly status: 'unsupported' }
   | { readonly status: 'failed' };
+
+/** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
+export interface SeenPosting {
+  readonly externalId: string;
+  readonly listingHash: string;
+}
 
 export interface DiscoveredJob {
   readonly externalId: string;
@@ -43,10 +83,28 @@ export interface DiscoveredJob {
   readonly descriptionText?: string | undefined;
   readonly postedAt?: Date | undefined;
   readonly termsFlags: TermsFlags;
+  /** T-714 §4: hash of the list entry this detail was built from. */
+  readonly listingHash?: string | undefined;
 }
 
 export const BOARD_REFRESH_SECONDS = 3600;
 export const BOARD_BACKOFF_MAX_SECONDS = 7 * 24 * 3600;
+/** T-714 §4: a board's detail sweep runs at most once a day, one seventh of its postings each. */
+export const DETAIL_SWEEP_EVERY_SECONDS = 24 * 3600;
+export const DETAIL_SWEEP_BUCKETS = 7;
+/** T-714 §3.2 bounds, the same as the column check. */
+export const MIN_REFRESH_INTERVAL_SECONDS = 3600;
+export const MAX_REFRESH_INTERVAL_SECONDS = 86_400;
+/** The longest a recorded due time may be pushed out: 24 h plus 10% jitter. */
+const MAX_DUE_IN_SECONDS = Math.round(MAX_REFRESH_INTERVAL_SECONDS * 1.1);
+
+/** Defence in depth for the echoed Last-Modified: printable ASCII, at most 64 chars, else NULL. */
+const storableLastModified = (v: string | null | undefined): string | null =>
+  v !== null && v !== undefined && v.length <= 64 && /^[\x20-\x7e]+$/.test(v) ? v : null;
+
+const clampInterval = (s: number): number =>
+  Math.min(MAX_REFRESH_INTERVAL_SECONDS, Math.max(MIN_REFRESH_INTERVAL_SECONDS, Math.round(s)));
+const clampDueIn = (s: number): number => Math.min(MAX_DUE_IN_SECONDS, Math.max(0, Math.round(s)));
 
 /** Upserts the registered sources (terms flags validated) and returns key -> id. */
 export async function ensureJobSources(
@@ -71,46 +129,116 @@ export async function ensureJobSources(
 }
 
 /**
- * Claims up to `limit` due boards: never checked, or last checked longer ago than the
- * refresh interval doubled per consecutive failure (capped at a week). Claiming stamps
- * last_checked_at, so concurrent workers skip them (SKIP LOCKED) and a crashed worker's
- * boards come due again after one interval.
+ * Claims up to `limit` due boards. A board with a recorded due time (T-714 adaptive cadence) is due
+ * at that time; one without (never checked, failing, unsupported, or claimed by a worker that
+ * crashed) is due after the refresh interval doubled per consecutive failure, capped at a week.
+ * Claiming stamps last_checked_at and clears due_at, so concurrent workers skip the board (SKIP
+ * LOCKED) and a crashed worker's board comes due again after one interval. It also says whether
+ * the day's detail sweep is due, and for which of the seven buckets, and whether a job on the
+ * board is waiting for a second complete listing before it closes (T-706).
  */
 export async function claimDueBoards(tx: Tx, limit: number): Promise<DueBoard[]> {
   const r = await tx.execute<DueBoard>(sql`
-    UPDATE company_boards SET last_checked_at = now()
+    UPDATE company_boards SET last_checked_at = now(), due_at = NULL
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL
-        AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
-              least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
-                    ${BOARD_BACKOFF_MAX_SECONDS})))
-      ORDER BY last_checked_at ASC NULLS FIRST
+        AND CASE WHEN due_at IS NOT NULL THEN due_at <= now()
+                 ELSE last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
+                        least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
+                              ${BOARD_BACKOFF_MAX_SECONDS}))
+            END
+      ORDER BY coalesce(due_at, last_checked_at) ASC NULLS FIRST
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING id, ats, slug, url, etag`);
+    RETURNING id, ats, slug, url, etag,
+      last_modified AS "lastModified",
+      listing_hash AS "listingHash",
+      refresh_interval_s AS "refreshIntervalS",
+      CASE WHEN detail_refreshed_at IS NULL
+             OR detail_refreshed_at <= now() - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
+           THEN detail_sweep_seq % ${DETAIL_SWEEP_BUCKETS} END AS "sweepBucket",
+      false AS "hasDemand",
+      EXISTS (SELECT 1 FROM jobs j WHERE j.board_id = company_boards.id
+                AND j.closed_at IS NULL AND j.missing_count >= 1) AS "closurePending"`);
   return r.rows;
 }
 
+const dueAt = (next: BoardCadence | undefined) =>
+  next === undefined ? sql`NULL` : sql`now() + make_interval(secs => ${clampDueIn(next.dueInS)})`;
+
 export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardCheck): Promise<void> {
   switch (check.status) {
-    case 'ok':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'ok', failure_count = 0, etag = ${check.etag} WHERE id = ${boardId}`);
+    case 'ok': {
+      const next = check.next;
+      await tx.execute(sql`UPDATE company_boards SET
+          health = 'ok', failure_count = 0, etag = ${check.etag},
+          last_modified = ${storableLastModified(check.lastModified)},
+          listing_hash = coalesce(${check.listingHash ?? null}, listing_hash),
+          last_changed_at = CASE WHEN ${check.changed === true} THEN now() ELSE last_changed_at END,
+          detail_refreshed_at = CASE WHEN ${check.swept === true} THEN now()
+                                     ELSE detail_refreshed_at END,
+          detail_sweep_seq = CASE WHEN ${check.swept === true} THEN detail_sweep_seq + 1
+                                  ELSE detail_sweep_seq END,
+          refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
+                                        refresh_interval_s),
+          due_at = ${dueAt(next)}
+        WHERE id = ${boardId}`);
       return;
-    case 'not_modified':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'ok', failure_count = 0 WHERE id = ${boardId}`);
+    }
+    case 'not_modified': {
+      const next = check.next;
+      await tx.execute(sql`UPDATE company_boards SET
+          health = 'ok', failure_count = 0,
+          etag = coalesce(${check.etag ?? null}, etag),
+          last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
+          refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
+                                        refresh_interval_s),
+          due_at = ${dueAt(next)}
+        WHERE id = ${boardId}`);
       return;
+    }
+    // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
       await tx.execute(sql`UPDATE company_boards
-        SET health = 'unsupported', failure_count = failure_count + 1 WHERE id = ${boardId}`);
+        SET health = 'unsupported', failure_count = failure_count + 1, due_at = NULL
+        WHERE id = ${boardId}`);
       return;
     case 'failed':
       await tx.execute(sql`UPDATE company_boards
-        SET health = 'failing', failure_count = failure_count + 1 WHERE id = ${boardId}`);
+        SET health = 'failing', failure_count = failure_count + 1, due_at = NULL
+        WHERE id = ${boardId}`);
       return;
   }
+}
+
+/** T-714 §4: externalId -> listing hash for the board's jobs that have one, in one query. */
+export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<string, string>> {
+  const r = await tx.execute<{ external_id: string; listing_hash: string }>(sql`
+    SELECT external_id, listing_hash FROM jobs
+    WHERE board_id = ${boardId} AND listing_hash IS NOT NULL AND external_id IS NOT NULL`);
+  return new Map(r.rows.map((row) => [row.external_id, row.listing_hash]));
+}
+
+/**
+ * T-714 §4: marks postings that were listed again with an unchanged list entry as seen, in one
+ * statement. Content, hashes and enrichment state are left alone; a job that had been closed is
+ * open again, as the full upsert would make it. Only rows whose stored listing hash still matches
+ * are touched, so a concurrent change is never hidden. Returns the rows touched.
+ */
+export async function markPostingsSeen(
+  tx: Tx,
+  input: { readonly sourceId: string; readonly seen: readonly SeenPosting[] },
+): Promise<number> {
+  if (input.seen.length === 0) return 0;
+  const r = await tx.execute(sql`
+    UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, missing_count = 0,
+                      first_missing_at = NULL
+    FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
+                ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
+    WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
+      AND j.listing_hash = s.listing_hash`);
+  return r.rowCount ?? 0;
 }
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
@@ -120,6 +248,9 @@ const sha256Hex = (text: string): string => createHash('sha256').update(text).di
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
  * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
  * call. A reopened (previously skipped) job is queued again too.
+ *
+ * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
+ * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
  */
 export async function upsertDiscoveredJobs(
   tx: Tx,
@@ -129,8 +260,12 @@ export async function upsertDiscoveredJobs(
     readonly jobs: readonly DiscoveredJob[];
   },
 ): Promise<number> {
-  let n = 0;
+  const byId = new Map<string, DiscoveredJob>();
   for (const job of input.jobs) {
+    byId.delete(job.externalId);
+    byId.set(job.externalId, job);
+  }
+  const rows = [...byId.values()].map((job) => {
     const terms = TermsFlagsSchema.parse(job.termsFlags);
     const description = storedDescription(job.descriptionText);
     const hashes = upsertHashes(
@@ -142,19 +277,42 @@ export async function upsertDiscoveredJobs(
       },
       sha256Hex,
     );
+    return {
+      external_id: job.externalId,
+      canonical_url: job.canonicalUrl,
+      title: job.title,
+      location: job.location ?? null,
+      remote_type: job.remoteType ?? null,
+      comp_min: job.compMin ?? null,
+      comp_max: job.compMax ?? null,
+      comp_currency: job.compCurrency ?? null,
+      description_text: description,
+      posted_at: job.postedAt?.toISOString() ?? null,
+      terms_flags: terms,
+      normalized_title: hashes.normalizedTitle,
+      description_hash: hashes.descriptionHash,
+      content_hash: hashes.contentHash,
+      listing_hash: job.listingHash ?? null,
+    };
+  });
+  for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, comp_currency,
                         description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
-                        normalized_title, description_hash, content_hash, version, enrich_status)
-      VALUES (${input.sourceId}, ${input.boardId},
-              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
-              ${job.externalId}, ${job.canonicalUrl}, ${job.title}, ${job.location ?? null},
-              ${job.remoteType ?? null}, ${job.compMin ?? null}, ${job.compMax ?? null},
-              ${job.compCurrency ?? null}, ${description},
-              ${job.postedAt?.toISOString() ?? null}, now(), now(),
-              ${JSON.stringify(terms)}::jsonb,
-              ${hashes.normalizedTitle}, ${hashes.descriptionHash}, ${hashes.contentHash}, 1, 'pending')
+                        normalized_title, description_hash, content_hash, version, enrich_status,
+                        listing_hash)
+      SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
+             (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
+             r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
+             r.comp_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
+             r.listing_hash
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
+               external_id text, canonical_url text, title text, location text, remote_type text,
+               comp_min integer, comp_max integer, comp_currency text, description_text text,
+               posted_at timestamptz, terms_flags jsonb, normalized_title text,
+               description_hash text, content_hash text, listing_hash text)
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
@@ -166,6 +324,7 @@ export async function upsertDiscoveredJobs(
         normalized_title = EXCLUDED.normalized_title,
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
+        listing_hash = EXCLUDED.listing_hash,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
@@ -176,7 +335,6 @@ export async function upsertDiscoveredJobs(
         enrich_attempts = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                 OR jobs.enrich_status = 'skipped' THEN 0
                                ELSE jobs.enrich_attempts END`);
-    n += 1;
   }
-  return n;
+  return rows.length;
 }

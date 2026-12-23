@@ -19,7 +19,10 @@ import {
 import { createLogger, type Logger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
+import type { SQSClient } from '@aws-sdk/client-sqs';
 import { isLocalEnv } from '@autopilot/config';
+import type { SesClientLike } from '../notify/ses.js';
+import type { SecretsClientLike } from '../notify/vapid.js';
 import type { WorkerRole } from '../workflows/roles.js';
 import type { WorkerBootConfig } from './config.js';
 
@@ -35,6 +38,10 @@ export class WorkerCompositionError extends Error {
 export interface WorkerClients {
   readonly s3?: Pick<S3Client, 'send'>;
   readonly kms?: KeyManagementService;
+  /** T-717: the SES v2, SQS and Secrets Manager clients (a test passes fakes). */
+  readonly ses?: SesClientLike;
+  readonly sqs?: Pick<SQSClient, 'send'>;
+  readonly secrets?: SecretsClientLike;
   readonly fetch?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
@@ -109,7 +116,7 @@ export function kmsFor(
   ctx: WorkerCtx,
   keyId: string | undefined,
   tag: string,
-  label: 'data' | 'credentials',
+  label: 'data' | 'credentials' | 'notify',
 ) {
   if (keyId !== undefined) {
     const kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));

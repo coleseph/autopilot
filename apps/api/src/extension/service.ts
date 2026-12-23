@@ -3,7 +3,9 @@
  *
  * - The application is never chosen by the client: the page URL is resolved to a posting
  *   (ATS, board, job id) and then to the caller's own application under RLS.
- * - Fill only in `awaiting_review` (One-tap, approved in T-412) or `manual_prep`.
+ * - Fill only in `approved` (One-tap, the user approved it, T-708) or `manual_prep`. An approval
+ *   whose inputs changed since (answers, self-ID, overrides, resume, draft) is revised back to
+ *   review and refused, so the extension never fills what the user did not approve.
  * - S3 answers are decrypted only for fields mapped exactly (vendor name or reviewed mapping),
  *   each decrypt audited as `answers.s3_fill_read` in the transaction that reads it, and the plan
  *   is validated with FillPlanSchema before it leaves. The response is no-store (security plugin).
@@ -18,14 +20,16 @@ import {
   type FormSchema,
 } from '@autopilot/ats-core';
 import { AppError, MAX_EXTENSION_FILE_BYTES, type ApplicationState } from '@autopilot/contracts';
-import { InvalidTransitionError } from '@autopilot/core';
+import { InvalidTransitionError, REVIEW_STATES } from '@autopilot/core';
 import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
+  approvalIsCurrent,
   ApplicationNotFoundError,
   findApplicationForPosting,
   loadFileRows,
   loadReadyAnswers,
+  reviseIfApproved,
   saveLink,
   type Tx,
 } from '@autopilot/db';
@@ -43,7 +47,31 @@ import type {
 } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
-const FILLABLE: readonly string[] = ['awaiting_review', 'manual_prep'];
+const FILLABLE: readonly string[] = ['approved', 'manual_prep'];
+/**
+ * An observed submit is a fact about the employer page, not a permission: the user may have filled
+ * and sent the form themselves before approving, so the review states all record it (T-708).
+ */
+const OBSERVABLE: readonly string[] = REVIEW_STATES;
+
+const notReady = (state: string): AppError =>
+  new AppError('conflict', 'Application is not ready to fill', [{ path: 'state', code: state }]);
+
+/**
+ * Inside the plan transaction: the state is still fillable and an approval still covers every
+ * input. Throws the 409 the extension shows; the stale approval itself is revised by `fillSession`.
+ */
+async function assertFillable(tx: Tx, applicationId: string): Promise<void> {
+  const [row] = await tx
+    .select({ state: applications.state })
+    .from(applications)
+    .where(eq(applications.id, applicationId))
+    .for('share');
+  if (row === undefined) throw new AppError('not_found', 'Not found');
+  if (!FILLABLE.includes(row.state)) throw notReady(row.state);
+  if (row.state === 'approved' && !(await approvalIsCurrent(tx, applicationId)))
+    throw notReady('approval_stale');
+}
 /** Presign lifetime for a resume the extension fetches immediately (watchdog, #189). */
 export const EXTENSION_FILE_TTL_SECONDS = 90;
 
@@ -118,14 +146,23 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         findApplicationForPosting(db(t), userId, posting),
       );
       if (found === null) throw new AppError('not_found', 'No application for this page');
-      if (!FILLABLE.includes(found.state)) {
-        throw new AppError('conflict', 'Application is not ready to fill', [
-          { path: 'state', code: found.state },
-        ]);
+      if (!FILLABLE.includes(found.state)) throw notReady(found.state);
+      if (found.state === 'approved') {
+        const revised = await opts.db.withUserTx(userId, async (t) => {
+          if (await approvalIsCurrent(db(t), found.id)) return false;
+          return reviseIfApproved(db(t), {
+            applicationId: found.id,
+            actor: `user:${userId}`,
+            reason: 'answers_changed',
+            trace: { traceId: null },
+          });
+        });
+        if (revised) throw notReady('awaiting_review');
       }
       const formSchema = await resolveSchema(opts, posting, found.schema);
       const key = await opts.keys.get(userId);
       const plan = await opts.db.withUserTx(userId, async (t) => {
+        await assertFillable(db(t), found.id);
         const built = await planInTx(db(t), userId, found.id, formSchema, key);
         if (embeddedIn !== undefined) {
           // The embedder's host is display data from the client and is not stored (the audit row
@@ -173,7 +210,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         }
         if (row.state === 'submitted')
           return { state: row.state as ApplicationState, changed: false };
-        if (!FILLABLE.includes(row.state)) {
+        if (!OBSERVABLE.includes(row.state)) {
           throw new AppError('conflict', 'Application cannot be marked submitted', [
             { path: 'state', code: row.state },
           ]);

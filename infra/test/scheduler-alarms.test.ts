@@ -9,13 +9,21 @@ import {
 } from '@autopilot/observability/alert-rules';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { build } from './helpers.js';
+import { build, nestedStacks } from './helpers.js';
 
 type Props = Record<string, unknown>;
 
 describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
   const platform = build().stacks.dev.platform;
   const template = Template.fromStack(platform);
+  // The metric filters live in a nested stack under Observability (500-resource cap).
+  const filterTemplates = [template, ...nestedStacks(platform).map((n) => Template.fromStack(n))];
+  const allFilters = () =>
+    filterTemplates.flatMap((t) =>
+      Object.values(t.findResources('AWS::Logs::MetricFilter')).map(
+        (f) => (f as { Properties: Props }).Properties,
+      ),
+    );
   const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm')).map(
     (a) => (a as { Properties: Props }).Properties,
   );
@@ -64,9 +72,7 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
   });
 
   it('feeds both alarms from metric filters on the log groups', () => {
-    const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
-      (f) => (f as { Properties: Props }).Properties,
-    );
+    const filters = allFilters();
     for (const event of ['scheduler.check', 'scheduler.stale', 'scheduler.disabled']) {
       expect(
         filters.some((f) => f['FilterPattern'] === `{ $.event = "${event}" }`),
@@ -76,9 +82,7 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
   });
 
   it('puts worker-only filters on the two worker log groups alone (stack resource cap)', () => {
-    const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
-      (f) => (f as { Properties: Props }).Properties,
-    );
+    const filters = allFilters();
     const groups = (event: string) =>
       filters
         .filter((f) => String(f['FilterPattern']).includes(`"${event}"`))

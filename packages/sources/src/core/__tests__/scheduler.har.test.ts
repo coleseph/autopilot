@@ -71,7 +71,7 @@ describe('discovery tick against recorded HTTP', () => {
     const registry = new ConnectorRegistry([fixtureConnector()]);
     const summary = await runDiscoveryTick({ store, registry, sink, ...rt });
     expect(summary).toMatchObject({ boards: 1, ok: 1, jobs: 2, failed: 0 });
-    expect(store.outcomes.get('acme')).toEqual({ status: 'ok', etag: '"rev-1"', jobs: 2 });
+    expect(store.outcomes.get('acme')).toMatchObject({ status: 'ok', etag: '"rev-1"', jobs: 2 });
     expect(sink.jobs.map((j) => j.title)).toEqual(['Backend Engineer', 'Data Analyst']);
     for (const job of sink.jobs) {
       expect(TermsFlagsSchema.parse(job.termsFlags).source).toBe('fixture_ats');
