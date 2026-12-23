@@ -55,7 +55,13 @@ function Question({ q }: { q: SelfIdRow }) {
         </form>
         {q.state === 'answered' ? (
           <p>
-            <Link href={`/answers/self-id/${q.intentKey}`}>Show my saved choice for {q.label}</Link>
+            <Link
+              className="ap-link-target"
+              prefetch={false}
+              href={`/answers/self-id/${q.intentKey}`}
+            >
+              Show my saved choice for {q.label}
+            </Link>
           </p>
         ) : null}
       </Card>

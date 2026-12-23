@@ -168,7 +168,7 @@ CREATE FUNCTION llm_budget_reserve_shared(p_route text, p_worst bigint, p_route_
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = '' SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = '' SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'llm_ledger_shared' THEN

@@ -30,6 +30,7 @@ import {
   type ScheduleSummary,
 } from '../breakglass/index.js';
 import { runDedupePass } from '../dedupe/index.js';
+import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
@@ -163,6 +164,13 @@ export interface WorkerWiring {
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
   readonly dedupe?: boolean;
+  /**
+   * Match fan-out (T-705): enqueues match runs for edited profiles and new jobs. Only with the
+   * match workflow in the same role, so the rows it writes have a consumer.
+   */
+  readonly matchFanout?: MatchFanoutDeps & {
+    readonly onSummary?: (summary: MatchFanoutSummary) => void;
+  };
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
   readonly billingJobs?: {
     readonly reconcile: ReconcileDeps;
@@ -337,6 +345,17 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.dedupe': {
             run: async () => {
               await runDedupePass(w.data);
+            },
+          },
+        }
+      : {}),
+    ...(w.matchFanout
+      ? {
+          'match.fanout': {
+            run: async (signal) => {
+              const fanout = w.matchFanout as NonNullable<WorkerWiring['matchFanout']>;
+              const summary = await runMatchFanout(fanout, { signal });
+              fanout.onSummary?.(summary);
             },
           },
         }

@@ -127,6 +127,18 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-307',
   },
+  /**
+   * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles
+   * into match runs (app_match_fanout): per profile and database hour, at most one edit run and
+   * one cycle run. Up to 20 batches of 500 profiles per run, stalest first; the rest roll to the
+   * next run.
+   */
+  'match.fanout': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-705',
+  },
   /** T-504: polling fallback for mailboxes and Gmail watch renewal. */
   'inbox.gmail_poll': {
     role: 'general',

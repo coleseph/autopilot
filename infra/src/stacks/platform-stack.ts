@@ -308,15 +308,10 @@ export class PlatformStack extends Stack {
     // web -> api over Service Connect (api.autopilot.internal:8080).
     web.addEgressRule(api, ec2.Port.tcp(8080), 'Web to API (Service Connect)');
     api.addIngressRule(web, ec2.Port.tcp(8080), 'API from web');
-    // clamd INSTREAM has no authentication, so only the services that scan may open 3310. The API
-    // scans uploads until T-716 part 3 moves scanning to the workers; that PR drops the API rule.
-    for (const [sg, who] of [
-      [api, 'API'],
-      [workers, 'workers'],
-    ] as const) {
-      sg.addEgressRule(scanner, ec2.Port.tcp(3310), `${who} to clamd`);
-      scanner.addIngressRule(sg, ec2.Port.tcp(3310), `clamd from ${who}`);
-    }
+    // clamd INSTREAM has no authentication, so only the workers (which run files.scan, T-716) may
+    // open 3310. The API no longer scans anything and has no route to the scanner.
+    workers.addEgressRule(scanner, ec2.Port.tcp(3310), 'workers to clamd');
+    scanner.addIngressRule(workers, ec2.Port.tcp(3310), 'clamd from workers');
   }
 
   /**

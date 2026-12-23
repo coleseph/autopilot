@@ -1,5 +1,13 @@
 import type { PrepPack, PrepStory } from '@autopilot/contracts';
-import { Badge, Button, EmptyState, ErrorState } from '@autopilot/ui';
+import {
+  ActionForm,
+  Badge,
+  EmptyState,
+  ErrorState,
+  Field,
+  PageHeader,
+  Section as PageSection,
+} from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -9,8 +17,6 @@ import {
 } from '../../../../../interviews/source.js';
 import {
   BRIEF_TEXT,
-  ERROR,
-  NOTICE,
   PREP_TABS,
   STAGE_LABEL,
   STAGE_ORDER,
@@ -33,16 +39,6 @@ interface Props {
 
 const one = (v: string | string[] | undefined): string | undefined =>
   typeof v === 'string' ? v : undefined;
-
-function Banner({ q }: { q: Record<string, string | string[] | undefined> }) {
-  const error = one(q.error);
-  const notice = one(q.notice);
-  if (error !== undefined)
-    return <p role="alert">{Object.hasOwn(ERROR, error) ? ERROR[error] : ERROR.unavailable}</p>;
-  if (notice !== undefined && Object.hasOwn(NOTICE, notice))
-    return <p role="status">{NOTICE[notice]}</p>;
-  return null;
-}
 
 function Tabs({ itemId, current }: { itemId: string; current: PrepTab }) {
   return (
@@ -67,21 +63,25 @@ function Tabs({ itemId, current }: { itemId: string; current: PrepTab }) {
 function Rebuild({ pack }: { pack: PrepPack }) {
   const building = pack.status === 'building';
   return (
-    <form action={regenerateAction}>
+    <ActionForm
+      action={regenerateAction}
+      submitLabel={building ? 'Rebuilding…' : 'Rebuild for this stage'}
+      variant="secondary"
+      pendingText="Starting…"
+      disabled={building}
+    >
       <input type="hidden" name="itemId" value={pack.itemId} />
-      <label htmlFor="prep-stage">Interview stage</label>
-      <select className="ap-input" id="prep-stage" name="stage" defaultValue={pack.stage}>
-        {STAGE_ORDER.map((s) => (
-          <option key={s} value={s}>
-            {STAGE_LABEL[s]}
-          </option>
-        ))}
-      </select>
-      <Button type="submit" variant="secondary" disabled={building} aria-disabled={building}>
-        {building ? 'Rebuilding…' : 'Rebuild for this stage'}
-      </Button>
+      <Field label="Interview stage">
+        <select className="ap-select" name="stage" defaultValue={pack.stage}>
+          {STAGE_ORDER.map((s) => (
+            <option key={s} value={s}>
+              {STAGE_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </Field>
       <p>Rebuilding keeps every story you edited. You can rebuild 3 times a day.</p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -89,40 +89,33 @@ const PART_LABEL = { situation: 'Situation', task: 'Task', action: 'Action', res
 const PARTS = ['situation', 'task', 'action', 'result'] as const;
 
 function StoryEdit({ s, itemId }: { s: PrepStory; itemId: string }) {
-  const f = (k: string) => `story-${s.id}-${k}`;
   return (
     <details>
       <summary>Edit in your words</summary>
-      <form action={editStoryAction}>
+      <ActionForm action={editStoryAction} submitLabel="Save my words" variant="secondary">
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="storyId" value={s.id} />
-        <label htmlFor={f('title')}>Title</label>
-        <input
-          className="ap-input"
-          id={f('title')}
-          name="title"
-          defaultValue={s.title}
-          minLength={3}
-          maxLength={80}
-          required
-        />
+        <Field label="Title" required>
+          <input
+            className="ap-input"
+            name="title"
+            defaultValue={s.title}
+            minLength={3}
+            maxLength={80}
+          />
+        </Field>
         {PARTS.map((p) => (
-          <div key={p}>
-            <label htmlFor={f(p)}>{PART_LABEL[p]}</label>
+          <Field key={p} label={PART_LABEL[p]} required={p === 'action'}>
             <textarea
-              id={f(p)}
+              className="ap-textarea"
               name={p}
               defaultValue={s[p] ?? ''}
               maxLength={1000}
               rows={3}
-              required={p === 'action'}
             />
-          </div>
+          </Field>
         ))}
-        <Button type="submit" variant="secondary">
-          Save my words
-        </Button>
-      </form>
+      </ActionForm>
     </details>
   );
 }
@@ -153,13 +146,10 @@ function Story({ s, itemId }: { s: PrepStory; itemId: string }) {
         </ul>
       </details>
       <StoryEdit s={s} itemId={itemId} />
-      <form action={hideStoryAction}>
+      <ActionForm action={hideStoryAction} submitLabel="Hide this story" variant="secondary">
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="storyId" value={s.id} />
-        <Button type="submit" variant="secondary">
-          Hide this story
-        </Button>
-      </form>
+      </ActionForm>
     </li>
   );
 }
@@ -244,11 +234,17 @@ function Section({ pack, tab }: { pack: PrepPack; tab: PrepTab }) {
       return pack.stories.length === 0 ? (
         <p>No stories yet.</p>
       ) : (
-        <ul>
-          {pack.stories.map((s) => (
-            <Story key={s.id} s={s} itemId={pack.itemId} />
-          ))}
-        </ul>
+        <>
+          <p aria-live="polite">
+            {String(pack.stories.length)} {pack.stories.length === 1 ? 'story' : 'stories'} in this
+            pack.
+          </p>
+          <ul>
+            {pack.stories.map((s) => (
+              <Story key={s.id} s={s} itemId={pack.itemId} />
+            ))}
+          </ul>
+        </>
       );
     case 'gaps':
       return pack.gaps.length === 0 ? (
@@ -292,7 +288,7 @@ export default async function PrepPage({ params, searchParams }: Props) {
     if (!(e instanceof InterviewsUnavailableError)) throw e;
     return (
       <>
-        <h1>Interview prep</h1>
+        <PageHeader title="Interview prep" />
         <ErrorState
           title="Interview prep is not available right now"
           description="We could not load this prep pack. Nothing was changed."
@@ -306,17 +302,11 @@ export default async function PrepPage({ params, searchParams }: Props) {
   const current = PREP_TABS.find((t) => t.id === tab)?.label ?? 'Questions';
   return (
     <>
-      <p>
-        <Link className="ap-link-target" href="/interviews">
-          Back to interviews
-        </Link>
-      </p>
-      <h1>Interview prep</h1>
-      <p>
-        Likely questions, stories from your verified experience, and what to ask. Every story line
-        comes from your own facts.
-      </p>
-      <Banner q={q} />
+      <PageHeader
+        title="Interview prep"
+        description="Likely questions, stories from your verified experience, and what to ask. Every story line comes from your own facts."
+        back={{ href: '/interviews', label: 'Back to interviews' }}
+      />
       {status === null ? null : <p role="status">{status}</p>}
       {pack.status === 'needs_link' ? (
         <EmptyState
@@ -327,10 +317,9 @@ export default async function PrepPage({ params, searchParams }: Props) {
         <>
           <Rebuild pack={pack} />
           <Tabs itemId={pack.itemId} current={tab} />
-          <section aria-labelledby="prep-section">
-            <h2 id="prep-section">{current}</h2>
+          <PageSection id="prep-section" title={current}>
             <Section pack={pack} tab={tab} />
-          </section>
+          </PageSection>
         </>
       )}
     </>
