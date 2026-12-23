@@ -20,6 +20,7 @@ const FileHandleSchema = z.strictObject({
     .int()
     .nonnegative()
     .max(10 * 1024 * 1024),
+  delivery: z.literal('inline').optional(),
 });
 
 const opBase = {

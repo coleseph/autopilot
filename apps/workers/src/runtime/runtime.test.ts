@@ -47,6 +47,7 @@ const full: WorkerWiring = {
     agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),
     ghostTimer: def('application.ghost_timer'),
+    readyReminder: def('application.ready_reminder'),
     billingSync: def('billing.sync'),
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),

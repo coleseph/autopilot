@@ -29,6 +29,8 @@ describe('egress guard', () => {
     const out = run(`${SERVER}
       console.log(await (await fetch('http://127.0.0.1:' + port)).text());
       console.log(await (await fetch('http://localhost:' + port)).text());
+      const net = await import('node:net');
+      await new Promise((r) => net.connect(port, 'localhost').on('connect', function () { this.end(); r(); }));
       srv.close();`);
     expect(out).toContain('ok\nok');
     expect(out).toContain('[egress-guard] refusals=0');

@@ -1,0 +1,3 @@
+# False positive: generic-api-key matches the egress host list ('api.workos.com', 'mds3.fidoalliance.org')
+# on the stale branch origin/t-701-admin (apps/admin/src/main.ts:16). Not a secret; main is clean.
+86ec4954192e9ad78926077680622eaa1b2857bf:apps/admin/src/main.ts:generic-api-key:16

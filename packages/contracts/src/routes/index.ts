@@ -10,6 +10,7 @@ import {
 import {
   applicationsFile,
   applicationsOutcome,
+  applicationsResumeArtifact,
   applicationsUndoSubmit,
   extensionFillSession,
   jobsSave,
@@ -152,6 +153,7 @@ export const routes = {
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
   'applications.file': applicationsFile,
+  'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,

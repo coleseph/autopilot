@@ -176,3 +176,22 @@ describe('T-728 system-test settings', () => {
     );
   });
 });
+
+describe('T-728 dev object directory and local extraction', () => {
+  const origin = 'http://127.0.0.1:4100';
+  it('needs the fixture network for the directory, and the directory for local extraction', () => {
+    const env = devEnv('general');
+    expect(paths({ ...env, DEV_OBJECT_DIR: '/tmp/objs' })).toEqual(['FIXTURE_NETWORK_ORIGIN']);
+    expect(paths({ ...env, RESUME_EXTRACT_LOCAL: '1' })).toEqual(['DEV_OBJECT_DIR']);
+    expect(
+      paths({ ...env, DEV_OBJECT_DIR: 'relative/dir', FIXTURE_NETWORK_ORIGIN: origin }),
+    ).toEqual(['DEV_OBJECT_DIR']);
+    const cfg = loadWorkerConfig({
+      ...env,
+      DEV_OBJECT_DIR: '/tmp/objs',
+      FIXTURE_NETWORK_ORIGIN: origin,
+      RESUME_EXTRACT_LOCAL: '1',
+    });
+    expect(cfg.RESUME_EXTRACT_LOCAL).toBe('1');
+  });
+});
