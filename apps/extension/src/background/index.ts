@@ -17,6 +17,7 @@ import { createFillController, type FillController } from './fill.js';
 import { startPairing } from './pairing.js';
 import { createOutdatedFlag, trackOutdated } from './outdated.js';
 import { createPairingMeta } from './pairing-state.js';
+import { createReadyController, type ReadyController } from './ready.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
 
@@ -32,6 +33,7 @@ export interface Background {
   readonly tokens: TokenStore;
   readonly api: AuthedApi;
   readonly fill: FillController;
+  readonly ready: ReadyController;
   handle(raw: unknown, sender: Parameters<typeof acceptMessage>[1]): Promise<unknown>;
 }
 
@@ -63,6 +65,13 @@ export function startBackground(
     now: io.now ?? (() => Date.now()),
     fetch: io.fetch,
     filesOrigin: config.filesOrigin,
+  });
+  const ready = createReadyController({
+    api,
+    target: config.target,
+    openTab: async (url) => {
+      await chrome.tabs.create({ url, active: true });
+    },
   });
   const ctx = {
     extensionId: chrome.runtime.id,
@@ -112,6 +121,10 @@ export function startBackground(
         return fill.fill(a.msg.tabId, a.msg.frameId);
       case 'panel.saveJob':
         return fill.saveJob(a.msg.tabId);
+      case 'panel.ready':
+        return ready.list();
+      case 'panel.openReady':
+        return ready.open(a.msg.applicationId);
     }
   };
 
@@ -123,5 +136,5 @@ export function startBackground(
     });
     return true;
   });
-  return { tokens, api, fill, handle };
+  return { tokens, api, fill, ready, handle };
 }

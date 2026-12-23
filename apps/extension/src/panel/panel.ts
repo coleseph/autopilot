@@ -8,7 +8,9 @@ import type { PanelMessage } from '../messages.js';
 import {
   MESSAGES,
   choicesOfFill,
+  readyOf,
   statusOfFill,
+  statusOfOpen,
   statusOfPair,
   statusOfSave,
   viewOfState,
@@ -38,6 +40,52 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
   const say = (s: string) => {
     status.textContent = s;
   };
+  const readySection = el('ready');
+  const readyList = el('ready-list');
+
+  /**
+   * The ready list (T-732 §5), shown first. Loaded on open and after each action, never polled.
+   * Each row sends only its application id; the background finds and checks the URL itself.
+   */
+  const loadReady = async (usable: boolean) => {
+    const lines = usable
+      ? readyOf(await env.send({ type: 'panel.ready' }).catch(() => undefined))
+      : [];
+    readyList.replaceChildren(
+      ...lines.map((line) => {
+        const li = doc.createElement('li');
+        const name = doc.createElement('span');
+        name.textContent = line.label;
+        li.append(name, ' ');
+        if (line.openable) {
+          const open = doc.createElement('button');
+          open.type = 'button';
+          open.textContent = 'Open job';
+          open.addEventListener('click', () => {
+            open.disabled = true;
+            void env
+              .send({ type: 'panel.openReady', applicationId: line.applicationId })
+              .then((r) => {
+                say(statusOfOpen(r));
+              })
+              .catch(() => {
+                say(MESSAGES.openFailed);
+              })
+              .finally(() => {
+                open.disabled = false;
+              });
+          });
+          li.append(open);
+        } else {
+          const note = doc.createElement('span');
+          note.textContent = MESSAGES.openFromWeb;
+          li.append(note);
+        }
+        return li;
+      }),
+    );
+    readySection.hidden = lines.length === 0;
+  };
 
   const refresh = async () => {
     const v = viewOfState(await env.send({ type: 'panel.state' }).catch(() => undefined));
@@ -53,6 +101,7 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     auto.disabled = !usable;
     auto.checked = v.autoFillOnOpen;
     say(v.status);
+    await loadReady(usable);
   };
 
   /** Runs one action at a time; its own button stays disabled while it runs. */

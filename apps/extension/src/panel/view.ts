@@ -83,7 +83,56 @@ export const MESSAGES = {
   notVisible: 'Scroll the application form into view, then try again.',
   outdated:
     'This version of the extension is no longer supported. Update it to keep using Autopilot.',
+  openedJob: 'Opened the job in a new tab. Fill it there, then press Submit yourself.',
+  openFromWeb: 'Open this one from the web app.',
+  openNotReady: 'That application is no longer ready. Check it in the web app.',
+  openFailed: 'Could not open that job. Try again.',
 } as const;
+
+/** One ready job as the panel shows it (T-732 §5). Text from the API, written with textContent. */
+export interface ReadyLine {
+  readonly applicationId: string;
+  readonly label: string;
+  readonly openable: boolean;
+}
+
+const ReadyReplySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        applicationId: z.uuid(),
+        title: z.string().max(200),
+        company: z.string().max(200),
+        openable: z.boolean(),
+      }),
+    )
+    .max(50),
+});
+const OpenReplySchema = z.union([
+  z.object({ opened: z.literal(true) }),
+  z.object({ opened: z.literal(false), error: z.string().max(40) }),
+]);
+
+/** The ready list, oldest approval first; empty for a malformed or failed reply. */
+export function readyOf(raw: unknown): ReadyLine[] {
+  const r = ReadyReplySchema.safeParse(raw);
+  if (!r.success) return [];
+  return r.data.items.map((i) => ({
+    applicationId: i.applicationId,
+    label: i.company === '' ? i.title : `${i.title}, ${i.company}`,
+    openable: i.openable,
+  }));
+}
+
+export function statusOfOpen(raw: unknown): string {
+  const r = OpenReplySchema.safeParse(raw);
+  if (!r.success) return MESSAGES.openFailed;
+  if (r.data.opened) return MESSAGES.openedJob;
+  if (r.data.error === 'outdated') return MESSAGES.outdated;
+  if (r.data.error === 'not_ready') return MESSAGES.openNotReady;
+  if (r.data.error === 'unsupported') return MESSAGES.openFromWeb;
+  return MESSAGES.openFailed;
+}
 
 const NOT_PAIRED: Record<
   Exclude<PairingStateName, 'paired'>,
