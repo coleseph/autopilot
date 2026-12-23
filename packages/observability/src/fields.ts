@@ -36,6 +36,9 @@ export const SAFE_KEYS = [
   'enqueued',
   'skippedInactive',
   'skippedBudget',
+  // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
+  'level',
+  'forecastMicros',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 
