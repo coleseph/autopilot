@@ -86,6 +86,16 @@ afterAll(async () => {
 
 const PAGES = [...NAV_SECTIONS.map((s) => s.href), '/onboarding'];
 
+/**
+ * A page after a server action is still navigating when its heading is already there, and axe's
+ * `document-title` rule can run before the title is in the document. Wait for the load and a title.
+ */
+async function settled(page: Page): Promise<Page> {
+  await page.waitForLoadState('load');
+  await page.waitForFunction(() => document.title.trim().length > 0);
+  return page;
+}
+
 describe('shell pages', () => {
   it.each(PAGES)('%s has no axe violations (WCAG 2.2 AA)', async (path) => {
     const page = await (await browser.newContext()).newPage();
@@ -1270,7 +1280,7 @@ describe('profiles (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);
@@ -1831,7 +1841,7 @@ describe('experience bank (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help} ${JSON.stringify(v.nodes.map((n) => n.target))}`);
