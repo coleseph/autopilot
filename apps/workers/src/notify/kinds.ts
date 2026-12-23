@@ -18,6 +18,7 @@ export const KINDS = [
   'digest',
   'export_ready',
   'billing_blocked',
+  'ready_on_computer',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -145,6 +146,20 @@ export function exportReadyContent(): NotificationContent {
     title: 'Your Autopilot data export is ready',
     body: 'The data export you requested is ready. Sign in to Autopilot and open Privacy settings to download it. If you did not request it, change your password and contact support.',
     link: '/settings/privacy',
+  };
+}
+
+/**
+ * T-732 §6: approved applications wait on the user's computer. A count only: no job title, company
+ * or answer, so a lock screen or a forwarded email shows nothing about the jobs.
+ */
+export function readyOnComputerContent(count: number): NotificationContent {
+  const what = count === 1 ? '1 application is' : `${String(count)} applications are`;
+  return {
+    kind: 'ready_on_computer',
+    title: 'Ready to submit on your computer',
+    body: `${what} ready to submit on your computer. Open Autopilot in Chrome there to send them.`,
+    link: '/applications',
   };
 }
 

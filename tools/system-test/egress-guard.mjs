@@ -7,6 +7,9 @@
  * only when its address is loopback: a literal 127.0.0.0/8 or ::1, or a name whose every resolved
  * address is loopback. Unix sockets pass. Anything else is destroyed with an error and counted.
  *
+ * UDP (dgram) is not wrapped: in these processes only DNS uses UDP, and a name is still refused
+ * unless it resolves to loopback, so a lookup alone sends no application data off the machine.
+ *
  * Each refusal prints `[egress-guard] refused <host>` on stderr, and the process prints
  * `[egress-guard] refusals=<n>` on exit; the harness asserts the total is 0.
  */
@@ -89,11 +92,12 @@ net.Socket.prototype.connect = function guardedConnect(...args) {
   return original.apply(this, args);
 };
 
-/** (port, host) form: only literal loopback addresses pass; Node itself resolves names here. */
+/** (port, host) form: a literal address must be loopback; a name goes through the loopback lookup. */
 function refuseUnlessLoopbackHost(socket, host, args) {
-  if (host === 'localhost' || (net.isIP(host) !== 0 && isLoopbackAddress(host)))
-    return original.apply(socket, args);
-  return refuse(socket, host);
+  if (net.isIP(host) !== 0)
+    return isLoopbackAddress(host) ? original.apply(socket, args) : refuse(socket, host);
+  const cb = args.find((a) => typeof a === 'function');
+  return original.call(socket, { port: args[0], host, lookup: loopbackLookup(undefined) }, cb);
 }
 
 process.on('exit', () => {

@@ -6,3 +6,4 @@ export * from './policy.js';
 export * from './scanner.js';
 export * from './sniff.js';
 export * from './zip.js';
+export * from './dev-object-dir.js';

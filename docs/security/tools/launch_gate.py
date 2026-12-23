@@ -182,6 +182,14 @@ def exception_problem(x, as_of):
 
 
 # ------------------------------------------------------------------------------- evaluation
+_TITLE = re.compile(r"""\b(?:it|test|describe)(?:\.\w+)*(?:\([^()]*\))?\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1""")
+
+
+def test_titles(text):
+    """Every it/test/describe title in a test file (also it.each(...)('title') and wrapped calls)."""
+    return [m.group(2).replace("\\'", "'") for m in _TITLE.finditer(text)]
+
+
 def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, owners=None):
     """Returns {gate: {"ok", "excepted", "blocking": [...], "detail"}}."""
     exc = {x["id"]: x for x in reg.EXCEPTIONS}
@@ -209,8 +217,9 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     def evidence_ok(ev):
         k = ev["kind"]
         if k in ("test", "policy"):
+            # The name must be (part of) a test title in that file, not just any text in it.
             t = ctx.text(ev["path"])
-            return t is not None and ev["name"] in t
+            return t is not None and any(ev["name"] in title for title in test_titles(t))
         if k == "ci":
             return ev["job"] in ctx.jobs()
         if k == "doc":

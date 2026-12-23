@@ -3,7 +3,7 @@
  * runs Today, review approve, Needs you and Inbox; every control must be tall enough to tap and
  * nothing may scroll sideways at 320 CSS px. The two checks are proven to fail on a broken page,
  * and the drawer navigation is driven by touch and by keyboard. The app is built into its own
- * directory so this file can run beside shell.test.ts.
+ * directory so this file can run beside the per-screen files, which share one build.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
