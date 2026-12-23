@@ -1,5 +1,5 @@
 /**
- * T-706 review: the SQL policy (migration 0049, recreated by later ones such as 0058) lists the states the closed-job sweep may see. That
+ * T-706 review: the SQL policy (migration 0049, recreated by later ones such as 0059) lists the states the closed-job sweep may see. That
  * list must be exactly the set of states from which `raise_needs_you` is legal, or a row in a listed
  * state that the event rejects is skipped on every run and blocks the oldest slots forever.
  */
