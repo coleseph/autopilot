@@ -28,6 +28,7 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkflowDefinition } from './define.js';
 import { NEEDS_YOU_TOPIC } from './steps.js';
+import { outboxDeliveries, outboxDeliveryDuration } from '../runtime/metrics.js';
 
 export type OutboxHandler<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
 export type OutboxHandlers = { [T in OutboxTopic]?: OutboxHandler<T> };
@@ -195,7 +196,10 @@ export function createOutboxDispatcher(
     });
   };
 
-  async function settle(message: OutboxMessage, errorCode: string | null): Promise<void> {
+  async function settle(
+    message: OutboxMessage,
+    errorCode: string | null,
+  ): Promise<'ok' | 'failed' | 'dead' | 'lease_lost'> {
     const outcome = await data.withSystemTxIfAny(
       request('outbox settle'),
       async (tx) => {
@@ -207,12 +211,13 @@ export function createOutboxDispatcher(
     );
     if (outcome === 'lost') {
       logLeaseLost(message);
-      return;
+      return 'lease_lost';
     }
     if (outcome === 'delivered') delivered += 1;
     else failed += 1;
     if (outcome === 'dead' && errorCode !== null)
       logDead(message.topic, message.attempts, errorCode);
+    return outcome === 'delivered' ? 'ok' : outcome === 'dead' ? 'dead' : 'failed';
   }
 
   async function run(message: OutboxMessage): Promise<void> {
@@ -238,6 +243,7 @@ export function createOutboxDispatcher(
           });
         });
     }, every);
+    const startedMs = Date.now();
     let errorCode: string | null;
     try {
       // The handler runs, and a failure is logged, inside the message's trace: the line carries its id.
@@ -266,9 +272,12 @@ export function createOutboxDispatcher(
     } finally {
       clearInterval(heartbeat);
     }
+    outboxDeliveryDuration.record(Date.now() - startedMs, { topic: message.topic });
     // A lost claim is never settled: the row belongs to whoever re-claimed it.
+    let outcome: 'ok' | 'failed' | 'dead' | 'lease_lost' = 'lease_lost';
     if (lease.lost) logLeaseLost(message);
-    else await settle(message, errorCode);
+    else outcome = await settle(message, errorCode);
+    outboxDeliveries.add(1, { topic: message.topic, outcome });
   }
 
   function start(message: OutboxMessage): void {
@@ -312,6 +321,7 @@ export function createOutboxDispatcher(
       );
       for (const row of claim.dead) {
         failed += 1;
+        outboxDeliveries.add(1, { topic: row.topic, outcome: 'dead' });
         logDead(row.topic, row.attempts, row.errorCode);
       }
       const back: OutboxMessage[] = [];
