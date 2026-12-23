@@ -30,6 +30,8 @@ export const SAFE_KEYS = [
   // T-714: crawl.host.budget_used. hostClass is an enum (ats_api | company); ratio a number 0..1.
   'hostClass',
   'ratio',
+  // T-703: the worker role (general | privacy) on scheduler.check, for per-role alarms.
+  'role',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

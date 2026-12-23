@@ -5,7 +5,7 @@
  * settles, a run that ignores the abort keeps its lease (no second copy anywhere), stale checks
  * cover registered jobs only, and idle polls write no audit rows.
  */
-import { AppError } from '@autopilot/contracts';
+import { AppError, SCHEDULED_JOB_NAMES, SCHEDULED_JOBS } from '@autopilot/contracts';
 import { claimDueJobs, createDataAccess, finishJobRun, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,8 +23,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
   const lines: { msg: string; fields: Record<string, unknown> }[] = [];
   const log: SchedulerLog = {
     info: (msg, fields) => lines.push({ msg, fields: { ...fields } }),
+    warn: (msg, fields) => lines.push({ msg, fields: { ...fields } }),
     error: (msg, fields) => lines.push({ msg, fields: { ...fields } }),
   };
+  // The other privacy jobs are reported as turned off, so checks in these tests are about JOB.
+  const OTHER_PRIVACY = SCHEDULED_JOB_NAMES.filter(
+    (n) => SCHEDULED_JOBS[n].role === 'privacy' && n !== JOB,
+  );
   const state = async () =>
     (
       await tdb.pool.query<{
@@ -50,6 +55,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
       jobs,
       owner,
       log,
+      role: 'privacy',
+      disabled: OTHER_PRIVACY,
       tickMs: 50,
       random: () => 0,
       leaseMarginSeconds,
@@ -249,23 +256,54 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     expect(runs).toBeGreaterThanOrEqual(2); // next period (due in whole seconds)
   });
 
-  it('stale checks report registered jobs only, and log a check line', async () => {
-    // retention_purge registered long ago and never succeeded; breakglass_review has no row.
+  it('stale checks cover every job of the role: aged, unwired and turned off; never the other role', async () => {
+    // retention_purge registered long ago and never succeeded.
     await tdb.pool.query(
       "INSERT INTO job_runs (name, due_at, created_at) VALUES ($1, now(), now() - interval '30 days')",
       [JOB],
     );
-    const s = sched({}, 86_400_000, 'privacy:s:1:abcd');
-    expect(await s.checkStale()).toEqual([JOB]);
+    const s = sched({ [JOB]: { run: () => Promise.resolve() } }, 86_400_000, 'privacy:s:1:abcd');
+    expect(await s.checkStale()).toEqual({ stale: [JOB], disabled: OTHER_PRIVACY });
     expect(lines.find((l) => l.fields['event'] === 'scheduler.stale')?.fields).toMatchObject({
       component: JOB,
+      outcome: 'stale',
     });
     expect(lines.find((l) => l.fields['event'] === 'scheduler.check')?.fields).toMatchObject({
+      role: 'privacy',
       count: 1,
     });
+    expect(
+      lines
+        .filter((l) => l.fields['event'] === 'scheduler.disabled')
+        .map((l) => l.fields['component']),
+    ).toEqual(OTHER_PRIVACY);
     // A recent success clears it.
     await tdb.pool.query('UPDATE job_runs SET last_ok_at = now() WHERE name = $1', [JOB]);
-    expect(await s.checkStale()).toEqual([]);
+    expect((await s.checkStale()).stale).toEqual([]);
+
+    // The general scheduler: the privacy job's stale row is not its business; a general job it
+    // does not wire and nobody turned off is reported (unwired); a turned-off one is reported off.
+    await tdb.pool.query('UPDATE job_runs SET last_ok_at = NULL WHERE name = $1', [JOB]);
+    lines.length = 0;
+    const general = createScheduler({
+      data,
+      jobs: {},
+      owner: 'general:s:2:abcd',
+      log,
+      role: 'general',
+      disabled: ['discovery.crawl'],
+    });
+    const out = await general.checkStale();
+    expect(out.disabled).toEqual(['discovery.crawl']);
+    expect(out.stale).not.toContain(JOB);
+    expect(out.stale).toContain('discovery.enrich');
+    expect(out.stale).not.toContain('discovery.crawl');
+    expect(
+      lines.find(
+        (l) =>
+          l.fields['event'] === 'scheduler.stale' && l.fields['component'] === 'discovery.enrich',
+      )?.fields,
+    ).toMatchObject({ outcome: 'unwired' });
   });
 
   it('a long-poll job is stale after its own limit, not after two of its short periods', async () => {
@@ -276,15 +314,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     const poll = (staleAfterMs: number) =>
       createScheduler({
         data,
-        jobs: {},
+        jobs: { [JOB]: { run: () => Promise.resolve() } },
         owner: 'privacy:s:1:abcd',
+        role: 'privacy',
+        disabled: OTHER_PRIVACY,
         log,
         random: () => 0,
         cadence: { [JOB]: { everyMs: 1000, timeoutMs: 60_000, staleAfterMs } },
       });
     // 60 s since the last success: far past two 1 s periods, inside a 15 minute limit.
-    expect(await poll(15 * 60_000).checkStale()).toEqual([]);
-    expect(await poll(30_000).checkStale()).toEqual([JOB]);
+    expect((await poll(15 * 60_000).checkStale()).stale).toEqual([]);
+    expect((await poll(30_000).checkStale()).stale).toEqual([JOB]);
   });
 
   it('idle polls write no audit rows; a claim and a finish write one each', async () => {
