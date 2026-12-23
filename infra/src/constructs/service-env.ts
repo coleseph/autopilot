@@ -175,6 +175,8 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('api-auth-keys', 'WORKOS_COOKIE_PASSWORD'),
     field('api-auth-keys', 'AUTH_SIGNING_KEY_PEM', 'prod'),
     field('contact-keys', 'CONTACT_KEYS'),
+    // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
+    field('notify-hmac-key', 'NOTIFY_KEYS'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],
