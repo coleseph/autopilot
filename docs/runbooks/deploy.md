@@ -61,6 +61,7 @@ Launch checklist before the first staging or prod run (both jobs skip while thei
 - [ ] `staging` deploys only from `main`.
 - [ ] The earlier environment's platform stack was deployed with `CDK_<NEXT>_ACCOUNT` set (this adds the repository pull policy and the key grant `PromotionDecryptViaEcr`, which lets the next deploy role decrypt only through ECR in this region).
 - [ ] After the first real dev run: take the endpoint list from the harden-runner report of `deploy.yml` and `images.yml` and switch both from `egress-policy: audit` to `block` with `allowed-endpoints` (Docker Hub, ECR in each account, STS, CloudFormation, SSM, npm, GitHub).
+- [ ] On the first real deploy, confirm in the logs that `gh attestation verify` passes for all four images (api, workers, web, admin) in the staging promote step, and again in prod. The `attest` job runs in the dev run, and promotion verifies against the source registry before copying (CO-23, TM-SUP-02). Until a real run proves it, the verification is tested only against a stub `gh`.
 - [ ] Prod needs the KMS token signer (T-701 note; docs/design/T-702.md section on what is not part of T-702). Staging may use the PEM signer the API config allows; prod must not. The KMS signer is not built yet (a follow-up), so the first prod deploy waits for it.
 - [ ] Decide who reviews HIGH ECR scan findings and how soon. The deploy only logs HIGH (`scan_gate`), and stops on CRITICAL. Pick an owner and a window (for example, review within 7 days, fix or accept with a note within 30) and write it here.
 
