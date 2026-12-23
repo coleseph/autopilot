@@ -35,7 +35,9 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       const fromContext: unknown = app.node.tryGetContext(key);
       if (typeof fromContext === 'string') return fromContext;
       const envKey = `CDK_${key.replace(/([A-Z])/g, '_$1').toUpperCase()}`;
-      return process.env[envKey];
+      // A workflow passes every environment's variable, set or not: an empty one means "not configured".
+      const fromEnv = process.env[envKey];
+      return fromEnv === '' ? undefined : fromEnv;
     });
 
   const rawImages = read('images');
@@ -44,10 +46,13 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const build = (name: EnvName): BuiltStacks => {
     const config = loadConfig(name, read);
     const env = { account: config.account, region: config.region };
+    const next = neighbour(read, name, 1);
+    const previous = neighbour(read, name, -1);
     const platform = new PlatformStack(app, `Autopilot-${name}-platform`, {
       env,
       config,
       images,
+      promoteTo: next,
       description: `Autopilot ${name}: network, data, storage, compute, edge`,
       terminationProtection: name !== 'dev',
     });
@@ -55,6 +60,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       env,
       config,
       existingOidcProviderArn: read(`${name}OidcProviderArn`),
+      promoteFrom: previous,
       description: `Autopilot ${name}: GitHub OIDC deploy role`,
       terminationProtection: true,
     });
@@ -104,6 +110,19 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   return { app, stacks, staging };
 }
 
+/** The next (+1) or previous (-1) environment in the promotion order, if its account is configured. */
+function neighbour(
+  read: Lookup,
+  name: EnvName,
+  step: 1 | -1,
+): { env: EnvName; account: string } | undefined {
+  const env = PROMOTION_ORDER[PROMOTION_ORDER.indexOf(name) + step];
+  const account = env === undefined ? undefined : read(`${env}Account`);
+  return env === undefined || account === undefined || account === ''
+    ? undefined
+    : { env, account };
+}
+
 /**
  * The registries' repository policies and the deploy roles are named per environment, not per account,
  * so a shared account would let one environment's deploy role touch another's images and data. Fail
@@ -120,5 +139,15 @@ export function assertDistinctAccounts(read: Lookup): void {
         `${other} and ${name} are configured with the same AWS account: each environment needs its own`,
       );
     seen.set(account, name);
+  }
+  // An environment without an account is env-agnostic and deploys wherever the caller's credentials
+  // point, so once staging or prod has an account every environment must name its own (watchdog on #359).
+  const configured = (name: EnvName): boolean => (read(`${name}Account`) ?? '') !== '';
+  if (configured('staging') || configured('prod')) {
+    const missing = PROMOTION_ORDER.filter((n) => n !== 'staging' && !configured(n));
+    if (missing.length > 0)
+      throw new Error(
+        `${missing.join(', ')} must also have an account once staging or prod has one (CDK_<ENV>_ACCOUNT)`,
+      );
   }
 }

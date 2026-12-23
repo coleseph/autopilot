@@ -5,6 +5,7 @@ import { GITHUB_REPO, type EnvConfig } from '../config.js';
 import {
   clusterName,
   deployParameterPrefix,
+  deployRoleName,
   migrateExecutionRoleName,
   migrateFamily,
   migrateLogGroupName,
@@ -17,6 +18,8 @@ export interface CiStackProps extends StackProps {
   readonly config: EnvConfig;
   /** Reuse an existing GitHub OIDC provider (only one is allowed per account). */
   readonly existingOidcProviderArn?: string | undefined;
+  /** The previous environment in the promotion order: its registry is where this one's images come from. */
+  readonly promoteFrom?: { readonly env: string; readonly account: string } | undefined;
 }
 
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
@@ -55,7 +58,7 @@ export class CiStack extends Stack {
           });
 
     this.deployRole = new iam.Role(this, 'GithubDeployRole', {
-      roleName: `autopilot-${config.name}-github-deploy`,
+      roleName: deployRoleName(config.name),
       description: `GitHub Actions (${GITHUB_REPO}, environment ${config.name}) deploys via CDK`,
       maxSessionDuration: Duration.hours(1),
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
@@ -78,6 +81,7 @@ export class CiStack extends Stack {
       }),
     );
     this.grantPipeline(config.name);
+    if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
   }
 
   /**
@@ -173,6 +177,28 @@ export class CiStack extends Stack {
         sid: 'LastGoodDigests',
         actions: ['ssm:GetParameter', 'ssm:PutParameter'],
         resources: [`arn:aws:ssm:${region}:${account}:parameter${deployParameterPrefix(env)}/*`],
+      }),
+    );
+  }
+
+  /**
+   * Promotion pulls images by digest from the previous environment's registry (its repository policy
+   * names this role). Read only, on those five repositories; the push statement above stays this
+   * account's own registry.
+   */
+  private grantPromotion(from: { readonly env: string; readonly account: string }): void {
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PromotionPullFromPrevious',
+        actions: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:BatchGetImage',
+          'ecr:DescribeImages',
+          'ecr:GetDownloadUrlForLayer',
+        ],
+        resources: IMAGE_NAMES.map(
+          (n) => `arn:aws:ecr:${this.region}:${from.account}:repository/autopilot/${n}`,
+        ),
       }),
     );
   }

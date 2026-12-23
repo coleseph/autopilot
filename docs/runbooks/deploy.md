@@ -42,6 +42,21 @@ Secrets are never workflow variables: they are Secrets Manager entries set once 
 - **Update ClamAV**: change the digest in `deploy/clamav.ref`, review the diff, merge. The scanner is the one x86_64 task.
 - **First deploy to an account**: bootstrap, deploy the CI stack, set the variables and secrets (infra.md), run `pnpm ops:db-bootstrap` (docs/runbooks/db-iam.md), then dispatch the workflow. The first run has no last good release, so a failed smoke test cannot roll back; expect to read logs.
 
+## Promotion to staging and prod
+
+After `dev` succeeds, the `staging` job runs, and after `staging` the `prod` job. Neither builds anything. Each one:
+
+1. checks out the commit the previous job deployed and runs `verify-commit.sh` (on main, ci green) before it asks for AWS credentials;
+2. assumes its own account's `autopilot-<env>-github-deploy` role (OIDC subject `environment:<env>`);
+3. runs `tools/deploy/promote-images.sh`: `skopeo copy --all --preserve-digests` of each of the five images, by the digest the previous job reported, from the previous account's registry into its own, tagged with the commit sha; it refuses if the copy's digest differs from the source digest or the tag already holds another digest, then runs this registry's own scan gate (CRITICAL stops it);
+4. deploys exactly as dev does (platform, migrate, services, smoke, rollback to its own last good release).
+
+A job is skipped until `AWS_<ENV>_ACCOUNT_ID` is set. A failed smoke test rolls that environment back and fails the job, so the next environment never starts. Set the same variables as for dev under `AWS_STAGING_*` and `AWS_PROD_*`. Every job also passes all three account ids to `cdk`, and the app refuses to synthesize once staging or prod has an account unless dev and prod have one too.
+
+Set up once, in GitHub: the `prod` environment needs required reviewers (the approval gate before anything reaches production) and `staging` and `prod` need the deployment branch rule `main`. In AWS, deploy the platform and CI stacks of the earlier environment with the next account configured first: that is what adds the registry's pull policy for the next deploy role and gives that role read access to the earlier registry. Deploy order for a new account is therefore: previous environment's platform stack (with `CDK_<NEXT>_ACCOUNT` set), then the new account's CI stack, then run the workflow.
+
+Not verified against AWS: cross-account pulls from the KMS-encrypted repositories (the pull policy grants ECR actions only; if the first promotion fails with a KMS error, the repository key policy needs a `kms:Decrypt` statement for the next deploy role, via `ecr.<region>.amazonaws.com` only) and the runner's `skopeo` (preinstalled on the GitHub-hosted Ubuntu images; the script fails at its first call if absent).
+
 ## Not done here
 
-Staging and prod promotion (copy by digest from the previous environment's registry, with a required reviewer on `prod`) comes with the staging environment. `images.yml` still audits egress rather than blocking.
+`harden-runner` stays in audit mode in `deploy.yml` and `images.yml`: the block list needs the endpoint list from a first real run (Docker Hub, ECR in each account, STS, CloudFormation, npm). Once a run has produced it, switch `egress-policy: block` with `allowed-endpoints`. Until then the permissions, the commit check and the OIDC subject are the controls.

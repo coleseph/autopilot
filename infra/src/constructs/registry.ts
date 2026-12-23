@@ -1,5 +1,6 @@
 import { Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as ecr from 'aws-cdk-lib/aws-ecr';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
 
@@ -72,6 +73,32 @@ export class Registry extends Construct {
         ] as const,
     );
     this.repositories = Object.fromEntries(entries) as Record<ImageName, ecr.Repository>;
+  }
+
+  /**
+   * Lets the next environment's deploy role pull these images, so promotion copies by digest instead
+   * of rebuilding (T-702 section 9). The principal is the account root narrowed by `aws:PrincipalArn`,
+   * so the policy is valid before that role exists; no other role in that account, and no push, is
+   * allowed. Cross-account pulls from a KMS-encrypted repository are untested until a real promotion.
+   */
+  public allowPromotionTo(account: string, deployRoleName: string): void {
+    for (const repo of Object.values(this.repositories)) {
+      repo.addToResourcePolicy(
+        new iam.PolicyStatement({
+          sid: 'PromotionPull',
+          principals: [new iam.AccountPrincipal(account)],
+          actions: [
+            'ecr:BatchCheckLayerAvailability',
+            'ecr:BatchGetImage',
+            'ecr:DescribeImages',
+            'ecr:GetDownloadUrlForLayer',
+          ],
+          conditions: {
+            ArnEquals: { 'aws:PrincipalArn': `arn:aws:iam::${account}:role/${deployRoleName}` },
+          },
+        }),
+      );
+    }
   }
 
   /** `<repo uri>@sha256:...` for a task definition. */
