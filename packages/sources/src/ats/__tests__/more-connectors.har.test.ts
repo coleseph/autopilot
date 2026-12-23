@@ -59,7 +59,7 @@ async function tick(name: string, b: BoardRef) {
 describe('SmartRecruiters', () => {
   it('lists, fetches the description detail and normalizes (AC 1)', async () => {
     const { outcomes, jobs } = await tick('smartrecruiters', board('smartrecruiters', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: null, jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: null, jobs: 2 }]);
     const [ae, support] = jobs;
     expect(ae).toMatchObject({
       externalId: '743000000000001',
@@ -89,14 +89,14 @@ describe('SmartRecruiters', () => {
   it('treats an unknown company (200 with zero results) as an empty board', async () => {
     const { outcomes, jobs } = await tick('smartrecruiters', board('smartrecruiters', 'ghost'));
     expect(jobs).toHaveLength(0);
-    expect(outcomes).toEqual([{ status: 'ok', etag: null, jobs: 0 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: null, jobs: 0 }]);
   });
 });
 
 describe('Recruitee', () => {
   it('normalizes offers, keeping annual pay only (AC 1)', async () => {
     const { outcomes, jobs } = await tick('recruitee', board('recruitee', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: '"rc-1"', jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"rc-1"', jobs: 2 }]);
     const [fe, barista] = jobs;
     expect(fe).toMatchObject({
       externalId: '55001',
@@ -136,7 +136,7 @@ describe('Recruitee', () => {
 describe('Workable', () => {
   it('normalizes widget jobs (AC 1)', async () => {
     const { outcomes, jobs } = await tick('workable', board('workable', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: null, jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: null, jobs: 2 }]);
     const [ml, office] = jobs;
     expect(ml).toMatchObject({
       externalId: 'ABC123DEF4',

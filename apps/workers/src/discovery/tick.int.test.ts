@@ -106,9 +106,16 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
     );
     expect(board.rows[0]).toEqual({ etag: '"r1"', health: 'ok' });
 
-    await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL');
+    await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL, due_at = NULL');
     const second = await runDiscovery(data, registry, runtime);
     expect(second).toMatchObject({ boards: 1, notModified: 1, jobs: 0 });
+    // T-714 §3.2: an unchanged board is checked 1.5 times less often, at a jittered due time.
+    const cadence = await tdb.pool.query<{ refresh_interval_s: number; due: boolean }>(
+      `SELECT refresh_interval_s,
+              due_at BETWEEN now() + interval '80 minutes' AND now() + interval '100 minutes' AS due
+         FROM company_boards`,
+    );
+    expect(cadence.rows[0]).toEqual({ refresh_interval_s: 5400, due: true });
   });
   it('closes jobs only after two complete listings without them, and never on an empty refresh (T-307, T-706)', async () => {
     const make = (
@@ -132,7 +139,9 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
         )
       ).rows.map((r) => r.title);
     const rerun = async (list: { id: string; title: string }[]): Promise<void> => {
-      await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL, etag = NULL');
+      await tdb.pool.query(
+        'UPDATE company_boards SET last_checked_at = NULL, due_at = NULL, etag = NULL',
+      );
       await runDiscovery(data, registry, make(list));
     };
 

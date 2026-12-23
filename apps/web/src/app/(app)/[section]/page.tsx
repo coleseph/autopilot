@@ -1,6 +1,5 @@
 import { EmptyState } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findSection, NAV_SECTIONS } from '../../../lib/nav.js';
 
@@ -24,15 +23,6 @@ export default async function SectionPage({ params }: Props) {
     <>
       <h1>{section.label}</h1>
       <p>{section.summary}</p>
-      {section.slug === 'settings' ? (
-        <nav aria-label="Settings sections">
-          <ul>
-            <li>
-              <Link href="/settings/support">Support access</Link>
-            </li>
-          </ul>
-        </nav>
-      ) : null}
       <EmptyState title={section.emptyTitle} description={section.emptyDescription} />
     </>
   );

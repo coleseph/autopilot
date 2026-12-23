@@ -1,4 +1,16 @@
-import { Badge, EmptyState, ErrorState } from '@autopilot/ui';
+import {
+  Badge,
+  Board,
+  BoardCard,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  FilterBar,
+  LinkTabs,
+  PageHeader,
+  Select,
+  type Column,
+} from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PipelineUnavailableError, getPipelineSource } from '../../../pipeline/source.js';
@@ -29,20 +41,14 @@ const one = (v: string | string[] | undefined): string | undefined =>
 
 const when = (iso: string): string => iso.slice(0, 10);
 
-function Row({ a }: { a: PipelineApplication }) {
+const tone = (a: PipelineApplication) => (a.state === 'needs_you' ? 'attention' : 'neutral');
+
+function Meta({ a }: { a: PipelineApplication }) {
   return (
-    <li>
-      <Link href={`/applications/${a.id}`}>
-        {a.title}, {a.company}
-      </Link>
-      <p>
-        <Badge tone={a.state === 'needs_you' ? 'attention' : 'neutral'}>
-          {STATE_LABEL[a.state]}
-        </Badge>{' '}
-        {a.strength === null ? null : <>Strength {clampScore(a.strength)} of 100. </>}
-        Updated {when(a.updatedAt)}.
-      </p>
-    </li>
+    <>
+      {a.strength === null ? null : <span>Strength {clampScore(a.strength)} of 100</span>}
+      <span>Updated {when(a.updatedAt)}</span>
+    </>
   );
 }
 
@@ -59,7 +65,7 @@ export default async function ApplicationsPage({ searchParams }: Props) {
     if (!(e instanceof PipelineUnavailableError)) throw e;
     return (
       <>
-        <h1>Applications</h1>
+        <PageHeader title="Applications" />
         <ErrorState
           title="Applications are not available yet"
           description="This screen is not connected to your applications yet. Nothing was changed."
@@ -70,10 +76,17 @@ export default async function ApplicationsPage({ searchParams }: Props) {
   if (apps.length === 0) {
     return (
       <>
-        <h1>Applications</h1>
+        <PageHeader
+          title="Applications"
+          actions={
+            <a className="ap-button" href="/jobs">
+              Find jobs
+            </a>
+          }
+        />
         <EmptyState
           title="No applications yet"
-          description="Applications you queue or submit are tracked here with their timeline and submitted files."
+          description="Applications you queue or submit are tracked here with their timeline and submitted files. Save a job to start."
         />
       </>
     );
@@ -86,109 +99,129 @@ export default async function ApplicationsPage({ searchParams }: Props) {
     if (column !== '') p.set('column', column);
     return `/applications?${p.toString()}`;
   };
+  const sortHref = (key: string) => {
+    const p = new URLSearchParams();
+    p.set('view', 'table');
+    p.set('sort', key);
+    if (profile !== '') p.set('profile', profile);
+    if (column !== '') p.set('column', column);
+    return `/applications?${p.toString()}`;
+  };
+  const columns: readonly Column<PipelineApplication>[] = [
+    {
+      key: 'title',
+      header: 'Role',
+      cell: (a) => <Link href={`/applications/${a.id}`}>{a.title}</Link>,
+    },
+    { key: 'company', header: 'Company', sortable: true, cell: (a) => a.company },
+    { key: 'profile', header: 'Profile', cell: (a) => a.profile },
+    {
+      key: 'lane',
+      header: 'Lane',
+      cell: (a) => (a.lane === null ? 'Not set' : LANE_LABEL[a.lane]),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (a) => (
+        <Badge tone={tone(a)}>
+          {STATE_LABEL[a.state]} ({columnOf(a.state).label})
+        </Badge>
+      ),
+    },
+    {
+      key: 'strength',
+      header: 'Strength',
+      sortable: true,
+      cell: (a) => (a.strength === null ? 'Not scored' : `${clampScore(a.strength)} of 100`),
+    },
+    { key: 'updated', header: 'Updated', sortable: true, cell: (a) => when(a.updatedAt) },
+  ];
   return (
     <>
-      <h1>Applications</h1>
-      <p>Your pipeline from queued to offer.</p>
-      <nav aria-label="Pipeline view">
-        <ul>
-          <li>
-            <Link href={link('board')} aria-current={view === 'board' ? 'page' : undefined}>
-              Board
-            </Link>
-          </li>
-          <li>
-            <Link href={link('table')} aria-current={view === 'table' ? 'page' : undefined}>
-              Table
-            </Link>
-          </li>
-        </ul>
-      </nav>
-      <form method="get" action="/applications" aria-label="Filter applications">
+      <PageHeader
+        title="Applications"
+        description="Your pipeline from queued to offer."
+        actions={
+          <a className="ap-button" href="/jobs">
+            Find jobs
+          </a>
+        }
+      />
+      <LinkTabs
+        label="Pipeline view"
+        items={[
+          { href: link('board'), label: 'Board', current: view === 'board' },
+          { href: link('table'), label: 'Table', current: view === 'table' },
+        ]}
+      />
+      <FilterBar label="Filter applications">
         <input type="hidden" name="view" value={view} />
         <label htmlFor="f-profile">Profile</label>
-        <select id="f-profile" name="profile" defaultValue={profile}>
+        <Select id="f-profile" name="profile" defaultValue={profile}>
           <option value="">All profiles</option>
           {profilesOf(apps).map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
           ))}
-        </select>
+        </Select>
         <label htmlFor="f-column">Stage</label>
-        <select id="f-column" name="column" defaultValue={column}>
+        <Select id="f-column" name="column" defaultValue={column}>
           <option value="">All stages</option>
           {PIPELINE_COLUMNS.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
         {view === 'table' ? (
           <>
             <label htmlFor="f-sort">Sort by</label>
-            <select id="f-sort" name="sort" defaultValue={sort}>
+            <Select id="f-sort" name="sort" defaultValue={sort}>
               <option value="updated">Last updated</option>
               <option value="strength">Strength</option>
               <option value="company">Company</option>
-            </select>
+            </Select>
           </>
         ) : null}
-        <button type="submit">Apply</button>
-      </form>
+      </FilterBar>
       {shown.length === 0 ? (
         <EmptyState title="Nothing matches" description="Try a different profile or stage." />
       ) : view === 'board' ? (
-        <div>
-          {buildBoard(shown).map(({ column: c, items }) => (
-            <section key={c.id} aria-labelledby={`col-${c.id}`}>
-              <h2 id={`col-${c.id}`}>
-                {c.label} ({items.length})
-              </h2>
-              {items.length === 0 ? (
-                <p>None.</p>
+        <Board
+          label="Applications by stage"
+          columns={buildBoard(shown).map(({ column: c, items }) => ({
+            id: c.id,
+            title: c.label,
+            count: items.length,
+            children:
+              items.length === 0 ? (
+                <li>None.</li>
               ) : (
-                <ul>
-                  {items.map((a) => (
-                    <Row key={a.id} a={a} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
+                items.map((a) => (
+                  <BoardCard
+                    key={a.id}
+                    href={`/applications/${a.id}`}
+                    title={`${a.title}, ${a.company}`}
+                    status={<Badge tone={tone(a)}>{STATE_LABEL[a.state]}</Badge>}
+                    meta={<Meta a={a} />}
+                  />
+                ))
+              ),
+          }))}
+        />
       ) : (
-        <table>
-          <caption>Applications ({shown.length})</caption>
-          <thead>
-            <tr>
-              <th scope="col">Role</th>
-              <th scope="col">Company</th>
-              <th scope="col">Profile</th>
-              <th scope="col">Lane</th>
-              <th scope="col">Status</th>
-              <th scope="col">Strength</th>
-              <th scope="col">Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {buildTable(shown, sort).map((a) => (
-              <tr key={a.id}>
-                <th scope="row">
-                  <Link href={`/applications/${a.id}`}>{a.title}</Link>
-                </th>
-                <td>{a.company}</td>
-                <td>{a.profile}</td>
-                <td>{a.lane === null ? 'Not set' : LANE_LABEL[a.lane]}</td>
-                <td>
-                  {STATE_LABEL[a.state]} ({columnOf(a.state).label})
-                </td>
-                <td>{a.strength === null ? 'Not scored' : `${clampScore(a.strength)} of 100`}</td>
-                <td>{when(a.updatedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          id="applications-table"
+          caption={`Applications (${shown.length})`}
+          columns={columns}
+          rows={buildTable(shown, sort)}
+          rowKey={(a) => a.id}
+          sort={{ key: sort === 'updated' ? 'updated' : sort, dir: 'desc' }}
+          sortHref={sortHref}
+          empty={null}
+        />
       )}
     </>
   );

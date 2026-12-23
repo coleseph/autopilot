@@ -42,6 +42,30 @@ export interface EnvConfig {
   readonly autoRunnerApiUrl: string | undefined;
   /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
   readonly autoRunnerApiCertificateArn: string | undefined;
+  /**
+   * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
+   * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
+   * without them (tests, a fresh account) still works.
+   */
+  readonly services: ServicesInputs;
+}
+
+export interface ServicesInputs {
+  /** Product domain; `app.<domain>`, `api.<domain>` and `admin.<domain>` are the service hosts. */
+  readonly domain: string | undefined;
+  /** ACM certificate for the internal admin ALB (`admin.<domain>`). */
+  readonly adminCertificateArn: string | undefined;
+  readonly workosClientId: string | undefined;
+  /** WorkOS organization that holds staff SSO connections (admin sign-in). */
+  readonly workosStaffOrgId: string | undefined;
+  /** Company email domain staff sign in with. */
+  readonly staffEmailDomain: string | undefined;
+  /** Comma list of reviewed FIDO2 security-key AAGUIDs; empty means nobody can enrol. */
+  readonly hardwareKeyAaguids: string;
+  /** `live` once `privacy.breakglass_review` has run green here (CO-15): lets admin invoke the broker. */
+  readonly breakglassReview: 'live' | undefined;
+  /** Extension redirect URIs the pairing page accepts (comma list). */
+  readonly extensionRedirectUris: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -76,6 +100,17 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     alertEmail: lookup(`${name}AlertEmail`),
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
+    services: {
+      domain: lookup(`${name}Domain`),
+      adminCertificateArn: lookup(`${name}AdminCertificateArn`),
+      workosClientId: lookup(`${name}WorkosClientId`),
+      workosStaffOrgId: lookup(`${name}WorkosStaffOrgId`),
+      staffEmailDomain: lookup(`${name}StaffEmailDomain`),
+      hardwareKeyAaguids: lookup(`${name}HardwareKeyAaguids`) ?? '',
+      breakglassReview:
+        lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
+      extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+    },
   };
   if (name === 'prod') {
     return {

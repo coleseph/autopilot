@@ -72,6 +72,20 @@ export class Breakglass extends Construct {
     );
   }
 
+  /**
+   * Lets the admin console's task role invoke the broker (CO-15). The services stack calls this only
+   * once `breakglassReview` is `live`: the review job has run green in this environment.
+   */
+  grantConsoleInvoke(role: iam.IRole): void {
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'InvokeBreakglassBroker',
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.broker.functionArn],
+      }),
+    );
+  }
+
   /** Lets a role invoke the review function and nothing else of the break-glass set. */
   grantReviewInvoke(role: iam.IRole): void {
     role.addToPrincipalPolicy(

@@ -558,14 +558,18 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
-    // The prefilled draft hydrates after first paint; fill only once it has landed,
-    // or hydration overwrites (or appends to) what we typed.
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.value ===
-        'Two weeks.',
-    );
-    await page.getByLabel('Your answer').fill('One month');
+    // The prefilled draft hydrates after first paint, and hydration can reset or append to what
+    // was typed. Wait until React owns the textarea (it attaches a fiber key on hydrate), then
+    // fill and check that the value stuck before going on.
+    await page.waitForFunction(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('textarea[name="text"]');
+      return (
+        el?.value === 'Two weeks.' && Object.keys(el).some((k) => k.startsWith('__reactFiber'))
+      );
+    });
+    const answer = page.getByLabel('Your answer');
+    await answer.fill('One month');
+    await expect.poll(() => answer.inputValue()).toBe('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
     await page.getByRole('status').waitFor();
@@ -594,7 +598,7 @@ describe('applications pipeline (T-505)', () => {
     await page.locator('h1').waitFor();
     const text = await page.locator('main').innerText();
     for (const label of Object.values(STATE_LABEL)) expect(text, label).toContain(label);
-    expect(await page.locator('main section h2').count()).toBe(PIPELINE_COLUMNS.length);
+    expect(await page.locator('.ap-board__column h2').count()).toBe(PIPELINE_COLUMNS.length);
     expect(await axe(page)).toEqual([]);
     await page.close();
   });
@@ -1853,6 +1857,279 @@ describe('experience bank (T-721)', () => {
       .first()
       .waitFor();
     expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+});
+
+describe('settings security (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000b1';
+  const DEVICE = '0190f000-0000-7000-8000-0000000000b2';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let sessions: { id: string; current: boolean }[] = [];
+  let devices: string[] = [];
+  const calls: string[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/auth/sessions' && req.method === 'GET') {
+        send(200, {
+          items: sessions.map((s) => ({
+            id: s.id,
+            current: s.current,
+            createdAt: '2026-12-19T00:00:00.000Z',
+            lastActiveAt: '2026-12-19T01:00:00.000Z',
+            authMethod: 'passkey',
+            device: s.current ? 'Chrome on macOS' : 'Safari on iPhone',
+            ipPrefix: '203.0.113.0/24',
+          })),
+        });
+      } else if (url === '/v1/auth/devices' && req.method === 'GET') {
+        send(200, {
+          items: devices.map((id) => ({
+            pairingId: id,
+            deviceLabel: 'Chrome extension',
+            pairedAt: '2026-12-18T00:00:00.000Z',
+            lastRefreshAt: '2026-12-19T00:00:00.000Z',
+          })),
+        });
+      } else if (url === '/v1/auth/sessions/revoke-others' && req.method === 'POST') {
+        if (!(req.headers.cookie ?? '').includes('__Host-ap_stepup=ok')) {
+          send(403, {
+            error: {
+              code: 'step_up_required',
+              message: 'Recent authentication required',
+              traceId: 't',
+            },
+          });
+        } else {
+          sessions = sessions.filter((s) => s.current);
+          send(200, { revoked: 1 });
+        }
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else if (url.startsWith('/v1/auth/sessions/') && req.method === 'DELETE') {
+        sessions = sessions.filter((s) => url !== `/v1/auth/sessions/${s.id}`);
+        send(200, { ok: true });
+      } else if (url.startsWith('/v1/auth/devices/') && req.method === 'DELETE') {
+        devices = [];
+        send(200, { ok: true });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    sessions = [
+      { id: 'sess-current', current: true },
+      { id: 'sess-other', current: false },
+    ];
+    devices = [DEVICE];
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('lists sessions and paired devices, marks this session, and has no axe violations', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/security`);
+    await page.getByRole('heading', { name: 'Where you are signed in' }).waitFor();
+    expect(await page.getByText('This session', { exact: true }).count()).toBe(1);
+    expect(await page.getByText('Safari on iPhone').count()).toBe(1);
+    expect(await page.getByText('Chrome extension').count()).toBe(1);
+    expect(await page.getByRole('button', { name: 'Sign out this session' }).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('signs out one other session and removes a device', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/security`);
+    await page.getByRole('button', { name: 'Sign out this session' }).click();
+    await page.getByRole('status').waitFor();
+    expect(calls).toContain('DELETE /v1/auth/sessions/sess-other');
+    await page.getByRole('button', { name: 'Remove this device' }).click();
+    await page.getByText('That device can no longer use your account.').waitFor();
+    expect(calls).toContain(`DELETE /v1/auth/devices/${DEVICE}`);
+    await context.close();
+  });
+
+  it('asks for step-up when the API does, then resumes signing out the other sessions', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/security`);
+    await page.getByRole('button', { name: 'Sign out all other sessions' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: /Confirm and sign out other sessions/ }).click();
+    await page.getByText('Every other session is signed out.').waitFor();
+    expect(sessions).toEqual([{ id: 'sess-current', current: true }]);
+    await context.close();
+  });
+});
+
+describe('settings billing (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000c1';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let plan: 'free' | 'pro' = 'free';
+  const calls: string[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/billing' && req.method === 'GET') {
+        send(200, {
+          plan,
+          catalogVersion: 1,
+          entitlements:
+            plan === 'pro'
+              ? { dailyCap: 10, weeklyCap: 50, voiceMinutesMonth: 120, agentDraftsWeek: 20 }
+              : { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 10, agentDraftsWeek: 3 },
+          subscription:
+            plan === 'pro'
+              ? {
+                  status: 'active',
+                  periodEnd: '2027-01-19T00:00:00.000Z',
+                  cancelAtPeriodEnd: false,
+                }
+              : null,
+        });
+      } else if (url === '/v1/billing/checkout' && req.method === 'POST') {
+        send(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+      } else if (url === '/v1/billing/portal' && req.method === 'POST') {
+        if (!(req.headers.cookie ?? '').includes('__Host-ap_stepup=ok')) {
+          send(403, {
+            error: {
+              code: 'step_up_required',
+              message: 'Recent authentication required',
+              traceId: 't',
+            },
+          });
+        } else {
+          send(200, { url: 'https://billing.stripe.com/p/session/test_1' });
+        }
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    plan = 'free';
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  const stubStripe = (page: Page) =>
+    page.route(/^https:\/\/(checkout|billing)\.stripe\.com\/.*$/, (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe</h1>' }),
+    );
+
+  it('shows the free plan and its limits, and upgrading goes to Stripe Checkout', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await stubStripe(page);
+    await page.goto(`${webBase}/settings/billing`);
+    await page.getByRole('heading', { name: 'What your plan includes' }).waitFor();
+    expect(await page.getByText('Applications a day').count()).toBe(1);
+    expect(await page.getByRole('button', { name: 'Manage payment and plan' }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Upgrade to Pro' }).click();
+    await page.waitForURL('https://checkout.stripe.com/**');
+    expect(calls).toContain('POST /v1/billing/checkout');
+    await context.close();
+  });
+
+  it('the paid plan shows its renewal date, and the portal asks for step-up then opens', async () => {
+    plan = 'pro';
+    const context = await signedIn();
+    const page = await context.newPage();
+    await stubStripe(page);
+    await page.goto(`${webBase}/settings/billing`);
+    await page.getByText(/Your plan renews on/).waitFor();
+    expect(await page.getByRole('button', { name: 'Upgrade to Pro' }).count()).toBe(0);
+    await page.getByRole('button', { name: 'Manage payment and plan' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: /Confirm and open the billing portal/ }).click();
+    await page.waitForURL('https://billing.stripe.com/**');
     await context.close();
   });
 });
