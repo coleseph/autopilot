@@ -228,7 +228,13 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     }));
     const second = await withUserTx(db, user, async (tx) => {
       const c = counting(tx);
-      const out = await saveMatches(c.tx, user, profile, scored.slice(0, 1), filtered);
+      const out = await saveMatches(
+        c.tx,
+        user,
+        profile,
+        [...scored.slice(0, 1), ...scored.slice(0, 1)],
+        filtered,
+      );
       expect(out).toEqual({ upserted: 1, filteredExisting: 2 });
       return c.count();
     });
@@ -253,7 +259,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     ).rejects.toThrow();
   });
 
-  it('upserts 600 embeddings in 2 statements', async () => {
+  it('upserts 600 embeddings in 6 statements of 100', async () => {
     const jobIds = (
       await tdb.pool.query<{ id: string }>(
         'SELECT id FROM jobs WHERE board_id = $1 ORDER BY external_id LIMIT 600',
@@ -274,7 +280,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
       await upsertJobEmbeddings(c.tx, rows.slice(0, 10)); // re-run: same rows, one statement
       return c.count();
     });
-    expect(statements).toBe(3);
+    expect(statements).toBe(7);
     const stored = await tdb.pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM job_embeddings WHERE model = 'voyage-4-lite'",
     );

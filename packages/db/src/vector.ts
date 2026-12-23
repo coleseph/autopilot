@@ -73,7 +73,12 @@ export interface JobEmbeddingWrite {
   readonly contentHash: string;
 }
 
-/** T-714 §5: one multi-row upsert per 500 embeddings. */
+/**
+ * T-714 §5: one multi-row upsert per 100 embeddings. A 1,024-dim vector is about 10 KB of JSON, so
+ * 100 keeps each statement near 1 MB instead of 5 MB.
+ */
+export const EMBEDDING_WRITE_CHUNK = 100;
+
 export async function upsertJobEmbeddings(
   tx: Tx,
   rows: readonly JobEmbeddingWrite[],
@@ -90,7 +95,7 @@ export async function upsertJobEmbeddings(
     vector: toVectorLiteral(r.vector),
     content_hash: r.contentHash,
   }));
-  for (const chunk of chunks(all)) {
+  for (const chunk of chunks(all, EMBEDDING_WRITE_CHUNK)) {
     await tx.execute(sql`
       INSERT INTO job_embeddings (job_id, model, vector, content_hash)
       SELECT r.job_id, r.model, r.vector::vector, r.content_hash

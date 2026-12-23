@@ -387,7 +387,7 @@ export async function saveMatches(
          AND m.status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
-  return { upserted: scored.length, filteredExisting };
+  return { upserted: rows.length, filteredExisting };
 }
 
 export interface MatchRow {
