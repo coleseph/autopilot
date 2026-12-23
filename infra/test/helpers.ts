@@ -1,4 +1,4 @@
-import type { Stack } from 'aws-cdk-lib';
+import { NestedStack, type Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { buildApp, type BuiltApp } from '../src/app.js';
 import { newApp } from '../src/flags.js';
@@ -26,7 +26,12 @@ export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp 
 }
 
 export function allStacks(built: BuiltApp): Stack[] {
-  return Object.values(built.stacks).flatMap((s) => [s.platform, s.ci]);
+  return Object.values(built.stacks).flatMap((s) => [
+    s.platform,
+    s.ci,
+    ...(s.services ? [s.services] : []),
+    ...(s.mail ? [s.mail] : []),
+  ]);
 }
 
 export type CfnResource = { Type: string; Properties?: Record<string, unknown> };
@@ -50,3 +55,24 @@ export const RUNNER_CONTEXT: Record<string, string> = {
   prodAutoRunnerApiCertificateArn:
     'arn:aws:acm:us-east-1:222222222222:certificate/22222222-2222-2222-2222-222222222222',
 };
+
+/** Context that deploys the services stack in dev (domain, both certificates, WorkOS values). */
+export const SERVICES_CONTEXT: Record<string, string> = {
+  ...TEST_CONTEXT,
+  devDomain: 'dev.example.test',
+  devAdminCertificateArn:
+    'arn:aws:acm:us-east-1:111111111111:certificate/33333333-3333-3333-3333-333333333333',
+  devWorkosClientId: 'client_test',
+  devWorkosStaffOrgId: 'org_test',
+  devStaffEmailDomain: 'example.test',
+};
+
+/** The nested stacks under a stack (resources CloudFormation counts separately). */
+export function nestedStacks(stack: Stack): NestedStack[] {
+  return stack.node.findAll().filter((n): n is NestedStack => n instanceof NestedStack);
+}
+
+/** Every resource of a stack and of its nested stacks, for assertions that do not care where it lives. */
+export function allResources(stack: Stack): [string, CfnResource][] {
+  return [stack, ...nestedStacks(stack)].flatMap((s) => resources(s));
+}

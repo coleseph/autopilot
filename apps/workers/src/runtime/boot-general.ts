@@ -21,18 +21,39 @@ import {
   taxonomyExemplars,
 } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
+import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
+import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { SESv2Client } from '@aws-sdk/client-sesv2';
+import { SQSClient } from '@aws-sdk/client-sqs';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
+import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
-import { MemoryEmailSender, MemoryPushSender, type NotifyDeps } from '../notify/index.js';
+import {
+  MemoryEmailSender,
+  MemoryPushSender,
+  createPushGone,
+  createPushTargetLoader,
+  createSesEmailSender,
+  createSqsQueue,
+  createWebPushSender,
+  lazyPushTransport,
+  loadVapid,
+  parseAllowList,
+  restrictEmailSender,
+  restrictPushTargets,
+  type EventDeps,
+  type NotifyDeps,
+  type QueueLike,
+} from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
-import { registerResumeImport } from '../resume/index.js';
+import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
   buildModels,
@@ -129,6 +150,40 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
   };
 }
 
+/**
+ * T-716: the upload scan. Needs the buckets and a scanner. Outside dev and test a missing clamd
+ * leaves `files.scan` unhandled, so uploads stay pending and nothing is promoted (fail closed,
+ * AC 3); dev and test fall back to the EICAR-only scanner.
+ */
+function buildFilesScan(ctx: WorkerCtx) {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('files.scan');
+    return undefined;
+  }
+  let scanner: Scanner;
+  if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
+    scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
+  } else if (isLocalEnv(cfg.ENV)) {
+    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
+    scanner = createEicarScanner();
+  } else {
+    ctx.disabled.push('files.scan');
+    return undefined;
+  }
+  return registerFilesScan({
+    data: ctx.data,
+    scanner,
+    store: createS3ScanStore({
+      client: s3Client(ctx),
+      quarantineBucket: cfg.S3_QUARANTINE_BUCKET ?? '',
+      cleanBucket: cfg.S3_DOCUMENTS_BUCKET ?? '',
+      ...(cfg.KMS_OBJECTS_KEY_ID === undefined ? {} : { kmsKeyId: cfg.KMS_OBJECTS_KEY_ID }),
+    }),
+    limit: createLimiter(4),
+  });
+}
+
 /** T-508: plan sync from Stripe. */
 function buildBillingSync(ctx: WorkerCtx) {
   const { cfg } = ctx;
@@ -143,27 +198,79 @@ function buildBillingSync(ctx: WorkerCtx) {
   });
 }
 
-/** T-509: dev and test deliver to memory; the real senders are T-717. */
-function buildNotify(ctx: WorkerCtx): NotifyDeps | undefined {
-  if (!isLocalEnv(ctx.cfg.ENV)) {
-    ctx.disabled.push('notify.*'); // the real senders are T-717
-    return undefined;
+/**
+ * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
+ * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
+ * through web-push, and the bounce queue is drained into the suppression list. Without it, dev and
+ * test deliver to memory, and anywhere else the notify topics stay unhandled (the outbox keeps the
+ * rows), so nothing is ever sent through a stand-in.
+ */
+function buildNotify(
+  ctx: WorkerCtx,
+): { notify: NotifyDeps; events?: { deps: EventDeps; queue: QueueLike } } | undefined {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'notify')) {
+    if (!isLocalEnv(cfg.ENV)) {
+      ctx.disabled.push('notify.*');
+      return undefined;
+    }
+    localOnly(ctx, 'in-memory notification senders', 'memory-notify-senders');
+    return {
+      notify: { data: ctx.data, email: new MemoryEmailSender(), push: new MemoryPushSender() },
+    };
   }
-  localOnly(ctx, 'in-memory notification senders', 'memory-notify-senders');
-  return { data: ctx.data, email: new MemoryEmailSender(), push: new MemoryPushSender() };
+  const keys = cfg.NOTIFY_KEYS ?? [];
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_NOTIFY_KEY_ID, 'push subscriptions', 'notify');
+  const secrets = ctx.clients.secrets ?? new SecretsManagerClient(ctx.region);
+  const vapidId = cfg.NOTIFY_VAPID_SECRET_ID ?? '';
+  const count = (name: string): void => {
+    ctx.log.info('notify counter', { event: name });
+  };
+  // Outside prod only test recipients get anything (empty lists refuse everyone).
+  const restricted = cfg.ENV !== 'prod';
+  const allow = parseAllowList(cfg.NOTIFY_ALLOW_EMAILS, cfg.NOTIFY_ALLOW_USER_IDS);
+  const ses = createSesEmailSender({
+    client: ctx.clients.ses ?? new SESv2Client(ctx.region),
+    from: cfg.SES_FROM_ADDRESS ?? '',
+    configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
+    appOrigin: new URL(cfg.WEB_ORIGIN).origin,
+    onMetric: count,
+  });
+  const targets = createPushTargetLoader({
+    data: ctx.data,
+    kms,
+    notifyKeyId: keyId,
+    onSkipped: () => {
+      count('notify.push.skipped');
+    },
+  });
+  const notify: NotifyDeps = {
+    data: ctx.data,
+    email: restricted ? restrictEmailSender(ses, allow, count) : ses,
+    push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+    pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
+    pushGone: createPushGone(ctx.data),
+    notifyKeys: keys,
+    log: ctx.log,
+  };
+  const queue = createSqsQueue(
+    ctx.clients.sqs ?? new SQSClient(ctx.region),
+    cfg.NOTIFY_EVENTS_QUEUE_URL ?? '',
+  );
+  return { notify, events: { deps: { data: ctx.data, keys, onMetric: count }, queue } };
 }
 
 /**
- * T-203: refused until the import key exists (watchdog decision, option b). The general role cannot
- * unwrap user DEKs, so the import fails at extraction with a code the user sees, and no file is read.
+ * T-203: still refused until the worker can read the stored file and reach the sandbox (the next
+ * PR); the key side exists (ADR-0026 amendment, per-import keys under the import CMK). The import
+ * fails at extraction with a code the user sees, and no file is read.
  */
 function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import'); // fails closed until the import key
+  ctx.disabled.push('workflow.resume_import'); // fails closed until file read and sandbox
+  const refuse = () => Promise.reject(new WorkerCompositionError('resume import is not wired yet'));
   return registerResumeImport({
     data: ctx.data,
-    keys: {
-      get: () => Promise.reject(new WorkerCompositionError('resume import has no key yet')),
-    },
+    importKeys: { create: refuse, open: refuse },
     readFile: () => Promise.resolve(new Uint8Array()),
     extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
     gateway,
@@ -175,13 +282,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   const voice = buildVoice(ctx);
+  const filesScan = buildFilesScan(ctx);
   const billingSync = buildBillingSync(ctx);
-  const notify = buildNotify(ctx);
+  const built = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
     data,
     workflows: {
       resumeImport: failClosedResumeImport(ctx, gateway),
+      resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
       prepareAnswers: registerPrepareAnswers({
         data,
@@ -201,9 +310,11 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       prepPack: registerPrepPack({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
+      ...(filesScan ? { filesScan } : {}),
       ...(billingSync ? { billingSync } : {}),
     },
-    ...(notify ? { notify } : {}),
+    ...(built ? { notify: built.notify } : {}),
+    ...(built?.events ? { notifyEvents: built.events } : {}),
     ...(gmail ? { gmail } : {}),
   };
 }

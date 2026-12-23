@@ -45,7 +45,10 @@ export {
 export {
   DAY_MS,
   HOUR_MS,
-  runScheduledJobs,
+  createScheduler,
+  SCHEDULER_RUN_EVENT,
+  type Scheduler,
+  type SchedulerOptions,
   type ScheduledJob,
   type ScheduledJobs,
 } from './scheduled.js';

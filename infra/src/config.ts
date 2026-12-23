@@ -42,6 +42,38 @@ export interface EnvConfig {
   readonly autoRunnerApiUrl: string | undefined;
   /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
   readonly autoRunnerApiCertificateArn: string | undefined;
+  /**
+   * The sending domain for email (T-717 part 5), such as `mail.example.com`. Unset means no SES
+   * identity is created and the workers keep the memory sender (staging before DNS is ready).
+   * Alerts and notices are sent from `notify@<mailDomain>`; bounces return to `bounce.<mailDomain>`.
+   */
+  readonly mailDomain: string | undefined;
+  /**
+   * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
+   * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
+   * without them (tests, a fresh account) still works.
+   */
+  readonly services: ServicesInputs;
+}
+
+export interface ServicesInputs {
+  /** Product domain; `app.<domain>`, `api.<domain>` and `admin.<domain>` are the service hosts. */
+  readonly domain: string | undefined;
+  /** ACM certificate for the internal admin ALB (`admin.<domain>`). */
+  readonly adminCertificateArn: string | undefined;
+  readonly workosClientId: string | undefined;
+  /** WorkOS organization that holds staff SSO connections (admin sign-in). */
+  readonly workosStaffOrgId: string | undefined;
+  /** Company email domain staff sign in with. */
+  readonly staffEmailDomain: string | undefined;
+  /** Comma list of reviewed FIDO2 security-key AAGUIDs; empty means nobody can enrol. */
+  readonly hardwareKeyAaguids: string;
+  /** `live` once `privacy.breakglass_review` has run green here (CO-15): lets admin invoke the broker. */
+  readonly breakglassReview: 'live' | undefined;
+  /** Extension redirect URIs the pairing page accepts (comma list). */
+  readonly extensionRedirectUris: string | undefined;
+  /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
+  readonly vapidPublicKey: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -76,6 +108,19 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     alertEmail: lookup(`${name}AlertEmail`),
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
+    mailDomain: mailDomainOf(lookup(`${name}MailDomain`)),
+    services: {
+      domain: lookup(`${name}Domain`),
+      adminCertificateArn: lookup(`${name}AdminCertificateArn`),
+      workosClientId: lookup(`${name}WorkosClientId`),
+      workosStaffOrgId: lookup(`${name}WorkosStaffOrgId`),
+      staffEmailDomain: lookup(`${name}StaffEmailDomain`),
+      hardwareKeyAaguids: lookup(`${name}HardwareKeyAaguids`) ?? '',
+      breakglassReview:
+        lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
+      extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      vapidPublicKey: lookup(`${name}VapidPublicKey`),
+    },
   };
   if (name === 'prod') {
     return {
@@ -115,6 +160,15 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };
+}
+
+/** A lowercase domain of at least three labels (the identity is a subdomain, not the apex); else a clear error. */
+function mailDomainOf(value: string | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,}$/.test(value)) {
+    throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
+  }
+  return value;
 }
 
 function azs(region: string, count: number): string[] {

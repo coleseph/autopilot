@@ -1,5 +1,5 @@
 {
-  "id": "14dc0c0b-8765-4291-b0df-4f73ff5b221e",
+  "id": "af3f0f32-3b3e-4e0d-a828-7c877a3aa73e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2821,6 +2821,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "staged_at": {
+          "name": "staged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "text_length": {
           "name": "text_length",
           "type": "integer",
@@ -2952,6 +2964,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "resume_imports_staging_ck": {
+          "name": "resume_imports_staging_ck",
+          "value": "(\"resume_imports\".\"wrapped_key\" is null) = (\"resume_imports\".\"staged_at\" is null) and (\"resume_imports\".\"wrapped_key\" is null or \"resume_imports\".\"enc_extracted_text\" is not null)"
+        },
         "resume_imports_status_ck": {
           "name": "resume_imports_status_ck",
           "value": "\"resume_imports\".\"status\" in ('queued', 'extracting', 'parsing', 'merging', 'review', 'done', 'failed')"
@@ -3813,6 +3829,50 @@
           "primaryKey": false,
           "notNull": false
         },
+        "refresh_interval_s": {
+          "name": "refresh_interval_s",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3600
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listing_hash": {
+          "name": "listing_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_changed_at": {
+          "name": "last_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_modified": {
+          "name": "last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail_refreshed_at": {
+          "name": "detail_refreshed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail_sweep_seq": {
+          "name": "detail_sweep_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3884,7 +3944,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "company_boards_refresh_interval_range": {
+          "name": "company_boards_refresh_interval_range",
+          "value": "\"company_boards\".\"refresh_interval_s\" BETWEEN 3600 AND 86400"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.geo_places": {
@@ -5129,6 +5194,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listing_hash": {
+          "name": "listing_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5193,6 +5264,21 @@
           "columns": [
             {
               "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_board_idx": {
+          "name": "jobs_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5822,6 +5908,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "edited_at": {
+          "name": "edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_client_key": {
+          "name": "last_client_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5900,7 +6005,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "application_drafts_version_ck": {
+          "name": "application_drafts_version_ck",
+          "value": "\"application_drafts\".\"version\" >= 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.application_events": {
@@ -5962,6 +6072,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_key": {
+          "name": "client_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6013,6 +6129,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "application_events_client_key": {
+          "name": "application_events_client_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"application_events\".\"client_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6049,7 +6187,7 @@
       "checkConstraints": {
         "application_events_to_state_ck": {
           "name": "application_events_to_state_ck",
-          "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+          "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
         }
       },
       "isRLSEnabled": false
@@ -6311,6 +6449,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "approval_inputs": {
+          "name": "approval_inputs",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6445,7 +6589,7 @@
       "checkConstraints": {
         "applications_state_ck": {
           "name": "applications_state_ck",
-          "value": "\"applications\".\"state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+          "value": "\"applications\".\"state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
         },
         "applications_lane_ck": {
           "name": "applications_lane_ck",
@@ -11175,6 +11319,94 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.job_runs": {
+      "name": "job_runs",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locked_by": {
+          "name": "locked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_started_at": {
+          "name": "last_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_ok_at": {
+          "name": "last_ok_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "job_runs_name_token": {
+          "name": "job_runs_name_token",
+          "value": "\"job_runs\".\"name\" ~ '^[a-z_]{1,32}\\.[a-z_]{1,48}$'"
+        },
+        "job_runs_error_code_token": {
+          "name": "job_runs_error_code_token",
+          "value": "\"job_runs\".\"last_error_code\" IS NULL OR \"job_runs\".\"last_error_code\" ~ '^[A-Za-z0-9_.:-]{1,64}$'"
+        },
+        "job_runs_locked_by_token": {
+          "name": "job_runs_locked_by_token",
+          "value": "\"job_runs\".\"locked_by\" IS NULL OR \"job_runs\".\"locked_by\" ~ '^[A-Za-z0-9_.:-]{1,128}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.llm_calls": {

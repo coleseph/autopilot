@@ -16,6 +16,7 @@ import {
   practiceQueue,
   type PracticeSessionView,
 } from '@autopilot/contracts';
+import { waitForCleanFile } from './file-scan.js';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type QueueItems = Awaited<ReturnType<typeof loadQueue>> extends Outcome<infer T> ? T : never;
@@ -64,7 +65,7 @@ export interface VoiceAnswer {
 
 /**
  * Sends one spoken answer: ask for a signed upload, PUT the bytes (the API's own headers carry
- * the 24 h retention tag), let the API scan it, then answer with the file. The browser never
+ * the 24 h retention tag), queue the scan and wait for the worker's verdict, then answer with the file. The browser never
  * talks to storage or holds a signed URL, so the page CSP stays tight.
  */
 export function submitVoice(
@@ -94,8 +95,8 @@ export function submitVoice(
       body: audio.bytes as unknown as BodyInit,
     });
     if (!put.ok) throw new Error('upload failed');
-    const done = await callRoute(filesComplete, { params: { id: up.fileId } }, opts);
-    if (done.status !== 'clean') throw new Error('upload not clean');
+    await callRoute(filesComplete, { params: { id: up.fileId } }, opts);
+    await waitForCleanFile(opts, up.fileId);
     return callRoute(
       practiceAnswer,
       { params: { sessionId }, body: { fileId: up.fileId, durationMs: audio.durationMs } },

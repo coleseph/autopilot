@@ -50,6 +50,16 @@ configured` with what stays off):
 - Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
   and test.
+- Notifications (general, T-717): `KMS_NOTIFY_KEY_ID`, `NOTIFY_KEYS` (every retained K_notify as
+  `1:<base64 of 32 bytes>,...`), `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`,
+  `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. With all six, email goes through SES, push
+  through web-push (the VAPID pair is read from Secrets Manager on the first push) and the
+  `notify.ses_events` job drains the bounce queue. With none, dev and test deliver to memory and any
+  other environment leaves the `notify.*` topics unhandled (`notify.*` in the boot warning); the
+  outbox keeps the rows. See `notify-mail.md`.
+  Outside prod the senders reach only test recipients: `NOTIFY_ALLOW_EMAILS` (addresses or
+  `@domain`, comma list) for email and `NOTIFY_ALLOW_USER_IDS` (user ids) for push. Unset means
+  nobody; a malformed entry stops the boot. Prod ignores both.
 
 ## Account deletion hooks (T-701 part 1e)
 
@@ -69,9 +79,11 @@ and it is retried.
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
-  every import ends `extraction_failed` without reading the file, until the
-  dedicated import key lands (watchdog decision, option b).
+- Resume import is composed fail-closed: every import ends `extraction_failed`
+  without reading the file. The key side exists (ADR-0026 amendment: a per-import
+  staging key under the import CMK, `workflow.resume_import_purge` drops staged
+  text after 24 hours, the API moves it to the user's DEK when the user opens it).
+  The worker's S3 file read and sandbox Lambda call are the remaining step.
 - The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
   T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
   everyone (`auto_runner`) until then.

@@ -1,5 +1,5 @@
-import { files, type DataAccess } from '@autopilot/db';
-import { and, eq } from 'drizzle-orm';
+import { enqueueOutbox, files, type DataAccess } from '@autopilot/db';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { FileRow, FilesRepo } from './ports';
 
 /** files table access; each call is one short RLS-scoped transaction (never held across I/O). */
@@ -23,6 +23,30 @@ export function createDrizzleFilesRepo(data: DataAccess): FilesRepo {
           .update(files)
           .set(patch)
           .where(and(eq(files.id, fileId), eq(files.userId, userId)));
+      }),
+    requestScan: (userId, fileId, versionId) =>
+      data.withUserTx(userId, async (tx) => {
+        const hit = await tx
+          .update(files)
+          .set({ scanRequestedAt: new Date(), scanVersionId: versionId })
+          .where(
+            and(
+              eq(files.id, fileId),
+              eq(files.userId, userId),
+              eq(files.scanStatus, 'pending'),
+              isNull(files.scanRequestedAt),
+            ),
+          )
+          .returning({ id: files.id });
+        if (hit.length === 0) return false;
+        // Ids only. One scan per file: a repeated `complete` never queues a second row.
+        await enqueueOutbox(tx, {
+          userId,
+          topic: 'files.scan',
+          payload: { fileId, userId },
+          idempotencyKey: `files.scan:${fileId}`,
+        });
+        return true;
       }),
     remove: (userId, fileId) =>
       data.withUserTx(userId, async (tx) => {

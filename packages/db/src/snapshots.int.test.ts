@@ -59,7 +59,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
     (e as { cause?: { code?: string }; code?: string }).cause?.code ??
     (e as { code?: string }).code;
   const walkToSubmitting = async (id: string) => {
-    for (const event of ['start_draft', 'draft_ready', 'route_to_lane', 'start_submit'] as const) {
+    for (const event of [
+      'start_draft',
+      'draft_ready',
+      'route_to_lane',
+      'approve',
+      'start_submit',
+    ] as const) {
       await withUserTx(db, user, (tx) =>
         applyTransition(tx, { applicationId: id, event, actor, trace }),
       );

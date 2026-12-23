@@ -101,6 +101,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
     (await tdb.pool.query<T>(sql, args)).rows;
 
+  const approve = (user: string, id: string) =>
+    data.withUserTx(user, (tx) =>
+      applyTransition(tx, {
+        applicationId: id,
+        event: 'approve',
+        actor: `user:${user}`,
+        trace: { traceId: null },
+      }),
+    );
+
   /** A One-tap application walked to awaiting_review through the state machine. */
   const newApp = async (user: string, jobId: string): Promise<string> => {
     const id =
@@ -179,6 +189,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
           schema: SCHEMA,
         }),
     );
+    // Approved below, once its answers exist: an answer written after approval revises it (T-708).
     appA = await newApp(A, job);
 
     // S3 answers for A, encrypted with A's key and bound to their row ids.
@@ -216,6 +227,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       await row('gh:eeo-1', 'eeo_gender', `answer:${gender}`, 'account');
       await row('gh:custom-9', 'eeo_race', `answer:${race}`, 'account');
     });
+    await approve(A, appA);
 
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
@@ -251,7 +263,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.json<{ applicationId: string; state: string; plan: unknown }>();
     expect(body.applicationId).toBe(appA);
-    expect(body.state).toBe('awaiting_review');
+    expect(body.state).toBe('approved');
     const plan = FillPlanSchema.parse(body.plan);
     expect(plan.ops).toEqual([
       expect.objectContaining({ signature: 'gh:email', kind: 'type', value: 'a@x.test' }),
@@ -368,6 +380,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         });
       }
     });
+    await approve(A, appA);
     const ask = (user: string, fileId: string) =>
       call(user, `/v1/applications/${appA}/file`, { fileId });
 
@@ -401,6 +414,71 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect([401, 403]).toContain(web.statusCode);
   });
 
+  it('T-708: fills only an approval that still covers every input', async () => {
+    const fill = () => call(A, '/v1/extension/fill-session', { url: URL_OK });
+    const state = async () =>
+      (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [appA]))[0]
+        ?.state;
+    const lastEvent = async () =>
+      (
+        await q<{ event: string; actor: string; reason: string | null }>(
+          'SELECT event, actor, reason FROM application_events WHERE application_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1',
+          [appA],
+        )
+      )[0];
+
+    // The user changes a stored (self-ID) answer the plan fills by reference.
+    await q("UPDATE answers SET source = 'user' WHERE user_id = $1", [A]);
+    const stale = await fill();
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ error: { details: unknown } }>().error.details).toEqual([
+      { path: 'state', code: 'awaiting_review' },
+    ]);
+    expect(await state()).toBe('awaiting_review');
+    expect(await lastEvent()).toEqual({
+      event: 'revise',
+      actor: `user:${A}`,
+      reason: 'answers_changed',
+    });
+
+    // Not approved: refused with the state, and nothing else is written.
+    const unapproved = await fill();
+    expect(unapproved.statusCode).toBe(409);
+    expect(unapproved.json<{ error: { details: unknown } }>().error.details).toEqual([
+      { path: 'state', code: 'awaiting_review' },
+    ]);
+    expect((await lastEvent())?.event).toBe('revise');
+
+    await approve(A, appA);
+    expect((await fill()).statusCode).toBe(200);
+
+    // A worker re-preparing an answer sends the application back to review in its own write.
+    await data.withUserTx(A, (tx) =>
+      saveApplicationAnswer(tx, {
+        userId: A,
+        applicationId: appA,
+        fieldSignature: 'gh:email',
+        intentKey: 'email',
+        decision: 'stored',
+        status: 'ready',
+        answerRef: 'account:email',
+        value: null,
+        factIds: [],
+        validatorReport: { source: 'account' },
+        promptVersion: null,
+      }),
+    );
+    expect(await state()).toBe('awaiting_review');
+    expect(await lastEvent()).toEqual({
+      event: 'revise',
+      actor: 'worker:answer_prep',
+      reason: 'answers_changed',
+    });
+    expect((await fill()).statusCode).toBe(409);
+    await approve(A, appA);
+    expect((await fill()).statusCode).toBe(200);
+  });
+
   it('outcome: non-submit outcomes leave the state alone', async () => {
     for (const outcome of ['validation_errors', 'challenge', 'abandoned']) {
       const res = await call(A, `/v1/applications/${appA}/outcome`, {
@@ -409,7 +487,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         needsYou: 1,
         issues: 1,
       });
-      expect(res.json()).toEqual({ state: 'awaiting_review', changed: false });
+      expect(res.json()).toEqual({ state: 'approved', changed: false });
     }
   });
 

@@ -90,6 +90,16 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       'The environment holds only non-secret settings (IAM auth switch, region, database host and login). ' +
       'The task has no password: it signs a short-lived token with its task role.',
   },
+  ...['apiTask', 'webTask', 'workersTask', 'privacy-workersTask', 'adminTask', 'scannerTask'].map(
+    (path) => ({
+      path,
+      ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+      reason:
+        'The plain environment holds only settings (hosts, regions, ARNs, bucket names, ports); every ' +
+        'credential is a Secrets Manager field injected by the execution role (test/services.test.ts keeps ' +
+        'secret names out of it).',
+    }),
+  ),
   {
     path: 'Compute/ApiTaskRole',
     ids: (c) => [
@@ -238,6 +248,16 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     path: 'GithubDeployRole',
     ids: (c) => [
       res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),
+      res('*'), // ecr:GetAuthorizationToken and ecs:DescribeTaskDefinition have no resource-level permissions
+      res(`arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-migrate:*`),
+      res(`arn:aws:ecs:${c.region}:${c.account}:task/autopilot-${c.envName}/*`),
+      res(
+        `arn:aws:logs:${c.region}:${c.account}:log-group:/autopilot/${c.envName}/migrate:log-stream:*`,
+      ),
+      res(
+        `arn:aws:cloudformation:${c.region}:${c.account}:stack/Autopilot-${c.envName}-platform/*`,
+      ),
+      res(`arn:aws:ssm:${c.region}:${c.account}:parameter/autopilot/${c.envName}/deploy/*`),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -274,6 +294,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
     reason:
       'Vendor-issued API keys and OAuth clients rotate at the vendor (docs/runbooks/infra.md); the DB secret rotates every 30 days.',
+  },
+  {
+    path: 'Mail/Vapid',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'The VAPID key pair identifies this application server to the browsers push services. Replacing it ' +
+      'drops every existing push subscription, so it is replaced by hand when a key is exposed (docs/runbooks/notify-mail.md).',
   },
 ];
 

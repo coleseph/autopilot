@@ -24,7 +24,10 @@ describe('sealed values', () => {
     expect(unseal(key, token)).toEqual({ a: 1 });
     expect(unseal(sealKey(secret, 'state'), token)).toBeNull();
     expect(unseal(sealKey(randomBytes(32).toString('base64'), 'session'), token)).toBeNull();
-    expect(unseal(key, token.slice(0, -2) + 'AA')).toBeNull();
+    // Change the last characters for certain: a fixed 'AA' leaves the token as it was one run in
+    // 4096, when it already ended in 'AA'.
+    const swapped = token.endsWith('AA') ? 'BB' : 'AA';
+    expect(unseal(key, token.slice(0, -2) + swapped)).toBeNull();
     expect(unseal(key, 'short')).toBeNull();
   });
 });

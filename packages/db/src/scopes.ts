@@ -130,6 +130,11 @@ export const SYSTEM_SCOPES = {
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
+   * Scheduled job leases (T-703): claims a due job in job_runs and records its outcome. Policy:
+   * job_runs_scheduler. The table holds job names and timings only, no user data.
+   */
+  job_scheduler: { subject: 'none', description: 'Claim and record scheduled job runs' },
+  /**
    * Seed and version the global question intent catalog, and read the exemplar review queue
    * (T-205). Cross-user access is only the aggregate function app_intent_exemplar_candidates
    * (migration 0007); the scope cannot read observation rows.

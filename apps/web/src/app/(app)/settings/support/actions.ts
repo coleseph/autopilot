@@ -1,16 +1,14 @@
 'use server';
 
 import { SupportDuration, SupportScope } from '@autopilot/contracts';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
   createGrant,
   revokeGrant,
   startStepUp,
-  verifyStepUp,
   type SupportApiDeps,
 } from '../../../../lib/support-api.js';
-import { parseSetCookie } from '../../../../lib/set-cookie.js';
+import { redeemStepUp } from '../../../../lib/step-up.js';
 import { requireSession } from '../../../../lib/session.js';
 import { serverDeps } from '../../../../lib/server-api.js';
 
@@ -46,26 +44,7 @@ export async function createGrantAction(form: FormData): Promise<void> {
     redirect(`${PAGE}?error=invalid`);
   }
   const d = await deps();
-  let stepUpCookies = '';
-  const challenge = text(form, 'challenge');
-  const code = text(form, 'code');
-  if (challenge !== '' && /^\d{6}$/.test(code)) {
-    const verified = await verifyStepUp(d, challenge, code);
-    if (!verified.ok) redirect(`${PAGE}?error=${verified.reason}`);
-    const jar = await cookies();
-    for (const raw of verified.value.setCookies) {
-      const c = parseSetCookie(raw);
-      if (c === null) continue;
-      jar.set(c.name, c.value, {
-        path: c.path,
-        httpOnly: c.httpOnly,
-        secure: c.secure,
-        ...(c.sameSite ? { sameSite: c.sameSite } : {}),
-        ...(c.maxAge === undefined ? {} : { maxAge: c.maxAge }),
-      });
-    }
-    stepUpCookies = verified.value.cookieHeader;
-  }
+  const stepUpCookies = await redeemStepUp(form, d, PAGE);
   const res = await createGrant(
     d,
     { scopes: scopes.data, duration: duration.data, ...(ticketRef ? { ticketRef } : {}) },
