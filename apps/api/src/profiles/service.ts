@@ -11,6 +11,7 @@ import {
   titleCatalog,
   users,
   type Tx,
+  requestMatchRefresh,
 } from '@autopilot/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
@@ -139,6 +140,20 @@ function titleRows(userId: string, profileId: string, titles: TitleInput[]) {
   }));
 }
 
+/** Order-insensitive identity of a profile's titles, for T-705's "unchanged save" check. */
+function titleKey(
+  rows: readonly {
+    titleId: string | null;
+    seniorityLevelId: string | null;
+    priority: number | null;
+  }[],
+): string {
+  return rows
+    .map((r) => `${r.titleId ?? ''}:${r.seniorityLevelId ?? ''}:${String(r.priority ?? '')}`)
+    .sort()
+    .join('|');
+}
+
 async function uniqueCopyName(tx: Tx, userId: string, base: string): Promise<string> {
   const names = new Set((await activeProfiles(tx, userId)).map((p) => p.name.toLowerCase()));
   const first = `${base} (copy)`.slice(0, 80);
@@ -180,6 +195,7 @@ async function create(tx: Tx, c: ProfileCtx, input: CreateProfileInput): Promise
   if (input.titles?.length)
     await tx.insert(profileTitles).values(titleRows(c.userId, row.id, input.titles));
   await tx.insert(profilePreferences).values({ userId: c.userId, profileId: row.id });
+  await requestMatchRefresh(tx, c.userId, [row.id]);
   await audit(tx, c, 'profile.created', row.id);
   return toProfile(tx, row);
 }
@@ -227,6 +243,7 @@ async function duplicate(tx: Tx, c: ProfileCtx, id: string): Promise<Profile> {
     .returning();
   if (!copy) throw new Error('profile insert returned no row');
   await copyChildren(tx, c.userId, src.id, copy.id);
+  await requestMatchRefresh(tx, c.userId, [copy.id]);
   await audit(tx, c, 'profile.duplicated', copy.id);
   return toProfile(tx, copy);
 }
@@ -314,8 +331,10 @@ async function makeDefault(tx: Tx, c: ProfileCtx, id: string): Promise<Profile> 
 async function putTitles(tx: Tx, c: ProfileCtx, id: string, titles: TitleInput[]) {
   const row = await loadRow(tx, c.userId, id);
   const rows = titleRows(c.userId, id, titles);
+  const before = await tx.select().from(profileTitles).where(eq(profileTitles.profileId, id));
   await tx.delete(profileTitles).where(eq(profileTitles.profileId, id));
   if (rows.length) await tx.insert(profileTitles).values(rows);
+  if (titleKey(before) !== titleKey(rows)) await requestMatchRefresh(tx, c.userId, [id]);
   await audit(tx, c, 'profile.titles_changed', id);
   return toProfile(tx, row);
 }

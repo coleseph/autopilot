@@ -1,4 +1,4 @@
-import { Badge, Button, Card, EmptyState, ErrorState } from '@autopilot/ui';
+import { ActionForm, Badge, Button, Card, EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import {
   loadSupportPage,
@@ -36,7 +36,6 @@ function Banner({ error, notice }: { error: string | undefined; notice: string |
   }
   if (notice === 'created')
     return <p role="status">Support access is on. You can end it at any time.</p>;
-  if (notice === 'revoked') return <p role="status">Support access has ended.</p>;
   return null;
 }
 
@@ -126,12 +125,14 @@ function Grants({ data, now }: { data: SupportPageData; now: Date }) {
                   Until {when(g.expiresAt)}
                   {g.ticketRef === null ? '' : ` · ticket ${g.ticketRef}`}
                 </p>
-                <form action={revokeGrantAction}>
+                <ActionForm
+                  action={revokeGrantAction}
+                  submitLabel="End access now"
+                  variant="danger"
+                  pendingText="Ending…"
+                >
                   <input type="hidden" name="grantId" value={g.id} />
-                  <Button type="submit" variant="danger">
-                    End access now
-                  </Button>
-                </form>
+                </ActionForm>
               </Card>
             </li>
           ))}
@@ -166,10 +167,10 @@ export default async function SupportAccessPage({ searchParams }: Props) {
   const res = await loadSupportPage(await serverDeps());
   return (
     <>
-      <h1>Support access</h1>
-      <p>
-        You decide whether support can look at your account, and you can see every time they do.
-      </p>
+      <PageHeader
+        title="Support access"
+        description="You decide whether support can look at your account, and you can see every time they do."
+      />
       <Banner error={one(q.error)} notice={one(q.notice)} />
       {res.ok ? (
         <>

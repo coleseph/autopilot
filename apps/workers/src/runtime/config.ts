@@ -104,6 +104,16 @@ export const WorkerBootSchema = z.object({
     z.string().regex(/^projects\/[a-z][a-z0-9-]{4,29}\/topics\/[A-Za-z][\w.~+%-]{2,254}$/),
   ),
 
+  /**
+   * Shared crawl budget (T-714, ADR-0027): the ElastiCache Valkey endpoint as `rediss://host:6379`
+   * (`redis://` only in dev and test), the workers' IAM cache user (output KvWorkersUser), the cache
+   * name for the IAM token, and the HMAC secret for crawl keys (`crawl-key-secret`, never the API's).
+   * Without them board crawling stays off: it never runs on a per-process budget.
+   */
+  CRAWL_KV_URL: optional(z.string().regex(/^rediss?:\/\/[^\s]+$/)),
+  CRAWL_KV_KEY_SECRET: optional(z.string().min(32)),
+  CRAWL_KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+  CRAWL_KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
   /** Every retained K_notify (`1:<base64>,...`): unsubscribe tokens and suppression hashes (T-717). */
   NOTIFY_KEYS: optional(VersionedKeys),
   /** The one address mail is sent from (the IAM policy pins `ses:FromAddress` to it). */
@@ -146,6 +156,7 @@ export const WORKER_GROUPS = {
     'GMAIL_PUSH_TOPIC',
   ],
   breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
+  crawl: ['CRAWL_KV_URL', 'CRAWL_KV_KEY_SECRET'],
   /** Email, push and the bounce loop together (T-717): all of it, or the memory senders in dev. */
   notify: [
     'KMS_NOTIFY_KEY_ID',
@@ -193,6 +204,24 @@ export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): b
 function groupsFor(role: WorkerRole): Partial<Record<WorkerGroup, readonly string[]>> {
   if (role === 'general') return WORKER_GROUPS;
   return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
+}
+
+/** The crawl store: IAM over TLS outside dev and test; a plain local Valkey only in dev and test. */
+function crawlIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const url = cfg.CRAWL_KV_URL;
+  if (url === undefined) return [];
+  const issues: Issue[] = [];
+  if (url.startsWith('rediss://')) {
+    for (const k of ['CRAWL_KV_USER', 'CRAWL_KV_CACHE_NAME', 'AWS_REGION'] as const)
+      if (!hasValue(raw, k))
+        issues.push({ path: k, message: 'is required with a rediss:// crawl store' });
+  } else if (!isLocalEnv(cfg.ENV)) {
+    issues.push({
+      path: 'CRAWL_KV_URL',
+      message: 'must be rediss:// (IAM over TLS) outside dev and test',
+    });
+  }
+  return issues;
 }
 
 function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
@@ -276,6 +305,7 @@ function resumeImportIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
 function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, groupsFor(cfg.WORKER_ROLE)),
+    ...crawlIssues(raw, cfg),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
     ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
     ...llmIssues(raw, cfg),

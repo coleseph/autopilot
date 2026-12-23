@@ -36,8 +36,8 @@ export function ActionForm({
   readonly submitLabel: string;
   readonly initial?: ActionResult;
   readonly className?: string;
-  /** `secondary` for a quiet action beside a primary one (a skip next to an add). */
-  readonly variant?: 'primary' | 'secondary';
+  /** `secondary` for a quiet action beside a primary one (a skip next to an add), `danger` for ending or removing. */
+  readonly variant?: 'primary' | 'secondary' | 'danger';
   readonly pendingText?: string;
   /** Keeps the submit button off, for an action the user cannot take yet. */
   readonly disabled?: boolean;
