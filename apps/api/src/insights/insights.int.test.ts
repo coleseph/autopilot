@@ -124,8 +124,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-724 insights (real Postgres)', ()
     const res = await call(A, 'POST', `/v1/insights/${ids.shown}/accept`);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ id: ids.shown, status: 'applied' });
+    const audit = await tdb.pool.query(
+      'SELECT action, target_type, target_id FROM audit_events WHERE user_id = $1',
+      [A],
+    );
+    expect(audit.rows).toEqual([
+      { action: 'insights.accept', target_type: 'recommendation', target_id: ids.shown },
+    ]);
     const again = await call(A, 'POST', `/v1/insights/${ids.shown}/dismiss`);
     expect(again.statusCode).toBe(404);
+    const after = await tdb.pool.query('SELECT 1 FROM audit_events WHERE user_id = $1', [A]);
+    expect(after.rows).toHaveLength(1);
     const list = await call(A, 'GET', '/v1/insights');
     expect(list.json<{ items: { status: string }[] }>().items.map((i) => i.status)).toEqual([
       'applied',

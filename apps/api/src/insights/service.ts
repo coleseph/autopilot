@@ -1,6 +1,7 @@
 import type { InsightView, InsightsResponse } from '@autopilot/contracts';
 import { MIN_SAMPLE, MIN_CONFIDENCE, computeStats } from '@autopilot/core';
 import {
+  auditEvents,
   decideRecommendation,
   listRecommendations,
   loadOutcomeFacts,
@@ -83,7 +84,19 @@ export function createInsightsService(): InsightsService {
     },
     async decide(tx, userId, id, status) {
       const done = await decideRecommendation(db(tx), userId, id, status);
-      return done ? { id, status } : null;
+      if (!done) return null;
+      // Same transaction as the decision, so the advice trail has no gaps (T-604, CO-8 reviews).
+      await db(tx)
+        .insert(auditEvents)
+        .values({
+          userId,
+          actor: `user:${userId}`,
+          action: status === 'applied' ? 'insights.accept' : 'insights.dismiss',
+          targetType: 'recommendation',
+          targetId: id,
+          reason: 'user_request',
+        });
+      return { id, status };
     },
   };
 }
