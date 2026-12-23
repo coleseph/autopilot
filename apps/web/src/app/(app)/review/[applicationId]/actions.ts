@@ -58,7 +58,7 @@ export async function approveAction(
   if (!buildReviewView(data).canApprove)
     return fail('This application is not ready to approve yet.');
   await source.approve(id);
-  return done(id, 'Approved. It will open in the extension for you to submit.');
+  return done(id, 'Approved.');
 }
 
 export async function skipAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {

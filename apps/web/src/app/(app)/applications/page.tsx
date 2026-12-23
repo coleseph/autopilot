@@ -8,12 +8,17 @@ import {
   FilterBar,
   LinkTabs,
   PageHeader,
+  Section,
   Select,
   type Column,
 } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PipelineUnavailableError, getPipelineSource } from '../../../pipeline/source.js';
+import {
+  PipelineUnavailableError,
+  getPipelineSource,
+  type ReadyApplication,
+} from '../../../pipeline/source.js';
 import {
   LANE_LABEL,
   PIPELINE_COLUMNS,
@@ -52,6 +57,42 @@ function Meta({ a }: { a: PipelineApplication }) {
   );
 }
 
+/**
+ * "Ready to submit on your computer" (T-732 §5): approved One-tap applications whose approval
+ * still covers their answers, oldest first. Shown at the top on every device; nothing here
+ * submits. Applying happens in the extension, where the person clicks submit.
+ */
+function ReadySection({ items }: { items: readonly ReadyApplication[] }) {
+  return (
+    <Section
+      id="ready"
+      title="Ready to submit on your computer"
+      description="Open Autopilot in Chrome on your computer to submit these. Nothing is sent until you click submit on the job's page."
+    >
+      <ul>
+        {items.map((r) => (
+          <li key={r.id}>
+            <Link className="ap-link-target" href={`/applications/${r.id}`}>
+              {r.title}, {r.company}
+            </Link>{' '}
+            <span>Approved {when(r.approvedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The ready list is extra: if it cannot be read, the page still shows the pipeline. */
+async function readyOrNone(): Promise<ReadyApplication[]> {
+  try {
+    return await getPipelineSource().ready();
+  } catch (e) {
+    if (e instanceof PipelineUnavailableError) return [];
+    throw e;
+  }
+}
+
 export default async function ApplicationsPage({ searchParams }: Props) {
   const q = await searchParams;
   const view = parseView(one(q.view));
@@ -59,8 +100,9 @@ export default async function ApplicationsPage({ searchParams }: Props) {
   const profile = one(q.profile) ?? '';
   const column = one(q.column) ?? '';
   let apps: PipelineApplication[];
+  let ready: ReadyApplication[];
   try {
-    apps = await getPipelineSource().list();
+    [apps, ready] = await Promise.all([getPipelineSource().list(), readyOrNone()]);
   } catch (e) {
     if (!(e instanceof PipelineUnavailableError)) throw e;
     return (
@@ -148,6 +190,7 @@ export default async function ApplicationsPage({ searchParams }: Props) {
           </a>
         }
       />
+      {ready.length === 0 ? null : <ReadySection items={ready} />}
       <LinkTabs
         label="Pipeline view"
         items={[

@@ -31,6 +31,7 @@ export function ActionForm({
   pendingText = 'Saving…',
   disabled = false,
   children,
+  successNote,
 }: {
   readonly action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
   readonly submitLabel: string;
@@ -42,6 +43,8 @@ export function ActionForm({
   /** Keeps the submit button off, for an action the user cannot take yet. */
   readonly disabled?: boolean;
   readonly children: ReactNode;
+  /** Shown under the button after a successful result, for copy that varies by screen width. */
+  readonly successNote?: ReactNode;
 }) {
   const toast = useToast();
   // The toast is raised when the result arrives, not from an effect after the render: a result
@@ -71,6 +74,9 @@ export function ActionForm({
           {pending ? pendingText : (state.message ?? '')}
         </InlineStatus>
       </div>
+      {successNote !== undefined && state.ok && state.message !== undefined && !pending ? (
+        <div className="ap-form-note">{successNote}</div>
+      ) : null}
     </form>
   );
 }
