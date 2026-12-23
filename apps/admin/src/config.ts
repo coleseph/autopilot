@@ -69,6 +69,9 @@ export const AdminBootSchema = ConfigSchema.extend({
     .string()
     .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
     .optional(),
+  /** "1": connect with an IAM token as autopilot_support_login and verify TLS against DB_SSL_CA_FILE (T-702). */
+  DB_IAM_AUTH: z.literal('1').optional(),
+  DB_SSL_CA_FILE: z.string().min(1).optional(),
   /** The break-glass broker Lambda (T-512). Staging and prod only; absent, the pages answer 404. */
   BREAKGLASS_BROKER_FUNCTION: z
     .string()
@@ -84,6 +87,8 @@ function crossChecks(raw: RawEnv, cfg: AdminBootConfig): Issue[] {
   ];
   if (!isLocalEnv(cfg.ENV) && !cfg.ADMIN_ORIGIN.startsWith('https://'))
     issues.push({ path: 'ADMIN_ORIGIN', message: 'must be https outside dev and test' });
+  if (hasValue(raw, 'DB_IAM_AUTH') && !hasValue(raw, 'AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   if (hasValue(raw, 'BREAKGLASS_BROKER_FUNCTION') && !hasValue(raw, 'AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required with BREAKGLASS_BROKER_FUNCTION' });
   try {

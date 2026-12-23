@@ -47,6 +47,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('admin-imports-only-support-db');
   });
 
+  it('fails when the copy-sheet service reaches the model gateway, even through another module (T-732)', () => {
+    expect(cruise('bad').out).toContain('copy-sheet-never-reaches-a-model');
+  });
+
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });

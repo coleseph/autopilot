@@ -63,6 +63,9 @@ export const BootSchema = ConfigSchema.extend({
 
   DATABASE_URL: z.url(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
+  DB_IAM_AUTH: optional(z.literal('1')),
+  DB_SSL_CA_FILE: optional(z.string().min(1)),
 
   /** Public origin of this API; the `iss` of extension tokens. */
   API_ORIGIN: z.url(),
@@ -112,6 +115,8 @@ export const BootSchema = ConfigSchema.extend({
   GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
   /** Dedicated credentials key (TM-INB-01). Unset with local KMS: a local key. */
   KMS_CREDENTIALS_KEY_ID: optional(z.string().min(1)),
+  /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
+  KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
 
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
@@ -191,6 +196,8 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     for (const k of GROUPS.workos)
       if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
   }
+  if (cfg.DB_IAM_AUTH !== undefined && !has('AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   const usesAws =
     has('KMS_DATA_KEY_ID') || GROUPS.storage.some(has) || has('KMS_CREDENTIALS_KEY_ID');
   if (usesAws && !has('AWS_REGION'))

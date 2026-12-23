@@ -179,6 +179,12 @@ export class Observability extends Construct {
       },
     );
     filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
+    filter(
+      'NotifySenderUnavailable',
+      metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
+      NS.workers,
+      'NotifySenderUnavailable',
+    );
 
     filter(
       'KvUnavailable',
@@ -303,6 +309,18 @@ export class Observability extends Construct {
     alarm('outbox-dead', outboxDead, {
       threshold: OUTBOX_DEAD_ALARM_THRESHOLD,
       description: 'An outbox message went dead (T-711): requeue it from the admin console',
+    });
+
+    const senderUnavailable = new cw.Metric({
+      namespace: NS.workers,
+      metricName: 'NotifySenderUnavailable',
+      statistic: 'Sum',
+      period: Duration.minutes(5),
+    });
+    alarm('notify-sender-unavailable', senderUnavailable, {
+      threshold: 1,
+      description:
+        'SES refused to send for an account or setup reason (T-717): mail is held and retried. Check the SES account status and the verified sender.',
     });
 
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.

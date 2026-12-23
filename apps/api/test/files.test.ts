@@ -4,7 +4,7 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFilesService } from '../src/files/service';
-import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '../src/files/scanner';
+import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
 import { as, testApp, USER_A, USER_B } from './helpers';
 import { docx, makeZip, MemoryFilesRepo, MemoryObjectStore, pdf } from './files-doubles';
 
@@ -197,7 +197,10 @@ describe('upload policy', () => {
   });
 
   it('a scanner failure fails closed: the file stays pending in quarantine', async () => {
-    const down: Scanner = { scan: () => Promise.reject(new Error('clamd down')) };
+    const down: Scanner = {
+      scan: () => Promise.reject(new Error('clamd down')),
+      scanStream: () => Promise.reject(new Error('clamd down')),
+    };
     const { svc, store, upload, repo } = setup(down);
     const u = await upload(USER_A, pdf());
     await expect(svc.complete(USER_A, u.fileId)).rejects.toThrow('clamd down');
@@ -359,5 +362,93 @@ describe('clamd adapter', () => {
       else expect((await scanner.scan(new Uint8Array(200_000))).clean).toBe(want === 'clean');
       s.close();
     }
+  });
+});
+
+async function* chunked(bytes: Uint8Array, size: number): AsyncGenerator<Uint8Array> {
+  for (let i = 0; i < bytes.length; i += size) yield bytes.subarray(i, i + size);
+  await Promise.resolve();
+}
+
+describe('streaming scan (T-716)', () => {
+  it('the EICAR scanner finds a signature split across any two chunks', async () => {
+    const scanner = createEicarScanner();
+    const body = Buffer.concat([
+      Buffer.alloc(1000, 0x41),
+      Buffer.from(EICAR),
+      Buffer.alloc(1000, 0x42),
+    ]);
+    for (const size of [1, 7, 33, 67, 68, 500, 5000]) {
+      const r = await scanner.scanStream(chunked(body, size));
+      expect(r, `chunk size ${String(size)}`).toMatchObject({
+        clean: false,
+        signature: 'Eicar-Test-Signature',
+      });
+    }
+    expect((await scanner.scanStream(chunked(Buffer.alloc(5000, 0x41), 64))).clean).toBe(true);
+  });
+
+  it('a stream that errors rejects: never treated as clean', async () => {
+    const broken = (async function* () {
+      yield new Uint8Array(10);
+      await Promise.resolve();
+      throw new Error('socket reset');
+    })();
+    await expect(createEicarScanner().scanStream(broken)).rejects.toThrow('socket reset');
+  });
+
+  it('streams 50 MB through the scanner with a bounded heap', async () => {
+    const chunk = new Uint8Array(64 * 1024);
+    const gen = (async function* () {
+      for (let i = 0; i < 800; i++) yield chunk;
+      await Promise.resolve();
+    })();
+    const before = process.memoryUsage().heapUsed;
+    let peak = 0;
+    const timer = setInterval(() => (peak = Math.max(peak, process.memoryUsage().heapUsed)), 5);
+    const r = await createEicarScanner().scanStream(gen);
+    clearInterval(timer);
+    expect(r.clean).toBe(true);
+    expect(peak - before).toBeLessThan(20 * 1024 * 1024);
+  });
+
+  it('clamd: a stream scans clean; an error mid-stream rejects', async () => {
+    const server = net.createServer((sock) => {
+      let seen = Buffer.alloc(0);
+      let replied = false;
+      sock.on('error', () => undefined);
+      sock.on('data', (d: Buffer) => {
+        seen = Buffer.concat([seen, d]);
+        if (!replied && seen.subarray(-4).equals(Buffer.alloc(4)) && seen.length > 20) {
+          replied = true;
+          sock.end('stream: OK\0');
+        }
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as net.AddressInfo).port;
+    const scanner = clamdScanner({ host: '127.0.0.1', port });
+    expect((await scanner.scanStream(chunked(new Uint8Array(300_000), 100_000))).clean).toBe(true);
+    const broken = (async function* () {
+      yield new Uint8Array(100);
+      await Promise.resolve();
+      throw new Error('object read failed');
+    })();
+    await expect(scanner.scanStream(broken)).rejects.toThrow('object read failed');
+    server.close();
+  });
+});
+
+describe('ObjectStore.head (T-716)', () => {
+  it('reports size and a version that changes on every put; null when absent', async () => {
+    const store = new MemoryObjectStore();
+    expect(await store.head('quarantine', 'k')).toBeNull();
+    await store.put('quarantine', 'k', new Uint8Array(5));
+    const first = await store.head('quarantine', 'k');
+    expect(first?.sizeBytes).toBe(5);
+    await store.put('quarantine', 'k', new Uint8Array(9));
+    const second = await store.head('quarantine', 'k');
+    expect(second?.sizeBytes).toBe(9);
+    expect(second?.versionId).not.toBe(first?.versionId);
   });
 });
