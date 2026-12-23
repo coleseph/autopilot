@@ -1,0 +1,47 @@
+# Deploying (T-702)
+
+How a commit on `main` becomes running services, how to roll back, and what to do when it stops.
+Design: `docs/design/T-702.md` section 8. Setting up an account first: `docs/runbooks/infra.md`.
+
+## What a deploy does
+
+`.github/workflows/deploy.yml` runs after `ci` succeeds on a push to `main` (or by hand: Actions, deploy, Run workflow, optional commit). One at a time per environment, never cancelled midway. Skipped while `AWS_DEV_ACCOUNT_ID` is unset.
+
+1. **Build** the four images on an arm64 runner (`tools/deploy/push-images.sh`), run `tools/build/image-check.sh` on each (non-root, no shell, read-only root), mirror the pinned ClamAV image (`deploy/clamav.ref`, amd64 only), push each under the immutable tag `<git sha>`, wait for the registry scan and stop on any CRITICAL finding. Re-running the same commit reuses the existing digests (tags are immutable). The tag also keeps the ECR lifecycle rules from ever expiring a live image.
+2. **Platform stack** (`cdk deploy Autopilot-<env>-platform`), which updates infrastructure and the migrate task definition.
+3. **Migrate task**: runs once as `autopilot_migrator_login`; the deploy needs exit code 0 and prints its log lines (names of applied migrations). On any other result **the services are not touched**.
+4. **Services stack** (`cdk deploy Autopilot-<env>-services`): waits for steady state; ECS's circuit breaker rolls a service whose tasks fail health checks back, and the step fails.
+5. **Smoke test** (`tools/deploy/smoke.ts`, up to 2 minutes): `api /readyz` is 200; `app /login` is 200 with a CSP header and the sign-in link; `app /readyz` is 200 (web reaches the API). It only GETs; it never signs in and never follows a redirect.
+6. **Last good**: on success the digests and commit are written to SSM `/autopilot/<env>/deploy/last-good`.
+
+## When it fails
+
+| Step          | What happened                                 | What to do                                                                                                                                                                                                          |
+| ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build or scan | A Dockerfile, image check or CRITICAL finding | Fix the cause (or the dependency) and merge; nothing deployed                                                                                                                                                       |
+| Platform      | CloudFormation rolled back                    | Read the stack events; services still run the previous release                                                                                                                                                      |
+| Migrate       | Non-zero exit                                 | The log lines are in the job output and in the `/autopilot/<env>/migrate` log group. Drizzle runs each migration in a transaction, so the schema is unchanged. Fix forward; services still run the previous release |
+| Services      | Circuit breaker rolled back                   | Read the service events (`aws ecs describe-services`) and the task logs; CloudFormation already restored the previous task definitions                                                                              |
+| Smoke         | A check failed for 2 minutes                  | The workflow redeploys the services with the last good digests and fails. If there is no last good (first deploy) it fails and leaves the services as they are: look at the failing check in the log                |
+
+The schema is never rolled back. Migrations are expand/contract, so the previous release runs on the migrated schema; a contract migration ships only after the release that stopped using the old shape is live everywhere.
+
+## Rolling back by hand
+
+Re-run the workflow for an older commit (Actions, deploy, Run workflow, enter its sha). The images for it still exist as long as they are among the last 30 per repository (the lifecycle rule); an older digest is gone and the commit has to be rebuilt. If the platform stack itself is broken, an admin can `cdk deploy Autopilot-<env>-services -c images=<json of the last-good parameter>`.
+
+## Configuration
+
+Environment `dev` variables (all plain, none secret): `AWS_DEV_ACCOUNT_ID`, `AWS_DEV_DOMAIN`, `AWS_DEV_CERTIFICATE_ARN` (public ALB), `AWS_DEV_ADMIN_CERTIFICATE_ARN` (internal admin ALB), `AWS_DEV_WORKOS_CLIENT_ID`, `AWS_DEV_WORKOS_STAFF_ORG_ID`, `AWS_DEV_STAFF_EMAIL_DOMAIN`; optional `AWS_DEV_ALERT_EMAIL`, `AWS_DEV_HARDWARE_KEY_AAGUIDS`, `AWS_DEV_BREAKGLASS_REVIEW` (`live` once CO-15 is closed), `AWS_DEV_EXTENSION_REDIRECT_URIS`. The services stack is built only when the domain, both certificates and the three WorkOS values are all set; without them the deploy updates the platform stack and the migrate task but has no services to roll out, and the services step fails.
+
+Secrets are never workflow variables: they are Secrets Manager entries set once per account (docs/runbooks/infra.md, "Set secret values"; JSON formats under "Services").
+
+## Common changes
+
+- **Add a required environment variable to a service**: add it to the process's boot schema and to `infra/src/constructs/service-env.ts` (plain value or a field of a secret). `infra/test/services.test.ts` feeds each task's environment to that process's own boot validation, so a missing or renamed variable fails a test instead of a deploy. Set a new secret field before the deploy that needs it.
+- **Update ClamAV**: change the digest in `deploy/clamav.ref`, review the diff, merge. The scanner is the one x86_64 task.
+- **First deploy to an account**: bootstrap, deploy the CI stack, set the variables and secrets (infra.md), run `pnpm ops:db-bootstrap` (docs/runbooks/db-iam.md), then dispatch the workflow. The first run has no last good release, so a failed smoke test cannot roll back; expect to read logs.
+
+## Not done here
+
+Staging and prod promotion (copy by digest from the previous environment's registry, with a required reviewer on `prod`) comes with the staging environment. `images.yml` still audits egress rather than blocking.
