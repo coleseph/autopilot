@@ -19,7 +19,17 @@ interface Props {
   readonly params: Promise<{ applicationId: string }>;
 }
 
-function Bullet({ applicationId, bullet }: { applicationId: string; bullet: BulletView }) {
+function Bullet({
+  applicationId,
+  bullet,
+  clientKey,
+  draftVersion,
+}: {
+  applicationId: string;
+  bullet: BulletView;
+  clientKey: string;
+  draftVersion: number;
+}) {
   const inputId = `edit-${bullet.path.replace(/[^a-z0-9]/gi, '-')}`;
   return (
     <li>
@@ -51,6 +61,8 @@ function Bullet({ applicationId, bullet }: { applicationId: string; bullet: Bull
           pendingText="Checking…"
         >
           <input type="hidden" name="applicationId" value={applicationId} />
+          <input type="hidden" name="clientKey" value={clientKey} />
+          <input type="hidden" name="draftVersion" value={draftVersion} />
           <input type="hidden" name="path" value={bullet.path} />
           <label htmlFor={inputId}>Text</label>
           <Textarea
@@ -67,6 +79,9 @@ function Bullet({ applicationId, bullet }: { applicationId: string; bullet: Bull
 }
 
 function ReviewBody({ view }: { view: ReviewView }) {
+  const editKey = crypto.randomUUID();
+  const approveKey = crypto.randomUUID();
+  const skipKey = crypto.randomUUID();
   return (
     <>
       <PageHeader title={view.heading} />
@@ -89,7 +104,12 @@ function ReviewBody({ view }: { view: ReviewView }) {
           <p>Open &quot;Source facts&quot; under any line to see what backs it.</p>
           {view.summary ? (
             <ul>
-              <Bullet applicationId={view.applicationId} bullet={view.summary} />
+              <Bullet
+                applicationId={view.applicationId}
+                bullet={view.summary}
+                clientKey={editKey}
+                draftVersion={view.draftVersion}
+              />
             </ul>
           ) : null}
           {view.sections.map((s) => (
@@ -98,7 +118,13 @@ function ReviewBody({ view }: { view: ReviewView }) {
               <p>{s.period}</p>
               <ul>
                 {s.bullets.map((b) => (
-                  <Bullet key={b.path} applicationId={view.applicationId} bullet={b} />
+                  <Bullet
+                    key={b.path}
+                    applicationId={view.applicationId}
+                    bullet={b}
+                    clientKey={editKey}
+                    draftVersion={view.draftVersion}
+                  />
                 ))}
               </ul>
             </Card>
@@ -163,15 +189,23 @@ function ReviewBody({ view }: { view: ReviewView }) {
       </section>
       <section aria-labelledby="decide-h">
         <h2 id="decide-h">Decide</h2>
-        {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
-        <ActionForm
-          action={approveAction}
-          submitLabel="Approve and open in extension"
-          pendingText="Approving…"
-          disabled={!view.canApprove}
-        >
-          <input type="hidden" name="applicationId" value={view.applicationId} />
-        </ActionForm>
+        {view.approved ? (
+          <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
+        ) : (
+          <>
+            {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
+            <ActionForm
+              action={approveAction}
+              submitLabel="Approve and open in extension"
+              pendingText="Approving…"
+              disabled={!view.canApprove}
+            >
+              <input type="hidden" name="applicationId" value={view.applicationId} />
+              <input type="hidden" name="clientKey" value={approveKey} />
+              <input type="hidden" name="draftVersion" value={view.draftVersion} />
+            </ActionForm>
+          </>
+        )}
         <ActionForm
           action={skipAction}
           submitLabel="Skip"
@@ -179,6 +213,8 @@ function ReviewBody({ view }: { view: ReviewView }) {
           pendingText="Skipping…"
         >
           <input type="hidden" name="applicationId" value={view.applicationId} />
+          <input type="hidden" name="clientKey" value={skipKey} />
+          <input type="hidden" name="reason" value="skip_other" />
         </ActionForm>
       </section>
     </>

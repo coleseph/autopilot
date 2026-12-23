@@ -51,6 +51,9 @@ export interface ReviewData {
   /** What the validator needs, including the facts shown in the source popovers. */
   readonly context: ProvenanceContext;
   readonly answers: readonly ReviewAnswer[];
+  /** Application state and draft version from the API (T-708); absent in fixtures that predate them. */
+  readonly state?: string;
+  readonly draftVersion?: number;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -129,6 +132,10 @@ export interface ReviewView {
     readonly sources: readonly { readonly id: string; readonly text: string }[];
     readonly firstApprovalPending: boolean;
   } | null;
+  /** True once the user has approved this draft (state `approved`): the screen shows that instead of the approve button. */
+  readonly approved: boolean;
+  /** The draft version this view shows; a decision names it so the server can tell if the draft moved on. */
+  readonly draftVersion: number;
   readonly canApprove: boolean;
   /** Why approval is off, in plain words; null when it is on. */
   readonly approveBlocker: string | null;
@@ -248,6 +255,8 @@ export function buildReviewView(data: ReviewData): ReviewView {
           firstApprovalPending: data.coverLetter.firstApprovalPending,
         }
       : null,
+    approved: data.state === 'approved',
+    draftVersion: data.draftVersion ?? 0,
     canApprove: approveBlocker === null,
     approveBlocker,
   };

@@ -423,7 +423,18 @@ describe('review and approve screen (T-412)', () => {
     const ready = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await ready.isDisabled()).toBe(false);
     await ready.click();
-    await page.getByRole('status').getByText('Approved.').first().waitFor();
+    await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
+    expect(await page.getByRole('button', { name: 'Approve and open in extension' }).count()).toBe(
+      0,
+    );
+    await page.close();
+  });
+
+  it('skips an application with a confirmation', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_NEEDS_YOU_ID}`);
+    await page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await page.getByRole('status').getByText('Skipped.').first().waitFor();
     await page.close();
   });
 
