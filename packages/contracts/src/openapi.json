@@ -4028,6 +4028,54 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/notify/unsubscribe": {
+      "post": {
+        "operationId": "notify.unsubscribe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "kind": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": ["needs_you", "interview", "status_change", "digest", "all"]
+                  }
+                },
+                "required": ["token"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
     "/v1/outreach/runs": {
       "post": {
         "operationId": "outreach.startRun",

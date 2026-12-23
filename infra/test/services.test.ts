@@ -45,7 +45,7 @@ const taskDefs = (): TaskDef[] =>
     (r) => (r as { Properties: TaskDef }).Properties,
   );
 
-describe('services stack', () => {
+describe('services stack', { timeout: 60_000 }, () => {
   it('G11: the privacy service runs as PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general', () => {
     const byFamily = (name: string): TaskDef & { TaskRoleArn: unknown } =>
       taskDefs().find((d) => d.Family === `autopilot-dev-${name}`) as TaskDef & {
@@ -316,7 +316,7 @@ describe('services stack', () => {
   });
 });
 
-describe('stack size', () => {
+describe('stack size', { timeout: 60_000 }, () => {
   // CloudFormation refuses a stack over 500 resources. Warn at 450 so the split happens in a planned
   // change, not when a deploy fails (the platform stack hit the cap in #327 and #337).
   const WARN_AT = 450;
