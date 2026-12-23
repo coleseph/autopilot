@@ -509,9 +509,16 @@ EVIDENCE = {
         {"kind": "test", "path": "packages/core/src/preferences/preferences.test.ts", "name": "floor may not exceed target"},
         {"kind": "test", "path": "packages/core/src/answers/self-id.test.ts", "name": "validates choices and keeps declining on its own"},
     ],
+    "V3.7.2": [
+        {"kind": "test", "path": "apps/web/src/lib/auth-flow.test.ts", "name": "T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect"},
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL"},
+        {"kind": "test", "path": "apps/web/src/lib/inbox-view.test.ts", "name": "only sends the browser to https accounts.google.com"},
+        {"kind": "test", "path": "apps/web/src/lib/privacy-view.test.ts", "name": "follows only https download links"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-510: test for ASVS V3.7.2 web pins export download links"},
+    ],
     "V7.4.4": [
         {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
+        {"kind": "test", "path": "apps/web/e2e/auth.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
     ],
     "V7.4.5": [
         {"kind": "test", "path": "packages/db/src/support.int.test.ts", "name": "session revoke needs no grant, audits in the user log and revokes extension tokens (V7.4.5)"},

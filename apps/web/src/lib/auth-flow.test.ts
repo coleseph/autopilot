@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { completeSignIn, startSignIn } from './auth-flow.js';
 
 const API = 'http://api.test:3001';
+const WORKOS = 'https://api.workos.com/user_management/authorize';
 const reqUrl = (path: string, cookie?: string) =>
   new Request(`https://app.test${path}`, cookie ? { headers: { cookie } } : {});
 
@@ -17,13 +18,13 @@ describe('startSignIn', () => {
       apiOrigin: API,
       fetch: () =>
         Promise.resolve(
-          apiReply({ authorizationUrl: 'https://auth.workos.test/authorize?state=s1' }, 200, [
+          apiReply({ authorizationUrl: `${WORKOS}?state=s1` }, 200, [
             '__Host-ap_state=sig; Path=/; Secure; HttpOnly; SameSite=Lax',
           ]),
         ),
     });
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('https://auth.workos.test/authorize?state=s1');
+    expect(res.headers.get('location')).toBe(`${WORKOS}?state=s1`);
     expect(res.headers.getSetCookie()).toEqual([
       '__Host-ap_state=sig; Path=/; Secure; HttpOnly; SameSite=Lax',
     ]);
@@ -40,6 +41,30 @@ describe('startSignIn', () => {
     });
     expect(res.headers.get('location')).toBe('https://app.test/login?reason=unavailable');
   });
+
+  it.each([
+    ['another https host', 'https://evil.test/user_management/authorize?state=s1'],
+    ['a lookalike host', 'https://api.workos.com.evil.test/user_management/authorize?state=s1'],
+    ['a subdomain of the provider', 'https://x.api.workos.com/user_management/authorize'],
+    ['another port on the provider', 'https://api.workos.com:8443/user_management/authorize'],
+    ['another path on the provider', 'https://api.workos.com/sso/authorize?state=s1'],
+    [
+      'a path that only starts like the endpoint',
+      'https://api.workos.com/user_management/authorize/x',
+    ],
+    ['an http provider URL', 'http://api.workos.com/user_management/authorize'],
+    ['a relative URL', '/user_management/authorize'],
+  ])(
+    'T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect',
+    async (_n, authorizationUrl) => {
+      const res = await startSignIn(reqUrl('/auth/login'), {
+        apiOrigin: API,
+        fetch: () => Promise.resolve(apiReply({ authorizationUrl }, 200)),
+      });
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toBe('https://app.test/login?reason=unavailable');
+    },
+  );
 
   it('follows the dev sign-in straight back to its own http localhost callback (dev:stack)', async () => {
     const local = new Request('http://localhost:3000/auth/login');
@@ -71,7 +96,7 @@ describe('startSignIn', () => {
           url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
           cookie: new Headers(init?.headers).get('cookie'),
         });
-        return Promise.resolve(apiReply({ authorizationUrl: 'https://auth.test/a' }, 200));
+        return Promise.resolve(apiReply({ authorizationUrl: `${WORKOS}?state=s1` }, 200));
       },
     });
     expect(seen).toEqual([

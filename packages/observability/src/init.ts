@@ -14,6 +14,7 @@ import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
 import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { EmfMetricExporter } from './emf.js';
 import { sanitizeSpanAttributes } from './tracing.js';
+import { bindDbMetrics } from './db-metrics.js';
 
 export interface TracingOptions {
   service: 'api' | 'workers' | 'web' | 'extension';
@@ -89,9 +90,12 @@ export function initMetrics(options: MetricsOptions): MetricsHandle {
     ],
   });
   metrics.setGlobalMeterProvider(provider);
+  // T-718 §4.1: transitions into review report their latency after commit.
+  const unbind = bindDbMetrics();
   return {
     forceFlush: () => provider.forceFlush(),
     shutdown: async () => {
+      unbind();
       await provider.shutdown();
       metrics.disable();
     },
