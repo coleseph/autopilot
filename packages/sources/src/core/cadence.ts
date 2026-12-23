@@ -53,7 +53,8 @@ function stableJson(value: unknown): string {
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`;
   }
-  return JSON.stringify(value) ?? 'null';
+  // Payloads come from JSON.parse, so the rest are JSON scalars; undefined has no JSON form.
+  return value === undefined ? 'null' : JSON.stringify(value);
 }
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
