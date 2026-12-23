@@ -512,4 +512,26 @@ CARRYOVERS = [
                 "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
                 "organization, and the privacy worker task definition and build that wire the review (the same "
                 "worker services/task definitions gap as CO-10)."},
+    # G8 follow-ups (watchdog on #432): launch-gate work under T-510, each with an owner and dueOn
+    # (a DUE_MILESTONES value or an ISO date).
+    {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings."},
+    {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
+     "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
+                "the target ATS host (SNI). The Auto lane stays off until both are done."},
+    {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+     "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
+                "alarm from #438 is the compensating control until then)."},
+    {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
+                "the authenticated subject."},
+    {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
+    {"id": "CO-21", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
+    {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+     "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
+                "session."},
+    {"id": "CO-23", "sourcePr": 429, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "first-prod-deploy",
+     "summary": "TM-SUP-02: provenance attestations on the service images."},
 ]

@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 6 |
+| G12 | Review carry-overs closed | blocking | 14 |
 
 ## Open items
 
@@ -85,3 +85,11 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill (PRs 229, 246); left: minimum extension version (PR 223).
 - CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the organization, and the privacy worker task definition and build that wire the review (the same worker services/task definitions gap as CO-10).
+- CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
+- CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
+- CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
+- CO-19: TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals the authenticated subject.
+- CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
+- CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.
+- CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
+- CO-23: TM-SUP-02: provenance attestations on the service images.

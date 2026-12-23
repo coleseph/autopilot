@@ -39,7 +39,7 @@ REVIEW = {
     },
     "TM-DB-04": {
         # Stays Medium: a system scope that names no user still reads across users by design.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#17 withUserTx for user data; 31 enumerated system scopes in packages/db/src/scopes.ts; "
             "tx.int.test.ts 'every use writes an audit event, with the user when there is one', "

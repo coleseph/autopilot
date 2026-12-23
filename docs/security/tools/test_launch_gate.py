@@ -39,7 +39,8 @@ def green_register():
         DRILLS=[{"on": "2027-02-20", "env": "staging", "rtoMinutes": 95, "rpoMinutes": 6,
                  "redeletedSecondRun": 0, "ledgerSource": "object_lock", "runner": "cole"}],
         THREAT_REVIEW={"TM-WEB-01": {"reviewedOn": "2027-02-01", "reviewer": "watchdog", "residual": "Low"},
-                       "AB-01": {"reviewedOn": "2027-02-01", "reviewer": "watchdog", "residual": "Medium"}},
+                       "AB-01": {"reviewedOn": "2027-02-01", "reviewer": "watchdog", "residual": "Medium",
+                                 "owner": "O3", "dueOn": "public-beta"}},
         TERMS={"board:greenhouse": {"decision": "allowed", "reviewedOn": "2027-01-20", "reviewer": "counsel"},
                "aggregator:adzuna": {"decision": "not_allowed", "reviewedOn": "2027-01-20", "reviewer": "counsel",
                                      "keptOffBy": "source_adzuna"}},
@@ -192,9 +193,29 @@ class GateTest(unittest.TestCase):
     def test_high_residual_needs_owner_and_date(self):
         reg = green_register()
         reg.THREAT_REVIEW["AB-01"]["residual"] = "High"
+        del reg.THREAT_REVIEW["AB-01"]["owner"], reg.THREAT_REVIEW["AB-01"]["dueOn"]
         self.assertTrue(self.blocking(self.run_gate(reg)[1], "G8"))
         reg.THREAT_REVIEW["AB-01"].update(owner="O3", dueOn="2027-04-01")
         self.assertFalse(self.blocking(self.run_gate(reg)[1], "G8"))
+
+    def test_medium_residual_needs_owner_and_date_or_milestone(self):
+        reg = green_register()
+        del reg.THREAT_REVIEW["AB-01"]["owner"], reg.THREAT_REVIEW["AB-01"]["dueOn"]
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G8"))
+        reg.THREAT_REVIEW["AB-01"].update(owner="O3")
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G8"))
+        reg.THREAT_REVIEW["AB-01"].update(dueOn="public-beta")
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G8"))
+
+    def test_due_on_must_be_a_date_or_a_known_milestone(self):
+        reg = green_register()
+        reg.THREAT_REVIEW["AB-01"].update(residual="Medium", owner="O3", dueOn="someday")
+        errs = "\n".join(lg.shape_errors(reg, set(MAPPED), {"V8.8.8"}, THREATS))
+        self.assertIn("AB-01: dueOn must be an ISO date or one of", errs)
+        reg.THREAT_REVIEW["AB-01"].update(residual="Severe", dueOn="2027-04-01")
+        errs = "\n".join(lg.shape_errors(reg, set(MAPPED), {"V8.8.8"}, THREATS))
+        self.assertIn("AB-01: residual must be Low, Medium or High", errs)
+        self.assertNotIn("dueOn must be", errs)
 
     def test_missing_services_test_blocks_g11(self):
         (self.root / "infra/test/services.test.ts").write_text("", encoding="utf-8")
@@ -222,11 +243,12 @@ class GateTest(unittest.TestCase):
         reg.EVIDENCE["V9.9.9"] = [{"kind": "test", "path": "a", "name": "b"}]
         reg.EVIDENCE["V1.1.1"] = [{"kind": "vibes"}]
         reg.CARRYOVERS.append({"id": "CO-9", "status": "superseded", "summary": "x"})
+        reg.CARRYOVERS.append({"id": "CO-10", "status": "open", "summary": "y", "dueOn": "soon"})
         reg.THREAT_REVIEW["TM-NOPE-01"] = {}
         errs = lg.shape_errors(reg, set(MAPPED), {"V8.8.8"}, THREATS)
         joined = "\n".join(errs)
         for needle in ("V9.9.9: not an ASVS", "unknown kind 'vibes'", "CO-9: superseded needs",
-                       "TM-NOPE-01: unknown"):
+                       "TM-NOPE-01: unknown", "CO-10: dueOn must be"):
             self.assertIn(needle, joined)
 
     def test_report_is_deterministic(self):

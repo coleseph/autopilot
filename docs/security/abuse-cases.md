@@ -167,7 +167,7 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** An attacker takes over an account to get resumes and self-ID answers.
 - **How:** Phished magic link, session theft, then export.
-- **Controls:** Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export link emailed to the verified address and valid 10 minutes; new-device notification.
+- **Controls:** Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export downloaded in the app after step-up as a short-lived link. Not built: new-device notification (T-510 follow-up).
 - **Owner items:** T-103, T-210, T-206
 - **Detection signal:** Export or S3 view shortly after a new-device login.
 

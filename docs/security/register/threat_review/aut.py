@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-AUT-01": {
         # Stays Medium: passkeys-first and bot protection live in the WorkOS tenant, never tested on a real one.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "public-beta",
         "evidence": [
             "#35 step-up and lockout: apps/api/test/behaviour.test.ts 'step-up route is 403 "
             "step_up_required when auth is stale'; apps/api/test/auth/lockout.test.ts 'locks after "
@@ -15,8 +15,8 @@ REVIEW = {
             "fails closed (#251)",
             "No passwords: ADR-0006 WorkOS AuthKit (passkeys, magic link, Google, MFA).",
             "Open: the WorkOS tenant settings (passkeys first, bot protection) are unverified until "
-            "cole runs docs/runbooks/auth-staging.md on a real tenant; the new-device notice is not "
-            "built (no notification kind exists).",
+            "cole runs docs/runbooks/auth-staging.md on a real tenant (CO-3). Not claimed: the "
+            "new-device sign-in notice, follow-up CO-21.",
         ],
     },
     "TM-AUT-02": {
@@ -37,8 +37,8 @@ REVIEW = {
             "packages/agents agents.int.test.ts 'first approval in a session needs fresh MFA; then it "
             "approves, executes once and audits'",
             "Session id: agent approvals store approved_session_id on the action row "
-            "(packages/db/src/agents.ts); the autonomy audit event carries actor and trace id but no "
-            "session id.",
+            "(packages/db/src/agents.ts). Not claimed: a session id on the autonomy audit event, "
+            "follow-up CO-22.",
         ],
     },
 }

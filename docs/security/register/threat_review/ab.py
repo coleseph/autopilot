@@ -4,10 +4,12 @@ ON = "2026-12-23"
 BY = "O3 (signed by the watchdog on the PR)"
 
 
-def row(residual, evidence, owner=None):
+def row(residual, evidence, owner=None, due=None):
     out = {"reviewedOn": ON, "reviewer": BY, "residual": residual, "evidence": evidence}
     if owner:
         out["owner"] = owner
+    if due:
+        out["dueOn"] = due
     return out
 
 
@@ -94,7 +96,7 @@ REVIEW = {
         "'activity shows support views'); #171 break-glass with a second admin's fresh key "
         "assertion (breakglass.int.test.ts); #222 org SCP blocks other database access.",
         "Open for cole: apply the SCP from the org management account and enrol staff keys.",
-    ], owner="cole"),
+    ], owner="cole", due="public-beta"),
     "AB-14": row("Low", [
         "Contacts only for strong jobs: outreach.test.ts 'computes strength without the warm path: "
         "a borderline job stays out', plan.test.ts 'stops at five drafts', 'uses no prospects when "
@@ -109,8 +111,8 @@ REVIEW = {
         "autonomy=auto needs step-up'; export.int.test.ts 'opens the sealed archive into a "
         "short-lived download and audits it'",
         "Deviations: the export is downloaded in the app after step-up, not emailed; the "
-        "new-device notification is not built (also TM-AUT-01).",
-    ], owner="cole"),
+        "new-device notification is not built (CO-21, also TM-AUT-01).",
+    ], owner="cole", due="public-beta"),
     "AB-16": row("Low", [
         "#45 packages/intents/src/__tests__/review.test.ts 'promotes a standard intent at k distinct "
         "established accounts, not below', 'never auto-promotes a risky intent'; catalog.int.test.ts; "
