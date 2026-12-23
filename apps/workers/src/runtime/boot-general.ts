@@ -421,6 +421,17 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         });
       },
     },
+    // T-718: the database gauges, read once a minute.
+    opsSnapshot: {
+      data,
+      onUnknownTopics: (n) => {
+        ctx.log.warn('ops snapshot saw topics outside the catalog', {
+          event: 'ops.snapshot',
+          count: n,
+          outcome: 'unknown_topic',
+        });
+      },
+    },
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

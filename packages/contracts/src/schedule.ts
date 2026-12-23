@@ -139,6 +139,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-705',
   },
+  /**
+   * T-718 D5: one aggregate read a minute sets the database gauges (outbox lag, scheduler ages,
+   * board freshness, drafting backlog) through app_ops_snapshot.
+   */
+  'ops.metrics_snapshot': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 20_000,
+    item: 'T-718',
+  },
   /** T-504: polling fallback for mailboxes and Gmail watch renewal. */
   'inbox.gmail_poll': {
     role: 'general',
