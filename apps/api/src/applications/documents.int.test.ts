@@ -23,6 +23,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import type { Database } from '../deps';
+import { createExtensionService } from '../extension/service';
 import { createDocumentsService, type DocumentsService } from './documents';
 
 describe.skipIf(DATABASE_URL === undefined)('T-704 part 2 rendered resume files', () => {
@@ -245,5 +246,99 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 part 2 rendered resume files'
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).details?.[0]).toEqual({ path: 'resume', code: 'too_many_pages' });
     expect(await rows('SELECT 1 FROM artifacts WHERE application_id = $1', [app])).toHaveLength(0);
+  });
+
+  describe('the extension fills the tailored resume (T-704 §8)', () => {
+    const extension = () =>
+      createExtensionService({
+        db: { withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)) },
+        documents: svc,
+        keys: { get: (u: string) => Promise.resolve(keyFor(u)) },
+        adapters: [],
+        allowFixtureHosts: false,
+      });
+    const audits = (file: string) =>
+      rows('SELECT action, actor, reason FROM audit_events WHERE target_id = $1 ORDER BY action', [
+        file,
+      ]);
+
+    it('ensureResume records the file without a download row, and is null with no draft', async () => {
+      const app = await newApp('approved');
+      const r = await svc.ensureResume(user, app, 'pdf');
+      expect(r?.mimeType).toBe('application/pdf');
+      expect((await audits(r?.fileId ?? '')).map((a) => a.action)).toEqual(['artifact.rendered']);
+      await tdb.pool.query('DELETE FROM application_drafts WHERE application_id = $1', [app]);
+      expect(await svc.ensureResume(user, app, 'pdf')).toBeNull();
+    });
+
+    it('serves the current artifact to its owner only, audited as an extension read', async () => {
+      const app = await newApp('approved');
+      await stampApproval(app);
+      const r = await svc.ensureResume(user, app, 'pdf');
+      const fileId = r?.fileId ?? '';
+      const got = await extension().resumeArtifact(user, app, fileId);
+      expect(got.sha256).toBe(r?.sha256);
+      expect(Buffer.from(got.contentBase64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+      expect(await audits(fileId)).toEqual([
+        { action: 'artifact.downloaded', actor: `user:${user}`, reason: 'extension_fill' },
+        { action: 'artifact.rendered', actor: `user:${user}`, reason: 'user_request' },
+        { action: 'extension.file_read', actor: `user:${user}`, reason: 'extension_fill' },
+      ]);
+
+      // Another user: 404, whether by the application or the file.
+      await expect(extension().resumeArtifact(other, app, fileId)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      // Another application's artifact, or any other file id: 404.
+      const second = await newApp('approved');
+      await stampApproval(second);
+      await expect(extension().resumeArtifact(user, second, fileId)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      await expect(extension().resumeArtifact(user, app, randomUUID())).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+
+    it('refuses an unapproved application and a stale approval with 409', async () => {
+      const app = await newApp('approved');
+      await stampApproval(app);
+      const fileId = (await svc.ensureResume(user, app, 'pdf'))?.fileId ?? '';
+      // The phone in the header changes after approval: the approval no longer covers it.
+      await tdb.pool.query('UPDATE answers SET value = $2 WHERE user_id = $1 AND intent_id = $3', [
+        user,
+        '+1 555 0100',
+        phoneIntent,
+      ]);
+      const stale = await extension()
+        .resumeArtifact(user, app, fileId)
+        .catch((e: unknown) => e);
+      expect((stale as AppError).details).toEqual([{ path: 'state', code: 'approval_stale' }]);
+
+      const unapproved = await newApp('awaiting_review');
+      const f2 = (await svc.ensureResume(user, unapproved, 'pdf'))?.fileId ?? '';
+      const err = await extension()
+        .resumeArtifact(user, unapproved, f2)
+        .catch((e: unknown) => e);
+      expect((err as AppError).details).toEqual([{ path: 'state', code: 'awaiting_review' }]);
+      expect((await audits(f2)).map((a) => a.action)).toEqual(['artifact.rendered']);
+    });
+
+    it('an older artifact of the same application is refused as changed', async () => {
+      const app = await newApp('approved');
+      const old = (await svc.ensureResume(user, app, 'pdf'))?.fileId ?? '';
+      // New draft content, approved again: the old file is no longer what the render records.
+      await tdb.pool.query(
+        `UPDATE application_drafts SET resume = jsonb_set(resume, '{skills}', '["Go"]')
+          WHERE application_id = $1`,
+        [app],
+      );
+      await stampApproval(app);
+      const err = await extension()
+        .resumeArtifact(user, app, old)
+        .catch((e: unknown) => e);
+      expect((err as AppError).details).toEqual([{ path: 'file', code: 'changed' }]);
+      expect((await audits(old)).map((a) => a.action)).toEqual(['artifact.rendered']);
+    });
   });
 });
