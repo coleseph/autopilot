@@ -22,7 +22,11 @@ afterAll(async () => {
 describe('auth guard', () => {
   it('redirects to /login when no session source is registered (fails closed)', async () => {
     const port = await freePort();
-    const closed = startServer(port, { AUTOPILOT_ENV: 'prod' });
+    // A deployed web process refuses to boot without its pinned export host (V3.7.2), so give it one.
+    const closed = startServer(port, {
+      AUTOPILOT_ENV: 'prod',
+      EXPORTS_DOWNLOAD_HOST: 'files.autopilot.test',
+    });
     try {
       await waitFor(`http://127.0.0.1:${String(port)}`);
       const res = await fetch(`http://127.0.0.1:${String(port)}/jobs`, { redirect: 'manual' });

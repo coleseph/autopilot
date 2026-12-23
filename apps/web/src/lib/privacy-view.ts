@@ -84,6 +84,47 @@ export function isExportDownloadUrl(raw: string, allowedHost?: string): boolean 
   }
 }
 
+export type ExportDownloadHosts =
+  | { readonly kind: 'pinned'; readonly host: string }
+  | { readonly kind: 'any_s3' }
+  | { readonly kind: 'none' };
+
+const DEPLOYED_ENVS: ReadonlySet<string> = new Set(['dev', 'staging', 'prod']);
+
+/**
+ * Which hosts an export download link may send the browser to (ASVS V3.7.2). EXPORTS_DOWNLOAD_HOST
+ * pins one host. The `*.s3*.amazonaws.com` wildcard is only for AUTOPILOT_ENV test or local; in any
+ * other environment, including an unset or unknown one, a missing host refuses every link.
+ */
+export function exportDownloadHosts(
+  env: Readonly<Record<string, string | undefined>>,
+): ExportDownloadHosts {
+  const host = env.EXPORTS_DOWNLOAD_HOST;
+  if (host !== undefined && host !== '') return { kind: 'pinned', host };
+  if (env.AUTOPILOT_ENV === 'test' || env.AUTOPILOT_ENV === 'local') return { kind: 'any_s3' };
+  return { kind: 'none' };
+}
+
+/** A deployed web process (dev, staging, prod) refuses to start without the pinned host. */
+export function exportHostBootProblem(
+  env: Readonly<Record<string, string | undefined>>,
+): string | null {
+  if (!DEPLOYED_ENVS.has(env.AUTOPILOT_ENV ?? '')) return null;
+  return exportDownloadHosts(env).kind === 'pinned'
+    ? null
+    : `EXPORTS_DOWNLOAD_HOST is required when AUTOPILOT_ENV=${env.AUTOPILOT_ENV ?? ''}`;
+}
+
+/** True when `raw` is a download link the current environment allows. */
+export function exportDownloadAllowed(
+  raw: string,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  const hosts = exportDownloadHosts(env);
+  if (hosts.kind === 'none') return false;
+  return isExportDownloadUrl(raw, hosts.kind === 'pinned' ? hosts.host : undefined);
+}
+
 /** The word the visitor types to confirm deletion; the contract requires the same literal. */
 export const DELETE_CONFIRM_WORD = 'DELETE';
 export const isDeleteConfirmed = (typed: string): boolean => typed.trim() === DELETE_CONFIRM_WORD;

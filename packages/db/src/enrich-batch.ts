@@ -29,7 +29,7 @@ const toJob = (r: Row): BatchJob => ({
 });
 
 /**
- * Open basic jobs of `titleIds` that still need the model enrichment, freshest first: not in a
+ * Open basic jobs of `titleIds` that still need the model enrichment, then full jobs whose content has no enrichment at this version (the backlog after an ENRICHMENT_VERSION bump), each freshest first: not in a
  * batch, with a posting text, and with no enrichment row for this content hash and version (a hit
  * there is upgraded by the ordinary pass at no cost), and inside the route's input limits (so a
  * posting the gateway would reject can never crowd out the rest). Selects only; the caller marks the jobs it
@@ -44,7 +44,7 @@ export async function batchCandidates(
   if (titleIds.length === 0 || limit < 1) return [];
   const res = await tx.execute<Row>(sql`
     SELECT j.id, j.title, j.description_text, j.content_hash FROM jobs j
-     WHERE j.enrich_level = 'basic' AND j.enrich_status = 'done' AND j.closed_at IS NULL
+     WHERE j.enrich_level IN ('basic', 'full') AND j.enrich_status = 'done' AND j.closed_at IS NULL
        AND j.enrich_batch_id IS NULL AND j.content_hash IS NOT NULL
        AND j.description_text IS NOT NULL AND btrim(j.description_text) <> ''
        AND length(j.description_text) <= 60000 AND btrim(j.title) <> ''
@@ -52,7 +52,7 @@ export async function batchCandidates(
        AND NOT EXISTS (SELECT 1 FROM job_enrichments e
                         WHERE e.content_hash = j.content_hash
                           AND e.enrichment_version = ${enrichmentVersion})
-     ORDER BY j.last_seen_at DESC NULLS LAST, j.id
+     ORDER BY (j.enrich_level = 'basic') DESC, j.last_seen_at DESC NULLS LAST, j.id
      LIMIT ${Math.trunc(limit)}`);
   return res.rows.map(toJob);
 }
@@ -100,11 +100,11 @@ export async function releaseBatchJobs(
       ? sql`
     UPDATE jobs
        SET enrich_batch_id = NULL,
-           enrich_status = CASE WHEN enrich_level = 'basic' AND closed_at IS NULL
+           enrich_status = CASE WHEN closed_at IS NULL
                                 THEN 'pending' ELSE enrich_status END,
-           enrich_attempts = CASE WHEN enrich_level = 'basic' AND closed_at IS NULL
+           enrich_attempts = CASE WHEN closed_at IS NULL
                                   THEN 0 ELSE enrich_attempts END,
-           enrich_claimed_at = CASE WHEN enrich_level = 'basic' AND closed_at IS NULL
+           enrich_claimed_at = CASE WHEN closed_at IS NULL
                                     THEN NULL ELSE enrich_claimed_at END
      WHERE id IN (SELECT jsonb_array_elements_text(${ids}::jsonb)::uuid)
        AND enrich_batch_id IS NOT NULL
@@ -128,7 +128,7 @@ export async function markJobsPending(tx: Tx, jobIds: readonly string[]): Promis
   const res = await tx.execute<{ id: string }>(sql`
     UPDATE jobs SET enrich_status = 'pending', enrich_attempts = 0, enrich_claimed_at = NULL
      WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(jobIds)}::jsonb)::uuid)
-       AND enrich_level = 'basic' AND enrich_status = 'done' AND closed_at IS NULL
+       AND enrich_status = 'done' AND closed_at IS NULL
        AND enrich_batch_id IS NULL
      RETURNING id`);
   return res.rows.map((r) => r.id);

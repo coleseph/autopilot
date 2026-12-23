@@ -8,7 +8,7 @@ import { type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, startServer, waitFor } from './support/harness.js';
+import { freePort, settled, startServer, waitFor } from './support/harness.js';
 
 let browser: Browser;
 
@@ -138,7 +138,7 @@ describe('needs-you queue on Today (T-410)', () => {
       '/answers',
     );
     expect(await page.getByRole('textbox').count()).toBe(1);
-    const results = await new AxeBuilder({ page })
+    const results = await new AxeBuilder({ page: await settled(page) })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
