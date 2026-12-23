@@ -1,4 +1,5 @@
 import { Badge, Button, Card, EmptyState, ErrorState } from '@autopilot/ui';
+import { StepUpPrompt } from '../../../../components/step-up-prompt.js';
 import type { Metadata } from 'next';
 import { loadSecurity, type SecurityPageData } from '../../../../lib/security-api.js';
 import {
@@ -39,40 +40,6 @@ function Banner({ error, notice }: { error: string | undefined; notice: string |
     return <p role="alert">{text}</p>;
   }
   return isSecurityNotice(notice) ? <p role="status">{SECURITY_NOTICES[notice]}</p> : null;
-}
-
-/** The "it is you" prompt: shown when the API asked for a step-up, and resumes the same action. */
-function StepUpPrompt({ challenge }: { challenge: string | undefined }) {
-  return (
-    <Card>
-      <h2>Confirm it is you</h2>
-      <p>Signing out your other sessions needs a recent check that it is you.</p>
-      {challenge === undefined ? (
-        <form action={requestCodeAction}>
-          <input type="hidden" name="action" value="revoke_others" />
-          <Button type="submit">Send me a code</Button>
-        </form>
-      ) : (
-        <form action={revokeOthersAction}>
-          <input type="hidden" name="challenge" value={challenge} />
-          <label>
-            Code from your authenticator app{' '}
-            <input
-              name="code"
-              inputMode="numeric"
-              pattern="\d{6}"
-              maxLength={6}
-              autoComplete="one-time-code"
-              required
-            />
-          </label>
-          <Button type="submit" variant="danger">
-            Confirm and sign out other sessions
-          </Button>
-        </form>
-      )}
-    </Card>
-  );
 }
 
 function Sessions({ data }: { data: SecurityPageData }) {
@@ -175,7 +142,16 @@ export default async function SecurityPage({ searchParams }: Props) {
       <p>See where your account is signed in and remove anything you do not recognise.</p>
       <Banner error={one(q.error)} notice={one(q.notice)} />
       {asStepUpAction(one(q.stepup)) === 'revoke_others' ? (
-        <StepUpPrompt challenge={one(q.challenge)} />
+        <StepUpPrompt
+          title="Confirm it is you"
+          intro="Signing out your other sessions needs a recent check that it is you."
+          action="revoke_others"
+          challenge={one(q.challenge)}
+          requestCode={requestCodeAction}
+          resume={revokeOthersAction}
+          confirmLabel="Confirm and sign out other sessions"
+          danger
+        />
       ) : null}
       {res.ok ? (
         <>
