@@ -168,6 +168,19 @@ describe('interactive components (hydrated, driven by keyboard)', () => {
     return { ctx, p };
   }
 
+  it('Tabs move with arrow keys, Home and End, and show one panel', async () => {
+    const { ctx, p } = await open();
+    await p.getByRole('tab', { name: 'One' }).focus();
+    await p.keyboard.press('ArrowRight');
+    expect(await p.getByRole('tab', { name: 'Two' }).getAttribute('aria-selected')).toBe('true');
+    await p.keyboard.press('End');
+    expect(await p.getByRole('tab', { name: 'Three' }).getAttribute('aria-selected')).toBe('true');
+    await p.keyboard.press('ArrowRight');
+    expect(await p.getByRole('tab', { name: 'One' }).getAttribute('aria-selected')).toBe('true');
+    expect(await p.getByRole('tabpanel').count()).toBe(1);
+    await ctx.close();
+  });
+
   it('Dialog opens modally, Escape closes it and focus returns to the opener', async () => {
     const { ctx, p } = await open();
     await p.locator('#open-dialog').click();

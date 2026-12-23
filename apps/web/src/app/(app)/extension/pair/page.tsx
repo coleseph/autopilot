@@ -50,7 +50,9 @@ function PairForm({
 }) {
   return (
     <Card>
-      <h1>Connect the browser extension</h1>
+      <h1>
+        {req.reconnect ? 'Reconnect Autopilot in this browser' : 'Connect the browser extension'}
+      </h1>
       {errorText === null ? null : <p role="alert">{errorText}</p>}
       <p>
         The Autopilot extension (<strong>{req.build}</strong> build, ID{' '}
@@ -63,7 +65,12 @@ function PairForm({
         <Hidden req={req} />
         <label>
           Name for this browser{' '}
-          <input name="deviceLabel" maxLength={80} defaultValue="Chrome" autoComplete="off" />
+          <input
+            name="deviceLabel"
+            maxLength={80}
+            defaultValue={req.deviceLabel ?? 'Chrome'}
+            autoComplete="off"
+          />
         </label>
         {challenge === undefined ? null : (
           <>
@@ -80,7 +87,7 @@ function PairForm({
             </label>
           </>
         )}
-        <Button type="submit">Connect</Button>
+        <Button type="submit">{req.reconnect ? 'Reconnect' : 'Connect'}</Button>
       </form>
       {challenge === undefined ? (
         <form action={requestPairCodeAction}>

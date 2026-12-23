@@ -28,6 +28,7 @@ export class MemoryIdentities implements IdentityStore {
 
 interface Row {
   userId: string;
+  installationId?: string;
   hash: string;
   familyId: string;
   pairingId: string;
@@ -47,12 +48,31 @@ export class MemoryPairings implements PairingStore {
   readonly rows: Row[] = [];
   constructor(private readonly now: Clock = Date.now) {}
 
-  create(input: { userId: string; deviceLabel: string; tokenHash: Uint8Array }) {
+  create(input: {
+    userId: string;
+    deviceLabel: string;
+    installationId?: string | undefined;
+    tokenHash: Uint8Array;
+  }) {
     const pairingId = randomUUID();
     const familyId = randomUUID();
     const t = this.now();
+    const replaced = new Set<string>();
+    if (input.installationId !== undefined) {
+      for (const r of this.rows) {
+        if (
+          r.userId === input.userId &&
+          r.installationId === input.installationId &&
+          r.revokedAt === undefined
+        ) {
+          r.revokedAt = t;
+          replaced.add(r.pairingId);
+        }
+      }
+    }
     this.rows.push({
       userId: input.userId,
+      ...(input.installationId === undefined ? {} : { installationId: input.installationId }),
       hash: Buffer.from(input.tokenHash).toString('hex'),
       familyId,
       pairingId,
@@ -60,7 +80,7 @@ export class MemoryPairings implements PairingStore {
       createdAt: t,
       expiresAt: t + ABSOLUTE_MS,
     });
-    return Promise.resolve({ pairingId, familyId });
+    return Promise.resolve({ pairingId, familyId, replaced: [...replaced] });
   }
 
   rotate(input: {

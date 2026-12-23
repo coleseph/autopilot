@@ -8,6 +8,7 @@
  */
 import { challengeFor, randomToken, type CryptoLike } from './pkce.js';
 import type { SessionStorageArea } from './chrome.js';
+import type { PairingMeta } from './pairing-state.js';
 import type { TokenPair, TokenStore } from './tokens.js';
 import { ExtensionOutdatedError } from './api.js';
 
@@ -32,8 +33,9 @@ export interface PairingDeps {
     url: string;
     interactive: boolean;
   }) => Promise<string | undefined>;
-  readonly exchange: (code: string, verifier: string) => Promise<TokenPair>;
+  readonly exchange: (code: string, verifier: string, installationId: string) => Promise<TokenPair>;
   readonly tokens: TokenStore;
+  readonly meta: PairingMeta;
 }
 
 export function redirectUriFor(extensionId: string): string {
@@ -46,11 +48,17 @@ export function pairUrl(
   redirectUri: string,
   challenge: string,
   state: string,
+  reconnect?: { readonly deviceLabel: string | null },
 ): string {
   const u = new URL('/extension/pair', appOrigin);
   u.searchParams.set('code_challenge', challenge);
   u.searchParams.set('redirect_uri', redirectUri);
   u.searchParams.set('state', state);
+  // Display hints for the approval page only; neither is trusted or changes what it checks.
+  if (reconnect !== undefined) {
+    u.searchParams.set('prompt', 'reconnect');
+    if (reconnect.deviceLabel !== null) u.searchParams.set('device_label', reconnect.deviceLabel);
+  }
   return u.toString();
 }
 
@@ -83,11 +91,17 @@ export async function startPairing(deps: PairingDeps): Promise<PairResult> {
   const state = randomToken(deps.crypto);
   const challenge = await challengeFor(deps.crypto, verifier);
   await deps.session.set({ [PAIR_STATE_KEY]: state });
+  const installationId = await deps.meta.installationId();
+  const before = await deps.meta.state(await deps.tokens.isPaired());
+  const reconnect =
+    before.state === 'session_ended' || before.state === 'revoked'
+      ? { deviceLabel: before.deviceLabel }
+      : undefined;
   try {
     let redirected: string | undefined;
     try {
       redirected = await deps.launchWebAuthFlow({
-        url: pairUrl(deps.appOrigin, redirectUri, challenge, state),
+        url: pairUrl(deps.appOrigin, redirectUri, challenge, state, reconnect),
         interactive: true,
       });
     } catch {
@@ -99,12 +113,13 @@ export async function startPairing(deps: PairingDeps): Promise<PairResult> {
     if (!read.ok) return read;
     let pair: TokenPair;
     try {
-      pair = await deps.exchange(read.code, verifier);
+      pair = await deps.exchange(read.code, verifier, installationId);
     } catch (err) {
       if (err instanceof ExtensionOutdatedError) return { ok: false, reason: 'outdated' };
       return { ok: false, reason: 'exchange_failed' };
     }
     await deps.tokens.save(pair);
+    await deps.meta.markPaired(before.deviceLabel ?? undefined);
     return { ok: true };
   } finally {
     await deps.session.remove(PAIR_STATE_KEY);

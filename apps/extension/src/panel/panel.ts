@@ -34,6 +34,7 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
   const fill = button('fill');
   const save = button('save');
   const auto = el('auto-fill') as HTMLInputElement;
+  const autoRow = el('auto-fill-row');
   const say = (s: string) => {
     status.textContent = s;
   };
@@ -41,7 +42,10 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
   const refresh = async () => {
     const v = viewOfState(await env.send({ type: 'panel.state' }).catch(() => undefined));
     connect.hidden = v.paired;
+    connect.textContent = v.connectLabel;
     disconnect.hidden = !v.paired;
+    // Not paired: the actions are not shown at all, so the connect card is the only thing to do.
+    for (const e of [fill, save, autoRow]) e.hidden = !v.paired;
     fill.disabled = !v.paired;
     save.disabled = !v.paired;
     auto.disabled = !v.paired;
