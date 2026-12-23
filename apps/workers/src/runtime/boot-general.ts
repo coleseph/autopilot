@@ -366,6 +366,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // workflow.submit is in UNCONSUMED_TOPICS (T-409): no ECS runner launcher or autoAvailable yet.
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
+  // Batch enrichment is off unless ENRICH_BATCH=1; off means disabled by name, not left unwired.
+  if (ctx.cfg.ENRICH_BATCH !== '1') ctx.disabled.push('discovery.enrich_batch');
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
