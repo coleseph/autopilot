@@ -24,6 +24,8 @@ export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
   createDbAutoKill: 'T-409: the runner reads auto.kill once the Auto lane is composed',
   createEcsLauncher: 'T-409: the worker composes the runner launcher with autoAvailable',
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
+  createWorkerDiscoveryRuntime:
+    'T-703: the discovery scheduler builds its tick runtime (shared crawl budget, metrics) here',
   createHostBlocklist:
     'T-605b: compose site publishing (sites bucket, publisher, route, blocklist feed)',
 });

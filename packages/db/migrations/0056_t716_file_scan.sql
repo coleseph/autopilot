@@ -13,7 +13,7 @@ ALTER TABLE "files" ADD CONSTRAINT "files_scan_attempts_ck" CHECK ("scan_attempt
 --> statement-breakpoint
 COMMENT ON COLUMN "files"."scan_requested_at" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "files"."scan_version_id" IS 'class=S1 flags=';
+COMMENT ON COLUMN "files"."scan_version_id" IS 'class=S1 flags=F';
 --> statement-breakpoint
 COMMENT ON COLUMN "files"."scan_attempts" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -50,7 +50,7 @@ CREATE FUNCTION app_files_sweep_due(p_limit integer)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = ''
 AS $$
 #variable_conflict use_column
@@ -78,7 +78,7 @@ CREATE FUNCTION app_files_sweep_done(p_file_ids uuid[])
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = ''
 AS $$
 DECLARE
@@ -104,7 +104,7 @@ CREATE FUNCTION app_files_sweep_stalled(p_limit integer)
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = ''
 AS $$
 #variable_conflict use_column
@@ -132,7 +132,7 @@ CREATE FUNCTION app_files_sweep_bump(p_file_ids uuid[])
   SET search_path = pg_catalog, public
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
-  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = ''
 AS $$
 DECLARE

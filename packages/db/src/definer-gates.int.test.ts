@@ -22,6 +22,7 @@ export const DEFINER_GATES = [
   'app.audio_sweep',
   'app.job_closure',
   'app.llm_budget',
+  'app.notify_lookup',
   'app.files_sweep',
 ] as const;
 

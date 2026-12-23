@@ -8,10 +8,11 @@ import {
   profiles,
   profileTitles,
   questionIntents,
+  titleCatalog,
   users,
   type Tx,
 } from '@autopilot/db';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import { mapDbError } from './errors';
 import { resolvedView } from './resolved';
@@ -68,6 +69,15 @@ async function toProfile(tx: Tx, row: ProfileRow): Promise<Profile> {
       .where(eq(profileResumeVariants.profileId, row.id))
       .orderBy(asc(profileResumeVariants.createdAt)),
   ]);
+  const ids = titles.flatMap((t) => (t.titleId ? [t.titleId] : []));
+  const names = new Map<string, string>();
+  if (ids.length > 0) {
+    const found = await tx
+      .select({ id: titleCatalog.id, title: titleCatalog.title })
+      .from(titleCatalog)
+      .where(inArray(titleCatalog.id, ids));
+    for (const f of found) names.set(f.id, f.title);
+  }
   return {
     id: row.id,
     name: row.name,
@@ -81,7 +91,14 @@ async function toProfile(tx: Tx, row: ProfileRow): Promise<Profile> {
     createdAt: row.createdAt.toISOString(),
     titles: titles.flatMap((t) =>
       t.titleId
-        ? [{ titleId: t.titleId, seniorityLevelId: t.seniorityLevelId, priority: t.priority }]
+        ? [
+            {
+              titleId: t.titleId,
+              title: names.get(t.titleId) ?? '',
+              seniorityLevelId: t.seniorityLevelId,
+              priority: t.priority,
+            },
+          ]
         : [],
     ),
     resumeVariants: variants.map((v) => ({ id: v.id, label: v.label, isPrimary: v.isPrimary })),

@@ -20,6 +20,8 @@ export const ProfileTitleInput = strict({
 
 export const ProfileTitle = z.object({
   titleId: Id,
+  /** The catalog's title text, so a screen can name it without a second lookup. */
+  title: z.string(),
   seniorityLevelId: Id.nullable(),
   priority: z.number().int().nullable(),
 });
