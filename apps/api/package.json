@@ -22,6 +22,7 @@
     "@autopilot/core": "workspace:*",
     "@autopilot/crypto": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/documents": "workspace:*",
     "@autopilot/files": "workspace:*",
     "@autopilot/inbox": "workspace:*",
     "@autopilot/intents": "workspace:*",

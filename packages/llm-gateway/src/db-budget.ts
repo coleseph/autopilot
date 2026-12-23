@@ -15,7 +15,7 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import type { BudgetStore } from './budget.js';
+import { BATCH_HOLD_HOURS, type BudgetStore } from './budget.js';
 import type { ResponseCache } from './cache.js';
 
 function sharedTx<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -32,6 +32,7 @@ export function createDbBudget(data: DataAccess): BudgetStore {
                 route: req.route,
                 worstMicros: req.worstMicros,
                 routeLimitMicros: req.routeLimitMicros,
+                ...(req.batch === true ? { batchHoldSeconds: BATCH_HOLD_HOURS * 3600 } : {}),
               }),
             )
           : await data.withUserTx(req.userId, (tx) =>

@@ -1,8 +1,8 @@
 import type { TailoredResume } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
-import { extractDocx } from '../resume/sandbox/docx.js';
-import { extractPdf } from '../resume/sandbox/pdf.js';
-import { renderResume } from './index.js';
+import { extractDocx } from './sandbox/docx.js';
+import { extractPdf } from './sandbox/pdf.js';
+import { renderResume } from '@autopilot/documents';
 
 const claim = (text: string) => ({ text, factIds: ['f'] });
 const role = (n: number, bullets: number) => ({

@@ -10,6 +10,9 @@
  * The application's profile and the resume files its answers attach are part of the digest too, so
  * switching either after the approval invalidates it even when no input row changed.
  *
+ * T-704 part 2: the rendered resume's header comes from the answer bank (already a part) and the
+ * account's legal name, which is part of the digest too, so a name change voids the approval.
+ *
  * T-704: so are the experience facts the draft cites (`application_drafts.cited_fact_ids`), by
  * content. A cited fact edited or deleted after the approval changes the digest; a fact the draft
  * does not cite does not.
@@ -62,6 +65,7 @@ export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
     ),
   )},
   ${part('files', rowsOf(sql`files`, sql`f`, sql`f.user_id = a.user_id AND f.purpose = 'resume'`))},
+  'account_name:' || md5(coalesce((SELECT u.legal_name FROM users u WHERE u.id = a.user_id), '')),
   'cited:' || coalesce((SELECT array_to_string(d.cited_fact_ids, ',')
                           FROM application_drafts d WHERE d.application_id = a.id), ''),
   ${part('experience_facts', citedFacts)}

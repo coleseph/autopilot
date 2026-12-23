@@ -69,6 +69,7 @@ import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js'
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
@@ -366,6 +367,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    documents: createDocumentsService({ db, keyring, store }),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),

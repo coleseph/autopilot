@@ -438,6 +438,28 @@ describe('review and approve screen (T-412)', () => {
     await page.close();
   });
 
+  it.each([
+    // Width alone decides the copy: a phone agent at desktop width gets the desktop copy.
+    ['phone width', { width: 390, height: 844 }, true],
+    ['desktop width', { width: 1280, height: 800 }, false],
+  ] as const)('once approved, at %s, says where to submit (T-732)', async (_n, viewport, phone) => {
+    const context = await browser.newContext({
+      viewport,
+      ...(phone ? {} : { userAgent: PHONE_CONTEXT.userAgent }),
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
+    // The fixture keeps its approval between tests, so approve only if no test has yet.
+    const approve = page.getByRole('button', { name: 'Approve and open in extension' });
+    if ((await approve.count()) > 0) await approve.click();
+    await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
+    const handoff = page.getByText('Open Autopilot in Chrome on your computer to submit.');
+    const extension = page.getByText('It will open in the extension for you to submit.');
+    expect(await handoff.isVisible()).toBe(phone);
+    expect(await extension.isVisible()).toBe(!phone);
+    await context.close();
+  });
+
   it('keeps Approve off until the first cover letter is approved', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
@@ -647,6 +669,35 @@ describe('applications pipeline (T-505)', () => {
     );
     expect(await axe(page)).toEqual([]);
     await page.close();
+  });
+
+  it('lists ready applications first under "Ready to submit on your computer" at 390 px (T-732)', async () => {
+    const context = await browser.newContext({ ...PHONE_CONTEXT });
+    const page = await context.newPage();
+    await page.goto(`${base}/applications`);
+    const heading = page.getByRole('heading', { name: 'Ready to submit on your computer' });
+    await heading.waitFor();
+    const approved = FIXTURE_PIPELINE.find((a) => a.state === 'approved');
+    const link = page
+      .locator('section[aria-labelledby="ready"]')
+      .getByRole('link', { name: `${approved?.title ?? ''}, ${approved?.company ?? ''}` });
+    expect(await link.getAttribute('href')).toBe(`/applications/${approved?.id ?? ''}`);
+    // The section comes before the board.
+    const order = await page.evaluate(() => {
+      const ready = document.querySelector('section[aria-labelledby="ready"]');
+      const board = document.querySelector('.ap-board');
+      return ready !== null && board !== null
+        ? ready.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0;
+    });
+    expect(order).not.toBe(0);
+    expect(await page.locator('section[aria-labelledby="ready"]').getByRole('button').count()).toBe(
+      0,
+    );
+    expect(await tapTargetViolations(page)).toEqual([]);
+    expect(await horizontalOverflow(page)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
   });
 
   it('an application page shows timeline, linked emails and strength; a bad id shows not found', async () => {

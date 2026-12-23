@@ -15,6 +15,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { LlmGatewayError } from './errors.js';
 import { classifyHttpStatus, retryAfterMs } from './resilience.js';
 import type {
+  BatchItemResult,
+  BatchStatus,
+  BatchTransport,
   ModelTransport,
   StopReason,
   TransportRequest,
@@ -77,6 +80,62 @@ function toResponse(message: Anthropic.Message): TransportResponse {
   };
 }
 
+/** The message parameters for one request; the same for a single call and for a batch item. */
+function messageParams(request: TransportRequest): Anthropic.MessageCreateParamsNonStreaming {
+  return {
+    model: request.model,
+    max_tokens: request.maxTokens,
+    system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: request.user }],
+    output_config: {
+      effort: request.effort,
+      format: { type: 'json_schema', schema: request.outputJsonSchema },
+    },
+  };
+}
+
+function batchTransport(client: Anthropic): BatchTransport {
+  const route = 'batch';
+  return {
+    async create(items) {
+      try {
+        const batch = await client.messages.batches.create({
+          requests: items.map((i) => ({ custom_id: i.key, params: messageParams(i.request) })),
+        });
+        return batch.id;
+      } catch (err) {
+        throw toGatewayError(err, route);
+      }
+    },
+    async poll(batchId): Promise<BatchStatus> {
+      try {
+        const batch = await client.messages.batches.retrieve(batchId);
+        if (batch.processing_status !== 'ended') return { state: 'in_progress' };
+        const results: BatchItemResult[] = [];
+        for await (const entry of await client.messages.batches.results(batchId)) {
+          const key = entry.custom_id;
+          const r = entry.result;
+          if (r.type === 'succeeded') {
+            results.push({ key, kind: 'succeeded', response: toResponse(r.message) });
+          } else {
+            results.push({ key, kind: r.type });
+          }
+        }
+        return { state: 'ended', results };
+      } catch (err) {
+        throw toGatewayError(err, route);
+      }
+    },
+    async cancel(batchId) {
+      try {
+        await client.messages.batches.cancel(batchId);
+      } catch (err) {
+        throw toGatewayError(err, route);
+      }
+    },
+  };
+}
+
 export function createAnthropicTransport(options: AnthropicTransportOptions = {}): ModelTransport {
   const client =
     options.client ??
@@ -87,19 +146,10 @@ export function createAnthropicTransport(options: AnthropicTransportOptions = {}
     });
   return {
     kind: 'live',
+    batch: batchTransport(client),
     async send(request: TransportRequest): Promise<TransportResponse> {
       try {
-        const message = await client.messages.create({
-          model: request.model,
-          max_tokens: request.maxTokens,
-          system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: request.user }],
-          output_config: {
-            effort: request.effort,
-            format: { type: 'json_schema', schema: request.outputJsonSchema },
-          },
-        });
-        return toResponse(message);
+        return toResponse(await client.messages.create(messageParams(request)));
       } catch (err) {
         throw toGatewayError(err, request.route);
       }

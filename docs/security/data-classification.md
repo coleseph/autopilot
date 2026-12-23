@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-97 tables, 1086 columns: 5 S3, 73 S2, 633 S1, 375 S0.
+98 tables, 1098 columns: 5 S3, 73 S2, 633 S1, 387 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -96,6 +96,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
+| [`llm_batches`](#llm_batches) | Platform | system | no | S0 | T-713 | 30 days |
 | [`llm_response_cache`](#llm_response_cache) | Platform | system | no | S1 | T-712 | 30 days |
 | [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
 | [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
@@ -707,6 +708,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enriched_at` | S0 |  |  |
 | `enrich_claimed_at` | S0 |  |  |
 | `enrich_level` | S0 |  |  |
+| `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
@@ -1607,7 +1609,27 @@ Worst-case spend held for one in-flight model call (T-712). Written only through
 | `worst_micros` | S1 |  |  |
 | `actual_micros` | S1 |  |  |
 | `state` | S0 |  | open \| settled \| released |
-| `expires_at` | S0 |  | an open reservation stops counting after 15 minutes |
+| `expires_at` | S0 |  | an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours |
+| `batch` | S0 |  | true for a batch hold (T-713 part 3): shared, at most 2 open per route |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### llm_batches
+
+Owner **system** · RLS **no** · item T-713 · retention: 30 days
+
+One row per submitted Message Batch of an all-S0 route (T-713 part 3). System scope enrich_batch only; no app grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `route` | S0 |  |  |
+| `provider_batch_id` | S0 |  | the provider's batch id; no request body is kept |
+| `reservation_id` | S0 |  | the budget hold the batch spends |
+| `group_id` | S0 |  | batches submitted together for one set of jobs, one per route |
+| `item_count` | S0 |  |  |
+| `state` | S0 |  | submitted \| collected \| expired |
+| `collected_at` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
