@@ -1,4 +1,4 @@
-/** promote-images.sh run against stub aws, skopeo and base64 tools: no network, no credentials. */
+/** promote-images.sh run against stub aws, skopeo, gh and base64 tools: no network, no credentials. */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,8 +38,16 @@ esac`,
     `echo "skopeo $*" >> "${log}"; cat > /dev/null || true
 if [ "$1" = copy ]; then dest="\${@: -1}"; repo=\${dest##*autopilot/}; touch "${bin}/copied-\${repo%%:*}"; fi`,
   );
+  // gh attestation verify: fails for the image named in GH_FAIL_IMAGE (a repo name), else succeeds.
+  stub(
+    'gh',
+    `echo "gh $*" >> "${log}"
+if [ -n "\${GH_FAIL_IMAGE:-}" ] && [[ "$*" == *"/autopilot/$GH_FAIL_IMAGE@"* ]]; then echo "no attestation" >&2; exit 1; fi`,
+  );
   const env: Record<string, string> = {
     PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    ATTEST_REPO: 'acme/autopilot',
+    GH_TOKEN: 'test-token',
     SRC_ACCOUNT: '111111111111',
     SRC_IMAGES: JSON.stringify(SRC),
     REGISTRY: '333333333333.dkr.ecr.us-east-1.amazonaws.com',
@@ -92,6 +100,43 @@ describe('promote-images.sh', () => {
     expect(run(SRC, { SRC_ACCOUNT: 'abc' }).code).toBe(1);
   });
 
+  it('verifies the provenance of the four built images, before anything is copied (CO-23)', () => {
+    const r = run({});
+    expect(r.code).toBe(0);
+    const verifies = r.calls.filter((c) => c.startsWith('gh attestation verify'));
+    expect(verifies).toHaveLength(4);
+    for (const repo of ['api', 'workers', 'web', 'admin']) {
+      const call = verifies.find((c) =>
+        c.includes(`/autopilot/${repo}@${SRC[repo as keyof typeof SRC]}`),
+      );
+      expect(call, repo).toBeDefined();
+      expect(call).toContain('--repo acme/autopilot');
+      expect(call).toContain('--signer-workflow acme/autopilot/.github/workflows/deploy.yml');
+      expect(call).toContain('--source-ref refs/heads/main');
+      expect(call).toContain(`--source-digest ${'f'.repeat(40)}`);
+      expect(call).toContain('oci://111111111111.dkr.ecr.us-east-1.amazonaws.com/');
+    }
+    // clamav is a pinned mirror, not our build, so it has nothing to verify.
+    expect(r.calls.some((c) => c.startsWith('gh') && c.includes('clamav'))).toBe(false);
+    const lastVerify = r.calls.map((c, i) => (c.startsWith('gh ') ? i : -1)).filter((i) => i >= 0);
+    const firstCopy = r.calls.findIndex((c) => c.startsWith('skopeo copy'));
+    expect(Math.max(...lastVerify)).toBeLessThan(firstCopy);
+  });
+
+  it('fails closed when any image has no valid attestation: nothing is copied', () => {
+    for (const bad of ['api', 'workers', 'web', 'admin']) {
+      const r = run({}, { GH_FAIL_IMAGE: bad });
+      expect(r.code, bad).toBe(1);
+      expect(r.err).toContain(`refusing ${bad}`);
+      expect(r.calls.some((c) => c.startsWith('skopeo copy'))).toBe(false);
+    }
+  });
+
+  it('fails closed when the repository or the token is not given', () => {
+    expect(run({}, { ATTEST_REPO: '' }).code).toBe(1);
+    expect(run({}, { GH_TOKEN: '' }).code).toBe(1);
+  });
+
   it('never puts a password on a command line', () => {
     const r = run(SRC);
     const logins = r.calls.filter((c) => c.startsWith('skopeo login'));
@@ -109,5 +154,15 @@ describe('promote-images.sh text', () => {
     expect(text).toContain('--preserve-digests');
     expect(text).toContain('set -euo pipefail');
     expect(text).not.toMatch(/:latest|--force/u);
+  });
+
+  it('verifies provenance before the first copy and shares one docker-format auth file', () => {
+    expect(text.indexOf('gh attestation verify')).toBeGreaterThan(0);
+    expect(text.indexOf('gh attestation verify')).toBeLessThan(text.indexOf('skopeo copy'));
+    expect(text).toContain('--signer-workflow "$ATTEST_REPO/.github/workflows/deploy.yml"');
+    expect(text).toContain('--source-ref refs/heads/main');
+    expect(text).toContain('--source-digest "$GIT_SHA"');
+    expect(text).toContain('export DOCKER_CONFIG="$AUTH_DIR"');
+    expect(text).toContain('command -v gh');
   });
 });
