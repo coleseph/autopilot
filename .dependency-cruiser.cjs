@@ -74,6 +74,14 @@ module.exports = {
       },
     },
     {
+      name: 'copy-sheet-never-reaches-a-model',
+      comment:
+        'T-732 §4: the copy-sheet service decrypts S3 answers for their owner, so nothing it imports, directly or through other modules, may reach the model gateway.',
+      severity: 'error',
+      from: { path: '(^|/)apps/api/src/(copy-sheet/service|answers/reveal-budget)\\.ts$' },
+      to: { path: `${PKG}llm-gateway/`, reachable: true },
+    },
+    {
       name: 'admin-imports-only-support-db',
       comment:
         'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
