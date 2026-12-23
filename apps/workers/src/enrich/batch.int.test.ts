@@ -280,4 +280,27 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     const marked = await q('SELECT count(*)::int AS n FROM jobs WHERE enrich_batch_id IS NOT NULL');
     expect(marked.rows[0]).toMatchObject({ n: 2 });
   });
+
+  it('keeps the hold open when a create fails after the provider may have accepted it', async () => {
+    finishAll();
+    await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 0 });
+    expect(await openHolds()).toBe(0);
+    await q(
+      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd1'",
+      [titleId],
+    );
+    const realCreate = batch.create.bind(batch);
+    batch.create = () => Promise.reject(new Error('socket hang up'));
+    try {
+      await expect(
+        runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 1 }),
+      ).rejects.toMatchObject({ ambiguousHoldId: expect.any(String) as unknown });
+    } finally {
+      batch.create = realCreate;
+    }
+    // The hold is not settled at zero: it stays open to expire, and no job was marked.
+    expect(await openHolds()).toBe(1);
+    const marked = await q('SELECT count(*)::int AS n FROM jobs WHERE enrich_batch_id IS NOT NULL');
+    expect(marked.rows[0]).toMatchObject({ n: 0 });
+  });
 });
