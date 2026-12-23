@@ -35,11 +35,13 @@ import {
   loadReservationUsage,
   lockUserCaps,
   matchExists,
+  reportPosting,
   reserveQueuedApplication,
   skipMatch,
   type Tx,
+  userKnowsJob,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentTraceId, injectCarrier, writeAudit } from '@autopilot/observability';
 import { assertCompanyCooldown } from '../profiles/usage';
 import type { UserTx } from '../deps';
 import type { QueueService, Window } from './types';
@@ -177,6 +179,28 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         trace: { traceId, ...(carrier ? { carrier } : {}) },
       });
       return { applicationId, lane, created: true, remaining: decision.remaining };
+    },
+
+    ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),
+
+    async reportPosting(tx, userId, jobId, report) {
+      const t = db(tx);
+      const created = await reportPosting(t, {
+        userId,
+        jobId,
+        reason: report.reason,
+        note: report.note ?? null,
+      });
+      // The audit row names the job only; the reason and note stay in posting_reports (S1).
+      if (created)
+        await writeAudit(t, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'posting.reported',
+          target: { type: 'job', id: jobId },
+          reason: 'user_request',
+        });
+      return { created };
     },
 
     async skip(tx, userId, matchId, reason) {
