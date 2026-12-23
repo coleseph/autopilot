@@ -235,4 +235,24 @@ describe('EMF exporter (T-718 D1)', () => {
     await handle.forceFlush();
     expect(byName(name).map((d) => d[name])).toEqual([42]);
   });
+
+  it('stops reporting a gauge value older than its ttl (a task that no longer sets it)', async () => {
+    const name = unique('fresh_ratio');
+    let clock = 1_000;
+    const g = defineGauge(
+      { name, description: 'x', unit: '1', attributes: [], ttlMs: 90_000 },
+      () => clock,
+    );
+    g.set(0.5, {});
+    clock += 60_000;
+    await handle.forceFlush();
+    expect(byName(name).map((d) => d[name])).toEqual([0.5]);
+    clock += 60_000;
+    lines = [];
+    await handle.forceFlush();
+    expect(byName(name)).toEqual([]);
+    g.set(0.9, {});
+    await handle.forceFlush();
+    expect(byName(name).map((d) => d[name])).toEqual([0.9]);
+  });
 });

@@ -112,6 +112,22 @@ class GateTest(unittest.TestCase):
         (self.root / "a.test.ts").write_text("it.each([1])(\n  'decodes once per %s', () => {})", encoding="utf-8")
         self.assertFalse(self.blocking(self.run_gate(green_register())[1], "G1"))
 
+    def test_every_evidence_pointer_must_resolve(self):
+        # A stale pointer next to a good one still fails: a split or renamed test file must be followed.
+        reg = green_register()
+        reg.EVIDENCE["V2.1.1"].append({"kind": "test", "path": "gone.test.ts", "name": "moved away"})
+        self.assertTrue(any("V2.1.1" in b for b in self.blocking(self.run_gate(reg)[1], "G1")))
+
+    def test_unfiled_provider_beside_a_resolving_test_still_counts(self):
+        reg = green_register()
+        reg.EVIDENCE["V1.1.1"].append({"kind": "provider", "provider": "NotFiled"})
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G1"))
+
+    def test_titles_after_each_with_nested_calls(self):
+        src = "it.each(stacks.map((s) => [s.stackName, s] as const))(\n  '%s identity policies list exact actions',\n"
+        self.assertEqual(lg.test_titles(src), ["%s identity policies list exact actions"])
+        self.assertEqual(lg.test_titles("describe.each([[1, (2)]])('a %s', () => {}); it(`b`, f)"), ["a %s", "b"])
+
     def test_missing_ci_job_fails_g1(self):
         reg = green_register()
         reg.EVIDENCE["V2.1.1"] = [{"kind": "ci", "job": "nonexistent"}]
@@ -223,6 +239,17 @@ class GateTest(unittest.TestCase):
         data = self.run_gate(green_register())[1]
         for g in ("G10", "G4", "G6"):
             self.assertTrue(self.blocking(data, g), g)
+
+    def test_runbook_gap_needs_an_open_carry_over(self):
+        ir = self.root / "docs/runbooks/incident-response.md"
+        base = ir.read_text(encoding="utf-8")
+        ir.write_text(base + "| Extension | **gap**: minimum version (CO-1) |\n", encoding="utf-8")
+        reg = green_register()
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G6"))  # CO-1 is done: stale gap
+        reg.CARRYOVERS[0]["status"] = "open"
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G6"))
+        ir.write_text(base + "| Extension | **gap**: minimum version |\n", encoding="utf-8")
+        self.assertTrue(self.blocking(self.run_gate(green_register())[1], "G6"))  # untracked gap
 
     def test_shape_errors(self):
         reg = green_register()

@@ -3,7 +3,7 @@
  * handlers only carry them between the browser and the API. The WorkOS redirect URI must be this
  * app's `/auth/callback`, so the host-only cookies the API sets land on the web origin.
  */
-import { authCallback, authSignIn } from '@autopilot/contracts';
+import { authCallback, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { forwardedCookies } from './api-session.js';
 
 export interface AuthFlowDeps {
@@ -32,15 +32,19 @@ function redirect(to: string, request: Request, setCookies: readonly string[]): 
 const failed = (request: Request, reason: string, cookies: readonly string[] = []) =>
   redirect(`/login?reason=${reason}`, request, cookies);
 
-/** `GET /auth/login`: asks the API for the authorization URL and keeps its state cookie. */
+/** The only page outside this app that sign-in may send the browser to (ASVS V3.7.2). */
+const PROVIDER_AUTHORIZE = new URL(WORKOS_AUTHORIZE_URL);
+
 /**
- * The provider's page must be https. The one exception is local development (`pnpm dev:stack`):
- * the dev sign-in provider sends the browser straight back to this app's own callback on a
- * localhost http origin.
+ * `GET /auth/login`: asks the API for the authorization URL and keeps its state cookie. Default
+ * deny: anything that is not the provider's authorize endpoint is refused. The one exception is
+ * local development (`pnpm dev:stack`): the dev sign-in provider sends the browser straight back to
+ * this app's own callback on a localhost http origin.
  */
 function allowedTarget(target: URL, self: URL): boolean {
   if (target.username !== '' || target.password !== '') return false;
-  if (target.protocol === 'https:') return true;
+  if (target.origin === PROVIDER_AUTHORIZE.origin)
+    return target.pathname === PROVIDER_AUTHORIZE.pathname;
   const loopback = self.hostname === 'localhost' || self.hostname === '127.0.0.1';
   return loopback && target.origin === self.origin && target.pathname === '/auth/callback';
 }
