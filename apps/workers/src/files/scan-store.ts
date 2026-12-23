@@ -23,8 +23,6 @@ export interface ScanStore {
   readRange(key: string, versionId: string, start: number, end: number): Promise<Uint8Array>;
   /** The whole version as a stream of chunks. */
   stream(key: string, versionId: string): AsyncIterable<Uint8Array>;
-  /** Size of the promoted copy in the documents bucket, or null when none exists yet. */
-  headClean(key: string): Promise<{ sizeBytes: number } | null>;
   /** Server-side copy of the pinned version to the documents bucket, with the purpose tags. */
   copyToClean(
     key: string,
@@ -99,15 +97,6 @@ export function createS3ScanStore(opts: {
     async *stream(key, versionId) {
       const body = await bodyOf(key, versionId);
       for await (const chunk of body) yield chunk as Uint8Array;
-    },
-    async headClean(key) {
-      try {
-        const res = await client.send(new HeadObjectCommand({ Bucket: c, Key: guard(key) }));
-        return { sizeBytes: res.ContentLength ?? 0 };
-      } catch (err) {
-        if (missing(err)) return null;
-        throw err;
-      }
     },
     async copyToClean(key, versionId, tags) {
       const hasTags = Object.keys(tags).length > 0;

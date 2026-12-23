@@ -5,7 +5,7 @@
 import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLimiter, runFilesScan, type RunStep } from './scan.js';
 import type { ScanStore } from './scan-store.js';
@@ -37,10 +37,6 @@ class MemoryScanStore implements ScanStore {
     const end = b.length - this.truncateBy;
     for (let i = 0; i < end; i += 7) yield b.slice(i, Math.min(i + 7, end));
     await Promise.resolve();
-  }
-  headClean(key: string) {
-    const c = this.clean.get(key);
-    return Promise.resolve(c ? { sizeBytes: c.bytes.length } : null);
   }
   copyToClean(key: string, versionId: string, tags: Readonly<Record<string, string>>) {
     this.clean.set(key, { bytes: this.get(key, versionId) ?? new Uint8Array(), tags: { ...tags } });
@@ -245,15 +241,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 runFilesScan', () => {
     expect((await state(capped.id))?.scan_attempts).toBe(5);
   });
 
-  it('counts an attempt per run and is safe to repeat after a crash before the status update', async () => {
+  it('overwrites a stale same-size copy with the pinned version, never trusting it', async () => {
     const store = new MemoryScanStore();
     const f = await row('resume', 'cv.pdf');
-    store.put(f.key, 'v1', pdf);
-    // The copy landed, then the process died before the row was updated.
+    const v2 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOX');
+    expect(v2.length).toBe(pdf.length);
+    // A stale promote of an earlier version left a same-size copy at the key.
     store.clean.set(f.key, { bytes: pdf, tags: {} });
+    store.put(f.key, 'v1', v2);
     const out = await runFilesScan({ data, store, scanner }, { fileId: f.id, userId: user });
     expect(out).toMatchObject({ kind: 'clean' });
-    expect((await state(f.id))?.scan_attempts).toBe(1);
+    expect(store.clean.get(f.key)?.bytes).toEqual(v2);
+    const s = await state(f.id);
+    expect(s?.sha256).toBe(createHash('sha256').update(v2).digest('hex'));
+    expect(s?.scan_attempts).toBe(1);
   });
 
   it('is gone, not clean, when the pinned version no longer exists', async () => {

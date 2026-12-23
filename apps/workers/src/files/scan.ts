@@ -173,7 +173,7 @@ export async function runFilesScan(
     limit(
       async (): Promise<
         | { kind: 'ok'; sizeBytes: number; mime: string }
-        | { kind: 'rejected'; reason: string }
+        | { kind: 'rejected'; reason: UploadRejected['reason'] }
         | 'gone'
       > => {
         const head = await store.headVersion(objectKey, versionId);
@@ -199,7 +199,7 @@ export async function runFilesScan(
     ),
   );
   if (inspected === 'gone') return { kind: 'stale' };
-  if (inspected.kind === 'rejected') return reject(inspected.reason as UploadRejected['reason']);
+  if (inspected.kind === 'rejected') return reject(inspected.reason);
 
   // Stream the pinned version through the hash and the scanner; count what was read.
   const streamed = await run('stream', () =>
@@ -247,10 +247,9 @@ export async function runFilesScan(
     throw new Error('scanned byte count differs from the object size');
 
   return run('promote', async (): Promise<FilesScanOutcome> => {
-    // Idempotent: a copy that already landed (a retry after a crash) is not repeated.
-    const existing = await store.headClean(objectKey);
-    if (existing?.sizeBytes !== inspected.sizeBytes)
-      await store.copyToClean(objectKey, versionId, tagsFor(purpose));
+    // Always copy the pinned version: CopyObject is idempotent for it, and a same-size object
+    // already at the key may be another version's stale copy (a size check would trust it).
+    await store.copyToClean(objectKey, versionId, tagsFor(purpose));
     const promoted = await data.withUserTx(userId, async (tx) => {
       const hit = await tx
         .update(files)
