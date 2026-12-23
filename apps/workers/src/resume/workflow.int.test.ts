@@ -33,6 +33,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
         [user, `k/${randomUUID()}`, scan, mime],
       )
     ).rows[0]?.id as string;
+  const dekFile = async () => {
+    const id = await newFile();
+    await tdb.pool.query('UPDATE files SET dek_encrypted = true WHERE id = $1', [id]);
+    return id;
+  };
   const newImport = async (fileId: string) =>
     (
       await tdb.pool.query<{ id: string }>(
@@ -188,6 +193,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
       ['ok', await newFile('clean', 'image/png'), 'unsupported_file'],
       ['encrypted', await newFile(), 'encrypted_pdf'],
       ['short', await newFile(), 'empty_text'],
+      // The general role holds no user DEK, so a DEK-encrypted object is never read.
+      ['ok', await dekFile(), 'file_not_ready'],
     ];
     for (const [wf, fileId, code] of cases) {
       const id = await newImport(fileId);
