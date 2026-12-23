@@ -13,7 +13,7 @@ import { buildApp, type BuildOptions } from '../src/app';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
-import { createEicarScanner } from '../src/files/scanner';
+import { createEicarScanner } from '@autopilot/files';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { PreferencesService } from '../src/preferences/types';

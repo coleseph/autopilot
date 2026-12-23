@@ -5,7 +5,7 @@
 import { createCatalogService } from '../catalog/service.js';
 import { createApplicationsService } from '../applications/service';
 import { createDrizzleFilesRepo } from '../files/drizzle-repo';
-import { createEicarScanner } from '../files/scanner';
+import { createEicarScanner } from '@autopilot/files';
 import { createFilesService } from '../files/service';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
