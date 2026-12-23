@@ -506,10 +506,11 @@ CARRYOVERS = [
      "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
-     "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
-                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
-                "organization, and the privacy worker task definition and build that wire the review (the same "
-                "worker services/task definitions gap as CO-10)."},
+     "summary": "T-512: prod break-glass stays disabled until the review job runs. Code side done: the "
+                "review function, the hourly privacy.breakglass_review job wired in the privacy worker "
+                "(createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and "
+                "heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the "
+                "<env>BreakglassReview=live switch that alone lets the admin task invoke the broker "
+                "(infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS "
+                "organization, deploy, see the review job run green, then set BreakglassReview=live."},
 ]
