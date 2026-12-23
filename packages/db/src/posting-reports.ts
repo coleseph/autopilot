@@ -1,7 +1,7 @@
 /**
  * Posting reports (CO-16 part 1, TM-DSC-02). Runs in the caller's user transaction (RLS), and every
  * query still names the user. One report per user per job (the unique index), so the count of
- * distinct reporters is kept by a trigger (migration 0073) and no code reads across users.
+ * distinct reporters is kept by a trigger (migration 0074) and no code reads across users.
  */
 import type { PostingReportReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';

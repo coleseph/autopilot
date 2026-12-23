@@ -82,7 +82,8 @@ async function perApplication(tx: Tx, w: CogsWindow): Promise<ApplicationCostRow
     ), per_app AS (
       SELECT a.id, a.user_id, coalesce(a.lane, 'none') AS lane, coalesce(a.ats, 'none') AS ats,
              coalesce((SELECT sum(c.cost_usd_micros) FROM llm_calls c
-                        WHERE c.trace_id IN (SELECT t.trace_id FROM traces t
+                        WHERE c.transport IS DISTINCT FROM 'scripted'
+                          AND c.trace_id IN (SELECT t.trace_id FROM traces t
                                               WHERE t.application_id = a.id)), 0) AS micros
         FROM applications a JOIN submitted s ON s.application_id = a.id
     )
@@ -113,6 +114,7 @@ async function perUserMonth(tx: Tx, w: CogsWindow): Promise<UserMonthCostRow[]> 
              sum(cost_usd_micros) FILTER (WHERE route = 'embed') AS embed
         FROM llm_calls
        WHERE user_id IS NOT NULL
+         AND transport IS DISTINCT FROM 'scripted'
          AND created_at >= ${w.from.toISOString()}::timestamptz
          AND created_at <  ${w.to.toISOString()}::timestamptz
        GROUP BY 1, 2
@@ -152,6 +154,7 @@ export async function loadCogsReport(tx: Tx, w: CogsWindow): Promise<CogsReport>
   const shared = await tx.execute<{ micros: string | null }>(sql`
     SELECT sum(cost_usd_micros)::text AS micros FROM llm_calls
      WHERE user_id IS NULL
+       AND transport IS DISTINCT FROM 'scripted'
        AND created_at >= ${w.from.toISOString()}::timestamptz
        AND created_at <  ${w.to.toISOString()}::timestamptz`);
   return {

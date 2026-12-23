@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-100 tables, 1111 columns: 5 S3, 73 S2, 639 S1, 394 S0.
+100 tables, 1112 columns: 5 S3, 73 S2, 640 S1, 394 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1589,6 +1589,7 @@ No prompt or completion text in prod. user_id NULL for shared job-enrichment cal
 | `cache_hit` | S1 |  |  |
 | `outcome` | S1 |  |  |
 | `trace_id` | S1 |  |  |
+| `transport` | S1 |  | live \| replay \| record \| scripted; scripted only in the system test, always cost 0 |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
