@@ -8577,7 +8577,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -8594,75 +8594,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable3F5528DDC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable41F568A66": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable573D2A10F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -8679,7 +8611,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -8702,99 +8634,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed3D7748181": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed463D511C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed5639A8DE9": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -9601,7 +9441,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -9618,75 +9458,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable29BE5A529": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable310EAF949": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable42A58AA19": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable53E8C2002": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -9703,7 +9475,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -9720,75 +9492,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead2747BFBBC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead38689C627": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead43866EC5D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead5B6F39842": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -9805,7 +9509,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.failed" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -9828,99 +9532,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.failed" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed210B328F0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed3823674DE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed4EDA0D68F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed5F3FFB19D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -10147,7 +9759,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -10164,75 +9776,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck2E57FE483": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck3D43F4FD0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck48829205F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck54619FBA8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -10249,7 +9793,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -10272,99 +9816,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed23E5C06B8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed34A73A2AB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed4D361BC9F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed5568613D4": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -10387,7 +9839,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -10410,99 +9862,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk279A2720E": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk31E11ADFB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk43F082FA2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk5DF247645": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -10525,7 +9885,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.stale" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -10542,75 +9902,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.stale" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale29399BB70": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale37643BE1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale4234B52EE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale5009CE802": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -23514,7 +22806,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -23531,75 +22823,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable3F5528DDC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable41F568A66": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable573D2A10F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -23616,7 +22840,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -23639,99 +22863,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed3D7748181": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed463D511C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed5639A8DE9": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -24538,7 +23670,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -24555,75 +23687,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable29BE5A529": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable310EAF949": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable42A58AA19": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable53E8C2002": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -24640,7 +23704,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -24657,75 +23721,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.dead" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead2747BFBBC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead38689C627": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead43866EC5D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead5B6F39842": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -24742,7 +23738,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.failed" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -24765,99 +23761,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "outbox.failed" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed210B328F0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed3823674DE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed4EDA0D68F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed5F3FFB19D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -25084,7 +23988,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -25101,75 +24005,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.check" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck2E57FE483": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck3D43F4FD0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck48829205F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerCheck",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerCheck54619FBA8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.check" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -25186,7 +24022,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -25209,99 +24045,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed23E5C06B8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed34A73A2AB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed4D361BC9F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerFailed5568613D4": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -25324,7 +24068,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -25347,99 +24091,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk279A2720E": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk31E11ADFB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk43F082FA2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Job",
-                "Value": "$.component",
-              },
-            ],
-            "MetricName": "SchedulerRunOk",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerOk5DF247645": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.run" && $.outcome = "ok" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {
@@ -25462,7 +24114,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.stale" }",
         "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
         },
         "MetricTransformations": [
           {
@@ -25479,75 +24131,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.stale" }",
         "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale29399BB70": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
           "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale37643BE1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale4234B52EE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "SchedulerStale",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySchedulerStale5009CE802": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "scheduler.stale" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
         },
         "MetricTransformations": [
           {

@@ -210,6 +210,7 @@ export class PlatformStack extends Stack {
       config,
       key: this.keys.telemetry,
       logGroups: Object.values(this.compute.logGroups),
+      workerLogGroups: [this.compute.logGroups.workers, this.compute.logGroups.privacyWorkers],
       loadBalancer: this.edge.loadBalancer,
     });
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
