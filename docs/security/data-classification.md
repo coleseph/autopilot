@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1062 columns: 5 S3, 72 S2, 621 S1, 364 S0.
+96 tables, 1067 columns: 5 S3, 72 S2, 626 S1, 364 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -886,6 +886,7 @@ Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes
 | `external_application_id` | S1 |  |  |
 | `submitted_at` | S1 |  |  |
 | `idempotency_key` | S1 |  |  |
+| `approval_inputs` | S1 | H | SHA-256 over the ids and update times of the rows an approval covers (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -906,6 +907,7 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
+| `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -942,6 +944,9 @@ Written only after the provenance validator passed; edits from the review screen
 | `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
 | `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
 | `prompt_version` | S1 |  |  |
+| `version` | S1 |  | draft version an approval names; each edit increments it (T-708) |
+| `edited_at` | S1 |  | time of the last review-screen edit (T-708) |
+| `last_client_key` | S1 |  | client key of the last edit, so a repeated edit is a no-op (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

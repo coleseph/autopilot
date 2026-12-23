@@ -4,7 +4,7 @@ Use one AWS account per environment (dev, prod), in an AWS Organization, region 
 
 ## One-time setup per account (an admin, from a workstation with SSO)
 
-1. **Bootstrap CDK with a scoped execution policy.** The default bootstrap gives CloudFormation `AdministratorAccess`; do not use it. Create a customer-managed policy `autopilot-cfn-exec` that allows the services in `infra/` (ec2, rds, s3, kms, secretsmanager, ecs, elasticloadbalancing, wafv2, logs, iam scoped to `role/Autopilot-*` and `role/autopilot-*`, sns, budgets, lambda, serverlessrepo, cloudformation) and deny `iam:CreateUser` and `iam:CreateAccessKey`. Then:
+1. **Bootstrap CDK with a scoped execution policy.** The default bootstrap gives CloudFormation `AdministratorAccess`; do not use it. Create a customer-managed policy `autopilot-cfn-exec` that allows the services in `infra/` (ec2, rds, s3, kms, secretsmanager, ecs, elasticloadbalancing, wafv2, logs, iam scoped to `role/Autopilot-*` and `role/autopilot-*`, sns, sqs, ses, budgets, lambda, serverlessrepo, cloudformation) and deny `iam:CreateUser` and `iam:CreateAccessKey`. Then:
 
    ```sh
    cd infra

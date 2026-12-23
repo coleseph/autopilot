@@ -256,10 +256,12 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("profile_id", "S1"), ("job_id", "S0"), ("match_id", "S1"),
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
-    ("idempotency_key", "S1")))
+    ("idempotency_key", "S1"),
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
-    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1")),
+    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
+    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
 table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
@@ -270,7 +272,10 @@ table("application_drafts", "Applying", "user", "T-412", KEEP, U(
     ("resume", "S2", "F", "tailored resume document: roles and lines, each with the fact ids behind it"),
     ("cover_letter", "S2", "F", "cover letter text and fact ids, null until one is drafted"),
     ("field_labels", "S1", "UF", "form field signature to the employer's label, so the review screen can name each answer"),
-    ("prompt_version", "S1")),
+    ("prompt_version", "S1"),
+    ("version", "S1", "", "draft version an approval names; each edit increments it (T-708)"),
+    ("edited_at", "S1", "", "time of the last review-screen edit (T-708)"),
+    ("last_client_key", "S1", "", "client key of the last edit, so a repeated edit is a no-op (T-708)")),
     note="Written only after the provenance validator passed; edits from the review screen re-run it before saving.")
 table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),

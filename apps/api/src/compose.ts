@@ -65,6 +65,7 @@ import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
+import { createInsightsService } from './insights/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
 import { createOutreachService } from './outreach/service.js';
@@ -339,6 +340,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
+    insights: createInsightsService(),
     onboarding: createOnboardingService({ answers }),
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),

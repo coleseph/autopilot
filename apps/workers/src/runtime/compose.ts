@@ -23,7 +23,13 @@ import {
 } from '../breakglass/index.js';
 import { gmailHandlers } from '../gmail/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
-import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
+import {
+  notifyHandlers,
+  pollEventsOnce,
+  type EventDeps,
+  type NotifyDeps,
+  type QueueLike,
+} from '../notify/index.js';
 import {
   privacyExportHandlers,
   scheduleDueDeletions,
@@ -59,6 +65,8 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
 /** T-716: abandoned uploads are removed within 24 h; the sweep runs hourly. */
 export const FILES_SWEEP_EVERY_MS = HOUR_MS;
+/** The SES events job: each run long-polls, so this is only the pause between polls. */
+export const SES_EVENTS_EVERY_MS = 1000;
 /** T-706: how often applications on closed jobs are moved to needs_you. */
 export const CLOSED_JOB_SWEEP_EVERY_MS = 15 * 60_000;
 
@@ -67,6 +75,7 @@ export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> =
   'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
+  'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
 });
 
 type Def<I> = WorkflowDefinition<I>;
@@ -119,6 +128,8 @@ export interface WorkerWiring {
     readonly onRun?: (summary: ScheduleSummary) => void;
   };
   readonly notify?: NotifyDeps;
+  /** T-717: drains SES bounces and complaints into the suppression list. General service only. */
+  readonly notifyEvents?: { readonly deps: EventDeps; readonly queue: QueueLike };
   readonly gmail?: GmailWorker;
 }
 
@@ -204,6 +215,18 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
             everyMs: DAY_MS,
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
+            },
+          },
+        }
+      : {}),
+    ...(w.notifyEvents
+      ? {
+          // Each run long-polls for up to 20 s, so the pause between runs only needs to be short.
+          'notify.ses_events': {
+            everyMs: SES_EVENTS_EVERY_MS,
+            run: async () => {
+              const { deps, queue } = w.notifyEvents as NonNullable<WorkerWiring['notifyEvents']>;
+              await pollEventsOnce(deps, queue);
             },
           },
         }

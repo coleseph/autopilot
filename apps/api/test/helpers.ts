@@ -11,6 +11,7 @@ import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
+import type { InsightsService } from '../src/insights/types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
@@ -373,6 +374,16 @@ const FAKE_ITEM = {
 };
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 /** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
+export const fakeInsights: InsightsService = {
+  list: () =>
+    Promise.resolve({
+      minSample: 20,
+      totals: { submitted: 0, resolved: 0, positive: 0, pending: 0 },
+      items: [],
+    }),
+  decide: (_tx, _user, id, status) => Promise.resolve({ id, status }),
+};
+
 export const fakeNeedsYou: NeedsYouService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve([]),
@@ -532,6 +543,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
+    insights: fakeInsights,
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,

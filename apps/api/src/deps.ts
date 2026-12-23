@@ -21,6 +21,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
 import type { InterviewsService } from './interviews/types';
+import type { InsightsService } from './insights/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
@@ -126,4 +127,6 @@ export interface AppDeps {
   practice: PracticeService;
   /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */
   agents: AgentsApiService;
+  /** Outcome insights and accept or dismiss (T-724). */
+  insights: InsightsService;
 }
