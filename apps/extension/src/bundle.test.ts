@@ -72,6 +72,13 @@ describe('built bundles (T-408 §8)', () => {
     }
   });
 
+  it('the panel and background never click or dispatch events on a page (T-732 part 3)', () => {
+    for (const name of ['panel.js', 'background.js']) {
+      const text = files[name] ?? '';
+      expect(text, name).not.toMatch(/\.click\(\)|dispatchEvent\(/);
+    }
+  });
+
   it('no content script reaches the shared submit step', () => {
     for (const [name, text] of Object.entries(files)) {
       expect(text.includes('ats-core/src/run/submit.ts'), name).toBe(false);
