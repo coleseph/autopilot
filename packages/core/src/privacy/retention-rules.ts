@@ -447,6 +447,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'llm_batches',
+    register: '30 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'llm_response_cache',
     register: '30 days',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },

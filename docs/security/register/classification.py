@@ -219,7 +219,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
     ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
-    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"),
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
     ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)")))
@@ -459,8 +459,14 @@ table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_b
 table("llm_reservations", "Platform", "system", "T-712", "2 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "NULL for shared job-enrichment calls"), ("route", "S0"), ("day", "S0"),
     ("worst_micros", "S1"), ("actual_micros", "S1"), ("state", "S0", "", "open | settled | released"),
-    ("expires_at", "S0", "", "an open reservation stops counting after 15 minutes")),
+    ("expires_at", "S0", "", "an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours"),
+    ("batch", "S0", "", "true for a batch hold (T-713 part 3): shared, at most 2 open per route")),
     note="Worst-case spend held for one in-flight model call (T-712). Written only through the llm_budget_* definer functions.")
+table("llm_batches", "Platform", "system", "T-713", "30 days", G(
+    ("route", "S0"), ("provider_batch_id", "S0", "", "the provider's batch id; no request body is kept"),
+    ("reservation_id", "S0", "", "the budget hold the batch spends"), ("item_count", "S0"),
+    ("state", "S0", "", "submitted | collected | expired"), ("collected_at", "S0")),
+    note="One row per submitted Message Batch of an all-S0 route (T-713 part 3). System scope enrich_batch only; no app grant.")
 table("llm_response_cache", "Platform", "system", "T-712", "30 days", G(
     ("cache_key", "S0", "", "shared:<24 hex>; user-scoped answers are never stored here"), ("route", "S0"),
     ("value", "S1", "", "gateway output for shared job-enrichment calls; built from public postings, never S2/S3"),

@@ -39,15 +39,22 @@ export interface TokenUsage {
   readonly cacheWriteTokens: number;
 }
 
+/** Batch usage bills at half the standard price (Message Batches API, checked 2026-12-19). */
+export const BATCH_PRICE_FACTOR = 0.5;
+
 /** Cost in whole micro-dollars, rounded up so the ledger never under-reports spend. */
-export function costMicros(model: ModelId, usage: TokenUsage): number {
+export function costMicros(
+  model: ModelId,
+  usage: TokenUsage,
+  opts: { readonly batch?: boolean } = {},
+): number {
   const p = PRICES[model];
   const exact =
     usage.inputTokens * p.input +
     usage.outputTokens * p.output +
     usage.cacheReadTokens * p.cacheRead +
     usage.cacheWriteTokens * p.cacheWrite;
-  return Math.ceil(exact - 1e-9);
+  return Math.ceil(exact * (opts.batch === true ? BATCH_PRICE_FACTOR : 1) - 1e-9);
 }
 
 /**

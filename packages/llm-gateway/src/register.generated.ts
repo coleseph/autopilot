@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '0442e2d267a3f02de103b6bc1abb61130a5fdce6a01591c925e6821e8bb6263a';
+export const REGISTER_HASH = '27e4ecc829777ea8efc14f0d4d84f222f82a35a21d75eb8026a5a2331462190d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -549,6 +549,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.description_text': { cls: 'S0', flags: 'U' },
   'jobs.duplicate_of': { cls: 'S0', flags: '' },
   'jobs.enrich_attempts': { cls: 'S0', flags: '' },
+  'jobs.enrich_batch_id': { cls: 'S0', flags: '' },
   'jobs.enrich_claimed_at': { cls: 'S0', flags: '' },
   'jobs.enrich_level': { cls: 'S0', flags: '' },
   'jobs.enrich_status': { cls: 'S0', flags: '' },
@@ -578,6 +579,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.title_match_score': { cls: 'S0', flags: '' },
   'jobs.updated_at': { cls: 'S0', flags: '' },
   'jobs.version': { cls: 'S0', flags: '' },
+  'llm_batches.collected_at': { cls: 'S0', flags: '' },
+  'llm_batches.created_at': { cls: 'S0', flags: '' },
+  'llm_batches.id': { cls: 'S0', flags: '' },
+  'llm_batches.item_count': { cls: 'S0', flags: '' },
+  'llm_batches.provider_batch_id': { cls: 'S0', flags: '' },
+  'llm_batches.reservation_id': { cls: 'S0', flags: '' },
+  'llm_batches.route': { cls: 'S0', flags: '' },
+  'llm_batches.state': { cls: 'S0', flags: '' },
+  'llm_batches.updated_at': { cls: 'S0', flags: '' },
   'llm_calls.cache_hit': { cls: 'S1', flags: '' },
   'llm_calls.cost_usd_micros': { cls: 'S1', flags: '' },
   'llm_calls.created_at': { cls: 'S1', flags: '' },
@@ -593,6 +603,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_calls.updated_at': { cls: 'S1', flags: '' },
   'llm_calls.user_id': { cls: 'S1', flags: '' },
   'llm_reservations.actual_micros': { cls: 'S1', flags: '' },
+  'llm_reservations.batch': { cls: 'S0', flags: '' },
   'llm_reservations.created_at': { cls: 'S0', flags: '' },
   'llm_reservations.day': { cls: 'S0', flags: '' },
   'llm_reservations.expires_at': { cls: 'S0', flags: '' },

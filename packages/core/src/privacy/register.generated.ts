@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '9c194e2ded13dde323551b619a58774992d81916573874faee65666804936e40';
+export const REGISTER_HASH = '50dd2362d721212785a3004b587f28974aef004523e6cf23c3e7b1c33c870cae';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2010,6 +2010,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'enrich_level',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'enrich_batch_id',
         cls: 'S0',
         flags: '',
       },
@@ -5002,6 +5007,63 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'expires_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'batch',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'llm_batches',
+    owner: 'system',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'provider_batch_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reservation_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'item_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'collected_at',
         cls: 'S0',
         flags: '',
       },

@@ -51,6 +51,7 @@ export * from './application-answers.js';
 export * from './contacts.js';
 export * from './notify.js';
 export * from './cover-approval.js';
+export * from './llm-batches.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
 export * from './geo.js';

@@ -13,7 +13,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
-import { col, currentTraceId, type Logger } from '@autopilot/observability';
+import { currentTraceId, type Logger } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryBudget,
@@ -25,7 +25,6 @@ import {
   type RouteSpendCounter,
 } from './budget.js';
 import { cacheKey, type ResponseCache } from './cache.js';
-import { hashOf } from './canonical.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
 import { costMicros, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
@@ -41,6 +40,19 @@ import {
 } from './resilience.js';
 import type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 import { createDelimiter } from './untrusted.js';
+import { fixtureKeyFor } from './fixture-key.js';
+import { ZERO, checkResponse, closeBudgetHold, type Runtime } from './gateway-runtime.js';
+import {
+  cancelBatch,
+  collectBatch,
+  submitBatch,
+  type BatchCollection,
+  type BatchHandle,
+  type BatchInput,
+  type BatchSubmission,
+} from './batch.js';
+
+export { fixtureKeyFor };
 
 export interface GatewayDeps {
   readonly transport: ModelTransport;
@@ -87,28 +99,11 @@ export interface Gateway {
   run<O>(route: LlmRoute<O>, ctx: CallContext, input: unknown): Promise<LlmResult<O>>;
 }
 
-const ZERO: TokenUsage = {
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
-
-interface Runtime {
-  readonly transport: ModelTransport;
-  readonly ledger: LedgerStore;
-  readonly limits: BudgetLimits;
-  readonly budget: BudgetStore;
-  readonly cache: ResponseCache | undefined;
-  readonly traceId: () => string | null;
-  readonly now: () => Date;
-  readonly retry: RetryPolicy;
-  readonly breaker: Breaker;
-  readonly limiter: Limiter;
-  readonly sleep: (ms: number) => Promise<void>;
-  readonly random: () => number;
-  readonly logger: Pick<Logger, 'warn' | 'error'> | undefined;
-  readonly settleRetryMs: number;
+/** Backlog work at half price (T-713): all-S0 batchable routes only. See batch.ts. */
+export interface BatchGateway {
+  submitBatch<O>(route: LlmRoute<O>, items: readonly BatchInput[]): Promise<BatchSubmission<O>>;
+  collectBatch<O>(route: LlmRoute<O>, handle: BatchHandle): Promise<BatchCollection<O>>;
+  cancelBatch(route: LlmRoute<unknown>, handle: BatchHandle): Promise<void>;
 }
 
 interface Call<O> {
@@ -119,17 +114,6 @@ interface Call<O> {
   readonly fixtureKey: string;
   /** The open budget hold, if any; cleared once it is settled or released. */
   hold: BudgetHold | null;
-}
-
-export function fixtureKeyFor(route: LlmRoute<unknown>, input: Record<string, unknown>): string {
-  return hashOf({
-    route: route.name,
-    prompt: route.prompt.hash,
-    model: route.model,
-    effort: route.effort,
-    maxTokens: route.maxTokens,
-    input,
-  }).slice(0, 24);
 }
 
 async function writeLedger<O>(
@@ -178,38 +162,8 @@ async function closeHold<O>(call: Call<O>, cost: number): Promise<void> {
   const hold = call.hold;
   if (hold === null) return;
   call.hold = null;
-  const { rt, route } = call;
-  if (cost <= 0) {
-    try {
-      await rt.budget.release(hold);
-    } catch {
-      rt.logger?.warn('budget release failed', {
-        event: 'llm.budget_release_failed',
-        route: route.name,
-        cols: [col('llm_reservations.id', hold.id)],
-      });
-    }
-    return;
-  }
-  const report = (attempt: number) =>
-    rt.logger?.error('budget settle failed', {
-      event: SETTLE_FAILED,
-      route: route.name,
-      attempt,
-      cols: [col('llm_reservations.id', hold.id)],
-    });
-  try {
-    await rt.budget.settle(hold, cost);
-  } catch {
-    report(1);
-    void rt
-      .sleep(rt.settleRetryMs)
-      .then(() => rt.budget.settle(hold, cost))
-      .catch(() => report(2));
-  }
+  await closeBudgetHold(call.rt, call.route.name, hold, cost);
 }
-
-const SETTLE_FAILED = 'llm.budget_settle_failed';
 
 async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promise<void> {
   const { route, rt } = call;
@@ -299,34 +253,15 @@ async function send<O>(call: Call<O>, request: TransportRequest): Promise<Transp
   }
 }
 
-function parseOutput<O>(call: Call<O>, response: TransportResponse): Promise<O> {
-  const name = call.route.name;
-  const reject = (
-    outcome: LedgerOutcome,
-    code: 'refused' | 'truncated' | 'schema_invalid',
-    msg: string,
-  ) => fail(call, outcome, new LlmGatewayError(code, msg, name), response.usage);
-  if (response.stopReason === 'refusal') {
-    return reject(
-      'refused',
-      'refused',
-      `model declined (${response.refusalCategory ?? 'uncategorised'})`,
-    );
-  }
-  if (response.stopReason !== 'end_turn') {
-    return reject('truncated', 'truncated', `model stopped: ${response.stopReason}`);
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(response.text);
-  } catch {
-    return reject('schema_invalid', 'schema_invalid', 'reply is not JSON');
-  }
-  const result = call.route.output.safeParse(parsed);
-  if (!result.success) {
-    return reject('schema_invalid', 'schema_invalid', 'reply does not match the route schema');
-  }
-  return Promise.resolve(result.data);
+async function parseOutput<O>(call: Call<O>, response: TransportResponse): Promise<O> {
+  const checked = checkResponse(call.route, response);
+  if (checked.ok) return checked.output;
+  return fail(
+    call,
+    checked.outcome,
+    new LlmGatewayError(checked.code, checked.message, call.route.name),
+    response.usage,
+  );
 }
 
 function prepare<O>(rt: Runtime, route: LlmRoute<O>, ctx: CallContext, raw: unknown): Call<O> {
@@ -412,7 +347,7 @@ async function execute<O>(call: Call<O>): Promise<LlmResult<O>> {
   };
 }
 
-export function createGateway(deps: GatewayDeps): Gateway {
+export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
   const rt: Runtime = {
     transport: deps.transport,
     ledger: deps.ledger,
@@ -441,5 +376,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
   };
   return {
     run: async (route, ctx, input) => execute(prepare(rt, route, ctx, input)),
+    submitBatch: (route, items) => submitBatch(rt, route, items),
+    collectBatch: (route, handle) => collectBatch(rt, route, handle),
+    cancelBatch: (route, handle) => cancelBatch(rt, route, handle),
   };
 }
