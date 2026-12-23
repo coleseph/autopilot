@@ -100,6 +100,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
         applicationId: id,
         resume: resume(),
         ...(opts.cover === true ? { coverLetter: { ...COVER, factIds: [fact1] } } : {}),
+        citedFactIds: [fact1],
       }),
     );
     return id;

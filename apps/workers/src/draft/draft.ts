@@ -5,10 +5,12 @@
  * validator; a cover letter that cannot be written does not block the resume. Failures are
  * `needs_you` outcomes, never a half-written draft. No resume or letter text is logged.
  *
- * The application workflow calls this once per application before it moves the application to
- * review; it is safe to call again (one draft per application, the latest run wins).
+ * The draft workflow (T-704) calls this while the application is `drafting`. The save locks the
+ * application row and writes only if it is still `drafting`, so a withdraw or a user move that
+ * lands meanwhile stops it (`moved`). It is safe to call again: one draft per application, the
+ * latest run wins.
  */
-import { type DataAccess, loadApplicationTarget, saveApplicationDraft } from '@autopilot/db';
+import { type DataAccess, loadApplicationTarget, saveDraftWhileDrafting } from '@autopilot/db';
 import { withSpan } from '@autopilot/observability';
 import {
   composeCoverLetterForJob,
@@ -52,7 +54,9 @@ export type DraftOutcome =
       readonly coverRequiresApproval: boolean;
       readonly promptVersion: string;
     }
-  | { readonly kind: 'needs_you'; readonly reason: DraftNeedsYouReason };
+  | { readonly kind: 'needs_you'; readonly reason: DraftNeedsYouReason }
+  /** The application left `drafting` while the draft was written; nothing was saved. */
+  | { readonly kind: 'moved' };
 
 export function draftApplication(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
   return withSpan('draft.application', () => run(deps, req), { applicationId: req.applicationId });
@@ -81,16 +85,18 @@ async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
   }
   const written = letter?.kind === 'ok' ? letter : null;
 
-  await deps.data.withUserTx(req.userId, (tx) =>
-    saveApplicationDraft(tx, {
+  const saved = await deps.data.withUserTx(req.userId, (tx) =>
+    saveDraftWhileDrafting(tx, {
       userId: req.userId,
       applicationId: req.applicationId,
       resume: resume.doc,
       coverLetter: written === null ? null : { text: written.text, factIds: [...written.factIds] },
       fieldLabels: req.fieldLabels ?? {},
       promptVersion: resume.promptVersion,
+      citedFactIds: [...resume.factIds, ...(written?.factIds ?? [])],
     }),
   );
+  if (saved.kind === 'moved') return { kind: 'moved' };
   return {
     kind: 'ok',
     cover: written === null ? 'none' : 'drafted',
