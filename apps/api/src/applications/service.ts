@@ -23,6 +23,7 @@ import { injectCarrier } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
+import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
 import type { ApplicationsService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -78,6 +79,14 @@ export function createApplicationsService(
         })),
       };
     },
+    reviewEdit: (tx, userId, applicationId, input) =>
+      reviewEdit(db(tx), userId, applicationId, input),
+    reviewApproveCover: (tx, userId, applicationId) =>
+      reviewApproveCover(db(tx), userId, applicationId),
+    reviewApprove: (tx, userId, applicationId, input) =>
+      reviewApprove(db(tx), userId, applicationId, input),
+    reviewSkip: (tx, userId, applicationId, input) =>
+      reviewSkip(db(tx), userId, applicationId, input),
     prepareAnswers: (tx, userId, applicationId) =>
       requestAnswerPrep(db(tx), userId, applicationId, injectCarrier()),
     async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
@@ -94,6 +103,8 @@ export function createApplicationsService(
           : await getCoverApproval(db(tx), target.profileId);
       return {
         applicationId,
+        state: target.state as ApplicationReview['state'],
+        draftVersion: draft.version,
         posting: {
           title: inputs.posting.title,
           company: inputs.posting.company ?? '',

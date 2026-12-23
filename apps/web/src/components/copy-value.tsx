@@ -40,6 +40,8 @@ interface RevealProps {
   readonly reveal: () => Promise<RevealOutcome>;
   /** Where to send the person when the API wants a fresh check that it is them. */
   readonly stepUpHref: string;
+  /** Page-specific text for failure reasons the shared failure copy does not know. */
+  readonly messages?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -48,7 +50,7 @@ interface RevealProps {
  * on "Hide", copied only on a tap, and "Clear clipboard" writes an empty string; browsers cannot
  * clear the clipboard in the background, so the page says so.
  */
-export function RevealField({ label, reveal, stepUpHref }: RevealProps) {
+export function RevealField({ label, reveal, stepUpHref, messages = {} }: RevealProps) {
   const router = useRouter();
   const [value, setValue] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -77,7 +79,8 @@ export function RevealField({ label, reveal, stepUpHref }: RevealProps) {
       router.push(stepUpHref);
       return;
     }
-    setProblem(res.reason === 'not_manual' ? NOT_MANUAL_TEXT : failureText(res.reason));
+    const known = messages[res.reason] ?? (res.reason === 'not_manual' ? NOT_MANUAL_TEXT : null);
+    setProblem(known ?? failureText(res.reason));
   };
 
   if (value === null) {

@@ -15,7 +15,13 @@ import {
   jobsSave,
 } from './extension';
 import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
-import { applicationsReview } from './review';
+import {
+  applicationsReview,
+  applicationsReviewApprove,
+  applicationsReviewApproveCover,
+  applicationsReviewEdit,
+  applicationsReviewSkip,
+} from './review';
 import {
   authCallback,
   authDevicesList,
@@ -148,6 +154,10 @@ export const routes = {
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
+  'applications.reviewEdit': applicationsReviewEdit,
+  'applications.reviewApproveCover': applicationsReviewApproveCover,
+  'applications.reviewApprove': applicationsReviewApprove,
+  'applications.reviewSkip': applicationsReviewSkip,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
   'applications.ready': applicationsReady,
