@@ -59,11 +59,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
       { scope: 'notification_unsubscribe', reason: 'test redeem', traceId: 'test-unsub' },
       (tx) => redeemUnsubscribe(tx, hash as Hmac, kind),
     );
-  const bounce = (type: 'Permanent' | 'Transient', to = address) =>
+  const bounce = (type: 'Permanent' | 'Transient', to = address, id = 'ses-msg-1') =>
     parseSesEvent(
       JSON.stringify({
         eventType: 'Bounce',
-        mail: { messageId: 'ses-msg-1' },
+        mail: { messageId: id },
         bounce: { bounceType: type, bouncedRecipients: [{ emailAddress: to }] },
       }),
     );
@@ -236,8 +236,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
     const outcomes = [];
     for (let i = 0; i < 3; i++)
       outcomes.push(
-        ...(await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test'))),
+        ...(await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test', `m-${i}`))),
       );
+    // A redelivery of the third message adds nothing (still one suppression, no extra count).
+    await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test', 'm-2'));
     expect(outcomes).toEqual(['soft_bounce', 'soft_bounce', 'soft_bounce_suppressed']);
     const { rows } = await tdb.pool.query<{ reason: string }>(
       'SELECT reason FROM email_suppressions ORDER BY reason',
