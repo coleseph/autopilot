@@ -96,8 +96,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          # The commit CI passed (workflow_run), else the one dispatched; never a moving branch tip.
-          ref: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
+          # workflow_run: main's tip when the trigger fired (never the triggering run's own head); dispatch:
+          # the commit typed in. verify-commit.sh below requires either one to be on main with ci green.
+          ref: ${{ inputs.commit || github.sha }}
       # Before any AWS credential: a sha can name a PR head or a fork commit, and the OIDC role trusts
       # this workflow on main whatever commit it was pointed at.
       - name: Verify the commit is on main and passed ci

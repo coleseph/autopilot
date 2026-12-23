@@ -23,6 +23,8 @@ describe('deploy workflow', () => {
     expect(workflow).toContain("github.event.workflow_run.event == 'push'");
     expect(workflow).toContain('head_repository.full_name == github.repository');
     expect(workflow).toContain('environment: dev');
+    // Never check out the triggering run's own head (semgrep workflow-run-target-code-checkout).
+    expect(workflow).not.toMatch(/ref:\s*\$\{\{[^}]*workflow_run\.head/u);
   });
 
   it('verifies the commit is on main and passed ci before any AWS credential is requested', () => {
