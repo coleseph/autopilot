@@ -6,12 +6,15 @@
  * directory so this file can run beside shell.test.ts.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FIXTURE_PREP_PACK } from '../src/interviews/fixture.js';
+import { FIXTURE_PIPELINE } from '../src/pipeline/fixture.js';
 import { FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID } from '../src/review/fixture.js';
 import { horizontalOverflow, PHONE_CONTEXT, tapTargetViolations } from './phone-checks.js';
 
@@ -164,4 +167,53 @@ describe('drawer navigation on a phone', () => {
     await drawer.waitFor({ state: 'hidden' });
     await page.context().close();
   });
+});
+
+/**
+ * The T-720 screens, each at desktop (1280) and phone (390) width: one h1, no sideways scroll,
+ * axe clean, and every control tappable on the phone. Set SCREENSHOT_DIR to also write a PNG of
+ * each screen at each width, named `<screen>.<width>.png`.
+ */
+const T720_SCREENS: readonly [string, string][] = [
+  ['today', '/'],
+  ['applications-board', '/applications'],
+  ['applications-table', '/applications?view=table'],
+  ['application-detail', `/applications/${FIXTURE_PIPELINE[0]?.id ?? ''}`],
+  ['jobs', '/jobs'],
+  ['interviews', '/interviews'],
+  ['interview-prep', `/interviews/${FIXTURE_PREP_PACK.itemId}/prep`],
+  ['practice', '/interviews/practice'],
+  ['review', `/review/${FIXTURE_APPLICATION_ID}`],
+  ['onboarding', '/onboarding'],
+  ['support-access', '/settings/support'],
+];
+const WIDTHS = [
+  ['1280', { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }],
+  ['390', PHONE_CONTEXT],
+] as const;
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+describe('T-720 screens at 1280 and 390', () => {
+  for (const [width, context] of WIDTHS) {
+    it.each(T720_SCREENS)(
+      `%s at ${width}: one h1, no sideways scroll, axe clean`,
+      async (name, path) => {
+        const ctx = await browser.newContext(context);
+        const page = await ctx.newPage();
+        await page.goto(base + path);
+        await page.locator('h1').first().waitFor();
+        expect(await page.locator('h1').count()).toBe(1);
+        expect(await horizontalOverflow(page)).toBe(0);
+        const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+        if (width === '390') expect(await tapTargetViolations(page)).toEqual([]);
+        const dir = process.env.SCREENSHOT_DIR;
+        if (dir) {
+          mkdirSync(dir, { recursive: true });
+          await page.screenshot({ path: join(dir, `${name}.${width}.png`), fullPage: true });
+        }
+        await ctx.close();
+      },
+    );
+  }
 });

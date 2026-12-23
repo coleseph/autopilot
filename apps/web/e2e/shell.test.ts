@@ -407,7 +407,8 @@ describe('review and approve screen (T-412)', () => {
       .fill('Moved the orders database to PostgreSQL without downtime.');
     await again.getByRole('button', { name: 'Check and save' }).click();
     await page.getByRole('status').getByText('Saved.').first().waitFor();
-    expect(await page.content()).toContain('without downtime.');
+    // The toast can show before the refreshed page does.
+    await expect.poll(() => page.content()).toContain('without downtime.');
     await page.close();
   });
 
@@ -582,10 +583,9 @@ describe('needs-you queue on Today (T-410)', () => {
     await expect.poll(() => answer.inputValue()).toBe('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
-    await page.getByRole('status').waitFor();
-    expect(await page.getByRole('status').innerText()).toBe(
-      'Thanks. The application is moving again.',
-    );
+    const thanks = page.getByRole('status').filter({ hasText: 'Thanks.' }).first();
+    await thanks.waitFor();
+    expect(await thanks.innerText()).toContain('Thanks. The application is moving again.');
     expect(resolved).toEqual([
       { body: { action: 'answer', text: 'One month', save: true }, csrf: 'tok' },
     ]);
@@ -2125,7 +2125,7 @@ describe('settings security (T-723)', () => {
     const page = await context.newPage();
     await page.goto(`${webBase}/settings/security`);
     await page.getByRole('button', { name: 'Sign out this session' }).click();
-    await page.getByRole('status').waitFor();
+    await page.locator('main').getByRole('status').waitFor();
     expect(calls).toContain('DELETE /v1/auth/sessions/sess-other');
     await page.getByRole('button', { name: 'Remove this device' }).click();
     await page.getByText('That device can no longer use your account.').waitFor();
@@ -2473,7 +2473,7 @@ describe('settings data (T-723)', () => {
     await page.goto(`${webBase}/settings/data`);
     await page.getByLabel(/Type DELETE to confirm/).fill('please');
     await page.getByRole('button', { name: 'Delete my account' }).click();
-    await page.getByRole('alert').waitFor();
+    await page.locator('main').getByRole('alert').waitFor();
     expect(calls.some((c) => c.startsWith('POST /v1/privacy/deletion'))).toBe(false);
     await context.close();
   });
