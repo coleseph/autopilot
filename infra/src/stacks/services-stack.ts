@@ -251,7 +251,8 @@ export class ServicesStack extends Stack {
   }
 
   private desiredCount(service: ServiceName): number {
-    if (service === 'api' || service === 'web') return this.prod ? 2 : 1;
+    // Two tasks in every environment that has more than one AZ's worth of users to protect.
+    if (service === 'api' || service === 'web') return this.cfg.name === 'dev' ? 1 : 2;
     return 1;
   }
 
