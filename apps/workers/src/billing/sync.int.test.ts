@@ -315,6 +315,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
     expect(await plan(holder)).toBe('pro');
   });
 
+  it('an aborted reconcile (scheduler timeout) starts nothing and skips the Stripe count', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const r = await reconcileBilling(
+      { data, workflow, now: () => new Date(NOW.getTime() - 86_400_000) },
+      stop.signal,
+    );
+    expect(r).toMatchObject({ started: 0, duplicateCustomers: null });
+  });
+
   it('the nightly reconcile re-syncs paid and recently changed accounts once per day', async () => {
     const before = stripe.listCount;
     const first = await reconcileBilling({ data, workflow, now: () => NOW });

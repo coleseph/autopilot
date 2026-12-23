@@ -98,7 +98,7 @@ describe('data views (T-719 part 4)', () => {
     const s = html(
       <StatTile label="Replies" value="7" href="/r" delta={{ text: 'n=7', tone: 'success' }} />,
     );
-    expect(s).toContain('<dt><a href="/r">Replies</a></dt>');
+    expect(s).toContain('<dt><a class="ap-link-target" href="/r">Replies</a></dt>');
     expect(s).toContain('data-tone="success"');
   });
 
