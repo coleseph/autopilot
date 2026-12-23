@@ -62,6 +62,8 @@ export const AUDIT_ACTIONS = [
   'billing.usage_credit_needed',
   'billing.usage_credit_cancelled',
   'support.billing.allow_card',
+  'notify.push_subscribed',
+  'notify.push_unsubscribed',
   'support.outbox.requeue',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -129,6 +131,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'billing.usage_credit_needed': 'T-508',
   'billing.usage_credit_cancelled': 'T-508',
   'support.billing.allow_card': 'T-508',
+  'notify.push_subscribed': 'T-717',
+  'notify.push_unsubscribed': 'T-717',
   'support.outbox.requeue': 'T-711',
 };
 
@@ -150,6 +154,7 @@ export const AUDIT_TARGET_TYPES = [
   'system_scope',
   'resume_import',
   'contact',
+  'push_subscription',
   'outbox',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
