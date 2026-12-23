@@ -183,10 +183,10 @@ EVIDENCE = {
     ],
     "V3.4.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
     ],
     "V3.4.6": [
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
     ],
     "V14.2.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "allows no third-party origins (no scripts or trackers, T-005 S1)"},
@@ -195,7 +195,7 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "logout clears local, session, IndexedDB and Cache storage"},
     ],
     "V14.3.2": [
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
     ],
     "V14.3.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "no source file outside client-cache.ts and the sign-out button reads or writes browser storage"},
@@ -784,8 +784,27 @@ DRILLS = []
 
 # --------------------------------------------------------------------------------------------
 # G8: threat model and abuse case re-review. Every TM-* and AB-* id needs a row.
-# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?}}
-THREAT_REVIEW = {}
+# {"TM-WEB-01": {"reviewedOn", "reviewer", "residual": "Low|Medium|High", "owner"?, "dueOn"?,
+#                "evidence": [what on main mitigates it: PR, test or file]}}
+# One file per threats.py section in register/threat_review/ (each defines REVIEW), so sections
+# can be reviewed in parallel PRs without touching the same lines. An id in two files is an error.
+def _threat_reviews():
+    import importlib.util
+    import pathlib
+
+    out = {}
+    for path in sorted((pathlib.Path(__file__).parent / "threat_review").glob("*.py")):
+        spec = importlib.util.spec_from_file_location(f"sec_threat_review_{path.stem}", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        twice = sorted(out.keys() & mod.REVIEW.keys())
+        if twice:
+            raise ValueError(f"threat_review/{path.name}: reviewed twice: {', '.join(twice)}")
+        out.update(mod.REVIEW)
+    return out
+
+
+THREAT_REVIEW = _threat_reviews()
 
 # --------------------------------------------------------------------------------------------
 # G9: terms review for every discovery source and apply adapter in the code (design 2, ADR-0010).
@@ -837,10 +856,11 @@ CARRYOVERS = [
      "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
-     "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
-                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
-                "organization, and the privacy worker task definition and build that wire the review (the same "
-                "worker services/task definitions gap as CO-10)."},
+     "summary": "T-512: prod break-glass stays disabled until the review job runs. Code side done: the "
+                "review function, the hourly privacy.breakglass_review job wired in the privacy worker "
+                "(createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and "
+                "heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the "
+                "<env>BreakglassReview=live switch that alone lets the admin task invoke the broker "
+                "(infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS "
+                "organization, deploy, see the review job run green, then set BreakglassReview=live."},
 ]

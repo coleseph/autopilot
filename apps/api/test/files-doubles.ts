@@ -6,6 +6,9 @@ export class MemoryFilesRepo implements FilesRepo {
     this.rows.set(row.id, { ...row });
     return Promise.resolve();
   }
+  ownedInTx(_tx: object, userId: string, fileId: string) {
+    return Promise.resolve(this.rows.get(fileId)?.userId === userId);
+  }
   get(userId: string, fileId: string) {
     const r = this.rows.get(fileId);
     return Promise.resolve(r?.userId === userId ? { ...r } : null); // RLS: other users see nothing

@@ -313,16 +313,31 @@ describe('services stack', { timeout: 60_000 }, () => {
       VOYAGE_API_KEY: 'pa-' + 'a'.repeat(24),
       SESSION_SECRET: b64,
       NOTIFY_KEYS: `1:${b64}`,
+      GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
+    };
+    const gmail = {
+      clientId: 'client-123456.apps.googleusercontent.com',
+      pushServiceAccount: 'push@autopilot-gmail.iam.gserviceaccount.com',
+      pushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
+      pushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
     };
     const envOf = (
       svc: 'api' | 'workers' | 'privacyWorkers' | 'admin',
       withNotify = false,
+      withGmail = false,
     ): Record<string, string> => {
       const secrets = Object.fromEntries(
-        secretEnvFor(svc, withNotify).map((f) => [f.name, placeholder[f.name] ?? '']),
+        secretEnvFor(svc, { notify: withNotify, gmail: withGmail }).map((f) => [
+          f.name,
+          placeholder[f.name] ?? '',
+        ]),
       );
       return {
-        ...plainEnvironment(svc, withNotify ? { ...inputs, notify } : inputs),
+        ...plainEnvironment(svc, {
+          ...inputs,
+          ...(withNotify ? { notify } : {}),
+          ...(withGmail ? { gmail } : {}),
+        }),
         ...secrets,
       };
     };
@@ -359,12 +374,60 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(env.VAPID_PUBLIC_KEY).toBe(vapid);
       expect(plainEnvironment('api', inputs).KMS_NOTIFY_KEY_ID).toBeUndefined();
     });
+    it('api and workers boot with the Gmail group set, and it is all or nothing', () => {
+      const api = envOf('api', false, true);
+      const workers = envOf('workers', false, true);
+      expect(() => loadBootConfig(api)).not.toThrow();
+      expect(() => loadWorkerConfig(workers)).not.toThrow();
+      expect(api.GMAIL_REDIRECT_URI).toBe('https://api.dev.example.test/v1/inbox/gmail/callback');
+      expect(api.GMAIL_PUSH_AUDIENCE).toBe('https://api.dev.example.test/v1/webhooks/gmail');
+      expect(workers.GMAIL_PUSH_TOPIC).toBe(gmail.pushTopic);
+      for (const name of [
+        'GOOGLE_OAUTH_CLIENT_ID',
+        'GOOGLE_OAUTH_CLIENT_SECRET',
+        'GMAIL_REDIRECT_URI',
+      ])
+        expect(api[name], name).toBeDefined();
+      // Off: no variable of the group reaches either service.
+      for (const svc of ['api', 'workers'] as const) {
+        const off = envOf(svc);
+        expect(Object.keys(off).filter((k) => /^(GMAIL_|GOOGLE_)/u.test(k))).toEqual([]);
+      }
+      // The other services never see the Google client secret.
+      for (const svc of ['privacyWorkers', 'admin', 'web'] as const)
+        expect(secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.name)).not.toContain(
+          'GOOGLE_OAUTH_CLIENT_SECRET',
+        );
+    });
     it('workers (privacy)', () => {
       expect(() => loadWorkerConfig(envOf('privacyWorkers'))).not.toThrow();
     });
     it('admin', () => {
       expect(() => loadAdminConfig(envOf('admin'))).not.toThrow();
     });
+  });
+});
+
+describe('Gmail wiring in the deployed task definitions', { timeout: 60_000 }, () => {
+  const taskDefs = (tpl: Template): { Family: string; Container: string }[] =>
+    Object.values(tpl.findResources('AWS::ECS::TaskDefinition')).map((r) => ({
+      Family: (r as { Properties: { Family: string } }).Properties.Family,
+      Container: JSON.stringify(r),
+    }));
+  const withGmail = build({
+    ...SERVICES_CONTEXT,
+    devGmailClientId: 'client-123456.apps.googleusercontent.com',
+    devGmailPushServiceAccount: 'push@autopilot-gmail.iam.gserviceaccount.com',
+    devGmailPushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
+    devGmailPushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
+  }).stacks.dev.services;
+  it('only api and workers get the Google client secret, and only when configured', () => {
+    const on = taskDefs(Template.fromStack(withGmail as NonNullable<typeof withGmail>));
+    const off = taskDefs(t);
+    const holders = (defs: typeof on): string[] =>
+      defs.filter((d) => d.Container.includes('GOOGLE_OAUTH_CLIENT_SECRET')).map((d) => d.Family);
+    expect(holders(on).sort()).toEqual(['autopilot-dev-api', 'autopilot-dev-workers']);
+    expect(holders(off)).toEqual([]);
   });
 });
 

@@ -59,6 +59,17 @@ export interface EnvConfig {
   readonly services: ServicesInputs;
 }
 
+export interface GmailInputs {
+  /** Google OAuth web client id (the secret half is `google-oauth-client`). */
+  readonly clientId: string;
+  /** Service account Pub/Sub signs push requests as. */
+  readonly pushServiceAccount: string;
+  /** `projects/<project>/topics/<topic>`: where Gmail publishes mailbox changes. */
+  readonly pushTopic: string;
+  /** `projects/<project>/subscriptions/<subscription>`: the push subscription to our webhook. */
+  readonly pushSubscription: string;
+}
+
 export interface ServicesInputs {
   /** Product domain; `app.<domain>`, `api.<domain>` and `admin.<domain>` are the service hosts. */
   readonly domain: string | undefined;
@@ -75,6 +86,11 @@ export interface ServicesInputs {
   readonly breakglassReview: 'live' | undefined;
   /** Extension redirect URIs the pairing page accepts (comma list). */
   readonly extensionRedirectUris: string | undefined;
+  /**
+   * Gmail (T-504): the Google OAuth client and the Pub/Sub push settings. All four are set or none, since
+   * the API and workers refuse a half-set Gmail group; unset means Gmail is off in this environment.
+   */
+  readonly gmail: GmailInputs | undefined;
   /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
   readonly vapidPublicKey: string | undefined;
   /** Outside prod the notification senders reach only these: addresses or `@domain`, comma list. */
@@ -126,6 +142,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      gmail: gmailOf(lookup, name),
       vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
       notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
       notifyAllowUserIds: lookup(`${name}NotifyAllowUserIds`) ?? '',
@@ -200,6 +217,31 @@ function mailDomainOf(value: string | undefined): string | undefined {
     throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
   }
   return value;
+}
+
+/** All four Gmail settings or none; each is shaped like the boot schemas require, so a typo fails synth. */
+function gmailOf(lookup: Lookup, name: EnvName): GmailInputs | undefined {
+  const values = {
+    clientId: lookup(`${name}GmailClientId`) ?? '',
+    pushServiceAccount: lookup(`${name}GmailPushServiceAccount`) ?? '',
+    pushTopic: lookup(`${name}GmailPushTopic`) ?? '',
+    pushSubscription: lookup(`${name}GmailPushSubscription`) ?? '',
+  };
+  const set = Object.values(values).filter((v) => v !== '').length;
+  if (set === 0) return undefined;
+  if (set < 4) {
+    throw new Error(
+      `${name}: Gmail needs GmailClientId, GmailPushServiceAccount, GmailPushTopic and GmailPushSubscription together`,
+    );
+  }
+  if (values.clientId.length < 8) throw new Error('GmailClientId looks too short');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(values.pushServiceAccount))
+    throw new Error('GmailPushServiceAccount must be an email address');
+  if (!/^projects\/[a-z][a-z0-9-]{4,29}\/topics\/[A-Za-z][\w.~+%-]{2,254}$/u.test(values.pushTopic))
+    throw new Error('GmailPushTopic must be projects/<project>/topics/<topic>');
+  if (!/^projects\/[^/]+\/subscriptions\/[^/]+$/u.test(values.pushSubscription))
+    throw new Error('GmailPushSubscription must be projects/<project>/subscriptions/<name>');
+  return values;
 }
 
 /** 87 base64url characters (an uncompressed P-256 point); a pasted private key or a typo fails synth. */

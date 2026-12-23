@@ -23,7 +23,7 @@ const BASE = {
 };
 
 describe('prefsBodyFromForm', () => {
-  it('turns checkboxes into flags for the four editable kinds and leaves account kinds out', () => {
+  it('turns checkboxes into flags for the editable kinds and leaves account kinds out', () => {
     const r = prefsBodyFromForm(
       form({
         ...BASE,
@@ -38,6 +38,7 @@ describe('prefsBodyFromForm', () => {
       'interview',
       'status_change',
       'digest',
+      'ready_on_computer',
     ]);
     expect(r.body.kinds[0]).toEqual({ kind: 'needs_you', email: true, push: false });
     expect(r.body.kinds[3]).toEqual({ kind: 'digest', email: false, push: true });

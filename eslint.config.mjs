@@ -137,6 +137,11 @@ export default defineConfig(
           selector: "JSXAttribute[name.name='style']",
           message: 'No inline styles (CSP). Use a data-* variant and a CSS class in packages/ui.',
         },
+        {
+          // TM-WEB-01: no raw HTML from any source; render text, never markup.
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'No dangerouslySetInnerHTML (TM-WEB-01). Render text.',
+        },
         TENANT_GUC,
       ],
     },

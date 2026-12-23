@@ -4,7 +4,7 @@ import {
   hasValue,
   isLocalEnv,
   parseBootEnv,
-  refuseSystemTestLeaks,
+  withSystemTestRefusal,
   requiredOutsideLocal,
   type Issue,
   type RawEnv,
@@ -108,7 +108,5 @@ function crossChecks(raw: RawEnv, cfg: AdminBootConfig): Issue[] {
 
 /** Validates the whole environment; throws ConfigError naming variables only (AC 3). */
 export function loadConfig(env: RawEnv = process.env): AdminBootConfig {
-  const cfg = parseBootEnv(AdminBootSchema, env, crossChecks);
-  refuseSystemTestLeaks(cfg.ENV, env);
-  return cfg;
+  return withSystemTestRefusal(env, () => parseBootEnv(AdminBootSchema, env, crossChecks));
 }

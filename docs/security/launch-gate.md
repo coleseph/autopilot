@@ -13,7 +13,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
-| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
+| G8 | Threat model and abuse cases re-reviewed | pass | 0 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
@@ -55,10 +55,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 - no restore drill recorded
 
-### G8 Threat model and abuse cases re-reviewed
-
-- 89 threat(s) or abuse case(s) not re-reviewed
-
 ### G9 ATS and aggregator terms reviewed
 
 - aggregator:adzuna: no terms review
@@ -89,4 +85,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill (PRs 229, 246); left: minimum extension version (PR 223).
-- CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the organization, and the privacy worker task definition and build that wire the review (the same worker services/task definitions gap as CO-10).
+- CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.

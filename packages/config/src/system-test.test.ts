@@ -7,6 +7,8 @@ import {
   ScheduleScale,
   SYSTEM_TEST_KEYS,
   systemTestIssues,
+  withSystemTestRefusal,
+  ConfigError,
 } from './index.js';
 
 describe('system-test settings (T-728)', () => {
@@ -113,5 +115,28 @@ describe('fixtureNetworkFetch (T-728 D2)', () => {
   it('refuses a non-loopback fixture origin at construction', () => {
     expect(() => fixtureNetworkFetch('http://10.0.0.1:4100', base)).toThrow();
     expect(() => fixtureNetworkFetch('http://localhost:4100', base)).toThrow();
+  });
+});
+
+describe('withSystemTestRefusal', () => {
+  const fail = () => {
+    throw new ConfigError([{ path: 'DATABASE_URL', message: 'is required' }]);
+  };
+  it('reports leaks together with the parse errors, and alone when the parse passes', () => {
+    const env = { ENV: 'staging', SCHEDULE_SCALE: '600' };
+    expect(() => withSystemTestRefusal(env, fail)).toThrow(ConfigError);
+    try {
+      withSystemTestRefusal(env, fail);
+    } catch (err) {
+      expect((err as ConfigError).issues.map((i) => i.path)).toEqual([
+        'SCHEDULE_SCALE',
+        'DATABASE_URL',
+      ]);
+    }
+    expect(() => withSystemTestRefusal(env, () => 1)).toThrow(ConfigError);
+    expect(withSystemTestRefusal({ SCHEDULE_SCALE: '600' }, () => 1)).toBe(1);
+    expect(() =>
+      withSystemTestRefusal({ ENV: '', SCHEDULE_SCALE: '1', NODE_ENV: 'production' }, () => 1),
+    ).toThrow(ConfigError);
   });
 });

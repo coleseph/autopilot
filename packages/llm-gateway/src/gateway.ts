@@ -38,6 +38,7 @@ import {
   type Limiter,
   type RetryPolicy,
 } from './resilience.js';
+import { recordCall } from './metrics.js';
 import type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 import { createDelimiter } from './untrusted.js';
 import { fixtureKeyFor } from './fixture-key.js';
@@ -114,6 +115,8 @@ interface Call<O> {
   readonly fixtureKey: string;
   /** The open budget hold, if any; cleared once it is settled or released. */
   hold: BudgetHold | null;
+  /** When the call entered the gateway (rt.now), for `llm.call.duration`. */
+  readonly startedMs: number;
 }
 
 async function writeLedger<O>(
@@ -122,6 +125,7 @@ async function writeLedger<O>(
   usage: TokenUsage,
   cost: number,
 ): Promise<void> {
+  recordCall(call.route.model, outcome, Math.max(0, call.rt.now().getTime() - call.startedMs));
   await call.rt.ledger.record({
     userId: call.ctx.userId,
     route: call.route.name,
@@ -278,7 +282,15 @@ function prepare<O>(rt: Runtime, route: LlmRoute<O>, ctx: CallContext, raw: unkn
     );
   }
   const input = parsed.data;
-  return { rt, route, ctx, input, fixtureKey: fixtureKeyFor(route, input), hold: null };
+  return {
+    rt,
+    route,
+    ctx,
+    input,
+    fixtureKey: fixtureKeyFor(route, input),
+    hold: null,
+    startedMs: rt.now().getTime(),
+  };
 }
 
 function scopedCacheKey<O>(call: Call<O>): string | null {
