@@ -1,4 +1,4 @@
-import { enqueueOutbox, files, type DataAccess } from '@autopilot/db';
+import { enqueueOutbox, files, type DataAccess, type Tx } from '@autopilot/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FileRow, FilesRepo } from './ports';
 
@@ -9,6 +9,13 @@ export function createDrizzleFilesRepo(data: DataAccess): FilesRepo {
       data.withUserTx(row.userId, async (tx) => {
         await tx.insert(files).values(row);
       }),
+    async ownedInTx(tx, userId, fileId) {
+      const [row] = await (tx as Tx)
+        .select({ id: files.id })
+        .from(files)
+        .where(and(eq(files.id, fileId), eq(files.userId, userId)));
+      return row !== undefined;
+    },
     get: (userId, fileId) =>
       data.withUserTx(userId, async (tx) => {
         const [row] = await tx
