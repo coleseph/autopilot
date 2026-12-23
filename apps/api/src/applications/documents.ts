@@ -16,7 +16,7 @@
  * Audit: `artifact.rendered` when a file is recorded, `artifact.downloaded` on every download. Both
  * name the files row (whose sha256 is the content hash) and carry the trace id; no text.
  */
-import { AppError } from '@autopilot/contracts';
+import { AppError, type ResumeFormat } from '@autopilot/contracts';
 import type { TailoredResume } from '@autopilot/core';
 import { objectKeyFor, uuidv7, type UserKeyring } from '@autopilot/crypto';
 import {
@@ -29,9 +29,9 @@ import { RenderRefusedError, renderResume } from '@autopilot/documents';
 import { writeAudit } from '@autopilot/observability';
 import type { Database, UserTx } from '../deps';
 import type { ObjectStore } from '../files/ports';
-import type { DocumentsService } from './documents-types';
+import type { DocumentsService, RenderedResume } from './documents-types';
 
-export type { DocumentsService, ResumeFile } from './documents-types';
+export type { DocumentsService, RenderedResume, ResumeFile } from './documents-types';
 
 export interface DocumentsDeps {
   readonly db: Database;
@@ -59,28 +59,53 @@ const db = (tx: UserTx): Tx => tx as Tx;
 export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
   const max = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT_RENDERS;
   let inFlight = 0;
-  const resumeFile: DocumentsService['resumeFile'] = async (...args) => {
+  const bounded = async <T>(run: () => Promise<T>): Promise<T> => {
     if (inFlight >= max)
       throw new AppError('rate_limited', 'Too many files being prepared; try again shortly', [
         { path: 'resume', code: 'busy' },
       ]);
     inFlight += 1;
     try {
-      return await render(...args);
+      return await run();
     } finally {
       inFlight -= 1;
     }
   };
-  return { resumeFile };
+  const resumeFile: DocumentsService['resumeFile'] = (userId, applicationId, format) =>
+    bounded(async () => {
+      const r = await ensure(userId, applicationId, format);
+      if (r === null) throw new AppError('not_found', 'no draft for this application yet');
+      await deps.db.withUserTx(userId, (tx) =>
+        writeAudit(db(tx), {
+          userId,
+          actor: `user:${userId}`,
+          action: 'artifact.downloaded',
+          target: { type: 'file', id: r.fileId },
+          reason: 'user_request',
+        }),
+      );
+      return {
+        filename: r.filename,
+        mimeType: r.mimeType,
+        sha256: r.sha256,
+        size: r.bytes.length,
+        contentBase64: r.bytes.toString('base64'),
+      };
+    });
+  const ensureResume: DocumentsService['ensureResume'] = (userId, applicationId, format) =>
+    bounded(() => ensure(userId, applicationId, format));
+  return { resumeFile, ensureResume };
 
-  async function render(
-    ...[userId, applicationId, format]: Parameters<DocumentsService['resumeFile']>
-  ): ReturnType<DocumentsService['resumeFile']> {
+  async function ensure(
+    userId: string,
+    applicationId: string,
+    format: ResumeFormat,
+  ): Promise<RenderedResume | null> {
     const key = await deps.keyring.get(userId);
     const inputs = await deps.db.withUserTx(userId, (tx) =>
       loadResumeRenderInputs(db(tx), applicationId),
     );
-    if (inputs === null) throw new AppError('not_found', 'no draft for this application yet');
+    if (inputs === null) return null;
 
     let rendered;
     try {
@@ -137,22 +162,6 @@ export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
       if (!stored.created) await deps.store.delete('clean', objectKey);
       fileId = stored.fileId;
     }
-    const servedId = fileId;
-    await deps.db.withUserTx(userId, (tx) =>
-      writeAudit(db(tx), {
-        userId,
-        actor: `user:${userId}`,
-        action: 'artifact.downloaded',
-        target: { type: 'file', id: servedId },
-        reason: 'user_request',
-      }),
-    );
-    return {
-      filename,
-      mimeType: file.mime,
-      sha256: file.sha256,
-      size: file.bytes.length,
-      contentBase64: file.bytes.toString('base64'),
-    };
+    return { fileId, filename, mimeType: file.mime, sha256: file.sha256, bytes: file.bytes };
   }
 }

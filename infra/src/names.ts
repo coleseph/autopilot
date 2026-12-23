@@ -10,3 +10,6 @@ export const platformStackName = (env: string): string => `Autopilot-${env}-plat
 export const servicesStackName = (env: string): string => `Autopilot-${env}-services`;
 /** SSM parameters the deploy writes (the last good digests); never holds a secret. */
 export const deployParameterPrefix = (env: string): string => `/autopilot/${env}/deploy`;
+
+/** Name of an environment's GitHub OIDC deploy role (also named in the previous registry's pull policy). */
+export const deployRoleName = (env: string): string => `autopilot-${env}-github-deploy`;

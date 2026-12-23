@@ -16,7 +16,7 @@
     "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
-    "G8: 89 threat(s) or abuse case(s) not re-reviewed",
+    "G8: 84 threat(s) or abuse case(s) not re-reviewed",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -39,7 +39,7 @@
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
     "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill (PRs 229, 246); left: minimum extension version (PR 223).",
-    "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the organization, and the privacy worker task definition and build that wire the review (the same worker services/task definitions gap as CO-10)."
+    "G12: CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live."
   ],
   "gates": {
     "G1": {
