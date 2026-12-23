@@ -11,6 +11,8 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { loadInsights } from '../../lib/insights-api.js';
+import { topCard } from '../../lib/insights-view.js';
 import { NAV_SECTIONS } from '../../lib/nav.js';
 import { loadNeedsYou } from '../../lib/needs-you-api.js';
 import {
@@ -21,7 +23,7 @@ import {
 } from '../../lib/needs-you-view.js';
 import {
   InsightUnavailableError,
-  getInsightSource,
+  getRegisteredInsightSource,
   type InsightCard,
 } from '../../today/insight.js';
 import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/source.js';
@@ -268,7 +270,14 @@ async function InsightSlot() {
   let card: InsightCard | null = null;
   let insightFailed = false;
   try {
-    card = await getInsightSource().top();
+    const registered = getRegisteredInsightSource();
+    if (registered !== undefined) {
+      card = await registered.top();
+    } else {
+      const res = await loadInsights(await serverDeps());
+      if (res.ok) card = topCard(res.value);
+      else insightFailed = true;
+    }
   } catch (e) {
     if (!(e instanceof InsightUnavailableError)) throw e;
     insightFailed = true;
