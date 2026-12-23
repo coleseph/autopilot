@@ -18,6 +18,7 @@ import {
   type PushMetricExporter,
   type ResourceMetrics,
 } from '@opentelemetry/sdk-metrics';
+import { metricRollups } from './metrics.js';
 
 export const DEFAULT_METRIC_NAMESPACE = 'Autopilot/App';
 
@@ -72,7 +73,7 @@ function line(
       CloudWatchMetrics: [
         {
           Namespace: namespace,
-          Dimensions: [Object.keys(dims).sort()],
+          Dimensions: [Object.keys(dims).sort(), ...metricRollups(name).map((r) => [...r])],
           Metrics: [{ Name: name, Unit: unit }],
         },
       ],
