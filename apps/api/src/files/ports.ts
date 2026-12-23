@@ -21,6 +21,11 @@ export interface FileRow {
 export interface FilesRepo {
   insert(row: FileRow): Promise<void>;
   get(userId: string, fileId: string): Promise<FileRow | null>;
+  /**
+   * Owner check inside the route's own user transaction (defineRoute runs `ownership` in one), so
+   * it must use `tx` and open no other: user transactions do not nest (T-728 found this).
+   */
+  ownedInTx(tx: object, userId: string, fileId: string): Promise<boolean>;
   update(
     userId: string,
     fileId: string,

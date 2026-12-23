@@ -54,6 +54,13 @@ export function blockTables(block: string): Set<string> {
   );
 }
 
+/** Whitespace-insensitive, so a statement a later migration wraps over several lines still matches. */
+export function holdsStatement(migrations: string, statement: string): boolean {
+  const squash = (t: string): string =>
+    t.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  return squash(migrations).includes(squash(statement));
+}
+
 /** Policy statements of tables added after the T-210 migration that no later migration holds. */
 function missingLater(inBlock: ReadonlySet<string>): string[] {
   const later = readdirSync(MIGRATIONS)
@@ -63,7 +70,7 @@ function missingLater(inBlock: ReadonlySet<string>): string[] {
   return rlsSpecs()
     .filter((s) => !inBlock.has(s.table))
     .flatMap(policiesFor)
-    .filter((p) => !later.includes(p));
+    .filter((p) => !holdsStatement(later, p));
 }
 
 /** Rewrites (or with --check, verifies) the generated block, and checks later tables' policies. */

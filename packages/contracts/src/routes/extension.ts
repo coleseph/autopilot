@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ApplicationStateSchema, LaneSchema } from '../applications';
 import { Id, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
+import { MAX_RENDERED_RESUME_BYTES } from './review';
 
 /**
  * Browser-extension routes (T-408 §6, docs/design/T-408.md). Fill sessions and outcomes are for
@@ -133,6 +134,37 @@ export const applicationsFile = defineContract({
     idParam: 'applicationId',
   },
   externalIo: true,
+});
+
+/** The rendered resume is capped by the renderer (T-704 §7); the same cap bounds this response. */
+const MAX_INLINE_RESUME_BYTES = MAX_RENDERED_RESUME_BYTES;
+
+/**
+ * The tailored resume a fill plan attaches with `delivery: 'inline'` (T-704 §8). It is sealed under
+ * the user's key, so the API renders it again and returns the bytes; only the artifact the current
+ * render records is served.
+ */
+export const applicationsResumeArtifact = defineContract({
+  id: 'applications.resumeArtifact',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/resume-artifact',
+  params: strict({ applicationId: Id }),
+  body: strict({ fileId: Id }),
+  response: z.object({
+    name: z.string().min(1).max(255),
+    mimeType: z.string().min(1).max(127),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    size: z.number().int().positive().max(MAX_INLINE_RESUME_BYTES),
+    contentBase64: z.base64().max(Math.ceil(MAX_INLINE_RESUME_BYTES / 3) * 4),
+  }),
+  auth: {
+    kind: 'owner',
+    audiences: ['extension'],
+    resource: 'application',
+    idParam: 'applicationId',
+  },
+  externalIo: true,
+  rateLimit: 'render',
 });
 
 export const jobsSave = defineContract({

@@ -196,3 +196,45 @@ function sample(key: string): string {
   };
   return samples[key] ?? 'x';
 }
+
+describe('T-728 system-test settings', () => {
+  const FIXTURE = 'http://127.0.0.1:4100';
+  it('takes the fixture network in dev', () => {
+    expect(
+      loadBootConfig({ ...DEV_ENV, FIXTURE_NETWORK_ORIGIN: FIXTURE }).FIXTURE_NETWORK_ORIGIN,
+    ).toBe(FIXTURE);
+  });
+  it('refuses it as malformed unless literal loopback', () => {
+    expect(paths({ ...DEV_ENV, FIXTURE_NETWORK_ORIGIN: 'http://localhost:4100' })).toEqual([
+      'FIXTURE_NETWORK_ORIGIN',
+    ]);
+  });
+  it('refuses every setting in dev when the process looks deployed (ENV defaults to dev)', () => {
+    const env = {
+      ...DEV_ENV,
+      FIXTURE_NETWORK_ORIGIN: FIXTURE,
+      DEV_OBJECT_DIR: '/tmp/x',
+      ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/x',
+    };
+    expect(paths(env)).toEqual(['FIXTURE_NETWORK_ORIGIN', 'DEV_OBJECT_DIR']);
+    expect(
+      paths({ ...env, ECS_CONTAINER_METADATA_URI_V4: undefined, NODE_ENV: 'production' }),
+    ).toEqual(['FIXTURE_NETWORK_ORIGIN', 'DEV_OBJECT_DIR']);
+  });
+  it('refuses them in staging', () => {
+    expect(paths({ ...STAGING_ENV, SCHEDULE_SCALE: '600' })).toContain('SCHEDULE_SCALE');
+  });
+});
+
+describe('T-728 dev object directory', () => {
+  it('needs the fixture network origin, which serves its presigned URLs', () => {
+    expect(paths({ ...DEV_ENV, DEV_OBJECT_DIR: '/tmp/objs' })).toEqual(['FIXTURE_NETWORK_ORIGIN']);
+    expect(
+      loadBootConfig({
+        ...DEV_ENV,
+        DEV_OBJECT_DIR: '/tmp/objs',
+        FIXTURE_NETWORK_ORIGIN: 'http://127.0.0.1:4100',
+      }).DEV_OBJECT_DIR,
+    ).toBe('/tmp/objs');
+  });
+});
