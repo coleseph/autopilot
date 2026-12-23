@@ -495,6 +495,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         });
       },
     },
+    // T-718: the database gauges, read once a minute.
+    opsSnapshot: { data },
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

@@ -503,9 +503,16 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/workers/src/privacy/external/hooks.int.test.ts", "name": "revokes the grant, unpublishes the site and deletes the WorkOS user, for that user only"},
         {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "ends a session at once when the member is disabled"},
     ],
+    "V3.7.2": [
+        {"kind": "test", "path": "apps/web/src/lib/auth-flow.test.ts", "name": "T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect"},
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL"},
+        {"kind": "test", "path": "apps/web/src/lib/inbox-view.test.ts", "name": "only sends the browser to https accounts.google.com"},
+        {"kind": "test", "path": "apps/web/src/lib/privacy-view.test.ts", "name": "follows only https download links"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-510: test for ASVS V3.7.2 web pins export download links"},
+    ],
     "V7.4.4": [
         {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
+        {"kind": "test", "path": "apps/web/e2e/auth.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
     ],
     "V7.4.5": [
         {"kind": "test", "path": "packages/db/src/support.int.test.ts", "name": "session revoke needs no grant, audits in the user log and revokes extension tokens (V7.4.5)"},
@@ -832,12 +839,11 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
-    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
-     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
-                "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
-                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session "
-                "and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill "
-                "(PRs 229, 246); left: minimum extension version (PR 223)."},
+    {"id": "CO-8", "sourcePr": None, "status": "done", "fixPr": 223,
+     "summary": "Global kill switches the incident runbook marked as gaps, all built: agents pause and "
+                "auto.kill (ops:switch, PR 218), bulk session and pairing revoke floors (ops:revoke, "
+                "PR 230), SubmitGate reads auto.kill (PRs 229, 246), minimum extension version "
+                "(ops:switch min-version, PR 223)."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
