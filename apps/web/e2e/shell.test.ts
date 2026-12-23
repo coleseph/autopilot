@@ -558,14 +558,18 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
-    // The prefilled draft hydrates after first paint; fill only once it has landed,
-    // or hydration overwrites (or appends to) what we typed.
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.value ===
-        'Two weeks.',
-    );
-    await page.getByLabel('Your answer').fill('One month');
+    // The prefilled draft hydrates after first paint, and hydration can reset or append to what
+    // was typed. Wait until React owns the textarea (it attaches a fiber key on hydrate), then
+    // fill and check that the value stuck before going on.
+    await page.waitForFunction(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('textarea[name="text"]');
+      return (
+        el?.value === 'Two weeks.' && Object.keys(el).some((k) => k.startsWith('__reactFiber'))
+      );
+    });
+    const answer = page.getByLabel('Your answer');
+    await answer.fill('One month');
+    await expect.poll(() => answer.inputValue()).toBe('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
     await page.getByRole('status').waitFor();
