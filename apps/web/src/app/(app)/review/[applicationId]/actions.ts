@@ -103,7 +103,8 @@ export async function approveAction(
   const out = await source.approve(id, seen, clientKeyOf(form));
   const refused = refusal(out);
   if (refused) return refused;
-  return done(id, 'Approved. It will open in the extension for you to submit.');
+  // The where-to-submit copy is the page's width-only success note (T-732 §5).
+  return done(id, 'Approved.');
 }
 
 export async function skipAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
