@@ -81,7 +81,7 @@ When the API and worker entrypoints are composed:
 ## Deploys
 
 - `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. `infra.yml` only checks. See docs/runbooks/deploy.md.
-- **prod** promotion is added with the staging environment; until then prod deploys are manual by an admin.
+- **staging** and **prod** follow in order, once their account variables are set: each promotes the previous environment's images by digest (no rebuild), redeploys and smoke-tests; `prod` waits for the required reviewers on its GitHub environment. See "Promotion" in docs/runbooks/deploy.md. Until an account is set the job is skipped and deploys for it are manual by an admin.
 
 ## Teardown
 
@@ -191,3 +191,4 @@ The services stack `Autopilot-<env>-services` runs api, web, workers, privacy-wo
 - **Its own account.** `stagingAccount` (CDK_STAGING_ACCOUNT, GitHub variable `AWS_STAGING_ACCOUNT_ID`) enables the `Autopilot-staging-*` stacks; without it nothing changes. Dev, staging and prod must be three different accounts: synth fails if two share one, because role and repository names are per environment, not per account.
 - **Shape.** Prod's data settings at a smaller size: multi-AZ `t4g.large` Postgres with deletion protection and retained data, two NAT gateways, two api and two web tasks and no autoscaling, log objects in governance mode for 30 days. `ENV` is `staging`, so the submit guard refuses submission (only `prod` may submit). VPC 10.15.0.0/16, runner range 10.32.0.0/23.
 - **Setup.** The same one-time steps as dev (bootstrap, CI stack, OIDC subject template, environment `staging` limited to `main`), with the `AWS_STAGING_*` variables named in docs/runbooks/deploy.md. Staging uses a WorkOS staging tenant, test-mode Stripe and no real Gmail beyond test inboxes.
+- **Promotion access.** When the next environment's account is configured, each registry's repository policy lets only that environment's deploy role pull (`PromotionPull`), and that role gets read-only access to the previous account's five repositories (`PromotionPullFromPrevious`). Once staging or prod has an account, dev, staging (if built) and prod must all have one: an unset account would deploy into whatever account the caller's credentials point at.
