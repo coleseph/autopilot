@@ -1,0 +1,260 @@
+/**
+ * T-718 §5 and §6: the threshold alarms on the EMF metrics, the multi-window burn-rate composites
+ * for the ratio SLOs, and the six-row dashboard. Everything reads constants from alert-rules.ts,
+ * so the alarms, the dashboard and docs/runbooks/slo.md share one definition.
+ *
+ * The alarms live in their own nested stack (the platform stack sits near CloudFormation's 500
+ * resource cap; #337). There are no metric filters here: EMF metrics need none (D1).
+ */
+import { Duration, NestedStack } from 'aws-cdk-lib';
+import * as cw from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import type * as sns from 'aws-cdk-lib/aws-sns';
+import { Construct } from 'constructs';
+import {
+  BURN_WINDOWS,
+  EMF_NAMESPACE,
+  OPS_ALARMS,
+  SLO,
+  badMinutesAt,
+} from '@autopilot/observability/alert-rules';
+
+export interface SloAlarmsProps {
+  readonly envName: string;
+  readonly topic: sns.ITopic;
+}
+
+const RUNBOOK = 'docs/runbooks/slo.md';
+
+type Dims = Readonly<Record<string, string>>;
+
+/** An EMF metric: the instrument name, with its attribute dimensions. */
+export function emfMetric(
+  metricName: string,
+  p: { dims?: Dims; statistic?: string; minutes?: number; label?: string } = {},
+): cw.Metric {
+  return new cw.Metric({
+    namespace: EMF_NAMESPACE,
+    metricName,
+    ...(p.dims ? { dimensionsMap: { ...p.dims } } : {}),
+    statistic: p.statistic ?? 'Sum',
+    period: Duration.minutes(p.minutes ?? 1),
+    ...(p.label ? { label: p.label } : {}),
+  });
+}
+
+export class SloAlarms extends Construct {
+  public readonly stack: NestedStack;
+  /** Every alarm and composite here, for the alarm status widget. */
+  public readonly alarms: cw.IAlarm[] = [];
+
+  constructor(scope: Construct, id: string, props: SloAlarmsProps) {
+    super(scope, id);
+    this.stack = new NestedStack(this, 'SloAlarms');
+    const action = new cwActions.SnsAction(props.topic);
+    const name = (alarmId: string) => `autopilot-${props.envName}-${alarmId}`;
+    const describe = (alarmId: string, text: string) => `${text}. Runbook: ${RUNBOOK}#${alarmId}`;
+
+    const alarm = (
+      alarmId: string,
+      metric: cw.IMetric,
+      p: {
+        threshold: number;
+        periods?: number;
+        datapoints?: number;
+        description: string;
+        operator?: cw.ComparisonOperator;
+        missing?: cw.TreatMissingData;
+        /** Child alarms of a composite do not notify on their own. */
+        notify?: boolean;
+      },
+    ): cw.Alarm => {
+      const a = new cw.Alarm(this.stack, alarmId, {
+        alarmName: name(alarmId),
+        alarmDescription: describe(alarmId.replace(/-(long|short)$/, ''), p.description),
+        metric,
+        threshold: p.threshold,
+        evaluationPeriods: p.periods ?? 1,
+        ...(p.datapoints === undefined ? {} : { datapointsToAlarm: p.datapoints }),
+        comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
+      });
+      if (p.notify !== false) {
+        a.addAlarmAction(action);
+        this.alarms.push(a);
+      }
+      return a;
+    };
+
+    // §5.1 threshold alarms.
+    alarm('outbox-lag', emfMetric('outbox.oldest_pending_seconds', { statistic: 'Maximum' }), {
+      threshold: OPS_ALARMS.outboxLagSeconds,
+      periods: OPS_ALARMS.outboxLagMinutes,
+      datapoints: OPS_ALARMS.outboxLagMinutes,
+      description: `The oldest due outbox row has waited ${String(OPS_ALARMS.outboxLagSeconds)} s or more for ${String(OPS_ALARMS.outboxLagMinutes)} minutes`,
+    });
+    // Condition 3: the snapshot always reports a value, so no data means the job stopped.
+    alarm(
+      'ops-snapshot-missing',
+      emfMetric('outbox.oldest_pending_seconds', {
+        statistic: 'SampleCount',
+        minutes: OPS_ALARMS.snapshotMissingMinutes,
+      }),
+      {
+        threshold: 1,
+        operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+        missing: cw.TreatMissingData.BREACHING,
+        description: `No ops.metrics_snapshot data for ${String(OPS_ALARMS.snapshotMissingMinutes)} minutes: the dashboard gauges and the outbox and board SLOs are blind`,
+      },
+    );
+    alarm(
+      'board-freshness-low',
+      emfMetric('discovery.boards_fresh_ratio', { statistic: 'Maximum', minutes: 5 }),
+      {
+        threshold: OPS_ALARMS.boardFreshMin,
+        periods: OPS_ALARMS.boardFreshMinutes / 5,
+        datapoints: OPS_ALARMS.boardFreshMinutes / 5,
+        operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+        description: `Under ${String(OPS_ALARMS.boardFreshMin * 100)}% of active boards are fresh for ${String(OPS_ALARMS.boardFreshMinutes)} minutes`,
+      },
+    );
+    alarm(
+      'review-backlog-old',
+      emfMetric('review.backlog_oldest_seconds', { statistic: 'Minimum', minutes: 5 }),
+      {
+        threshold: OPS_ALARMS.reviewBacklogSeconds,
+        periods: OPS_ALARMS.reviewBacklogMinutes / 5,
+        datapoints: OPS_ALARMS.reviewBacklogMinutes / 5,
+        description: `An application has waited in queued or drafting for ${String(OPS_ALARMS.reviewBacklogSeconds / 60)} minutes or more, for ${String(OPS_ALARMS.reviewBacklogMinutes)} minutes`,
+      },
+    );
+    alarm(
+      'workflow-failures',
+      emfMetric('workflow.runs', {
+        dims: { outcome: 'failed' },
+        minutes: OPS_ALARMS.workflowFailuresMinutes,
+      }),
+      {
+        threshold: OPS_ALARMS.workflowFailures,
+        description: `${String(OPS_ALARMS.workflowFailures)} or more workflow runs failed in ${String(OPS_ALARMS.workflowFailuresMinutes)} minutes`,
+      },
+    );
+    alarm(
+      'llm-refusals-high',
+      emfMetric('llm.calls', {
+        dims: { outcome: 'budget_refused' },
+        minutes: OPS_ALARMS.llmBudgetRefusalsMinutes,
+      }),
+      {
+        threshold: OPS_ALARMS.llmBudgetRefusals,
+        description: `${String(OPS_ALARMS.llmBudgetRefusals)} or more model calls refused for budget in an hour: users are hitting their caps`,
+      },
+    );
+    // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
+    for (const [cls, target] of [
+      ['standard', SLO.latencyStandardMs],
+      ['llm', SLO.latencyLlmMs],
+    ] as const) {
+      alarm(
+        `api-latency-${cls}`,
+        emfMetric('api.slo.duration', { dims: { latency_class: cls }, statistic: 'p95' }),
+        {
+          threshold: target,
+          periods: 5,
+          datapoints: 3,
+          operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+          description: `API p95 for ${cls} routes is over ${String(target)} ms in 3 of 5 minutes`,
+        },
+      );
+    }
+
+    // §5.2 burn rates: for each ratio SLO and severity, a long and a short window, and a
+    // composite that fires only when both burn.
+    const burn = (
+      slo: string,
+      severity: string,
+      text: string,
+      child: (window: 'long' | 'short', minutes: number, rate: number) => cw.Alarm,
+      w: (typeof BURN_WINDOWS)[number],
+    ) => {
+      const id = `slo-${slo}-burn-${severity}`;
+      const composite = new cw.CompositeAlarm(this.stack, id, {
+        compositeAlarmName: name(id),
+        alarmDescription: describe(
+          id,
+          `${text}: the error budget is burning at ${String(w.burn)}x over ${String(w.longMinutes)} and ${String(w.shortMinutes)} minutes (${severity})`,
+        ),
+        alarmRule: cw.AlarmRule.allOf(
+          cw.AlarmRule.fromAlarm(child('long', w.longMinutes, w.burn), cw.AlarmState.ALARM),
+          cw.AlarmRule.fromAlarm(child('short', w.shortMinutes, w.burn), cw.AlarmState.ALARM),
+        ),
+      });
+      composite.addAlarmAction(action);
+      this.alarms.push(composite);
+    };
+    for (const w of BURN_WINDOWS) {
+      burn(
+        'availability',
+        w.severity,
+        'API availability',
+        (win, minutes, rate) =>
+          alarm(
+            `slo-availability-burn-${w.severity}-${win}`,
+            new cw.MathExpression({
+              // Low traffic: under the minimum, the share is 0, so a lone 5xx never pages.
+              expression: `IF(t >= ${String(SLO.availabilityMinRequests)}, FILL(e, 0) / t, 0)`,
+              usingMetrics: {
+                e: emfMetric('api.slo.requests', { dims: { status_class: '5xx' }, minutes }),
+                t: emfMetric('api.slo.requests', { minutes }),
+              },
+              period: Duration.minutes(minutes),
+              label: '5xx share',
+            }),
+            {
+              threshold: Number((rate * (1 - SLO.availabilityTarget)).toFixed(6)),
+              notify: false,
+              description: `5xx share over ${String(minutes)} minutes`,
+            },
+          ),
+        w,
+      );
+      burn(
+        'outbox',
+        w.severity,
+        'Outbox delivery',
+        (win, minutes, rate) =>
+          alarm(
+            `slo-outbox-burn-${w.severity}-${win}`,
+            emfMetric('outbox.oldest_pending_seconds', { statistic: 'Maximum' }),
+            {
+              threshold: SLO.outboxGoodBelowSeconds,
+              periods: minutes,
+              datapoints: badMinutesAt(rate, SLO.outboxTarget, minutes),
+              notify: false,
+              description: `Minutes with outbox lag of ${String(SLO.outboxGoodBelowSeconds)} s or more, over ${String(minutes)} minutes`,
+            },
+          ),
+        w,
+      );
+      burn(
+        'board-freshness',
+        w.severity,
+        'Board freshness',
+        (win, minutes, rate) =>
+          alarm(
+            `slo-board-freshness-burn-${w.severity}-${win}`,
+            emfMetric('discovery.boards_fresh_ratio', { statistic: 'Minimum' }),
+            {
+              threshold: SLO.boardFreshGoodRatio,
+              periods: minutes,
+              datapoints: badMinutesAt(rate, SLO.boardFreshTarget, minutes),
+              operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+              notify: false,
+              description: `Minutes with under ${String(SLO.boardFreshGoodRatio * 100)}% fresh boards, over ${String(minutes)} minutes`,
+            },
+          ),
+        w,
+      );
+    }
+  }
+}

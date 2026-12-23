@@ -41,6 +41,50 @@ describe('system-test settings (T-728)', () => {
     expect(systemTestIssues('prod', { DEV_OBJECT_DIR: '' })).toEqual([]);
   });
 
+  describe('LLM_MODE=scripted (D12 amendment)', () => {
+    const origin = 'http://127.0.0.1:4100';
+
+    it('is refused in staging and prod', () => {
+      for (const env of ['staging', 'prod'] as const)
+        expect(
+          systemTestIssues(env, { LLM_MODE: 'scripted', FIXTURE_NETWORK_ORIGIN: origin }),
+        ).toContainEqual({ path: 'LLM_MODE', message: 'scripted is dev and test only' });
+    });
+
+    it('is refused in a process that looks deployed', () => {
+      const env = {
+        LLM_MODE: 'scripted',
+        FIXTURE_NETWORK_ORIGIN: origin,
+        AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE',
+      };
+      expect(systemTestIssues('test', env)).toContainEqual({
+        path: 'LLM_MODE',
+        message: 'scripted is refused in a deployed process',
+      });
+    });
+
+    it('is refused without a literal loopback fixture origin', () => {
+      for (const o of [undefined, 'http://localhost:4100', 'https://api.example.com'])
+        expect(
+          systemTestIssues('test', {
+            LLM_MODE: 'scripted',
+            ...(o === undefined ? {} : { FIXTURE_NETWORK_ORIGIN: o }),
+          }),
+          String(o),
+        ).toContainEqual({
+          path: 'LLM_MODE',
+          message: 'scripted needs FIXTURE_NETWORK_ORIGIN set to a literal loopback origin',
+        });
+    });
+
+    it('passes in dev and test with a loopback origin, and other modes are not touched', () => {
+      expect(
+        systemTestIssues('test', { LLM_MODE: 'scripted', FIXTURE_NETWORK_ORIGIN: origin }),
+      ).toEqual([]);
+      expect(systemTestIssues('prod', { LLM_MODE: 'live' })).toEqual([]);
+    });
+  });
+
   it('accepts only a literal loopback http origin', () => {
     expect(FixtureNetworkOrigin.parse('http://127.0.0.1:4100')).toBe('http://127.0.0.1:4100');
     expect(FixtureNetworkOrigin.parse('http://[::1]:4100')).toBe('http://[::1]:4100');

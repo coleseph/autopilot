@@ -2,7 +2,13 @@
  * T-718 section 3.3: every gateway call is counted by model family and a closed outcome, and
  * timed. The full model id, the route input and the user never become attributes.
  */
-import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
+import {
+  EmfMetricExporter,
+  initMetrics,
+  metricDimensionSets,
+  type MetricsHandle,
+} from '@autopilot/observability';
+import { EMF_DIMENSION_SETS } from '@autopilot/observability/alert-rules';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -62,6 +68,10 @@ describe('gateway call metrics (T-718 3.3)', () => {
     expect(durations).toHaveLength(1);
     expect(JSON.stringify(docs)).not.toContain(USER_A);
     expect(JSON.stringify(docs)).not.toContain(userRoute.model);
+  });
+
+  it('llm.calls publishes the dimension sets the alarms read (T-718 §5)', () => {
+    expect(metricDimensionSets('llm.calls')).toEqual(EMF_DIMENSION_SETS['llm.calls']);
   });
 
   it('maps model ids to their family only', () => {
