@@ -25,7 +25,7 @@ const db = (tx: UserTx): Tx => tx as Tx;
 const bad = (path: string, code: string, message: string): AppError =>
   new AppError('invalid_request', message, [{ path, code }]);
 
-interface IntentRow {
+export interface IntentRow {
   id: string;
   key: string;
   label: string;
@@ -65,7 +65,7 @@ function toItem(row: typeof answers.$inferSelect, intent: IntentRow): AnswerItem
   };
 }
 
-function validateStandard(intent: IntentRow, value: string): void {
+export function validateStandard(intent: IntentRow, value: string): void {
   if (intent.answerType === 'yes_no' && value !== 'yes' && value !== 'no') {
     throw bad('value', 'invalid_yes_no', 'Answer must be yes or no');
   }

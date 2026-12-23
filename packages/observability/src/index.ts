@@ -20,6 +20,7 @@ export {
   droppedMetricPoints,
   DURATION_BUCKETS_MS,
   METRIC_ATTRIBUTES,
+  metricDimensionSets,
   MetricAttributeError,
   setMetricsStrict,
   statusClass,

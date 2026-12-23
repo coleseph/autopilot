@@ -5,7 +5,13 @@
  * id, never a URL. A path no contract matches counts as `unmatched`.
  */
 import { routeTable } from '@autopilot/contracts';
-import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
+import {
+  EmfMetricExporter,
+  initMetrics,
+  metricDimensionSets,
+  type MetricsHandle,
+} from '@autopilot/observability';
+import { EMF_DIMENSION_SETS } from '@autopilot/observability/alert-rules';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CALLERS, runMatrix } from './authz-matrix';
@@ -85,6 +91,34 @@ describe('per-route request metrics (T-718 AC 1)', () => {
       );
       expect(d.status_class).toMatch(/^[2-5]xx$/);
     }
+    // T-718 §4: the SLO counters leave out the health routes (unmatched is covered below).
+    const total = (name: string, pick: (d: Doc) => boolean) =>
+      docs
+        .filter((d) => name in d && pick(d))
+        .reduce((a, d) => {
+          const v = d[name];
+          return (
+            a +
+            (typeof v === 'number'
+              ? v
+              : (v as { Counts: number[] }).Counts.reduce((x, y) => x + y, 0))
+          );
+        }, 0);
+    const eligible = routeTable.filter((c) => !c.id.startsWith('health.'));
+    expect(total('api.slo.requests', () => true)).toBe(eligible.length * CALLERS.length);
+    // Not every contract declares a rate class (the default applies).
+    const rate = (c: object) => (c as { rateLimit?: string }).rateLimit;
+    const llm = eligible.filter((c) => rate(c) === 'llm').length;
+    const timed = eligible.filter((c) => rate(c) !== 'upload').length;
+    expect(llm).toBeGreaterThan(0);
+    expect(total('api.slo.duration', (d) => d['latency_class'] === 'llm')).toBe(
+      llm * CALLERS.length,
+    );
+    expect(total('api.slo.duration', () => true)).toBe(timed * CALLERS.length);
+    // The request counter also carries the total as a rollup dimension set.
+    const doc = docs.find((d) => 'api.slo.requests' in d) as
+      { _aws: { CloudWatchMetrics: { Dimensions: string[][] }[] } } | undefined;
+    expect(doc?._aws.CloudWatchMetrics[0]?.Dimensions).toEqual([['status_class'], []]);
   });
 
   it('a path no contract matches counts as unmatched, with its status class', async () => {
@@ -92,6 +126,8 @@ describe('per-route request metrics (T-718 AC 1)', () => {
     const res = await app.inject({ method: 'GET', url: `/v1/users/${USER_A}/secret` });
     expect(res.statusCode).toBe(404);
     await meters.forceFlush();
+    // Not an API call for the SLOs.
+    expect(docs.filter((d) => 'api.slo.requests' in d || 'api.slo.duration' in d)).toEqual([]);
     const unmatched = docs.filter((d) => 'http.server.requests' in d);
     expect(unmatched).toEqual([
       expect.objectContaining({
@@ -102,5 +138,10 @@ describe('per-route request metrics (T-718 AC 1)', () => {
       }),
     ]);
     expect(JSON.stringify(docs)).not.toContain(USER_A);
+  });
+
+  it('the SLO instruments publish the dimension sets the alarms read (T-718 §5)', () => {
+    for (const name of ['api.slo.requests', 'api.slo.duration'])
+      expect(metricDimensionSets(name), name).toEqual(EMF_DIMENSION_SETS[name]);
   });
 });

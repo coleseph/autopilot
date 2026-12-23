@@ -15,6 +15,8 @@ export const llmCalls = defineCounter({
   unit: '1',
   attributes: ['model', 'outcome'],
   outcomes: OUTCOMES,
+  // The llm-refusals-high alarm sums budget refusals over both model families.
+  rollups: [['outcome']],
 });
 
 export const llmCallDuration = defineHistogram({

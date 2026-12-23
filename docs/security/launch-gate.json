@@ -1,9 +1,9 @@
 {
   "asOf": "2026-12-19",
   "blocking": [
-    "G1: 2 requirement(s) without evidence",
+    "G1: 1 requirement(s) without evidence",
     "G1: 1 requirement(s) whose evidence does not resolve: V10.5.4",
-    "G1: still open by owning item: T-103 2, T-204 1",
+    "G1: still open by owning item: T-103 2",
     "G2: AWS: report not filed",
     "G2: WorkOS: report not filed",
     "G2: Anthropic: report not filed",

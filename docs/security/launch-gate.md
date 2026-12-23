@@ -23,10 +23,10 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G1 ASVS L1 + L2 verified
 
-- 193/196 mapped requirements evidenced; 57 N/A
-- 2 requirement(s) without evidence
+- 194/196 mapped requirements evidenced; 57 N/A
+- 1 requirement(s) without evidence
 - 1 requirement(s) whose evidence does not resolve: V10.5.4
-- still open by owning item: T-103 2, T-204 1
+- still open by owning item: T-103 2
 
 ### G2 Provider assurance reports filed
 
