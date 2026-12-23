@@ -438,6 +438,68 @@ export const pushSubscriptions = pgTable(
   (t) => [index('push_subscriptions_user_idx').on(t.userId)],
 );
 
+/**
+ * notification_unsubscribe_tokens (system, T-717). One row per user: the HMAC (under K_notify) of
+ * the user's current unsubscribe token. The token itself is derived, never stored; rotating bumps
+ * `generation`. Reached only through the notify_* definer functions. Retention: with the user.
+ */
+export const notificationUnsubscribeTokens = pgTable(
+  'notification_unsubscribe_tokens',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    tokenHash: hmac('token_hash'), // S2 H
+    generation: integer('generation').notNull().default(1), // S0
+    keyVersion: integer('key_version').notNull().default(1), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('notification_unsubscribe_tokens_user_key').on(t.userId),
+    uniqueIndex('notification_unsubscribe_tokens_hash_key')
+      .on(t.tokenHash)
+      .where(sql`${t.tokenHash} IS NOT NULL`),
+    check('notification_unsubscribe_tokens_generation_ck', sql`${t.generation} >= 1`),
+  ],
+);
+
+/**
+ * email_suppressions (system, T-717). Addresses that must never be mailed again: the normalised
+ * address HMAC (never the address), why, and the SES message id hash it came from. Retention: kept
+ * indefinitely (delivery proof), like contact_suppressions.
+ */
+export const emailSuppressions = pgTable(
+  'email_suppressions',
+  {
+    id: pk(),
+    addressHash: hmac('address_hash'), // S2 H
+    reason: text('reason').notNull(), // S0
+    sourceMessageIdHash: hmac('source_message_id_hash'), // S1 H
+    keyVersion: integer('key_version').notNull().default(1), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('email_suppressions_address_key').on(t.addressHash),
+    check(
+      'email_suppressions_reason_ck',
+      sql`${t.reason} in ('hard_bounce', 'complaint', 'soft_bounce_repeat', 'staff')`,
+    ),
+  ],
+);
+
+/** email_soft_bounces (system, T-717). Transient bounces by address hash. Retention: 7 days (pruned on write). */
+export const emailSoftBounces = pgTable(
+  'email_soft_bounces',
+  {
+    id: pk(),
+    addressHash: hmac('address_hash'), // S2 H
+    keyVersion: integer('key_version').notNull().default(1), // S0
+    ...timestamps(),
+  },
+  (t) => [index('email_soft_bounces_address_idx').on(t.addressHash, t.createdAt)],
+);
+
 /** staff_users (system, T-512). Retention: employment + 1 year. */
 export const staffUsers = pgTable(
   'staff_users',

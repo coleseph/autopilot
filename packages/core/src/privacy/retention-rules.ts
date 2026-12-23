@@ -366,6 +366,30 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'opt-out proof' },
   },
   {
+    table: 'notification_unsubscribe_tokens',
+    register: 'with the user (deleted with the account)',
+    rule: {
+      kind: 'on_event',
+      event: 'account deletion removes the row through the users foreign key (cascade)',
+    },
+  },
+  {
+    table: 'email_suppressions',
+    register: 'kept indefinitely (delivery proof)',
+    rule: {
+      kind: 'keep',
+      reason: 'delivery proof: an address that bounced or complained is never mailed again',
+    },
+  },
+  {
+    table: 'email_soft_bounces',
+    register: '7 days (pruned on write)',
+    rule: {
+      kind: 'on_event',
+      event: 'notify_soft_bounce prunes rows older than 7 days on every write',
+    },
+  },
+  {
     table: 'portfolio_sites',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

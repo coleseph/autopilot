@@ -2052,6 +2052,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretskvkeysecret1368CAA6",
                 },
                 {
+                  "Ref": "Secretsnotifyhmackey5666DFFE",
+                },
+                {
                   "Ref": "Secretsstripesecretkey72C560D0",
                 },
                 {
@@ -2433,6 +2436,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenSealOnly",
+            },
+            {
+              "Action": "kms:Encrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:subscription_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "push",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "Sid": "PushSecretSealOnly",
             },
             {
               "Action": [
@@ -3567,6 +3590,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
+                  "Ref": "Secretsnotifyhmackey5666DFFE",
+                },
+                {
                   "Ref": "Secretsstripebillinghmackey1C89AAB3",
                 },
                 {
@@ -3858,6 +3884,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:subscription_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "push",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "Sid": "PushSecretOpen",
             },
             {
               "Action": "transcribe:StartTranscriptionJob",
@@ -5355,6 +5401,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysNotifyA9D75BFF": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: web push subscription secrets",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysNotifyAlias04985C53": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/notify",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysNotifyA9D75BFF",
             "Arn",
           ],
         },
@@ -6893,6 +6996,73 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::Subnet",
     },
+    "NotifyKeyOtherCallerAlarmC023DD52": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers role called Decrypt on the notify key (push secrets). Find the caller in CloudTrail and rotate the affected subscriptions.",
+        "AlarmName": "autopilot-dev-NotifyKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "NotifyKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "NotifyKeyOtherCallerFilter90A3CBA1": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifyKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityAlarmTopicF724909D": {
       "Properties": {
         "DisplayName": "Autopilot dev alarms",
@@ -7008,6 +7178,75 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "MetricName": "CrawlBudgetUnavailable",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed011A31C90": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
             "Unit": "None",
           },
         ],
@@ -8325,6 +8564,42 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitycrawlhostbudgethigh1878DEEB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An ATS API host has used over 80% of its hourly crawl cap for 3 hours",
+        "AlarmName": "autopilot-dev-crawl-host-budget-high",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "HostClass",
+            "Value": "ats_api",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "CrawlHostBudgetUsed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityerrorrateEE1811A9": {
       "Properties": {
         "AlarmActions": [
@@ -9101,6 +9376,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/kv-key-secret",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretsnotifyhmackey5666DFFE": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: notify-hmac-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/notify-hmac-key",
         "Tags": [
           {
             "Key": "app",
@@ -13377,6 +13678,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretskvkeysecret1368CAA6",
                 },
                 {
+                  "Ref": "Secretsnotifyhmackey5666DFFE",
+                },
+                {
                   "Ref": "Secretsstripesecretkey72C560D0",
                 },
                 {
@@ -13758,6 +14062,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenSealOnly",
+            },
+            {
+              "Action": "kms:Encrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:subscription_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "push",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "Sid": "PushSecretSealOnly",
             },
             {
               "Action": [
@@ -14892,6 +15216,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
+                  "Ref": "Secretsnotifyhmackey5666DFFE",
+                },
+                {
                   "Ref": "Secretsstripebillinghmackey1C89AAB3",
                 },
                 {
@@ -15183,6 +15510,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:subscription_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "push",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "Sid": "PushSecretOpen",
             },
             {
               "Action": "transcribe:StartTranscriptionJob",
@@ -16619,6 +16966,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysNotifyA9D75BFF": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: web push subscription secrets",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysNotifyAlias04985C53": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/notify",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysNotifyA9D75BFF",
             "Arn",
           ],
         },
@@ -18522,6 +18926,73 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::Subnet",
     },
+    "NotifyKeyOtherCallerAlarmC023DD52": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers role called Decrypt on the notify key (push secrets). Find the caller in CloudTrail and rotate the affected subscriptions.",
+        "AlarmName": "autopilot-prod-NotifyKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "NotifyKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "NotifyKeyOtherCallerFilter90A3CBA1": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysNotifyA9D75BFF",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "NotifyKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilityAlarmTopicF724909D": {
       "Properties": {
         "DisplayName": "Autopilot prod alarms",
@@ -18637,6 +19108,75 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "MetricName": "CrawlBudgetUnavailable",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed011A31C90": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "Dimensions": [
+              {
+                "Key": "HostClass",
+                "Value": "$.hostClass",
+              },
+            ],
+            "MetricName": "CrawlHostBudgetUsed",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "$.ratio",
             "Unit": "None",
           },
         ],
@@ -19954,6 +20494,42 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitycrawlhostbudgethigh1878DEEB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An ATS API host has used over 80% of its hourly crawl cap for 3 hours",
+        "AlarmName": "autopilot-prod-crawl-host-budget-high",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "HostClass",
+            "Value": "ats_api",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "CrawlHostBudgetUsed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityerrorrateEE1811A9": {
       "Properties": {
         "AlarmActions": [
@@ -20735,6 +21311,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/kv-key-secret",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsnotifyhmackey5666DFFE": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: notify-hmac-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/notify-hmac-key",
         "Tags": [
           {
             "Key": "app",
