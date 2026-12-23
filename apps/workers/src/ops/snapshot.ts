@@ -10,41 +10,54 @@ import { readOpsSnapshot, type DataAccess, type OpsSnapshot } from '@autopilot/d
 import { currentTraceId, defineGauge } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 
+/**
+ * The job runs on whichever general task holds its lease, so a value is reported for 90 s (one
+ * period and a half) and then dropped: a task that lost the lease stops reporting its old numbers,
+ * and a stopped snapshot shows as missing data (the ops-snapshot-missing alarm).
+ */
+export const SNAPSHOT_TTL_MS = 90_000;
+
 export const outboxOldestPending = defineGauge({
   name: 'outbox.oldest_pending_seconds',
   description: 'Age of the oldest due pending outbox row',
   unit: 's',
   attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 export const outboxPending = defineGauge({
   name: 'outbox.pending',
   description: 'Pending outbox rows by topic',
   unit: '1',
   attributes: ['topic'],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 export const outboxDead = defineGauge({
   name: 'outbox.dead',
   description: 'Outbox rows the dispatcher gave up on',
   unit: '1',
   attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 export const schedulerLastOkAge = defineGauge({
   name: 'scheduler.last_ok_age_seconds',
   description: 'Seconds since each job last ran to completion',
   unit: 's',
   attributes: ['job'],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 export const boardsFreshRatio = defineGauge({
   name: 'discovery.boards_fresh_ratio',
   description: 'Share of active boards refreshed within twice their cadence, 0 to 1',
   unit: '1',
   attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 export const reviewBacklogOldest = defineGauge({
   name: 'review.backlog_oldest_seconds',
   description: 'Age of the oldest application waiting in queued or drafting',
   unit: 's',
   attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
 });
 
 const isJob = (name: string): name is keyof typeof SCHEDULED_JOBS =>
