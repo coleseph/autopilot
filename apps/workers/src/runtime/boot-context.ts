@@ -18,6 +18,7 @@ import {
 } from '@autopilot/llm-gateway';
 import { createLogger, type Logger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
+import type { LambdaClient } from '@aws-sdk/client-lambda';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { SQSClient } from '@aws-sdk/client-sqs';
 import { isLocalEnv } from '@autopilot/config';
@@ -42,6 +43,7 @@ export interface WorkerClients {
   readonly ses?: SesClientLike;
   readonly sqs?: Pick<SQSClient, 'send'>;
   readonly secrets?: SecretsClientLike;
+  readonly lambda?: Pick<LambdaClient, 'send'>;
   readonly fetch?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
@@ -113,7 +115,7 @@ export function kmsFor(
   ctx: WorkerCtx,
   keyId: string | undefined,
   tag: string,
-  label: 'data' | 'credentials' | 'notify',
+  label: 'data' | 'credentials' | 'notify' | 'import',
 ) {
   if (keyId !== undefined) {
     const kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));

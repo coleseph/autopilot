@@ -4,7 +4,7 @@
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { CredentialCipher } from '@autopilot/crypto';
+import { CredentialCipher, ImportKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
 import {
   createGatewayEmailModel,
@@ -23,6 +23,7 @@ import {
 import type { Gateway } from '@autopilot/llm-gateway';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
+import { LambdaClient } from '@aws-sdk/client-lambda';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { SQSClient } from '@aws-sdk/client-sqs';
@@ -50,6 +51,7 @@ import {
   type QueueLike,
 } from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
+import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
@@ -253,18 +255,35 @@ function buildNotify(
 }
 
 /**
- * T-203: still refused until the worker can read the stored file and reach the sandbox (the next
- * PR); the key side exists (ADR-0026 amendment, per-import keys under the import CMK). The import
- * fails at extraction with a code the user sees, and no file is read.
+ * T-203 resume import. Runs only with the clean bucket, the sandbox Lambda and the import key
+ * (ADR-0026 amendment: per-import staging keys, never a user DEK). Without them it fails closed:
+ * the import ends at extraction with a code the user sees, and no file is read.
  */
-function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import'); // fails closed until file read and sandbox
-  const refuse = () => Promise.reject(new WorkerCompositionError('resume import is not wired yet'));
+function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
+  const { cfg } = ctx;
+  const fn = cfg.RESUME_EXTRACT_FUNCTION;
+  if (fn === undefined || !workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('workflow.resume_import'); // needs the clean bucket and the sandbox Lambda
+    const refuse = () =>
+      Promise.reject(new WorkerCompositionError('resume import is not configured'));
+    return registerResumeImport({
+      data: ctx.data,
+      importKeys: { create: refuse, open: refuse },
+      readFile: () => Promise.resolve(new Uint8Array()),
+      extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+      gateway,
+    });
+  }
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_IMPORT_KEY_ID, 'resume import keys', 'import');
+  const keys = new ImportKeyService(kms, keyId);
   return registerResumeImport({
     data: ctx.data,
-    importKeys: { create: refuse, open: refuse },
-    readFile: () => Promise.resolve(new Uint8Array()),
-    extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+    importKeys: {
+      create: (userId, importId) => keys.create(userId, importId),
+      open: (userId, importId, wrapped) => keys.open(userId, importId, wrapped),
+    },
+    readFile: createS3ResumeReader(s3Client(ctx), cfg.S3_DOCUMENTS_BUCKET ?? ''),
+    extract: createLambdaExtractor(ctx.clients.lambda ?? new LambdaClient(ctx.region), fn),
     gateway,
   });
 }
@@ -281,7 +300,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   return {
     data,
     workflows: {
-      resumeImport: failClosedResumeImport(ctx, gateway),
+      resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
       prepareAnswers: registerPrepareAnswers({

@@ -62,10 +62,10 @@ describe('worker composition (T-701 AC 2)', () => {
     ]);
   });
 
-  it('staging uses no stand-in; resume import is the only workflow left fail-closed', () => {
+  it('staging uses no stand-in, and the resume import runs with its bucket, sandbox and key', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual(['workflow.resume_import']);
+    expect(general.composed.disabled).toEqual([]);
     expect(privacy.composed.disabled).toEqual([]);
   });
 

@@ -42,6 +42,16 @@ Required in staging and prod (dev and test fall back to stand-ins, each named in
 Optional groups (all or nothing; when unset the boot logs `worker integration not
 configured` with what stays off):
 
+- Resume import (general role only, T-203): `RESUME_EXTRACT_FUNCTION` (the
+  no-egress sandbox Lambda) with the storage group, and `KMS_IMPORT_KEY_ID`
+  (`alias/autopilot/<env>/import`, required outside dev and test). The worker reads
+  the resume from the clean bucket (owner's key only, never DEK-encrypted, at most
+  one byte past the 4 MiB sandbox cap), invokes the Lambda synchronously and
+  Zod-validates the reply; a Lambda timeout is `extraction_timeout`, any other
+  function error `extraction_failed`. Text is staged under a per-import key
+  (ADR-0026 amendment) and `workflow.resume_import_purge` drops it after 24 hours.
+  Without the function or the buckets the import fails closed (`extraction_failed`,
+  no file read) and the boot logs `workflow.resume_import` as disabled.
 - Storage: `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`. With `KMS_OBJECTS_KEY_ID`
   the general role turns on the voice path (Transcribe); the privacy role runs the
   audio sweeper and AI opt-out check.
@@ -76,11 +86,6 @@ and it is retried.
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- Resume import is composed fail-closed: every import ends `extraction_failed`
-  without reading the file. The key side exists (ADR-0026 amendment: a per-import
-  staging key under the import CMK, `workflow.resume_import_purge` drops staged
-  text after 24 hours, the API moves it to the user's DEK when the user opens it).
-  The worker's S3 file read and sandbox Lambda call are the remaining step.
 - The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
   T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
   everyone (`auto_runner`) until then.

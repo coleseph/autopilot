@@ -59,6 +59,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
+import { ResumeFileRefused } from './ports.js';
 import type { ExtractResult, FileKind } from './sandbox/result.js';
 
 /** Below this many characters a resume is empty; above, too long for one parse (section 3.1). */
@@ -111,6 +112,7 @@ async function coded<T>(fn: () => Promise<T>): Promise<T | { error: ResumeImport
     return await fn();
   } catch (err) {
     if (err instanceof StepFailure) return { error: err.code };
+    if (err instanceof ResumeFileRefused) return { error: 'file_not_ready' };
     throw err;
   }
 }
@@ -146,7 +148,14 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
         if (src.status !== 'queued' && src.status !== 'extracting') return { skip: true as const };
         const f = src.file;
         const kind = f ? MIME_KIND[f.mimeSniffed ?? ''] : undefined;
-        if (!f || f.purpose !== 'resume' || f.scanStatus !== 'clean' || f.ownerId !== src.userId)
+        // A DEK-encrypted object cannot be read here: the general role holds no user DEK.
+        if (
+          !f ||
+          f.purpose !== 'resume' ||
+          f.scanStatus !== 'clean' ||
+          f.ownerId !== src.userId ||
+          f.dekEncrypted
+        )
           return { error: 'file_not_ready' as const };
         if (kind === undefined) return { error: 'unsupported_file' as const };
         await setImportStatus(tx, input.importId, 'extracting');
