@@ -283,12 +283,16 @@ export class Compute extends Construct {
     api.addToPolicy(
       new iam.PolicyStatement({
         actions: objectRw,
-        // T-109 file store: signed PUT into quarantine, sniff and scan there, copy to clean.
-        resources: [
-          buckets.documents.arnForObjects('*'),
-          buckets.quarantine.arnForObjects('*'),
-          buckets.practiceAudio.arnForObjects('*'),
-        ],
+        resources: [buckets.documents.arnForObjects('*'), buckets.practiceAudio.arnForObjects('*')],
+      }),
+    );
+    // T-716: the API only presigns a PUT into quarantine and HEADs it. Deleting, scanning and moving
+    // uploads belong to the workers, and review/ (infected copies) is not readable from here.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'QuarantineUploadOnly',
+        actions: ['s3:GetObject', 's3:PutObject'],
+        resources: [buckets.quarantine.arnForObjects('users/*')],
       }),
     );
     // T-602: practice-audio PUTs carry the retention=24h tag, so the lifecycle backstop applies.
@@ -369,7 +373,10 @@ export class Compute extends Construct {
       }),
     );
     // No data-key statement here (T-510 G11, ADR-0026): DEK unwrap lives in PrivacyWorkers.
-    workers.addToPolicy(this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents]));
+    workers.addToPolicy(
+      this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents, buckets.quarantine]),
+    );
+    this.addScanAccess(workers, buckets);
     // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
     workers.addToPolicy(
       new iam.PolicyStatement({
@@ -482,6 +489,43 @@ export class Compute extends Construct {
         conditions: {
           StringEquals: { 'kms:ViaService': `transcribe.${region}.amazonaws.com` },
         },
+      }),
+    );
+  }
+
+  /**
+   * files.scan (T-716): stream the pinned version from quarantine, copy clean files to documents
+   * (re-tagged), copy infected ones under `review/`, delete only the scanned version. Nothing here
+   * can read `review/` back or delete a current object without naming its version.
+   */
+  private addScanAccess(role: iam.Role, buckets: ComputeProps['buckets']): void {
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ScanQuarantineVersions',
+        actions: ['s3:GetObject', 's3:GetObjectVersion', 's3:DeleteObjectVersion'],
+        resources: [buckets.quarantine.arnForObjects('users/*')],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ScanReviewWrite',
+        actions: ['s3:PutObject'],
+        resources: [buckets.quarantine.arnForObjects('review/*')],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'CleanCopyTag',
+        actions: ['s3:PutObjectTagging'],
+        resources: [buckets.documents.arnForObjects('users/*')],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ScanListVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: [buckets.quarantine.bucketArn],
+        conditions: { StringLike: { 's3:prefix': ['users/*'] } },
       }),
     );
   }
