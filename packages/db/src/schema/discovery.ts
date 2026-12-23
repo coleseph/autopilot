@@ -76,9 +76,21 @@ export const companyBoards = pgTable(
     retiredAt: timestamp('retired_at', TZ), // S0
     listingHeldAt: timestamp('listing_held_at', TZ), // S0
     discoveredVia: text('discovered_via'), // S0
+    // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
+    refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
+    dueAt: timestamp('due_at', TZ), // S0
+    listingHash: text('listing_hash'), // S0
+    lastChangedAt: timestamp('last_changed_at', TZ), // S0
+    lastModified: text('last_modified'), // S0
+    detailRefreshedAt: timestamp('detail_refreshed_at', TZ), // S0
+    detailSweepSeq: integer('detail_sweep_seq').default(0).notNull(), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_refresh_interval_range',
+      sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`,
+    ),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
     index('company_boards_company_idx').on(t.companyId),
   ],
@@ -134,6 +146,8 @@ export const jobs = pgTable(
     }), // S0
     repostCount: integer('repost_count').default(0).notNull(), // S0
     ghostReasons: text('ghost_reasons').array(), // S0
+    /** T-714 §4: hash of the list entry the stored detail was built from. */
+    listingHash: text('listing_hash'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -150,6 +164,7 @@ export const jobs = pgTable(
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_company_idx').on(t.companyId),
+    index('jobs_board_idx').on(t.boardId),
     index('jobs_dedupe_idx').on(t.dedupeFingerprint),
     index('jobs_fingerprint_block_idx').on(sql`left(${t.dedupeFingerprint}, 16)`),
     index('jobs_duplicate_of_idx')

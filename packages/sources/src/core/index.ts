@@ -1,4 +1,5 @@
 export * from './budget-usage.js';
+export * from './cadence.js';
 export * from './connector.js';
 export * from './crawl-policy.js';
 export * from './fetcher.js';

@@ -14,7 +14,7 @@ import type {
   NormalizedJob,
   SourceConnector,
 } from '../core/connector.js';
-import { assertSlug, defined, getJson, parseDate, publicApiTerms } from './common.js';
+import { assertSlug, defined, getJson, parseDate, publicApiTerms, validators } from './common.js';
 import { htmlToText } from './html.js';
 
 export const ASHBY_SOURCE = 'ashby_api';
@@ -94,7 +94,7 @@ export const ashbyConnector: SourceConnector = {
       client,
       `https://api.ashbyhq.com/posting-api/job-board/${assertSlug(board.slug)}?includeCompensation=true`,
       'ashby list',
-      board.etag,
+      board,
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
@@ -104,7 +104,7 @@ export const ashbyConnector: SourceConnector = {
       postings: body.jobs
         .filter((j) => j.isListed !== false)
         .map((j) => ({ externalId: j.id, url: j.jobUrl, payload: j })),
-      ...(res.etag === undefined ? {} : { etag: res.etag }),
+      ...validators(res),
     };
   },
 

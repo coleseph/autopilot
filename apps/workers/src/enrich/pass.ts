@@ -18,10 +18,10 @@ import {
   activeDemandTitleIds,
   applyEnrichment,
   claimPendingJobs,
-  getEnrichment,
+  getEnrichments,
   insertEnrichment,
   loadGeoIndex,
-  mapTitleToCatalog,
+  mapTitlesToCatalog,
   releaseClaims,
   type DataAccess,
   type EnrichmentRow,
@@ -180,27 +180,29 @@ export async function runEnrichPass(
       geo,
     ),
   }));
+  // T-714 §5: one statement maps every title, one reads the enrichment cache for every hash.
   const prepared: Prepared[] = await sys(
     data,
     'map titles and read the enrichment cache',
     async (tx) => {
-      const out: Prepared[] = [];
-      for (const { job, norm } of normalized) {
-        const title =
-          norm.catalogQuery === '' ? null : await mapTitleToCatalog(tx, norm.catalogQuery);
-        out.push({ job, norm, title });
-      }
-      return out;
+      const titles = await mapTitlesToCatalog(
+        tx,
+        normalized.map(({ norm }) => norm.catalogQuery).filter((q) => q !== ''),
+      );
+      return normalized.map(({ job, norm }) => ({
+        job,
+        norm,
+        title: norm.catalogQuery === '' ? null : (titles.get(norm.catalogQuery) ?? null),
+      }));
     },
   );
-  const cached = await sys(data, 'read the enrichment cache', async (tx) => {
-    const map = new Map<string, EnrichmentRow>();
-    for (const hash of new Set(prepared.map((p) => p.job.contentHash))) {
-      const row = await getEnrichment(tx, hash, ENRICHMENT_VERSION);
-      if (row !== null) map.set(hash, row);
-    }
-    return map;
-  });
+  const cached = await sys(data, 'read the enrichment cache', (tx) =>
+    getEnrichments(
+      tx,
+      prepared.map((p) => p.job.contentHash),
+      ENRICHMENT_VERSION,
+    ),
+  );
 
   // Demand (design 4.1): a job gets the model enrichment when its title is one an active profile
   // targets. The read is title ids only, from a definer function; no user data reaches the pass.

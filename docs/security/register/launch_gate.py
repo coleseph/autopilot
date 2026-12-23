@@ -471,10 +471,10 @@ CARRYOVERS = [
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
-    {"id": "CO-10", "sourcePr": 161, "status": "open", "fixPr": None,
+    {"id": "CO-10", "sourcePr": 161, "status": "done", "fixPr": None,
      "summary": "When the ECS services exist, the G11 check also asserts the privacy service uses "
                 "PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets "
-                "WORKER_ROLE=general."},
+                "WORKER_ROLE=general (T-702 part 3b: infra/test/services.test.ts)."},
     {"id": "CO-11", "sourcePr": 161, "status": "done", "fixPr": 161,
      "summary": "Workers-role data-key Decrypt tripwire at threshold 1 (WorkersDekUnwrap alarm)."},
     {"id": "CO-12", "sourcePr": 152, "status": "done", "fixPr": 208,

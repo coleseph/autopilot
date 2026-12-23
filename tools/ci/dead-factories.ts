@@ -26,10 +26,6 @@ export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
   createWorkerDiscoveryRuntime:
     'T-703: the discovery scheduler builds its tick runtime (shared crawl budget, metrics) here',
-  createSesEmailSender:
-    'T-717 part 5: boot-general composes SES with NOTIFY_KEYS and the mail infra (mail.ts)',
-  createSqsQueue:
-    'T-717 part 5: the worker runs the SES events loop once the queue URL is injected (mail.ts)',
   createHostBlocklist:
     'T-605b: compose site publishing (sites bucket, publisher, route, blocklist feed)',
 });

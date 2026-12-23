@@ -5,10 +5,19 @@ import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
 import { PlatformStack } from './stacks/platform-stack.js';
+import { ServicesStack } from './stacks/services-stack.js';
 
 export interface BuiltApp {
   readonly app: App;
-  readonly stacks: Record<EnvName, { readonly platform: PlatformStack; readonly ci: CiStack }>;
+  readonly stacks: Record<
+    EnvName,
+    {
+      readonly platform: PlatformStack;
+      readonly ci: CiStack;
+      /** Built only when the images, the domain and the certificates are all given (3b). */
+      readonly services: ServicesStack | undefined;
+    }
+  >;
 }
 
 /**
@@ -28,7 +37,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const rawImages = read('images');
   const images = rawImages === undefined ? undefined : parseImageDigests(rawImages);
 
-  const build = (name: EnvName): { platform: PlatformStack; ci: CiStack } => {
+  const build = (name: EnvName): BuiltApp['stacks'][EnvName] => {
     const config = loadConfig(name, read);
     const env = { account: config.account, region: config.region };
     const platform = new PlatformStack(app, `Autopilot-${name}-platform`, {
@@ -45,12 +54,30 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       description: `Autopilot ${name}: GitHub OIDC deploy role`,
       terminationProtection: true,
     });
-    for (const stack of [platform, ci]) {
+    const { services: svc } = config;
+    const ready =
+      images !== undefined &&
+      svc.domain !== undefined &&
+      config.certificateArn !== undefined &&
+      svc.adminCertificateArn !== undefined &&
+      svc.workosClientId !== undefined &&
+      svc.workosStaffOrgId !== undefined &&
+      svc.staffEmailDomain !== undefined;
+    const services = ready
+      ? new ServicesStack(app, `Autopilot-${name}-services`, {
+          env,
+          config,
+          platform,
+          images,
+          description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
+        })
+      : undefined;
+    for (const stack of services === undefined ? [platform, ci] : [platform, ci, services]) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
       applySuppressions(stack, name);
     }
-    return { platform, ci };
+    return { platform, ci, services };
   };
 
   const stacks = { dev: build('dev'), prod: build('prod') };

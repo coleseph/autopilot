@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1055 columns: 5 S3, 72 S2, 621 S1, 357 S0.
+96 tables, 1068 columns: 5 S3, 72 S2, 626 S1, 365 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -630,6 +630,13 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
+| `due_at` | S0 |  |  |
+| `listing_hash` | S0 |  | hash of the last listing (T-714) |
+| `last_changed_at` | S0 |  |  |
+| `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
+| `detail_refreshed_at` | S0 |  |  |
+| `detail_sweep_seq` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -696,6 +703,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
+| `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -879,6 +887,7 @@ Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes
 | `external_application_id` | S1 |  |  |
 | `submitted_at` | S1 |  |  |
 | `idempotency_key` | S1 |  |  |
+| `approval_inputs` | S1 | H | SHA-256 over the ids and update times of the rows an approval covers (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -899,6 +908,7 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
+| `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -935,6 +945,9 @@ Written only after the provenance validator passed; edits from the review screen
 | `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
 | `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
 | `prompt_version` | S1 |  |  |
+| `version` | S1 |  | draft version an approval names; each edit increments it (T-708) |
+| `edited_at` | S1 |  | time of the last review-screen edit (T-708) |
+| `last_client_key` | S1 |  | client key of the last edit, so a repeated edit is a no-op (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
