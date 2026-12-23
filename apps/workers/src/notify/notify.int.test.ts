@@ -195,7 +195,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
     expect(mail.sent).toHaveLength(1);
     clock = new Date('2026-12-19T13:00:00Z');
     expect(await sendDigest(deps, user)).toBe('skipped');
-    await tdb.pool.query("UPDATE applications SET state_changed_at = now() - interval '3 days'");
+    // Relative to the fake clock, not the wall clock: the test date is fixed.
+    await tdb.pool.query("UPDATE applications SET state_changed_at = '2026-12-16T08:10:00Z'");
     clock = new Date('2026-12-20T08:10:00Z');
     expect(await sendDigest(deps, user)).toBe('skipped');
   });
