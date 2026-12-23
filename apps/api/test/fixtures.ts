@@ -5,6 +5,18 @@ import type { RouteFixture } from './authz-matrix';
 const P = { profileId: R1 };
 const OVERRIDE = { profileId: R1, intentKey: 'salary_expectation' };
 export const fixtures: Record<string, RouteFixture> = {
+  'notifications.subscribePush': {
+    body: {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      keys: {
+        p256dh: Buffer.alloc(65, 7).toString('base64url'),
+        auth: Buffer.alloc(16, 7).toString('base64url'),
+      },
+    },
+  },
+  'notifications.unsubscribePush': {
+    body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
+  },
   'support.grants_create': { body: { scopes: ['account'], duration: '1h' } },
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
