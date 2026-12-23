@@ -103,7 +103,7 @@ export const recruiteeConnector: SourceConnector = {
 
   normalize(posting): NormalizedJob {
     const o = posting.payload as RecruiteeOffer;
-    const html = [o.description, o.requirements].filter((x): x is string => !!x).join('\n');
+    const html = [o.description, o.requirements].filter((x): x is string => Boolean(x)).join('\n');
     return defined({
       externalId: o.id,
       canonicalUrl: o.careers_url,

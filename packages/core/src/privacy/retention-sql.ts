@@ -69,7 +69,7 @@ export function purgePredicate(table: string, rule: RetentionRule): string | nul
 }
 
 function withStatus(base: string, extra: Array<string | undefined>): string {
-  return [base, ...extra.filter((e): e is string => !!e)].join(' AND ');
+  return [base, ...extra.filter((e): e is string => Boolean(e))].join(' AND ');
 }
 
 /** Every table the retention job purges, in register order. */
