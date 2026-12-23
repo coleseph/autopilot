@@ -47,6 +47,8 @@ const TabState = z.strictObject({
   submitObservedAt: z.number().int().optional(),
   /** File ids the current plan attaches: the only files this tab may ask for. */
   files: z.array(z.uuid()).max(10).optional(),
+  /** The application this page's last plan was refused for as unapproved (T-708 §11). */
+  review: z.uuid().optional(),
 });
 type TabState = z.infer<typeof TabState>;
 
@@ -78,6 +80,19 @@ export interface FillDeps {
   readonly fetch: typeof fetch;
   /** Build-time origin of presigned downloads; a URL on any other origin is refused. */
   readonly filesOrigin: string;
+  /** Build-time web app origin: the only place "Review on the web" opens. */
+  readonly appOrigin: string;
+  /** chrome.tabs.create for the review page. */
+  readonly openTab: (url: string) => Promise<void>;
+  /** chrome.runtime.sendMessage to the side panel, if one is open; ids and enums only. */
+  readonly notifyPanel: (msg: FillNotice) => Promise<void>;
+}
+
+/** Sent to the side panel when a plan is refused because the draft is not approved yet. */
+export interface FillNotice {
+  readonly type: 'fill.notice';
+  readonly tabId: number;
+  readonly notice: 'awaiting_review';
 }
 
 /** base64 of bytes, in chunks so a large file does not overflow the argument list. */
@@ -162,8 +177,19 @@ function errorOf(err: unknown): { error: FillError; state?: string } {
   if (err instanceof NotPairedError) return { error: 'not_paired' };
   if (err instanceof ExtensionOutdatedError) return { error: 'outdated' };
   if (err instanceof ApiError && err.status === 404) return { error: 'no_application' };
-  if (err instanceof ApiError && err.status === 409) return { error: 'not_ready' };
+  if (err instanceof ApiError && err.status === 409) {
+    const state = detailOf(err, 'state');
+    return state === undefined ? { error: 'not_ready' } : { error: 'not_ready', state };
+  }
   return { error: 'failed' };
+}
+
+const StateCode = z.string().regex(/^[a-z_]{1,40}$/);
+/** One detail of an API refusal, checked: a state name or an application id, nothing else. */
+function detailOf(err: ApiError, path: 'state' | 'applicationId'): string | undefined {
+  const code = err.body.error.details?.find((d) => d.path === path)?.code;
+  const ok = (path === 'state' ? StateCode : z.uuid()).safeParse(code);
+  return ok.success ? ok.data : undefined;
 }
 
 export function createFillController(deps: FillDeps) {
@@ -305,7 +331,21 @@ export function createFillController(deps: FillDeps) {
         body: embedder === undefined ? { url } : { url, embeddedIn: { host: embedder } },
       });
     } catch (err) {
-      return errorOf(err);
+      const refused = errorOf(err);
+      const review =
+        err instanceof ApiError && refused.state === 'awaiting_review'
+          ? detailOf(err, 'applicationId')
+          : undefined;
+      if (review !== undefined) {
+        // Kept on the tab so "Review on the web" opens this application, and the panel is told;
+        // the panel itself never receives the id.
+        const top = await readTab(tabId);
+        await writeTab(tabId, 0, { ...top, review });
+        await deps
+          .notifyPanel({ type: 'fill.notice', tabId, notice: 'awaiting_review' })
+          .catch(() => undefined);
+      }
+      return refused;
     }
     const parsed = FillPlanSchema.safeParse(res.plan);
     if (!parsed.success) return { error: 'failed' };
@@ -320,6 +360,8 @@ export function createFillController(deps: FillDeps) {
         ? { ...prev, url }
         : { applicationId: res.applicationId, url };
     delete next.files;
+    // A plan was given, so this page no longer waits for a review.
+    delete next.review;
     await writeTab(
       tabId,
       frameId,
@@ -493,6 +535,21 @@ export function createFillController(deps: FillDeps) {
         return { saved: true };
       } catch (err) {
         return { saved: false, error: errorOf(err).error };
+      }
+    },
+
+    /**
+     * The panel's "Review on the web": opens the web review page for the application this tab's
+     * plan was last refused for. The id comes from the background's own record, never the panel.
+     */
+    async openReview(tabId: number): Promise<{ ok: true } | { error: 'not_ready' | 'failed' }> {
+      const review = (await readTab(tabId)).review;
+      if (review === undefined) return { error: 'not_ready' };
+      try {
+        await deps.openTab(new URL(`/review/${review}`, deps.appOrigin).toString());
+        return { ok: true };
+      } catch {
+        return { error: 'failed' };
       }
     },
 

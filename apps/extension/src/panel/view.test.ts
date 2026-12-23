@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  statusOfReview,
   MESSAGES,
   choicesOfFill,
   readyOf,
@@ -153,5 +154,14 @@ describe('ready list in the panel (T-732 part 3)', () => {
     expect(statusOfOpen({ opened: false, error: 'outdated' })).toBe(MESSAGES.outdated);
     expect(statusOfOpen({ opened: false, error: '<script>' })).toBe(MESSAGES.openFailed);
     expect(statusOfOpen('nonsense')).toBe(MESSAGES.openFailed);
+  });
+});
+
+describe('statusOfReview (T-708)', () => {
+  it('says the review page opened only on a well-formed ok', () => {
+    expect(statusOfReview({ ok: true })).toBe(MESSAGES.reviewOpened);
+    expect(statusOfReview({ error: 'not_ready' })).toBe(MESSAGES.reviewFailed);
+    expect(statusOfReview({ ok: true, url: 'https://x' })).toBe(MESSAGES.reviewFailed);
+    expect(statusOfReview(undefined)).toBe(MESSAGES.reviewFailed);
   });
 });

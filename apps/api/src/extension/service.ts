@@ -54,8 +54,17 @@ const FILLABLE: readonly string[] = ['approved', 'manual_prep'];
  */
 const OBSERVABLE: readonly string[] = REVIEW_STATES;
 
-const notReady = (state: string): AppError =>
-  new AppError('conflict', 'Application is not ready to fill', [{ path: 'state', code: state }]);
+/**
+ * The 409 the extension shows. For `awaiting_review` it also names the user's own application, so
+ * the side panel can link to its review page (T-708 §11); no other field of it leaves.
+ */
+const notReady = (state: string, applicationId?: string): AppError =>
+  new AppError('conflict', 'Application is not ready to fill', [
+    { path: 'state', code: state },
+    ...(state === 'awaiting_review' && applicationId !== undefined
+      ? [{ path: 'applicationId', code: applicationId }]
+      : []),
+  ]);
 
 /**
  * Inside the plan transaction: the state is still fillable and an approval still covers every
@@ -68,7 +77,7 @@ async function assertFillable(tx: Tx, applicationId: string): Promise<void> {
     .where(eq(applications.id, applicationId))
     .for('share');
   if (row === undefined) throw new AppError('not_found', 'Not found');
-  if (!FILLABLE.includes(row.state)) throw notReady(row.state);
+  if (!FILLABLE.includes(row.state)) throw notReady(row.state, applicationId);
   if (row.state === 'approved' && !(await approvalIsCurrent(tx, applicationId)))
     throw notReady('approval_stale');
 }
@@ -146,7 +155,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         findApplicationForPosting(db(t), userId, posting),
       );
       if (found === null) throw new AppError('not_found', 'No application for this page');
-      if (!FILLABLE.includes(found.state)) throw notReady(found.state);
+      if (!FILLABLE.includes(found.state)) throw notReady(found.state, found.id);
       if (found.state === 'approved') {
         const revised = await opts.db.withUserTx(userId, async (t) => {
           if (await approvalIsCurrent(db(t), found.id)) return false;
@@ -157,7 +166,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
             trace: { traceId: null },
           });
         });
-        if (revised) throw notReady('awaiting_review');
+        if (revised) throw notReady('awaiting_review', found.id);
       }
       const formSchema = await resolveSchema(opts, posting, found.schema);
       const key = await opts.keys.get(userId);

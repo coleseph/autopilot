@@ -433,6 +433,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(stale.statusCode).toBe(409);
     expect(stale.json<{ error: { details: unknown } }>().error.details).toEqual([
       { path: 'state', code: 'awaiting_review' },
+      { path: 'applicationId', code: appA },
     ]);
     expect(await state()).toBe('awaiting_review');
     expect(await lastEvent()).toEqual({
@@ -446,6 +447,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(unapproved.statusCode).toBe(409);
     expect(unapproved.json<{ error: { details: unknown } }>().error.details).toEqual([
       { path: 'state', code: 'awaiting_review' },
+      { path: 'applicationId', code: appA },
     ]);
     expect((await lastEvent())?.event).toBe('revise');
 
