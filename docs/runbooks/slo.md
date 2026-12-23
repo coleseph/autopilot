@@ -1,0 +1,89 @@
+# SLOs, alarms and the operations dashboard (T-718)
+
+Design: docs/design/T-718.md. The numbers here are constants in
+`packages/observability/src/alert-rules.ts` (`SLO`, `BURN_WINDOWS`, `OPS_ALARMS`). The alarms
+and the dashboard are built from the same constants (`infra/src/constructs/slo-alarms.ts`), so
+change a number there and here together.
+
+Metrics come from the processes as CloudWatch Embedded Metric Format lines on stdout
+(namespace `Autopilot/App`, `METRICS_EXPORT=emf` in staging and prod). The database gauges come
+from the `ops.metrics_snapshot` job, once a minute. The dashboard is `autopilot-<env>`.
+
+## SLOs
+
+The window is 30 days, rolling.
+
+| SLO                        | Indicator                                                                                            | Target            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| API availability           | `api.slo.requests` that are not 5xx ÷ all (health routes and unmatched paths are not counted)        | 99.5 %            |
+| API latency                | p95 of `api.slo.duration`, `latency_class=standard` (every route outside the llm and upload classes) | ≤ 800 ms          |
+| API latency (model routes) | p95 of `api.slo.duration`, `latency_class=llm`                                                       | ≤ 20 s            |
+| Accept to ready for review | p90 of `review.ready.latency` (queued to awaiting_review or auto_ready), by lane                     | ≤ 15 min          |
+| Board freshness            | minutes where `discovery.boards_fresh_ratio` ≥ 0.9                                                   | ≥ 95 % of minutes |
+| Outbox delivery            | minutes where `outbox.oldest_pending_seconds` < 300                                                  | ≥ 99 % of minutes |
+
+Upload routes have no latency SLO. Accept-to-review is on the dashboard only; `review-backlog-old`
+alarms on the backlog instead.
+
+## Burn-rate alarms
+
+Availability, outbox delivery and board freshness each have two composite alarms. A composite
+fires only when both of its windows burn; the window alarms (`-long`, `-short`) do not notify on
+their own.
+
+| Severity | Long window | Short window | Burn rate | Budget used when it fires |
+| -------- | ----------- | ------------ | --------- | ------------------------- |
+| `page`   | 1 h         | 5 min        | 14.4×     | 2 % in 1 h                |
+| `ticket` | 6 h         | 30 min       | 6×        | 5 % in 6 h                |
+
+- Availability is a ratio over each window: it fires at a 5xx share of 7.2 % (page) or 3 % (ticket).
+- The per-minute SLOs count bad minutes. Outbox delivery fires at 9 of 60 and 1 of 5 minutes
+  (page), or 22 of 360 and 2 of 30 minutes (ticket). Board freshness fires at 44 of 60 and 4 of 5
+  minutes (page), or 108 of 360 and 9 of 30 minutes (ticket).
+- **The 5-minute short window has only 5 samples**, so a single bad minute crosses every short
+  threshold for the outbox SLO. The long window is what keeps these alarms from flapping, so never
+  drop it to make an alarm fire sooner.
+
+`page` and `ticket` go to the same SNS topic for now. The alarm name says which, so routing can
+split them later.
+
+## What to do for each alarm
+
+Every alarm name is `autopilot-<env>-<id>`. Its description links to the line below.
+
+- `outbox-lag`: the oldest due outbox row has waited 5 minutes or more for 3 minutes. Check the
+  general workers are running (`/readyz`), then the `outbox.failed` and `outbox.dead` logs for the
+  topic that is stuck (dashboard row 3, pending by topic). A handler that keeps failing backs off
+  and does not count as lag; lag means nothing is draining.
+- `ops-snapshot-missing`: no `ops.metrics_snapshot` data for 10 minutes. The gauges, `outbox-lag`
+  and the outbox and board SLOs are blind until it is back. Check `scheduler-stale` and
+  `scheduler-check-missing-general`, and the `scheduler.run` lines for `ops.metrics_snapshot`
+  (an `insufficient_privilege` error means the definer or its scope is wrong).
+- `board-freshness-low`: under 90 % of active boards have been refreshed within twice their
+  cadence for 30 minutes. Check `crawl-budget-unavailable`, `crawl-host-budget-high` and the
+  `discovery.crawl` job; a provider outage shows as many boards with failures at once.
+- `review-backlog-old`: an application has waited in queued or drafting for an hour or more, for
+  15 minutes. Check the `workflow.draft_application` deliveries and `workflow-failures`, and the
+  model gateway (`llm-refusals-high`, `llm-budget-settle-failed`).
+- `workflow-failures`: 10 or more workflow runs failed in 15 minutes. Dashboard row 3 shows which
+  outcome; the worker logs name the workflow. A recovered run counts again, so a crash loop shows
+  here too.
+- `llm-refusals-high`: 50 or more model calls were refused for budget in an hour, so users are
+  hitting their daily caps. Check whether one route or one user is the cause before raising a
+  limit (`DEFAULT_LIMITS` in packages/llm-gateway).
+- `api-latency-standard`: the p95 of standard API routes is over 800 ms in 3 of 5 minutes. Check
+  dashboard row 2 (p95 by route) for the slow route, then the database (`db-hot-paths.md`).
+- `api-latency-llm`: the p95 of model routes is over 20 s in 3 of 5 minutes. Check the provider
+  status and the gateway's overload breaker (`circuit_open` in `llm.calls`).
+- `slo-availability-burn-page`: the API is burning its availability budget 14.4 times too fast.
+  Treat it as an incident (`incident-response.md`): dashboard row 2, 5xx by route, finds the route.
+- `slo-availability-burn-ticket`: the API is burning its availability budget 6 times too fast.
+  Open a ticket and find the failing route within the day.
+- `slo-outbox-burn-page`: outbox lag is eating the delivery budget fast. Same checks as
+  `outbox-lag`; treat it as an incident.
+- `slo-outbox-burn-ticket`: outbox lag keeps coming back over hours. Look for one slow topic or a
+  handler near its timeout.
+- `slo-board-freshness-burn-page`: most boards are stale. Same checks as `board-freshness-low`;
+  treat it as an incident if discovery has stopped.
+- `slo-board-freshness-burn-ticket`: board freshness is slipping over hours. Check the crawl
+  budget caps and the adaptive cadence (T-714) before the day's budget is gone.

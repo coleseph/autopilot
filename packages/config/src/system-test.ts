@@ -38,6 +38,18 @@ export function systemTestIssues(deploy: Deploy, env: RawEnv): Issue[] {
     else if (looksDeployed(env))
       issues.push({ path: key, message: 'is refused in a deployed process' });
   }
+  // LLM_MODE has real deployed values (live), so only its system-test value is refused here.
+  if (env['LLM_MODE'] === 'scripted') {
+    if (!isLocalEnv(deploy))
+      issues.push({ path: 'LLM_MODE', message: 'scripted is dev and test only' });
+    else if (looksDeployed(env))
+      issues.push({ path: 'LLM_MODE', message: 'scripted is refused in a deployed process' });
+    else if (!FixtureNetworkOrigin.safeParse(env['FIXTURE_NETWORK_ORIGIN']).success)
+      issues.push({
+        path: 'LLM_MODE',
+        message: 'scripted needs FIXTURE_NETWORK_ORIGIN set to a literal loopback origin',
+      });
+  }
   return issues;
 }
 

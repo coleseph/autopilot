@@ -99,7 +99,8 @@ export const WorkerBootSchema = z.object({
   CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
   DELETION_LEDGER_BUCKET: optional(bucket),
 
-  LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
+  // scripted: the T-728 system test only (refused outside dev/test by systemTestIssues).
+  LLM_MODE: optional(z.enum(['replay', 'record', 'live', 'scripted'])),
   LLM_ALLOW_LIVE: optional(z.literal('1')),
   CI: optional(z.string()),
   ANTHROPIC_API_KEY: optional(z.string().min(20)),
