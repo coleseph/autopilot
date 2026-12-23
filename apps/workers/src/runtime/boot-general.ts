@@ -73,7 +73,7 @@ function outreachUserAgent(ctx: WorkerCtx): string {
 function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'gmail')) {
-    ctx.disabled.push('gmail.*');
+    ctx.disabled.push('gmail.*', 'inbox.gmail_poll');
     return undefined;
   }
   const { kms, keyId } = kmsFor(
@@ -185,7 +185,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const voice = buildVoice(ctx);
   const billing = buildBilling(ctx);
   // Board crawling waits for the shared crawl budget store in the worker config (T-703 part 2b).
-  ctx.disabled.push('discovery.crawl');
+  ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
   const notify = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {

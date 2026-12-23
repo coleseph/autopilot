@@ -23,6 +23,7 @@
 import {
   firstRunDelaySeconds,
   nextRunDelaySeconds,
+  SCHEDULED_JOB_NAMES,
   SCHEDULED_JOBS,
   type ScheduledJobName,
 } from '@autopilot/contracts';
@@ -37,6 +38,7 @@ import {
 } from '@autopilot/db';
 import { currentTraceId, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
+import type { WorkerRole } from './roles.js';
 
 export interface ScheduledJob {
   /** `signal` aborts when the run outlives its timeout; a job should stop soon after. */
@@ -54,13 +56,15 @@ export const SCHEDULER_RUN_EVENT = 'scheduler.run';
 export const SCHEDULER_CHECK_EVENT = 'scheduler.check';
 /** Logged per registered job with no success for two periods; infra alarms on any. */
 export const SCHEDULER_STALE_EVENT = 'scheduler.stale';
+/** Logged per check for each of the role's jobs this deployment turned off (missing config). */
+export const SCHEDULER_DISABLED_EVENT = 'scheduler.disabled';
 /**
  * Extra lease beyond a job's timeout. A run still going past its timeout has its lease extended
  * by this much every half of it until it settles.
  */
 export const LEASE_MARGIN_SECONDS = 60;
 
-export type SchedulerLog = Pick<Logger, 'info' | 'error'>;
+export type SchedulerLog = Pick<Logger, 'info' | 'warn' | 'error'>;
 
 export interface CadenceSpec {
   readonly everyMs: number;
@@ -72,6 +76,10 @@ export interface SchedulerOptions {
   readonly jobs: ScheduledJobs;
   /** This worker task's id (a token), recorded as the lease holder. */
   readonly owner: string;
+  /** This process's role: the stale check covers every SCHEDULED_JOBS entry of this role. */
+  readonly role: WorkerRole;
+  /** The role's jobs this deployment turned off for missing config; reported, never skipped. */
+  readonly disabled?: readonly ScheduledJobName[];
   readonly log: SchedulerLog;
   /** How often to poll for due jobs. */
   readonly tickMs?: number;
@@ -85,6 +93,13 @@ export interface SchedulerOptions {
   readonly checkMs?: number;
 }
 
+export interface StaleCheck {
+  /** Jobs of this role with no success in two periods, or that nothing in this process runs. */
+  readonly stale: readonly ScheduledJobName[];
+  /** Jobs of this role turned off for missing config. */
+  readonly disabled: readonly ScheduledJobName[];
+}
+
 export interface Scheduler {
   /** Registers the jobs, then polls until `signal` aborts; resolves after running jobs settle. */
   run(signal: AbortSignal): Promise<void>;
@@ -93,7 +108,7 @@ export interface Scheduler {
   /** Resolves once no job started by this scheduler is running. */
   settled(): Promise<void>;
   /** Logs `scheduler.check` and one `scheduler.stale` per stale registered job. Returns them. */
-  checkStale(): Promise<readonly string[]>;
+  checkStale(): Promise<StaleCheck>;
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -261,23 +276,52 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       while (running.size > 0) await Promise.allSettled([...running.values()]);
     },
     async checkStale() {
-      // Only the jobs this process registers: a job left in job_runs by an older deployment that no
-      // longer wires it is not this scheduler's to report. Each role checks its own jobs.
-      const specs = names.map((n) => ({ name: n, everyMs: spec(n).everyMs }));
-      const stale = await opts.data.withSystemTxIfAny(
+      // Every job of this role, not only the ones registered here: a job left out of a deployment
+      // must still alarm (F-03). A job of the other role is never this scheduler's to report.
+      const mine = SCHEDULED_JOB_NAMES.filter((n) => SCHEDULED_JOBS[n].role === opts.role);
+      const off = new Set(opts.disabled ?? []);
+      const disabled = mine.filter((n) => off.has(n));
+      const expected = mine.filter((n) => !off.has(n));
+      const aged = await opts.data.withSystemTxIfAny(
         request('scheduler check'),
-        (tx) => staleJobRuns(tx, specs),
+        (tx) =>
+          staleJobRuns(
+            tx,
+            expected.map((n) => ({ name: n, everyMs: spec(n).everyMs })),
+          ),
         () => 0,
       );
-      for (const s of stale) {
+      for (const s of aged) {
         opts.log.error('scheduled job is stale', {
           event: SCHEDULER_STALE_EVENT,
           component: s.name,
+          outcome: 'stale',
           ageSeconds: s.ageSeconds,
         });
       }
-      opts.log.info('scheduler check', { event: SCHEDULER_CHECK_EVENT, count: stale.length });
-      return stale.map((s) => s.name);
+      // Expected here but not wired, and not reported as turned off: nothing will ever run it.
+      const unwired = expected.filter((n) => !names.includes(n));
+      for (const n of unwired) {
+        opts.log.error('scheduled job is not wired', {
+          event: SCHEDULER_STALE_EVENT,
+          component: n,
+          outcome: 'unwired',
+        });
+      }
+      for (const n of disabled) {
+        opts.log.warn('scheduled job is turned off', {
+          event: SCHEDULER_DISABLED_EVENT,
+          component: n,
+          outcome: 'off',
+        });
+      }
+      const stale = [...aged.map((s) => s.name as ScheduledJobName), ...unwired].sort();
+      opts.log.info('scheduler check', {
+        event: SCHEDULER_CHECK_EVENT,
+        role: opts.role,
+        count: stale.length,
+      });
+      return { stale, disabled };
     },
     async run(signal) {
       if (names.length > 0) {

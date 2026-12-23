@@ -7976,6 +7976,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
@@ -7993,6 +7999,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
@@ -8010,7 +8022,64 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled00F828DED": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled1234DB113": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled26E0E170F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
             "Unit": "None",
@@ -8981,16 +9050,22 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulercheckmissing8AB625C6": {
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "No scheduler check in 15 minutes (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-check-missing",
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-general",
         "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
         "EvaluationPeriods": 1,
         "MetricName": "SchedulerCheck",
         "Namespace": "Autopilot/Workers",
@@ -9008,6 +9083,72 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "Threshold": 1,
         "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
@@ -19987,6 +20128,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
@@ -20004,6 +20151,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
@@ -20021,7 +20174,64 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "MetricTransformations": [
           {
+            "Dimensions": [
+              {
+                "Key": "Role",
+                "Value": "$.role",
+              },
+            ],
             "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled00F828DED": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled1234DB113": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerDisabled26E0E170F": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.disabled" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerDisabled",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
             "Unit": "None",
@@ -20992,16 +21202,22 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulercheckmissing8AB625C6": {
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "No scheduler check in 15 minutes (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-check-missing",
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-general",
         "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
         "EvaluationPeriods": 1,
         "MetricName": "SchedulerCheck",
         "Namespace": "Autopilot/Workers",
@@ -21019,6 +21235,72 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "Threshold": 1,
         "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
