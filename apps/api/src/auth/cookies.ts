@@ -7,6 +7,8 @@ export const COOKIE = {
   stepUp: '__Host-ap_stepup',
   csrf: '__Host-ap_csrf',
   state: '__Host-ap_state',
+  /** T-510 CO-21: a random device id, kept across sign-out (design D7). */
+  device: '__Host-ap_device',
 } as const;
 
 export interface CookieOptions {

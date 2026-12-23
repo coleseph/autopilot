@@ -776,4 +776,8 @@ CARRYOVERS = [
                 "<env>BreakglassReview=live switch that alone lets the admin task invoke the broker "
                 "(infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS "
                 "organization, deploy, see the review job run green, then set BreakglassReview=live."},
+    {"id": "CO-25", "sourcePr": 443, "status": "open", "fixPr": None,
+     "summary": "Owner O2, due public-beta: derive the audit sink and lockout counter keys from "
+                "AUTH_COUNTER_KEY with their own HKDF labels. The new-device hash already uses "
+                "HKDF info autopilot/device/v1 (apps/api/src/auth/devices.ts)."},
 ]

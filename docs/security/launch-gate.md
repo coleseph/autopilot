@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 5 |
+| G12 | Review carry-overs closed | blocking | 6 |
 
 ## Open items
 
@@ -85,3 +85,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.
+- CO-25: Owner O2, due public-beta: derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF labels. The new-device hash already uses HKDF info autopilot/device/v1 (apps/api/src/auth/devices.ts).

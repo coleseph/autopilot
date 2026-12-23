@@ -1,5 +1,6 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
 import type { DeviceSummary } from '@autopilot/contracts';
+import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
@@ -63,6 +64,8 @@ export interface AuthServices {
   readonly audit: AuditSink;
   readonly identities: IdentityStore;
   readonly pairings: PairingStore;
+  /** Known browsers and the new-device sign-in notice (T-510 CO-21). */
+  readonly devices: DeviceStore;
   readonly secrets: AuthSecrets;
   readonly signer: TokenSigner;
   readonly verifierKeys: TokenVerifierKeys;

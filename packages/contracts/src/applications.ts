@@ -85,6 +85,29 @@ export const INITIAL_STATES = [
 ] as const satisfies readonly ApplicationState[];
 
 const UUID = z.uuid();
+/** Coarse browser and OS of a sign-in, from the user agent (T-510 CO-21). Never the raw string. */
+export const DEVICE_BROWSERS = ['edge', 'firefox', 'chrome', 'safari', 'other'] as const;
+export const DEVICE_OSES = ['windows', 'android', 'ios', 'macos', 'linux', 'other'] as const;
+export const DeviceBrowserSchema = z.enum(DEVICE_BROWSERS);
+export const DeviceOsSchema = z.enum(DEVICE_OSES);
+export type DeviceBrowser = z.infer<typeof DeviceBrowserSchema>;
+export type DeviceOs = z.infer<typeof DeviceOsSchema>;
+/** Display names for the sign-in notice and audit labels ("Chrome on macOS"). */
+export const DEVICE_BROWSER_NAMES: Readonly<Record<DeviceBrowser, string>> = {
+  edge: 'Edge',
+  firefox: 'Firefox',
+  chrome: 'Chrome',
+  safari: 'Safari',
+  other: 'Browser',
+};
+export const DEVICE_OS_NAMES: Readonly<Record<DeviceOs, string>> = {
+  windows: 'Windows',
+  android: 'Android',
+  ios: 'iOS',
+  macos: 'macOS',
+  linux: 'Linux',
+  other: 'unknown OS',
+};
 const NAME = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
 
 /**
@@ -321,6 +344,28 @@ export const OUTBOX_PAYLOADS = {
    * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
    */
   'notify.ready_on_computer': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-510 CO-21: a sign-in from a browser this account has not used before
+   * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
+   * location. `others` counts earlier new devices whose notice the hourly cap held back.
+   */
+  'notify.new_sign_in': z
+    .object({
+      userId: UUID,
+      browser: DeviceBrowserSchema,
+      os: DeviceOsSchema,
+      signedInAtMs: z.int().nonnegative(),
+      others: z.int().min(0).max(1000),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /**
+   * T-510 CO-21 D6: queued, delayed, when the hourly cap holds a notice back. At delivery the worker
+   * counts and marks the held devices, and sends nothing if a later notice already reported them.
+   */
+  'notify.new_sign_in_summary': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   'notify.billing_blocked': z

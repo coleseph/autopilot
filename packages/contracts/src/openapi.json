@@ -7771,7 +7771,8 @@
                               "digest",
                               "export_ready",
                               "billing_blocked",
-                              "ready_on_computer"
+                              "ready_on_computer",
+                              "new_sign_in"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -7822,7 +7823,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "maxItems": 7,
+                    "maxItems": 8,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -7836,7 +7837,8 @@
                             "digest",
                             "export_ready",
                             "billing_blocked",
-                            "ready_on_computer"
+                            "ready_on_computer",
+                            "new_sign_in"
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -7887,7 +7889,8 @@
                               "digest",
                               "export_ready",
                               "billing_blocked",
-                              "ready_on_computer"
+                              "ready_on_computer",
+                              "new_sign_in"
                             ]
                           },
                           "email": { "type": "boolean" },
