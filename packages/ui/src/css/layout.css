@@ -101,3 +101,10 @@
     transform: rotate(360deg);
   }
 }
+
+/* Phone widths and touch screens: the back link is a standalone target, at least 44px tall (T-720). */
+@media (pointer: coarse), (max-width: 48rem) {
+  .ap-page-header__back {
+    min-height: 44px;
+  }
+}
