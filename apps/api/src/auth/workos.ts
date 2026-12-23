@@ -37,8 +37,32 @@ export function mapAuthMethod(method: string | undefined): AuthMethod {
   }
 }
 
-function toUser(u: { id: string; email: string; emailVerified: boolean }): ProviderUser {
-  return { id: u.id, email: u.email, emailVerified: u.emailVerified };
+/** A first name for display: trimmed, control characters dropped, capped; empty means none. */
+export function displayNameOf(raw: string | null | undefined): string | undefined {
+  const clean = Array.from(raw ?? '')
+    .filter((c) => {
+      const code = c.codePointAt(0) ?? 0;
+      return code > 0x1f && code !== 0x7f;
+    })
+    .join('')
+    .trim()
+    .slice(0, 60);
+  return clean === '' ? undefined : clean;
+}
+
+function toUser(u: {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+  firstName?: string | null;
+}): ProviderUser {
+  const firstName = displayNameOf(u.firstName);
+  return {
+    id: u.id,
+    email: u.email,
+    emailVerified: u.emailVerified,
+    ...(firstName === undefined ? {} : { firstName }),
+  };
 }
 
 export class WorkOsProvider implements AuthProvider {

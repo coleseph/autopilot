@@ -11,7 +11,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-export type BudgetDenial = 'user' | 'route';
+export type BudgetDenial = 'user' | 'route' | 'batches';
 
 export type BudgetReserveResult =
   | { readonly ok: true; readonly reservationId: string }
@@ -28,7 +28,7 @@ function reserveResult(row: { reservation_id: string | null; denied: string | nu
   if (row === undefined) throw new Error('llm_budget_reserve returned no row');
   if (row.reservation_id !== null && UUID_RE.test(row.reservation_id))
     return { ok: true, reservationId: row.reservation_id } as const;
-  if (row.denied === 'user' || row.denied === 'route')
+  if (row.denied === 'user' || row.denied === 'route' || row.denied === 'batches')
     return { ok: false, denied: row.denied } as const;
   throw new Error('llm_budget_reserve returned an unexpected row');
 }
@@ -59,8 +59,26 @@ export async function reserveUserBudget(
 /** Holds `worstMicros` for a shared, user-less call. Needs system scope `llm_ledger_shared`. */
 export async function reserveSharedBudget(
   tx: Tx,
-  req: { readonly route: string; readonly worstMicros: number; readonly routeLimitMicros: number },
+  req: {
+    readonly route: string;
+    readonly worstMicros: number;
+    readonly routeLimitMicros: number;
+    /**
+     * A batch hold (T-713 part 3): lasts this many seconds (the function clamps it to 15 minutes
+     * .. 26 hours) and counts against the route's cap of 2 open batch holds. Absent: a normal
+     * 15-minute hold for one call.
+     */
+    readonly batchHoldSeconds?: number;
+  },
 ): Promise<BudgetReserveResult> {
+  if (req.batchHoldSeconds !== undefined) {
+    const res = await tx.execute<ReserveRow>(sql`
+      SELECT reservation_id, denied FROM llm_budget_reserve_shared(
+        ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
+        ${micros(req.routeLimitMicros, 'route limit')}::bigint,
+        ${micros(req.batchHoldSeconds, 'hold seconds')}::integer)`);
+    return reserveResult(res.rows[0]);
+  }
   const res = await tx.execute<ReserveRow>(sql`
     SELECT reservation_id, denied FROM llm_budget_reserve_shared(
       ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,

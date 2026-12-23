@@ -1,12 +1,22 @@
 import type {
   ApplicationDetailView,
+  ReviewDraftSaved,
+  SkipReason,
   ApplicationReview,
   ApplicationSnapshotView,
   ApplicationsListView,
   ApplicationState,
+  ReadyListView,
 } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); kept structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
+
+export interface ReviewEditInput {
+  clientKey: string;
+  baseVersion: number;
+  resume: ApplicationReview['resume'];
+  coverLetter?: { text: string; factIds: string[] };
+}
 
 /** The seam routes use; tests inject a fake, production uses createApplicationsService. */
 export interface ApplicationsService {
@@ -16,6 +26,8 @@ export interface ApplicationsService {
     userId: string,
     filter: { cursor?: string; profileId?: string; state?: ApplicationState },
   ): Promise<ApplicationsListView>;
+  /** Ready to submit on the user's computer (T-732 §3): oldest approval first, at most 50. */
+  ready(tx: UserTx, userId: string): Promise<ReadyListView>;
   /** One application with its timeline and linked emails; null when it is not the user's. */
   detail(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationDetailView | null>;
   /** RLS-scoped: true only when the application exists and belongs to `userId`. */
@@ -24,6 +36,33 @@ export interface ApplicationsService {
   snapshot(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationSnapshotView>;
   /** The review screen's data (T-412), or null until the application workflow has written a draft. */
   review(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationReview | null>;
+  /** T-708: replace the draft with an edit that passed the provenance check; revises an approval. */
+  reviewEdit(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+    input: ReviewEditInput,
+  ): Promise<ReviewDraftSaved>;
+  /** T-708: approve the profile's cover letter template (idempotent). */
+  reviewApproveCover(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+  ): Promise<{ firstApprovalPending: false }>;
+  /** T-708: awaiting_review to approved, for exactly the draft version the user saw. */
+  reviewApprove(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+    input: { clientKey: string; draftVersion: number },
+  ): Promise<{ state: 'approved'; approvedAt: string }>;
+  /** T-708: leave the pipeline, with a closed reason. */
+  reviewSkip(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+    input: { clientKey: string; reason: SkipReason },
+  ): Promise<{ state: 'skipped' }>;
   /** Queue answer preparation (T-408). 'not_ready' outside awaiting_review/manual_prep. */
   prepareAnswers(
     tx: UserTx,

@@ -53,6 +53,15 @@ export const FIXTURE_PIPELINE: readonly PipelineApplication[] = APPLICATION_STAT
 export function createFixturePipelineSource(): PipelineSource {
   return {
     list: () => Promise.resolve([...FIXTURE_PIPELINE]),
+    ready: () =>
+      Promise.resolve(
+        FIXTURE_PIPELINE.filter((a) => a.state === 'approved').map((a) => ({
+          id: a.id,
+          title: a.title,
+          company: a.company,
+          approvedAt: a.updatedAt,
+        })),
+      ),
     get: (id) => Promise.resolve(FIXTURE_PIPELINE.find((a) => a.id === id) ?? null),
   };
 }

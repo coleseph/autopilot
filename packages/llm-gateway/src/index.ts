@@ -38,6 +38,7 @@ export {
   createGateway,
   fixtureKeyFor,
   type CallContext,
+  type BatchGateway,
   type Gateway,
   type GatewayDeps,
   type LlmResult,
@@ -137,3 +138,15 @@ export {
 export { worstCaseMicros, estimateTokens, costMicros } from './models.js';
 export type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 export { UNTRUSTED_NOTICE, createDelimiter } from './untrusted.js';
+export {
+  MAX_BATCH_ITEMS,
+  batchBlocker,
+  type BatchCollection,
+  type BatchHandle,
+  type BatchInput,
+  type BatchItemOutcome,
+  type BatchSubmission,
+} from './batch.js';
+export { BATCH_HOLD_HOURS, MAX_OPEN_BATCH_HOLDS } from './budget.js';
+export { createFakeBatchTransport, type FakeBatchTransport } from './fake-batch.js';
+export type { BatchItem, BatchItemResult, BatchStatus, BatchTransport } from './transport.js';

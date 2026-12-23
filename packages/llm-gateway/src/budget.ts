@@ -58,7 +58,17 @@ export interface BudgetRequest {
   readonly userLimitMicros: number;
   readonly routeLimitMicros: number;
   readonly at: Date;
+  /**
+   * A batch hold (T-713 part 3): shared, user-less, expires after `BATCH_HOLD_HOURS` instead of
+   * 15 minutes, and counts against `MAX_OPEN_BATCH_HOLDS` per route so it can never take the
+   * headroom the synchronous path needs.
+   */
+  readonly batch?: boolean;
 }
+
+/** A batch ends or expires within 24 h; the hold outlives that by an hour and is clamped at 26 h. */
+export const BATCH_HOLD_HOURS = 25;
+export const MAX_OPEN_BATCH_HOLDS = 2;
 
 export interface BudgetHold {
   readonly id: string;
@@ -67,7 +77,7 @@ export interface BudgetHold {
 
 export type BudgetDecision =
   | { readonly ok: true; readonly hold: BudgetHold }
-  | { readonly ok: false; readonly denied: 'user' | 'route' };
+  | { readonly ok: false; readonly denied: 'user' | 'route' | 'batches' };
 
 /**
  * Atomic budgets (T-712): `reserve` counts settled spend plus every open hold and, only if the
@@ -95,7 +105,7 @@ export function createMemoryBudget(opts: {
   const routeSpend = opts.routeSpend ?? createMemoryRouteSpend();
   const holds = new Map<
     string,
-    { userId: string | null; route: RouteName; worst: number; at: Date }
+    { userId: string | null; route: RouteName; worst: number; at: Date; batch: boolean }
   >();
   let chain: Promise<unknown> = Promise.resolve();
   let next = 0;
@@ -104,6 +114,11 @@ export function createMemoryBudget(opts: {
 
   const decide = async (req: BudgetRequest): Promise<BudgetDecision> => {
     const since = utcDayStart(req.at);
+    if (req.batch === true) {
+      if (req.userId !== null) throw new Error('a batch hold is shared and has no user');
+      const open = [...holds.values()].filter((h) => h.batch && h.route === req.route).length;
+      if (open >= MAX_OPEN_BATCH_HOLDS) return { ok: false, denied: 'batches' };
+    }
     if (req.userId !== null) {
       const { userId } = req;
       const spent = (await opts.userSpent(userId, since)) + openFor((h) => h.userId === userId);
@@ -114,7 +129,13 @@ export function createMemoryBudget(opts: {
     if (routeSpent + req.worstMicros > req.routeLimitMicros) return { ok: false, denied: 'route' };
     next += 1;
     const id = `mem-${next}`;
-    holds.set(id, { userId: req.userId, route: req.route, worst: req.worstMicros, at: req.at });
+    holds.set(id, {
+      userId: req.userId,
+      route: req.route,
+      worst: req.worstMicros,
+      at: req.at,
+      batch: req.batch === true,
+    });
     return { ok: true, hold: { id, userId: req.userId } };
   };
 
