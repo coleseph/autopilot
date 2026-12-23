@@ -64,6 +64,12 @@ import {
 } from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
+import {
+  createDevResumeReader,
+  createDevScanStore,
+  createLocalExtractor,
+  lazyDevObjectDir,
+} from './dev-objects.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
@@ -168,6 +174,16 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
  */
 function buildFilesScan(ctx: WorkerCtx) {
   const { cfg } = ctx;
+  const dev = devObjects(ctx);
+  if (dev !== undefined) {
+    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
+    return registerFilesScan({
+      data: ctx.data,
+      scanner: createEicarScanner(),
+      store: createDevScanStore(dev),
+      limit: createLimiter(4),
+    });
+  }
   if (!workerGroupEnabled(cfg, 'storage')) {
     ctx.disabled.push('files.scan');
     return undefined;
@@ -193,6 +209,21 @@ function buildFilesScan(ctx: WorkerCtx) {
     }),
     limit: createLimiter(4),
   });
+}
+
+const devDirs = new WeakMap<WorkerCtx, ReturnType<typeof lazyDevObjectDir>>();
+
+/** T-728 D4: the dev/test object directory, opened once per process; undefined when not set. */
+function devObjects(ctx: WorkerCtx): ReturnType<typeof lazyDevObjectDir> | undefined {
+  const { DEV_OBJECT_DIR: root, FIXTURE_NETWORK_ORIGIN: origin } = ctx.cfg;
+  if (root === undefined || origin === undefined) return undefined;
+  localOnly(ctx, 'the dev object directory', 'dev-object-dir');
+  let dir = devDirs.get(ctx);
+  if (dir === undefined) {
+    dir = lazyDevObjectDir(root, origin);
+    devDirs.set(ctx, dir);
+  }
+  return dir;
 }
 
 /** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */
@@ -335,6 +366,22 @@ function buildNotify(
  */
 function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
   const { cfg } = ctx;
+  const dev = devObjects(ctx);
+  if (cfg.RESUME_EXTRACT_LOCAL !== undefined && dev !== undefined) {
+    localOnly(ctx, 'the local resume extractor', 'local-resume-extractor');
+    const { kms, keyId } = kmsFor(ctx, cfg.KMS_IMPORT_KEY_ID, 'resume import keys', 'import');
+    const keys = new ImportKeyService(kms, keyId);
+    return registerResumeImport({
+      data: ctx.data,
+      importKeys: {
+        create: (userId, importId) => keys.create(userId, importId),
+        open: (userId, importId, wrapped) => keys.open(userId, importId, wrapped),
+      },
+      readFile: createDevResumeReader(dev),
+      extract: createLocalExtractor(),
+      gateway,
+    });
+  }
   const fn = cfg.RESUME_EXTRACT_FUNCTION;
   if (fn === undefined || !workerGroupEnabled(cfg, 'storage')) {
     ctx.disabled.push('workflow.resume_import'); // needs the clean bucket and the sandbox Lambda

@@ -225,3 +225,16 @@ describe('T-728 system-test settings', () => {
     expect(paths({ ...STAGING_ENV, SCHEDULE_SCALE: '600' })).toContain('SCHEDULE_SCALE');
   });
 });
+
+describe('T-728 dev object directory', () => {
+  it('needs the fixture network origin, which serves its presigned URLs', () => {
+    expect(paths({ ...DEV_ENV, DEV_OBJECT_DIR: '/tmp/objs' })).toEqual(['FIXTURE_NETWORK_ORIGIN']);
+    expect(
+      loadBootConfig({
+        ...DEV_ENV,
+        DEV_OBJECT_DIR: '/tmp/objs',
+        FIXTURE_NETWORK_ORIGIN: 'http://127.0.0.1:4100',
+      }).DEV_OBJECT_DIR,
+    ).toBe('/tmp/objs');
+  });
+});
