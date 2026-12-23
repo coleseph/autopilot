@@ -59,6 +59,8 @@ export interface WorkerCtx {
   readonly fallbacks: string[];
   /** Topics or jobs this process leaves unhandled because their integration is not configured. */
   readonly disabled: string[];
+  /** Connections the composition opened, closed on shutdown after the database. */
+  readonly closers: (() => Promise<void>)[];
 }
 
 export function workerContext(
@@ -92,6 +94,7 @@ export function workerContext(
     fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
     fallbacks: [],
     disabled: [],
+    closers: [],
   };
 }
 

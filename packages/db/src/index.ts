@@ -177,6 +177,7 @@ export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
+export { touchLastActive } from './activity.js';
 export * from './fill-session.js';
 export * from './answer-prep.js';
 export * from './lanes.js';

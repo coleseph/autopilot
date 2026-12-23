@@ -31,6 +31,7 @@ import {
   type ItemFields,
   type ResumeImportRow,
   type Tx,
+  requestMatchRefresh,
 } from '@autopilot/db';
 import { writeAudit, type Logger } from '@autopilot/observability';
 import type { Database, UserTx } from '../deps';
@@ -278,11 +279,14 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       });
       const row = ok ? await getFact(t, userId, factId) : null;
       if (!row) throw notFound('fact');
+      // T-705 D1: the experience bank feeds every profile's match (skills, tools, years).
+      await requestMatchRefresh(t, userId, 'all');
       return factView(row, await latestImportId(t, userId));
     },
 
     async deleteFact(tx, userId, factId) {
       if (!(await deleteFact(db(tx), userId, factId))) throw notFound('fact');
+      await requestMatchRefresh(db(tx), userId, 'all');
     },
 
     async createFact(tx, userId, fact) {
@@ -297,6 +301,7 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
         });
         const row = await getFact(t, userId, id);
         if (!row) throw new AppError('internal', 'fact vanished after insert');
+        await requestMatchRefresh(t, userId, 'all');
         return factView(row, null);
       } catch (e) {
         if (e instanceof InvalidReferenceError)
@@ -317,6 +322,7 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       );
       const item = await getItem(t, userId, id);
       if (!item) throw new AppError('internal', 'item vanished after insert');
+      await requestMatchRefresh(t, userId, 'all');
       return itemView(item, []);
     },
 
@@ -329,11 +335,13 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       await updateItem(t, userId, itemId, fields, experienceMatchKey);
       const item = await getItem(t, userId, itemId);
       if (!item) throw notFound('item');
+      await requestMatchRefresh(t, userId, 'all');
       return itemWithFacts(t, userId, item);
     },
 
     async deleteItem(tx, userId, itemId) {
       if (!(await deleteItem(db(tx), userId, itemId))) throw notFound('item');
+      await requestMatchRefresh(db(tx), userId, 'all');
     },
   };
 }
