@@ -292,9 +292,9 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     const realCreate = batch.create.bind(batch);
     batch.create = () => Promise.reject(new Error('socket hang up'));
     try {
-      await expect(
-        runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 1 }),
-      ).rejects.toMatchObject({ ambiguousHoldId: expect.any(String) as unknown });
+      const run = await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 1 });
+      expect(run).toMatchObject({ submitted: 0, items: 0, budgetDenied: false });
+      expect(run.ambiguousHolds).toHaveLength(1);
     } finally {
       batch.create = realCreate;
     }
