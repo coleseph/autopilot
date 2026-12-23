@@ -9,7 +9,15 @@ export interface ScanResult {
 }
 export interface Scanner {
   scan(bytes: Uint8Array): Promise<ScanResult>;
+  /**
+   * Scans an object as it streams, so memory is bounded by the chunk size and never the file size
+   * (T-716). The whole stream must be consumed: a stream that ends early or errors rejects, and the
+   * file is never treated as clean.
+   */
+  scanStream(chunks: AsyncIterable<Uint8Array>): Promise<ScanResult>;
 }
+
+const toBytes = (b: Uint8Array): Buffer => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
 
 /** Standard EICAR test string; harmless, recognised by every engine. */
 export const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
@@ -20,14 +28,25 @@ export const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST
  */
 export function createEicarScanner(deployment: Deployment = currentDeployment()): Scanner {
   if (deployment.isProd) throw new Error('The EICAR-only scanner cannot be used in production');
+  const result = (found: boolean): ScanResult => ({
+    clean: !found,
+    ...(found ? { signature: 'Eicar-Test-Signature' } : {}),
+    engineVersion: 'eicar-only',
+  });
   return {
     scan(bytes) {
-      const found = Buffer.from(bytes).includes(EICAR);
-      return Promise.resolve({
-        clean: !found,
-        ...(found ? { signature: 'Eicar-Test-Signature' } : {}),
-        engineVersion: 'eicar-only',
-      });
+      return Promise.resolve(result(Buffer.from(bytes).includes(EICAR)));
+    },
+    async scanStream(chunks) {
+      // Keep the last EICAR.length - 1 bytes, so a signature split across two chunks is still found.
+      const keep = EICAR.length - 1;
+      let tail: Buffer = Buffer.alloc(0);
+      for await (const chunk of chunks) {
+        const window: Buffer = Buffer.concat([tail, toBytes(chunk)]);
+        if (window.includes(EICAR)) return result(true);
+        tail = window.subarray(Math.max(0, window.length - keep));
+      }
+      return result(false);
     },
   };
 }
@@ -40,40 +59,71 @@ export interface ClamdOptions {
 
 /** clamd INSTREAM protocol. Fails closed: any error rejects, and the file stays pending. */
 export function clamdScanner(opts: ClamdOptions): Scanner {
-  return {
-    scan: (bytes) =>
-      new Promise((resolve, reject) => {
-        const socket = net.createConnection({ host: opts.host, port: opts.port });
-        socket.setTimeout(opts.timeoutMs ?? 30_000, () =>
-          socket.destroy(new Error('clamd timeout')),
-        );
-        const chunks: Buffer[] = [];
-        socket.on('error', reject);
-        socket.on('data', (d: Buffer) => chunks.push(d));
-        socket.on('close', () => {
-          const reply = Buffer.concat(chunks).toString('utf8').replace(/\0/g, '').trim();
-          const m = /^stream: (.+) FOUND$/.exec(reply);
-          if (m) {
-            resolve({ clean: false, signature: m[1] ?? 'unknown', engineVersion: 'clamd' });
-            return;
-          }
-          if (reply === 'stream: OK') {
-            resolve({ clean: true, engineVersion: 'clamd' });
-            return;
-          }
-          reject(new Error('clamd returned an unexpected reply'));
+  const CHUNK = 64 * 1024;
+
+  async function* parts(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+    for (let i = 0; i < bytes.length; i += CHUNK) yield bytes.subarray(i, i + CHUNK);
+    await Promise.resolve();
+  }
+
+  /** Frames are length-prefixed (4 bytes, big endian); a zero-length frame ends the stream. */
+  function scanStream(chunks: AsyncIterable<Uint8Array>): Promise<ScanResult> {
+    return new Promise((resolve, reject) => {
+      const socket = net.createConnection({ host: opts.host, port: opts.port });
+      let settled = false;
+      const fail = (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        reject(err instanceof Error ? err : new Error('clamd scan failed'));
+      };
+      socket.setTimeout(opts.timeoutMs ?? 30_000, () => {
+        fail(new Error('clamd timeout'));
+      });
+      const reply: Buffer[] = [];
+      socket.on('error', fail);
+      socket.on('data', (d: Buffer) => {
+        reply.push(d);
+      });
+      socket.on('close', () => {
+        if (settled) return;
+        settled = true;
+        const text = Buffer.concat(reply).toString('utf8').replace(/\0/g, '').trim();
+        const m = /^stream: (.+) FOUND$/.exec(text);
+        if (m) {
+          resolve({ clean: false, signature: m[1] ?? 'unknown', engineVersion: 'clamd' });
+          return;
+        }
+        if (text === 'stream: OK') {
+          resolve({ clean: true, engineVersion: 'clamd' });
+          return;
+        }
+        reject(new Error('clamd returned an unexpected reply'));
+      });
+      /** Resolves once the socket accepted the bytes; waits for `drain` when its buffer is full. */
+      const write = (b: Buffer) =>
+        new Promise<void>((ok, bad) => {
+          if (socket.write(b)) ok();
+          else socket.once('drain', ok).once('error', bad);
         });
-        socket.on('connect', () => {
-          socket.write('zINSTREAM\0');
-          const len = Buffer.alloc(4);
-          for (let i = 0; i < bytes.length; i += 64 * 1024) {
-            const part = Buffer.from(bytes.subarray(i, i + 64 * 1024));
+      async function pump(): Promise<void> {
+        await write(Buffer.from('zINSTREAM\0'));
+        for await (const chunk of chunks) {
+          for (let i = 0; i < chunk.length; i += CHUNK) {
+            const part = toBytes(chunk.subarray(i, i + CHUNK));
+            const len = Buffer.alloc(4);
             len.writeUInt32BE(part.length);
-            socket.write(len);
-            socket.write(part);
+            await write(len);
+            await write(part);
           }
-          socket.write(Buffer.alloc(4));
-        });
-      }),
-  };
+        }
+        await write(Buffer.alloc(4));
+      }
+      socket.on('connect', () => {
+        pump().catch(fail);
+      });
+    });
+  }
+
+  return { scan: (bytes) => scanStream(parts(bytes)), scanStream };
 }

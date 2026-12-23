@@ -1,5 +1,5 @@
 {
-  "id": "090dc78a-2087-419b-8ac7-036e3bb99ed7",
+  "id": "a272a371-6cb0-49b2-b68e-9e9f27d2cc86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -616,6 +616,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "scan_requested_at": {
+          "name": "scan_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scan_version_id": {
+          "name": "scan_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scan_attempts": {
+          "name": "scan_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "dek_encrypted": {
           "name": "dek_encrypted",
           "type": "boolean",
@@ -653,6 +672,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "files_pending_created_idx": {
+          "name": "files_pending_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"scan_status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -681,6 +716,14 @@
         "files_scan_status_ck": {
           "name": "files_scan_status_ck",
           "value": "\"files\".\"scan_status\" in ('pending', 'clean', 'quarantined')"
+        },
+        "files_scan_version_id_ck": {
+          "name": "files_scan_version_id_ck",
+          "value": "\"files\".\"scan_version_id\" IS NULL OR char_length(\"files\".\"scan_version_id\") <= 1024"
+        },
+        "files_scan_attempts_ck": {
+          "name": "files_scan_attempts_ck",
+          "value": "\"files\".\"scan_attempts\" >= 0"
         }
       },
       "isRLSEnabled": false
