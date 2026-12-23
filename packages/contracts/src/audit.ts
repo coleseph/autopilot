@@ -203,6 +203,8 @@ export const AUDIT_REASONS = [
   'incident',
   'retention',
   'guard',
+  /** The extension read a file to fill a form (T-704 §8): tells extension reads from web ones. */
+  'extension_fill',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 
