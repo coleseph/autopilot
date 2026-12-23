@@ -44,6 +44,8 @@ export class NotifyMail extends Construct {
   public readonly queue: sqs.Queue;
   public readonly deadLetters: sqs.Queue;
   public readonly deadLetterAlarm: cw.Alarm;
+  /** SES pauses the whole account on a bad reputation: bounce rate over 5%, complaints over 0.1%. */
+  public readonly reputationAlarms: readonly cw.Alarm[];
   public readonly fromAddress: string;
   /** The web push key pair, `{subject, publicKey, privateKey}` as JSON, set out of band. */
   public readonly vapidSecret: secretsmanager.Secret;
@@ -66,9 +68,20 @@ export class NotifyMail extends Construct {
     });
     // SES publishes to the topic, and SNS delivers to the queue; each needs the key for that hop
     // only, and only for this account.
-    for (const [sid, service] of [
-      ['AllowSesToPublishEvents', 'ses.amazonaws.com'],
-      ['AllowSnsToDeliverEvents', 'sns.amazonaws.com'],
+    // Each statement is also pinned to the one source: the configuration set for SES, the topic for
+    // SNS. The ARNs are built from the names, since the key cannot depend on the resources it
+    // encrypts.
+    for (const [sid, service, sourceArn] of [
+      [
+        'AllowSesToPublishEvents',
+        'ses.amazonaws.com',
+        `arn:aws:ses:${region}:${account}:configuration-set/autopilot-${envName}-notify`,
+      ],
+      [
+        'AllowSnsToDeliverEvents',
+        'sns.amazonaws.com',
+        `arn:aws:sns:${region}:${account}:autopilot-${envName}-notify-events`,
+      ],
     ] as const) {
       this.eventsKey.addToResourcePolicy(
         new iam.PolicyStatement({
@@ -76,7 +89,10 @@ export class NotifyMail extends Construct {
           principals: [new iam.ServicePrincipal(service)],
           actions: ['kms:GenerateDataKey*', 'kms:Decrypt'],
           resources: ['*'],
-          conditions: { StringEquals: { 'aws:SourceAccount': account } },
+          conditions: {
+            StringEquals: { 'aws:SourceAccount': account },
+            ArnEquals: { 'aws:SourceArn': sourceArn },
+          },
         }),
       );
     }
@@ -141,6 +157,30 @@ export class NotifyMail extends Construct {
       treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     });
     this.deadLetterAlarm.addAlarmAction(new cwActions.SnsAction(props.alarmTopic));
+
+    this.reputationAlarms = [
+      ['BounceRate', 'bounce', 0.05],
+      ['ComplaintRate', 'complaint', 0.001],
+    ].map(([metricName, label, threshold]) => {
+      const alarm = new cw.Alarm(this, `Reputation${String(metricName)}Alarm`, {
+        alarmName: `autopilot-${envName}-ses-${String(label)}-rate`,
+        alarmDescription:
+          `SES account ${String(label)} rate is above its limit. SES pauses sending for the whole ` +
+          'account if it stays high: see docs/runbooks/notify-mail.md.',
+        metric: new cw.Metric({
+          namespace: 'AWS/SES',
+          metricName: `Reputation.${String(metricName)}`,
+          period: Duration.minutes(15),
+          statistic: 'Maximum',
+        }),
+        threshold: Number(threshold),
+        evaluationPeriods: 1,
+        comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+      });
+      alarm.addAlarmAction(new cwActions.SnsAction(props.alarmTopic));
+      return alarm;
+    });
 
     this.vapidSecret = new secretsmanager.Secret(this, 'Vapid', {
       secretName: `autopilot/${envName}/notify-vapid`,

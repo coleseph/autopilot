@@ -26,7 +26,7 @@ The stack prints these as outputs. Add all of them at the DNS host:
 | MAIL FROM SPF TXT      | `bounce.<domain>`             | `"v=spf1 include:amazonses.com ~all"`                  |
 | DMARC TXT (start soft) | `_dmarc.<domain>`             | `"v=DMARC1; p=quarantine; rua=mailto:dmarc@<domain>"`  |
 
-Check in the SES console (or `aws sesv2 get-email-identity --email-identity <domain>`) that `VerifiedForSendingStatus` is true and DKIM is `SUCCESS`. Verification can take up to 72 hours. Move to `p=reject` after a clean week of DMARC reports.
+Check in the SES console (or `aws sesv2 get-email-identity --email-identity <domain>`) that `VerifiedForSendingStatus` is true and DKIM is `SUCCESS`. Verification can take up to 72 hours. DMARC aggregate reports go to `dmarc@<domain>`: create that mailbox or alias (or point `rua` at an existing one) before relying on the record, and read the reports weekly until the move to `p=reject`. Move to `p=reject` after a clean week of DMARC reports.
 
 ## 3. The web push key pair
 
@@ -57,6 +57,7 @@ SES starts in the sandbox: it only sends to verified addresses. Until production
 ## 6. Alarms
 
 - **`autopilot-<env>-notify-events-dlq`**: a bounce or complaint event failed five times. Suppression may be behind, so mail could still go to an address that bounced. Read a message from the DLQ (`aws sqs receive-message`, the key policy lets the workers role only, so use the break-glass role), fix the cause (usually a bad parse or a database outage), then redrive: `aws sqs start-message-move-task --source-arn <dlq arn>`.
+- **`autopilot-<env>-ses-bounce-rate`** (above 5%) and **`autopilot-<env>-ses-complaint-rate`** (above 0.1%): SES pauses sending for the whole AWS account when reputation stays bad, which stops every email, not just ours. Act the same hour: stop sending (clear `SES_FROM_ADDRESS` on the workers service so the sender is disabled, or set the configuration set's `sendingEnabled` false), look at which addresses bounced or complained in the suppression list, check the bounce loop is draining (the DLQ alarm above), and only then resume. Do not wait for SES to pause us.
 - **`NotifySenderUnavailable`**: SES refused the account or the identity (paused sending, suspension, unverified MAIL FROM). Messages are released and retried, so nothing is lost; fix the account state first.
 - **`NotifyKeyOtherCaller`**: something other than the workers role decrypted a push secret. Treat as an incident (`docs/runbooks/incident-response.md`).
 

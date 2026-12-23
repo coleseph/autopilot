@@ -153,6 +153,25 @@ describe('bounce and complaint path', () => {
     expect(text).toContain('ses.amazonaws.com');
     expect(text).toContain('sns.amazonaws.com');
     expect(text).toContain('aws:SourceAccount');
+    expect(text).toContain('configuration-set/autopilot-dev-notify');
+    expect(text).toContain('autopilot-dev-notify-events');
+  });
+
+  it('alarms on the SES account bounce rate above 5% and complaint rate above 0.1%', () => {
+    for (const [metric, threshold] of [
+      ['Reputation.BounceRate', 0.05],
+      ['Reputation.ComplaintRate', 0.001],
+    ] as const) {
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        Namespace: 'AWS/SES',
+        MetricName: metric,
+        Statistic: 'Maximum',
+        Period: 900,
+        Threshold: threshold,
+        ComparisonOperator: 'GreaterThanThreshold',
+        AlarmActions: Match.anyValue(),
+      });
+    }
   });
 
   it('keeps SES, SNS and SQS out of the notify key (push secrets)', () => {
