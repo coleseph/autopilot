@@ -390,6 +390,34 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
+  fixtures/system:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
+    devDependencies:
+      '@autopilot/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
+      '@autopilot/sources':
+        specifier: workspace:*
+        version: link:../../packages/sources
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
   infra:
     dependencies:
       '@autopilot/contracts':

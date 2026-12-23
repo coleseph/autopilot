@@ -394,6 +394,165 @@ EVIDENCE = {
     "V9.2.3": [
         {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
     ],
+    # T-510 G1 batch 1 (T-103): authentication, sessions, tokens.
+    "V3.5.3": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.5.3 no GET or HEAD route is named for a state change"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "a state-changing web route without the matching token is 403; with it, ok"},
+    ],
+    "V6.1.1": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "7. Abuse controls (TM-AUT-01)"},
+        {"kind": "test", "path": "apps/api/test/auth/lockout.test.ts", "name": "locks after the limit, reports once, and unlocks after the duration"},
+    ],
+    "V6.1.3": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "3. Identity, providers and the users row"},
+        {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "only src/auth/workos.ts imports the WorkOS SDK"},
+    ],
+    "V6.3.3": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "maxAge=0 re-auth via magic link without a TOTP verify does not pass a stepUp route"},
+        {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "accepts the policy"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.3.4": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "3. Identity, providers and the users row"},
+        {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "only src/auth/workos.ts imports the WorkOS SDK"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "a cookie and a bearer together are 401, never one picked"},
+    ],
+    "V6.4.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "the code expires after 60 seconds"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "the one-time code works once, with the right verifier"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.4.2": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "3. Identity, providers and the users row"},
+    ],
+    "V6.4.3": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "1. Decision on step-up (AC 1)"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.5.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "the one-time code works once, with the right verifier"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "replaying a used code revokes the pairing it created and audits code_reuse"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.5.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "stores only a keyed hash, never the token"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.5.3": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V7.2.3 and V6.5.3"},
+        {"kind": "ci", "job": "semgrep"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.5.4": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V7.2.3 and V6.5.3"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.5.5": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "the code expires after 60 seconds"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "the grant expires after five minutes"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.6.2": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V10.5.1 and V6.6.2"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a challenge is bound to its session and allows five attempts"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "a wrong verifier fails and also burns the code"},
+    ],
+    "V6.6.3": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "a challenge is bound to its session and allows five attempts"},
+        {"kind": "test", "path": "apps/api/test/auth/lockout.test.ts", "name": "locks after the limit, reports once, and unlocks after the duration"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.8.1": [
+        {"kind": "test", "path": "apps/api/test/auth/linking.test.ts", "name": "a pending link blocks every non-auth route with 403 until confirmed"},
+        {"kind": "test", "path": "apps/api/test/auth/linking.test.ts", "name": "a linked identity with an unverified email is refused at the callback"},
+        {"kind": "test", "path": "apps/api/test/auth/linking.test.ts", "name": "confirming needs step-up"},
+    ],
+    "V6.8.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V6.8.4": [
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "maxAge=0 re-auth via magic link without a TOTP verify does not pass a stepUp route"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "passkey re-auth passes without TOTP"},
+    ],
+    "V7.1.1": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "4. Sessions (S2, AC 2)"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects a session after 30 days absolute, however active"},
+    ],
+    "V7.1.2": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "14. Session policy (ASVS V7.1)"},
+    ],
+    "V7.1.3": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "14. Session policy (ASVS V7.1)"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "sign-out revokes at the provider, not just the cookie"},
+    ],
+    "V7.2.1": [
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "lists and revokes; a revoked pairing rejects its access token immediately"},
+    ],
+    "V7.2.2": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V7.2.4 a new session token is issued on every authentication"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rotates; reusing an old token revokes the whole family and audits refresh_reuse"},
+    ],
+    "V7.2.3": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V7.2.3 and V6.5.3"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "stores only a keyed hash, never the token"},
+    ],
+    "V7.4.2": [
+        {"kind": "test", "path": "apps/workers/src/privacy/external/hooks.int.test.ts", "name": "revokes the grant, unpublishes the site and deletes the WorkOS user, for that user only"},
+        {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "ends a session at once when the member is disabled"},
+    ],
+    "V7.4.4": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
+        {"kind": "test", "path": "apps/web/e2e/auth.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
+    ],
+    "V7.4.5": [
+        {"kind": "test", "path": "packages/db/src/support.int.test.ts", "name": "session revoke needs no grant, audits in the user log and revokes extension tokens (V7.4.5)"},
+        {"kind": "test", "path": "apps/api/test/auth/revoke-floors.test.ts", "name": "signs out sessions from before the floor, also after a provider refresh"},
+    ],
+    "V7.6.1": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "14. Session policy (ASVS V7.1)"},
+        {"kind": "test", "path": "apps/api/test/auth/sessions.test.ts", "name": "rejects an idle session after 12 h even though the provider still accepts it"},
+        {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "accepts the policy"},
+    ],
+    "V7.6.2": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V7.6.2"},
+    ],
+    "V9.2.1": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "expires at 15 minutes"},
+        {"kind": "test", "path": "apps/api/test/auth/step-up.test.ts", "name": "the grant expires after five minutes"},
+    ],
+    "V9.2.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "works on routes that allow the extension and is 403 on web-only routes"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects wrong audience, alg none, HS256, unknown kid, wrong key and tampering"},
+    ],
+    "V9.2.4": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "verifyJwt never throws on garbage and pins audience"},
+    ],
+    "V10.1.1": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-cookies.test.ts", "name": "T-510: test for ASVS V3.3.4 only the CSRF cookie is readable by scripts"},
+        {"kind": "test", "path": "apps/extension/src/background/tokens.test.ts", "name": "keeps tokens only in storage.session"},
+    ],
+    "V10.3.2": [
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "works on routes that allow the extension and is 403 on web-only routes"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "lists and revokes; a revoked pairing rejects its access token immediately"},
+    ],
+    "V10.3.3": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "3. Identity, providers and the users row"},
+        {"kind": "test", "path": "apps/api/test/auth/extension.test.ts", "name": "rejects malformed, unknown and foreign-user refresh tokens"},
+    ],
+    "V10.5.1": [
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V10.5.1 and V6.6.2"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V10.5.2": [
+        {"kind": "doc", "path": "docs/design/T-103.md", "heading": "3. Identity, providers and the users row"},
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
+    "V10.5.4": [
+        {"kind": "provider", "provider": "WorkOS"},
+    ],
 }
 
 # --------------------------------------------------------------------------------------------
@@ -506,12 +665,13 @@ CARRYOVERS = [
      "summary": "T-602 voice: the audio sweeper (practice.audio_sweep) and its retention policy are live "
                 "before the voice_practice flag can evaluate on."},
     {"id": "CO-15", "sourcePr": 192, "status": "open", "fixPr": None,
-     "summary": "T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the "
-                "admin service) until the review job runs. Built: the review function, the reviewedAt mark, the "
-                "hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the "
-                "bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the "
-                "organization, and the privacy worker task definition and build that wire the review (the same "
-                "worker services/task definitions gap as CO-10)."},
+     "summary": "T-512: prod break-glass stays disabled until the review job runs. Code side done: the "
+                "review function, the hourly privacy.breakglass_review job wired in the privacy worker "
+                "(createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and "
+                "heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the "
+                "<env>BreakglassReview=live switch that alone lets the admin task invoke the broker "
+                "(infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS "
+                "organization, deploy, see the review job run green, then set BreakglassReview=live."},
     # G8 follow-ups (watchdog on #432): launch-gate work under T-510, each with an owner and dueOn
     # (a DUE_MILESTONES value or an ISO date).
     {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
@@ -527,11 +687,13 @@ CARRYOVERS = [
                 "the authenticated subject."},
     {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
-    {"id": "CO-21", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-21", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
      "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
     {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
     {"id": "CO-23", "sourcePr": 429, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "first-prod-deploy",
      "summary": "TM-SUP-02: provenance attestations on the service images."},
+    {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
+     "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
 ]

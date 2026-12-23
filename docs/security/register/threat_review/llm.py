@@ -76,6 +76,7 @@ REVIEW = {
             "catalog.int.test.ts 'promotes a standard text five established accounts agree on, and "
             "never a risky one'",
             "Global embeddings are built from job text only; profile embeddings stay per user.",
+            "k is pinned: review.test.ts asserts PROMOTION_K is 5 before testing the k-1 refusal.",
         ],
     },
 }

@@ -45,14 +45,14 @@ BOUNDARIES = {
 THREATS = [
 # --- Web app
 ("TM-WEB-01", "WEB", "TB2", "T,I", "Stored XSS through job text, company names, email-derived fields or user content rendered in the app.",
- "React escaping, no dangerouslySetInnerHTML (lint), nonce CSP without unsafe-inline, Markdown with raw HTML disabled.", ["T-110", "T-003"], "Low"),
+ "React escaping; no raw HTML sinks (eslint ban on dangerouslySetInnerHTML and the source-scan test in apps/web/src/lib/asvs-web.test.ts); nonce CSP without unsafe-inline; no Markdown renderer.", ["T-110", "T-003"], "Low"),
 ("TM-WEB-02", "WEB", "TB2", "S,E", "CSRF on state-changing routes (enable Auto, approve agent send, delete account).",
  "SameSite cookies + CSRF token + non-GET methods; step-up MFA for the most sensitive actions.", ["T-103", "T-108"], "Low"),
 ("TM-WEB-03", "WEB", "TB1", "T", "Clickjacking of approve/submit/enable-Auto buttons.", "frame-ancestors 'none'.", ["T-110"], "Low"),
 ("TM-WEB-04", "WEB", "TB2", "I", "S2/S3 data left in browser storage or caches after logout on a shared computer.",
  "No S2/S3 in local storage; Cache-Control no-store; logout clears client state.", ["T-110", "T-108"], "Low"),
 ("TM-WEB-05", "WEB", "TB2", "I", "Third-party scripts (analytics, fonts, widgets) exfiltrate page data.",
- "No third-party trackers; self-hosted fonts; CSP allowlist; Sentry PII scrubbing.", ["T-110", "T-112"], "Low"),
+ "No third-party trackers; self-hosted fonts; CSP allowlist. Sentry is not integrated yet; scrubSentryEvent (packages/observability) is its beforeSend when it is.", ["T-110", "T-112"], "Low"),
 # --- Extension
 ("TM-EXT-01", "EXT", "TB3", "T,E", "Hostile ATS page (or script injected into it) sends forged messages to the extension to read profile data or trigger fills.",
  "Background accepts messages only from its own content scripts (sender.id + tab url host allowlist); Zod-validated messages; page context never talks to the extension directly.", ["T-408"], "Medium"),
@@ -75,7 +75,7 @@ THREATS = [
  "WAF rate rules, per-IP/per-user limits, body limits, timeouts, autoscaling with budget alarms.", ["T-108", "T-006"], "Medium"),
 ("TM-API-04", "API", "TB2", "I", "Verbose errors or stack traces disclose internals.", "Typed error model; generic messages; details only in logs with trace id.", ["T-108"], "Low"),
 ("TM-API-05", "API", "TB8", "S,T", "Forged webhooks (Stripe, auth provider, Pub/Sub) change plans, sessions or trigger syncs.",
- "Signature verification (Stripe signing secret, provider signature, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers.", ["T-508", "T-103", "T-504"], "Low"),
+ "Signature verification (Stripe signing secret, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers. No auth-provider webhook exists.", ["T-508", "T-103", "T-504"], "Low"),
 ("TM-API-06", "API", "TB2", "I", "Sensitive values in URLs end up in ALB/CloudFront logs and Referer headers.", "Ids only in paths/queries; Referrer-Policy strict-origin-when-cross-origin.", ["T-108"], "Low"),
 # --- Database
 ("TM-DB-01", "DB", "TB4", "I,E", "A missing or wrong RLS policy exposes another user's rows.",
@@ -93,7 +93,7 @@ THREATS = [
 ("TM-WRK-01", "WRK", "TB4", "T,R", "Duplicate side effects on retry (two submissions, two emails).",
  "Idempotency keys, outbox in the same transaction, exactly-once step results in DBOS.", ["T-107", "T-509"], "Low"),
 ("TM-WRK-02", "WRK", "TB4", "T", "Forged or malformed queue messages drive workers.", "Zod-validated messages; queues writable only by our task roles.", ["T-107", "T-006"], "Low"),
-("TM-WRK-03", "WRK", "TB5", "D", "Third-party slowness or poison payloads stall queues.", "Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues.", ["T-107", "T-112"], "Low"),
+("TM-WRK-03", "WRK", "TB5", "D", "Third-party slowness or poison payloads stall queues.", "Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues. The outbox-lag alarm is pending until #398 merges.", ["T-107", "T-112"], "Low"),
 # --- Discovery
 ("TM-DSC-01", "DSC", "TB5", "I,E", "SSRF via user-added company URLs or saved links reaches VPC, metadata service or internal hosts.",
  "SSRF-safe fetcher: https only, port allowlist, DNS resolution pinned and checked against private/link-local/metadata ranges, manual redirects re-validated (the address policy refuses the 169.254.170.2 task-metadata address; Fargate has no EC2 instance metadata service). No egress proxy.", ["T-301", "T-006"], "Low"),
@@ -135,7 +135,7 @@ THREATS = [
 ("TM-INB-01", "INB", "TB7", "I", "Gmail refresh tokens stolen from the DB or logs give full mailbox access.",
  "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened by the workers and privacy workers roles under the token context; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect. A Gmail-only decrypt role is a T-510 follow-up.", ["T-504", "T-104"], "Medium"),
 ("TM-INB-02", "INB", "TB7", "I", "Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports).",
- "Process in memory; store hashes and categories only; test asserts no body text in any sink; Sentry scrubbing.", ["T-504", "T-105"], "Low"),
+ "Process in memory; store hashes and categories only; test asserts no body text in any sink. Sentry is not integrated yet.", ["T-504", "T-105"], "Low"),
 ("TM-INB-03", "INB", "TB7", "T", "An interview or assessment email is archived or mislabelled and the user misses it.",
  "Interview/assessment never leave the inbox; low confidence leaves mail untouched; dry-run first; undo; 0-false-negative eval gate.", ["T-502", "T-504"], "Medium"),
 ("TM-INB-04", "INB", "TB7", "E", "Crafted email instructs the classifier or downstream agents to act (indirect prompt injection).",
@@ -178,7 +178,7 @@ THREATS = [
  "No standing access; user-granted time-boxed scopes; S3 never viewable; every view audited and visible to the user; staff MFA (hardware keys).", ["T-512"], "Medium"),
 # --- Observability
 ("TM-OBS-01", "OBS", "TB4", "I", "PII or secrets written to logs, traces or error reports.",
- "Classification-driven redaction in the logger; Sentry scrubbing; test that S3 values never appear in log output.", ["T-105", "T-112"], "Low"),
+ "Classification-driven redaction in the logger; test that S3 values never appear in log output. Sentry is not integrated yet.", ["T-105", "T-112"], "Low"),
 ("TM-OBS-02", "OBS", "TB4", "R", "Audit trail tampered with to hide misuse.", "Append-only table (triggers stop every role, the owner included); audit_events live in Postgres only, so a DB superuser could rewrite them; CloudTrail (Object Lock) and pgaudit DDL and role logging are the tamper-evident record. Shipping audit_events to Object Lock is a T-510 follow-up.", ["T-105", "T-112"], "Low"),
 ("TM-OBS-03", "OBS", "TB4", "T", "Log injection forges entries.", "Structured JSON logging; values encoded; no string-concatenated messages.", ["T-105"], "Low"),
 # --- Supply chain / CI
@@ -187,7 +187,7 @@ THREATS = [
 ("TM-SUP-03", "SUP", "TB9", "E", "A PR from a fork or a compromised session deploys to prod.", "Deploy role trust bound to main branch + environment protection; CODEOWNERS. Required reviews are 0 under D-22 and branch protection is applied by hand until cole raises them before the first prod deploy.", ["T-003", "T-006"], "Low"),
 # --- Sites
 ("TM-SIT-01", "SIT", "TB11", "T,E", "Generated sites host phishing or script that reaches the app origin.",
- "Fixed themes from structured fields only; no user HTML/JS; separate registrable domain; CSP; link scanning; takedown runbook.", ["T-605", "T-006"], "Low"),
+ "Fixed themes from structured fields only; no user HTML/JS; separate registrable domain (not verifiable until the T-605b publisher is built); CSP; link scanning; takedown runbook.", ["T-605", "T-006"], "Low"),
 ("TM-SIT-02", "SIT", "TB11", "I", "Private facts published by mistake.", "Only facts marked is_public; preview before publish; unpublish anytime.", ["T-605"], "Low"),
 ]
 
@@ -220,7 +220,7 @@ ABUSE = [
 ("AB-06", "Multi-accounting to evade caps or free tiers",
  "One person opens many accounts.",
  "Many emails or Google accounts, same device and payment method.",
- "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits; plus-address and contact-email reuse detection across accounts.",
+ "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Not built: plus-address and contact-email reuse detection across accounts (CO-24).",
  ["T-103", "T-508", "T-504"], "Same mailbox, card or legal name across accounts."),
 ("AB-07", "Applying on behalf of other people (agency farms)",
  "A 'recruiter' runs many candidates through one account.",
@@ -245,7 +245,7 @@ ABUSE = [
 ("AB-11", "Hosting abuse on portfolio sites",
  "A user publishes phishing or malware links on our sites domain.",
  "Puts lookalike login links in project URLs.",
- "Fixed themes, no raw HTML/JS, links checked against Safe Browsing-style lists, separate registrable domain, report/takedown runbook.",
+ "Fixed themes, no raw HTML/JS, links checked against Safe Browsing-style lists, separate registrable domain (not verifiable until the T-605b publisher is built), report/takedown runbook.",
  ["T-605"], "Link-scan hits; abuse reports."),
 ("AB-12", "Weaponised email against a user",
  "A third party emails the user to make Autopilot hide an interview or act.",
@@ -264,7 +264,7 @@ ABUSE = [
 ("AB-15", "Account takeover to steal sensitive profile data",
  "An attacker takes over an account to get resumes and self-ID answers.",
  "Phished magic link, session theft, then export.",
- "Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export downloaded in the app after step-up as a short-lived link. Not built: new-device notification (T-510 follow-up).",
+ "Passkeys; step-up MFA for export, viewing S3 answers and enabling Auto; export downloaded in the app after step-up as a short-lived link; the export-ready notice carries no link. Not built: new-device notification (CO-21).",
  ["T-103", "T-210", "T-206"], "Export or S3 view shortly after a new-device login."),
 ("AB-16", "Poisoning shared caches",
  "A user tries to change how a question is mapped for everyone (e.g. map 'authorized to work' to 'yes').",

@@ -106,6 +106,13 @@ class GateTest(unittest.TestCase):
         self.assertFalse(data["go"])
         self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
 
+    def test_test_evidence_must_name_a_test_title(self):
+        (self.root / "a.test.ts").write_text("// decodes once\nit('other', () => {})", encoding="utf-8")
+        _res, data = self.run_gate(green_register())
+        self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
+        (self.root / "a.test.ts").write_text("it.each([1])(\n  'decodes once per %s', () => {})", encoding="utf-8")
+        self.assertFalse(self.blocking(self.run_gate(green_register())[1], "G1"))
+
     def test_missing_ci_job_fails_g1(self):
         reg = green_register()
         reg.EVIDENCE["V2.1.1"] = [{"kind": "ci", "job": "nonexistent"}]
@@ -216,6 +223,31 @@ class GateTest(unittest.TestCase):
         errs = "\n".join(lg.shape_errors(reg, set(MAPPED), {"V8.8.8"}, THREATS))
         self.assertIn("AB-01: residual must be Low, Medium or High", errs)
         self.assertNotIn("dueOn must be", errs)
+
+    def test_threat_review_shape(self):
+        reg = green_register()
+        reg.THREAT_REVIEW["AB-01"] = {"reviewedOn": "1 Feb", "reviewer": "watchdog", "residual": "Meh"}
+        errs = lg.shape_errors(reg, set(MAPPED), set(), THREATS)
+        self.assertTrue(any("residual must be" in e for e in errs))
+        self.assertTrue(any("YYYY-MM-DD" in e for e in errs))
+
+    def test_g8_cited_tests_must_resolve(self):
+        reg = green_register()
+        row = reg.THREAT_REVIEW["TM-WEB-01"]
+        row["evidence"] = ["#1 a.test.ts is not a repo path, so it is prose",
+                           "docs/x.md 'Validation rules' and 'Doc', ok; docs/x.md 'Valid ... rules'"]
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G8"))
+        row["evidence"].append("moved: docs/gone.test.ts 'decodes once'")
+        row["evidence"].append("renamed: docs/x.md 'Validation rulez', 'rules ... Valid'")
+        g8 = "\n".join(self.blocking(self.run_gate(reg)[1], "G8"))
+        self.assertIn("TM-WEB-01: docs/gone.test.ts not found", g8)
+        self.assertIn("has no test 'Validation rulez'", g8)
+        self.assertIn("has no test 'rules ... Valid'", g8)
+
+    def test_g8_report_counts_residuals(self):
+        md, _js = lg.report(green_register(), self.run_gate(green_register())[0], AS_OF)
+        self.assertIn("Residuals: 0 High, 1 Medium, 1 Low.", md)
+        self.assertIn("holds trivially while there are no High rows", md)
 
     def test_missing_services_test_blocks_g11(self):
         (self.root / "infra/test/services.test.ts").write_text("", encoding="utf-8")

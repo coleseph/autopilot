@@ -106,11 +106,11 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-WEB-01 | TB2 | T,I | Stored XSS through job text, company names, email-derived fields or user content rendered in the app. | React escaping, no dangerouslySetInnerHTML (lint), nonce CSP without unsafe-inline, Markdown with raw HTML disabled. | T-110, T-003 | Low |
+| TM-WEB-01 | TB2 | T,I | Stored XSS through job text, company names, email-derived fields or user content rendered in the app. | React escaping; no raw HTML sinks (eslint ban on dangerouslySetInnerHTML and the source-scan test in apps/web/src/lib/asvs-web.test.ts); nonce CSP without unsafe-inline; no Markdown renderer. | T-110, T-003 | Low |
 | TM-WEB-02 | TB2 | S,E | CSRF on state-changing routes (enable Auto, approve agent send, delete account). | SameSite cookies + CSRF token + non-GET methods; step-up MFA for the most sensitive actions. | T-103, T-108 | Low |
 | TM-WEB-03 | TB1 | T | Clickjacking of approve/submit/enable-Auto buttons. | frame-ancestors 'none'. | T-110 | Low |
 | TM-WEB-04 | TB2 | I | S2/S3 data left in browser storage or caches after logout on a shared computer. | No S2/S3 in local storage; Cache-Control no-store; logout clears client state. | T-110, T-108 | Low |
-| TM-WEB-05 | TB2 | I | Third-party scripts (analytics, fonts, widgets) exfiltrate page data. | No third-party trackers; self-hosted fonts; CSP allowlist; Sentry PII scrubbing. | T-110, T-112 | Low |
+| TM-WEB-05 | TB2 | I | Third-party scripts (analytics, fonts, widgets) exfiltrate page data. | No third-party trackers; self-hosted fonts; CSP allowlist. Sentry is not integrated yet; scrubSentryEvent (packages/observability) is its beforeSend when it is. | T-110, T-112 | Low |
 
 ### EXT: Browser extension (MV3): background worker, side panel, content scripts on ATS pages
 
@@ -131,7 +131,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-API-02 | TB2 | T | Mass assignment sets server-owned fields (state, lane, caps, plan). | Strict Zod request schemas per route; server-owned fields absent from input schemas. | T-108 | Low |
 | TM-API-03 | TB1 | D | Request floods, large bodies or slow clients exhaust the API. | WAF rate rules, per-IP/per-user limits, body limits, timeouts, autoscaling with budget alarms. | T-108, T-006 | Medium |
 | TM-API-04 | TB2 | I | Verbose errors or stack traces disclose internals. | Typed error model; generic messages; details only in logs with trace id. | T-108 | Low |
-| TM-API-05 | TB8 | S,T | Forged webhooks (Stripe, auth provider, Pub/Sub) change plans, sessions or trigger syncs. | Signature verification (Stripe signing secret, provider signature, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers. | T-508, T-103, T-504 | Low |
+| TM-API-05 | TB8 | S,T | Forged webhooks (Stripe, auth provider, Pub/Sub) change plans, sessions or trigger syncs. | Signature verification (Stripe signing secret, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers. No auth-provider webhook exists. | T-508, T-103, T-504 | Low |
 | TM-API-06 | TB2 | I | Sensitive values in URLs end up in ALB/CloudFront logs and Referer headers. | Ids only in paths/queries; Referrer-Policy strict-origin-when-cross-origin. | T-108 | Low |
 
 ### DB: Postgres 16 (RLS, pgvector) and the DBOS workflow schema
@@ -151,7 +151,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-WRK-01 | TB4 | T,R | Duplicate side effects on retry (two submissions, two emails). | Idempotency keys, outbox in the same transaction, exactly-once step results in DBOS. | T-107, T-509 | Low |
 | TM-WRK-02 | TB4 | T | Forged or malformed queue messages drive workers. | Zod-validated messages; queues writable only by our task roles. | T-107, T-006 | Low |
-| TM-WRK-03 | TB5 | D | Third-party slowness or poison payloads stall queues. | Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues. | T-107, T-112 | Low |
+| TM-WRK-03 | TB5 | D | Third-party slowness or poison payloads stall queues. | Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues. The outbox-lag alarm is pending until #398 merges. | T-107, T-112 | Low |
 
 ### DSC: Discovery: board connectors, career-page crawler, URL resolver
 
@@ -195,7 +195,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
 | TM-INB-01 | TB7 | I | Gmail refresh tokens stolen from the DB or logs give full mailbox access. | Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened by the workers and privacy workers roles under the token context; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect. A Gmail-only decrypt role is a T-510 follow-up. | T-504, T-104 | Medium |
-| TM-INB-02 | TB7 | I | Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports). | Process in memory; store hashes and categories only; test asserts no body text in any sink; Sentry scrubbing. | T-504, T-105 | Low |
+| TM-INB-02 | TB7 | I | Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports). | Process in memory; store hashes and categories only; test asserts no body text in any sink. Sentry is not integrated yet. | T-504, T-105 | Low |
 | TM-INB-03 | TB7 | T | An interview or assessment email is archived or mislabelled and the user misses it. | Interview/assessment never leave the inbox; low confidence leaves mail untouched; dry-run first; undo; 0-false-negative eval gate. | T-502, T-504 | Medium |
 | TM-INB-04 | TB7 | E | Crafted email instructs the classifier or downstream agents to act (indirect prompt injection). | Classifier has no tools and enum output; email-derived data never starts an agent action without user approval. | T-502, T-607 | Low |
 | TM-INB-05 | TB7 | T | Verification codes or password-reset emails are archived, hiding account-security signals. | Verification-code category is never actioned. | T-502, T-504 | Low |
@@ -256,7 +256,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-OBS-01 | TB4 | I | PII or secrets written to logs, traces or error reports. | Classification-driven redaction in the logger; Sentry scrubbing; test that S3 values never appear in log output. | T-105, T-112 | Low |
+| TM-OBS-01 | TB4 | I | PII or secrets written to logs, traces or error reports. | Classification-driven redaction in the logger; test that S3 values never appear in log output. Sentry is not integrated yet. | T-105, T-112 | Low |
 | TM-OBS-02 | TB4 | R | Audit trail tampered with to hide misuse. | Append-only table (triggers stop every role, the owner included); audit_events live in Postgres only, so a DB superuser could rewrite them; CloudTrail (Object Lock) and pgaudit DDL and role logging are the tamper-evident record. Shipping audit_events to Object Lock is a T-510 follow-up. | T-105, T-112 | Low |
 | TM-OBS-03 | TB4 | T | Log injection forges entries. | Structured JSON logging; values encoded; no string-concatenated messages. | T-105 | Low |
 
@@ -272,7 +272,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-SIT-01 | TB11 | T,E | Generated sites host phishing or script that reaches the app origin. | Fixed themes from structured fields only; no user HTML/JS; separate registrable domain; CSP; link scanning; takedown runbook. | T-605, T-006 | Low |
+| TM-SIT-01 | TB11 | T,E | Generated sites host phishing or script that reaches the app origin. | Fixed themes from structured fields only; no user HTML/JS; separate registrable domain (not verifiable until the T-605b publisher is built); CSP; link scanning; takedown runbook. | T-605, T-006 | Low |
 | TM-SIT-02 | TB11 | I | Private facts published by mistake. | Only facts marked is_public; preview before publish; unpublish anytime. | T-605 | Low |
 
 ### STRIDE coverage

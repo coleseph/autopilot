@@ -102,3 +102,23 @@ describe('one account per environment', () => {
     expect(() => build({ ...noProd, prodAccount: '' })).not.toThrow();
   });
 });
+
+describe('Gmail settings', () => {
+  const ctx = {
+    ...TEST_CONTEXT,
+    devGmailClientId: 'client-123456.apps.googleusercontent.com',
+    devGmailPushServiceAccount: 'push@autopilot-gmail.iam.gserviceaccount.com',
+    devGmailPushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
+    devGmailPushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
+  };
+  it('are off unless all four are given, and a partial or malformed set fails synth', () => {
+    expect(loadConfig('dev', (k) => TEST_CONTEXT[k]).services.gmail).toBeUndefined();
+    expect(loadConfig('dev', (k) => ctx[k as keyof typeof ctx]).services.gmail?.pushTopic).toBe(
+      'projects/autopilot-gmail/topics/gmail-changes',
+    );
+    const partial = { ...ctx, devGmailPushTopic: '' };
+    expect(() => loadConfig('dev', (k) => partial[k as keyof typeof partial])).toThrow(/together/);
+    const bad = { ...ctx, devGmailPushTopic: 'gmail-changes' };
+    expect(() => loadConfig('dev', (k) => bad[k as keyof typeof bad])).toThrow(/projects/);
+  });
+});

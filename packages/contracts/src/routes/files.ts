@@ -27,6 +27,8 @@ export const filesCreateUpload = defineContract({
   }),
   auth: { kind: 'authenticated', audiences: ['web'] },
   rateLimit: 'upload',
+  // The service records the row in its own transaction, then presigns (T-728 found the nesting).
+  externalIo: true,
 });
 
 export const filesComplete = defineContract({
@@ -53,6 +55,8 @@ export const filesGet = defineContract({
     sizeBytes: z.number().int().nonnegative().nullable(),
   }),
   auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+  // The service reads the row in its own transaction.
+  externalIo: true,
 });
 
 export const filesDownload = defineContract({

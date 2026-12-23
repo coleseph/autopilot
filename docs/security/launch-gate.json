@@ -1,8 +1,9 @@
 {
   "asOf": "2026-12-19",
   "blocking": [
-    "G1: 110 requirement(s) without evidence",
-    "G1: still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 56, T-104 1, T-105 2, T-106 3, T-107 2, T-108 18, T-109 1, T-110 4, T-111 4, T-112 2, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 1, T-409 1, T-412 1, T-501 2, T-504 6, T-508 2, T-509 1, T-512 3, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1",
+    "G1: 56 requirement(s) without evidence",
+    "G1: 1 requirement(s) whose evidence does not resolve: V10.5.4",
+    "G1: still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 3, T-104 1, T-105 2, T-106 3, T-107 2, T-108 17, T-109 1, T-110 4, T-111 4, T-112 2, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 1, T-409 1, T-412 1, T-501 2, T-504 5, T-508 2, T-509 1, T-512 2, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1",
     "G2: AWS: report not filed",
     "G2: WorkOS: report not filed",
     "G2: Anthropic: report not filed",
@@ -15,6 +16,7 @@
     "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
+    "G8: TM-INB-01: infra/test/policy.test.ts has no test 'TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the two worker roles'",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -37,7 +39,7 @@
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
     "G12: CO-6: ATS fixture selectors verified read-only against real public pages.",
     "G12: CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill (PRs 229, 246); left: minimum extension version (PR 223).",
-    "G12: CO-15: T-512: prod break-glass stays disabled (no broker deployed, no ConsoleRole attached to the admin service) until the review job runs. Built: the review function, the reviewedAt mark, the hourly privacy.breakglass_review job, its IAM, the AWS ports, the page and heartbeat alarms, the bastion port forward and the SCP document (infra/org). Left: attaching the SCP in the organization, and the privacy worker task definition and build that wire the review (the same worker services/task definitions gap as CO-10).",
+    "G12: CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.",
     "G12: CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.",
     "G12: CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.",
     "G12: CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).",
@@ -45,11 +47,12 @@
     "G12: CO-20: TM-OBS-02: ship audit_events to the Object Lock store.",
     "G12: CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.",
     "G12: CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.",
-    "G12: CO-23: TM-SUP-02: provenance attestations on the service images."
+    "G12: CO-23: TM-SUP-02: provenance attestations on the service images.",
+    "G12: CO-24: AB-06: detect plus-address and contact-email reuse across accounts."
   ],
   "gates": {
     "G1": {
-      "blocking": 2,
+      "blocking": 3,
       "excepted": false,
       "ok": false,
       "title": "ASVS L1 + L2 verified"
@@ -67,7 +70,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 14,
+      "blocking": 15,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
@@ -109,9 +112,9 @@
       "title": "Restore drill under RTO and RPO"
     },
     "G8": {
-      "blocking": 0,
+      "blocking": 1,
       "excepted": false,
-      "ok": true,
+      "ok": false,
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {
