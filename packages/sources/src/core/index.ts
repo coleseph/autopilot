@@ -1,4 +1,6 @@
+export * from './budget-usage.js';
 export * from './connector.js';
+export * from './crawl-policy.js';
 export * from './fetcher.js';
 export * from './host-budget.js';
 export * from './net-policy.js';
