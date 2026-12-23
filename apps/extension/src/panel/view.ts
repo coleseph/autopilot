@@ -87,6 +87,9 @@ export const MESSAGES = {
   openFromWeb: 'Open this one from the web app.',
   openNotReady: 'That application is no longer ready. Check it in the web app.',
   openFailed: 'Could not open that job. Try again.',
+  reviewFirst: 'Review and approve this application first.',
+  reviewOpened: 'Opened the review page. Come back to fill once you approve it.',
+  reviewFailed: 'Could not open the review page. Open it from the web app.',
 } as const;
 
 /** One ready job as the panel shows it (T-732 §5). Text from the API, written with textContent. */
@@ -238,4 +241,15 @@ export function statusOfSave(raw: unknown): string {
   if (r.data.error === 'outdated') return MESSAGES.outdated;
   if (r.data.error === 'no_application') return MESSAGES.saveNoPage;
   return MESSAGES.saveFailed;
+}
+
+const OpenReviewReply = z.union([
+  z.strictObject({ ok: z.literal(true) }),
+  z.strictObject({ error: z.string().max(40) }),
+]);
+
+/** What "Review on the web" says after the background answers. */
+export function statusOfReview(raw: unknown): string {
+  const r = OpenReviewReply.safeParse(raw);
+  return r.success && 'ok' in r.data ? MESSAGES.reviewOpened : MESSAGES.reviewFailed;
 }

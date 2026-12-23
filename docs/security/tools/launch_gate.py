@@ -182,12 +182,41 @@ def exception_problem(x, as_of):
 
 
 # ------------------------------------------------------------------------------- evaluation
-_TITLE = re.compile(r"""\b(?:it|test|describe)(?:\.\w+)*(?:\([^()]*\))?\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1""")
+REPO_KINDS = ("test", "policy", "doc", "ci")
+_CALL = re.compile(r"\b(?:it|test|describe)((?:\.\w+)*)\(")
+_STRING = re.compile(r"""(['"`])((?:\\.|(?!\1)[^\\])*)\1""")
+
+
+def _skip_call(text, i):
+    """Index just past the parenthesised group whose "(" is at text[i - 1]; strings may hold parens."""
+    depth = 1
+    while i < len(text) and depth:
+        c = text[i]
+        if c in "'\"`":
+            m = _STRING.match(text, i)
+            i = m.end() if m else i + 1
+            continue
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        i += 1
+    return i
 
 
 def test_titles(text):
-    """Every it/test/describe title in a test file (also it.each(...)('title') and wrapped calls)."""
-    return [m.group(2).replace("\\'", "'") for m in _TITLE.finditer(text)]
+    """Every it/test/describe title in a test file, also it.each(...)('title') with nested calls."""
+    out = []
+    for m in _CALL.finditer(text):
+        i = m.end()
+        if ".each" in m.group(1):
+            i = _skip_call(text, i)
+            if not text.startswith("(", i):
+                continue
+            i += 1
+        while i < len(text) and text[i].isspace():
+            i += 1
+        t = _STRING.match(text, i)
+        if t:
+            out.append(t.group(2).replace("\\'", "'"))
+    return out
 
 
 def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, owners=None):
@@ -244,7 +273,11 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
         evs = reg.EVIDENCE.get(rid)
         if not evs:
             pending.append(rid)
-        elif not any(evidence_ok(ev) for ev in evs):
+        elif not any(evidence_ok(ev) for ev in evs) or not all(
+            evidence_ok(ev) for ev in evs if ev["kind"] in REPO_KINDS
+        ):
+            # Every pointer into the repo must resolve: a stale one beside a good one means the register
+            # drifted (a test renamed or a file split). Provider, manual and exception rows keep "any".
             broken.append(rid)
     g1 = []
     if pending:

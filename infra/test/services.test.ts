@@ -344,6 +344,12 @@ describe('services stack', { timeout: 60_000 }, () => {
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
     });
+    it('T-510: test for ASVS V3.7.2 web pins export download links to the files host the API signs for', () => {
+      const web = plainEnvironment('web', inputs);
+      const api = plainEnvironment('api', inputs);
+      expect(web.EXPORTS_DOWNLOAD_HOST).toBe(new URL(api.FILES_ENDPOINT ?? '').hostname);
+      expect(web.EXPORTS_DOWNLOAD_HOST).toBe(inputs.hosts.files);
+    });
     it('workers (general)', () => {
       expect(() => loadWorkerConfig(envOf('workers'))).not.toThrow();
     });
