@@ -135,7 +135,7 @@ REQ = {
     "V8.2.3": (["T-108", "T-104"], "Field-level read/write rules in response/request schemas; S3 fields need an explicit decrypt capability."),
     "V10.1.1": (["T-504", "T-103"], "Google tokens only in the gmail worker; web gets an httpOnly session, never provider tokens."),
     "V10.1.2": (["T-504"], "Only accept codes from flows we started (state bound to the session)."),
-    "V10.5.5": (["T-103"], "If back-channel logout is enabled: logout token validated (iss, aud, events, sub/sid), no forced-logout loop."),
+    "V10.5.5": (None, "No OIDC back-channel logout endpoint: sign-out revokes the session at WorkOS from our side (T-103 design section 4). Re-open if back-channel logout is enabled."),
     "V11.4.2": (None, "We store no passwords: sign-in is passkey, magic link or Google through the managed provider (D-05); provider evidence filed in T-510."),
     "V11.6.1": (["T-104"], "Asymmetric keys generated in KMS only."),
     "V12.1.3": (None, "No mTLS client-certificate authentication is used."),
@@ -167,6 +167,22 @@ REQ = {
 }
 
 NA = {
+    # T-510 G1 batch 1: not applicable by the T-103 design.
+    "V6.1.2": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.1": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.2": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.3": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.4": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.5": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.6": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.7": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.8": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.9": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.10": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.11": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.2.12": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
+    "V6.6.1": "No PSTN or SMS one-time codes: SMS is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings).",
+    "V10.5.3": "No authorization server metadata discovery: the WorkOS SDK calls its fixed API endpoint over TLS; we never fetch or trust issuer metadata.",
     "V1.4": "TypeScript on a managed runtime; no unmanaged code of our own. Native parsing dependencies run in the sandboxed resume worker (T-203).",
     "V1.2.6": "No LDAP anywhere in the system.",
     "V1.2.7": "No XPath queries built from user or untrusted input (adapters use CSS/role locators over fixed selectors).",

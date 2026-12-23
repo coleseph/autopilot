@@ -16,6 +16,8 @@ interface Ctx {
   readonly account: string;
   readonly region: string;
   readonly envName: string;
+  /** Account of the previous environment in the promotion order, once configured. */
+  readonly previousAccount: string | undefined;
   /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
   readonly arnOf: (path: string) => string;
 }
@@ -263,6 +265,11 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
         `arn:aws:cloudformation:${c.region}:${c.account}:stack/Autopilot-${c.envName}-platform/*`,
       ),
       res(`arn:aws:ssm:${c.region}:${c.account}:parameter/autopilot/${c.envName}/deploy/*`),
+      // Promotion decrypts the previous registry's image layers through ECR only (kms:ViaService); the
+      // key id is unknown here, so the resource is every key of that account in this region.
+      ...(c.previousAccount === undefined
+        ? []
+        : [res(`arn:aws:kms:${c.region}:${c.previousAccount}:key/*`)]),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -316,12 +323,13 @@ function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
     : rel === pattern;
 }
 
-export function applySuppressions(stack: Stack, envName: EnvName): void {
+export function applySuppressions(stack: Stack, envName: EnvName, previousAccount?: string): void {
   const ctx: Ctx = {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,
     region: Token.isUnresolved(stack.region) ? '<AWS::Region>' : stack.region,
     envName,
+    previousAccount,
     arnOf: (path) => {
       const node = stack.node.findChild(path.split('/')[0] ?? '');
       const target = path

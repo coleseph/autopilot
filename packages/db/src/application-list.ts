@@ -170,6 +170,20 @@ export async function listReadyApplications(tx: Tx, userId: string): Promise<Rea
   }));
 }
 
+/** True when this application is in the ready list (T-732 §6, the reminder's 2-hour check). */
+export async function isReadyForComputer(tx: Tx, applicationId: string): Promise<boolean> {
+  const res = await tx.execute<{ ready: boolean }>(sql`
+    SELECT ${READY} AS ready FROM applications a WHERE a.id = ${applicationId}`);
+  return res.rows[0]?.ready === true;
+}
+
+/** How many of the user's applications are ready (T-732 §6): the reminder carries this count only. */
+export async function countReadyApplications(tx: Tx, userId: string): Promise<number> {
+  const res = await tx.execute<{ n: string }>(sql`
+    SELECT count(*)::text AS n FROM applications a WHERE a.user_id = ${userId} AND ${READY}`);
+  return Number(res.rows[0]?.n ?? 0);
+}
+
 /** One page, newest first: one query for the rows (a page and one more) and one for the total. */
 export async function listApplications(
   tx: Tx,

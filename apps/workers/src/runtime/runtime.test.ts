@@ -47,6 +47,7 @@ const full: WorkerWiring = {
     agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),
     ghostTimer: def('application.ghost_timer'),
+    readyReminder: def('application.ready_reminder'),
     billingSync: def('billing.sync'),
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
@@ -77,6 +78,7 @@ const full: WorkerWiring = {
     runtime: {} as NonNullable<WorkerWiring['discovery']>['runtime'],
   },
   enrich: {} as NonNullable<WorkerWiring['enrich']>,
+  enrichBatch: {} as NonNullable<WorkerWiring['enrichBatch']>,
   embed: {} as NonNullable<WorkerWiring['embed']>,
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
@@ -96,6 +98,7 @@ const GENERAL_JOBS = [
   'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',
+  'discovery.enrich_batch',
   'discovery.embed_jobs',
   'discovery.dedupe',
   'match.fanout',
@@ -343,6 +346,19 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
   it('the abandoned upload sweep runs hourly (T-716)', () => {
     expect(workerScheduledJobs(full)['privacy.files_sweep']).toBeDefined();
     expect(SCHEDULED_JOBS['privacy.files_sweep'].everyMs).toBe(60 * 60_000);
+  });
+
+  it('batch enrichment is scheduled every 15 minutes, only when wired (T-713 part 3b)', () => {
+    expect(SCHEDULED_JOBS['discovery.enrich_batch'].everyMs).toBe(15 * 60_000);
+    expect(Object.keys(workerScheduledJobs({ data }))).not.toContain('discovery.enrich_batch');
+    const gateway = {
+      run: vi.fn(),
+      submitBatch: vi.fn(),
+      collectBatch: vi.fn(),
+      cancelBatch: vi.fn(),
+    };
+    const on: WorkerWiring = { data, enrichBatch: { data, gateway } };
+    expect(Object.keys(workerScheduledJobs(on))).toContain('discovery.enrich_batch');
   });
 
   it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {

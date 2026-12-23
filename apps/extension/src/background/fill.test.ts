@@ -1,4 +1,5 @@
 import { ApiError, type RouteContract } from '@autopilot/contracts';
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthedApi } from './api.js';
 import { OUTCOME_WINDOW_MS, createFillController, toBase64, type FillDeps } from './fill.js';
@@ -305,6 +306,84 @@ describe('background fill controller (T-408 part 3b)', () => {
     expect(t.sendToTab).toHaveBeenCalledWith(7, { type: 'fill.start' });
     t.sendToTab.mockRejectedValueOnce(new Error('no receiver'));
     expect(await t.fill.fill(7)).toEqual({ ok: false });
+  });
+
+  describe('the tailored resume, served inline (T-704 §8)', () => {
+    const inlinePlan = {
+      ...PLAN_WITH_FILE,
+      ops: PLAN_WITH_FILE.ops.map((op) =>
+        'file' in op ? { ...op, file: { ...op.file, name: 'resume.pdf', delivery: 'inline' } } : op,
+      ),
+    };
+    const sha = createHash('sha256').update(BYTES).digest('hex');
+    const withInline =
+      (over: Partial<{ sha256: string; size: number; contentBase64: string }> = {}) =>
+      (id: string) =>
+        id === 'extension.fill_session'
+          ? { ...(fillSession(id) as object), plan: inlinePlan }
+          : id === 'applications.resumeArtifact'
+            ? {
+                name: 'resume.pdf',
+                mimeType: 'application/pdf',
+                sha256: sha,
+                size: BYTES.length,
+                contentBase64: Buffer.from(BYTES).toString('base64'),
+                ...over,
+              }
+            : {};
+
+    it('asks the API for the bytes during a fill session, never a URL, and stores none', async () => {
+      const noFetch = vi.fn<typeof globalThis.fetch>();
+      const t = setup({ fetch: noFetch }, withInline());
+      // No plan yet: no fill session, so nothing is asked.
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'not_allowed',
+      });
+      expect(t.calls).toEqual([]);
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      const r = await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }));
+      expect(r).toEqual({ type: 'file', base64: btoa('%PDF-1.7') });
+      expect(t.calls.at(-1)).toEqual({
+        id: 'applications.resumeArtifact',
+        args: { params: { applicationId: APP }, body: { fileId: FILE_ID } },
+      });
+      expect(noFetch).not.toHaveBeenCalled();
+      expect(JSON.stringify([...t.session.data.values(), ...t.local.data.values()])).not.toContain(
+        btoa('%PDF-1.7'),
+      );
+    });
+
+    it.each([
+      ['a different sha256', { sha256: 'b'.repeat(64) }],
+      ['a different size', { size: BYTES.length + 1 }],
+      ['base64 past the 2 MiB cap', { contentBase64: 'A'.repeat(2_796_204) }],
+      ['bytes that are not base64', { contentBase64: '***' }],
+    ])('refuses %s', async (_what, over) => {
+      const t = setup({}, withInline(over));
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'failed',
+      });
+    });
+
+    it('a stale approval or a changed resume is not_ready, and nothing is attached', async () => {
+      const t = setup({}, (id) =>
+        id === 'applications.resumeArtifact'
+          ? new ApiError(409, {
+              error: {
+                code: 'conflict',
+                message: 'x',
+                traceId: 't',
+                details: [{ path: 'file', code: 'changed' }],
+              },
+            })
+          : withInline()(id),
+      );
+      await t.fill.onContent(content({ type: 'plan.request' }));
+      expect(await t.fill.onContent(content({ type: 'file.request', fileId: FILE_ID }))).toEqual({
+        error: 'not_ready',
+      });
+    });
   });
 
   describe('resume files (§18)', () => {

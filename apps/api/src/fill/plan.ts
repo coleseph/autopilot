@@ -95,8 +95,18 @@ export async function planInTx(
   applicationId: string,
   formSchema: FormSchema,
   key: UserKey,
+  opts: PlanOptions = {},
 ): Promise<FillPlan> {
-  return (await planWithContext(tx, userId, applicationId, formSchema, key)).plan;
+  return (await planWithContext(tx, userId, applicationId, formSchema, key, opts)).plan;
+}
+
+export interface PlanOptions {
+  /**
+   * The tailored resume (T-704 §8) in place of every uploaded resume the answers attach. `null`
+   * drops them instead: a tailored resume that could not be rendered is never swapped for the
+   * old upload, so a required resume field becomes needs-you.
+   */
+  readonly resume?: FileHandle | null;
 }
 
 /** Everything the plan reads, in one RLS transaction, returning the context too (the Auto preflight reads its trust levels). */
@@ -106,6 +116,7 @@ export async function planWithContext(
   applicationId: string,
   formSchema: FormSchema,
   key: UserKey,
+  opts: PlanOptions = {},
 ): Promise<{ plan: FillPlan; ctx: FillContext }> {
   const answers = await loadReadyAnswers(tx, applicationId);
   const mappings = mappingMap(
@@ -118,11 +129,15 @@ export async function planWithContext(
   const rows = await loadRefRows(tx, userId, refList);
   const fileRows = await loadFileRows(tx, userId, refList);
   const refs = await decryptRefs(tx, userId, key, rows, exactRefs(formSchema, answers, mappings));
+  const override = opts.resume;
   const files = new Map<string, FileHandle>(
-    fileRows.map((f) => [
-      f.ref,
-      { fileId: f.fileId, name: f.name, mimeType: f.mimeType, size: f.size },
-    ]),
+    fileRows.flatMap((f): [string, FileHandle][] =>
+      override === undefined
+        ? [[f.ref, { fileId: f.fileId, name: f.name, mimeType: f.mimeType, size: f.size }]]
+        : override === null
+          ? []
+          : [[f.ref, override]],
+    ),
   );
   const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files });
   return { plan: buildFillPlan(formSchema, ctx), ctx };

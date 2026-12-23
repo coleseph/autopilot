@@ -1,0 +1,48 @@
+/**
+ * Worker instruments (T-718 section 3.2). They sit beside the existing log lines, which stay
+ * (D4): the alarms on `outbox.dead` and `scheduler.stale` keep reading the logs.
+ */
+import { DURATION_BUCKETS_MS, defineCounter, defineHistogram } from '@autopilot/observability';
+
+/** Longer jobs and workflows: up to 30 minutes, in ms. */
+const LONG_BUCKETS_MS = [...DURATION_BUCKETS_MS, 60_000, 300_000, 600_000, 1_800_000];
+
+export const outboxDeliveries = defineCounter({
+  name: 'outbox.deliveries',
+  description: 'Outbox deliveries by topic and outcome',
+  unit: '1',
+  attributes: ['topic', 'outcome'],
+  outcomes: ['ok', 'failed', 'dead', 'lease_lost'],
+});
+
+export const outboxDeliveryDuration = defineHistogram({
+  name: 'outbox.delivery.duration',
+  description: 'Outbox handler time by topic',
+  unit: 'ms',
+  attributes: ['topic'],
+  boundaries: LONG_BUCKETS_MS,
+});
+
+export const schedulerRuns = defineCounter({
+  name: 'scheduler.runs',
+  description: 'Scheduled job runs by job and outcome',
+  unit: '1',
+  attributes: ['job', 'outcome'],
+  outcomes: ['ok', 'failed', 'lease_lost'],
+});
+
+export const schedulerRunDuration = defineHistogram({
+  name: 'scheduler.run.duration',
+  description: 'Scheduled job run time by job',
+  unit: 'ms',
+  attributes: ['job'],
+  boundaries: LONG_BUCKETS_MS,
+});
+
+export const workflowRuns = defineCounter({
+  name: 'workflow.runs',
+  description: 'Workflow executions (a recovery counts again) by workflow and outcome',
+  unit: '1',
+  attributes: ['workflow', 'outcome'],
+  outcomes: ['ok', 'failed'],
+});

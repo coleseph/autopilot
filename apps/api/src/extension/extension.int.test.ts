@@ -22,6 +22,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
+import { AppError } from '@autopilot/contracts';
+import type { RenderedResume } from '../applications/documents-types';
 import { createExtensionService } from './service';
 
 const A = randomUUID();
@@ -79,6 +81,16 @@ const SCHEMA: FormSchema = {
       section: 'demographic',
       sensitivity: 'S3',
     }),
+    // The resume upload (T-704 §8): optional, so a plan without one only skips it.
+    field({
+      key: 'resume',
+      signature: 'gh:resume',
+      label: 'Resume',
+      family: 'file',
+      answerType: 'file',
+      required: false,
+      accept: ['.pdf', '.docx'],
+    }),
   ],
 };
 
@@ -89,6 +101,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
   let appA = '';
   const keyA = new UserKey(A, 1, randomBytes(32));
   const keyB = new UserKey(B, 1, randomBytes(32));
+  /** What the stubbed render answers: no tailored resume unless a test sets one. */
+  let tailored: RenderedResume | null | 'refused' = null;
   const presigned: string[] = [];
 
   const call = (user: string, url: string, body: object) =>
@@ -235,6 +249,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     };
     const extension = createExtensionService({
       db,
+      // No tailored resume in these tests: the uploaded file is attached (T-704 §8 is in
+      // documents.int.test.ts).
+      documents: {
+        ensureResume: () =>
+          tailored === 'refused'
+            ? Promise.reject(
+                new AppError('conflict', 'x', [{ path: 'resume', code: 'too_many_pages' }]),
+              )
+            : Promise.resolve(tailored),
+      },
       keys: { get: (u) => Promise.resolve(u === A ? keyA : keyB) },
       adapters: [greenhouse],
       allowFixtureHosts: false,
@@ -412,6 +436,43 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       payload: { fileId: attached },
     });
     expect([401, 403]).toContain(web.statusCode);
+  });
+
+  it('T-704: an approved plan attaches the tailored resume inline, never the upload in its place', async () => {
+    const fill = async () => {
+      const r = await call(A, '/v1/extension/fill-session', { url: URL_OK });
+      expect(r.statusCode).toBe(200);
+      const ops = r.json<{ plan: { ops: { signature: string; kind: string; file?: unknown }[] } }>()
+        .plan.ops;
+      return ops.find((o) => o.signature === 'gh:resume');
+    };
+    const uploaded = await fill();
+    expect(uploaded).toMatchObject({ kind: 'attach', file: { name: 'cv.pdf' } });
+    expect(uploaded?.file).not.toHaveProperty('delivery');
+
+    const fileId = randomUUID();
+    tailored = {
+      fileId,
+      filename: 'resume.pdf',
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      bytes: Buffer.from('%PDF-1.7'),
+    };
+    expect(await fill()).toMatchObject({
+      kind: 'attach',
+      file: {
+        fileId,
+        name: 'resume.pdf',
+        mimeType: 'application/pdf',
+        size: 8,
+        delivery: 'inline',
+      },
+    });
+
+    // A refused render leaves the field to the user; the old upload is not attached instead.
+    tailored = 'refused';
+    expect(await fill()).toBeUndefined();
+    tailored = null;
   });
 
   it('T-708: fills only an approval that still covers every input', async () => {

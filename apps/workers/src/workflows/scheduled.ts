@@ -39,6 +39,7 @@ import {
 import { currentTraceId, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
 import type { WorkerRole } from './roles.js';
+import { schedulerRunDuration, schedulerRuns } from '../runtime/metrics.js';
 
 export interface ScheduledJob {
   /** `signal` aborts when the run outlives its timeout; a job should stop soon after. */
@@ -92,6 +93,24 @@ export interface SchedulerOptions {
   readonly leaseMarginSeconds?: number;
   /** How often to look for stale jobs and log `scheduler.check`. */
   readonly checkMs?: number;
+}
+
+/**
+ * T-728 D7 (dev/test system test only): every job's period divided by `scale`, with a 1 s floor.
+ * Only periods change. Timeouts, so leases, keep their values, and the stale limit stays at two
+ * real periods, so the run exercises the same scheduler rather than a faster one.
+ */
+export function scaledCadence(scale: number): Record<ScheduledJobName, CadenceSpec> {
+  if (!Number.isInteger(scale) || scale < 1)
+    throw new Error('schedule scale must be a positive integer');
+  const out = {} as Record<ScheduledJobName, CadenceSpec>;
+  for (const [name, spec] of Object.entries(SCHEDULED_JOBS) as [ScheduledJobName, CadenceSpec][])
+    out[name] = {
+      everyMs: Math.max(1000, Math.round(spec.everyMs / scale)),
+      timeoutMs: spec.timeoutMs,
+      staleAfterMs: spec.staleAfterMs ?? spec.everyMs * 2,
+    };
+  return out;
 }
 
 export interface StaleCheck {
@@ -235,6 +254,8 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       durationMs,
       ...(errorCode === null ? {} : { errorCode }),
     };
+    schedulerRuns.add(1, { job: name, outcome });
+    schedulerRunDuration.record(durationMs, { job: name });
     if (outcome === 'ok') opts.log.info('scheduled job ran', fields);
     else opts.log.error('scheduled job did not complete', fields);
   }

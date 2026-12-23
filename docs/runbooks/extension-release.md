@@ -37,6 +37,11 @@ developer machine can upload a build.
    and submits for review with `STAGED_PUBLISH` (warnings block it).
 5. After the store approves, press Publish in the dashboard. Staged builds do not go live by
    themselves.
+6. **If the release changes the plan wire format**, raise the minimum version once the build is
+   live: `pnpm ops:switch min-version <this version>`. Older builds then get "update the
+   extension" instead of a plan they cannot read. Until then they fail closed: the plan schema is
+   strict, so they fill nothing.
+   - T-704 part 3 (#400, `delivery: 'inline'` on resume files) is such a release.
 
 ## When something goes wrong
 
