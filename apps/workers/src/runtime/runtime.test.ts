@@ -4,7 +4,7 @@ import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NotifyDeps } from '../notify/index.js';
+import type { EventDeps, NotifyDeps, QueueLike } from '../notify/index.js';
 import {
   defineWorkflow,
   restrictWorkflowRegistration,
@@ -49,6 +49,7 @@ const full: WorkerWiring = {
     dataExport: def('privacy.export'),
     exportDownloadCleanup: def('privacy.export_download_cleanup'),
     practice: def('coach.practice'),
+    filesScan: def('files.scan'),
     accountDeletion: def('account.deletion'),
   },
   retentionPurge: true,
@@ -67,6 +68,7 @@ const full: WorkerWiring = {
     page: () => undefined,
   },
   notify: {} as NotifyDeps,
+  notifyEvents: { deps: {} as EventDeps, queue: {} as QueueLike },
   gmail: {} as GmailWorker,
   discovery: {
     registry: new ConnectorRegistry([]),
@@ -87,6 +89,7 @@ const WIRED_JOBS = [
 ];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
+  'notify.ses_events',
   'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',

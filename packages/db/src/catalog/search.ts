@@ -4,6 +4,7 @@
  * trigram scores, token coverage and how authoritative the source is.
  */
 import { sql } from 'drizzle-orm';
+import { textArray } from '../sql-arrays.js';
 import type { Tx } from '../tx.js';
 import { normalizeTitle } from '../seed/titles/normalize.js';
 import { parseSeniority } from '../seed/titles/seniority.js';
@@ -78,27 +79,8 @@ function displayTitle(row: Row): string {
   return acronym && typeof first === 'string' ? first : row.title;
 }
 
-/** Ranked title matches for free text. Returns [] for an empty or over-long query. */
-export async function searchTitles(
-  tx: Tx,
-  rawQuery: string,
-  options: { limit?: number } = {},
-): Promise<TitleHit[]> {
-  if (rawQuery.length > MAX_QUERY_LENGTH) return [];
-  const query = normalizeTitle(rawQuery);
-  if (query === '') return [];
-  const limit = Math.min(Math.max(options.limit ?? 10, 1), 50);
-  const result = await tx.execute<Row>(sql`
-    SELECT c.id, c.title, c.normalized, c.family_id, f.name AS family_name, c.onet_code,
-           c.source, c.attribution, c.synonyms,
-           similarity(c.normalized, ${query})::float8 AS sim,
-           word_similarity(${query}, c.normalized)::float8 AS wsim
-      FROM title_catalog c
-      JOIN title_families f ON f.id = c.family_id
-     WHERE c.normalized % ${query} OR ${query} <% c.normalized
-     ORDER BY GREATEST(similarity(c.normalized, ${query}), word_similarity(${query}, c.normalized)) DESC
-     LIMIT ${CANDIDATES}`);
-  const rows = result.rows;
+/** Orders, dedupes and trims the candidate rows for one normalized query. */
+function rankRows(query: string, rows: readonly Row[], limit: number): TitleHit[] {
   const queryTokens = query.split(' ');
   const seen = new Set<string>();
   return rows
@@ -122,4 +104,73 @@ export async function searchTitles(
       seniority: parseSeniority(displayTitle(row)),
       score: Math.round(score * 1000) / 1000,
     }));
+}
+
+const clampLimit = (limit: number | undefined): number => Math.min(Math.max(limit ?? 10, 1), 50);
+
+/** Ranked title matches for free text. Returns [] for an empty or over-long query. */
+export async function searchTitles(
+  tx: Tx,
+  rawQuery: string,
+  options: { limit?: number } = {},
+): Promise<TitleHit[]> {
+  if (rawQuery.length > MAX_QUERY_LENGTH) return [];
+  const query = normalizeTitle(rawQuery);
+  if (query === '') return [];
+  const result = await tx.execute<Row>(sql`
+    SELECT c.id, c.title, c.normalized, c.family_id, f.name AS family_name, c.onet_code,
+           c.source, c.attribution, c.synonyms,
+           similarity(c.normalized, ${query})::float8 AS sim,
+           word_similarity(${query}, c.normalized)::float8 AS wsim
+      FROM title_catalog c
+      JOIN title_families f ON f.id = c.family_id
+     WHERE c.normalized % ${query} OR ${query} <% c.normalized
+     ORDER BY GREATEST(similarity(c.normalized, ${query}), word_similarity(${query}, c.normalized)) DESC
+     LIMIT ${CANDIDATES}`);
+  return rankRows(query, result.rows, clampLimit(options.limit));
+}
+
+/**
+ * T-714 §5: `searchTitles` for many queries in one statement (unnest plus a lateral candidate scan
+ * per distinct query, the same candidate scan as `searchTitles`). The result maps each raw query to
+ * its hits; an empty or over-long query maps to []. map.int and batch.int tests pin the two equal.
+ */
+export async function searchTitlesMany(
+  tx: Tx,
+  rawQueries: readonly string[],
+  options: { limit?: number } = {},
+): Promise<Map<string, TitleHit[]>> {
+  const limit = clampLimit(options.limit);
+  const normalized = new Map<string, string>();
+  for (const raw of rawQueries) {
+    normalized.set(raw, raw.length > MAX_QUERY_LENGTH ? '' : normalizeTitle(raw));
+  }
+  const distinct = [...new Set([...normalized.values()].filter((q) => q !== ''))];
+  const byQuery = new Map<string, Row[]>();
+  if (distinct.length > 0) {
+    const result = await tx.execute<Row & { query: string }>(sql`
+      SELECT q.query, c.*
+        FROM unnest(${textArray(distinct)}) AS q(query)
+        CROSS JOIN LATERAL (
+          SELECT c.id, c.title, c.normalized, c.family_id, f.name AS family_name, c.onet_code,
+                 c.source, c.attribution, c.synonyms,
+                 similarity(c.normalized, q.query)::float8 AS sim,
+                 word_similarity(q.query, c.normalized)::float8 AS wsim
+            FROM title_catalog c
+            JOIN title_families f ON f.id = c.family_id
+           WHERE c.normalized % q.query OR q.query <% c.normalized
+           ORDER BY GREATEST(similarity(c.normalized, q.query),
+                             word_similarity(q.query, c.normalized)) DESC
+           LIMIT ${CANDIDATES}) c`);
+    for (const row of result.rows) {
+      const list = byQuery.get(row.query);
+      if (list === undefined) byQuery.set(row.query, [row]);
+      else list.push(row);
+    }
+  }
+  const out = new Map<string, TitleHit[]>();
+  for (const [raw, query] of normalized) {
+    out.set(raw, query === '' ? [] : rankRows(query, byQuery.get(query) ?? [], limit));
+  }
+  return out;
 }

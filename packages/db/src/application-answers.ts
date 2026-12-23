@@ -2,7 +2,9 @@
  * application_answers repository (T-404 section 5). Call inside withUserTx (RLS) or, from a worker
  * that has no user session, withSystemTx. S3 values are never written here, only references.
  */
+import type { Actor } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
+import { reviseIfApproved } from './approval.js';
 import type { Tx } from './tx.js';
 
 export type AnswerDecision = 'stored' | 'derive' | 'compose_text' | 'skip_optional' | 'needs_you';
@@ -23,6 +25,11 @@ export interface ApplicationAnswerRow {
   /** Issue codes and paths only, never text. */
   readonly validatorReport: unknown;
   readonly promptVersion: string | null;
+  /**
+   * Who writes the answer. An approved application goes back to review first (T-708 section 11):
+   * the approval did not cover this answer. Defaults to the answer-preparation worker.
+   */
+  readonly actor?: Actor;
 }
 
 /** The application does not exist or is not the user's. */
@@ -38,6 +45,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /** One row per (application, field): a re-run replaces the earlier decision. Throws ApplicationNotOwnedError for another user's application. */
 export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): Promise<void> {
   if (!row.factIds.every((id) => UUID.test(id))) throw new Error('fact ids must be uuids');
+  await reviseIfApproved(tx, {
+    applicationId: row.applicationId,
+    actor: row.actor ?? 'worker:answer_prep',
+    reason: 'answers_changed',
+    trace: { traceId: null },
+  });
   const factIds = row.factIds.length === 0 ? null : `{${row.factIds.join(',')}}`;
   // The application must be the user's: a foreign key ignores RLS, so ownership is checked here
   // and the row is only written when the application belongs to `userId`.
