@@ -34,6 +34,8 @@ export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> 
         ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
         VOYAGE_API_KEY: fakeApiKey('voyage'),
         CONTACT_KEYS: key32(7),
+        CLAMD_HOST: 'clamd.autopilot.internal',
+        CLAMD_PORT: '3310',
         KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
         KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
         STRIPE_SECRET_KEY: fakeStripeKey('test'),
