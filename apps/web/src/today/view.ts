@@ -55,7 +55,10 @@ function section(
       id: a.id,
       title: a.title,
       company: a.company,
-      href: a.state === 'awaiting_review' ? `/review/${a.id}` : `/applications/${a.id}`,
+      href:
+        a.state === 'awaiting_review' || a.state === 'approved'
+          ? `/review/${a.id}`
+          : `/applications/${a.id}`,
       note: note(a),
     })),
     more: Math.max(0, sorted.length - SECTION_CAP),
@@ -65,11 +68,13 @@ function section(
 export function buildToday(apps: readonly PipelineApplication[], now: Date): TodayView {
   return {
     oneTap: section(
-      apps.filter((a) => a.state === 'awaiting_review'),
+      apps.filter((a) => a.state === 'awaiting_review' || a.state === 'approved'),
       (a) =>
-        a.strength === null
-          ? 'Ready for your review.'
-          : `Ready for your review. Strength ${String(Math.round(a.strength))} of 100.`,
+        a.state === 'approved'
+          ? 'Approved, ready to submit.'
+          : a.strength === null
+            ? 'Ready for your review.'
+            : `Ready for your review. Strength ${String(Math.round(a.strength))} of 100.`,
     ),
     interviews: section(
       apps.filter((a) => a.state === 'interview_requested'),

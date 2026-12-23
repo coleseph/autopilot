@@ -123,6 +123,7 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
+import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { notificationsSubscribePush, notificationsUnsubscribePush } from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
@@ -181,6 +182,9 @@ export const routes = {
   'agents.approveAction': agentsActionApprove,
   'agents.rejectAction': agentsActionReject,
   'agents.executeAction': agentsActionExecute,
+  'insights.list': insightsList,
+  'insights.accept': insightsAccept,
+  'insights.dismiss': insightsDismiss,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,

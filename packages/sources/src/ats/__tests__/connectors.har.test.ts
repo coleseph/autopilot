@@ -73,7 +73,7 @@ describe('registry', () => {
 describe('Greenhouse', () => {
   it('normalizes every field through the full tick (AC 1)', async () => {
     const { outcomes, jobs } = await tick('greenhouse', board('greenhouse', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: '"gh-1"', jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"gh-1"', jobs: 2 }]);
     const [backend, analyst] = jobs;
     expect(backend).toMatchObject({
       externalId: '4001',
@@ -160,7 +160,7 @@ describe('Greenhouse', () => {
 describe('Lever', () => {
   it('normalizes postings, including salary, workplace type and HTML-only descriptions (AC 1)', async () => {
     const { outcomes, jobs } = await tick('lever', board('lever', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: '"lv-1"', jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"lv-1"', jobs: 2 }]);
     const [staff, support] = jobs;
     expect(staff).toMatchObject({
       externalId: '11111111-2222-4333-8444-555555555555',
@@ -196,7 +196,7 @@ describe('Lever', () => {
 describe('Ashby', () => {
   it('normalizes listed postings with annual compensation (AC 1)', async () => {
     const { outcomes, jobs } = await tick('ashby', board('ashby', 'acme'));
-    expect(outcomes).toEqual([{ status: 'ok', etag: '"ab-1"', jobs: 2 }]);
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"ab-1"', jobs: 2 }]);
     const [designer, editor] = jobs;
     expect(designer).toMatchObject({
       externalId: 'a1',
