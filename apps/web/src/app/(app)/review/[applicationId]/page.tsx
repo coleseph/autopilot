@@ -15,6 +15,11 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** After approving at phone width: where to submit (T-732 §5). */
+const HANDOFF_PHONE =
+  "Open Autopilot in Chrome on your computer to submit. It's at the top of your list.";
+const HANDOFF_DESKTOP = 'It will open in the extension for you to submit.';
+
 interface Props {
   readonly params: Promise<{ applicationId: string }>;
 }
@@ -190,7 +195,12 @@ function ReviewBody({ view }: { view: ReviewView }) {
       <section aria-labelledby="decide-h">
         <h2 id="decide-h">Decide</h2>
         {view.approved ? (
-          <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
+          <>
+            <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
+            {/* Where to submit, by screen width only, never the user agent (T-732 §5). */}
+            <p className="ap-phone-only">{HANDOFF_PHONE}</p>
+            <p className="ap-desktop-only">{HANDOFF_DESKTOP}</p>
+          </>
         ) : (
           <>
             {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
