@@ -52,6 +52,7 @@ export * from './contacts.js';
 export * from './notify.js';
 export * from './cover-approval.js';
 export * from './llm-batches.js';
+export * from './enrich-batch.js';
 export * from './review-actions.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';

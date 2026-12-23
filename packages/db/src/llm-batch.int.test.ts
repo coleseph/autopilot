@@ -3,7 +3,19 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
-import { closeLlmBatch, listOpenLlmBatches, recordLlmBatch } from './llm-batches.js';
+import {
+  batchCandidates,
+  loadBatchJobs,
+  markJobsInBatch,
+  markJobsPending,
+  releaseBatchJobs,
+} from './enrich-batch.js';
+import {
+  closeLlmBatch,
+  listFinishedBatches,
+  listOpenLlmBatches,
+  recordLlmBatch,
+} from './llm-batches.js';
 import { releaseBudget, reserveSharedBudget, settleBudget } from './llm-budget.js';
 import { withSystemTx } from './tx.js';
 import {
@@ -277,5 +289,161 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
       );
       expect(j.rows[0]?.enrich_batch_id).toBeNull();
     });
+  });
+});
+
+describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', () => {
+  let tdb: TestDatabase;
+  let db: Database;
+  const batchScope = { scope: 'enrich_batch' as const, reason: 'test', traceId: 't-713b' };
+  const disc = { scope: 'discovery' as const, reason: 'test', traceId: 't-713b' };
+  let titleId = '';
+  let companyId = '';
+  let n = 0;
+
+  const makeJob = async (opts: {
+    level?: string;
+    status?: string;
+    description?: string | null;
+    title?: string;
+    closed?: boolean;
+    batch?: string | null;
+    hash?: string;
+  }): Promise<string> => {
+    n += 1;
+    const r = await tdb.pool.query<{ id: string }>(
+      `INSERT INTO jobs (title, company_id, terms_flags, content_hash, title_id, description_text,
+                         enrich_level, enrich_status, closed_at, enrich_batch_id)
+       VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        opts.title ?? 'Engineer',
+        companyId,
+        TERMS,
+        opts.hash ?? `hash${String(n)}`,
+        titleId,
+        opts.description === undefined ? `Posting ${String(n)}` : opts.description,
+        opts.level ?? 'basic',
+        opts.status ?? 'done',
+        opts.closed === true ? new Date() : null,
+        opts.batch ?? null,
+      ],
+    );
+    return r.rows[0]?.id ?? '';
+  };
+  const newBatch = async (state = 'submitted', group?: string): Promise<string> => {
+    const r = await tdb.pool.query<{ id: string }>(
+      `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count, state)
+       VALUES ('extractRequirements', $1, $2, $3, 1, $4) RETURNING id`,
+      [`msgbatch_${randomUUID().replaceAll('-', '')}`, randomUUID(), group ?? randomUUID(), state],
+    );
+    return r.rows[0]?.id ?? '';
+  };
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    db = createDatabase(tdb.pool);
+    const fam = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO title_families (name, track) VALUES ('T-713b db', 'tech') RETURNING id",
+    );
+    const t = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Batch Title', 'batch title', $1) RETURNING id",
+      [fam.rows[0]?.id],
+    );
+    titleId = t.rows[0]?.id ?? '';
+    const c = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO companies (name) VALUES ('Batch Co') RETURNING id",
+    );
+    companyId = c.rows[0]?.id ?? '';
+  });
+  afterAll(async () => {
+    await tdb.drop();
+  });
+
+  it('selects only open, unmarked basic jobs of the demanded titles that the gateway would accept', async () => {
+    const ok = await makeJob({});
+    await makeJob({ level: 'full' });
+    await makeJob({ status: 'pending' });
+    await makeJob({ closed: true });
+    await makeJob({ description: null });
+    await makeJob({ description: '   ' });
+    await makeJob({ description: 'x'.repeat(60_001) });
+    await makeJob({ title: '  ' });
+    await makeJob({ batch: await newBatch() });
+    const cachedHash = 'already-enriched';
+    await makeJob({ hash: cachedHash });
+    await tdb.pool.query(
+      `INSERT INTO job_enrichments (content_hash, enrichment_version, requirements, knockouts, prompt_versions, cost_usd_micros)
+       VALUES ($1, 7, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 0)`,
+      [cachedHash],
+    );
+    const found = await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 50));
+    expect(found.map((j) => j.id)).toEqual([ok]);
+    expect(await withSystemTx(db, disc, (tx) => batchCandidates(tx, [], 7, 50))).toEqual([]);
+    expect(await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 0))).toEqual([]);
+  });
+
+  it('marks a job once, and a marked job is no longer a candidate', async () => {
+    const job = await makeJob({});
+    const b = await newBatch();
+    expect(await withSystemTx(db, disc, (tx) => markJobsInBatch(tx, [job], b))).toEqual([job]);
+    const other = await newBatch();
+    expect(await withSystemTx(db, disc, (tx) => markJobsInBatch(tx, [job], other))).toEqual([]);
+    const found = await withSystemTx(db, disc, (tx) => batchCandidates(tx, [titleId], 7, 500));
+    expect(found.map((j) => j.id)).not.toContain(job);
+    expect((await withSystemTx(db, disc, (tx) => loadBatchJobs(tx, [b]))).map((j) => j.id)).toEqual(
+      [job],
+    );
+  });
+
+  it('releases a collected set to pending, and only unmarks a closed job or an expired set', async () => {
+    const b = await newBatch('collected');
+    const open = await makeJob({ batch: b });
+    const closed = await makeJob({ batch: b, closed: true });
+    const back = await withSystemTx(db, disc, (tx) =>
+      releaseBatchJobs(tx, [open, closed], { upgrade: true }),
+    );
+    expect(back).toEqual([open]);
+    const rows = await tdb.pool.query<{ id: string; enrich_status: string; marked: boolean }>(
+      'SELECT id, enrich_status, enrich_batch_id IS NOT NULL AS marked FROM jobs WHERE id = ANY($1)',
+      [[open, closed]],
+    );
+    const by = new Map(rows.rows.map((r) => [r.id, r]));
+    expect(by.get(open)).toMatchObject({ enrich_status: 'pending', marked: false });
+    expect(by.get(closed)).toMatchObject({ enrich_status: 'done', marked: false });
+
+    const lost = await newBatch('expired');
+    const stays = await makeJob({ batch: lost });
+    expect(
+      await withSystemTx(db, disc, (tx) => releaseBatchJobs(tx, [stays], { upgrade: false })),
+    ).toEqual([]);
+    const after = await tdb.pool.query<{ enrich_status: string; marked: boolean }>(
+      'SELECT enrich_status, enrich_batch_id IS NOT NULL AS marked FROM jobs WHERE id = $1',
+      [stays],
+    );
+    expect(after.rows[0]).toMatchObject({ enrich_status: 'done', marked: false });
+  });
+
+  it('markJobsPending touches only open, unmarked basic jobs', async () => {
+    const a = await makeJob({});
+    const full = await makeJob({ level: 'full' });
+    const marked = await makeJob({ batch: await newBatch() });
+    expect(await withSystemTx(db, disc, (tx) => markJobsPending(tx, [a, full, marked]))).toEqual([
+      a,
+    ]);
+  });
+
+  it('lists a finished set only when every batch of its group is closed and jobs are still marked', async () => {
+    const group = randomUUID();
+    const first = await newBatch('collected', group);
+    const second = await newBatch('submitted', group);
+    const job = await makeJob({ batch: first });
+    const list = () => withSystemTx(db, batchScope, (tx) => listFinishedBatches(tx, 50));
+    expect((await list()).map((f) => f.id)).not.toContain(first);
+    await tdb.pool.query("UPDATE llm_batches SET state = 'collected' WHERE id = $1", [second]);
+    expect((await list()).find((f) => f.id === first)).toEqual({ id: first, lost: false });
+    await tdb.pool.query("UPDATE llm_batches SET state = 'expired' WHERE id = $1", [second]);
+    expect((await list()).find((f) => f.id === first)).toEqual({ id: first, lost: true });
+    await tdb.pool.query('UPDATE jobs SET enrich_batch_id = NULL WHERE id = $1', [job]);
+    expect((await list()).map((f) => f.id)).not.toContain(first);
   });
 });

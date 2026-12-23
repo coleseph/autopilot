@@ -405,6 +405,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     enrich: { data, gateway },
+    // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
+    ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
     dedupe: true,
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
