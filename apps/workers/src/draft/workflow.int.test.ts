@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   createDataAccess,
+  gateAutoLaneOnCover,
   loadApplicationDraft,
   resolveNeedsYouItem,
   type DataAccess,
@@ -208,6 +209,21 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       [id],
     );
     expect(audit).toEqual([{ reason: 'cover_template_unapproved', actor: 'system:draft' }]);
+  });
+
+  it('the lane gate is idempotent: a replay writes no second audit row (note 2)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('auto', newProfile);
+    await run(id);
+    const again = await data.withUserTx(user, (tx) =>
+      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, traceId: null }),
+    );
+    expect(again).toBe('moved'); // already routed: only a `drafted` row is touched
+    const audit = await q<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE target_id = $1 AND action = 'application.lane_demoted'",
+      [id],
+    );
+    expect(audit[0]?.n).toBe(1);
   });
 
   it('Auto with no letter keeps its lane even on a new profile', async () => {

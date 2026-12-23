@@ -445,6 +445,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
           expect(await current()).toBe(false);
         });
 
+        it('another user’s fact id is never stored, so it cannot enter the fingerprint', async () => {
+          const other = randomUUID();
+          await tdb.pool.query(
+            'INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)',
+            [other, `w_${other}`, `${other}@x.test`],
+          );
+          const foreign = await q(
+            'INSERT INTO experience_facts (user_id, text) VALUES ($1, $2) RETURNING id',
+            [other, 'Not yours.'],
+          );
+          await withUserTx(db, user, (tx) =>
+            saveApplicationDraft(tx, {
+              userId: user,
+              applicationId: appId,
+              resume: { roles: [] },
+              citedFactIds: [cited, foreign],
+            }),
+          );
+          const stored = await tdb.pool.query<{ ids: string[] }>(
+            'SELECT cited_fact_ids AS ids FROM application_drafts WHERE application_id = $1',
+            [appId],
+          );
+          expect(stored.rows[0]?.ids).toEqual([cited]);
+          // The save revised the beforeEach approval; approve this draft again.
+          await step('approve');
+          expect(await current()).toBe(true);
+          await tdb.pool.query("UPDATE experience_facts SET text = 'Changed.' WHERE id = $1", [
+            foreign,
+          ]);
+          await tdb.pool.query('DELETE FROM experience_facts WHERE id = $1', [foreign]);
+          expect(await current()).toBe(true);
+        });
+
         it('a touch that leaves the cited fact saying the same, or an uncited edit, keeps it', async () => {
           // The embedding pass and verification move updated_at without changing what it says.
           await tdb.pool.query(

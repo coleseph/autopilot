@@ -57,7 +57,10 @@ export async function saveApplicationDraft(tx: Tx, input: DraftInput): Promise<v
     VALUES (${input.userId}, ${input.applicationId}, ${JSON.stringify(input.resume)}::jsonb,
             ${input.coverLetter === undefined || input.coverLetter === null ? null : JSON.stringify(input.coverLetter)}::jsonb,
             ${JSON.stringify(input.fieldLabels ?? {})}::jsonb, ${input.promptVersion ?? null},
-            ${citedFactIdsArray(input.citedFactIds)})
+            ARRAY(SELECT f.id FROM experience_facts f
+                   WHERE f.user_id = ${input.userId}
+                     AND f.id = ANY (${citedFactIdsArray(input.citedFactIds)})
+                   ORDER BY f.id))
     ON CONFLICT (application_id) DO UPDATE
        SET resume = EXCLUDED.resume, cover_letter = EXCLUDED.cover_letter,
            field_labels = EXCLUDED.field_labels, prompt_version = EXCLUDED.prompt_version,
@@ -110,7 +113,11 @@ export async function gateAutoLaneOnCover(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** Sorted, distinct and checked, as a Postgres uuid[] literal bound as one parameter. */
+/**
+ * Checked, as a Postgres uuid[] bound as one parameter. The column has no foreign key, so the
+ * insert keeps only ids of this user's own facts (watchdog note 1): a foreign id can never enter
+ * the approval fingerprint.
+ */
 function citedFactIdsArray(ids: readonly string[]) {
   if (!ids.every((id) => UUID.test(id))) throw new Error('cited fact ids must be uuids');
   const list = [...new Set(ids.map((id) => id.toLowerCase()))].sort();
