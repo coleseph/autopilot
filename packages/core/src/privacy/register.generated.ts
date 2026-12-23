@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0f9b928615c921c9082fb0d342f7f366b3f46ed7c1b37b45bc8663f9df1d503c';
+export const REGISTER_HASH = '878ac82a0b18c5803d709180fd0ff45755de4805d02e5801c744053a5cac67c2';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1690,6 +1690,41 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'refresh_interval_s',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_modified',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_sweep_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1955,6 +1990,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'ghost_reasons',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
         cls: 'S0',
         flags: '',
       },
@@ -2574,6 +2614,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'approval_inputs',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -2632,6 +2677,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'client_key',
         cls: 'S1',
         flags: '',
       },
@@ -2746,6 +2796,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_client_key',
         cls: 'S1',
         flags: '',
       },

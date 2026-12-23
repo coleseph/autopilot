@@ -10,8 +10,11 @@ import { sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
 import type { Tx } from './tx.js';
 
-/** States in which answers are prepared: the user reviews them or fills the form themselves. */
-export const PREPARE_STATES = ['awaiting_review', 'manual_prep'] as const;
+/**
+ * States in which answers are prepared: the user reviews them or fills the form themselves. An
+ * answer written while `approved` sends the application back to review (T-708).
+ */
+export const PREPARE_STATES = ['awaiting_review', 'approved', 'manual_prep'] as const;
 
 export interface PrepApplication {
   readonly id: string;

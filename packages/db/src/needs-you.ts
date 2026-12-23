@@ -325,6 +325,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       factIds: [],
       validatorReport: { source: 'needs_you', mode: kind },
       promptVersion: null,
+      actor: `user:${item.user_id}`,
     });
     stored = r.text;
   } else if (r.action === 'done') {

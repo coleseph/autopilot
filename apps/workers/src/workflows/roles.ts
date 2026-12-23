@@ -101,6 +101,11 @@ export const SCHEDULED_JOB_ROLES = Object.freeze({
    * role and runs in the general service.
    */
   'discovery.closed_job_sweep': 'general',
+  /**
+   * T-717: drains the SES bounce and complaint queue into the email suppression list. It sits with
+   * the sender (the general service), holds no data key and deletes nothing.
+   */
+  'notify.ses_events': 'general',
 } as const satisfies Record<string, WorkerRole>);
 export type ScheduledJobName = keyof typeof SCHEDULED_JOB_ROLES;
 

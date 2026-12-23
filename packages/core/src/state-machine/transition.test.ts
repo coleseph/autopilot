@@ -29,6 +29,8 @@ const inputFor = (event: ApplicationEvent) => ({
   ...(event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane'
     ? { reason: 'missing_answer' as const }
     : {}),
+  ...(event === 'skip' ? { reason: 'skip_other' as const } : {}),
+  ...(event === 'revise' ? { reason: 'draft_edited' as const } : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
   ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
 });
@@ -73,7 +75,13 @@ describe('doc 04 section 4 edges', () => {
     edge('drafted', 'route_to_lane', 'awaiting_review', 'one_tap'),
     edge('drafted', 'route_to_lane', 'auto_ready', 'auto'),
     edge('drafted', 'route_to_lane', 'manual_prep', 'manual'),
-    edge('awaiting_review', 'start_submit', 'submitting'),
+    edge('awaiting_review', 'approve', 'approved'),
+    edge('approved', 'revise', 'awaiting_review'),
+    edge('approved', 'start_submit', 'submitting'),
+    edge('approved', 'mark_submitted_manually', 'submitted'),
+    edge('awaiting_review', 'skip', 'skipped'),
+    edge('approved', 'skip', 'skipped'),
+    edge('manual_prep', 'skip', 'skipped'),
     edge('auto_ready', 'start_submit', 'submitting'),
     edge('submitting', 'submit_succeeded', 'submitted'),
     edge('submitting', 'submit_failed_retryable', 'failed_retryable'),
@@ -106,7 +114,143 @@ describe('doc 04 section 4 edges', () => {
       actor,
       resumeTo: state,
     });
-    expect(resumed.to).toBe(state);
+    // T-708: needs-you changed the answers, so an approval is not resumed.
+    expect(resumed.to).toBe(state === 'approved' ? 'awaiting_review' : state);
+  });
+});
+
+describe('review actions (T-708)', () => {
+  const codeOf = (fn: () => unknown): string | undefined => {
+    try {
+      fn();
+      return undefined;
+    } catch (err) {
+      return (err as InvalidTransitionError).code;
+    }
+  };
+
+  it('approve emits application.approved with ids only', () => {
+    const r = transition(app('awaiting_review'), { event: 'approve', actor });
+    expect(r.to).toBe('approved');
+    expect(r.effects).toEqual([
+      { topic: 'application.approved', payload: { applicationId: APP, userId: USER } },
+    ]);
+  });
+
+  it.each(['system', 'worker:draft', 'agent:outreach'] as const)(
+    'only the user approves (%s refused)',
+    (other) => {
+      expect(
+        codeOf(() => transition(app('awaiting_review'), { event: 'approve', actor: other })),
+      ).toBe('actor_not_allowed');
+    },
+  );
+
+  it('approve takes no reason', () => {
+    expect(
+      codeOf(() =>
+        transition(app('awaiting_review'), { event: 'approve', actor, reason: 'user_action' }),
+      ),
+    ).toBe('reason_not_allowed');
+  });
+
+  it('nothing submits unapproved One-tap work', () => {
+    expect(codeOf(() => transition(app('awaiting_review'), inputFor('start_submit')))).toBe(
+      'edge_not_allowed',
+    );
+  });
+
+  it('revise comes from the user or a worker, with what changed', () => {
+    for (const a of [actor, 'worker:answer_prep'] as const) {
+      const r = transition(app('approved'), {
+        event: 'revise',
+        actor: a,
+        reason: 'answers_changed',
+      });
+      expect(r.to).toBe('awaiting_review');
+      expect(r.effects).toEqual([]);
+    }
+    expect(
+      codeOf(() =>
+        transition(app('approved'), { event: 'revise', actor: 'system', reason: 'draft_edited' }),
+      ),
+    ).toBe('actor_not_allowed');
+    expect(
+      codeOf(() =>
+        transition(app('approved'), {
+          event: 'revise',
+          actor: 'agent:outreach',
+          reason: 'draft_edited',
+        }),
+      ),
+    ).toBe('actor_not_allowed');
+    expect(codeOf(() => transition(app('approved'), { event: 'revise', actor }))).toBe(
+      'reason_required',
+    );
+    expect(
+      codeOf(() => transition(app('approved'), { event: 'revise', actor, reason: 'skip_other' })),
+    ).toBe('reason_not_allowed');
+  });
+
+  it.each(['awaiting_review', 'approved', 'manual_prep'] as const)(
+    'a user skip from %s needs a skip reason',
+    (state) => {
+      expect(codeOf(() => transition(app(state), { event: 'skip', actor }))).toBe(
+        'reason_required',
+      );
+      expect(
+        codeOf(() => transition(app(state), { event: 'skip', actor, reason: 'user_action' })),
+      ).toBe('reason_required');
+      expect(transition(app(state), { event: 'skip', actor, reason: 'skip_location' }).reason).toBe(
+        'skip_location',
+      );
+    },
+  );
+
+  it('skip reasons belong to user skips; revise reasons to revise', () => {
+    expect(
+      codeOf(() =>
+        transition(app('matched'), { event: 'skip', actor: 'system', reason: 'skip_other' }),
+      ),
+    ).toBe('actor_not_allowed');
+    expect(
+      codeOf(() =>
+        transition(app('drafted'), {
+          event: 'raise_needs_you',
+          actor,
+          reason: 'skip_company',
+        }),
+      ),
+    ).toBe('reason_not_allowed');
+    expect(
+      codeOf(() =>
+        transition(app('drafted'), {
+          event: 'raise_needs_you',
+          actor,
+          reason: 'answers_changed',
+        }),
+      ),
+    ).toBe('reason_not_allowed');
+    // A skip from discovery needs no reason (the user never saw a draft).
+    expect(transition(app('matched'), { event: 'skip', actor }).to).toBe('skipped');
+  });
+
+  it('an undo never lands back in approved', () => {
+    const r = transition(app('submitted'), {
+      event: 'undo_observed_submit',
+      actor,
+      undoTo: 'approved',
+    });
+    expect(r.to).toBe('awaiting_review');
+  });
+
+  it('only approve enters approved', () => {
+    const into = APPLICATION_STATES.flatMap((s) =>
+      APPLICATION_EVENTS.filter(
+        (e) => TRANSITIONS[e].from.includes(s) && TRANSITIONS[e].to === 'approved',
+      ),
+    );
+    expect([...new Set(into)]).toEqual(['approve']);
   });
 });
 

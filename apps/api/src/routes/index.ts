@@ -25,6 +25,7 @@ import { registerNotifyRoutes } from '../notify/routes';
 import { registerOutreachRoutes } from '../outreach/routes';
 import { registerPracticeRoutes } from '../practice/routes';
 import { registerAgentRoutes } from '../agents/routes';
+import { registerNotificationsRoutes } from '../notifications/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
 export function registerRoutes(app: FastifyInstance): void {
@@ -33,6 +34,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerFileRoutes(app);
   registerProfileRoutes(app);
   registerSupportRoutes(app);
+  registerNotificationsRoutes(app);
   registerAuthRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);

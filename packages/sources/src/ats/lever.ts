@@ -16,7 +16,7 @@ import type {
   NormalizedJob,
   SourceConnector,
 } from '../core/connector.js';
-import { assertSlug, defined, getJson, parseDate, publicApiTerms } from './common.js';
+import { assertSlug, defined, getJson, parseDate, publicApiTerms, validators } from './common.js';
 import { htmlToText } from './html.js';
 
 export const LEVER_SOURCE = 'lever_api';
@@ -82,7 +82,7 @@ export const leverConnector: SourceConnector = {
       client,
       `https://api.lever.co/v0/postings/${assertSlug(board.slug)}?mode=json`,
       'lever list',
-      board.etag,
+      board,
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
@@ -90,7 +90,7 @@ export const leverConnector: SourceConnector = {
     return {
       notModified: false,
       postings: postings.map((p) => ({ externalId: p.id, url: p.hostedUrl, payload: p })),
-      ...(res.etag === undefined ? {} : { etag: res.etag }),
+      ...validators(res),
     };
   },
 

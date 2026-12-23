@@ -12,6 +12,7 @@ import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
 import type { PrivacyService } from './privacy/types';
 import type { ProfilesService } from './profiles/types';
+import type { NotificationsService } from './notifications/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { CatalogService } from './catalog/service';
@@ -97,6 +98,7 @@ export interface AppDeps {
   privacy: PrivacyService;
   onboarding: OnboardingService;
   support: SupportService;
+  notifications: NotificationsService;
   voice: VoiceService;
   preferences: PreferencesService;
   catalog: CatalogService;

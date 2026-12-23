@@ -103,6 +103,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
     ]);
@@ -146,6 +147,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
       'rejected',

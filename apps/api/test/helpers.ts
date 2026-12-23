@@ -16,6 +16,7 @@ import { createFilesService } from '../src/files/service';
 import { createEicarScanner } from '@autopilot/files';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
+import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -112,6 +113,12 @@ export const fakeSupport: SupportService = {
   list: () => Promise.resolve([FAKE_GRANT]),
   revoke: () => Promise.resolve(FAKE_GRANT),
   activity: () => Promise.resolve({ items: [], nextBefore: null }),
+};
+
+/** Static notifications service for route-level tests; the real one is exercised in notifications.int.test.ts. */
+export const fakeNotifications: NotificationsService = {
+  subscribePush: () => Promise.resolve({ id: R1 }),
+  unsubscribePush: () => Promise.resolve({ removed: true }),
 };
 
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
@@ -511,6 +518,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     privacy: fakePrivacy,
     onboarding: fakeOnboarding,
     support: fakeSupport,
+    notifications: fakeNotifications,
     voice: fakeVoice,
     preferences: fakePreferences,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },

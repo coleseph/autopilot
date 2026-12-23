@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { ApplicationNotOwnedError } from './application-answers.js';
+import { reviseIfApproved } from './approval.js';
 import type { Tx } from './tx.js';
 
 export interface DraftInput {
@@ -24,14 +25,26 @@ export interface DraftRow {
   readonly resume: unknown;
   readonly coverLetter: unknown;
   readonly fieldLabels: Readonly<Record<string, string>>;
+  /** T-708: the version an approval names. */
+  readonly version: number;
 }
 
-/** One draft per application; a new run replaces the earlier one. */
+/**
+ * One draft per application; a new run replaces the earlier one. The version always moves forward
+ * (never back to 1), so an approval of an earlier draft can never match the new one (T-708), and
+ * an approved application goes back to review.
+ */
 export async function saveApplicationDraft(tx: Tx, input: DraftInput): Promise<void> {
   const own = await tx.execute(
     sql`SELECT 1 FROM applications WHERE id = ${input.applicationId} AND user_id = ${input.userId}`,
   );
   if (own.rows.length === 0) throw new ApplicationNotOwnedError();
+  await reviseIfApproved(tx, {
+    applicationId: input.applicationId,
+    actor: 'worker:draft',
+    reason: 'draft_edited',
+    trace: { traceId: null },
+  });
   await tx.execute(sql`
     INSERT INTO application_drafts (user_id, application_id, resume, cover_letter, field_labels, prompt_version)
     VALUES (${input.userId}, ${input.applicationId}, ${JSON.stringify(input.resume)}::jsonb,
@@ -39,21 +52,33 @@ export async function saveApplicationDraft(tx: Tx, input: DraftInput): Promise<v
             ${JSON.stringify(input.fieldLabels ?? {})}::jsonb, ${input.promptVersion ?? null})
     ON CONFLICT (application_id) DO UPDATE
        SET resume = EXCLUDED.resume, cover_letter = EXCLUDED.cover_letter,
-           field_labels = EXCLUDED.field_labels, prompt_version = EXCLUDED.prompt_version`);
+           field_labels = EXCLUDED.field_labels, prompt_version = EXCLUDED.prompt_version,
+           version = application_drafts.version + 1, last_client_key = NULL`);
 }
 
-type DraftSql = { resume: unknown; cover_letter: unknown; field_labels: Record<string, string> };
+type DraftSql = {
+  resume: unknown;
+  cover_letter: unknown;
+  field_labels: Record<string, string>;
+  version: number;
+};
 
 export async function loadApplicationDraft(
   tx: Tx,
   applicationId: string,
 ): Promise<DraftRow | null> {
   const res = await tx.execute<DraftSql>(sql`
-    SELECT resume, cover_letter, field_labels FROM application_drafts WHERE application_id = ${applicationId}`);
+    SELECT resume, cover_letter, field_labels, version
+      FROM application_drafts WHERE application_id = ${applicationId}`);
   const r = res.rows[0];
   return r === undefined
     ? null
-    : { resume: r.resume, coverLetter: r.cover_letter, fieldLabels: r.field_labels };
+    : {
+        resume: r.resume,
+        coverLetter: r.cover_letter,
+        fieldLabels: r.field_labels,
+        version: r.version,
+      };
 }
 
 export interface ReviewAnswerRow {

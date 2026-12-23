@@ -56,22 +56,63 @@ export function jsonBody(res: FetchResult, what: string): unknown {
   }
 }
 
+/** The validators a conditional list request sends (T-714 §3.3); null means none stored. */
+export interface ListValidators {
+  readonly etag: string | null;
+  readonly lastModified?: string | null | undefined;
+}
+
 export async function getJson(
   client: DiscoveryClient,
   url: string,
   what: string,
-  etag: string | null,
+  cond: ListValidators,
   signal?: AbortSignal,
-): Promise<{ notModified: true } | { notModified: false; json: unknown; etag?: string }> {
+): Promise<
+  | { notModified: true }
+  | { notModified: false; json: unknown; etag?: string; lastModified?: string }
+> {
+  const ifModifiedSince = safeLastModified(cond.lastModified ?? undefined);
   const res = await client.fetch(
-    { url, accept: 'application/json', ...(etag === null ? {} : { etag }) },
+    {
+      url,
+      accept: 'application/json',
+      ...(cond.etag === null ? {} : { etag: cond.etag }),
+      ...(ifModifiedSince === undefined ? {} : { lastModified: ifModifiedSince }),
+    },
     signal,
   );
   if (res.notModified) return { notModified: true };
   return {
     notModified: false,
     json: jsonBody(res, what),
+    ...validators(res),
+  };
+}
+
+/** RFC 9110 IMF-fixdate, the only Last-Modified form we echo back (the obsolete forms are dropped). */
+const HTTP_DATE =
+  /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+export const MAX_LAST_MODIFIED_LENGTH = 64;
+
+/**
+ * A third-party Last-Modified we may send back as If-Modified-Since: an IMF-fixdate of at most 64
+ * characters, or nothing. Anything else is dropped, which only costs the board a conditional.
+ */
+export function safeLastModified(value: string | undefined): string | undefined {
+  if (value === undefined || value.length > MAX_LAST_MODIFIED_LENGTH) return undefined;
+  return HTTP_DATE.test(value) ? value : undefined;
+}
+
+/** The response validators to store for the next conditional request. */
+export function validators(res: { readonly etag?: string; readonly lastModified?: string }): {
+  etag?: string;
+  lastModified?: string;
+} {
+  const lastModified = safeLastModified(res.lastModified);
+  return {
     ...(res.etag === undefined ? {} : { etag: res.etag }),
+    ...(lastModified === undefined ? {} : { lastModified }),
   };
 }
 
