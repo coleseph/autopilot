@@ -74,4 +74,26 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
       ).toBe(true);
     }
   });
+
+  it('puts worker-only filters on the two worker log groups alone (stack resource cap)', () => {
+    const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
+      (f) => (f as { Properties: Props }).Properties,
+    );
+    const groups = (event: string) =>
+      filters
+        .filter((f) => String(f['FilterPattern']).includes(`"${event}"`))
+        .map((f) => JSON.stringify(f['LogGroupName']));
+    for (const event of ['scheduler.check', 'scheduler.stale', 'outbox.dead']) {
+      const found = groups(event);
+      expect(found, event).toHaveLength(2);
+      expect(
+        found.some((g) => g.includes('ComputeWorkers')),
+        event,
+      ).toBe(true);
+      expect(
+        found.some((g) => g.includes('ComputePrivacyWorkers')),
+        event,
+      ).toBe(true);
+    }
+  });
 });

@@ -26,6 +26,11 @@ export interface ObservabilityProps {
   readonly config: EnvConfig;
   readonly key: kms.IKey;
   readonly logGroups: readonly logs.ILogGroup[];
+  /**
+   * The worker log groups (general and privacy). Events only workers log (scheduler, outbox) get
+   * their metric filters here alone: the platform stack is near CloudFormation's 500 resource cap.
+   */
+  readonly workerLogGroups: readonly logs.ILogGroup[];
   readonly loadBalancer: elbv2.IApplicationLoadBalancer;
 }
 
@@ -102,9 +107,13 @@ export class Observability extends Construct {
       pattern: string,
       namespace: string,
       metricName: string,
-      extra: { metricValue?: string; dimensions?: Record<string, string> } = {},
+      extra: {
+        metricValue?: string;
+        dimensions?: Record<string, string>;
+        workersOnly?: boolean;
+      } = {},
     ): void => {
-      props.logGroups.forEach((group, i) => {
+      (extra.workersOnly ? props.workerLogGroups : props.logGroups).forEach((group, i) => {
         new logs.CfnMetricFilter(this, `${name}${i}`, {
           logGroupName: group.logGroupName,
           filterPattern: pattern,
@@ -177,25 +186,25 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.outboxFailed),
       NS.workers,
       'OutboxFailed',
-      {
-        dimensions: { Topic: '$.queue' },
-      },
+      { dimensions: { Topic: '$.queue' }, workersOnly: true },
     );
-    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
+    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead', {
+      workersOnly: true,
+    });
     // Scheduled jobs (T-703): successful and failed runs per job.
     filter(
       'SchedulerOk',
       `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "ok" }`,
       NS.workers,
       'SchedulerRunOk',
-      { dimensions: { Job: '$.component' } },
+      { dimensions: { Job: '$.component' }, workersOnly: true },
     );
     filter(
       'SchedulerFailed',
       `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome != "ok" }`,
       NS.workers,
       'SchedulerRunFailed',
-      { dimensions: { Job: '$.component' } },
+      { dimensions: { Job: '$.component' }, workersOnly: true },
     );
     // Stale-job checks (T-703 AC 2): the scheduler logs a check line every minute and a stale
     // line per registered job without a success in two periods. Jobs not wired have no row.
@@ -204,31 +213,35 @@ export class Observability extends Construct {
       `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "abandoned" }`,
       NS.workers,
       'SchedulerAbandoned',
+      { workersOnly: true },
     );
     filter(
       'SchedulerCheck',
       metricFilterPattern(METRIC_EVENTS.schedulerCheck),
       NS.workers,
       'SchedulerCheck',
-      { dimensions: { Role: '$.role' } },
+      { dimensions: { Role: '$.role' }, workersOnly: true },
     );
     filter(
       'SchedulerDisabled',
       metricFilterPattern(METRIC_EVENTS.schedulerDisabled),
       NS.workers,
       'SchedulerDisabled',
+      { workersOnly: true },
     );
     filter(
       'SchedulerStale',
       metricFilterPattern(METRIC_EVENTS.schedulerStale),
       NS.workers,
       'SchedulerStale',
+      { workersOnly: true },
     );
     filter(
       'NotifySenderUnavailable',
       metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
       NS.workers,
       'NotifySenderUnavailable',
+      { workersOnly: true },
     );
 
     filter(
@@ -242,13 +255,14 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
       NS.workers,
       'CrawlBudgetUnavailable',
+      { workersOnly: true },
     );
     filter(
       'CrawlHostBudgetUsed',
       metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
       NS.workers,
       'CrawlHostBudgetUsed',
-      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' } },
+      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
     );
     filter(
       'LlmBudgetSettleFailed',
