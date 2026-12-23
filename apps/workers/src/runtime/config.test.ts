@@ -195,3 +195,16 @@ describe('T-728 dev object directory and local extraction', () => {
     expect(cfg.RESUME_EXTRACT_LOCAL).toBe('1');
   });
 });
+
+describe('T-728 scripted model answers (LLM_MODE=scripted)', () => {
+  const origin = 'http://127.0.0.1:4100';
+  it('is taken in dev with a loopback fixture network, and refused everywhere else', () => {
+    const env = { ...devEnv('general'), LLM_MODE: 'scripted', FIXTURE_NETWORK_ORIGIN: origin };
+    expect(loadWorkerConfig(env).LLM_MODE).toBe('scripted');
+    expect(paths({ ...env, FIXTURE_NETWORK_ORIGIN: undefined })).toEqual(['LLM_MODE']);
+    expect(paths({ ...env, NODE_ENV: 'production' })).toContain('LLM_MODE');
+    expect(
+      paths({ ...stagingEnv('general'), LLM_MODE: 'scripted', FIXTURE_NETWORK_ORIGIN: origin }),
+    ).toContain('LLM_MODE');
+  });
+});

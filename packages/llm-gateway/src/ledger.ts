@@ -4,6 +4,7 @@
  * Rows carry no prompt or completion text.
  */
 import type { Effort, ModelId } from './models.js';
+import type { TransportKind } from './transport.js';
 
 /** Embedding calls share the ledger; their model is not a chat model and they have no effort. */
 export type LedgerModel = ModelId | 'voyage-4-lite';
@@ -37,6 +38,8 @@ export interface LedgerRow {
   readonly cacheHit: boolean;
   readonly outcome: LedgerOutcome;
   readonly traceId: string | null;
+  /** Which transport answered; `scripted` rows come only from the system test and cost nothing. */
+  readonly transport?: TransportKind;
 }
 
 export interface LedgerStore {

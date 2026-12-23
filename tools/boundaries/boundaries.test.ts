@@ -42,6 +42,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('documents-depends-only-on-contracts-and-core');
   });
 
+  it('fails when production code imports the scripted model answers (T-728)', () => {
+    expect(cruise('bad').out).toContain('no-production-imports-fixtures');
+  });
+
   it('fails when the resume sandbox imports a workspace package (T-203)', () => {
     expect(cruise('bad').out).toContain('resume-sandbox-isolated');
   });

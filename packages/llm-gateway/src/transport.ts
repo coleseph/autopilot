@@ -12,6 +12,12 @@ export interface TransportRequest {
   /** Stable key of (route, prompt hash, model, effort, maxTokens, canonical input). */
   readonly fixtureKey: string;
   readonly promptVersion: string;
+  /**
+   * The route's validated input, exactly the declared fields that `user` was rendered from (S3 and
+   * never-LLM sources are refused when the route is defined). Only the scripted transport reads it;
+   * live and replay send or look up by `user` and `fixtureKey`.
+   */
+  readonly input?: Readonly<Record<string, unknown>>;
 }
 
 export type StopReason =
@@ -54,8 +60,10 @@ export interface BatchTransport {
   cancel(batchId: string): Promise<void>;
 }
 
+export type TransportKind = 'live' | 'replay' | 'record' | 'scripted';
+
 export interface ModelTransport {
-  readonly kind: 'live' | 'replay' | 'record';
+  readonly kind: TransportKind;
   send(request: TransportRequest): Promise<TransportResponse>;
   readonly batch?: BatchTransport;
 }

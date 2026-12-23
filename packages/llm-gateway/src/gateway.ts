@@ -27,7 +27,7 @@ import {
 import { cacheKey, type ResponseCache } from './cache.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
-import { costMicros, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
+import { costOf, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
 import type { LlmRoute } from './route.js';
 import {
   DEFAULT_RETRY,
@@ -134,6 +134,7 @@ async function writeLedger<O>(
     cacheHit: outcome === 'cache_hit',
     outcome,
     traceId: call.rt.traceId(),
+    transport: call.rt.transport.kind,
   });
 }
 
@@ -144,7 +145,7 @@ async function fail<O>(
   err: LlmGatewayError,
   usage?: TokenUsage,
 ): Promise<never> {
-  const cost = usage === undefined ? 0 : costMicros(call.route.model, usage);
+  const cost = usage === undefined ? 0 : costOf(call.rt.transport.kind, call.route.model, usage);
   await closeHold(call, cost);
   await writeLedger(call, outcome, usage ?? ZERO, cost);
   throw err;
@@ -299,6 +300,7 @@ function buildRequest<O>(call: Call<O>): TransportRequest {
     outputJsonSchema: route.outputJsonSchema,
     fixtureKey: call.fixtureKey,
     promptVersion: route.prompt.version,
+    input: call.input,
   };
 }
 
@@ -333,7 +335,7 @@ async function execute<O>(call: Call<O>): Promise<LlmResult<O>> {
     await closeHold(call, 0);
     throw err;
   }
-  const cost = costMicros(call.route.model, response.usage);
+  const cost = costOf(call.rt.transport.kind, call.route.model, response.usage);
   await closeHold(call, cost);
   await writeLedger(call, 'ok', response.usage, cost);
   if (key !== null) await call.rt.cache?.set(key, output, { route: call.route.name });
