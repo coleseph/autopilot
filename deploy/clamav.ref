@@ -1,0 +1,4 @@
+# The upstream ClamAV image the scanner runs (T-702 decision 10), pinned by digest and mirrored into
+# our registry by the deploy workflow (tools/deploy/push-images.sh). amd64 only: upstream publishes no
+# arm64 build (checked 2026-12-23). To update: pick a new digest, change this line, review the diff.
+clamav/clamav@sha256:8681c5ff4167d092926bf9a677d55a52d495850b64284407292f75b81d79c78e

@@ -119,6 +119,13 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
+        // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
+        ...(i.notify === undefined || env === 'prod'
+          ? {}
+          : {
+              NOTIFY_ALLOW_EMAILS: services.notifyAllowEmails,
+              NOTIFY_ALLOW_USER_IDS: services.notifyAllowUserIds,
+            }),
       };
     case 'privacyWorkers':
       return {

@@ -282,3 +282,13 @@ describe('the mail stack depends on the platform, never the reverse', () => {
     expect(dev.dependencies).toContain(withMail.stacks.dev.platform);
   });
 });
+
+describe('vapid public key', () => {
+  const cfg = (v: string) =>
+    loadConfig('dev', (k) => (k === 'devVapidPublicKey' ? v : undefined)).services.vapidPublicKey;
+  it('accepts 87 base64url characters and refuses anything else', () => {
+    expect(cfg('B'.repeat(87))).toBe('B'.repeat(87));
+    expect(() => cfg('B'.repeat(43))).toThrow(/87-character/);
+    expect(() => cfg(`${'B'.repeat(86)}=`)).toThrow();
+  });
+});
