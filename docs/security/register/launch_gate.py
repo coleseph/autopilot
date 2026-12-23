@@ -559,6 +559,111 @@ EVIDENCE = {
     "V10.5.4": [
         {"kind": "provider", "provider": "WorkOS"},
     ],
+    # T-510 G1 batch 2 (T-006, T-108): encoding, API platform, TLS, secrets, images.
+    "V1.1.1": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V1.1.1"},
+    ],
+    "V1.1.2": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V1.1.2 and V1.2.3"},
+        {"kind": "test", "path": "apps/admin/src/admin.unit.test.ts", "name": "escapes interpolated values and leaves nothing to inject"},
+    ],
+    "V1.2.3": [
+        {"kind": "test", "path": "apps/web/src/lib/asvs-encoding.test.ts", "name": "T-510: test for ASVS V1.1.2 and V1.2.3"},
+        {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources"},
+    ],
+    "V1.5.2": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V15.3.6 and V1.5.2"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "non-JSON content type returns 415"},
+    ],
+    "V2.1.1": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "3. Schemas (S2)"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "generated openapi.json and client match committed files"},
+    ],
+    "V4.1.1": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V4.1.1"},
+    ],
+    "V4.1.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "has no plain-HTTP listener and a WAF on the load balancer"},
+    ],
+    "V6.3.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "test", "path": "packages/db/src/bootstrap.test.ts", "name": "creates the migrator login with IAM only, never a password or superuser"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "no stack creates IAM users or access keys"},
+    ],
+    "V8.1.1": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "2. Route contract and authorization (AC 1, S1)"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "every operation carries its authz policy and every contract is in the table"},
+    ],
+    "V8.1.2": [
+        {"kind": "doc", "path": "docs/design/T-108.md", "heading": "3. Schemas (S2)"},
+        {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "shows consented grants and their scoped views, audited"},
+    ],
+    "V8.2.3": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "undeclared response field is stripped"},
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
+    ],
+    "V12.2.2": [
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "is not built without the domain, certificates and WorkOS values"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "every HTTPS listener negotiates only TLS 1.2 and 1.3 with the modern cipher policy"},
+    ],
+    "V12.3.2": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V12.3.2"},
+        {"kind": "test", "path": "packages/db/src/pool-auth.test.ts", "name": "reads the CA bundle from the default path and carries the region"},
+    ],
+    "V12.3.4": [
+        {"kind": "test", "path": "tools/build/dockerfiles.test.ts", "name": "ships the RDS CA bundle at the default path"},
+        {"kind": "test", "path": "infra/test/attempt-api.test.ts", "name": "refuses to build without the internal certificate"},
+    ],
+    "V13.1.1": [
+        {"kind": "doc", "path": "docs/legal/subprocessors.md", "heading": "Subprocessors"},
+        {"kind": "doc", "path": "docs/design/T-702.md", "heading": "5.5 Security groups"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+    ],
+    "V13.2.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "G11: the privacy service runs as PrivacyWorkersTaskRole"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the API and worker task roles connect, each as its own cache user alone"},
+    ],
+    "V13.2.3": [
+        {"kind": "test", "path": "packages/db/src/bootstrap.test.ts", "name": "creates the migrator login with IAM only, never a password or superuser"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "only IAM users get in: default is off"},
+    ],
+    "V13.2.4": [
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "apps/api/src/main.int.test.ts", "name": "installs the egress guard before composing: employer hosts are refused"},
+        {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
+    ],
+    "V13.3.1": [
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "injects only secrets the service may read, and each is a JSON field"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "keeps secrets out of the plain environment"},
+    ],
+    "V13.3.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "T-508 / ADR-0026: each execution role injects only its own secrets"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the KV key secret is injected into the API only"},
+    ],
+    "V13.4.1": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V13.4.1"},
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V13.4.3 and V13.4.1"},
+    ],
+    "V13.4.3": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V13.4.3 and V13.4.1"},
+    ],
+    "V14.2.2": [
+        {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "every response has the security headers, errors included"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "is serverless Valkey 8 in the isolated subnets, on our KMS key, with no snapshots"},
+    ],
+    "V15.2.3": [
+        {"kind": "test", "path": "tools/build/asvs-images.test.ts", "name": "T-510: test for ASVS V15.2.3"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-728: no task definition names a dev/test-only setting"},
+        {"kind": "test", "path": "apps/api/test/meta.test.ts", "name": "/openapi.json is served outside prod and is a 404 in prod"},
+    ],
+    "V15.3.6": [
+        {"kind": "test", "path": "apps/api/test/asvs-platform.test.ts", "name": "T-510: test for ASVS V15.3.6 and V1.5.2"},
+    ],
+    "V16.4.2": [
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "task role is denied deleting or reconfiguring logs"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "S4: a multi-region, validated, encrypted trail writes to an Object Lock bucket"},
+    ],
 }
 
 # --------------------------------------------------------------------------------------------
@@ -647,12 +752,11 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
-    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
-     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
-                "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
-                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session "
-                "and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill "
-                "(PRs 229, 246); left: minimum extension version (PR 223)."},
+    {"id": "CO-8", "sourcePr": None, "status": "done", "fixPr": 223,
+     "summary": "Global kill switches the incident runbook marked as gaps, all built: agents pause and "
+                "auto.kill (ops:switch, PR 218), bulk session and pairing revoke floors (ops:revoke, "
+                "PR 230), SubmitGate reads auto.kill (PRs 229, 246), minimum extension version "
+                "(ops:switch min-version, PR 223)."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
