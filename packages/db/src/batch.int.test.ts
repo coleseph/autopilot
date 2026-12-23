@@ -10,6 +10,7 @@ import { chunks, WRITE_CHUNK } from './batch.js';
 import { mapTitlesToCatalog, mapTitleToCatalog } from './catalog/map.js';
 import { createDatabase, type Database } from './client.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
+import { InvalidReferenceError } from './experience.js';
 import { getEnrichment, getEnrichments, insertEnrichment } from './enrichment.js';
 import { saveMatches, type ScoredResult } from './match-repo.js';
 import { importTitleCatalog } from './seed/titles/import.js';
@@ -204,7 +205,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     const statements = await withUserTx(db, user, async (tx) => {
       const c = counting(tx);
       const out = await saveMatches(c.tx, user, profile, scored, []);
-      expect(out).toEqual({ upserted: 500, filteredExisting: 0 });
+      expect(out).toEqual({ upserted: 500, filteredExisting: 0, removedClosed: 0 });
       return c.count();
     });
     expect(statements).toBeLessThanOrEqual(2);
@@ -235,7 +236,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
         [...scored.slice(0, 1), ...scored.slice(0, 1)],
         filtered,
       );
-      expect(out).toEqual({ upserted: 1, filteredExisting: 2 });
+      expect(out).toEqual({ upserted: 1, filteredExisting: 2, removedClosed: 0 });
       return c.count();
     });
     expect(second).toBe(3);
@@ -257,6 +258,29 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     await expect(
       withUserTx(db, randomUUID(), (tx) => saveMatches(tx, randomUUID(), profile, scored, [])),
     ).rejects.toThrow();
+
+    // T-705 section 6: the closed-job delete runs inside the ownership statement, so it must scope
+    // itself. Another user naming this profile removes nothing, even when the error is caught and
+    // the transaction commits; the owner's next save removes the closed job's match.
+    await tdb.pool.query('UPDATE jobs SET closed_at = now() WHERE id = $1', [jobIds[0]]);
+    const stranger = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO users (workos_user_id, email) VALUES ('batch-other', 'other@example.test') RETURNING id",
+      )
+    ).rows[0]?.id as string;
+    const refused = await withUserTx(db, stranger, (tx) =>
+      saveMatches(tx, stranger, profile, [], []).then(
+        () => 'saved',
+        (e: unknown) => (e instanceof InvalidReferenceError ? 'refused' : 'error'),
+      ),
+    );
+    expect(refused).toBe('refused');
+    const kept = await tdb.pool.query('SELECT 1 FROM matches WHERE job_id = $1', [jobIds[0]]);
+    expect(kept.rows).toHaveLength(1);
+    const own = await withUserTx(db, user, (tx) => saveMatches(tx, user, profile, [], []));
+    expect(own.removedClosed).toBe(1);
+    const gone = await tdb.pool.query('SELECT 1 FROM matches WHERE job_id = $1', [jobIds[0]]);
+    expect(gone.rows).toHaveLength(0);
   });
 
   it('upserts 600 embeddings in 6 statements of 100', async () => {

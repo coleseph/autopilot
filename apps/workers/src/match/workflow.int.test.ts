@@ -4,7 +4,14 @@
  * checkpoints that hold no user data (TM-DB-06). Part 3: the rerank step over a scripted model.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, enqueueMatchRefresh, listMatches, type DataAccess } from '@autopilot/db';
+import {
+  createDataAccess,
+  enqueueMatchRefresh,
+  enqueueOnboardingMatches,
+  listMatches,
+  requestMatchRefresh,
+  type DataAccess,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -395,5 +402,120 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       { payload: { userId: A, profileId: profileA } },
       { payload: { userId: A, profileId: profileA } },
     ]);
+  });
+
+  describe('T-705 part 1: refresh bookkeeping', () => {
+    const profileState = async (id: string) =>
+      (
+        await q<{
+          requested: Date | null;
+          enqueued: Date | null;
+          matched: Date | null;
+        }>(
+          `SELECT match_requested_at AS requested, match_enqueued_at AS enqueued,
+                  last_matched_at AS matched FROM profiles WHERE id = $1`,
+          [id],
+        )
+      ).rows[0];
+
+    it("records the run's start on the database clock as last_matched_at", async () => {
+      await q('UPDATE profiles SET last_matched_at = NULL WHERE id = $1', [profileA]);
+      const before = (await q<{ t: Date }>('SELECT now() AS t')).rows[0]?.t ?? new Date(0);
+      await run(A, profileA);
+      const after = (await q<{ t: Date }>('SELECT now() AS t')).rows[0]?.t ?? new Date(0);
+      const matched = (await profileState(profileA))?.matched ?? null;
+      expect(matched).not.toBeNull();
+      expect(matched?.getTime()).toBeGreaterThanOrEqual(before.getTime());
+      expect(matched?.getTime()).toBeLessThanOrEqual(after.getTime());
+    });
+
+    it('never moves last_matched_at backwards', async () => {
+      const future = new Date(Date.now() + 3_600_000);
+      await q('UPDATE profiles SET last_matched_at = $2 WHERE id = $1', [profileA, future]);
+      await run(A, profileA);
+      expect((await profileState(profileA))?.matched?.getTime()).toBe(future.getTime());
+      await q('UPDATE profiles SET last_matched_at = NULL WHERE id = $1', [profileA]);
+    });
+
+    it("removes the profile's matches on a job that closed since the last run", async () => {
+      await run(A, profileA);
+      const good = jobs['good'] ?? '';
+      expect((await rows(profileA)).some((m) => m.jobId === good)).toBe(true);
+      await q('UPDATE jobs SET closed_at = now() WHERE id = $1', [good]);
+      try {
+        await run(A, profileA);
+        expect((await rows(profileA)).some((m) => m.jobId === good)).toBe(false);
+      } finally {
+        await q('UPDATE jobs SET closed_at = NULL WHERE id = $1', [good]);
+      }
+    });
+
+    it('keeps a match an application points to when its job closes, and the run succeeds', async () => {
+      await run(A, profileA);
+      const applied = jobs['vector'] ?? '';
+      const matchId = await one('SELECT id FROM matches WHERE profile_id = $1 AND job_id = $2', [
+        profileA,
+        applied,
+      ]);
+      expect(matchId).not.toBe('');
+      const app = await one(
+        "INSERT INTO applications (user_id, profile_id, state, lane, ats, job_id, match_id) VALUES ($1, $2, 'queued', 'one_tap', 'greenhouse', $3, $4) RETURNING id",
+        [A, profileA, applied, matchId],
+      );
+      await q("UPDATE matches SET status = 'skipped' WHERE profile_id = $1 AND job_id = $2", [
+        profileA,
+        jobs['knockout'],
+      ]);
+      await q('UPDATE jobs SET closed_at = now() WHERE id = ANY($1::uuid[])', [
+        [applied, jobs['knockout']],
+      ]);
+      try {
+        expect(await run(A, profileA)).toMatchObject({ status: 'done' });
+        const kept = await q('SELECT 1 FROM matches WHERE id = $1', [matchId]);
+        expect(kept.rows).toHaveLength(1);
+        // A skipped match on a closed job with no application goes (design section 6).
+        expect((await rows(profileA)).some((m) => m.jobId === jobs['knockout'])).toBe(false);
+      } finally {
+        await q('DELETE FROM applications WHERE id = $1', [app]);
+        await q('UPDATE jobs SET closed_at = NULL WHERE id = ANY($1::uuid[])', [
+          [applied, jobs['knockout']],
+        ]);
+      }
+    });
+
+    it("stamps match_requested_at on the user's own active profiles only", async () => {
+      const archived = await one(
+        "INSERT INTO profiles (user_id, name, archived_at) VALUES ($1, 'Old', now()) RETURNING id",
+        [A],
+      );
+      const other = await one(
+        "INSERT INTO profiles (user_id, name, is_default) VALUES ($1, 'B main', true) RETURNING id",
+        [B],
+      );
+      expect(await data.withUserTx(A, (tx) => requestMatchRefresh(tx, A, []))).toBe(0);
+      expect(await data.withUserTx(A, (tx) => requestMatchRefresh(tx, A, [other]))).toBe(0);
+      expect(await data.withUserTx(A, (tx) => requestMatchRefresh(tx, A, 'all'))).toBe(1);
+      expect((await profileState(profileA))?.requested).not.toBeNull();
+      expect((await profileState(archived))?.requested).toBeNull();
+      expect((await profileState(other))?.requested).toBeNull();
+      // Under B's own transaction, A's profiles are not visible (RLS), so nothing is stamped.
+      await q('UPDATE profiles SET match_requested_at = NULL WHERE id = $1', [profileA]);
+      expect(await data.withUserTx(B, (tx) => requestMatchRefresh(tx, A, [profileA]))).toBe(0);
+      expect((await profileState(profileA))?.requested).toBeNull();
+    });
+
+    it('enqueues onboarding once per profile ever and stamps match_enqueued_at', async () => {
+      await q('UPDATE profiles SET match_enqueued_at = NULL WHERE id = $1', [profileA]);
+      expect(await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A))).toBe(1);
+      const stamped = (await profileState(profileA))?.enqueued;
+      expect(stamped).not.toBeNull();
+      expect(await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A))).toBe(0);
+      // A repeat that enqueues nothing does not move the stamp.
+      expect((await profileState(profileA))?.enqueued?.getTime()).toBe(stamped?.getTime());
+      const keys = await q<{ k: string }>(
+        "SELECT idempotency_key AS k FROM outbox WHERE idempotency_key LIKE '%:onboarding'",
+      );
+      expect(keys.rows).toEqual([{ k: `match_profile:${profileA}:onboarding` }]);
+    });
   });
 });

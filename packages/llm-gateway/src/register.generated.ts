@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '946ac119fe4648fb19c73fbd5f459ec45b3e98294d7faa1dadcaf2dacc33512f';
+export const REGISTER_HASH = '0442e2d267a3f02de103b6bc1abb61130a5fdce6a01591c925e6821e8bb6263a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -835,6 +835,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profiles.fit_threshold': { cls: 'S1', flags: '' },
   'profiles.id': { cls: 'S1', flags: '' },
   'profiles.is_default': { cls: 'S1', flags: '' },
+  'profiles.last_matched_at': { cls: 'S1', flags: '' },
+  'profiles.match_enqueued_at': { cls: 'S1', flags: '' },
+  'profiles.match_requested_at': { cls: 'S1', flags: '' },
   'profiles.name': { cls: 'S1', flags: 'F' },
   'profiles.updated_at': { cls: 'S1', flags: '' },
   'profiles.user_id': { cls: 'S1', flags: '' },
@@ -1078,6 +1081,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'users.email': { cls: 'S2', flags: 'N' },
   'users.email_verified_at': { cls: 'S1', flags: '' },
   'users.id': { cls: 'S1', flags: '' },
+  'users.last_active_at': { cls: 'S1', flags: '' },
   'users.legal_name': { cls: 'S2', flags: 'N' },
   'users.phone': { cls: 'S2', flags: 'N' },
   'users.plus_tag': { cls: 'S1', flags: '' },

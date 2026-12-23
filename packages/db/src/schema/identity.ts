@@ -32,6 +32,7 @@ export const users = pgTable(
     /** Set while a provider-reported identity link awaits the user's confirmation (T-103, TM-AUT-02). */
     authLinkPending: boolean('auth_link_pending').notNull().default(false), // S1
     deletedAt: timestamp('deleted_at', TZ), // S1
+    lastActiveAt: timestamp('last_active_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
