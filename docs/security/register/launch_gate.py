@@ -503,6 +503,12 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/workers/src/privacy/external/hooks.int.test.ts", "name": "revokes the grant, unpublishes the site and deletes the WorkOS user, for that user only"},
         {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "ends a session at once when the member is disabled"},
     ],
+    "V2.1.2": [
+        {"kind": "doc", "path": "docs/security/cross-field-rules.md", "heading": "How cross-field rules are validated"},
+        {"kind": "test", "path": "apps/api/test/asvs-crossfield.test.ts", "name": "T-510: test for ASVS V2.1.2 experience end_before_start and current_with_end"},
+        {"kind": "test", "path": "packages/core/src/preferences/preferences.test.ts", "name": "floor may not exceed target"},
+        {"kind": "test", "path": "packages/core/src/answers/self-id.test.ts", "name": "validates choices and keeps declining on its own"},
+    ],
     "V7.4.4": [
         {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
         {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
