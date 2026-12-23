@@ -62,6 +62,8 @@ function setup(over: Partial<FillDeps> = {}, reply: (id: string) => unknown = ()
   const local = fakeArea();
   let clock = 1_000_000;
   const sendToTab = vi.fn<FillDeps['sendToTab']>(() => Promise.resolve({ title: 'Engineer' }));
+  const opened: string[] = [];
+  const notices: unknown[] = [];
   const fill = createFillController({
     api,
     session,
@@ -71,11 +73,22 @@ function setup(over: Partial<FillDeps> = {}, reply: (id: string) => unknown = ()
     now: () => clock,
     fetch: vi.fn<typeof fetch>(() => Promise.reject(new Error('no fetch'))),
     filesOrigin: FILES,
+    appOrigin: 'https://app.autopilot.test',
+    openTab: (url) => {
+      opened.push(url);
+      return Promise.resolve();
+    },
+    notifyPanel: (m) => {
+      notices.push(m);
+      return Promise.resolve();
+    },
     ...over,
   });
   return {
     fill,
     calls,
+    opened,
+    notices,
     session,
     local,
     sendToTab,
@@ -124,6 +137,74 @@ describe('background fill controller (T-408 part 3b)', () => {
       const t = setup({}, () => err);
       expect(await t.fill.onContent(content({ type: 'plan.request' }))).toEqual({ error: code });
     }
+  });
+
+  it('T-708: an unapproved draft tells the panel and opens only its own review page', async () => {
+    const unapproved = (details: unknown[]) =>
+      new ApiError(409, {
+        error: { code: 'conflict', message: 'x', traceId: 't', details },
+      } as never);
+    const t = setup({}, () =>
+      unapproved([
+        { path: 'state', code: 'awaiting_review' },
+        { path: 'applicationId', code: APP },
+      ]),
+    );
+    // Nothing to open before a refusal.
+    expect(await t.fill.openReview(7)).toEqual({ error: 'not_ready' });
+    expect(await t.fill.onContent(content({ type: 'plan.request' }))).toEqual({
+      error: 'not_ready',
+      state: 'awaiting_review',
+    });
+    // The panel hears ids and enums only: no application id.
+    expect(t.notices).toEqual([{ type: 'fill.notice', tabId: 7, notice: 'awaiting_review' }]);
+    expect(await t.fill.openReview(8)).toEqual({ error: 'not_ready' });
+    expect(await t.fill.openReview(7)).toEqual({ ok: true });
+    expect(t.opened).toEqual([`https://app.autopilot.test/review/${APP}`]);
+
+    // A malformed id or another state never records a review target.
+    for (const details of [
+      [
+        { path: 'state', code: 'awaiting_review' },
+        { path: 'applicationId', code: '../admin' },
+      ],
+      [
+        { path: 'state', code: 'submitted' },
+        { path: 'applicationId', code: APP },
+      ],
+      [{ path: 'state', code: '<b>x</b>' }],
+    ]) {
+      const u = setup({}, () => unapproved(details));
+      const r = await u.fill.onContent(content({ type: 'plan.request' }));
+      expect(r).toMatchObject({ error: 'not_ready' });
+      expect(u.notices).toEqual([]);
+      expect(await u.fill.openReview(7)).toEqual({ error: 'not_ready' });
+    }
+  });
+
+  it('T-708: once approved, a new plan clears the review target', async () => {
+    let approved = false;
+    const t = setup({}, (id) =>
+      approved
+        ? fillSession(id)
+        : new ApiError(409, {
+            error: {
+              code: 'conflict',
+              message: 'x',
+              traceId: 't',
+              details: [
+                { path: 'state', code: 'awaiting_review' },
+                { path: 'applicationId', code: APP },
+              ],
+            },
+          }),
+    );
+    await t.fill.onContent(content({ type: 'plan.request' }));
+    approved = true;
+    expect(await t.fill.onContent(content({ type: 'plan.request' }))).toMatchObject({
+      type: 'plan',
+    });
+    expect(await t.fill.openReview(7)).toEqual({ error: 'not_ready' });
   });
 
   it('refuses a plan that fails the wire schema', async () => {

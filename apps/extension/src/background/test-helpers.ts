@@ -61,6 +61,7 @@ export function fakeChrome(
 ) {
   const listeners: Listener[] = [];
   const opened: string[] = [];
+  const notices: unknown[] = [];
   const session = fakeSession();
   const local = fakeArea();
   const chrome: ChromeApi = {
@@ -68,6 +69,10 @@ export function fakeChrome(
       id: EXT_ID,
       getURL: (p) => `chrome-extension://${EXT_ID}/${p}`,
       getManifest: () => ({ version: EXT_VERSION }),
+      sendMessage: (msg) => {
+        notices.push(msg);
+        return Promise.resolve(undefined);
+      },
       onMessage: {
         addListener: (cb) => {
           listeners.push(cb);
@@ -85,7 +90,7 @@ export function fakeChrome(
     },
     sidePanel: { setPanelBehavior: () => Promise.resolve() },
   };
-  return { chrome, listeners, session, local, opened };
+  return { chrome, listeners, session, local, opened, notices };
 }
 
 export const testCrypto = webcrypto as unknown as CryptoLike;
