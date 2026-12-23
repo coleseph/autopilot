@@ -289,6 +289,17 @@ describe('services stack', () => {
       for (const name of ['KMS_NOTIFY_KEY_ID', 'NOTIFY_KEYS', ...Object.keys(notify)])
         expect(without[name], name).toBeUndefined();
     });
+    it('workers outside prod get the recipient allow-list and ENV staging, prod gets neither list', () => {
+      const dev = plainEnvironment('workers', { ...inputs, notify });
+      expect(dev).toHaveProperty('NOTIFY_ALLOW_EMAILS');
+      expect(dev).toHaveProperty('NOTIFY_ALLOW_USER_IDS');
+      expect(dev.ENV).toBe('staging');
+      expect(plainEnvironment('workers', inputs)).not.toHaveProperty('NOTIFY_ALLOW_EMAILS');
+      const prod = { ...inputs, notify, config: { ...config, name: 'prod' as const } };
+      const prodEnv = plainEnvironment('workers', prod);
+      expect(prodEnv.ENV).toBe('prod');
+      expect(prodEnv).not.toHaveProperty('NOTIFY_ALLOW_EMAILS');
+    });
     it('api with notifications gets the notify key and the public VAPID key', () => {
       const vapid = 'B'.repeat(87);
       const env = plainEnvironment('api', { ...inputs, notify, vapidPublicKey: vapid });
