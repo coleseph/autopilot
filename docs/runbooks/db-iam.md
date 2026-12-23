@@ -11,7 +11,7 @@ Design: docs/design/T-702.md section 6.
 | admin             | `autopilot_support_login`  | `autopilot_support`    |
 | migrate task      | `autopilot_migrator_login` | `autopilot_migrator`   |
 
-The first four are created by migration 0056 (and given `rds_iam` where that role exists). The migrator
+The first four are created by migration 0057 (and given `rds_iam` where that role exists). The migrator
 login is created once by hand.
 
 ## Service settings
@@ -31,7 +31,7 @@ download, compare with AWS's published list, replace the file and update this ha
    `DB_SSL_CA_FILE`). It creates `autopilot_migrator_login` and, as the master, the `vector` and `pg_trgm`
    extensions, so the migrator never needs `rds_superuser` (it is never granted, and a test asserts
    the bootstrap never mentions it). It grants `rds_iam` to the migrator WITH ADMIN OPTION, which is what
-   lets migration 0056 grant `rds_iam` to the service logins; on PG16 `CREATEROLE` alone cannot grant a
+   lets migration 0057 grant `rds_iam` to the service logins; on PG16 `CREATEROLE` alone cannot grant a
    role it has no admin right on. The group roles the migrations create are administered by the
    migrator because it created them.
 2. Objects a login creates are owned by that login, not by its group role. Migrations therefore grant
