@@ -64,6 +64,15 @@ describe('S3 object eraser (account deletion)', () => {
     ]);
   });
 
+  it('erases the review copies of an infected upload under review/users/<id>/', async () => {
+    const s3 = fakeS3({ quarantine: [{ key: `review/users/${USER}/x.pdf`, version: '3' }] });
+    const eraser = createS3ObjectEraser({ client: s3.client, buckets: ['docs', 'quarantine'] });
+    expect(await eraser.deleteByPrefix(`review/users/${USER}/`)).toBe(1);
+    expect(s3.deleted).toEqual([
+      { bucket: 'quarantine', ids: [{ Key: `review/users/${USER}/x.pdf`, VersionId: '3' }] },
+    ]);
+  });
+
   it.each(['', 'users/', `users/${USER}`, 'stt/', `users/${USER}/../`, `other/${USER}/`])(
     'refuses a prefix that is not a user prefix: %j',
     async (prefix) => {

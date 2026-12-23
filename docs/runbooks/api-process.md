@@ -29,7 +29,6 @@ Required in staging and prod (dev and test fall back to in-process stand-ins):
 | `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`  | `AUTH_PROVIDER=fake`                           |
 | `AUTH_SIGNING_KEY_PEM` (PKCS#8 P-256)                           | ephemeral key; extension tokens die on restart |
 | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `FILES_ENDPOINT` | in-memory object store                         |
-| `CLAMD_HOST`, `CLAMD_PORT`                                      | EICAR-only scanner                             |
 | `CONTACT_KEYS` (`1:<base64 32 bytes>,2:...`)                    | ephemeral contact key                          |
 
 Optional everywhere, all-or-nothing groups (a partly set group fails naming the rest):

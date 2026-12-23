@@ -1,4 +1,5 @@
-import { Badge, Card, ErrorState, PageHeader, Section, Stack } from '@autopilot/ui';
+import { Badge, Button, Card, ErrorState, PageHeader, Section, Stack } from '@autopilot/ui';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PipelineUnavailableError, getPipelineSource } from '../../../../pipeline/source.js';
@@ -30,13 +31,13 @@ export default async function ApplicationPage({ params }: Props) {
           back={{ href: '/applications', label: 'All applications' }}
           actions={
             reviewable ? (
-              <a className="ap-button" href={`/review/${app.id}`}>
-                Open the review screen
-              </a>
+              <Button asChild>
+                <Link href={`/review/${app.id}`}>Open the review screen</Link>
+              </Button>
             ) : app.state === 'manual_prep' ? (
-              <a className="ap-button" href={`/applications/${app.id}/copy`}>
-                Open the copy sheet
-              </a>
+              <Button asChild>
+                <Link href={`/applications/${app.id}/copy`}>Open the copy sheet</Link>
+              </Button>
             ) : undefined
           }
         />

@@ -12,6 +12,8 @@ import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
 import { draftApplication, type DraftDeps } from './draft.js';
 
+const F1 = '0190f000-0000-7000-8000-000000000001';
+
 const DOC = {
   summary: null,
   sections: [
@@ -24,7 +26,7 @@ const DOC = {
         endDate: null,
         isCurrent: true,
       },
-      bullets: [{ text: 'Moved orders to PostgreSQL.', factIds: ['f1'] }],
+      bullets: [{ text: 'Moved orders to PostgreSQL.', factIds: [F1] }],
     },
   ],
   skills: ['PostgreSQL'],
@@ -35,7 +37,7 @@ const okTailor = (): Promise<TailorOutcome> =>
     kind: 'ok',
     doc: DOC,
     report: { issues: [] } as never,
-    factIds: ['f1'],
+    factIds: [F1],
     dropped: 0,
     fallbackRoles: 0,
     promptVersion: 'tailor-1',
@@ -47,7 +49,7 @@ const okCover = (): Promise<CoverOutcome> =>
     kind: 'ok',
     letter: {} as never,
     text: 'Dear team, I moved orders to PostgreSQL.',
-    factIds: ['f1'],
+    factIds: [F1],
     requiresApproval: true,
     issues: [],
     attempts: 1,
@@ -71,6 +73,14 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
     cover: okCover,
     ...over,
   });
+  /** Moves a row to `state` the way applyTransition does (the guard trigger needs the event too). */
+  const force = (id: string, from: string, state: string) =>
+    tdb.pool.query(
+      `BEGIN; SELECT set_config('app.state_transition', '${id}', true);
+       UPDATE applications SET state = '${state}' WHERE id = '${id}';
+       INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor)
+       VALUES ('${user}', '${id}', '${from}', '${state}', 'start_draft', 'system'); COMMIT;`,
+    );
   const req = (applicationId: string) => ({ userId: user, applicationId, signoffName: 'Sam' });
 
   beforeAll(async () => {
@@ -100,6 +110,7 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
     app = await insert(job, profile);
     noProfileApp = await insert(job, null);
     noJobApp = await insert(null, profile);
+    for (const id of [app, noProfileApp, noJobApp]) await force(id, 'queued', 'drafting');
   });
   afterAll(async () => {
     await data.close();
@@ -121,7 +132,7 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
     expect(d?.resume).toEqual(DOC);
     expect(d?.coverLetter).toEqual({
       text: 'Dear team, I moved orders to PostgreSQL.',
-      factIds: ['f1'],
+      factIds: [F1],
     });
     expect(d?.fieldLabels).toEqual({ sig1: 'Full name' });
   });
@@ -148,12 +159,23 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
       "INSERT INTO applications (user_id, job_id, state, lane, ats) SELECT $1, job_id, 'queued', 'one_tap', 'greenhouse' FROM applications WHERE id = $2 RETURNING id",
       [user, app],
     );
+    await force(fresh, 'queued', 'drafting');
     const out = await draftApplication(
       deps({ tailor: () => Promise.resolve({ kind: 'needs_you', reason: 'no_citable_facts' }) }),
       req(fresh),
     );
     expect(out).toEqual({ kind: 'needs_you', reason: 'no_citable_facts' });
     expect(await data.withUserTx(user, (tx) => loadApplicationDraft(tx, fresh))).toBeNull();
+  });
+
+  it('saves nothing once the application has left drafting', async () => {
+    const moved = await one(
+      "INSERT INTO applications (user_id, job_id, state, lane, ats) SELECT $1, job_id, 'queued', 'one_tap', 'greenhouse' FROM applications WHERE id = $2 RETURNING id",
+      [user, app],
+    );
+    await force(moved, 'queued', 'withdrawn');
+    expect(await draftApplication(deps(), req(moved))).toEqual({ kind: 'moved' });
+    expect(await data.withUserTx(user, (tx) => loadApplicationDraft(tx, moved))).toBeNull();
   });
 
   it('reports an application with no job or one that is not the user’s', async () => {
