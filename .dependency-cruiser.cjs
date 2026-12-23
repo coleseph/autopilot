@@ -31,6 +31,17 @@ module.exports = {
       },
     },
     {
+      name: 'documents-depends-only-on-contracts-and-core',
+      comment:
+        'packages/documents (T-704 part 2) renders the resume deterministically: it may import only packages/contracts and packages/core, never db, crypto, llm-gateway or any I/O package.',
+      severity: 'error',
+      from: { path: `${PKG}documents/` },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}documents/`, `${PKG}contracts/`, `${PKG}core/`],
+      },
+    },
+    {
       name: 'no-llm-gateway-internals',
       comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
       severity: 'error',
