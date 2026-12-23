@@ -1,6 +1,11 @@
 /** The scanner signature age gauge (T-718): the age comes from clamd and is never negative. */
+import { OPS_ALARMS } from '@autopilot/observability/alert-rules';
 import { describe, expect, it, vi } from 'vitest';
-import { pollSignatureAge, startSignatureMonitor } from './signature-monitor.js';
+import {
+  pollSignatureAge,
+  startSignatureMonitor,
+  UNKNOWN_SIGNATURE_AGE_SECONDS,
+} from './signature-monitor.js';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 
@@ -15,8 +20,7 @@ describe('pollSignatureAge', () => {
     expect(await pollSignatureAge(scanner, () => NOW)).toBe(0);
   });
 
-  it('reports nothing when the scanner gives no date, cannot be asked or has no VERSION', async () => {
-    expect(await pollSignatureAge({ signaturesAt: () => Promise.resolve(null) })).toBeNull();
+  it('reports nothing when the scanner cannot be asked or has no VERSION', async () => {
     expect(
       await pollSignatureAge({ signaturesAt: () => Promise.reject(new Error('down')) }),
     ).toBeNull();
@@ -46,5 +50,30 @@ describe('startSignatureMonitor', () => {
     expect(() => {
       stop();
     }).not.toThrow();
+  });
+});
+
+describe('an unreadable VERSION reply', () => {
+  it('sets a value above the stale threshold and says so once per poll', async () => {
+    const onUnknown = vi.fn();
+    const age = await pollSignatureAge(
+      { signaturesAt: () => Promise.resolve(null) },
+      () => NOW,
+      onUnknown,
+    );
+    expect(age).toBe(UNKNOWN_SIGNATURE_AGE_SECONDS);
+    expect(age).toBeGreaterThan(OPS_ALARMS.scannerSignatureStaleSeconds);
+    expect(onUnknown).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not reported for an unreachable clamd', async () => {
+    const onUnknown = vi.fn();
+    const age = await pollSignatureAge(
+      { signaturesAt: () => Promise.reject(new Error('down')) },
+      () => NOW,
+      onUnknown,
+    );
+    expect(age).toBeNull();
+    expect(onUnknown).not.toHaveBeenCalled();
   });
 });

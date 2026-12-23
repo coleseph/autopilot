@@ -76,6 +76,9 @@ export interface ClamdOptions {
   timeoutMs?: number;
 }
 
+/** The most a clamd `VERSION` reply may be: it is one line of about 60 bytes. */
+export const CLAMD_VERSION_MAX_BYTES = 1024;
+
 /** clamd INSTREAM protocol. Fails closed: any error rejects, and the file stays pending. */
 export function clamdScanner(opts: ClamdOptions): Scanner {
   const CHUNK = 64 * 1024;
@@ -153,7 +156,14 @@ export function clamdScanner(opts: ClamdOptions): Scanner {
         socket.destroy(new Error('clamd timeout'));
       });
       socket.on('error', reject);
+      let size = 0;
       socket.on('data', (d: Buffer) => {
+        size += d.length;
+        // A VERSION reply is one short line; a peer that sends more is not clamd.
+        if (size > CLAMD_VERSION_MAX_BYTES) {
+          socket.destroy(new Error('clamd VERSION reply too long'));
+          return;
+        }
         reply.push(d);
       });
       socket.on('connect', () => {

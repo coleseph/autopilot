@@ -74,13 +74,17 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `scan-failures`: 3 or more upload scan attempts failed in 15 minutes (`files.scans` outcome
   `error`), so uploads stay pending (fail closed) and the hourly sweep removes them after 24 hours.
   Check the scanner service is running and reachable from the workers on port 3310
-  (`docs/runbooks/infra.md`), then the quarantine bucket permissions. Each failed attempt is logged
-  by the `files.scan` workflow; an outage ends when clamd answers again and the sweep requeues.
-- `scanner-signature-stale`: clamd's signature database is more than 24 hours old
-  (`scanner.signature_age_seconds`, from clamd `VERSION`). Scans still run, but with old
-  signatures. Check the scanner task's freshclam logs (the mirror may be down or rate limiting
-  the task); restarting the scanner task pulls a fresh database. If clamd is unreachable, the
-  gauge has no data and `scan-failures` is the alarm that fires.
+  (`docs/runbooks/infra.md`), then the quarantine bucket permissions. Find the failing runs in the
+  `files.scan` workflow status (its error is an S3 or clamd error class; this code logs no file id
+  or key). An outage ends when clamd answers again and the sweep requeues.
+- `scanner-signature-stale`: for 15 minutes, clamd's signature database was more than 24 hours old
+  (`scanner.signature_age_seconds`, from clamd `VERSION`), clamd's VERSION reply had no readable
+  date (the gauge then reads 86401 and the workers log `scanner.signature_unreadable`; an engine
+  upgrade may have changed the reply, so check `parseClamdVersion`), or no worker reported the gauge.
+  Scans still run, but with old signatures. For an old database check the scanner task's freshclam
+  logs (the mirror may be down or rate limiting the task); restarting the scanner task pulls a fresh
+  one. With no data at all, check the workers are up and `CLAMD_HOST` is set; an unreachable clamd
+  also raises `scan-failures`.
 - `api-latency-standard`: the p95 of standard API routes is over 800 ms in 3 of 5 minutes. Check
   dashboard row 2 (p95 by route) for the slow route, then the database (`db-hot-paths.md`).
 - `api-latency-llm`: the p95 of model routes is over 20 s in 3 of 5 minutes. Check the provider

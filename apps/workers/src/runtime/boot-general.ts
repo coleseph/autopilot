@@ -199,7 +199,9 @@ function buildFilesScan(ctx: WorkerCtx) {
   let scanner: Scanner;
   if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
     scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
-    const stopMonitor = startSignatureMonitor(scanner);
+    const stopMonitor = startSignatureMonitor(scanner, undefined, () => {
+      ctx.log.warn('clamd VERSION reply has no date', { event: 'scanner.signature_unreadable' });
+    });
     ctx.closers.push(() => {
       stopMonitor();
       return Promise.resolve();

@@ -161,14 +161,19 @@ export class SloAlarms extends Construct {
         description: `${String(OPS_ALARMS.scanFailures)} or more upload scan attempts failed in ${String(OPS_ALARMS.scanFailuresMinutes)} minutes: new uploads stay pending`,
       },
     );
-    // Missing data is not breaching: an unreachable clamd already raises scan-failures.
+    // Missing data breaches, like ops-snapshot-missing: a stopped poller must not hide old
+    // signatures. Three 5-minute periods let a cold clamd finish loading its database first.
     alarm(
       'scanner-signature-stale',
       emfMetric('scanner.signature_age_seconds', { statistic: 'Maximum', minutes: 5 }),
       {
         threshold: OPS_ALARMS.scannerSignatureStaleSeconds,
+        periods: 3,
+        datapoints: 3,
         operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
-        description: 'The scanner signature database is more than 24 hours old',
+        missing: cw.TreatMissingData.BREACHING,
+        description:
+          'The scanner signature database is more than 24 hours old, unreadable, or not reported for 15 minutes',
       },
     );
     // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
