@@ -7,6 +7,7 @@
 import {
   applicationsDetail,
   applicationsList,
+  applicationsReady,
   callRoute,
   type ApplicationDetailView,
   type ApplicationListItem,
@@ -94,6 +95,16 @@ export function createApiPipelineSource(): PipelineSource {
         cursor = res.value.nextCursor;
       }
       return out;
+    },
+    async ready() {
+      const res = await call(await deps(), (opts) => callRoute(applicationsReady, {}, opts));
+      if (!res.ok) throw new PipelineUnavailableError();
+      return res.value.items.map((r) => ({
+        id: r.applicationId,
+        title: r.title,
+        company: r.company,
+        approvedAt: r.approvedAt,
+      }));
     },
     async get(applicationId) {
       const res = await call(await deps(), (opts) =>

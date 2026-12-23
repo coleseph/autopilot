@@ -21,6 +21,8 @@ export const USER_OBJECT_PREFIXES = [
   'exports-tmp/',
   'traces/',
   'audio/',
+  // T-716: infected copies kept for review live at review/users/<id>/…; deleting an account erases them.
+  'review/users/',
 ] as const;
 
 export interface StorageProps {
@@ -243,6 +245,20 @@ export class Storage extends Construct {
       // pending, infected (kept for review) or a deleted version.
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
       audioTagRule,
+      // T-716 backstop: the hourly sweep deletes unscanned uploads at 24 h; S3 acts on day boundaries.
+      {
+        id: 'expire-unscanned-uploads',
+        prefix: 'users/',
+        expiration: Duration.days(2),
+        noncurrentVersionExpiration: Duration.days(2),
+      },
+      // Infected copies kept for review (break-glass only; the API has no read access here).
+      {
+        id: 'expire-review-copies',
+        prefix: 'review/',
+        expiration: Duration.days(90),
+        noncurrentVersionExpiration: Duration.days(14),
+      },
     ]);
     this.traces = kmsBucket('Traces', 'traces', [
       {

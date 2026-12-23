@@ -1,0 +1,340 @@
+/**
+ * T-704 `application.draft` on real Postgres with DBOS in-process and scripted tailor and cover
+ * steps (design section 6): every lane's end state, the Auto cover gate, needs-you and the user's
+ * fix starting a new run, a withdraw before or during the draft, a replayed run writing nothing
+ * twice, and no draft, fact or posting text in any DBOS table (AC 4).
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  createDataAccess,
+  gateAutoLaneOnCover,
+  loadApplicationDraft,
+  resolveNeedsYouItem,
+  type DataAccess,
+} from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from '@autopilot/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CoverOutcome } from '../cover/cover.js';
+import type { TailorOutcome } from '../tailor/tailor.js';
+import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
+import type { DraftDeps } from './draft.js';
+import { registerDraftWorkflow, type DraftWorkflowResult } from './workflow.js';
+
+const BULLET = 'Moved the order service to PostgreSQL 16 without downtime.';
+const LETTER = 'Dear team, I moved the order service to PostgreSQL 16 without downtime.';
+
+describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)', () => {
+  let tdb: TestDatabase;
+  let data: DataAccess;
+  let workflow: ReturnType<typeof registerDraftWorkflow>;
+  const user = randomUUID();
+  let fact = '';
+  let job = '';
+  let approvedProfile = '';
+  let newProfile = '';
+
+  /** What the scripted steps do next; each test sets it. */
+  let script: {
+    tailor: (applicationId: string) => Promise<TailorOutcome>;
+    cover: () => Promise<CoverOutcome>;
+  };
+  const tailorCalls: string[] = [];
+
+  const okTailor = (): Promise<TailorOutcome> =>
+    Promise.resolve({
+      kind: 'ok',
+      doc: {
+        summary: null,
+        sections: [
+          {
+            roleId: 'r1',
+            header: {
+              title: 'Engineer',
+              employer: 'Acme',
+              startDate: null,
+              endDate: null,
+              isCurrent: true,
+            },
+            bullets: [{ text: BULLET, factIds: [fact] }],
+          },
+        ],
+        skills: ['PostgreSQL'],
+      },
+      report: { issues: [] } as never,
+      factIds: [fact],
+      dropped: 0,
+      fallbackRoles: 0,
+      promptVersion: 'tailor-1',
+      costUsdMicros: 1,
+    });
+  const okCover = (): Promise<CoverOutcome> =>
+    Promise.resolve({
+      kind: 'ok',
+      letter: {} as never,
+      text: LETTER,
+      factIds: [fact],
+      requiresApproval: false,
+      issues: [],
+      attempts: 1,
+      promptVersion: 'cover-1',
+      costUsdMicros: 1,
+    });
+
+  const q = async <T extends object>(text: string, values: unknown[] = []) =>
+    (await tdb.pool.query<T & Record<string, unknown>>(text, values)).rows;
+  const newApp = async (lane: string, profileId: string | null) =>
+    (
+      await q<{ id: string }>(
+        "INSERT INTO applications (user_id, job_id, profile_id, state, lane, ats) VALUES ($1, $2, $3, 'queued', $4, 'greenhouse') RETURNING id",
+        [user, job, profileId, lane],
+      )
+    )[0]?.id as string;
+  const head = async (id: string) =>
+    (
+      await q<{ state: string; lane: string }>(
+        'SELECT state, lane FROM applications WHERE id = $1',
+        [id],
+      )
+    )[0];
+  const events = async (id: string) =>
+    (
+      await q<{ event: string; actor: string; reason: string | null }>(
+        'SELECT event, actor, reason FROM application_events WHERE application_id = $1 ORDER BY created_at, id',
+        [id],
+      )
+    ).map((e) => e.event);
+  const topics = async (id: string) =>
+    (
+      await q<{ topic: string }>(
+        "SELECT topic FROM outbox WHERE payload->>'applicationId' = $1 ORDER BY created_at, id",
+        [id],
+      )
+    ).map((r) => r.topic);
+  const draftOf = (id: string) => data.withUserTx(user, (tx) => loadApplicationDraft(tx, id));
+  const run = (applicationId: string, workflowId = `draft-${randomUUID()}`) =>
+    workflow.run({ applicationId, userId: user }, { workflowId }) as Promise<DraftWorkflowResult>;
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      user,
+      `w_${user}`,
+      'd@x.test',
+    ]);
+    fact = (
+      await q<{ id: string }>(
+        'INSERT INTO experience_facts (user_id, text) VALUES ($1, $2) RETURNING id',
+        [user, BULLET],
+      )
+    )[0]?.id as string;
+    job = (
+      await q<{ id: string }>(
+        "INSERT INTO jobs (title, terms_flags, content_hash, description_text) VALUES ('Backend Engineer', $1::jsonb, 'h1', 'We need PostgreSQL migrations at scale.') RETURNING id",
+        [JSON.stringify(TEST_TERMS_FLAGS)],
+      )
+    )[0]?.id as string;
+    approvedProfile = (
+      await q<{ id: string }>(
+        "INSERT INTO profiles (user_id, name, cover_template_approved_at) VALUES ($1, 'Main', now()) RETURNING id",
+        [user],
+      )
+    )[0]?.id as string;
+    newProfile = (
+      await q<{ id: string }>(
+        "INSERT INTO profiles (user_id, name) VALUES ($1, 'New') RETURNING id",
+        [user],
+      )
+    )[0]?.id as string;
+
+    data = createDataAccess({ connectionString: url, max: 4 });
+    const deps: DraftDeps = {
+      data,
+      gateway: {} as never,
+      tailor: (_d, r) => {
+        tailorCalls.push(r.jobId);
+        return script.tailor(r.jobId);
+      },
+      cover: () => script.cover(),
+    };
+    configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
+    workflow = registerDraftWorkflow(deps);
+    await launchEngine();
+  }, 60_000);
+  afterAll(async () => {
+    await shutdownEngine();
+    await data.close();
+    await tdb.drop();
+  });
+
+  it('One-tap: queued to awaiting_review with the validated draft, and answers start (AC 1)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('one_tap', approvedProfile);
+    expect(await run(id)).toEqual({ kind: 'routed', state: 'awaiting_review', lane: 'kept' });
+    expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+    expect(await events(id)).toEqual(['start_draft', 'draft_ready', 'route_to_lane']);
+    const d = await draftOf(id);
+    expect(d?.coverLetter).toEqual({ text: LETTER, factIds: [fact] });
+    const cited = await q<{ ids: string[] }>(
+      'SELECT cited_fact_ids AS ids FROM application_drafts WHERE application_id = $1',
+      [id],
+    );
+    expect(cited[0]?.ids).toEqual([fact]);
+    expect(await topics(id)).toContain('workflow.prepare_answers');
+  });
+
+  it('Manual ends in manual_prep; Auto with an approved template hands off to auto_ready', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const manual = await newApp('manual', approvedProfile);
+    expect(await run(manual)).toMatchObject({ kind: 'routed', state: 'manual_prep' });
+    const auto = await newApp('auto', approvedProfile);
+    expect(await run(auto)).toEqual({ kind: 'routed', state: 'auto_ready', lane: 'kept' });
+    // Hand-off only: the state machine wrote workflow.submit; this workflow submits nothing.
+    expect(await topics(auto)).toContain('workflow.submit');
+  });
+
+  it('Auto with an unapproved first cover letter goes to the user as One-tap (condition 3)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('auto', newProfile);
+    expect(await run(id)).toEqual({ kind: 'routed', state: 'awaiting_review', lane: 'demoted' });
+    expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+    expect(await topics(id)).not.toContain('workflow.submit');
+    const audit = await q<{ reason: string; actor: string }>(
+      "SELECT reason, actor FROM audit_events WHERE target_id = $1 AND action = 'application.lane_demoted'",
+      [id],
+    );
+    expect(audit).toEqual([{ reason: 'cover_template_unapproved', actor: 'system:draft' }]);
+  });
+
+  it('the lane gate is idempotent: a replay writes no second audit row (note 2)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('auto', newProfile);
+    await run(id);
+    const again = await data.withUserTx(user, (tx) =>
+      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, traceId: null }),
+    );
+    expect(again).toBe('moved'); // already routed: only a `drafted` row is touched
+    const audit = await q<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE target_id = $1 AND action = 'application.lane_demoted'",
+      [id],
+    );
+    expect(audit[0]?.n).toBe(1);
+  });
+
+  it('Auto with no letter keeps its lane even on a new profile', async () => {
+    script = {
+      tailor: okTailor,
+      cover: () => Promise.resolve({ kind: 'needs_you', reason: 'compose_failed' }),
+    };
+    const id = await newApp('auto', newProfile);
+    expect(await run(id)).toEqual({ kind: 'routed', state: 'auto_ready', lane: 'kept' });
+  });
+
+  it('over budget: needs_you with a reason, no draft; the user’s fix starts a new run (AC 3)', async () => {
+    script = {
+      tailor: () => Promise.resolve({ kind: 'needs_you', reason: 'over_budget' }),
+      cover: okCover,
+    };
+    const id = await newApp('one_tap', approvedProfile);
+    expect(await run(id)).toEqual({ kind: 'needs_you', reason: 'over_budget' });
+    expect(await head(id)).toMatchObject({ state: 'needs_you' });
+    expect(await draftOf(id)).toBeNull();
+    const ev = await q<{ reason: string }>(
+      "SELECT reason FROM application_events WHERE application_id = $1 AND event = 'raise_needs_you'",
+      [id],
+    );
+    expect(ev).toEqual([{ reason: 'draft_failed' }]);
+    const items = await q<{ id: string; reason: string; workflow_id: string | null }>(
+      'SELECT id, reason, workflow_id FROM needs_you_items WHERE application_id = $1',
+      [id],
+    );
+    expect(items).toMatchObject([{ reason: 'over_budget', workflow_id: null }]);
+
+    // The user resolves the item: back to drafting, and the state machine asks for a new run.
+    await data.withUserTx(user, (tx) =>
+      resolveNeedsYouItem(tx, {
+        itemId: items[0]?.id as string,
+        actor: `user:${user}`,
+        trace: { traceId: null },
+        resolution: { action: 'done' },
+      }),
+    );
+    expect(await head(id)).toMatchObject({ state: 'drafting' });
+    // (The row was inserted already queued, so this is the only workflow.draft for it.)
+    expect((await topics(id)).filter((t) => t === 'workflow.draft')).toHaveLength(1);
+    script = { tailor: okTailor, cover: okCover };
+    expect(await run(id)).toMatchObject({ kind: 'routed', state: 'awaiting_review' });
+    expect(await draftOf(id)).not.toBeNull();
+  });
+
+  it('a withdrawn application ends the run quietly, with no write (condition 1)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('one_tap', approvedProfile);
+    await tdb.pool.query(
+      `BEGIN; SELECT set_config('app.state_transition', '${id}', true);
+       UPDATE applications SET state = 'withdrawn' WHERE id = '${id}';
+       INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor)
+       VALUES ('${user}', '${id}', 'queued', 'withdrawn', 'withdraw', 'user:${user}'); COMMIT;`,
+    );
+    const before = tailorCalls.length;
+    expect(await run(id)).toEqual({ kind: 'ended', at: 'start_draft', state: 'withdrawn' });
+    expect(tailorCalls.length).toBe(before);
+    expect(await events(id)).toEqual(['withdraw']);
+  });
+
+  it('a withdraw that lands while the draft is written stops the save', async () => {
+    const id = await newApp('one_tap', approvedProfile);
+    script = {
+      tailor: async () => {
+        await tdb.pool.query(
+          `BEGIN; SELECT set_config('app.state_transition', '${id}', true);
+           UPDATE applications SET state = 'withdrawn' WHERE id = '${id}';
+           INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor)
+           VALUES ('${user}', '${id}', 'drafting', 'withdrawn', 'withdraw', 'user:${user}'); COMMIT;`,
+        );
+        return okTailor();
+      },
+      cover: okCover,
+    };
+    expect(await run(id)).toEqual({ kind: 'ended', at: 'draft', state: 'moved' });
+    expect(await draftOf(id)).toBeNull();
+    expect(await events(id)).toEqual(['start_draft', 'withdraw']);
+  });
+
+  it('a replayed run with the same id writes nothing twice (AC 2)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = await newApp('one_tap', approvedProfile);
+    const wid = `draft-${randomUUID()}`;
+    const first = await run(id, wid);
+    const calls = tailorCalls.length;
+    expect(await run(id, wid)).toEqual(first);
+    expect(tailorCalls.length).toBe(calls);
+    expect(await events(id)).toEqual(['start_draft', 'draft_ready', 'route_to_lane']);
+    const rows = await q<{ n: number }>(
+      'SELECT count(*)::int AS n FROM application_drafts WHERE application_id = $1',
+      [id],
+    );
+    expect(rows[0]?.n).toBe(1);
+  });
+
+  it('no draft, fact or posting text in any DBOS table (AC 4)', async () => {
+    const tables = await q<{ t: string }>(
+      "SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'dbos'",
+    );
+    expect(tables.length).toBeGreaterThan(0);
+    for (const { t } of tables) {
+      const rows = await q<{ row: string }>(
+        `SELECT row_to_json(x)::text AS row FROM dbos."${t}" x`,
+      );
+      for (const { row } of rows) {
+        for (const needle of ['PostgreSQL 16', 'Dear team', 'migrations at scale'])
+          expect(row, `dbos.${t}`).not.toContain(needle);
+      }
+    }
+  });
+});

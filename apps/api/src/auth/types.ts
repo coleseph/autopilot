@@ -6,6 +6,8 @@ export interface ProviderUser {
   readonly id: string;
   readonly email: string;
   readonly emailVerified: boolean;
+  /** The profile first name, for the shell's account label. Display only: never log it. */
+  readonly firstName?: string;
 }
 
 export interface ProviderSession {

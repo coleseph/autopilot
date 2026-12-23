@@ -11,9 +11,9 @@
  */
 import {
   assembleTailoredResume,
+  buildProvenanceContext,
   buildVoiceContext,
   postingTermsFrom,
-  resumeVoiceRules,
   selectFacts,
   toTailorRouteInput,
   type ProvenanceContext,
@@ -99,15 +99,9 @@ async function run(
   }
 
   // Citable here means offered: the model saw only the selection, so it may cite only that.
-  const offered = new Set(input.facts.map((f) => f.id));
-  const ctx: ProvenanceContext = {
-    facts: inputs.facts.filter((f) => offered.has(f.id)),
-    roles: inputs.roles,
-    userSkills: inputs.skills,
-    postingTerms,
-    bannedPhrases: voice.bannedPhrases,
-    voice: resumeVoiceRules(inputs.voice.styleFeatures),
-  };
+  const ctx: ProvenanceContext = buildProvenanceContext(inputs, {
+    offered: new Set(input.facts.map((f) => f.id)),
+  });
   const assembled = assembleTailoredResume(result.output, selection, ctx);
   if (assembled.doc.sections.length === 0) return { kind: 'needs_you', reason: 'no_citable_facts' };
   return {

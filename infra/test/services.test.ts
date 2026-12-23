@@ -1,6 +1,8 @@
 /**
  * T-702 part 3b: the services stack (api, web, workers, privacy-workers, admin, scanner).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import {
@@ -134,6 +136,41 @@ describe('services stack', { timeout: 60_000 }, () => {
     expect(rules).toContain('/*');
   });
 
+  it('T-716: clamd accepts every upload the policy allows, so no scan fails closed on size', () => {
+    const src = readFileSync(join(__dirname, '../../packages/files/src/policy.ts'), 'utf8');
+    const caps = [...src.matchAll(/maxBytes: (\d+) \* MiB/gu)].map((m) => Number(m[1]));
+    const largest = Math.max(...caps);
+    expect(largest).toBeGreaterThanOrEqual(50);
+    const scanner = taskDefs().find((d) => d.Family.endsWith('scanner'));
+    const env = Object.fromEntries(
+      (
+        (
+          scanner?.ContainerDefinitions[0] as unknown as {
+            Environment?: { Name: string; Value: string }[];
+          }
+        ).Environment ?? []
+      ).map((e) => [e.Name, e.Value]),
+    );
+    for (const k of ['StreamMaxLength', 'MaxFileSize', 'MaxScanSize']) {
+      const m = /^(\d+)M$/u.exec(env[`CLAMD_CONF_${k}`] ?? '');
+      expect(m, k).not.toBeNull();
+      expect(Number(m?.[1]), k).toBeGreaterThanOrEqual(largest);
+    }
+  });
+
+  it('T-716: only the workers are told where clamd is', () => {
+    const envOf = (name: string): string[] =>
+      (
+        (
+          taskDefs().find((d) => d.Family === `autopilot-dev-${name}`)
+            ?.ContainerDefinitions[0] as unknown as { Environment?: { Name: string }[] }
+        ).Environment ?? []
+      ).map((e) => e.Name);
+    expect(envOf('workers')).toEqual(expect.arrayContaining(['CLAMD_HOST', 'CLAMD_PORT']));
+    for (const other of ['api', 'web', 'privacy-workers', 'admin'])
+      expect(envOf(other)).not.toContain('CLAMD_HOST');
+  });
+
   it('keeps the scanner port plain TCP and its capabilities minimal', () => {
     const scanner = taskDefs().find((d) => d.Family.endsWith('scanner'));
     const c = scanner?.ContainerDefinitions[0] as unknown as {
@@ -174,12 +211,12 @@ describe('services stack', { timeout: 60_000 }, () => {
     });
   });
 
-  it('exposes the scanner only to api and workers on 3310 (platform stack)', () => {
+  it('exposes the scanner only to the workers on 3310 (platform stack)', () => {
     const ingress = Object.values(platform.findResources('AWS::EC2::SecurityGroupIngress')).map(
       (r) => (r as { Properties: { ToPort?: number; FromPort?: number } }).Properties,
     );
     const scanner = ingress.filter((i) => i.ToPort === 3310);
-    expect(scanner).toHaveLength(2);
+    expect(scanner).toHaveLength(1);
     for (const i of scanner) expect(i.FromPort).toBe(3310);
   });
 

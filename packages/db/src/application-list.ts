@@ -8,6 +8,7 @@
  */
 import { ApplicationStateSchema, type ApplicationState, type Lane } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
+import { APPROVAL_INPUTS } from './approval-inputs.js';
 import type { Tx } from './tx.js';
 
 export const APPLICATIONS_PAGE_SIZE = 50;
@@ -21,6 +22,8 @@ export interface ApplicationListRow {
   readonly lane: Lane | null;
   readonly updatedAt: Date;
   readonly strength: number | null;
+  /** Ready to submit on the user's computer (T-732 §2): see `READY`. */
+  readonly ready: boolean;
 }
 
 export interface ApplicationPage {
@@ -77,6 +80,7 @@ type Raw = {
   updated_text: string;
   updated_at: string | Date;
   score: number | null;
+  ready: boolean | null;
 };
 
 const strengthOf = (score: number | null): number | null =>
@@ -92,12 +96,23 @@ function toRow(r: Raw): ApplicationListRow {
     lane: r.lane === 'auto' || r.lane === 'one_tap' || r.lane === 'manual' ? r.lane : null,
     updatedAt: new Date(r.updated_at),
     strength: strengthOf(r.score),
+    ready: r.ready === true,
   };
 }
 
+/**
+ * "Ready to submit on your computer" (T-732 §2): a One-tap application in `approved` whose
+ * approval still covers every fill input (T-708's fingerprint, the same test as
+ * `approvalIsCurrent`). A stale approval is not ready: the extension's fill revises it to review.
+ * The CASE keeps the fingerprint's subqueries off every row that is not approved.
+ */
+const READY = sql`CASE WHEN a.state = 'approved' AND a.lane = 'one_tap' AND a.approval_inputs IS NOT NULL
+  THEN a.approval_inputs = ${APPROVAL_INPUTS} ELSE false END`;
+
 const COLUMNS = sql`
   a.id, j.title, c.name AS company, p.name AS profile, a.state, a.lane,
-  to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score`;
+  to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score,
+  ${READY} AS ready`;
 const JOINS = sql`
   FROM applications a
   LEFT JOIN jobs j ON j.id = a.job_id
@@ -114,6 +129,45 @@ function where(userId: string, f: ApplicationFilter, withCursor: boolean): SQL {
     parts.push(sql`(a.updated_at, a.id) < (${c.u}::timestamptz, ${c.i}::uuid)`);
   }
   return sql.join(parts, sql` AND `);
+}
+
+export const READY_LIST_CAP = 50;
+
+export interface ReadyRow {
+  readonly applicationId: string;
+  readonly title: string;
+  readonly company: string;
+  /** The posting's stored URL, unchecked: the API validates it against its adapters. */
+  readonly postingUrl: string | null;
+  readonly approvedAt: Date;
+}
+
+/**
+ * The ready list (T-732 §3): the user's ready applications, oldest approval first, at most 50.
+ * Titles, company names and the posting URL only: no answer, file or draft text.
+ */
+export async function listReadyApplications(tx: Tx, userId: string): Promise<ReadyRow[]> {
+  const res = await tx.execute<{
+    id: string;
+    title: string | null;
+    company: string | null;
+    url: string | null;
+    approved_at: string | Date;
+  }>(sql`
+    SELECT a.id, j.title, c.name AS company, j.canonical_url AS url, a.state_changed_at AS approved_at
+      FROM applications a
+      LEFT JOIN jobs j ON j.id = a.job_id
+      LEFT JOIN companies c ON c.id = j.company_id
+     WHERE a.user_id = ${userId} AND ${READY}
+     ORDER BY a.state_changed_at ASC, a.id ASC
+     LIMIT ${READY_LIST_CAP}`);
+  return res.rows.map((r) => ({
+    applicationId: r.id,
+    title: r.title ?? '',
+    company: r.company ?? '',
+    postingUrl: r.url,
+    approvedAt: new Date(r.approved_at),
+  }));
 }
 
 /** One page, newest first: one query for the rows (a page and one more) and one for the total. */

@@ -67,6 +67,11 @@ export const SYSTEM_SCOPES = {
   /** Board refresh and job storage (T-301). Global tables only; no user rows. */
   discovery: { subject: 'none', description: 'Refresh public job boards and store postings' },
   /**
+   * The enrichment batch workflow (T-713 part 3): reads and writes llm_batches only. The jobs it
+   * marks and the budget hold it spends go through their own scopes (discovery, llm_ledger_shared).
+   */
+  enrich_batch: { subject: 'none', description: 'Track submitted enrichment batches' },
+  /**
    * Maps a Gmail Pub/Sub push (mailbox address only) to its user (T-504, TM-INB-06). Served by the
    * app_gmail_mailbox_owner() SECURITY DEFINER function (migration 0020); no cross-user policy.
    */

@@ -57,6 +57,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files.complete (database)', (
     return { fileId: r.fileId, key };
   }
 
+  it('rejects an oversize upload and leaves the object to the lifecycle: the API cannot delete from quarantine', async () => {
+    const repo = createDrizzleFilesRepo(data);
+    const svc = createFilesService({ repo, store });
+    const f = await upload(svc, 20);
+    await store.put('quarantine', f.key, new Uint8Array(5 * 1024 * 1024));
+    await expect(svc.complete(user, f.fileId)).rejects.toMatchObject({ code: 'invalid_request' });
+    expect(await store.head('quarantine', f.key)).not.toBeNull();
+    const left = await tdb.pool.query('SELECT 1 FROM files WHERE id = $1', [f.fileId]);
+    expect(left.rows).toHaveLength(0);
+  });
+
   it('pins the version and queues exactly one files.scan row with ids only', async () => {
     const repo = createDrizzleFilesRepo(data);
     const svc = createFilesService({ repo, store });

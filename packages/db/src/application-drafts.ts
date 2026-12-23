@@ -19,6 +19,12 @@ export interface DraftInput {
   /** Form field signature to the employer's label. */
   readonly fieldLabels?: Readonly<Record<string, string>>;
   readonly promptVersion?: string | null;
+  /**
+   * T-704: every experience fact id the resume and the letter cite. The approval fingerprint
+   * (APPROVAL_INPUTS) covers these facts, so a writer that changes what the draft cites must
+   * store the new list in the same statement.
+   */
+  readonly citedFactIds: readonly string[];
 }
 
 export interface DraftRow {
@@ -46,14 +52,94 @@ export async function saveApplicationDraft(tx: Tx, input: DraftInput): Promise<v
     trace: { traceId: null },
   });
   await tx.execute(sql`
-    INSERT INTO application_drafts (user_id, application_id, resume, cover_letter, field_labels, prompt_version)
+    INSERT INTO application_drafts
+           (user_id, application_id, resume, cover_letter, field_labels, prompt_version, cited_fact_ids)
     VALUES (${input.userId}, ${input.applicationId}, ${JSON.stringify(input.resume)}::jsonb,
             ${input.coverLetter === undefined || input.coverLetter === null ? null : JSON.stringify(input.coverLetter)}::jsonb,
-            ${JSON.stringify(input.fieldLabels ?? {})}::jsonb, ${input.promptVersion ?? null})
+            ${JSON.stringify(input.fieldLabels ?? {})}::jsonb, ${input.promptVersion ?? null},
+            ARRAY(SELECT f.id FROM experience_facts f
+                   WHERE f.user_id = ${input.userId}
+                     AND f.id = ANY (${citedFactIdsArray(input.citedFactIds)})
+                   ORDER BY f.id))
     ON CONFLICT (application_id) DO UPDATE
        SET resume = EXCLUDED.resume, cover_letter = EXCLUDED.cover_letter,
            field_labels = EXCLUDED.field_labels, prompt_version = EXCLUDED.prompt_version,
+           cited_fact_ids = EXCLUDED.cited_fact_ids,
            version = application_drafts.version + 1, last_client_key = NULL`);
+}
+
+export type LaneGateOutcome = 'kept' | 'demoted' | 'moved';
+
+/**
+ * T-704 cover gate for Auto (design section 3.3). Nobody reviews an Auto application before the
+ * click, so a draft whose letter is the profile's first (cover template not yet approved) moves the
+ * application to One-tap while it is still `drafted`, and route_to_lane then sends it to review.
+ * Lane only, never state; audited as `application.lane_demoted` with no text.
+ */
+export async function gateAutoLaneOnCover(
+  tx: Tx,
+  input: {
+    readonly userId: string;
+    readonly applicationId: string;
+    readonly traceId: string | null;
+  },
+): Promise<LaneGateOutcome> {
+  const res = await tx.execute<{
+    state: string;
+    lane: string | null;
+    has_letter: boolean;
+    approved: boolean | null;
+  }>(sql`
+    SELECT a.state, a.lane,
+           (d.cover_letter IS NOT NULL AND jsonb_typeof(d.cover_letter) <> 'null') AS has_letter,
+           (p.cover_template_approved_at IS NOT NULL) AS approved
+      FROM applications a
+      LEFT JOIN application_drafts d ON d.application_id = a.id
+      LEFT JOIN profiles p ON p.id = a.profile_id
+     WHERE a.id = ${input.applicationId} AND a.user_id = ${input.userId}
+       FOR UPDATE OF a`);
+  const row = res.rows[0];
+  if (row?.state !== 'drafted') return 'moved';
+  if (row.lane !== 'auto' || !row.has_letter || row.approved === true) return 'kept';
+  await tx.execute(sql`
+    UPDATE applications SET lane = 'one_tap'
+     WHERE id = ${input.applicationId} AND state = 'drafted' AND lane = 'auto'`);
+  await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    VALUES (${input.userId}, 'system:draft', 'application.lane_demoted', 'application',
+            ${input.applicationId}, 'cover_template_unapproved', ${input.traceId})`);
+  return 'demoted';
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/**
+ * Checked, as a Postgres uuid[] bound as one parameter. The column has no foreign key, so the
+ * insert keeps only ids of this user's own facts (watchdog note 1): a foreign id can never enter
+ * the approval fingerprint.
+ */
+function citedFactIdsArray(ids: readonly string[]) {
+  if (!ids.every((id) => UUID.test(id))) throw new Error('cited fact ids must be uuids');
+  const list = [...new Set(ids.map((id) => id.toLowerCase()))].sort();
+  return sql`${`{${list.join(',')}}`}::uuid[]`;
+}
+
+/**
+ * T-704: saves the draft only while the application is still `drafting`, under a row lock taken in
+ * the same transaction, so a withdraw or a user move that lands while the draft was being written
+ * stops the save. Returns the state it found otherwise; nothing is written then.
+ */
+export async function saveDraftWhileDrafting(
+  tx: Tx,
+  input: DraftInput,
+): Promise<{ readonly kind: 'saved' } | { readonly kind: 'moved'; readonly state: string | null }> {
+  const res = await tx.execute<{ state: string }>(sql`
+    SELECT state FROM applications
+     WHERE id = ${input.applicationId} AND user_id = ${input.userId} FOR UPDATE`);
+  const state = res.rows[0]?.state ?? null;
+  if (state !== 'drafting') return { kind: 'moved', state };
+  await saveApplicationDraft(tx, input);
+  return { kind: 'saved' };
 }
 
 type DraftSql = {
@@ -164,10 +250,10 @@ export async function loadCopySheetTarget(
 export async function loadApplicationTarget(
   tx: Tx,
   applicationId: string,
-): Promise<{ jobId: string | null; profileId: string | null } | null> {
-  const res = await tx.execute<{ job_id: string | null; profile_id: string | null }>(
-    sql`SELECT job_id, profile_id FROM applications WHERE id = ${applicationId}`,
+): Promise<{ jobId: string | null; profileId: string | null; state: string } | null> {
+  const res = await tx.execute<{ job_id: string | null; profile_id: string | null; state: string }>(
+    sql`SELECT job_id, profile_id, state FROM applications WHERE id = ${applicationId}`,
   );
   const r = res.rows[0];
-  return r === undefined ? null : { jobId: r.job_id, profileId: r.profile_id };
+  return r === undefined ? null : { jobId: r.job_id, profileId: r.profile_id, state: r.state };
 }

@@ -27,17 +27,28 @@ export class LlmGatewayError extends Error {
   /** From the provider's Retry-After, when it sent one. */
   readonly retryAfterMs: number | undefined;
 
+  /**
+   * Set when a batch create failed in a way that may have come after the provider accepted it: the
+   * budget hold is left open (it expires on its own, at most 26 h), and this is its id.
+   */
+  readonly ambiguousHoldId: string | undefined;
+
   constructor(
     code: LlmErrorCode,
     message: string,
     route?: string,
-    options?: { cause?: unknown; retryAfterMs?: number | undefined },
+    options?: {
+      cause?: unknown;
+      retryAfterMs?: number | undefined;
+      ambiguousHoldId?: string | undefined;
+    },
   ) {
     super(message, options);
     this.name = 'LlmGatewayError';
     this.code = code;
     this.route = route;
     this.retryAfterMs = options?.retryAfterMs;
+    this.ambiguousHoldId = options?.ambiguousHoldId;
   }
 
   /** True when the same call may succeed later: a workflow step should retry, not give up. */

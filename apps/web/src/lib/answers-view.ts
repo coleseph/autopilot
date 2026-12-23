@@ -98,6 +98,14 @@ export function selfIdRow(q: SelfIdQuestion): SelfIdRow {
 }
 
 /** Option labels for revealed ids; an id the question no longer offers is dropped, never printed. */
+/** A saved self-ID choice whose options were removed or renamed, so no label matches it any more. */
+export const OPTIONS_CHANGED = 'options_changed';
+export const OPTIONS_CHANGED_TEXT =
+  'The options for this question changed. Choose your answer again on the Self-ID page.';
+/** Shown before the tap: the choice is not read until the person asks for it. */
+export const SELF_ID_HIDDEN_NOTE =
+  'Your saved choice stays hidden until you tap Show. It clears from this page after two minutes.';
+
 export function chosenLabels(q: SelfIdQuestion, ids: readonly string[]): string[] {
   const byId = new Map(q.options.map((o) => [o.id, o.label]));
   return ids.flatMap((id) => {

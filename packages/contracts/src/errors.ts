@@ -19,8 +19,18 @@ export const ERROR_CODES = [
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
-/** Zod issue summary: path and code only, never the input value (T-108 section 4). */
-export const FieldIssue = z.object({ path: z.string(), code: z.string() });
+/**
+ * Zod issue summary: path and code only, never the input value (T-108 section 4). `span` (T-708)
+ * is where in the offending text the problem starts and ends, as character offsets: the text itself
+ * is never echoed.
+ */
+export const FieldIssue = z.object({
+  path: z.string(),
+  code: z.string(),
+  span: z
+    .object({ start: z.number().int().nonnegative(), end: z.number().int().nonnegative() })
+    .optional(),
+});
 export type FieldIssue = z.infer<typeof FieldIssue>;
 
 export const ErrorBody = z.object({
