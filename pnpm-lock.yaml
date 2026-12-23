@@ -125,6 +125,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
@@ -520,6 +523,12 @@ importers:
       '@autopilot/agents':
         specifier: workspace:*
         version: link:../agents
+
+  packages/files:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../ats-core
 
   packages/inbox:
     dependencies:

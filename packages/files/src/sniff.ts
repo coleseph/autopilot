@@ -1,6 +1,6 @@
 /** Magic-byte sniffing. The declared type is never trusted; it must agree with these bytes. */
-import { UploadRejected, type PurposePolicy, type SniffedKind, type TypeRule } from './policy';
-import { inspectZip } from './zip';
+import { UploadRejected, type PurposePolicy, type SniffedKind, type TypeRule } from './policy.js';
+import { inspectZip } from './zip.js';
 
 const ascii = (b: Uint8Array, start: number, len: number) =>
   Buffer.from(b.subarray(start, start + len)).toString('latin1');

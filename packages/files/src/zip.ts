@@ -1,5 +1,5 @@
 /** Minimal zip central-directory inspector for DOCX limits. No decompression happens here. */
-import { UploadRejected } from './policy';
+import { UploadRejected } from './policy.js';
 
 export interface ZipSummary {
   entries: number;
