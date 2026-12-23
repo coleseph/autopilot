@@ -1,0 +1,117 @@
+import { EmptyState, ErrorState } from '@autopilot/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { loadBank, loadFactSource } from '../../../lib/experience-api.js';
+import {
+  EXPERIENCE_NOTICE,
+  decodeIssues,
+  experienceFailure,
+  toReview,
+} from '../../../lib/experience-view.js';
+import { isId } from '../../../lib/profiles-view.js';
+import { serverDeps } from '../../../lib/server-api.js';
+import { AddFact, FactRow, ItemCard, ItemForm } from './parts.js';
+
+export const metadata: Metadata = { title: 'Experience' };
+export const dynamic = 'force-dynamic';
+
+interface Props {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+const one = (v: string | string[] | undefined): string | undefined =>
+  typeof v === 'string' ? v : undefined;
+
+export default async function ExperiencePage({ searchParams }: Props) {
+  const q = await searchParams;
+  const deps = await serverDeps();
+  const res = await loadBank(deps);
+  const errors = decodeIssues(one(q.fe));
+  const error = one(q.error);
+  const notice = one(q.notice);
+  const failedAt = one(q.at);
+  const sourceId = one(q.source);
+  const source =
+    sourceId !== undefined && isId(sourceId) ? await loadFactSource(deps, sourceId) : null;
+  if (!res.ok) {
+    return (
+      <>
+        <h1>Experience</h1>
+        <ErrorState
+          title="Could not load your experience"
+          description={experienceFailure(res.reason)}
+        />
+      </>
+    );
+  }
+  const bank = res.value;
+  const waiting = toReview(bank.items, bank.otherFacts);
+  return (
+    <>
+      <h1>Experience</h1>
+      <p>
+        This is everything Autopilot is allowed to say about you. It only uses facts you have
+        verified, and never one you mark &ldquo;never use&rdquo;. It will not invent experience.
+      </p>
+      {error !== undefined ? <p role="alert">{experienceFailure(error)}</p> : null}
+      {error === undefined && notice !== undefined && Object.hasOwn(EXPERIENCE_NOTICE, notice) ? (
+        <p role="status">{EXPERIENCE_NOTICE[notice]}</p>
+      ) : null}
+      {waiting > 0 ? (
+        <p role="status">
+          {waiting === 1 ? '1 fact needs' : `${String(waiting)} facts need`} your review. Read each
+          one and verify it, edit it, or remove it.
+        </p>
+      ) : null}
+      {source === null ? null : (
+        <section aria-labelledby="source-heading">
+          <h2 id="source-heading">Where this came from</h2>
+          {source.ok ? (
+            <p>
+              {source.value.before}
+              <mark>{source.value.quote}</mark>
+              {source.value.after}
+            </p>
+          ) : (
+            <p role="alert">{experienceFailure(source.reason)}</p>
+          )}
+          <p>
+            <Link href="/experience">Close</Link>
+          </p>
+        </section>
+      )}
+      <section aria-labelledby="items-heading">
+        <h2 id="items-heading">Your roles and education</h2>
+        {bank.items.length === 0 ? (
+          <EmptyState
+            title="Your experience bank is empty"
+            description="Add a role below, then add the facts that describe what you did."
+          />
+        ) : (
+          <ul>
+            {bank.items.map((i) => (
+              <ItemCard key={i.id} item={i} errors={errors} failedAt={failedAt} />
+            ))}
+          </ul>
+        )}
+      </section>
+      {bank.otherFacts.length === 0 ? null : (
+        <section aria-labelledby="other-heading">
+          <h2 id="other-heading">Other facts</h2>
+          <ul>
+            {bank.otherFacts.map((f) => (
+              <FactRow key={f.id} fact={f} errors={errors} failedAt={failedAt} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <section aria-labelledby="add-heading">
+        <h2 id="add-heading">Add a role or school</h2>
+        <ItemForm item={null} where="new-item" errors={failedAt === 'new-item' ? errors : {}} />
+      </section>
+      <section aria-labelledby="loose-heading">
+        <h2 id="loose-heading">Add a fact that is not tied to a role</h2>
+        <AddFact itemId={null} errors={errors} failedAt={failedAt} />
+      </section>
+    </>
+  );
+}

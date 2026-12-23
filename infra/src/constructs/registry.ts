@@ -1,0 +1,81 @@
+import { Duration, RemovalPolicy } from 'aws-cdk-lib';
+import * as ecr from 'aws-cdk-lib/aws-ecr';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import { Construct } from 'constructs';
+
+/** The app images (built from this repo) and the mirrored ClamAV image the `scanner` service runs. */
+export const IMAGE_NAMES = ['api', 'workers', 'web', 'admin', 'clamav'] as const;
+export type ImageName = (typeof IMAGE_NAMES)[number];
+
+/** Digest of one image, `sha256:<64 hex>`: tasks never reference a tag (T-702 section 4). */
+export type ImageDigests = Readonly<Record<ImageName, string>>;
+
+const DIGEST = /^sha256:[0-9a-f]{64}$/u;
+
+/** Parses the `images` context value (JSON map name to digest); refuses anything but digests. */
+export function parseImageDigests(raw: unknown): ImageDigests {
+  const value: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (typeof value !== 'object' || value === null) throw new Error('images must be a JSON object');
+  const out: Partial<Record<ImageName, string>> = {};
+  for (const name of IMAGE_NAMES) {
+    const digest = (value as Record<string, unknown>)[name];
+    if (typeof digest !== 'string' || !DIGEST.test(digest))
+      throw new Error(`images.${name} must be a sha256 digest (no tags)`);
+    out[name] = digest;
+  }
+  return out as ImageDigests;
+}
+
+export interface RegistryProps {
+  readonly envName: string;
+  readonly key: kms.IKey;
+  readonly retainData: boolean;
+}
+
+/**
+ * One ECR repository per image under `autopilot/` (the execution roles are scoped to
+ * `repository/autopilot/*`). Tags are immutable and images are scanned on push; services and the
+ * migrate task reference an image by digest only.
+ */
+export class Registry extends Construct {
+  public readonly repositories: Record<ImageName, ecr.Repository>;
+
+  constructor(scope: Construct, id: string, props: RegistryProps) {
+    super(scope, id);
+    const entries = IMAGE_NAMES.map(
+      (name) =>
+        [
+          name,
+          new ecr.Repository(this, name, {
+            repositoryName: `autopilot/${name}`,
+            imageTagMutability: ecr.TagMutability.IMMUTABLE,
+            imageScanOnPush: true,
+            encryption: ecr.RepositoryEncryption.KMS,
+            encryptionKey: props.key,
+            removalPolicy: props.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+            emptyOnDelete: !props.retainData,
+            lifecycleRules: [
+              {
+                rulePriority: 1,
+                description: 'Expire untagged images after 7 days',
+                tagStatus: ecr.TagStatus.UNTAGGED,
+                maxImageAge: Duration.days(7),
+              },
+              {
+                rulePriority: 2,
+                description: 'Keep the last 30 images',
+                tagStatus: ecr.TagStatus.ANY,
+                maxImageCount: 30,
+              },
+            ],
+          }),
+        ] as const,
+    );
+    this.repositories = Object.fromEntries(entries) as Record<ImageName, ecr.Repository>;
+  }
+
+  /** `<repo uri>@sha256:...` for a task definition. */
+  public imageRef(name: ImageName, digest: string): string {
+    return `${this.repositories[name].repositoryUri}@${digest}`;
+  }
+}

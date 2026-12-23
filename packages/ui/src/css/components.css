@@ -166,6 +166,19 @@
   min-height: 24px;
   padding: var(--ap-space-1, 4px) 0;
 }
+/* Touch screens and phone widths: a standalone link or a disclosure summary is at least 44px tall (T-730). */
+@media (pointer: coarse), (max-width: 48rem) {
+  .ap-link-target {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  details > summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-block: 10px;
+  }
+}
 .ap-input {
   min-height: 44px;
   padding: 0 var(--ap-space-2);

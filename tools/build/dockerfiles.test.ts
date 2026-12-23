@@ -51,6 +51,12 @@ describe('service Dockerfiles (T-702)', () => {
     expect(read(app)).toContain('ARG BUILD_TARGET=prod');
   });
 
+  it.each(['admin', 'api', 'workers'])('%s: ships the RDS CA bundle at the default path', (app) => {
+    expect(lines(app)).toContain(
+      'COPY --chown=0:0 deploy/certs/rds-global-bundle.pem /app/certs/rds-global-bundle.pem',
+    );
+  });
+
   it.each(['admin', 'api', 'workers'])('%s: no string eval at runtime', (app) => {
     expect(read(app)).toContain('--disallow-code-generation-from-strings');
   });
