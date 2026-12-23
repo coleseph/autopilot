@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'eb4ed8f6942f2250c56f93fb287a4cad1b3280595adbc8ae1d930b6fc3556ca2';
+export const REGISTER_HASH = '7dec4521e02a15f9dc8c6dfdefecb79ec3217636f28075f251f009ed8c1a2636';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1690,6 +1690,41 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'refresh_interval_s',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_modified',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_sweep_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -1955,6 +1990,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'ghost_reasons',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
         cls: 'S0',
         flags: '',
       },

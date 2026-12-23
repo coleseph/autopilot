@@ -26,6 +26,22 @@ export interface BoardRef {
   readonly slug: string;
   readonly url: string | null;
   readonly etag: string | null;
+  /** T-714 §3: the stored `Last-Modified`, sent as If-Modified-Since. */
+  readonly lastModified?: string | null;
+  /** T-714 §3.1: hash of the last listing, so an unchanged 200 counts as unchanged. */
+  readonly listingHash?: string | null;
+  /** T-714 §3.2: the board's current refresh interval, seconds. Default 1 h. */
+  readonly refreshIntervalS?: number;
+  /** T-714 §4: the detail sweep bucket (0-6) due on this refresh, or null when none is due. */
+  readonly sweepBucket?: number | null;
+  /** T-714 §3.2: the board has an open job someone wants (demand floor, 6 h). */
+  readonly hasDemand?: boolean;
+  /**
+   * A job on the board is waiting for a second complete listing before it closes (T-706). The
+   * refresh then lists without validators and never skips an unchanged listing, so the closure
+   * check runs.
+   */
+  readonly closurePending?: boolean;
 }
 
 export interface RawPosting {
@@ -38,6 +54,7 @@ export interface ListResult {
   readonly notModified: boolean;
   readonly postings: readonly RawPosting[];
   readonly etag?: string;
+  readonly lastModified?: string;
 }
 
 export interface DiscoveryClient {
@@ -89,6 +106,8 @@ export interface JobRecord extends NormalizedJob {
   readonly sourceKey: string;
   readonly boardId: string;
   readonly termsFlags: TermsFlags;
+  /** T-714 §4: hash of the list entry this record was built from. */
+  readonly listingHash?: string;
 }
 
 /** Validates a connector's output and stamps the source's terms flags on it. */
@@ -96,6 +115,7 @@ export function toJobRecord(
   connector: SourceConnector,
   posting: RawPosting,
   board: BoardRef,
+  listingHash?: string,
 ): JobRecord {
   const job = NormalizedJobSchema.parse(connector.normalize(posting, board));
   return {
@@ -103,6 +123,7 @@ export function toJobRecord(
     sourceKey: connector.source.key,
     boardId: board.id,
     termsFlags: connector.source.terms,
+    ...(listingHash === undefined ? {} : { listingHash }),
   };
 }
 
