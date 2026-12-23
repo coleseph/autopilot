@@ -33,6 +33,12 @@ export class Keys extends Construct {
    * never appears in the policy or grants of the key that wraps user DEKs (T-709 review).
    */
   public readonly cache: kms.Key;
+  /**
+   * Web Push subscription secrets (T-717 decision 2, ADR-0026 amendment): the API may only
+   * encrypt, the workers may only decrypt, both bound to `purpose=push` plus a per-row context.
+   * Separate from the data key so the per-user DEK grant never opens a push secret.
+   */
+  public readonly notify: kms.Key;
 
   constructor(scope: Construct, id: string, props: KeysProps) {
     super(scope, id);
@@ -52,6 +58,7 @@ export class Keys extends Construct {
     this.telemetry = make('Telemetry', 'CloudWatch Logs and alarm topics');
     this.credentials = make('Credentials', 'third-party OAuth tokens (Gmail)');
     this.cache = make('Cache', 'shared KV store (rate limits, auth state)');
+    this.notify = make('Notify', 'web push subscription secrets');
 
     const { region, account } = Stack.of(this);
     this.telemetry.addToResourcePolicy(

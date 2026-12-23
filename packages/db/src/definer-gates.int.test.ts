@@ -23,6 +23,7 @@ export const DEFINER_GATES = [
   'app.job_closure',
   'app.llm_budget',
   'app.enrich_demand',
+  'app.notify_lookup',
 ] as const;
 
 /**
