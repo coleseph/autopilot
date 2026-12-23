@@ -27,6 +27,7 @@ import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
 import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
+import { migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -53,6 +54,8 @@ export class PlatformStack extends Stack {
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
+  /** The no-egress resume extractor (T-203); the general workers invoke it. */
+  public readonly resumeSandbox: ResumeSandbox;
   public readonly appSecrets: AppSecrets;
   public readonly alarmTopic: sns.ITopic;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
@@ -150,11 +153,11 @@ export class PlatformStack extends Stack {
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
     cache.grantConnect(this.compute.taskRoles.workers, 'workers');
 
-    const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
+    const resumeSandbox = (this.resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
       vpc,
       logKey: this.keys.telemetry,
-    });
+    }));
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
     // The Auto lane runner (T-409 part 3). Deployed only once its private attempt API URL is set.
@@ -168,7 +171,9 @@ export class PlatformStack extends Stack {
       const hostName = new URL(config.autoRunnerApiUrl).hostname;
       // 3b-2: the runner lives in its own VPC (firewalled egress) and reaches the attempt API only
       // through PrivateLink. `egressIsolated` flips in 3b-2c, after the dev soak.
-      const runnerCidr = config.name === 'prod' ? '10.31.0.0/23' : '10.30.0.0/23';
+      const runnerCidr = { dev: '10.30.0.0/23', staging: '10.32.0.0/23', prod: '10.31.0.0/23' }[
+        config.name
+      ];
       runnerNetwork = new RunnerNetwork(this, 'RunnerNetwork', {
         config,
         logKey: this.keys.telemetry,
@@ -226,6 +231,7 @@ export class PlatformStack extends Stack {
       logGroups: Object.entries(this.compute.logGroups)
         .filter(([name]) => name !== 'scanner')
         .map(([, group]) => group),
+      workerLogGroups: [this.compute.logGroups.workers, this.compute.logGroups.privacyWorkers],
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
@@ -320,7 +326,7 @@ export class PlatformStack extends Stack {
   private createMigrateTask(images: ImageDigests, envName: string): ecs.FargateTaskDefinition {
     const { migrate } = this.compute;
     const task = new ecs.FargateTaskDefinition(this, 'MigrateTask', {
-      family: `autopilot-${envName}-migrate`,
+      family: migrateFamily(envName),
       cpu: 256,
       memoryLimitMiB: 512,
       runtimePlatform: {
@@ -388,6 +394,19 @@ export class PlatformStack extends Stack {
       description:
         'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
         'Find the caller in CloudTrail and rotate the affected subscriptions.',
+    });
+    // ADR-0026 amendment (T-203): only the general workers (generate and open) and the API (open,
+    // for the 24-hour review view) use the import staging key. Any other caller is an incident.
+    new KeyUseAlarm(this, 'ImportKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.importKey,
+      name: 'ImportKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.api],
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the workers or API role used the resume import key (staged resume ' +
+        'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

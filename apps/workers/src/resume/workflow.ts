@@ -12,13 +12,18 @@
  * 3. `parse_merge`: decrypt, redact, `parseResume` through the gateway, validate every quote in
  *    code, plan the merge and apply it in one transaction, then audit `resume.import`.
  *
+ * Keys (ADR-0026 amendment): the general worker never holds the user's DEK. Step 2 stages the text
+ * under a fresh per-import key from the import CMK and stores only the wrapped key; step 3 unwraps
+ * it the same way. The API only opens it to show sources during the 24-hour review, and the
+ * `workflow.resume_import_purge` row queued with the staging drops the text after 24 hours.
+ *
  * DBOS checkpoints each step's return value in its system tables, so steps return ids, codes and
  * counts only. Resume text and model output stay inside a step (TM-DB-06). That is why parsing and
  * merging share a step, unlike the design's separate `parse`/`validate`/`merge`: a crash between the
  * model call and the merge re-runs the call instead of checkpointing its output.
  */
 import { createHash } from 'node:crypto';
-import type { UserKey } from '@autopilot/crypto';
+import type { StagingKey } from '@autopilot/crypto';
 import {
   checkResumeName,
   findResumeName,
@@ -39,6 +44,7 @@ import {
   loadBank,
   loadImportSource,
   loadImportText,
+  purgeStagedImportText,
   resumeTextRef,
   setImportStatus,
   storeImportText,
@@ -53,6 +59,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
+import { ResumeFileRefused } from './errors.js';
 import type { ExtractResult, FileKind } from './sandbox/result.js';
 
 /** Below this many characters a resume is empty; above, too long for one parse (section 3.1). */
@@ -61,7 +68,11 @@ export const MAX_TEXT = 60_000;
 
 export interface ResumeImportDeps {
   readonly data: DataAccess;
-  readonly keys: { get(userId: string): Promise<UserKey> };
+  /** Per-import staging keys under the import CMK (never the user's DEK). */
+  readonly importKeys: {
+    create(userId: string, importId: string): Promise<{ key: StagingKey; wrapped: Uint8Array }>;
+    open(userId: string, importId: string, wrapped: Uint8Array): Promise<StagingKey>;
+  };
   /** The stored object's bytes (clean bucket, decrypted if the file is DEK-encrypted). */
   readonly readFile: (file: {
     id: string;
@@ -101,6 +112,7 @@ async function coded<T>(fn: () => Promise<T>): Promise<T | { error: ResumeImport
     return await fn();
   } catch (err) {
     if (err instanceof StepFailure) return { error: err.code };
+    if (err instanceof ResumeFileRefused) return { error: 'file_not_ready' };
     throw err;
   }
 }
@@ -136,7 +148,14 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
         if (src.status !== 'queued' && src.status !== 'extracting') return { skip: true as const };
         const f = src.file;
         const kind = f ? MIME_KIND[f.mimeSniffed ?? ''] : undefined;
-        if (!f || f.purpose !== 'resume' || f.scanStatus !== 'clean' || f.ownerId !== src.userId)
+        // A DEK-encrypted object cannot be read here: the general role holds no user DEK.
+        if (
+          !f ||
+          f.purpose !== 'resume' ||
+          f.scanStatus !== 'clean' ||
+          f.ownerId !== src.userId ||
+          f.dekEncrypted
+        )
           return { error: 'file_not_ready' as const };
         if (kind === undefined) return { error: 'unsupported_file' as const };
         await setImportStatus(tx, input.importId, 'extracting');
@@ -163,7 +182,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
           const text = normalizeResumeText(result.text);
           if (text.length < MIN_TEXT) throw new StepFailure('empty_text');
           if (text.length > MAX_TEXT) throw new StepFailure('too_long');
-          const key = await deps.keys.get(input.userId);
+          const { key, wrapped } = await deps.importKeys.create(input.userId, input.importId);
           const hash = sha256(text);
           return sys(input, 'extract_store', async (tx) => {
             const duplicateOf = await findDuplicateImport(tx, input.userId, hash, input.importId);
@@ -173,6 +192,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
             );
             await storeImportText(tx, input.importId, {
               encExtractedText: encryptField(key, TEXT_REF(input.userId, input.importId), text),
+              wrappedKey: wrapped,
               textSha256: hash,
               textLength: text.length,
               nameCheck,
@@ -191,6 +211,8 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
               return { duplicateOf };
             }
             return { stored: true as const };
+          }).finally(() => {
+            key.destroy();
           });
         }),
       { retry: { maxAttempts: 3 } },
@@ -208,12 +230,19 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
             return loadImportText(tx, input.importId);
           });
           if (loaded === null) return { already: true as const };
-          const key = await deps.keys.get(input.userId);
-          const original = decryptField<string>(
-            key,
-            TEXT_REF(input.userId, input.importId),
-            loaded,
-          );
+          // Promoted or purged before parsing: the worker cannot read the user's DEK.
+          if (loaded.wrappedKey === null) throw new StepFailure('extraction_failed');
+          const key = await deps.importKeys.open(input.userId, input.importId, loaded.wrappedKey);
+          let original: string;
+          try {
+            original = decryptField<string>(
+              key,
+              TEXT_REF(input.userId, input.importId),
+              loaded.enc,
+            );
+          } finally {
+            key.destroy();
+          }
           const redaction = redactForModel(original, findResumeName(original)?.span);
           const parsed = await deps.gateway
             .run(parseResume, { userId: input.userId }, { resume: redaction.text })
@@ -287,6 +316,43 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
         await fail(input, 'extraction_failed');
         return { status: 'failed', error: 'extraction_failed' };
       }
+    },
+  );
+}
+
+export const ResumeImportPurgeInput = z.object({
+  importId: z.uuid(),
+  userId: z.uuid(),
+  purgeAfterMs: z.int().positive(),
+});
+export type ResumeImportPurgeInput = z.infer<typeof ResumeImportPurgeInput>;
+
+/**
+ * Drops an import's staged text and its wrapped key once its 24 hours have passed (ADR-0026
+ * amendment). The facts keep their ids and provenance; their source then answers `expired`.
+ */
+export function registerResumeImportPurge(
+  deps: { readonly data: DataAccess; readonly now?: () => Date },
+  variant?: string,
+) {
+  return defineWorkflow(
+    variant === undefined ? 'resume.import_purge' : `resume.import_purge.${variant}`,
+    ResumeImportPurgeInput,
+    async ({ importId, userId, purgeAfterMs }) => {
+      const wait = purgeAfterMs - (deps.now?.() ?? new Date()).getTime();
+      if (wait > 0) await DBOS.sleepms(wait);
+      const purged = await step('purge', () =>
+        deps.data.withSystemTx(
+          {
+            scope: 'workflow_step',
+            userId,
+            reason: `workflow ${DBOS.workflowID ?? ''} resume_import.purge`.trim(),
+            traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+          },
+          (tx) => purgeStagedImportText(tx, importId),
+        ),
+      );
+      return { importId, purged };
     },
   );
 }

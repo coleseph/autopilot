@@ -1,0 +1,67 @@
+/**
+ * T-703 AC 3: every exported `run*`, `flush*` or `poll*` function in apps/workers is either the body
+ * of a scheduled job (SCHEDULED_JOBS) or listed here with why it is not scheduled and the item that
+ * owns it. `job-coverage.test.ts` scans the sources, so a new periodic function cannot be left
+ * with nothing calling it (audit finding F-03).
+ */
+import type { ScheduledJobName } from '@autopilot/contracts';
+
+/** Function name → the scheduled job that runs it. */
+export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = Object.freeze({
+  scheduleDueDeletions: 'privacy.deletion_scheduler',
+  runRetentionPurge: 'privacy.retention_purge',
+  runBreakglassReviews: 'privacy.breakglass_review',
+  runAudioSweep: 'privacy.audio_sweep',
+  runFilesSweep: 'privacy.files_sweep',
+  pollEventsOnce: 'notify.ses_events',
+  runOptOutCheck: 'privacy.ai_optout_check',
+  runClosedJobSweep: 'discovery.closed_job_sweep',
+  runDiscovery: 'discovery.crawl',
+  runHealthPass: 'discovery.registry_health',
+  runEnrichPass: 'discovery.enrich',
+  runEmbedJobsPass: 'discovery.embed_jobs',
+  runDedupePass: 'discovery.dedupe',
+  pollGmail: 'inbox.gmail_poll',
+  reconcileBilling: 'billing.reconcile',
+  reportMeterUsage: 'billing.meter_report',
+});
+
+export interface Unscheduled {
+  readonly reason: string;
+  readonly owner: string;
+}
+
+/** Function name → why no schedule runs it. */
+export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runDrainLoop: { reason: 'the outbox drain loop itself, started by startWorker', owner: 'T-711' },
+  runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
+  runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },
+  runRevokeCommand: { reason: 'ops CLI (pnpm ops:revoke), run by a person', owner: 'CO-8' },
+  runSandboxRaw: { reason: 'resume sandbox child process, per import', owner: 'T-203' },
+  runLocalSandbox: { reason: 'resume sandbox, called by the import workflow', owner: 'T-203' },
+  runAgentRequest: { reason: 'outbox handler body (workflow.agent_run)', owner: 'T-604' },
+  runAutoAttempt: { reason: 'Auto runner task body, one per attempt', owner: 'T-409' },
+  runnerPollDelaysMs: { reason: 'a delay table, not a job', owner: 'T-409' },
+  runEnrichUntilIdle: { reason: 'drain helper for tests and one-off backfills', owner: 'T-306' },
+  runEmbedFactsPass: {
+    reason: 'per user, run from the match workflow when facts change; not cross-user',
+    owner: 'T-705',
+  },
+  runHooks: { reason: 'account deletion workflow step', owner: 'T-210' },
+  runAccountDeletion: { reason: 'account deletion workflow body', owner: 'T-210' },
+  runExport: { reason: 'data export workflow body', owner: 'T-210' },
+  runVoicePath: { reason: 'practice workflow step', owner: 'T-602' },
+  pollDelaysMs: { reason: 'a delay table, not a job', owner: 'T-602' },
+  flushDeferred: {
+    reason: 'per user; needs a cross-user lister of deferred notifications with the real senders',
+    owner: 'T-717',
+  },
+  runFilesScan: {
+    reason: 'per-upload malware scan, run by the files.scan outbox workflow, not on a schedule',
+    owner: 'T-716',
+  },
+  sendDigest: {
+    reason: 'per user; needs a cross-user digest lister with the real senders',
+    owner: 'T-717',
+  },
+});

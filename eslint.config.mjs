@@ -146,6 +146,18 @@ export default defineConfig(
     },
   },
   {
+    // The service worker is plain JavaScript served as is; its link check is security-relevant (T-731).
+    files: ['apps/web/public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        self: 'readonly',
+        URL: 'readonly',
+      },
+    },
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
     files: ['infra/lambda/**/*.mjs'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },

@@ -8,25 +8,8 @@
  * 4. On stop: readyz 503, the loops finish their current pass, DBOS shuts down, then `onClose`.
  */
 import type { Logger } from '@autopilot/observability';
-import type { ScheduledJobName } from '../workflows/roles.js';
 import { startHealthServer, type HealthServer } from './health.js';
 import { runDrainLoop, startWorker, type RunningWorker, type StartWorkerOptions } from './start.js';
-
-export type JobErrorReporter = (name: ScheduledJobName, err: unknown) => void;
-
-/**
- * Logs a failed scheduled run with its class only (driver errors can quote query parameters); the
- * job runs again on its next tick.
- */
-export function logJobErrors(log: Logger): JobErrorReporter {
-  return (name, err) => {
-    log.error('scheduled job failed', {
-      component: name,
-      outcome: 'failed',
-      errorCode: err instanceof Error ? err.name : 'unknown',
-    });
-  };
-}
 
 export interface WorkerProcessOptions extends StartWorkerOptions {
   readonly health: { host: string; port: number; ping: () => Promise<void> };
@@ -57,7 +40,7 @@ export async function runWorkerProcess(opts: WorkerProcessOptions): Promise<Work
   const abort = new AbortController();
   const loops = Promise.all([
     runDrainLoop(worker, abort.signal, opts.idleMs),
-    worker.runJobs(abort.signal, logJobErrors(opts.log)),
+    worker.runJobs(abort.signal, opts.log),
   ]);
   health.state.ready = true;
   let stopping: Promise<void> | undefined;

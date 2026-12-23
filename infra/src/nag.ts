@@ -1,5 +1,6 @@
 import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
+import type { EnvName } from './config.js';
 import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
 
 interface Ack {
@@ -248,6 +249,16 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     path: 'GithubDeployRole',
     ids: (c) => [
       res(`arn:aws:iam::${c.account}:role/cdk-hnb659fds-*-role-${c.account}-${c.region}`),
+      res('*'), // ecr:GetAuthorizationToken and ecs:DescribeTaskDefinition have no resource-level permissions
+      res(`arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-migrate:*`),
+      res(`arn:aws:ecs:${c.region}:${c.account}:task/autopilot-${c.envName}/*`),
+      res(
+        `arn:aws:logs:${c.region}:${c.account}:log-group:/autopilot/${c.envName}/migrate:log-stream:*`,
+      ),
+      res(
+        `arn:aws:cloudformation:${c.region}:${c.account}:stack/Autopilot-${c.envName}-platform/*`,
+      ),
+      res(`arn:aws:ssm:${c.region}:${c.account}:parameter/autopilot/${c.envName}/deploy/*`),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -285,6 +296,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason:
       'Vendor-issued API keys and OAuth clients rotate at the vendor (docs/runbooks/infra.md); the DB secret rotates every 30 days.',
   },
+  {
+    path: 'Mail/Vapid',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'The VAPID key pair identifies this application server to the browsers push services. Replacing it ' +
+      'drops every existing push subscription, so it is replaced by hand when a key is exposed (docs/runbooks/notify-mail.md).',
+  },
 ];
 
 function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
@@ -294,7 +312,7 @@ function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
     : rel === pattern;
 }
 
-export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
+export function applySuppressions(stack: Stack, envName: EnvName): void {
   const ctx: Ctx = {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,

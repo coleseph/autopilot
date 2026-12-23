@@ -109,7 +109,11 @@ async function reportUser(deps: MeterReportDeps, userId: string, now: Date): Pro
   return { sent: sent.length, local: plan.local, expired: plan.expired, failed };
 }
 
-export async function reportMeterUsage(deps: MeterReportDeps): Promise<MeterReportSummary> {
+/** `signal` (the scheduler's timeout) stops the run between user batches; the rest go next run. */
+export async function reportMeterUsage(
+  deps: MeterReportDeps,
+  signal?: AbortSignal,
+): Promise<MeterReportSummary> {
   const now = (deps.now ?? (() => new Date()))();
   const users = await deps.data.withSystemTx(
     { scope: 'billing_meter', reason: 'list usage to report to Stripe', traceId: traceId() },
@@ -118,6 +122,7 @@ export async function reportMeterUsage(deps: MeterReportDeps): Promise<MeterRepo
   const total = { users: users.length, sent: 0, local: 0, expired: 0, failedUsers: 0 };
   // A few users at a time; each user's (so each customer's) calls stay strictly sequential.
   for (let i = 0; i < users.length; i += PARALLEL_USERS) {
+    if (signal?.aborted === true) break;
     const batch = users.slice(i, i + PARALLEL_USERS);
     for (const o of await Promise.all(batch.map((u) => reportUser(deps, u, now)))) {
       total.sent += o.sent;

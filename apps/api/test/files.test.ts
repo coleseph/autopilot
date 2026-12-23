@@ -4,16 +4,14 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFilesService } from '../src/files/service';
-import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
+import { clamdScanner, createEicarScanner, EICAR } from '@autopilot/files';
 import { as, testApp, USER_A, USER_B } from './helpers';
-import { docx, makeZip, MemoryFilesRepo, MemoryObjectStore, pdf } from './files-doubles';
+import { MemoryFilesRepo, MemoryObjectStore, pdf } from './files-doubles';
 
-const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-function setup(scanner: Scanner = createEicarScanner()) {
+function setup() {
   const repo = new MemoryFilesRepo();
   const store = new MemoryObjectStore();
-  const svc = createFilesService({ repo, store, scanner });
+  const svc = createFilesService({ repo, store });
   const upload = async (
     user: string,
     bytes: Uint8Array,
@@ -37,17 +35,46 @@ function setup(scanner: Scanner = createEicarScanner()) {
 }
 
 describe('upload policy', () => {
-  it('clean PDF is released from quarantine and downloadable as an attachment', async () => {
+  it('complete queues the scan from a HEAD alone and answers pending (T-716 AC 1)', async () => {
     const { svc, store, upload, repo } = setup();
     const u = await upload(USER_A, pdf());
     expect(u.upload.url).toContain('quarantine');
+    expect(await svc.complete(USER_A, u.fileId)).toBe('pending');
+    expect(store.gets).toBe(0); // no object byte ever enters the API
+    expect(store.has('quarantine', u.key)).toBe(true);
+    expect(store.has('clean', u.key)).toBe(false);
+    expect(repo.rows.get(u.fileId)).toMatchObject({ scanStatus: 'pending', scanVersionId: 'v1' });
+    expect(repo.rows.get(u.fileId)?.scanRequestedAt).toBeInstanceOf(Date);
+    expect(repo.scanQueue).toEqual([{ fileId: u.fileId, userId: USER_A }]);
+    // Nothing is served until the worker marks it clean.
+    await expect(svc.downloadUrl(USER_A, u.fileId)).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('complete is idempotent: a repeat queues no second scan', async () => {
+    const { svc, upload, repo } = setup();
+    const u = await upload(USER_A, pdf());
+    await svc.complete(USER_A, u.fileId);
+    expect(await svc.complete(USER_A, u.fileId)).toBe('pending');
+    expect(repo.scanQueue).toHaveLength(1);
+  });
+
+  it('the scan is pinned to the version HEAD saw, so a later PUT cannot swap the bytes', async () => {
+    const { svc, store, upload, repo } = setup();
+    const u = await upload(USER_A, pdf());
+    await svc.complete(USER_A, u.fileId);
+    await store.put('quarantine', u.key, new Uint8Array([1, 2, 3])); // the client PUTs again
+    expect(repo.rows.get(u.fileId)?.scanVersionId).toBe('v1');
+    expect(await svc.complete(USER_A, u.fileId)).toBe('pending');
+    expect(repo.rows.get(u.fileId)?.scanVersionId).toBe('v1');
+    expect(repo.scanQueue).toHaveLength(1);
+  });
+
+  it('a clean row is reported as is, and download works once the worker marked it clean', async () => {
+    const { svc, upload, repo } = setup();
+    const u = await upload(USER_A, pdf());
+    await svc.complete(USER_A, u.fileId);
+    Object.assign(repo.rows.get(u.fileId) ?? {}, { scanStatus: 'clean' });
     expect(await svc.complete(USER_A, u.fileId)).toBe('clean');
-    expect(store.has('quarantine', u.key)).toBe(false);
-    expect(store.has('clean', u.key)).toBe(true);
-    expect(repo.rows.get(u.fileId)).toMatchObject({
-      scanStatus: 'clean',
-      mimeSniffed: 'application/pdf',
-    });
     const dl = await svc.downloadUrl(USER_A, u.fileId);
     expect(dl.url).toContain('response-content-disposition=attachment');
     expect(dl.expiresInSeconds).toBeLessThanOrEqual(600);
@@ -59,23 +86,73 @@ describe('upload policy', () => {
     );
   });
 
-  it('EICAR test file is quarantined and never served (AC 1)', async () => {
-    const { svc, store, upload } = setup();
-    const evil = new Uint8Array(Buffer.from(`%PDF-1.7\n${EICAR}\n`));
-    const u = await upload(USER_A, evil);
-    expect(await svc.complete(USER_A, u.fileId)).toBe('quarantined');
-    expect(store.has('clean', u.key)).toBe(false);
-    await expect(svc.downloadUrl(USER_A, u.fileId)).rejects.toMatchObject({ code: 'conflict' });
+  it('status reports status, purpose and size only', async () => {
+    const { svc, upload } = setup();
+    const u = await upload(USER_A, pdf());
+    expect(await svc.status(USER_A, u.fileId)).toEqual({
+      fileId: u.fileId,
+      status: 'pending',
+      purpose: 'resume',
+      sizeBytes: pdf().length,
+    });
+    await expect(svc.status(USER_B, u.fileId)).rejects.toMatchObject({ code: 'not_found' });
   });
 
-  it('mismatched extension/content is rejected and the object is removed (AC 2)', async () => {
-    const { svc, store, upload, repo } = setup();
-    const u = await upload(USER_A, new Uint8Array(Buffer.from('MZ\x90\x00 not a pdf')), {
-      filename: 'cv.pdf',
+  it('reports a missing upload as a conflict and queues nothing', async () => {
+    const { svc, repo } = setup();
+    const r = await svc.requestUpload(USER_A, {
+      purpose: 'resume',
+      filename: 'x.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 10,
     });
+    await expect(svc.complete(USER_A, r.fileId)).rejects.toMatchObject({ code: 'conflict' });
+    expect(repo.scanQueue).toEqual([]);
+  });
+
+  it('discards an object over the purpose cap without reading it', async () => {
+    const { svc, store, upload, repo } = setup();
+    const u = await upload(USER_A, pdf());
+    // The signed PUT pins the length, but the cap is still checked on what HEAD reports.
+    await store.put('quarantine', u.key, new Uint8Array(4 * 1024 * 1024 + 1));
     await expect(svc.complete(USER_A, u.fileId)).rejects.toMatchObject({ code: 'invalid_request' });
     expect(store.has('quarantine', u.key)).toBe(false);
     expect(repo.rows.has(u.fileId)).toBe(false);
+    expect(store.gets).toBe(0);
+  });
+
+  it('complete returns in under 200 ms for a 10 MB object over a slow store (AC 1)', async () => {
+    const { svc, store, upload } = setup();
+    const u = await upload(USER_A, new Uint8Array(10 * 1024 * 1024), {
+      purpose: 'audio',
+      filename: 'a.webm',
+      contentType: 'audio/webm',
+    });
+    const slowHead = store.head.bind(store);
+    store.head = async (b, k) => {
+      await new Promise((r) => setTimeout(r, 50));
+      return slowHead(b, k);
+    };
+    const t0 = performance.now();
+    expect(await svc.complete(USER_A, u.fileId)).toBe('pending');
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(store.gets).toBe(0);
+  });
+
+  it('50 concurrent completes of 10 MB objects keep the heap flat (AC 2)', async () => {
+    const { svc, store, upload } = setup();
+    const big = new Uint8Array(10 * 1024 * 1024);
+    const files = await Promise.all(
+      Array.from({ length: 50 }, () =>
+        upload(USER_A, big, { purpose: 'audio', filename: 'a.webm', contentType: 'audio/webm' }),
+      ),
+    );
+    global.gc?.();
+    const before = process.memoryUsage().heapUsed;
+    await Promise.all(files.map((f) => svc.complete(USER_A, f.fileId)));
+    // 50 x 10 MB would add 500 MB if the bodies were read; HEAD adds only bookkeeping.
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(20 * 1024 * 1024);
+    expect(store.gets).toBe(0);
   });
 
   it('declared type must match extension and be allowed for the purpose', async () => {
@@ -112,55 +189,8 @@ describe('upload policy', () => {
     ).rejects.toMatchObject({ code: 'invalid_request' });
   });
 
-  it('SVG or HTML bytes hidden behind a text extension are rejected', async () => {
-    const { svc, upload } = setup();
-    for (const body of [
-      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
-      '<!DOCTYPE html><html></html>',
-      '  <html>x</html>',
-    ]) {
-      const u = await upload(USER_A, new Uint8Array(Buffer.from(body)), {
-        purpose: 'writing_sample',
-        filename: 'notes.txt',
-        contentType: 'text/plain',
-      });
-      await expect(svc.complete(USER_A, u.fileId)).rejects.toMatchObject({
-        code: 'invalid_request',
-      });
-    }
-  });
-
-  it('plain text writing sample is accepted', async () => {
-    const { svc, upload } = setup();
-    const u = await upload(USER_A, new Uint8Array(Buffer.from('I led a team of five.\n')), {
-      purpose: 'writing_sample',
-      filename: 'sample.txt',
-      contentType: 'text/plain',
-    });
-    expect(await svc.complete(USER_A, u.fileId)).toBe('clean');
-  });
-
-  it('DOCX: valid is accepted; zip bomb, too many entries, macros and path traversal are rejected', async () => {
-    const { svc, upload } = setup();
-    const opts = { filename: 'cv.docx', contentType: MIME_DOCX };
-    expect(await svc.complete(USER_A, (await upload(USER_A, docx(), opts)).fileId)).toBe('clean');
-    const bad = [
-      docx([{ name: 'word/big.xml', declaredSize: 2 * 1024 * 1024 * 1024 }]),
-      makeZip(Array.from({ length: 600 }, (_, i) => ({ name: `f${i}.xml` }))),
-      docx([{ name: 'word/vbaProject.bin', data: 'x' }]),
-      docx([{ name: '../../evil.xml', data: 'x' }]),
-      makeZip([{ name: 'other.txt', data: 'x' }]),
-    ];
-    for (const z of bad) {
-      const u = await upload(USER_A, z, opts);
-      await expect(svc.complete(USER_A, u.fileId)).rejects.toMatchObject({
-        code: 'invalid_request',
-      });
-    }
-  });
-
-  it('audio is tagged retention=24h on the signed upload and on the copy to clean (T-602)', async () => {
-    const { svc, store, upload } = setup();
+  it('audio is tagged retention=24h on the signed upload (T-602; the worker tags the copy)', async () => {
+    const { store, upload } = setup();
     const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
     const a = await upload(USER_A, webm, {
       purpose: 'audio',
@@ -168,59 +198,9 @@ describe('upload policy', () => {
       contentType: 'audio/webm',
     });
     expect(store.signedTags.get(`quarantine:${a.key}`)).toEqual({ retention: '24h' });
-    expect(await svc.complete(USER_A, a.fileId)).toBe('clean');
-    expect(store.tags.get(`clean:${a.key}`)).toEqual({ retention: '24h' });
     // Other purposes carry no retention tag.
     const r = await upload(USER_A, pdf());
     expect(store.signedTags.has(`quarantine:${r.key}`)).toBe(false);
-    await svc.complete(USER_A, r.fileId);
-    expect(store.tags.has(`clean:${r.key}`)).toBe(false);
-  });
-
-  it('audio is sniffed by magic bytes', async () => {
-    const { svc, upload } = setup();
-    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
-    const ok = await upload(USER_A, webm, {
-      purpose: 'audio',
-      filename: 'a.webm',
-      contentType: 'audio/webm',
-    });
-    expect(await svc.complete(USER_A, ok.fileId)).toBe('clean');
-    const fake = await upload(USER_A, pdf(), {
-      purpose: 'audio',
-      filename: 'a.webm',
-      contentType: 'audio/webm',
-    });
-    await expect(svc.complete(USER_A, fake.fileId)).rejects.toMatchObject({
-      code: 'invalid_request',
-    });
-  });
-
-  it('a scanner failure fails closed: the file stays pending in quarantine', async () => {
-    const down: Scanner = {
-      scan: () => Promise.reject(new Error('clamd down')),
-      scanStream: () => Promise.reject(new Error('clamd down')),
-    };
-    const { svc, store, upload, repo } = setup(down);
-    const u = await upload(USER_A, pdf());
-    await expect(svc.complete(USER_A, u.fileId)).rejects.toThrow('clamd down');
-    expect(repo.rows.get(u.fileId)?.scanStatus).toBe('pending');
-    expect(store.has('clean', u.key)).toBe(false);
-    await expect(svc.downloadUrl(USER_A, u.fileId)).rejects.toMatchObject({ code: 'conflict' });
-  });
-
-  it('complete is idempotent and reports a missing upload as a conflict', async () => {
-    const { svc, upload } = setup();
-    const u = await upload(USER_A, pdf());
-    await svc.complete(USER_A, u.fileId);
-    expect(await svc.complete(USER_A, u.fileId)).toBe('clean');
-    const r = await svc.requestUpload(USER_A, {
-      purpose: 'resume',
-      filename: 'x.pdf',
-      contentType: 'application/pdf',
-      sizeBytes: 10,
-    });
-    await expect(svc.complete(USER_A, r.fileId)).rejects.toMatchObject({ code: 'conflict' });
   });
 
   it('object keys never contain the user-supplied file name', async () => {

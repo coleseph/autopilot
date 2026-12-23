@@ -61,6 +61,7 @@ table("users", "Identity", "user", "T-101", KEEP, [
     ("status", "S1", "", "active | disabled | pending_deletion"),
     ("auth_link_pending", "S1", "", "true while an identity link awaits user confirmation (T-103 S4)"),
     ("deleted_at", "S1"),
+    ("last_active_at", "S1", "", "UTC day of the last authenticated request, written at most once a day (T-705)"),
     ("created_at", "S1"), ("updated_at", "S1")],
     note="Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.")
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
@@ -88,7 +89,10 @@ table("profiles", "Profiles", "user", "T-202", KEEP, U(
     ("name", "S1", "F"), ("is_default", "S1"), ("autonomy", "S1", "", "manual | one_tap | auto"),
     ("daily_cap", "S1", "", "bounded by the hard ceiling in T-311"), ("weekly_cap", "S1"),
     ("fit_threshold", "S1"), ("contact_email_override", "S2", "N"), ("archived_at", "S1"),
-    ("cover_template_approved_at", "S1", "", "set when the user approves the first cover letter written for this profile (T-403)")))
+    ("cover_template_approved_at", "S1", "", "set when the user approves the first cover letter written for this profile (T-403)"),
+    ("match_requested_at", "S1", "", "set by an edit that changes match inputs; the fan-out turns it into a run (T-705)"),
+    ("match_enqueued_at", "S1", "", "set by the match fan-out when it enqueues a run (T-705)"),
+    ("last_matched_at", "S1", "", "start time of the last match run (T-705)")))
 table("profile_titles", "Profiles", "user", "T-202", KEEP, U(
     ("profile_id", "S1"), ("title_id", "S1", "", "FK title_catalog"), ("seniority_level_id", "S1"),
     ("priority", "S1")))
@@ -137,8 +141,10 @@ table("resume_imports", "Experience", "user", "T-203", KEEP, U(
     ("extractor_version", "S1"), ("text_sha256", "S1", "", "of the normalized text; equal hash short-circuits re-parsing"),
     ("enc_extracted_text", "S2", "EFU", "normalized resume text; fact spans index into the decrypted string"),
     ("text_length", "S1"), ("name_check", "S1", "", "match | mismatch | not_found (AB-07)"),
-    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1")),
-    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).")
+    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1"),
+    ("wrapped_key", "S2", "K", "per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge"),
+    ("staged_at", "S1", "", "when the text was staged under the import key; purged 24 h later")),
+    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API only opens it to show sources during the 24 h review, then it is purged and sources answer expired.")
 table("voice_profile", "Experience", "user", "T-209", KEEP, U(
     ("sample_file_ids", "S1", "P"), ("style_features", "S1", "F", "jsonb"), ("banned_phrases", "S1", "F")))
 
@@ -213,7 +219,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
     ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
-    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"),
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
     ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)")))
@@ -256,10 +262,12 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("profile_id", "S1"), ("job_id", "S0"), ("match_id", "S1"),
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
-    ("idempotency_key", "S1")))
+    ("idempotency_key", "S1"),
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
-    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1")),
+    ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
+    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
 table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
@@ -270,7 +278,10 @@ table("application_drafts", "Applying", "user", "T-412", KEEP, U(
     ("resume", "S2", "F", "tailored resume document: roles and lines, each with the fact ids behind it"),
     ("cover_letter", "S2", "F", "cover letter text and fact ids, null until one is drafted"),
     ("field_labels", "S1", "UF", "form field signature to the employer's label, so the review screen can name each answer"),
-    ("prompt_version", "S1")),
+    ("prompt_version", "S1"),
+    ("version", "S1", "", "draft version an approval names; each edit increments it (T-708)"),
+    ("edited_at", "S1", "", "time of the last review-screen edit (T-708)"),
+    ("last_client_key", "S1", "", "client key of the last edit, so a repeated edit is a no-op (T-708)")),
     note="Written only after the provenance validator passed; edits from the review screen re-run it before saving.")
 table("application_snapshots", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("resume_artifact_id", "S1"), ("cover_artifact_id", "S1"),
@@ -433,6 +444,13 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
+    ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),
+    ("locked_until", "S0"), ("lease_id", "S0", "", "fencing token of the current claim"),
+    ("last_started_at", "S0"), ("last_ok_at", "S0"),
+    ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),
@@ -506,7 +524,9 @@ table("email_suppressions", "Platform", "system", "T-717", "kept indefinitely (d
     ("source_message_id_hash", "S1", "H", "HMAC of the SES message id, for support lookups"),
     ("key_version", "S0")), rls=True)
 table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on write)", G(
-    ("address_hash", "S2", "H", "HMAC of the normalised address"), ("key_version", "S0")), rls=True)
+    ("address_hash", "S2", "H", "HMAC of the normalised address"),
+    ("message_hash", "S1", "H", "HMAC of the SES message id: one count per message, so a redelivery cannot double-count"),
+    ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
     ("session_epoch", "S0", "", "raised to end every session of the member")))

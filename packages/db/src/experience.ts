@@ -21,6 +21,8 @@ import {
 import { users } from './schema/identity.js';
 import { files } from './schema/storage.js';
 import type { Encrypted } from './codecs/encrypted.js';
+import type { WrappedKey } from './schema/columns.js';
+import { enqueueOutbox } from './outbox.js';
 import type { Tx } from './tx.js';
 
 export type ResumeImportStatus = (typeof RESUME_IMPORT_STATUSES)[number];
@@ -181,8 +183,14 @@ export async function setImportStatus(
     .where(eq(resumeImports.id, importId));
 }
 
+/** Staged text (under a per-import key) is purged this long after it was staged (ADR-0026 amendment). */
+export const STAGED_TEXT_TTL_HOURS = 24;
+
 export interface StoredText {
+  /** Encrypted with the import's staging key, never the user's DEK (the worker cannot unwrap it). */
   readonly encExtractedText: Encrypted<string>;
+  /** The staging key wrapped by the import CMK. */
+  readonly wrappedKey: Uint8Array;
   readonly textSha256: string;
   readonly textLength: number;
   readonly nameCheck: 'match' | 'mismatch' | 'not_found';
@@ -190,10 +198,28 @@ export interface StoredText {
 }
 
 export async function storeImportText(tx: Tx, importId: string, t: StoredText): Promise<void> {
+  const [owner] = await tx
+    .select({ userId: resumeImports.userId })
+    .from(resumeImports)
+    .where(eq(resumeImports.id, importId));
+  if (owner === undefined) throw new Error('resume import not visible');
+  // The purge is queued with the staging, so a crash after this commit still ends in a purge.
+  await enqueueOutbox(tx, {
+    userId: owner.userId,
+    topic: 'workflow.resume_import_purge',
+    payload: {
+      importId,
+      userId: owner.userId,
+      purgeAfterMs: Date.now() + STAGED_TEXT_TTL_HOURS * 3_600_000,
+    },
+    idempotencyKey: `resume_import_purge:${importId}`,
+  });
   await tx
     .update(resumeImports)
     .set({
       encExtractedText: t.encExtractedText,
+      wrappedKey: t.wrappedKey as WrappedKey,
+      stagedAt: sql`now()`,
       textSha256: t.textSha256,
       textLength: t.textLength,
       nameCheck: t.nameCheck,
@@ -204,12 +230,31 @@ export async function storeImportText(tx: Tx, importId: string, t: StoredText): 
     .where(eq(resumeImports.id, importId));
 }
 
-export async function loadImportText(tx: Tx, importId: string): Promise<Uint8Array | null> {
+export interface ImportText {
+  readonly enc: Uint8Array;
+  /** Set while the text is staged under the import key; null once purged. */
+  readonly wrappedKey: Uint8Array | null;
+}
+
+export async function loadImportText(tx: Tx, importId: string): Promise<ImportText | null> {
   const [row] = await tx
-    .select({ enc: resumeImports.encExtractedText })
+    .select({ enc: resumeImports.encExtractedText, wrappedKey: resumeImports.wrappedKey })
     .from(resumeImports)
     .where(eq(resumeImports.id, importId));
-  return row?.enc ?? null;
+  return row?.enc ? { enc: row.enc, wrappedKey: row.wrappedKey ?? null } : null;
+}
+
+/**
+ * Drops staged text (the workflow, 24 hours after staging): the text and its wrapped key go, and
+ * the facts keep their ids and provenance. Returns true when text was dropped.
+ */
+export async function purgeStagedImportText(tx: Tx, importId: string): Promise<boolean> {
+  const res = await tx
+    .update(resumeImports)
+    .set({ encExtractedText: null, wrappedKey: null, stagedAt: null, updatedAt: sql`now()` })
+    .where(and(eq(resumeImports.id, importId), sql`${resumeImports.wrappedKey} IS NOT NULL`))
+    .returning({ id: resumeImports.id });
+  return res.length > 0;
 }
 
 /** An earlier import of the same text by the same user that already reached review or done. */

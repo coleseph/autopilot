@@ -1,9 +1,10 @@
+import { ConnectorRegistry } from '@autopilot/sources';
 import { getEventListeners } from 'node:events';
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NotifyDeps } from '../notify/index.js';
+import type { EventDeps, NotifyDeps, QueueLike } from '../notify/index.js';
 import {
   defineWorkflow,
   restrictWorkflowRegistration,
@@ -18,7 +19,8 @@ import {
   workflowAllowed,
   WorkerRoleError,
 } from '../workflows/roles.js';
-import { runScheduledJobs, type ScheduledJob } from '../workflows/scheduled.js';
+import { SCHEDULED_JOBS } from '@autopilot/contracts';
+import type { ScheduledJob } from '../workflows/scheduled.js';
 import {
   UNCONSUMED_TOPICS,
   workerOutboxHandlers,
@@ -38,6 +40,7 @@ const full: WorkerWiring = {
   data,
   workflows: {
     resumeImport: def('resume.import'),
+    resumeImportPurge: def('resume.import_purge'),
     matchProfile: def('match.profile'),
     prepareAnswers: def('application.prepare_answers'),
     agentRun: def('agent.run'),
@@ -66,7 +69,16 @@ const full: WorkerWiring = {
     page: () => undefined,
   },
   notify: {} as NotifyDeps,
+  notifyEvents: { deps: {} as EventDeps, queue: {} as QueueLike },
   gmail: {} as GmailWorker,
+  discovery: {
+    registry: new ConnectorRegistry([]),
+    runtime: {} as NonNullable<WorkerWiring['discovery']>['runtime'],
+  },
+  enrich: {} as NonNullable<WorkerWiring['enrich']>,
+  embed: {} as NonNullable<WorkerWiring['embed']>,
+  dedupe: true,
+  billingJobs: {} as NonNullable<WorkerWiring['billingJobs']>,
 };
 const WIRED_JOBS = [
   'privacy.ai_optout_check',
@@ -76,7 +88,18 @@ const WIRED_JOBS = [
   'privacy.files_sweep',
   'privacy.retention_purge',
 ];
-const GENERAL_JOBS = ['discovery.closed_job_sweep'];
+const GENERAL_JOBS = [
+  'discovery.closed_job_sweep',
+  'notify.ses_events',
+  'discovery.crawl',
+  'discovery.registry_health',
+  'discovery.enrich',
+  'discovery.embed_jobs',
+  'discovery.dedupe',
+  'inbox.gmail_poll',
+  'billing.reconcile',
+  'billing.meter_report',
+];
 
 const engine = () => ({
   configure: vi.fn(),
@@ -282,11 +305,11 @@ describe('startWorker (ADR-0026)', () => {
 });
 
 describe('scheduled jobs run only in their role (CO-13)', () => {
-  const job: ScheduledJob = { everyMs: 1, run: () => Promise.resolve() };
+  const job: ScheduledJob = { run: () => Promise.resolve() };
 
   const entries = Object.entries(SCHEDULED_JOB_ROLES);
 
-  it('every privacy job is a privacy workflow name; the only general job is the closed-job sweep', () => {
+  it('every privacy job is a privacy workflow name; general jobs are not', () => {
     for (const [name, role] of entries.filter(([, r]) => r === 'privacy')) {
       expect(role, name).toBe('privacy');
       expect(workflowAllowed('privacy', name), name).toBe(true);
@@ -315,13 +338,15 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
   });
 
   it('the abandoned upload sweep runs hourly (T-716)', () => {
-    expect(workerScheduledJobs(full)['privacy.files_sweep']?.everyMs).toBe(60 * 60_000);
+    expect(workerScheduledJobs(full)['privacy.files_sweep']).toBeDefined();
+    expect(SCHEDULED_JOBS['privacy.files_sweep'].everyMs).toBe(60 * 60_000);
   });
 
   it('the audio sweeper runs every 15 minutes and the opt-out check daily (CO-14)', () => {
     const jobs = workerScheduledJobs(full);
-    expect(jobs['privacy.audio_sweep']?.everyMs).toBe(15 * 60_000);
-    expect(jobs['privacy.ai_optout_check']?.everyMs).toBe(24 * 60 * 60_000);
+    expect(jobs['privacy.audio_sweep']).toBeDefined();
+    expect(SCHEDULED_JOBS['privacy.audio_sweep'].everyMs).toBe(15 * 60_000);
+    expect(SCHEDULED_JOBS['privacy.ai_optout_check'].everyMs).toBe(24 * 60 * 60_000);
     const withoutAudio: WorkerWiring = { data, retentionPurge: true };
     expect(Object.keys(workerScheduledJobs(withoutAudio))).toEqual(['privacy.retention_purge']);
   });
@@ -347,23 +372,5 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
       engine: engine(),
     });
     expect([...privacy.jobs].sort()).toEqual(WIRED_JOBS);
-  });
-
-  it('runs each job at once and on its interval, reports a failed run, and stops on abort', async () => {
-    const stop = new AbortController();
-    let n = 0;
-    const ticking: ScheduledJob = {
-      everyMs: 1,
-      run: () => {
-        n += 1;
-        if (n === 3) stop.abort();
-        return n === 2 ? Promise.reject(new Error('boom')) : Promise.resolve();
-      },
-    };
-    const onError = vi.fn();
-    await runScheduledJobs({ 'privacy.retention_purge': ticking }, stop.signal, onError);
-    expect(n).toBe(3);
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith('privacy.retention_purge', expect.any(Error));
   });
 });

@@ -62,6 +62,92 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-*-role-111111111111-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
             },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImageScanFindings",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:111111111111:cluster/autopilot-dev",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task-definition/autopilot-dev-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-exec",
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task/autopilot-dev/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111111111111:log-group:/autopilot/dev/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:111111111111:stack/Autopilot-dev-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:111111111111:parameter/autopilot/dev/deploy/*",
+              "Sid": "LastGoodDigests",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -2869,6 +2955,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -2998,6 +3104,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-dev",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -3105,6 +3212,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-dev-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -3186,6 +3294,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/dev/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
@@ -5320,6 +5429,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "GmailTokenOpen",
             },
             {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
+            },
+            {
               "Action": "kms:Decrypt",
               "Condition": {
                 "Null": {
@@ -6733,6 +6865,80 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
     },
+    "ImportKeyOtherCallerAlarm0E059FBB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or API role used the resume import key (staged resume text). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-ImportKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "ImportKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ImportKeyOtherCallerFilter616B284A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "ImportKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -6898,6 +7104,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },
@@ -8912,7 +9175,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/2e796ebb5b938bca397b327b070153e16620a1dd48f97cc6a3c483e48e0c7daf.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/2587d402f11de234946da2223d6fd15ecbfa61772916ac31d69fe9dbccd426a8.json",
             ],
           ],
         },
@@ -9370,6 +9633,168 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-general",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerstale278AA73E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [
@@ -12355,6 +12780,92 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Resource": "arn:aws:iam::222222222222:role/cdk-hnb659fds-*-role-222222222222-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
             },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImageScanFindings",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:222222222222:cluster/autopilot-prod",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task-definition/autopilot-prod-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-exec",
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task/autopilot-prod/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:222222222222:log-group:/autopilot/prod/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:222222222222:stack/Autopilot-prod-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:222222222222:parameter/autopilot/prod/deploy/*",
+              "Sid": "LastGoodDigests",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -15179,6 +15690,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -15308,6 +15839,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-prod",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -15415,6 +15947,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-prod-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -15496,6 +16029,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/prod/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
@@ -17630,6 +18164,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "GmailTokenOpen",
             },
             {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
+            },
+            {
               "Action": "kms:Decrypt",
               "Condition": {
                 "Null": {
@@ -18982,6 +19539,80 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
     },
+    "ImportKeyOtherCallerAlarm0E059FBB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or API role used the resume import key (staged resume text). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-ImportKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "ImportKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ImportKeyOtherCallerFilter616B284A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "ImportKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -19147,6 +19778,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },
@@ -21526,7 +22214,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/c088daea3f86f174bc2a0bddee250685db9216d54d7502bf8ccf558c33435a70.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/2f807cf0d632d01d0e908779c438fa83d4862f98f01661539866de64ff178237.json",
             ],
           ],
         },
@@ -21984,6 +22672,168 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-general",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerstale278AA73E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [

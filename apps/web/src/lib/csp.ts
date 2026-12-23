@@ -25,6 +25,10 @@ export function buildCsp({ nonce, dev, apiOrigin }: CspOptions): string {
     // Instant replay of the answer just recorded plays from a blob URL made in this page (T-602).
     ['media-src', ["'self'", 'blob:']],
     ['connect-src', connect],
+    // 'strict-dynamic' makes browsers ignore 'self' in script-src, and a worker falls back to
+    // script-src, so the service worker (T-731) needs its own directive. Same origin only.
+    ['worker-src', ["'self'"]],
+    ['manifest-src', ["'self'"]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'none'"]],
     ['form-action', ["'self'"]],

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '1661d2495020363eb6527daf0b0cf9039724f1e65e1b02f138fc5f6daf0e3fb0';
+export const REGISTER_HASH = '9c194e2ded13dde323551b619a58774992d81916573874faee65666804936e40';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -79,6 +79,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'deleted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_active_at',
         cls: 'S1',
         flags: '',
       },
@@ -379,6 +384,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'cover_template_approved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'match_requested_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'match_enqueued_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_matched_at',
         cls: 'S1',
         flags: '',
       },
@@ -1022,6 +1042,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
+      },
+      {
+        name: 'staged_at',
         cls: 'S1',
         flags: '',
       },
@@ -1979,6 +2009,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'enrich_level',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'duplicate_of',
         cls: 'S0',
         flags: '',
@@ -2614,6 +2649,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'approval_inputs',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -2672,6 +2712,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'client_key',
         cls: 'S1',
         flags: '',
       },
@@ -2786,6 +2831,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_client_key',
         cls: 'S1',
         flags: '',
       },
@@ -4802,6 +4862,63 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'job_runs',
+    owner: 'system',
+    retention: 'kept (one row per scheduled job)',
+    columns: [
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locked_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locked_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_started_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_ok_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'llm_spend_days',
     owner: 'system',
     retention: '35 days (pruned by llm_budget_reserve)',
@@ -5720,6 +5837,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'address_hash',
         cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'message_hash',
+        cls: 'S1',
         flags: 'H',
       },
       {

@@ -31,10 +31,11 @@ import {
   type ItemFields,
   type ResumeImportRow,
   type Tx,
+  requestMatchRefresh,
 } from '@autopilot/db';
 import { writeAudit, type Logger } from '@autopilot/observability';
 import type { Database, UserTx } from '../deps';
-import type { ExperienceService, ItemPatchIn, KeyProvider } from './types';
+import type { ExperienceService, ImportKeyOpener, ItemPatchIn } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
@@ -100,6 +101,7 @@ function itemView(i: BankViewItem, facts: ExperienceFact[]): ExperienceItem {
 const bad = (path: string, code: string, message: string) =>
   new AppError('invalid_request', message, [{ path, code }]);
 const notFound = (what: string) => new AppError('not_found', `${what} not found`);
+const unavailableSource = () => new AppError('unavailable', 'source text is unavailable');
 
 /** An end before the start, or an end on a current role, is refused rather than stored. */
 function checkDates(f: ItemFields, current?: BankViewItem): void {
@@ -126,9 +128,13 @@ function itemFields(b: ItemPatchIn): ItemFields {
 }
 
 export interface ExperienceServiceOptions {
-  /** Used only by `factSource`, which reads the data key before opening its transaction. */
+  /** Used only by `factSource`, which opens the staging key before its transactions. */
   readonly db: Database;
-  readonly keys: KeyProvider;
+  /**
+   * Opens staged import text so `factSource` can show it read-only during the 24-hour review
+   * (ADR-0026 amendment). Without it, staged text is unavailable.
+   */
+  readonly importKeys?: ImportKeyOpener;
   readonly logger?: Logger;
 }
 
@@ -207,11 +213,39 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
     },
 
     async factSource(userId, factId) {
-      const key = await opts.keys.get(userId);
+      // KMS is called between two short transactions, never inside one (T-102).
+      const src = await opts.db.withUserTx(userId, (txh) =>
+        loadFactSource(db(txh), userId, factId),
+      );
+      if (!src) throw notFound('source');
+      if (src.kind === 'expired') return { status: 'expired', importId: src.importId };
+      if (opts.importKeys === undefined) throw unavailableSource();
+      const ref = resumeTextRef(userId, src.importId);
+      let text: string;
+      try {
+        const stagingKey = await opts.importKeys.open(userId, src.importId, src.wrappedKey);
+        try {
+          text = decryptField<string>(stagingKey, ref, src.enc);
+        } finally {
+          stagingKey.destroy();
+        }
+      } catch (err) {
+        // KMS refused or the ciphertext did not open: log the error class only, never the text.
+        opts.logger?.warn('resume.source_open_failed', {
+          errorCode: err instanceof Error ? err.name : 'unknown',
+        });
+        throw unavailableSource();
+      }
       return opts.db.withUserTx(userId, async (txh) => {
         const tx = db(txh);
-        const src = await loadFactSource(tx, userId, factId);
-        if (!src) throw notFound('source');
+        // A purge between the two reads wins: show nothing once the staged text is gone.
+        const still = await loadFactSource(tx, userId, factId);
+        if (
+          still?.kind !== 'staged' ||
+          !Buffer.from(still.wrappedKey).equals(Buffer.from(src.wrappedKey))
+        )
+          return { status: 'expired', importId: src.importId };
+        if (src.end > text.length) throw notFound('source');
         // Audited in the same transaction as the read; a failed audit write aborts it.
         await writeAudit(
           tx,
@@ -223,9 +257,8 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
           },
           opts.logger,
         );
-        const text = decryptField<string>(key, resumeTextRef(userId, src.importId), src.enc);
-        if (src.end > text.length) throw notFound('source');
         return {
+          status: 'available',
           importId: src.importId,
           before: text.slice(Math.max(0, src.start - SOURCE_CONTEXT), src.start),
           quote: text.slice(src.start, src.end),
@@ -246,11 +279,14 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       });
       const row = ok ? await getFact(t, userId, factId) : null;
       if (!row) throw notFound('fact');
+      // T-705 D1: the experience bank feeds every profile's match (skills, tools, years).
+      await requestMatchRefresh(t, userId, 'all');
       return factView(row, await latestImportId(t, userId));
     },
 
     async deleteFact(tx, userId, factId) {
       if (!(await deleteFact(db(tx), userId, factId))) throw notFound('fact');
+      await requestMatchRefresh(db(tx), userId, 'all');
     },
 
     async createFact(tx, userId, fact) {
@@ -265,6 +301,7 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
         });
         const row = await getFact(t, userId, id);
         if (!row) throw new AppError('internal', 'fact vanished after insert');
+        await requestMatchRefresh(t, userId, 'all');
         return factView(row, null);
       } catch (e) {
         if (e instanceof InvalidReferenceError)
@@ -285,6 +322,7 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       );
       const item = await getItem(t, userId, id);
       if (!item) throw new AppError('internal', 'item vanished after insert');
+      await requestMatchRefresh(t, userId, 'all');
       return itemView(item, []);
     },
 
@@ -297,11 +335,13 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       await updateItem(t, userId, itemId, fields, experienceMatchKey);
       const item = await getItem(t, userId, itemId);
       if (!item) throw notFound('item');
+      await requestMatchRefresh(t, userId, 'all');
       return itemWithFacts(t, userId, item);
     },
 
     async deleteItem(tx, userId, itemId) {
       if (!(await deleteItem(db(tx), userId, itemId))) throw notFound('item');
+      await requestMatchRefresh(db(tx), userId, 'all');
     },
   };
 }

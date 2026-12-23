@@ -88,12 +88,20 @@ export {
 export {
   applyTransition,
   ApplicationNotFoundError,
+  ClientKeyReusedError,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
   type TraceRef,
 } from './applications.js';
+export {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+  type ReviseInput,
+} from './approval.js';
 export {
   claimOutbox,
   claimOutboxBatch,
@@ -169,6 +177,7 @@ export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
+export { touchLastActive } from './activity.js';
 export * from './fill-session.js';
 export * from './answer-prep.js';
 export * from './lanes.js';
@@ -189,6 +198,18 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
+export {
+  claimDueJobs,
+  ensureJobRuns,
+  extendJobLease,
+  finishJobRun,
+  readJobRuns,
+  staleJobRuns,
+  type JobLease,
+  type JobRunState,
+  type StaleJob,
+  type StaleJobSpec,
+} from './job-runs.js';
 export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,

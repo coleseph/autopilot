@@ -4,7 +4,7 @@
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { CredentialCipher } from '@autopilot/crypto';
+import { CredentialCipher, ImportKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
 import {
   createGatewayEmailModel,
@@ -20,9 +20,20 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
+import {
+  CRAWL_KEY_PREFIX,
+  createValkeyKv,
+  createValkeyKvWithIam,
+  iamTokenProvider,
+} from '@autopilot/kv';
 import type { Gateway } from '@autopilot/llm-gateway';
+import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
+import { LambdaClient } from '@aws-sdk/client-lambda';
+import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { SESv2Client } from '@aws-sdk/client-sesv2';
+import { SQSClient } from '@aws-sdk/client-sqs';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
@@ -30,11 +41,29 @@ import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/in
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
+import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
-import { MemoryEmailSender, MemoryPushSender, type NotifyDeps } from '../notify/index.js';
+import {
+  MemoryEmailSender,
+  MemoryPushSender,
+  createPushGone,
+  createPushTargetLoader,
+  createSesEmailSender,
+  createSqsQueue,
+  createWebPushSender,
+  lazyPushTransport,
+  loadVapid,
+  parseAllowList,
+  restrictEmailSender,
+  restrictPushTargets,
+  type EventDeps,
+  type NotifyDeps,
+  type QueueLike,
+} from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
-import { registerResumeImport } from '../resume/index.js';
+import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
+import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import {
   buildModels,
@@ -75,7 +104,7 @@ function outreachUserAgent(ctx: WorkerCtx): string {
 function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'gmail')) {
-    ctx.disabled.push('gmail.*');
+    ctx.disabled.push('gmail.*', 'inbox.gmail_poll');
     return undefined;
   }
   const { kms, keyId } = kmsFor(
@@ -165,43 +194,169 @@ function buildFilesScan(ctx: WorkerCtx) {
   });
 }
 
-/** T-508: plan sync from Stripe. */
-function buildBillingSync(ctx: WorkerCtx) {
+/** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */
+function buildBilling(ctx: WorkerCtx) {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'stripe')) {
-    ctx.disabled.push('billing.sync');
+    ctx.disabled.push('billing.sync', 'billing.reconcile', 'billing.meter_report');
     return undefined;
   }
-  return registerBillingSync({
+  const stripe = createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' });
+  const sync = registerBillingSync({
     data: ctx.data,
-    stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' }),
+    stripe,
     fingerprintKeys: cfg.STRIPE_BILLING_HMAC_KEYS ?? [],
+  });
+  return {
+    sync,
+    jobs: {
+      reconcile: { data: ctx.data, workflow: sync, stripe },
+      meter: { data: ctx.data, stripe },
+    },
+  };
+}
+
+/** IAM over TLS (ElastiCache); a plain local Valkey only in dev and test (config checks the url). */
+function connectCrawlStore(ctx: WorkerCtx) {
+  const { cfg } = ctx;
+  const url = cfg.CRAWL_KV_URL ?? '';
+  const keySecret = cfg.CRAWL_KV_KEY_SECRET ?? '';
+  if (!url.startsWith('rediss://')) {
+    localOnly(ctx, 'a local crawl store without IAM', 'local-crawl-store');
+    return Promise.resolve(createValkeyKv({ url, keySecret, keyPrefix: CRAWL_KEY_PREFIX }));
+  }
+  const user = cfg.CRAWL_KV_USER ?? '';
+  return createValkeyKvWithIam({
+    url,
+    keySecret,
+    keyPrefix: CRAWL_KEY_PREFIX,
+    username: user,
+    token: iamTokenProvider({
+      cacheName: cfg.CRAWL_KV_CACHE_NAME ?? '',
+      userId: user,
+      region: cfg.AWS_REGION ?? '',
+    }),
   });
 }
 
-/** T-509: dev and test deliver to memory; the real senders are T-717. */
-function buildNotify(ctx: WorkerCtx): NotifyDeps | undefined {
-  if (!isLocalEnv(ctx.cfg.ENV)) {
-    ctx.disabled.push('notify.*'); // the real senders are T-717
+/**
+ * T-301/T-714: board crawling on the shared per-host budget. Off without the crawl store: N tasks
+ * on per-process budgets would multiply the load on each ATS host (AB-04), so it never falls back.
+ */
+function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
+  const { cfg } = ctx;
+  // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
+  // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
+  if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
+    ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
     return undefined;
   }
-  localOnly(ctx, 'in-memory notification senders', 'memory-notify-senders');
-  return { data: ctx.data, email: new MemoryEmailSender(), push: new MemoryPushSender() };
+  const crawl = deferredCrawlStore(connectCrawlStore(ctx));
+  ctx.closers.push(() => crawl.close());
+  return {
+    registry: boardConnectors(),
+    runtime: createWorkerDiscoveryRuntime({
+      userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
+      budgetStore: crawl.store,
+      log: ctx.log,
+    }),
+  };
 }
 
 /**
- * T-203: refused until the import key exists (watchdog decision, option b). The general role cannot
- * unwrap user DEKs, so the import fails at extraction with a code the user sees, and no file is read.
+ * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
+ * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
+ * through web-push, and the bounce queue is drained into the suppression list. Without it, dev and
+ * test deliver to memory, and anywhere else the notify topics stay unhandled (the outbox keeps the
+ * rows), so nothing is ever sent through a stand-in.
  */
-function failClosedResumeImport(ctx: WorkerCtx, gateway: Gateway) {
-  ctx.disabled.push('workflow.resume_import'); // fails closed until the import key
+function buildNotify(
+  ctx: WorkerCtx,
+): { notify: NotifyDeps; events?: { deps: EventDeps; queue: QueueLike } } | undefined {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'notify')) {
+    // No events queue, so the bounce poller is off by name (scheduler.disabled, not unwired).
+    ctx.disabled.push('notify.ses_events');
+    if (!isLocalEnv(cfg.ENV)) {
+      ctx.disabled.push('notify.*');
+      return undefined;
+    }
+    localOnly(ctx, 'in-memory notification senders', 'memory-notify-senders');
+    return {
+      notify: { data: ctx.data, email: new MemoryEmailSender(), push: new MemoryPushSender() },
+    };
+  }
+  const keys = cfg.NOTIFY_KEYS ?? [];
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_NOTIFY_KEY_ID, 'push subscriptions', 'notify');
+  const secrets = ctx.clients.secrets ?? new SecretsManagerClient(ctx.region);
+  const vapidId = cfg.NOTIFY_VAPID_SECRET_ID ?? '';
+  const count = (name: string): void => {
+    ctx.log.info('notify counter', { event: name });
+  };
+  // Outside prod only test recipients get anything (empty lists refuse everyone).
+  const restricted = cfg.ENV !== 'prod';
+  const allow = parseAllowList(cfg.NOTIFY_ALLOW_EMAILS, cfg.NOTIFY_ALLOW_USER_IDS);
+  const ses = createSesEmailSender({
+    client: ctx.clients.ses ?? new SESv2Client(ctx.region),
+    from: cfg.SES_FROM_ADDRESS ?? '',
+    configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
+    appOrigin: new URL(cfg.WEB_ORIGIN).origin,
+    onMetric: count,
+  });
+  const targets = createPushTargetLoader({
+    data: ctx.data,
+    kms,
+    notifyKeyId: keyId,
+    onSkipped: () => {
+      count('notify.push.skipped');
+    },
+  });
+  const notify: NotifyDeps = {
+    data: ctx.data,
+    email: restricted ? restrictEmailSender(ses, allow, count) : ses,
+    push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+    pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
+    pushGone: createPushGone(ctx.data),
+    notifyKeys: keys,
+    log: ctx.log,
+  };
+  const queue = createSqsQueue(
+    ctx.clients.sqs ?? new SQSClient(ctx.region),
+    cfg.NOTIFY_EVENTS_QUEUE_URL ?? '',
+  );
+  return { notify, events: { deps: { data: ctx.data, keys, onMetric: count }, queue } };
+}
+
+/**
+ * T-203 resume import. Runs only with the clean bucket, the sandbox Lambda and the import key
+ * (ADR-0026 amendment: per-import staging keys, never a user DEK). Without them it fails closed:
+ * the import ends at extraction with a code the user sees, and no file is read.
+ */
+function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
+  const { cfg } = ctx;
+  const fn = cfg.RESUME_EXTRACT_FUNCTION;
+  if (fn === undefined || !workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('workflow.resume_import'); // needs the clean bucket and the sandbox Lambda
+    const refuse = () =>
+      Promise.reject(new WorkerCompositionError('resume import is not configured'));
+    return registerResumeImport({
+      data: ctx.data,
+      importKeys: { create: refuse, open: refuse },
+      readFile: () => Promise.resolve(new Uint8Array()),
+      extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+      gateway,
+    });
+  }
+  const { kms, keyId } = kmsFor(ctx, cfg.KMS_IMPORT_KEY_ID, 'resume import keys', 'import');
+  const keys = new ImportKeyService(kms, keyId);
   return registerResumeImport({
     data: ctx.data,
-    keys: {
-      get: () => Promise.reject(new WorkerCompositionError('resume import has no key yet')),
+    importKeys: {
+      create: (userId, importId) => keys.create(userId, importId),
+      open: (userId, importId, wrapped) => keys.open(userId, importId, wrapped),
     },
-    readFile: () => Promise.resolve(new Uint8Array()),
-    extract: () => Promise.resolve({ ok: false, error: 'extraction_failed' }),
+    readFile: createS3ResumeReader(s3Client(ctx), cfg.S3_DOCUMENTS_BUCKET ?? ''),
+    extract: createLambdaExtractor(ctx.clients.lambda ?? new LambdaClient(ctx.region), fn),
     gateway,
   });
 }
@@ -212,13 +367,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
-  const billingSync = buildBillingSync(ctx);
-  const notify = buildNotify(ctx);
+  const billing = buildBilling(ctx);
+  const discovery = buildDiscovery(ctx);
+  const built = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
     data,
     workflows: {
-      resumeImport: failClosedResumeImport(ctx, gateway),
+      resumeImport: buildResumeImport(ctx, gateway),
+      resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
       prepareAnswers: registerPrepareAnswers({
         data,
@@ -239,9 +396,17 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
       ...(filesScan ? { filesScan } : {}),
-      ...(billingSync ? { billingSync } : {}),
+      ...(billing ? { billingSync: billing.sync } : {}),
     },
-    ...(notify ? { notify } : {}),
+    ...(built ? { notify: built.notify } : {}),
+    ...(built?.events ? { notifyEvents: built.events } : {}),
     ...(gmail ? { gmail } : {}),
+    // Scheduled work (T-703 part 2).
+    ...(discovery ? { discovery } : {}),
+    closedJobSweep: true,
+    enrich: { data, gateway },
+    embed: { data, embedder },
+    dedupe: true,
+    ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

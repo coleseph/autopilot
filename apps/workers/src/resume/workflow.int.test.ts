@@ -10,8 +10,8 @@ import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/
 import { buildCase, sensitiveTokens } from '@autopilot/evals';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
-import { harness, testKeys } from './__tests__/harness.js';
-import { registerResumeImport } from './workflow.js';
+import { harness, testImportKeys, testKms } from './__tests__/harness.js';
+import { registerResumeImport, registerResumeImportPurge } from './workflow.js';
 
 const PDF = 'application/pdf';
 
@@ -23,6 +23,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
   const refusedCase = buildCase(8);
   // One registration per scenario: DBOS needs every workflow registered before launch.
   let workflows: Record<string, ReturnType<typeof registerResumeImport>>;
+  let purge: ReturnType<typeof registerResumeImportPurge>;
   const harnesses: Record<string, ReturnType<typeof harness>> = {};
 
   const newFile = async (scan = 'clean', mime = PDF) =>
@@ -32,6 +33,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
         [user, `k/${randomUUID()}`, scan, mime],
       )
     ).rows[0]?.id as string;
+  const dekFile = async () => {
+    const id = await newFile();
+    await tdb.pool.query('UPDATE files SET dek_encrypted = true WHERE id = $1', [id]);
+    return id;
+  };
   const newImport = async (fileId: string) =>
     (
       await tdb.pool.query<{ id: string }>(
@@ -73,6 +79,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
     workflows = Object.fromEntries(
       Object.entries(harnesses).map(([k, h]) => [k, registerResumeImport(h.deps, `test_${k}`)]),
     );
+    purge = registerResumeImportPurge({ data }, 'test');
     await launchEngine();
   }, 60_000);
   afterAll(async () => {
@@ -92,16 +99,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
       user,
     ]);
     expect(items.rowCount).toBe(golden.expected.roles.length);
-    const enc = await tdb.pool.query<{ enc: Uint8Array }>(
-      'SELECT enc_extracted_text AS enc FROM resume_imports WHERE id = $1',
+    const enc = await tdb.pool.query<{ enc: Uint8Array; wrapped: Uint8Array; staged: Date }>(
+      'SELECT enc_extracted_text AS enc, wrapped_key AS wrapped, staged_at AS staged FROM resume_imports WHERE id = $1',
       [id],
     );
-    const key = await testKeys().get(user);
+    // Staged under the import's own key (ADR-0026 amendment): no user DEK in the worker.
+    const stored = enc.rows[0];
+    expect(stored?.wrapped).toBeInstanceOf(Uint8Array);
+    expect(stored?.staged).toBeInstanceOf(Date);
+    const key = await testImportKeys().open(user, id, stored?.wrapped as Uint8Array);
     const text = decryptField<string>(
       key,
       { userId: user, table: 'resume_imports', column: 'enc_extracted_text', rowId: id },
-      enc.rows[0]?.enc as Uint8Array,
+      stored?.enc as Uint8Array,
     );
+    expect(testKms.calls.filter((c) => c.context['import_id'] === id).map((c) => c.op)).toEqual([
+      'generateDataKey',
+      'decrypt',
+      'decrypt',
+    ]);
+    const purgeRow = await tdb.pool.query<{ payload: { purgeAfterMs: number } }>(
+      "SELECT payload FROM outbox WHERE topic = 'workflow.resume_import_purge' AND payload->>'importId' = $1",
+      [id],
+    );
+    const after = (purgeRow.rows[0]?.payload.purgeAfterMs ?? 0) - Date.now();
+    expect(after).toBeGreaterThan(23 * 3_600_000);
+    expect(after).toBeLessThanOrEqual(24 * 3_600_000);
     expect(text).toBe(golden.normalized);
     const facts = await tdb.pool.query<{ text: string; span_start: number; span_end: number }>(
       "SELECT text, span_start, span_end FROM experience_facts WHERE user_id = $1 AND origin = 'resume'",
@@ -121,6 +144,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
       [user],
     );
     expect(audits.rows.map((r) => r.action)).toEqual(['resume.import', 'resume.name_mismatch']);
+  }, 60_000);
+
+  it('the purge drops staged text and its key after its time, and a second run is a no-op', async () => {
+    const id = await newImport(await newFile());
+    await tdb.pool.query(
+      "UPDATE resume_imports SET enc_extracted_text = '\\x01'::bytea, wrapped_key = '\\x02'::bytea, staged_at = now(), status = 'review' WHERE id = $1",
+      [id],
+    );
+    const out = await purge.run(
+      { importId: id, userId: user, purgeAfterMs: Date.now() - 1 },
+      { workflowId: `t-${randomUUID()}` },
+    );
+    expect(out).toEqual({ importId: id, purged: true });
+    const row = await tdb.pool.query(
+      'SELECT enc_extracted_text, wrapped_key, staged_at FROM resume_imports WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ enc_extracted_text: null, wrapped_key: null, staged_at: null });
+
+    // A redelivered purge finds nothing staged.
+    const again = await purge.run(
+      { importId: id, userId: user, purgeAfterMs: Date.now() - 1 },
+      { workflowId: `t-${randomUUID()}` },
+    );
+    expect(again).toEqual({ importId: id, purged: false });
   }, 60_000);
 
   it('the model request carries none of the resume contact or S3 values (watchdog item 3)', () => {
@@ -145,6 +193,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
       ['ok', await newFile('clean', 'image/png'), 'unsupported_file'],
       ['encrypted', await newFile(), 'encrypted_pdf'],
       ['short', await newFile(), 'empty_text'],
+      // The general role holds no user DEK, so a DEK-encrypted object is never read.
+      ['ok', await dekFile(), 'file_not_ready'],
     ];
     for (const [wf, fileId, code] of cases) {
       const id = await newImport(fileId);

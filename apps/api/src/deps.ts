@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
+import type { NotifyService } from './notify/types';
 import type { OutreachService } from './outreach/types';
 import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
@@ -21,6 +22,7 @@ import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
 import type { InterviewsService } from './interviews/types';
+import type { InsightsService } from './insights/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
@@ -75,6 +77,11 @@ export interface Database {
   withUserTx<T>(userId: string, fn: (tx: UserTx) => Promise<T>): Promise<T>;
   /** `select 1`; rejects when the database is unreachable. */
   ping(): Promise<void>;
+  /**
+   * T-705 D6: stamps `users.last_active_at` (at most once per UTC day) in the request's own
+   * transaction. Called for signed-in web requests only. Absent in tests that fake the database.
+   */
+  markActive?(tx: UserTx, userId: string): Promise<void>;
 }
 
 /** T-105 supplies the redacting logger. Never pass S2/S3 values. */
@@ -122,8 +129,12 @@ export interface AppDeps {
   billing: BillingService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
+  /** The public unsubscribe redeem (T-717). */
+  notify: NotifyService;
   /** Interview practice sessions and the review queue (T-602). */
   practice: PracticeService;
   /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */
   agents: AgentsApiService;
+  /** Outcome insights and accept or dismiss (T-724). */
+  insights: InsightsService;
 }

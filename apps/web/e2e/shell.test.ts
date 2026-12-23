@@ -87,6 +87,16 @@ afterAll(async () => {
 
 const PAGES = [...NAV_SECTIONS.map((s) => s.href), '/onboarding'];
 
+/**
+ * A page after a server action is still navigating when its heading is already there, and axe's
+ * `document-title` rule can run before the title is in the document. Wait for the load and a title.
+ */
+async function settled(page: Page): Promise<Page> {
+  await page.waitForLoadState('load');
+  await page.waitForFunction(() => document.title.trim().length > 0);
+  return page;
+}
+
 describe('shell pages', () => {
   it.each(PAGES)('%s has no axe violations (WCAG 2.2 AA)', async (path) => {
     const page = await (await browser.newContext()).newPage();
@@ -198,7 +208,7 @@ describe('headers and CSP', () => {
   });
 
   it('T-510: test for ASVS V14.3.2 authenticated pages are served no-store', async () => {
-    for (const path of ['/', '/agents', '/applications']) {
+    for (const path of ['/', '/menu', '/applications']) {
       const res = await fetch(`${base}${path}`);
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control') ?? '').toContain('no-store');
@@ -217,7 +227,7 @@ describe('headers and CSP', () => {
     page.on('console', (m) => {
       if (m.text().includes('Content Security Policy')) violations.push(m.text());
     });
-    await page.goto(`${base}/agents`);
+    await page.goto(`${base}/menu`);
     await page.locator('h1').waitFor();
     expect(violations).toEqual([]);
     await page.close();
@@ -306,7 +316,7 @@ describe('session through the API (T-103)', () => {
   });
 
   it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
-    const res = await fetch(`${webBase}/agents`, {
+    const res = await fetch(`${webBase}/menu`, {
       headers: { cookie: '__Host-ap_session=good; tracker=1' },
     });
     expect(res.status).toBe(200);
@@ -314,14 +324,14 @@ describe('session through the API (T-103)', () => {
   });
 
   it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
-    const anon = await fetch(`${webBase}/agents`, { redirect: 'manual' });
+    const anon = await fetch(`${webBase}/menu`, { redirect: 'manual' });
     expect(anon.headers.get('location')).toBe('/login');
-    const bad = await fetch(`${webBase}/agents`, {
+    const bad = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=stale' },
     });
     expect(bad.headers.get('location')).toBe('/login');
-    const pending = await fetch(`${webBase}/agents`, {
+    const pending = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=pending' },
     });
@@ -385,7 +395,7 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL and cut cost by 73%.');
     await first.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('alert').getByText('That edit was not saved').waitFor();
+    await page.getByRole('alert').getByText('That edit was not saved').first().waitFor();
     expect(await page.content()).toContain(
       'Moved the orders database to PostgreSQL with no downtime.',
     );
@@ -397,8 +407,9 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL without downtime.');
     await again.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('status').getByText('Saved.').waitFor();
-    expect(await page.content()).toContain('without downtime.');
+    await page.getByRole('status').getByText('Saved.').first().waitFor();
+    // The toast can show before the refreshed page does.
+    await expect.poll(() => page.content()).toContain('without downtime.');
     await page.close();
   });
 
@@ -412,7 +423,7 @@ describe('review and approve screen (T-412)', () => {
     const ready = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await ready.isDisabled()).toBe(false);
     await ready.click();
-    await page.getByRole('status').getByText('Approved.').waitFor();
+    await page.getByRole('status').getByText('Approved.').first().waitFor();
     await page.close();
   });
 
@@ -424,7 +435,7 @@ describe('review and approve screen (T-412)', () => {
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
-    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
     expect(await approve.isDisabled()).toBe(false);
     await page.close();
   });
@@ -573,10 +584,9 @@ describe('needs-you queue on Today (T-410)', () => {
     await expect.poll(() => answer.inputValue()).toBe('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
-    await page.getByRole('status').waitFor();
-    expect(await page.getByRole('status').innerText()).toBe(
-      'Thanks. The application is moving again.',
-    );
+    const thanks = page.getByRole('status').filter({ hasText: 'Thanks.' }).first();
+    await thanks.waitFor();
+    expect(await thanks.innerText()).toContain('Thanks. The application is moving again.');
     expect(resolved).toEqual([
       { body: { action: 'answer', text: 'One month', save: true }, csrf: 'tok' },
     ]);
@@ -599,7 +609,7 @@ describe('applications pipeline (T-505)', () => {
     await page.locator('h1').waitFor();
     const text = await page.locator('main').innerText();
     for (const label of Object.values(STATE_LABEL)) expect(text, label).toContain(label);
-    expect(await page.locator('main section h2').count()).toBe(PIPELINE_COLUMNS.length);
+    expect(await page.locator('.ap-board__column h2').count()).toBe(PIPELINE_COLUMNS.length);
     expect(await axe(page)).toEqual([]);
     await page.close();
   });
@@ -749,7 +759,9 @@ describe('interview practice (T-602 part 4)', () => {
 
     await page.getByRole('button', { name: 'Delete this practice' }).click();
     await page.waitForURL(/\/interviews\/practice\?notice=deleted/);
-    expect(await page.locator('main [role="status"]').innerText()).toContain('deleted');
+    expect(
+      await page.locator('main [role="status"]', { hasText: 'deleted' }).innerText(),
+    ).toContain('deleted');
     expect(prompts).toEqual([]);
     await page.close();
     await context.close();
@@ -793,7 +805,7 @@ describe('interview practice (T-602 part 4)', () => {
     expect(await axeAll(page)).toEqual([]);
 
     await page.getByRole('button', { name: 'Allow voice practice' }).click();
-    await page.waitForURL(/notice=voice_on/);
+    await page.getByRole('button', { name: 'Switch voice practice off' }).waitFor();
     await page.getByRole('button', { name: 'Answer out loud' }).first().click();
     await page.waitForURL(/\/interviews\/practice\/[0-9a-f-]{36}$/);
     await page.getByRole('button', { name: 'Start recording' }).waitFor();
@@ -1269,7 +1281,7 @@ describe('profiles (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);
@@ -1662,6 +1674,20 @@ describe('experience bank (T-721)', () => {
     hasSource: boolean;
   }
   let facts: FakeFact[] = [];
+  let apiBase = '';
+  const IMPORT = '0190f000-0000-7000-8000-0000000005a1';
+  const UPLOADED = '0190f000-0000-7000-8000-0000000006a1';
+  let filePolls = 0;
+  let importPolls = 0;
+  const importView = (status: string) => ({
+    id: IMPORT,
+    fileId: UPLOADED,
+    status,
+    errorCode: null,
+    nameCheck: null,
+    stats: status === 'review' ? { roles: 1, facts: 3, new: 2, merged: 1 } : null,
+    createdAt: '2026-12-19T00:00:00.000Z',
+  });
   let items: { id: string; title: string }[] = [];
   const full = (f: FakeFact) => ({ ...f, metric: null, tools: [], isPublic: false });
 
@@ -1676,7 +1702,8 @@ describe('experience bank (T-721)', () => {
       let raw = '';
       req.on('data', (c: Buffer) => (raw += c.toString()));
       req.on('end', () => {
-        const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
+        const body =
+          raw === '' || req.method === 'PUT' ? {} : (JSON.parse(raw) as Record<string, unknown>);
         const fact = /^\/v1\/experience\/facts\/([0-9a-f-]{36})(\/source)?$/.exec(url);
         if (url === '/v1/auth/me') {
           send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
@@ -1730,6 +1757,7 @@ describe('experience bank (T-721)', () => {
           send(200, {});
         } else if (fact !== null && fact[2] !== undefined) {
           send(200, {
+            status: 'available',
             importId: ITEM,
             before: 'Worked on ',
             quote: 'the billing service',
@@ -1745,6 +1773,33 @@ describe('experience bank (T-721)', () => {
           bodies.push({ deleted: fact[1] });
           facts = facts.filter((f) => f.id !== fact[1]);
           send(200, { deleted: true });
+        } else if (url === '/v1/files/uploads' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, {
+            fileId: UPLOADED,
+            uploadUrl: `${apiBase}/put`,
+            uploadHeaders: {},
+            expiresInSeconds: 300,
+          });
+        } else if (url === '/put' && req.method === 'PUT') {
+          bodies.push({ put: raw.length });
+          send(200, {});
+        } else if (url === `/v1/files/${UPLOADED}/complete`) {
+          send(200, { fileId: UPLOADED, status: 'pending' });
+        } else if (url === `/v1/files/${UPLOADED}` && req.method === 'GET') {
+          filePolls += 1; // the scan finishes on the second look
+          send(200, {
+            fileId: UPLOADED,
+            status: filePolls < 2 ? 'pending' : 'clean',
+            purpose: 'resume',
+            sizeBytes: 12,
+          });
+        } else if (url === '/v1/experience/imports' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, importView('queued'));
+        } else if (url === `/v1/experience/imports/${IMPORT}` && req.method === 'GET') {
+          importPolls += 1; // parsing first, then ready for review
+          send(200, importView(importPolls < 2 ? 'parsing' : 'review'));
         } else {
           send(404, {});
         }
@@ -1752,6 +1807,7 @@ describe('experience bank (T-721)', () => {
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
     const apiPort = (api.address() as { port: number }).port;
+    apiBase = `http://127.0.0.1:${String(apiPort)}`;
     const port = await freePort();
     webBase = `http://127.0.0.1:${String(port)}`;
     web = startServer(port, {
@@ -1766,6 +1822,8 @@ describe('experience bank (T-721)', () => {
   });
   beforeEach(() => {
     bodies.length = 0;
+    filePolls = 0;
+    importPolls = 0;
     items = [{ id: ITEM, title: 'Backend engineer' }];
     facts = [
       {
@@ -1784,7 +1842,7 @@ describe('experience bank (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help} ${JSON.stringify(v.nodes.map((n) => n.target))}`);
@@ -1857,6 +1915,53 @@ describe('experience bank (T-721)', () => {
       .getByText('Led the migration to Postgres', { exact: true })
       .first()
       .waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('imports a resume: upload, scan, progress, then the facts wait for review', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByRole('heading', { level: 2, name: 'Import a resume' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 a resume'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Importing your resume.').waitFor();
+    expect(bodies).toContainEqual({
+      purpose: 'resume',
+      filename: 'cv.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 17,
+    });
+    expect(bodies).toContainEqual({ fileId: UPLOADED });
+    await page.getByRole('listitem').filter({ hasText: 'Finding roles and facts (now)' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByRole('link', { name: 'Check again' }).click();
+    await page.getByText('Your resume was imported.').waitFor();
+    await page.getByText('2 new facts added, 1 matched facts you already had.').waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('refuses a file type the policy does not take, before anything is uploaded', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('plain'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Choose a PDF or a Word (.docx) file of 4 MB or less.').waitFor();
+    expect(bodies).toEqual([]);
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
@@ -1984,7 +2089,7 @@ describe('settings security (T-723)', () => {
     const page = await context.newPage();
     await page.goto(`${webBase}/settings/security`);
     await page.getByRole('button', { name: 'Sign out this session' }).click();
-    await page.getByRole('status').waitFor();
+    await page.locator('main').getByRole('status').waitFor();
     expect(calls).toContain('DELETE /v1/auth/sessions/sess-other');
     await page.getByRole('button', { name: 'Remove this device' }).click();
     await page.getByText('That device can no longer use your account.').waitFor();
@@ -2004,6 +2109,867 @@ describe('settings security (T-723)', () => {
     await page.getByRole('button', { name: /Confirm and sign out other sessions/ }).click();
     await page.getByText('Every other session is signed out.').waitFor();
     expect(sessions).toEqual([{ id: 'sess-current', current: true }]);
+    await context.close();
+  });
+});
+
+describe('settings billing (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000c1';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let plan: 'free' | 'pro' = 'free';
+  const calls: string[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/billing' && req.method === 'GET') {
+        send(200, {
+          plan,
+          catalogVersion: 1,
+          entitlements:
+            plan === 'pro'
+              ? { dailyCap: 10, weeklyCap: 50, voiceMinutesMonth: 120, agentDraftsWeek: 20 }
+              : { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 10, agentDraftsWeek: 3 },
+          subscription:
+            plan === 'pro'
+              ? {
+                  status: 'active',
+                  periodEnd: '2027-01-19T00:00:00.000Z',
+                  cancelAtPeriodEnd: false,
+                }
+              : null,
+        });
+      } else if (url === '/v1/billing/checkout' && req.method === 'POST') {
+        send(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+      } else if (url === '/v1/billing/portal' && req.method === 'POST') {
+        if (!(req.headers.cookie ?? '').includes('__Host-ap_stepup=ok')) {
+          send(403, {
+            error: {
+              code: 'step_up_required',
+              message: 'Recent authentication required',
+              traceId: 't',
+            },
+          });
+        } else {
+          send(200, { url: 'https://billing.stripe.com/p/session/test_1' });
+        }
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    plan = 'free';
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  const stubStripe = (page: Page) =>
+    page.route(/^https:\/\/(checkout|billing)\.stripe\.com\/.*$/, (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe</h1>' }),
+    );
+
+  it('shows the free plan and its limits, and upgrading goes to Stripe Checkout', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await stubStripe(page);
+    await page.goto(`${webBase}/settings/billing`);
+    await page.getByRole('heading', { name: 'What your plan includes' }).waitFor();
+    expect(await page.getByText('Applications a day').count()).toBe(1);
+    expect(await page.getByRole('button', { name: 'Manage payment and plan' }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Upgrade to Pro' }).click();
+    await page.waitForURL('https://checkout.stripe.com/**');
+    expect(calls).toContain('POST /v1/billing/checkout');
+    await context.close();
+  });
+
+  it('the paid plan shows its renewal date, and the portal asks for step-up then opens', async () => {
+    plan = 'pro';
+    const context = await signedIn();
+    const page = await context.newPage();
+    await stubStripe(page);
+    await page.goto(`${webBase}/settings/billing`);
+    await page.getByText(/Your plan renews on/).waitFor();
+    expect(await page.getByRole('button', { name: 'Upgrade to Pro' }).count()).toBe(0);
+    await page.getByRole('button', { name: 'Manage payment and plan' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: /Confirm and open the billing portal/ }).click();
+    await page.waitForURL('https://billing.stripe.com/**');
+    await context.close();
+  });
+});
+
+describe('settings data (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000e1';
+  const EXPORT_ID = '0190f000-0000-7000-8000-0000000000e2';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let exp: { status: string } | null = null;
+  let deletion: { status: string; scheduledFor: string | null } = {
+    status: 'none',
+    scheduledFor: null,
+  };
+  const calls: string[] = [];
+  const bodies: unknown[] = [];
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      const stepped = (req.headers.cookie ?? '').includes('__Host-ap_stepup=ok');
+      const needStepUp = () => {
+        send(403, {
+          error: {
+            code: 'step_up_required',
+            message: 'Recent authentication required',
+            traceId: 't',
+          },
+        });
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/privacy/deletion' && req.method === 'GET') {
+        send(200, {
+          ...deletion,
+          requestedAt: deletion.status === 'none' ? null : '2026-12-20T00:00:00.000Z',
+        });
+      } else if (url === '/v1/privacy/exports/latest') {
+        send(200, {
+          export:
+            exp === null
+              ? null
+              : {
+                  exportId: EXPORT_ID,
+                  status: exp.status,
+                  requestedAt: '2026-12-20T00:00:00.000Z',
+                  expiresAt: exp.status === 'ready' ? '2026-12-23T00:00:00.000Z' : null,
+                },
+        });
+      } else if (url === '/v1/privacy/exports' && req.method === 'POST') {
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
+        exp = { status: 'queued' };
+        send(200, {
+          exportId: EXPORT_ID,
+          status: 'queued',
+          requestedAt: '2026-12-20T00:00:00.000Z',
+          expiresAt: null,
+        });
+      } else if (url === `/v1/privacy/exports/${EXPORT_ID}/download` && req.method === 'POST') {
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
+        send(200, {
+          url: 'https://exports.s3.amazonaws.com/archive.zip?sig=1',
+          expiresAt: '2026-12-20T01:00:00.000Z',
+        });
+      } else if (url === '/v1/privacy/deletion' && req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          if (!stepped) {
+            needStepUp();
+            return;
+          }
+          bodies.push(JSON.parse(raw) as unknown);
+          deletion = { status: 'scheduled', scheduledFor: '2026-12-27T00:00:00.000Z' };
+          send(200, { ...deletion, requestedAt: '2026-12-20T00:00:00.000Z' });
+        });
+      } else if (url === '/v1/privacy/deletion' && req.method === 'DELETE') {
+        if (!stepped) {
+          needStepUp();
+          return;
+        }
+        deletion = { status: 'cancelled', scheduledFor: null };
+        send(200, { ...deletion, requestedAt: '2026-12-20T00:00:00.000Z' });
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    exp = null;
+    deletion = { status: 'none', scheduledFor: null };
+    calls.length = 0;
+    bodies.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  const confirmIt = async (page: Page, button: RegExp) => {
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: button }).click();
+  };
+
+  it('requests an export through step-up, then shows it is on its way', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/data`);
+    await page.getByRole('heading', { name: 'Export your data' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Request an export' }).click();
+    await confirmIt(page, /Confirm and request my export/);
+    await page.getByText('We are preparing your export.').waitFor();
+    expect(await page.getByText('Waiting to start').count()).toBe(1);
+    expect(await page.getByRole('button', { name: 'Request an export' }).count()).toBe(0);
+    await context.close();
+  });
+
+  it('downloads a ready export through step-up', async () => {
+    exp = { status: 'ready' };
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.route('https://exports.s3.amazonaws.com/**', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>archive</h1>' }),
+    );
+    await page.goto(`${webBase}/settings/data`);
+    await page.getByRole('button', { name: 'Download my export' }).click();
+    await confirmIt(page, /Confirm and download/);
+    await page.waitForURL('https://exports.s3.amazonaws.com/**');
+    await context.close();
+  });
+
+  it('schedules deletion with the typed word, shows the date and a cancel, and cancels', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/data`);
+    await page.getByLabel(/Type DELETE to confirm/).fill('DELETE');
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page
+      .locator('form', { hasText: 'Code from your authenticator app' })
+      .getByLabel(/Type DELETE to confirm/)
+      .fill('DELETE');
+    await page.getByRole('button', { name: /Confirm and schedule deletion/ }).click();
+    await page.getByText('Your account is scheduled for deletion.').first().waitFor();
+    expect(await page.getByText(/Sun, 27 Dec 2026/).count()).toBeGreaterThan(0);
+    expect(bodies).toEqual([{ confirm: 'DELETE' }]);
+    expect(await axe(page)).toEqual([]);
+    // The step-up just done is still fresh, so cancelling goes straight through.
+    await page.getByRole('button', { name: 'Cancel deletion' }).click();
+    await page.getByText('Deletion cancelled. Your account stays.').waitFor();
+    await context.close();
+  });
+
+  it('does not schedule deletion without the typed word', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/settings/data`);
+    await page.getByLabel(/Type DELETE to confirm/).fill('please');
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await page.locator('main').getByRole('alert').waitFor();
+    expect(calls.some((c) => c.startsWith('POST /v1/privacy/deletion'))).toBe(false);
+    await context.close();
+  });
+});
+
+describe('insights (T-724)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000c1';
+  const NEW_ID = '0190f000-0000-7000-8000-0000000000c2';
+  const OLD_ID = '0190f000-0000-7000-8000-0000000000c3';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let status = new Map<string, string>();
+  let resolved = 55;
+  let empty = false;
+  const calls: string[] = [];
+
+  const group = (label: string, n: number, k: number) => ({
+    label,
+    n,
+    k,
+    mean: 0.5,
+    lo: 0.25,
+    hi: 0.75,
+  });
+  const item = (id: string, st: string) => ({
+    id,
+    ruleKey: 'cover_letter',
+    status: st,
+    narrative: null,
+    action: { kind: 'attach_cover_letter' },
+    better: group('with a cover letter', 30, 15),
+    worse: group('without a cover letter', 25, 5),
+    confidence: 0.95,
+    createdAt: '2026-12-20T00:00:00.000Z',
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (code: number, v: unknown) => {
+        res.statusCode = code;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      const m = /^\/v1\/insights\/([0-9a-f-]{36})\/(accept|dismiss)$/.exec(url);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/insights' && req.method === 'GET') {
+        send(200, {
+          minSample: 20,
+          totals: { submitted: 60, resolved, positive: 20, pending: 5 },
+          items: empty
+            ? []
+            : [
+                item(NEW_ID, status.get(NEW_ID) ?? 'new'),
+                item(OLD_ID, status.get(OLD_ID) ?? 'applied'),
+              ],
+        });
+      } else if (m !== null && req.method === 'POST') {
+        const id = m[1] ?? '';
+        const next = m[2] === 'accept' ? 'applied' : 'dismissed';
+        status.set(id, next);
+        send(200, { id, status: next });
+      } else if (url.startsWith('/v1/needs-you')) {
+        send(200, { items: [], nextCursor: null });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    status = new Map();
+    resolved = 55;
+    empty = false;
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('shows each suggestion with its evidence and sample sizes', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByRole('heading', { name: 'Suggestions' }).waitFor();
+    expect(await page.getByText(/with a cover letter: 50% replied/).count()).toBe(2);
+    expect(await page.getByText(/30 applications/).count()).toBe(2);
+    expect(await page.getByText(/25 applications/).count()).toBe(2);
+    expect(await page.getByText('Taken').count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('accepts or dismisses only an open suggestion, and nothing runs without a click', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByRole('heading', { name: 'Suggestions' }).waitFor();
+    expect(calls.some((c) => c.startsWith('POST /v1/insights/'))).toBe(false);
+    expect(await page.getByRole('button', { name: 'I will do this' }).count()).toBe(1);
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    await page.getByText(/Dismissed\. It will not come back/).waitFor();
+    expect(calls).toContain(`POST /v1/insights/${NEW_ID}/dismiss`);
+    expect(await page.getByRole('button', { name: 'I will do this' }).count()).toBe(0);
+    await context.close();
+  });
+
+  it('explains how far along the user is when nothing meets the minimum', async () => {
+    empty = true;
+    resolved = 8;
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByText('Nothing to suggest yet').waitFor();
+    await page.getByText(/8 of your 60 submitted applications have an outcome/).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.goto(webBase);
+    await page.getByText(/8 of the\s+20 we need/).waitFor();
+    await context.close();
+  });
+
+  it('renders the Today insight card from the API', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(webBase);
+    const card = page.locator('section[aria-labelledby="insight-heading"]');
+    await card.getByText('Applications with a cover letter are getting more replies').waitFor();
+    expect(await card.getByRole('link', { name: 'See details and decide' }).count()).toBe(1);
+    await context.close();
+  });
+});
+
+describe('inbox (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000f1';
+  const EVENT = '0190f000-0000-7000-8000-0000000000f2';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let gmail = { status: 'not_connected', mode: null as string | null };
+  let undone = false;
+  const calls: string[] = [];
+  const bodies: unknown[] = [];
+
+  const view = () => ({
+    connected: gmail.status === 'active',
+    status: gmail.status,
+    mode: gmail.mode,
+    connectedAt: gmail.status === 'active' ? '2026-12-20T00:00:00.000Z' : null,
+    lastSyncAt: null,
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      let raw = '';
+      req.on('data', (c: Buffer) => (raw += c.toString()));
+      req.on('end', () => {
+        const body = raw === '' ? undefined : (JSON.parse(raw) as unknown);
+        if (body !== undefined) bodies.push(body);
+        if (url === '/v1/auth/me') {
+          send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        } else if (url === '/v1/inbox/gmail' && req.method === 'GET') {
+          send(200, view());
+        } else if (url === '/v1/inbox/gmail/connect' && req.method === 'POST') {
+          send(200, { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc' });
+        } else if (url === '/v1/inbox/gmail/callback' && req.method === 'POST') {
+          gmail = { status: 'active', mode: 'dry_run' };
+          send(200, view());
+        } else if (url === '/v1/inbox/gmail/mode' && req.method === 'PUT') {
+          gmail.mode = (body as { mode: string }).mode;
+          send(200, view());
+        } else if (url.startsWith('/v1/inbox/gmail/activity?')) {
+          send(200, {
+            items: [
+              {
+                id: EVENT,
+                senderDomain: 'acme.com',
+                category: 'rejection',
+                confidence: 0.97,
+                method: 'rules',
+                actionTaken: 'archive',
+                dryRun: false,
+                receivedAt: '2026-12-20T00:00:00.000Z',
+                createdAt: '2026-12-20T00:00:00.000Z',
+                undoneAt: undone ? '2026-12-20T00:05:00.000Z' : null,
+                undoExpiresAt: '2099-01-01T00:00:00.000Z',
+              },
+            ],
+          });
+        } else if (url === `/v1/inbox/gmail/activity/${EVENT}/undo` && req.method === 'POST') {
+          undone = true;
+          send(200, { queued: true });
+        } else if (url === '/v1/inbox/gmail' && req.method === 'DELETE') {
+          gmail = { status: 'not_connected', mode: null };
+          send(200, { disconnecting: true });
+        } else {
+          send(404, {});
+        }
+      });
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    gmail = { status: 'not_connected', mode: null };
+    undone = false;
+    calls.length = 0;
+    bodies.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  // Real cookies, not a header: the callback answers with a redirect, and Chromium drops a custom
+  // Cookie header when it follows one.
+  const signedIn = async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      {
+        name: '__Host-ap_session',
+        value: 'good',
+        domain: '127.0.0.1',
+        path: '/',
+        secure: true,
+        httpOnly: true,
+      },
+      { name: '__Host-ap_csrf', value: 'tok', domain: '127.0.0.1', path: '/', secure: true },
+    ]);
+    return context;
+  };
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('shows the disclosure before consent and sends the visitor to Google', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.route('https://accounts.google.com/**', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<p>google</p>' }),
+    );
+    await page.goto(`${webBase}/inbox`);
+    await page
+      .getByRole('heading', { name: 'Connect Gmail to sort your job-search email' })
+      .waitFor();
+    expect(await page.getByText(/never deletes, sends or forwards email/).count()).toBe(1);
+    expect(await page.getByText(/Limited Use requirements/).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Continue to Google' }).click();
+    await page.waitForURL('https://accounts.google.com/**');
+    await context.close();
+  });
+
+  it('completes the connection from Google and starts in preview mode', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const landed = await page.goto(`${webBase}/inbox/callback?code=abc&state=st_1`);
+    const redirect = await landed?.request().redirectedFrom()?.response();
+    expect(redirect?.status()).toBe(303);
+    expect(redirect?.headers()['cache-control']).toBe('no-store');
+    expect(redirect?.headers()['referrer-policy']).not.toBe('unsafe-url');
+    expect(redirect?.headers().location).toBe('/inbox?notice=connected');
+    await page.getByText(/Gmail is connected/).waitFor();
+    expect(bodies).toContainEqual({ code: 'abc', state: 'st_1' });
+    expect(page.url()).not.toContain('code=');
+    expect(await page.getByLabel(/Preview only/).isChecked()).toBe(true);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('declined consent connects nothing', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/inbox/callback?error=access_denied`);
+    await page.getByText('Gmail was not connected.').waitFor();
+    expect(calls).not.toContain('POST /v1/inbox/gmail/callback');
+    await context.close();
+  });
+
+  it('changes mode, undoes an action and disconnects', async () => {
+    gmail = { status: 'active', mode: 'dry_run' };
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/inbox`);
+    await page.getByText('Sorted rejection from acme.com: archive').waitFor();
+    await page.getByLabel(/Active: label/).check();
+    await page.getByRole('button', { name: 'Save mode' }).click();
+    await page.getByText('Mode saved.').waitFor();
+    expect(bodies).toContainEqual({ mode: 'active' });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByText(/Undo queued/).waitFor();
+    await page.getByText('Undone').waitFor();
+    expect(await page.getByRole('button', { name: 'Undo' }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Disconnect Gmail' }).click();
+    await page.getByText(/Disconnecting\. Access is being revoked/).waitFor();
+    expect(calls).toContain('DELETE /v1/inbox/gmail');
+    await context.close();
+  });
+});
+
+describe('agents (T-724)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000d1';
+  const PENDING = '0190f000-0000-7000-8000-0000000000d2';
+  const APPROVED = '0190f000-0000-7000-8000-0000000000d3';
+  const DONE = '0190f000-0000-7000-8000-0000000000d4';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let st = new Map<string, string>();
+  let killed = false;
+  let copyChannel = false;
+  const calls: string[] = [];
+
+  const view = (id: string, status: string, body: string) => ({
+    id,
+    agentType: 'outreach',
+    kind: 'outreach_email',
+    status,
+    createdAt: '2026-12-20T00:00:00.000Z',
+    expiresAt: status === 'pending_approval' ? '2099-01-01T00:00:00.000Z' : null,
+    channel: 'mailto',
+    recipientName: 'Pat Lee',
+    recipientEmailMasked: 'p•••@acme.com',
+    subject: 'Quick hello',
+    body,
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (code: number, v: unknown) => {
+        res.statusCode = code;
+        res.end(JSON.stringify(v));
+      };
+      const stepped = (req.headers.cookie ?? '').includes('__Host-ap_stepup=ok');
+      calls.push(`${req.method ?? ''} ${url}`);
+      const m = /^\/v1\/agents\/actions\/([0-9a-f-]{36})\/(approve|reject|execute)$/.exec(url);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url.startsWith('/v1/agents/actions?')) {
+        send(200, {
+          items: [
+            view(PENDING, st.get(PENDING) ?? 'pending_approval', 'Hi Pat, I admire your team.'),
+            view(APPROVED, st.get(APPROVED) ?? 'approved', 'Second draft.'),
+            view(DONE, 'executed', 'Old draft.'),
+          ],
+          nextCursor: null,
+        });
+      } else if (m !== null && req.method === 'POST') {
+        const id = m[1] ?? '';
+        if (killed) {
+          send(409, {
+            error: {
+              code: 'conflict',
+              message: 'The action cannot be taken.',
+              details: [{ path: '', code: 'kill_switch' }],
+              traceId: 't',
+            },
+          });
+        } else if (m[2] === 'approve') {
+          if (!stepped) {
+            send(403, {
+              error: {
+                code: 'step_up_required',
+                message: 'Recent authentication required',
+                traceId: 't',
+              },
+            });
+            return;
+          }
+          st.set(id, 'approved');
+          send(200, { id, status: 'approved' });
+        } else if (m[2] === 'reject') {
+          st.set(id, 'rejected');
+          send(200, { id, status: 'rejected' });
+        } else {
+          send(200, {
+            id,
+            handoff: copyChannel
+              ? { channel: 'copy', text: 'Hi Pat,\nCopy me.' }
+              : { channel: 'mailto', url: 'mailto:pat@acme.com?subject=Quick%20hello&body=Hi' },
+          });
+        }
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    st = new Map();
+    killed = false;
+    copyChannel = false;
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('lists drafts by state and never acts without a click', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('heading', { name: 'Waiting for you' }).waitFor();
+    expect(await page.getByText('Hi Pat, I admire your team.').count()).toBe(1);
+    expect(await page.getByText('Old draft.').count()).toBe(1);
+    expect(await page.getByRole('link', { name: 'Manage your contacts' }).count()).toBe(1);
+    expect(calls.some((c) => c.startsWith('POST '))).toBe(false);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('approves one draft after a step-up, and nothing else changes', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Approve this draft' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: 'Confirm and approve' }).click();
+    await page.getByText(/Approved\. Nothing was sent/).waitFor();
+    expect(calls).toContain(`POST /v1/agents/actions/${PENDING}/approve`);
+    expect(calls.filter((c) => c.endsWith('/execute') || c.endsWith('/reject'))).toEqual([]);
+    await context.close();
+  });
+
+  it('rejects a draft', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Reject' }).click();
+    await page.getByText(/Rejected\. The draft was discarded/).waitFor();
+    expect(calls).toContain(`POST /v1/agents/actions/${PENDING}/reject`);
+    await context.close();
+  });
+
+  it('hands an approved draft back as a mailto link, or as text to copy', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    const link = page.getByRole('link', { name: 'Open in my email app' });
+    await link.waitFor();
+    expect(await link.getAttribute('href')).toMatch(/^mailto:/);
+    expect(page.url()).not.toContain('pat@acme.com');
+    copyChannel = true;
+    await page.reload();
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    await page.getByLabel('Copy this text').waitFor();
+    expect(await page.getByLabel('Copy this text').inputValue()).toBe('Hi Pat,\nCopy me.');
+    await context.close();
+  });
+
+  it('says why when the API refuses, in plain words', async () => {
+    killed = true;
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Reject' }).click();
+    await page.getByText(/Agents are switched off for now/).waitFor();
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    await page
+      .getByText(/Agents are switched off for now/)
+      .first()
+      .waitFor();
     await context.close();
   });
 });

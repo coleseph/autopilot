@@ -3,7 +3,10 @@
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
  * synth without them still works for tests and policy scans.
  */
-export type EnvName = 'dev' | 'prod';
+export type EnvName = 'dev' | 'staging' | 'prod';
+
+/** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
+export const PROMOTION_ORDER: readonly EnvName[] = ['dev', 'staging', 'prod'];
 
 export interface EnvConfig {
   readonly name: EnvName;
@@ -43,6 +46,12 @@ export interface EnvConfig {
   /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
   readonly autoRunnerApiCertificateArn: string | undefined;
   /**
+   * The sending domain for email (T-717 part 5), such as `mail.example.com`. Unset means no SES
+   * identity is created and the workers keep the memory sender (staging before DNS is ready).
+   * Alerts and notices are sent from `notify@<mailDomain>`; bounces return to `bounce.<mailDomain>`.
+   */
+  readonly mailDomain: string | undefined;
+  /**
    * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
    * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
    * without them (tests, a fresh account) still works.
@@ -66,6 +75,12 @@ export interface ServicesInputs {
   readonly breakglassReview: 'live' | undefined;
   /** Extension redirect URIs the pairing page accepts (comma list). */
   readonly extensionRedirectUris: string | undefined;
+  /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
+  readonly vapidPublicKey: string | undefined;
+  /** Outside prod the notification senders reach only these: addresses or `@domain`, comma list. */
+  readonly notifyAllowEmails: string;
+  /** Outside prod, push goes only to subscriptions owned by these user ids, comma list. */
+  readonly notifyAllowUserIds: string;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -100,6 +115,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     alertEmail: lookup(`${name}AlertEmail`),
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
+    mailDomain: mailDomainOf(lookup(`${name}MailDomain`)),
     services: {
       domain: lookup(`${name}Domain`),
       adminCertificateArn: lookup(`${name}AdminCertificateArn`),
@@ -110,6 +126,9 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
+      notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
+      notifyAllowUserIds: lookup(`${name}NotifyAllowUserIds`) ?? '',
     },
   };
   if (name === 'prod') {
@@ -132,6 +151,28 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       retainData: true,
     };
   }
+  if (name === 'staging') {
+    // Prod's shape at a smaller size, in its own account (T-702 section 9): multi-AZ, data retained,
+    // deletion protection on. Log objects use governance mode so a mistake can still be cleaned up.
+    return {
+      ...base,
+      vpcCidr: '10.15.0.0/16',
+      availabilityZones: azs(region, 2),
+      natGateways: 2,
+      db: {
+        instanceClass: 't4g.large',
+        allocatedStorageGiB: 20,
+        maxAllocatedStorageGiB: 100,
+        multiAz: true,
+        backupRetentionDays: 14,
+        deletionProtection: true,
+      },
+      cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
+      monthlyBudgetUsd: 300,
+      logLock: { mode: 'governance', days: 30 },
+      retainData: true,
+    };
+  }
   return {
     ...base,
     vpcCidr: '10.10.0.0/16',
@@ -150,6 +191,24 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };
+}
+
+/** A lowercase domain of at least three labels (the identity is a subdomain, not the apex); else a clear error. */
+function mailDomainOf(value: string | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,}$/.test(value)) {
+    throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
+  }
+  return value;
+}
+
+/** 87 base64url characters (an uncompressed P-256 point); a pasted private key or a typo fails synth. */
+function vapidPublicKeyOf(value: string | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!/^[A-Za-z0-9_-]{87}$/.test(value)) {
+    throw new Error('VapidPublicKey must be the 87-character base64url public key');
+  }
+  return value;
 }
 
 function azs(region: string, count: number): string[] {

@@ -10,6 +10,8 @@
  * 5. The scheduled jobs are cut to the role the same way (`jobsForRole`, launch gate CO-13): every
  *    job today is a privacy job, so the general service runs none.
  */
+import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
 import type { OutboxTopic } from '@autopilot/contracts';
 import { createPool, poolAuthFromEnv } from '@autopilot/db';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
@@ -30,7 +32,7 @@ import {
   type ScheduledJobName,
   type WorkerRole,
 } from '../workflows/roles.js';
-import { runScheduledJobs, type ScheduledJobs } from '../workflows/scheduled.js';
+import { createScheduler, type ScheduledJobs, type SchedulerLog } from '../workflows/scheduled.js';
 import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
 
 export interface StartWorkerOptions {
@@ -60,12 +62,21 @@ export interface RunningWorker {
    * (LISTEN/NOTIFY, when the data facade supports it) or a handler slot freed up (T-711).
    */
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
-  /** Runs the role's scheduled jobs until `signal` aborts. */
-  runJobs(
-    signal: AbortSignal,
-    onError: (name: ScheduledJobName, err: unknown) => void,
-  ): Promise<void>;
+  /**
+   * Runs the role's scheduled jobs until `signal` aborts (T-703): each job once per period across
+   * every task of the service, leased through `job_runs`.
+   */
+  runJobs(signal: AbortSignal, log: SchedulerLog): Promise<void>;
   stop(): Promise<void>;
+}
+
+/** This task's lease-holder id: role, host and process, as a token (T-703). */
+export function schedulerOwner(role: WorkerRole): string {
+  const host =
+    hostname()
+      .replace(/[^A-Za-z0-9.-]/g, '-')
+      .slice(0, 64) || 'host';
+  return `${role}:${host}:${String(process.pid)}:${randomUUID().slice(0, 8)}`;
 }
 
 /** The role's slice of a full handler map: topics of the other role are dropped, not claimed. */
@@ -128,7 +139,15 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
     jobs: Object.keys(jobs) as ScheduledJobName[],
     drainOnce: async () => ({ delivered: await dispatcher.pump(), failed: 0 }),
     waitForWork: (ms, signal) => wake.wait(ms, signal),
-    runJobs: (signal, onError) => runScheduledJobs(jobs, signal, onError),
+    runJobs: (signal, log) =>
+      createScheduler({
+        data: wiring.data,
+        jobs,
+        owner: schedulerOwner(role),
+        role,
+        disabled: wiring.disabledJobs ?? [],
+        log,
+      }).run(signal),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {
       await listener?.close();

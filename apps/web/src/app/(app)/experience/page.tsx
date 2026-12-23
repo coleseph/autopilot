@@ -1,15 +1,17 @@
 import { EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { loadBank, loadFactSource } from '../../../lib/experience-api.js';
+import { loadBank, loadFactSource, loadImport } from '../../../lib/experience-api.js';
 import {
   EXPERIENCE_NOTICE,
   decodeIssues,
   experienceFailure,
   toReview,
 } from '../../../lib/experience-view.js';
+import { isInProgress } from '../../../lib/resume-import-view.js';
 import { isId } from '../../../lib/profiles-view.js';
 import { serverDeps } from '../../../lib/server-api.js';
+import { ImportForm, ImportStatus } from './import.js';
 import { AddFact, FactRow, ItemCard, ItemForm } from './parts.js';
 
 export const metadata: Metadata = { title: 'Experience' };
@@ -30,8 +32,17 @@ export default async function ExperiencePage({ searchParams }: Props) {
   const notice = one(q.notice);
   const failedAt = one(q.at);
   const sourceId = one(q.source);
+  const importId = one(q.import);
   const source =
     sourceId !== undefined && isId(sourceId) ? await loadFactSource(deps, sourceId) : null;
+  // The import being watched (`?import=`), or the latest one while it is still running.
+  const wanted = importId !== undefined && isId(importId) ? importId : null;
+  const imp =
+    res.ok && (wanted !== null || res.value.latestImportId !== null)
+      ? await loadImport(deps, wanted ?? res.value.latestImportId ?? '')
+      : null;
+  const showImport =
+    imp?.ok === true && (wanted !== null || isInProgress(imp.value.status)) ? imp.value : null;
   if (!res.ok) {
     return (
       <>
@@ -62,14 +73,28 @@ export default async function ExperiencePage({ searchParams }: Props) {
           one and verify it, edit it, or remove it.
         </p>
       ) : null}
+      {showImport === null ? null : <ImportStatus imp={showImport} />}
+      <section aria-labelledby="import-form-heading">
+        <h2 id="import-form-heading">Import a resume</h2>
+        <p>
+          We read your resume and add the roles and facts we find. Every new fact waits for your
+          review before Autopilot may use it.
+        </p>
+        <ImportForm />
+      </section>
       {source === null ? null : (
         <section aria-labelledby="source-heading">
           <h2 id="source-heading">Where this came from</h2>
-          {source.ok ? (
+          {source.ok && source.value.status === 'available' ? (
             <p>
               {source.value.before}
               <mark>{source.value.quote}</mark>
               {source.value.after}
+            </p>
+          ) : source.ok ? (
+            <p role="status">
+              The resume text is kept for 24 hours after an import, so it can no longer be shown.
+              This fact still records which import it came from.
             </p>
           ) : (
             <p role="alert">{experienceFailure(source.reason)}</p>

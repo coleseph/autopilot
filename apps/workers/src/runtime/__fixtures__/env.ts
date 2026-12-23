@@ -38,12 +38,21 @@ export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> 
         CLAMD_PORT: '3310',
         KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
         KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
+        KMS_IMPORT_KEY_ID: 'alias/autopilot/staging/import',
+        RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract',
         STRIPE_SECRET_KEY: fakeStripeKey('test'),
         STRIPE_BILLING_HMAC_KEYS: key32(9),
         GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
         GOOGLE_OAUTH_CLIENT_SECRET: fakeApiKey('google'),
         GMAIL_REDIRECT_URI: 'https://staging.autopilot.example/v1/inbox/callback',
         GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
+        KMS_NOTIFY_KEY_ID: 'alias/autopilot/staging/notify',
+        NOTIFY_KEYS: key32(5),
+        SES_FROM_ADDRESS: 'notify@mail.staging.autopilot.example',
+        SES_CONFIGURATION_SET: 'autopilot-staging-notify',
+        NOTIFY_EVENTS_QUEUE_URL:
+          'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-staging-notify-events',
+        NOTIFY_VAPID_SECRET_ID: 'autopilot/staging/notify-vapid',
       }
     : {
         KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',

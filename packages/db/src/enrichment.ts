@@ -42,12 +42,23 @@ type PendingRow = {
 /** A claimed job is invisible to other workers for this long; a crashed worker's jobs come back. */
 export const CLAIM_LEASE_SECONDS = 600;
 
+/** `true` for every job, or membership in `ids` (profile upgrades claim exactly the jobs they marked). */
+function onlyIds(ids: readonly string[] | undefined) {
+  return ids === undefined
+    ? sql`true`
+    : sql`id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`;
+}
+
 /**
  * Marks closed jobs `skipped`, then claims up to `limit` pending jobs (fresh first). Claiming
  * counts an attempt and leases the job to this worker, so a second worker never takes the same job
  * while it is being enriched; jobs past MAX_ENRICH_ATTEMPTS are marked `failed` instead.
  */
-export async function claimPendingJobs(tx: Tx, limit: number): Promise<PendingJob[]> {
+export async function claimPendingJobs(
+  tx: Tx,
+  limit: number,
+  only?: readonly string[],
+): Promise<PendingJob[]> {
   await tx.execute(sql`UPDATE jobs SET enrich_status = 'skipped'
     WHERE enrich_status = 'pending' AND closed_at IS NOT NULL`);
   await tx.execute(sql`UPDATE jobs SET enrich_status = 'failed'
@@ -57,6 +68,7 @@ export async function claimPendingJobs(tx: Tx, limit: number): Promise<PendingJo
     WHERE id IN (
       SELECT id FROM jobs
       WHERE enrich_status = 'pending' AND closed_at IS NULL AND content_hash IS NOT NULL
+        AND (${onlyIds(only)})
         AND (enrich_claimed_at IS NULL
              OR enrich_claimed_at < now() - make_interval(secs => ${CLAIM_LEASE_SECONDS}))
       ORDER BY last_seen_at DESC NULLS LAST
@@ -214,7 +226,10 @@ export interface EnrichedJobWrite {
     readonly source: 'ats' | 'text';
   } | null;
   readonly locations: readonly JobLocationRow[];
-  readonly enrichment: EnrichmentRow;
+  /** 'basic' writes the deterministic columns only and clears model output; 'full' needs `enrichment`. */
+  readonly level: 'basic' | 'full';
+  /** Null for a basic write (no model work was done for this job). */
+  readonly enrichment: EnrichmentRow | null;
   readonly route: { readonly requirements: string; readonly knockouts: string };
 }
 
@@ -225,8 +240,14 @@ export interface EnrichedJobWrite {
  * stays pending for the next pass.
  */
 export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<boolean> {
-  const cur = await tx.execute<{ content_hash: string; enriched_hash: string | null }>(sql`
-    SELECT content_hash, enriched_hash FROM jobs WHERE id = ${w.jobId} FOR UPDATE`);
+  if (w.level === 'full' && w.enrichment === null)
+    throw new Error('a full enrichment write needs the model enrichment');
+  const cur = await tx.execute<{
+    content_hash: string;
+    enriched_hash: string | null;
+    enrich_level: string;
+  }>(sql`
+    SELECT content_hash, enriched_hash, enrich_level FROM jobs WHERE id = ${w.jobId} FOR UPDATE`);
   const job = cur.rows[0];
   if (job === undefined || job.content_hash !== w.contentHash) return false;
 
@@ -238,7 +259,7 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
       comp_min = ${w.comp?.min ?? null}, comp_max = ${w.comp?.max ?? null},
       comp_currency = ${w.comp?.currency ?? null}, comp_period = ${w.comp?.period ?? null},
       comp_source = ${w.comp?.source ?? null},
-      enrich_status = 'done', enriched_hash = ${w.contentHash}, enriched_at = now(),
+      enrich_status = 'done', enrich_level = ${w.level}, enriched_hash = ${w.contentHash}, enriched_at = now(),
       enrich_claimed_at = NULL
     WHERE id = ${w.jobId}`);
 
@@ -262,30 +283,72 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
                         lat double precision, lon double precision, kind text)`);
   }
 
-  if (job.enriched_hash !== w.contentHash) {
+  // Replace the model rows when the content moved on, or when a basic job is being upgraded.
+  const enrichment = w.enrichment;
+  if (job.enriched_hash !== w.contentHash || (enrichment !== null && job.enrich_level !== 'full')) {
     await tx.execute(sql`DELETE FROM job_requirements WHERE job_id = ${w.jobId}`);
     await tx.execute(sql`DELETE FROM job_knockouts WHERE job_id = ${w.jobId}`);
-    if (w.enrichment.requirements.length > 0) {
+    if (enrichment !== null && enrichment.requirements.length > 0) {
       await tx.execute(sql`
         INSERT INTO job_requirements (job_id, kind, text, importance, route, prompt_version,
                                       required, years, content_hash)
         SELECT ${w.jobId}::uuid, kind, text, CASE WHEN required THEN 1 ELSE 0.5 END,
-               ${w.route.requirements}, ${w.enrichment.promptVersions['extractRequirements'] ?? null},
+               ${w.route.requirements}, ${enrichment.promptVersions['extractRequirements'] ?? null},
                required, years, ${w.contentHash}
-          FROM jsonb_to_recordset(${JSON.stringify(w.enrichment.requirements)}::jsonb)
+          FROM jsonb_to_recordset(${JSON.stringify(enrichment.requirements)}::jsonb)
                AS x(kind text, text text, required boolean, years integer)`);
     }
-    if (w.enrichment.knockouts.length > 0) {
+    if (enrichment !== null && enrichment.knockouts.length > 0) {
       await tx.execute(sql`
         INSERT INTO job_knockouts (job_id, kind, text, confidence, quote_start, quote_end,
                                    detail, content_hash)
         SELECT ${w.jobId}::uuid, kind, quote, CASE WHEN source = 'detector' THEN 1 ELSE 0.8 END,
                "quoteStart", "quoteEnd", detail, ${w.contentHash}
-          FROM jsonb_to_recordset(${JSON.stringify(w.enrichment.knockouts)}::jsonb)
+          FROM jsonb_to_recordset(${JSON.stringify(enrichment.knockouts)}::jsonb)
                AS x(kind text, quote text, detail text, required boolean, source text,
                     "quoteStart" integer, "quoteEnd" integer)
          WHERE required`);
     }
   }
   return true;
+}
+
+/**
+ * The distinct title ids that active profiles target (T-713 section 4.1), for scope `discovery`.
+ * Served by the app_enrich_active_titles() SECURITY DEFINER function (migration 0053): title ids
+ * only, no user or profile, and the worker has no policy on profile_titles or users.
+ */
+export async function activeDemandTitleIds(tx: Tx): Promise<string[]> {
+  const res = await tx.execute<{ title_id: string }>(
+    sql`SELECT title_id FROM app_enrich_active_titles()`,
+  );
+  return res.rows.map((r) => r.title_id);
+}
+
+/** Basic jobs one profile upgrade may take through the synchronous path per refresh (design 4.3). */
+export const UPGRADE_SYNC_CAP = 40;
+
+/**
+ * Puts up to `cap` open basic jobs of `titleIds` (freshest first) back to `pending` so the next
+ * enrichment pass upgrades them, and returns their ids. The jobs keep their basic columns and stay
+ * out of match results until the pass makes them `full`.
+ */
+export async function markBasicForUpgrade(
+  tx: Tx,
+  titleIds: readonly string[],
+  cap: number,
+): Promise<string[]> {
+  if (titleIds.length === 0 || cap < 1) return [];
+  const res = await tx.execute<{ id: string }>(sql`
+    UPDATE jobs SET enrich_status = 'pending', enrich_attempts = 0, enrich_claimed_at = NULL
+    WHERE id IN (
+      SELECT id FROM jobs
+      WHERE enrich_level = 'basic' AND enrich_status = 'done' AND closed_at IS NULL
+        AND content_hash IS NOT NULL
+        AND title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(titleIds)}::jsonb)::uuid)
+      ORDER BY last_seen_at DESC NULLS LAST, id
+      LIMIT ${Math.trunc(cap)}
+      FOR UPDATE SKIP LOCKED)
+    RETURNING id`);
+  return res.rows.map((r) => r.id);
 }

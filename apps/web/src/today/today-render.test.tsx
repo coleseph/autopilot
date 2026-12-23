@@ -69,7 +69,7 @@ describe('Today streams and loads in parallel (T-725)', () => {
     });
 
     const t0 = performance.now();
-    const page = await TodayPage({ searchParams: Promise.resolve({}) });
+    const page = TodayPage();
     // The page function itself reads nothing: the shell (heading, banner, fallbacks) is ready
     // before any data call starts, and each section is its own Suspense boundary.
     expect(performance.now() - t0).toBeLessThan(DELAY / 2);

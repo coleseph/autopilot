@@ -20,18 +20,9 @@ const APPS = ['apps/api/src', 'apps/workers/src', 'apps/admin/src', 'packages/kv
  * this list only ever shrinks to empty.
  */
 export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
-  createValkeyKv: 'T-709: the API composes the shared KV store (prod refuses MemoryKv until then)',
   createDbAutoKill: 'T-409: the runner reads auto.kill once the Auto lane is composed',
   createEcsLauncher: 'T-409: the worker composes the runner launcher with autoAvailable',
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
-  createWorkerDiscoveryRuntime:
-    'T-703: the discovery scheduler builds its tick runtime (shared crawl budget, metrics) here',
-  createPushGone:
-    'T-717: the worker composes the push sender, target loader and this with the SES sender (part 2/5)',
-  createSesEmailSender:
-    'T-717 part 5: boot-general composes SES with NOTIFY_KEYS and the mail infra (mail.ts)',
-  createSqsQueue:
-    'T-717 part 5: the worker runs the SES events loop once the queue URL is injected (mail.ts)',
   createHostBlocklist:
     'T-605b: compose site publishing (sites bucket, publisher, route, blocklist feed)',
 });

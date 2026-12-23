@@ -63,12 +63,40 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('groups are all-or-nothing', () => {
     const full = stagingEnv('general');
     const privacy = stagingEnv('privacy');
+    // The staging fixture leaves board crawling off; give the crawl group a value here.
+    const crawl: Record<string, string> = { CRAWL_KV_URL: 'redis://127.0.0.1:6379' };
     for (const [, keys] of Object.entries(WORKER_GROUPS)) {
       const [first, ...rest] = keys;
-      const value = full[first] ?? privacy[first];
+      const value = full[first] ?? privacy[first] ?? crawl[first];
       const out = paths({ ...devEnv('general'), AWS_REGION: 'us-east-1', [first]: value });
       for (const k of rest) expect(out).toContain(k);
     }
+  });
+
+  it('the crawl store is IAM over TLS outside dev and test (T-703 part 2b)', () => {
+    const secret = 'k'.repeat(32);
+    const tls = {
+      CRAWL_KV_URL: 'rediss://autopilot-staging-kv.example.cache.amazonaws.com:6379',
+      CRAWL_KV_KEY_SECRET: secret,
+    };
+    expect(paths({ ...stagingEnv('general'), ...tls })).toEqual([
+      'CRAWL_KV_USER',
+      'CRAWL_KV_CACHE_NAME',
+    ]);
+    expect(
+      issuesOf({
+        ...stagingEnv('general'),
+        ...tls,
+        CRAWL_KV_USER: 'autopilot-staging-workers',
+        CRAWL_KV_CACHE_NAME: 'autopilot-staging-kv',
+      }),
+    ).toEqual([]);
+    const plain = { CRAWL_KV_URL: 'redis://10.0.0.5:6379', CRAWL_KV_KEY_SECRET: secret };
+    expect(paths({ ...stagingEnv('general'), ...plain })).toEqual(['CRAWL_KV_URL']);
+    expect(issuesOf({ ...devEnv('general'), ...plain })).toEqual([]);
+    expect(paths({ ...devEnv('general'), CRAWL_KV_KEY_SECRET: 'short' })).toContain(
+      'CRAWL_KV_KEY_SECRET',
+    );
   });
 
   it('prod takes the privacy role once every deletion hook has its key (T-701 1e)', () => {
@@ -116,6 +144,19 @@ describe('worker boot config (T-701 AC 3)', () => {
     }
     expect(text).toContain('CONTACT_KEYS is malformed');
     expect(text).not.toContain(marker);
+  });
+
+  it('the resume import is general-only, needs the buckets, and a real import key outside dev', () => {
+    const fn = { RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract' };
+    const general = stagingEnv('general');
+    delete general['KMS_IMPORT_KEY_ID'];
+    expect(paths(general)).toEqual(['KMS_IMPORT_KEY_ID']);
+    expect(paths({ ...devEnv('general'), ...fn, AWS_REGION: 'us-east-1' })).toEqual([
+      'RESUME_EXTRACT_FUNCTION',
+    ]);
+    expect(
+      paths({ ...stagingEnv('privacy'), ...fn, KMS_IMPORT_KEY_ID: 'alias/autopilot/x/import' }),
+    ).toEqual(['KMS_IMPORT_KEY_ID', 'RESUME_EXTRACT_FUNCTION']);
   });
 
   it('empty strings count as unset', () => {
