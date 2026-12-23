@@ -6,7 +6,7 @@
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { type Browser, chromium } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { CWD, freePort, startServer, waitFor } from './support/harness.js';
 
 let browser: Browser;
@@ -39,6 +39,7 @@ describe('auth guard', () => {
       env: {
         ...process.env,
         NODE_ENV: 'production',
+        NEXT_DIST_DIR: inject('webE2eDist'),
         AUTOPILOT_E2E_SESSION: '1',
         AUTOPILOT_ENV: 'prod',
       },

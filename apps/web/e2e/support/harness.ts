@@ -28,7 +28,8 @@ export function freePort(): Promise<number> {
 }
 
 export async function waitFor(url: string): Promise<void> {
-  for (let i = 0; i < 100; i++) {
+  // Every web e2e file starts its own server at once on a shared runner, so allow a slow start.
+  for (let i = 0; i < 500; i++) {
     try {
       await fetch(url);
       return;
