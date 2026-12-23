@@ -35,6 +35,12 @@ export {
   type SignInDevice,
   type SignInDeviceOutcome,
 } from './known-devices.js';
+export {
+  postingFlag,
+  reportPosting,
+  userKnowsJob,
+  type PostingReportInput,
+} from './posting-reports.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
 export {

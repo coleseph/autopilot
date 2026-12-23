@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '21a5f83b8e67f8b2a3e17db6af49ba39fe744facb531eb363643492a849b6076';
+export const REGISTER_HASH = 'bc194c38931c857c0979565a13e8961222c2357f9309db037b2df2e7baba63d3';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2631,6 +2631,85 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_reports',
+    owner: 'user',
+    retention: 'with the job',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'note',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_report_flags',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'report_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'flagged_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
         flags: '',
       },
     ],

@@ -1,4 +1,4 @@
-import { AppError, queueAccept, queueList, queueSkip } from '@autopilot/contracts';
+import { AppError, postingsReport, queueAccept, queueList, queueSkip } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -24,6 +24,17 @@ export function registerQueueRoutes(app: FastifyInstance): void {
   defineRoute(app, queueAccept, {
     ownership: (t, principal, id) => svc().ownsMatch(t, principal.userId, id),
     handler: (c) => svc().accept(tx(c), uid(c), c.params.matchId),
+  });
+  // CO-16: ownership means the posting is one the user has a match or an application for.
+  defineRoute(app, postingsReport, {
+    ownership: (t, principal, id) => svc().ownsJob(t, principal.userId, id),
+    handler: async (c) => {
+      const { created } = await svc().reportPosting(tx(c), uid(c), c.params.jobId, {
+        reason: c.body.reason,
+        note: c.body.note,
+      });
+      return { jobId: c.params.jobId, reported: true as const, created };
+    },
   });
   defineRoute(app, queueSkip, {
     ownership: (t, principal, id) => svc().ownsMatch(t, principal.userId, id),

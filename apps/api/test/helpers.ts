@@ -509,6 +509,8 @@ export const fakeExtension: ExtensionService = {
 };
 
 export const fakeQueue: QueueService = {
+  ownsJob: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  reportPosting: () => Promise.resolve({ created: true }),
   ownsProfile: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve({ items: [], remaining: { day: 10, week: 50 }, held: [] }),

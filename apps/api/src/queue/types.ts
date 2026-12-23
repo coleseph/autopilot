@@ -1,4 +1,4 @@
-import type { QueueItem, QueueSkipReason } from '@autopilot/contracts';
+import type { PostingReportReason, QueueItem, QueueSkipReason } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -30,4 +30,16 @@ export interface QueueService {
   list(tx: UserTx, userId: string, profileId: string, limit: number): Promise<QueueView>;
   accept(tx: UserTx, userId: string, matchId: string): Promise<AcceptView>;
   skip(tx: UserTx, userId: string, matchId: string, reason: QueueSkipReason): Promise<void>;
+  /** True when the user has a match or an application for the posting (CO-16). */
+  ownsJob(tx: UserTx, userId: string, jobId: string): Promise<boolean>;
+  /**
+   * Records the user's report of a posting, once per user per job, hides it from their queue and
+   * audits it (CO-16, TM-DSC-02). `created` is false when they had already reported it.
+   */
+  reportPosting(
+    tx: UserTx,
+    userId: string,
+    jobId: string,
+    report: { readonly reason: PostingReportReason; readonly note?: string | undefined },
+  ): Promise<{ readonly created: boolean }>;
 }
