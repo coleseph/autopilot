@@ -4,7 +4,7 @@
  * `textContent`; it never renders page or API text as HTML and never talks to a page itself.
  * The active tab id comes from `tabs.query`, which needs no `tabs` permission for the id.
  */
-import type { PanelMessage } from '../messages.js';
+import { PanelNotice, type PanelMessage } from '../messages.js';
 import {
   MESSAGES,
   choicesOfFill,
@@ -12,6 +12,7 @@ import {
   statusOfFill,
   statusOfOpen,
   statusOfPair,
+  statusOfReview,
   statusOfSave,
   viewOfState,
 } from './view.js';
@@ -20,6 +21,8 @@ export interface PanelEnv {
   readonly document: Document;
   send(msg: PanelMessage): Promise<unknown>;
   activeTabId(): Promise<number | null>;
+  /** Messages from the extension's own background (main.ts checks the sender). */
+  onBackground(cb: (msg: unknown) => void): void;
 }
 
 export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
@@ -40,6 +43,9 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
   const say = (s: string) => {
     status.textContent = s;
   };
+  const review = button('review');
+  /** The tab whose plan waits for approval; "Review on the web" opens its review page. */
+  let reviewTab: number | null = null;
   const readySection = el('ready');
   const readyList = el('ready-list');
 
@@ -100,7 +106,7 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     save.disabled = !usable;
     auto.disabled = !usable;
     auto.checked = v.autoFillOnOpen;
-    say(v.status);
+    say(reviewTab === null ? v.status : MESSAGES.reviewFirst);
     await loadReady(usable);
   };
 
@@ -114,6 +120,8 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
         .then(async (s) => {
           await refresh();
           if (s !== null) say(s);
+          // A refusal heard while the action ran stays on screen.
+          if (reviewTab !== null) say(MESSAGES.reviewFirst);
         });
     });
   };
@@ -131,6 +139,8 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     const tabId = await env.activeTabId();
     if (tabId === null) return MESSAGES.noTab;
     forms.replaceChildren();
+    review.hidden = true;
+    reviewTab = null;
     const reply = await env.send({ type: 'panel.fill', tabId });
     for (const c of choicesOfFill(reply)) {
       const b = doc.createElement('button');
@@ -151,6 +161,34 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     }
     return statusOfFill(reply);
   };
+
+  /**
+   * T-708 §11: a plan refused as unapproved. Only for the tab in front; the panel gets an enum and
+   * the tab id, and the background opens the review page from its own record.
+   */
+  env.onBackground((raw) => {
+    const n = PanelNotice.safeParse(raw);
+    if (!n.success) return;
+    void env.activeTabId().then((tabId) => {
+      if (tabId !== n.data.tabId) return;
+      reviewTab = tabId;
+      review.hidden = false;
+      say(MESSAGES.reviewFirst);
+    });
+  });
+  review.addEventListener('click', () => {
+    if (reviewTab === null || review.disabled) return;
+    review.disabled = true;
+    void env
+      .send({ type: 'panel.openReview', tabId: reviewTab })
+      .then(statusOfReview, () => MESSAGES.reviewFailed)
+      .then((s) => {
+        say(s);
+      })
+      .finally(() => {
+        review.disabled = false;
+      });
+  });
 
   action(connect, async () => statusOfPair(await env.send({ type: 'pair.start' })));
   action(disconnect, async () => {
