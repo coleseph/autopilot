@@ -4,6 +4,7 @@
  * Output is deterministic: no timestamps or random ids, so equal input gives an equal hash.
  */
 import type { Block, BlockKind } from './layout.js';
+import { RenderRefusedError } from './limits.js';
 
 /** Helvetica advance widths for 32..126 in 1/1000 em. */
 const W = [
@@ -103,8 +104,9 @@ function paginate(blocks: readonly Block[]): Placed[][] {
   return pages;
 }
 
-export function renderPdf(blocks: readonly Block[]): Buffer {
+export function renderPdf(blocks: readonly Block[], maxPages = Number.POSITIVE_INFINITY): Buffer {
   const pages = paginate(blocks);
+  if (pages.length > maxPages) throw new RenderRefusedError('too_many_pages');
   const objs: string[] = [];
   const add = (body: string): number => objs.push(body);
   add('<< /Type /Catalog /Pages 2 0 R >>');

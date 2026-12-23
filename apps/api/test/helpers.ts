@@ -12,6 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import type { InsightsService } from '../src/insights/types';
+import type { DocumentsService } from '../src/applications/documents-types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
@@ -388,6 +389,18 @@ const FAKE_ITEM = {
 };
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 /** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
+export const fakeDocuments: DocumentsService = {
+  resumeFile: (_u, _a, format) =>
+    Promise.resolve({
+      filename: `resume.${format}`,
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
+    }),
+  ensureResume: () => Promise.resolve(null),
+};
+
 export const fakeInsights: InsightsService = {
   list: () =>
     Promise.resolve({
@@ -484,6 +497,14 @@ export const fakeExtension: ExtensionService = {
       mimeType: 'application/pdf',
       size: 1024,
     }),
+  resumeArtifact: () =>
+    Promise.resolve({
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
+    }),
   saveJob: () => Promise.resolve({ id: R2, created: true }),
 };
 
@@ -558,6 +579,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
     insights: fakeInsights,
+    documents: fakeDocuments,
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,

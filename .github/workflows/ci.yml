@@ -323,20 +323,57 @@ jobs:
       - run: pnpm test:e2e
         env:
           CI: 'true'
+  # T-102 AC 1: the RLS drift test and the cross-tenant isolation tests, as their own check.
   rls-drift:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - run: echo "owned by T-102"
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vitest run --project integration packages/db/src/tx.int.test.ts packages/db/src/security.int.test.ts
+        env:
+          CI: 'true'
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+  # T-108: every route x {owner, other, anonymous, extension} over the real route table.
   authz-matrix:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - run: echo "owned by T-108"
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vitest run --project unit apps/api/test/authz-matrix.test.ts
   ci-ok:
     if: ${{ always() }}
     needs:

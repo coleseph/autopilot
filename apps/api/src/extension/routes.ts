@@ -2,6 +2,7 @@ import {
   AppError,
   applicationsFile,
   applicationsOutcome,
+  applicationsResumeArtifact,
   applicationsUndoSubmit,
   extensionFillSession,
   jobsSave,
@@ -39,6 +40,10 @@ export function registerExtensionRoutes(app: FastifyInstance): void {
   defineRoute(app, applicationsFile, {
     ownership: (t, principal, id) => svc().ownsApplication(t, principal.userId, id),
     handler: (c) => svc().resumeFile(uid(c), c.params.applicationId, c.body.fileId),
+  });
+  defineRoute(app, applicationsResumeArtifact, {
+    ownership: (t, principal, id) => svc().ownsApplication(t, principal.userId, id),
+    handler: (c) => svc().resumeArtifact(uid(c), c.params.applicationId, c.body.fileId),
   });
   defineRoute(app, jobsSave, {
     handler: (c) => svc().saveJob(tx(c), uid(c), c.body.url, c.body.title),

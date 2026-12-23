@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MESSAGES,
   choicesOfFill,
+  readyOf,
   statusOfFill,
+  statusOfOpen,
   statusOfPair,
   statusOfSave,
   viewOfState,
@@ -123,5 +125,33 @@ describe('embedded forms in the panel (T-726)', () => {
     ]);
     expect(choicesOfFill({ ok: true })).toEqual([]);
     expect(choicesOfFill({ ok: false, choose: [{ frameId: 3, ats: 'greenhouse' }] })).toEqual([]);
+  });
+});
+
+describe('ready list in the panel (T-732 part 3)', () => {
+  const ID = '0190a0b0-0000-7000-8000-00000000b001';
+  it('joins title and company and keeps the openable flag', () => {
+    expect(
+      readyOf({
+        items: [{ applicationId: ID, title: 'Engineer', company: 'Acme', openable: true }],
+      }),
+    ).toEqual([{ applicationId: ID, label: 'Engineer, Acme', openable: true }]);
+  });
+
+  it('shows nothing for a malformed or failed reply', () => {
+    expect(readyOf({ error: 'not_paired' })).toEqual([]);
+    expect(
+      readyOf({ items: [{ applicationId: 'x', title: 'a', company: 'b', openable: true }] }),
+    ).toEqual([]);
+    expect(readyOf(undefined)).toEqual([]);
+  });
+
+  it('maps open replies to fixed messages', () => {
+    expect(statusOfOpen({ opened: true })).toBe(MESSAGES.openedJob);
+    expect(statusOfOpen({ opened: false, error: 'unsupported' })).toBe(MESSAGES.openFromWeb);
+    expect(statusOfOpen({ opened: false, error: 'not_ready' })).toBe(MESSAGES.openNotReady);
+    expect(statusOfOpen({ opened: false, error: 'outdated' })).toBe(MESSAGES.outdated);
+    expect(statusOfOpen({ opened: false, error: '<script>' })).toBe(MESSAGES.openFailed);
+    expect(statusOfOpen('nonsense')).toBe(MESSAGES.openFailed);
   });
 });

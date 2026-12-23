@@ -138,6 +138,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
         'digest',
         'interview',
         'needs_you',
+        'ready_on_computer',
         'status_change',
       ]);
       const audit = await c.query<{ actor: string; action: string; target_id: string }>(

@@ -1,4 +1,4 @@
-import type { EnvConfig } from '../config.js';
+import type { EnvConfig, GmailInputs } from '../config.js';
 import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
 
@@ -58,6 +58,8 @@ export interface EnvInputs {
    * group refuses to boot), so every one of them keys off this.
    */
   readonly notify?: Readonly<Record<string, string>>;
+  /** Gmail settings, present only when the environment configures all of them (all or nothing). */
+  readonly gmail?: GmailInputs;
   /** The public half of the VAPID key pair (not a secret), for the API's `vapid-public-key` route. */
   readonly vapidPublicKey?: string;
   /** Short build identity (the image digest prefix) logged with every line. */
@@ -103,6 +105,15 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         FILES_ENDPOINT: `https://${i.hosts.files}`,
+        ...(i.gmail === undefined
+          ? {}
+          : {
+              GOOGLE_OAUTH_CLIENT_ID: i.gmail.clientId,
+              GMAIL_REDIRECT_URI: `https://${i.hosts.api}/v1/inbox/gmail/callback`,
+              GMAIL_PUSH_AUDIENCE: `https://${i.hosts.api}/v1/webhooks/gmail`,
+              GMAIL_PUSH_SERVICE_ACCOUNT: i.gmail.pushServiceAccount,
+              GMAIL_PUSH_SUBSCRIPTION: i.gmail.pushSubscription,
+            }),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn }),
         ...(i.notify === undefined || i.vapidPublicKey === undefined
           ? {}
@@ -126,6 +137,13 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-716: only the workers scan uploads, so only they know where clamd is.
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),
+        ...(i.gmail === undefined
+          ? {}
+          : {
+              GOOGLE_OAUTH_CLIENT_ID: i.gmail.clientId,
+              GMAIL_REDIRECT_URI: `https://${i.hosts.api}/v1/inbox/gmail/callback`,
+              GMAIL_PUSH_TOPIC: i.gmail.pushTopic,
+            }),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
         // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
         ...(i.notify === undefined || env === 'prod'
@@ -169,6 +187,9 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         NODE_ENV: 'production',
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
+        // The only host an export download link may send the browser to (ASVS V3.7.2): the API signs
+        // those links through FILES_ENDPOINT, so this must be the same files hostname.
+        EXPORTS_DOWNLOAD_HOST: i.hosts.files,
         ...(services.extensionRedirectUris === undefined
           ? {}
           : { EXTENSION_REDIRECT_URIS: services.extensionRedirectUris }),
@@ -228,12 +249,18 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
 };
 
 /**
- * The secret fields one service gets in an environment with or without the notification stack. The
- * workers' `NOTIFY_KEYS` (K_notify, `1:<base64>`) joins the other notify settings only when the mail
- * stack exists, so the group is never half set.
+ * The secret fields one service gets in an environment with or without the notification stack and
+ * Gmail. The workers' `NOTIFY_KEYS` (K_notify, `1:<base64>`) joins the other notify settings only when
+ * the mail stack exists, and the Google client secret joins the Gmail settings only when they are
+ * configured, so neither group is ever half set.
  */
-export function secretEnvFor(service: AppService, notify: boolean): readonly SecretField[] {
-  return service === 'workers' && notify
-    ? [...SECRET_ENV.workers, field('notify-hmac-key', 'NOTIFY_KEYS')]
-    : SECRET_ENV[service];
+export function secretEnvFor(
+  service: AppService,
+  features: { readonly notify: boolean; readonly gmail: boolean },
+): readonly SecretField[] {
+  const extra: SecretField[] = [];
+  if (service === 'workers' && features.notify) extra.push(field('notify-hmac-key', 'NOTIFY_KEYS'));
+  if ((service === 'api' || service === 'workers') && features.gmail)
+    extra.push(field('google-oauth-client', 'GOOGLE_OAUTH_CLIENT_SECRET'));
+  return extra.length === 0 ? SECRET_ENV[service] : [...SECRET_ENV[service], ...extra];
 }

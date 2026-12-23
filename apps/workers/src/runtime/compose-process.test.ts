@@ -50,6 +50,11 @@ describe('worker composition (T-701 AC 2)', () => {
     }
   });
 
+  it('batch enrichment is disabled by name while ENRICH_BATCH is off, never left unwired (T-713)', () => {
+    expect(general.composed.disabled).toContain('discovery.enrich_batch');
+    expect(general.jobs).not.toContain('discovery.enrich_batch');
+  });
+
   it('each role runs its scheduled jobs; board crawling waits for the crawl budget store', () => {
     expect([...general.jobs].sort()).toEqual([
       'billing.meter_report',
@@ -61,6 +66,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'inbox.gmail_poll',
       'match.fanout',
       'notify.ses_events',
+      'ops.metrics_snapshot',
     ]);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',
@@ -75,7 +81,11 @@ describe('worker composition (T-701 AC 2)', () => {
   it('staging uses no stand-in; the resume import runs, board crawling is left off', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual(['discovery.crawl', 'discovery.registry_health']);
+    expect([...general.composed.disabled].sort()).toEqual([
+      'discovery.crawl',
+      'discovery.enrich_batch',
+      'discovery.registry_health',
+    ]);
     expect(privacy.composed.disabled).toEqual([]);
   });
 

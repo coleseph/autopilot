@@ -24,6 +24,10 @@ import {
   LocalKmsSeed,
   localOnlyIssues,
   parseBootEnv,
+  withSystemTestRefusal,
+  FixtureNetworkOrigin,
+  LocalFlag,
+  ScheduleScale,
   requiredOutsideLocal,
   type Issue,
   type RawEnv,
@@ -44,6 +48,8 @@ export const WorkerBootSchema = z.object({
   AUTOPILOT_ENV: optional(DeployEnv),
   WORKER_ROLE: WorkerRole,
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  /** T-718: `emf` in staging and prod unless set; `none` turns the metric lines off. */
+  METRICS_EXPORT: optional(z.enum(['emf', 'none'])),
   SERVICE_VERSION: z.string().max(64).default('dev'),
 
   DATABASE_URL: z.url(),
@@ -70,6 +76,14 @@ export const WorkerBootSchema = z.object({
   KMS_IMPORT_KEY_ID: optional(kmsKey),
   /** Dev and test only: the seed shared with the API under `pnpm dev:stack` (local KMS keys). */
   LOCAL_KMS_SEED: optional(LocalKmsSeed),
+  /** T-728 system test only (dev/test, never in a deployed process): the fixture network. */
+  FIXTURE_NETWORK_ORIGIN: optional(FixtureNetworkOrigin),
+  /** T-728 D4: the dev/test object directory shared with the API (absolute path). */
+  DEV_OBJECT_DIR: optional(z.string().regex(/^\/[^\0]*$/)),
+  /** T-728 D5: extract resumes in the locked local sandbox child instead of the Lambda. */
+  RESUME_EXTRACT_LOCAL: optional(LocalFlag),
+  /** T-728 D7: divides scheduler periods (only periods) for the system test. */
+  SCHEDULE_SCALE: optional(ScheduleScale),
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
@@ -85,6 +99,12 @@ export const WorkerBootSchema = z.object({
   VOYAGE_API_KEY: optional(z.string().min(20)),
   /** Replay fixtures for dev and test; missing fixtures fail the call, never reach a provider. */
   LLM_REPLAY_DIR: z.string().default('fixtures/llm-replay'),
+  /**
+   * "1": backlog enrichment goes through the Message Batches API (T-713 part 3b): the
+   * discovery.enrich_batch job runs, and the gateway uses the shared database budget and response
+   * cache, which the batch path needs. Off by default.
+   */
+  ENRICH_BATCH: optional(z.literal('1')),
 
   CONTACT_KEYS: optional(VersionedKeys),
   OUTREACH_USER_AGENT: optional(UserAgent),
@@ -320,6 +340,10 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
       path: 'STRIPE_SECRET_KEY',
       message: 'live keys only in prod, test keys elsewhere',
     });
+  if (cfg.DEV_OBJECT_DIR !== undefined && cfg.FIXTURE_NETWORK_ORIGIN === undefined)
+    issues.push({ path: 'FIXTURE_NETWORK_ORIGIN', message: 'is required with DEV_OBJECT_DIR' });
+  if (cfg.RESUME_EXTRACT_LOCAL !== undefined && cfg.DEV_OBJECT_DIR === undefined)
+    issues.push({ path: 'DEV_OBJECT_DIR', message: 'is required with RESUME_EXTRACT_LOCAL' });
   if (!isLocalEnv(cfg.ENV) && new URL(cfg.WEB_ORIGIN).protocol !== 'https:')
     issues.push({ path: 'WEB_ORIGIN', message: 'must be https outside dev and test' });
   return issues;
@@ -327,5 +351,5 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
 
 /** Validates the whole environment; throws ConfigError naming variables only. */
 export function loadWorkerConfig(env: RawEnv = process.env): WorkerBootConfig {
-  return parseBootEnv(WorkerBootSchema, env, crossChecks);
+  return withSystemTestRefusal(env, () => parseBootEnv(WorkerBootSchema, env, crossChecks));
 }

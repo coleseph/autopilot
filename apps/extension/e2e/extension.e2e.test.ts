@@ -4,9 +4,10 @@
  * files host that serves the resume. The extension fills; only the test, acting as the user,
  * presses Submit, and the extension then reports what it saw.
  */
+import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { greenhouse } from '@autopilot/ats-adapters';
@@ -18,6 +19,8 @@ import { buildExtension } from '../scripts/build.js';
 
 const APP_ID = '0190a0b0-0000-7000-8000-00000000a001';
 const FILE_ID = '0190a0b0-0000-7000-8000-00000000f001';
+const READY_OK = '0190a0b0-0000-7000-8000-00000000b001';
+const READY_ELSEWHERE = '0190a0b0-0000-7000-8000-00000000b002';
 const ACCESS = 'e2e-access-token';
 const RESUME = new TextEncoder().encode('%PDF-1.4 autopilot extension e2e resume');
 const VALUES: Record<string, string> = {
@@ -157,7 +160,28 @@ beforeAll(async () => {
       json(401, { error: { code: 'unauthenticated', message: 'no', traceId: 't' } });
       return;
     }
-    if (path === '/v1/extension/fill-session') {
+    if (path === '/v1/applications/ready') {
+      json(200, {
+        items: [
+          {
+            applicationId: READY_OK,
+            title: 'Backend Engineer',
+            company: 'Acme',
+            applyUrl: fixtures.applyUrl('greenhouse', 'minimal'),
+            ats: 'greenhouse',
+            approvedAt: '2026-12-23T10:00:00.000Z',
+          },
+          {
+            applicationId: READY_ELSEWHERE,
+            title: '<b>Data</b> Engineer',
+            company: 'Elsewhere',
+            applyUrl: 'https://jobs.example.test/1',
+            ats: null,
+            approvedAt: '2026-12-23T11:00:00.000Z',
+          },
+        ],
+      });
+    } else if (path === '/v1/extension/fill-session') {
       json(200, {
         applicationId: APP_ID,
         ats: 'greenhouse',
@@ -172,6 +196,15 @@ beforeAll(async () => {
         name: 'resume.pdf',
         mimeType: 'application/pdf',
         size: RESUME.length,
+      });
+    } else if (path === `/v1/applications/${APP_ID}/resume-artifact`) {
+      // T-704 §8: the tailored resume comes in the response, never from the files host.
+      json(200, {
+        name: 'resume.pdf',
+        mimeType: 'application/pdf',
+        sha256: createHash('sha256').update(RESUME).digest('hex'),
+        size: RESUME.length,
+        contentBase64: Buffer.from(RESUME).toString('base64'),
       });
     } else if (path === `/v1/applications/${APP_ID}/outcome`) {
       json(200, { state: 'submitted', changed: true });
@@ -289,6 +322,42 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     expect(hitsOf(/fill-session/)).toEqual([]);
     expect(await page.locator('input[name="first_name"]').inputValue()).toBe('');
     await page.close();
+  });
+
+  it('attaches the tailored resume from the API response, not the files host (T-704)', async () => {
+    const before = plan;
+    plan = {
+      ...plan,
+      ops: plan.ops.map((op) =>
+        op.kind === 'attach' ? { ...op, file: { ...op.file, delivery: 'inline' } } : op,
+      ),
+    };
+    try {
+      await setAutoFill(true);
+      const page = await ctx.newPage();
+      await page.goto(fixtures.applyUrl('greenhouse', 'minimal'));
+      await waitFor(() => hitsOf(/resume-artifact/).length > 0, 'inline resume');
+      await page.waitForFunction(
+        () => document.querySelector<HTMLInputElement>('input[name="resume"]')?.files?.length,
+      );
+      expect(hitsOf(/resume-artifact/)[0]?.body).toEqual({ fileId: FILE_ID });
+      expect(hitsOf(/\/resume\//)).toEqual([]);
+      expect(hitsOf(/\/file$/)).toEqual([]);
+      const attached = await page.locator('input[type="file"][name="resume"]').evaluate((el) => {
+        const f = (el as HTMLInputElement).files?.[0];
+        return f === undefined ? null : { name: f.name, size: f.size, type: f.type };
+      });
+      expect(attached).toEqual({
+        name: 'resume.pdf',
+        size: RESUME.length,
+        type: 'application/pdf',
+      });
+      expect(fixtures.store.list({ variantId: 'minimal' })).toEqual([]);
+      await page.close();
+    } finally {
+      plan = before;
+      await setAutoFill(false);
+    }
   });
 
   it('fills the approved plan with the resume, never submits, and reports the user’s submit', async () => {
@@ -425,5 +494,120 @@ describe('embedded application forms (T-726 AC 1, AC 2)', () => {
     expect(hitsOf(/fill-session/)).toEqual([]);
     expect(await frame.locator('input[name="first_name"]').inputValue()).toBe('');
     await page.close();
+  });
+});
+
+/** Sends a panel message to the background as the side panel would (see `pressFill`). */
+const panelSend = (msg: object) =>
+  sw.evaluate(async (m) => {
+    const { __autopilotTest, chrome } = globalThis as unknown as {
+      __autopilotTest: { handle(raw: object, sender: object): Promise<unknown> };
+      chrome: { runtime: { id: string; getURL(p: string): string } };
+    };
+    return __autopilotTest.handle(m, {
+      id: chrome.runtime.id,
+      url: chrome.runtime.getURL('sidepanel.html'),
+    });
+  }, msg);
+
+describe('ready to submit on this computer (T-732 part 3)', () => {
+  it('lists ready jobs with names only, oldest first, and marks the one it cannot open', async () => {
+    const reply = (await panelSend({ type: 'panel.ready' })) as {
+      items: { applicationId: string; title: string; openable: boolean }[];
+    };
+    expect(reply.items.map((i) => [i.applicationId, i.openable])).toEqual([
+      [READY_OK, true],
+      [READY_ELSEWHERE, false],
+    ]);
+    // The panel is never handed a URL.
+    expect(JSON.stringify(reply)).not.toMatch(/https?:/);
+    expect(hitsOf(/\/v1\/applications\/ready/)[0]?.auth).toBe(`Bearer ${ACCESS}`);
+  });
+
+  it('"Open job" opens the checked posting in a new tab and fills or submits nothing', async () => {
+    await setAutoFill(false);
+    const opened = ctx.waitForEvent('page');
+    expect(await panelSend({ type: 'panel.openReady', applicationId: READY_OK })).toEqual({
+      opened: true,
+    });
+    const page = await opened;
+    await page.waitForLoadState();
+    expect(page.url()).toBe(fixtures.applyUrl('greenhouse', 'minimal'));
+    await page.waitForTimeout(1000);
+    expect(hitsOf(/fill-session/)).toEqual([]);
+    expect(fixtures.store.list({ variantId: 'minimal' })).toEqual([]);
+    expect(hitsOf(/outcome/)).toEqual([]);
+    await page.close();
+  });
+
+  it('opens nothing for a job on an unsupported site or one that is not ready', async () => {
+    const before = ctx.pages().length;
+    expect(await panelSend({ type: 'panel.openReady', applicationId: READY_ELSEWHERE })).toEqual({
+      opened: false,
+      error: 'unsupported',
+    });
+    expect(await panelSend({ type: 'panel.openReady', applicationId: APP_ID })).toEqual({
+      opened: false,
+      error: 'not_ready',
+    });
+    // A URL in the message is refused outright: the panel may only name an application.
+    expect(
+      await panelSend({
+        type: 'panel.openReady',
+        applicationId: READY_OK,
+        url: 'https://evil.example',
+      }),
+    ).toEqual({ error: 'rejected' });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(ctx.pages().length).toBe(before);
+  });
+
+  it('the side panel shows the ready list first, as text', async () => {
+    // A real side panel cannot be opened headlessly, and the background refuses panel messages
+    // from a tab. So the built panel page and bundle run in a plain page whose chrome.runtime
+    // forwards to the real background, as the side panel's own messages would arrive.
+    const panel = await ctx.newPage();
+    await panel.exposeFunction('__panelSend', (m: object) => panelSend(m));
+    // The page's own script tag is dropped with the DOM parser, then the bundle is added below.
+    const html = readFileSync(join(extDir, 'sidepanel.html'), 'utf8');
+    await panel.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      for (const s of doc.querySelectorAll('script')) s.remove();
+      document.replaceChild(
+        document.importNode(doc.documentElement, true),
+        document.documentElement,
+      );
+    }, html);
+    await panel.evaluate(() => {
+      const w = window as unknown as { __panelSend(m: object): Promise<unknown>; chrome: object };
+      w.chrome = {
+        runtime: { sendMessage: (m: object) => w.__panelSend(m) },
+        tabs: { query: () => Promise.resolve([]) },
+      };
+    });
+    await panel.addScriptTag({
+      content: readFileSync(join(extDir, 'panel.js'), 'utf8'),
+      type: 'module',
+    });
+    await panel.getByRole('heading', { name: 'Ready to submit' }).waitFor();
+    const items = panel.locator('#ready-list li');
+    await expect.poll(() => items.count()).toBe(2);
+    expect(await items.nth(0).innerText()).toContain('Backend Engineer, Acme');
+    expect(await items.nth(0).getByRole('button', { name: 'Open job' }).count()).toBe(1);
+    // API text is written as text: the markup in a title is shown, not rendered.
+    expect(await items.nth(1).innerText()).toContain('<b>Data</b> Engineer, Elsewhere');
+    expect(await items.nth(1).locator('b').count()).toBe(0);
+    expect(await items.nth(1).innerText()).toContain('Open this one from the web app.');
+    expect(await items.nth(1).getByRole('button').count()).toBe(0);
+    // The list comes before the current-page actions.
+    const first = await panel.evaluate(() => {
+      const ready = document.getElementById('ready');
+      const fill = document.getElementById('fill');
+      return ready !== null && fill !== null
+        ? (ready.compareDocumentPosition(fill) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        : false;
+    });
+    expect(first).toBe(true);
+    await panel.close();
   });
 });

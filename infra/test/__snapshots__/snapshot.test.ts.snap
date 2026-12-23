@@ -5814,6 +5814,80 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::IAM::Policy",
     },
+    "CredentialsKeyOtherCallerAlarmE7B7C2EC": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-CredentialsKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CredentialsKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CredentialsKeyOtherCallerFilter3AC73405": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CredentialsKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "CustomVpcRestrictDefaultSGCustomResourceProviderHandlerDC833E5E": {
       "DependsOn": [
         "CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0",
@@ -18732,6 +18806,80 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "CredentialsKeyOtherCallerAlarmE7B7C2EC": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-CredentialsKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CredentialsKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "CredentialsKeyOtherCallerFilter3AC73405": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "CredentialsKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "CustomVpcRestrictDefaultSGCustomResourceProviderHandlerDC833E5E": {
       "DependsOn": [

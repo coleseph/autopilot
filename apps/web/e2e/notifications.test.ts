@@ -262,6 +262,7 @@ describe('notification settings', () => {
         interview: { email: true, push: true },
         status_change: { email: true, push: false },
         digest: { email: true, push: false },
+        ready_on_computer: { email: false, push: true },
       },
       digestHour: 17,
     });

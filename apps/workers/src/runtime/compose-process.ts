@@ -6,6 +6,7 @@
 import type { Logger } from '@autopilot/observability';
 import type { WorkerRole } from '../workflows/roles.js';
 import {
+  localOnly,
   WorkerCompositionError,
   workerContext,
   type WorkerClients,
@@ -38,7 +39,13 @@ export function composeWorker(cfg: WorkerBootConfig, clients: WorkerClients = {}
       const wiring = role === 'privacy' ? buildPrivacy(ctx) : buildGeneral(ctx);
       for (const what of ctx.disabled)
         ctx.log.warn('worker integration not configured', { component: what, outcome: 'off' });
-      return { ...wiring, disabledJobs: disabledJobNames(ctx.disabled) };
+      const scale = cfg.SCHEDULE_SCALE;
+      if (scale !== undefined) localOnly(ctx, 'scaled schedule periods', 'schedule-scale');
+      return {
+        ...wiring,
+        disabledJobs: disabledJobNames(ctx.disabled),
+        ...(scale === undefined ? {} : { scheduleScale: scale }),
+      };
     },
     ping: () => ctx.data.ping(),
     fallbacks: ctx.fallbacks,

@@ -125,6 +125,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@autopilot/files':
         specifier: workspace:*
         version: link:../../packages/files
@@ -352,6 +355,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@autopilot/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@autopilot/evals':
         specifier: workspace:*
         version: link:../../packages/evals
@@ -377,6 +383,34 @@ importers:
       tsx:
         specifier: ^4.19.0
         version: 4.23.16
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
+  fixtures/system:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../../packages/ats-core
+      '@autopilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
+    devDependencies:
+      '@autopilot/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
+      '@autopilot/sources':
+        specifier: workspace:*
+        version: link:../../packages/sources
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -535,6 +569,12 @@ importers:
         specifier: ^4.23.16
         version: 4.23.16
 
+  packages/documents:
+    dependencies:
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/evals:
     dependencies:
       '@autopilot/core':
@@ -658,6 +698,9 @@ importers:
       '@opentelemetry/instrumentation-pg':
         specifier: ^0.80.0
         version: 0.80.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-node':
         specifier: ^0.303.0
         version: 0.303.0(@opentelemetry/api@1.10.0)

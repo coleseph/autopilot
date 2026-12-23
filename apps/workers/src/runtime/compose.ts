@@ -32,8 +32,14 @@ import {
 } from '../breakglass/index.js';
 import { runDedupePass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
+import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
-import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
+import {
+  runEnrichBatch,
+  runEnrichPass,
+  type EnrichBatchDeps,
+  type EnrichDeps,
+} from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
 import { runHealthPass } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
@@ -77,14 +83,15 @@ import {
   type OutboxHandlers,
 } from '../workflows/dispatcher.js';
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
+import type { ReadyReminderInput as ReadyReminderSchema } from '../workflows/ready-reminder.js';
 
 type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
+type ReadyReminderInput = z.infer<typeof ReadyReminderSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
-  'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
 });
 
 type Def<I> = WorkflowDefinition<I>;
@@ -97,6 +104,8 @@ export interface WorkerWiring {
    * them (`scheduler.disabled`, alarmed) instead of letting them go quiet.
    */
   readonly disabledJobs?: readonly ScheduledJobName[];
+  /** T-728 D7, dev/test only: divides every scheduled period (SCHEDULE_SCALE). */
+  readonly scheduleScale?: number;
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
@@ -111,6 +120,8 @@ export interface WorkerWiring {
     readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
+    /** T-732 §6: the 2-hour "ready on your computer" check after a One-tap approval. */
+    readonly readyReminder?: Def<ReadyReminderInput>;
     readonly billingSync?: Def<BillingSyncInput>;
     readonly dataExport?: Def<DataExportInput>;
     readonly exportDownloadCleanup?: Def<ExportDownloadCleanupInput>;
@@ -162,6 +173,8 @@ export interface WorkerWiring {
   };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
+  /** Backlog enrichment through the Message Batches API (T-713 part 3b); absent unless ENRICH_BATCH is on. */
+  readonly enrichBatch?: EnrichBatchDeps;
   /** Job embeddings (T-308). */
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
@@ -173,6 +186,8 @@ export interface WorkerWiring {
   readonly matchFanout?: MatchFanoutDeps & {
     readonly onSummary?: (summary: MatchFanoutSummary) => void;
   };
+  /** Database gauges for the dashboard (T-718 D5); database only. */
+  readonly opsSnapshot?: OpsSnapshotDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
   readonly billingJobs?: {
     readonly reconcile: ReconcileDeps;
@@ -207,6 +222,14 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
+    ...(wf.readyReminder
+      ? {
+          'application.approved': startsWorkflow('application.approved', wf.readyReminder, (p) => ({
+            applicationId: p.applicationId,
+            userId: p.userId,
+          })),
+        }
+      : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({
@@ -309,7 +332,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
 
 /** The general role's periodic work (T-703 part 2): discovery, enrichment, inbox, billing. */
 function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
-  const { discovery, enrich, embed, gmail, billingJobs } = w;
+  const { discovery, enrich, enrichBatch, embed, gmail, billingJobs } = w;
   return {
     ...(discovery
       ? {
@@ -330,6 +353,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.enrich': {
             run: async (signal) => {
               await runEnrichPass(enrich, { signal });
+            },
+          },
+        }
+      : {}),
+    ...(enrichBatch
+      ? {
+          'discovery.enrich_batch': {
+            run: async (signal) => {
+              await runEnrichBatch(enrichBatch, { signal });
             },
           },
         }
@@ -359,6 +391,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
               const fanout = w.matchFanout as NonNullable<WorkerWiring['matchFanout']>;
               const summary = await runMatchFanout(fanout, { signal });
               fanout.onSummary?.(summary);
+            },
+          },
+        }
+      : {}),
+    ...(w.opsSnapshot
+      ? {
+          'ops.metrics_snapshot': {
+            run: async () => {
+              await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
             },
           },
         }

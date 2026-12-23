@@ -5,6 +5,7 @@ import { EXTERNAL_BEARER_PATHS } from '@autopilot/contracts';
 import { serializeCookie, type SetCookie } from './auth/cookies';
 import type { AppDeps } from './deps';
 import { registerErrorHandling } from './plugins/error-handler';
+import { registerRequestMetrics } from './plugins/metrics';
 import { parseQuery } from './plugins/query';
 import { genRequestId } from './plugins/request-id';
 import { registerSecurityHeaders } from './plugins/security';
@@ -54,6 +55,7 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
 
   registerSecurityHeaders(app, config);
   registerErrorHandling(app);
+  registerRequestMetrics(app);
 
   const webOrigin = new URL(config.WEB_ORIGIN).origin;
   const allowed = new Set([

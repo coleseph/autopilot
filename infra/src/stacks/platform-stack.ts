@@ -27,7 +27,7 @@ import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
 import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
-import { migrateFamily } from '../names.js';
+import { deployRoleName, migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -39,6 +39,8 @@ export interface PlatformStackProps extends StackProps {
    * synthesizes, but has no migrate task definition: a deploy always passes them.
    */
   readonly images?: ImageDigests | undefined;
+  /** The next environment in the promotion order, once its account is configured. */
+  readonly promoteTo?: { readonly env: string; readonly account: string } | undefined;
 }
 
 /** Everything one environment needs: network, data, storage, compute, edge and cost alarms. */
@@ -140,6 +142,8 @@ export class PlatformStack extends Stack {
       key: this.keys.objects,
       retainData,
     });
+    if (props.promoteTo !== undefined)
+      this.registry.allowPromotionTo(props.promoteTo.account, deployRoleName(props.promoteTo.env));
     this.migrateTask =
       props.images === undefined ? undefined : this.createMigrateTask(props.images, config.name);
 
@@ -402,6 +406,20 @@ export class PlatformStack extends Stack {
       description:
         'Something other than the workers or API role used the resume import key (staged resume ' +
         'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
+    });
+    // TM-INB-01 (watchdog on #419): Gmail refresh tokens may be opened only by the workers (sync)
+    // and the privacy workers (revoke on deletion). Any other Decrypt of the credentials key, such
+    // as the API role, a human or a stray service, is an incident.
+    new KeyUseAlarm(this, 'CredentialsKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.credentials,
+      name: 'CredentialsKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.privacyWorkers],
+      threshold: 1,
+      description:
+        'Something other than the workers or privacy workers role called Decrypt on the credentials ' +
+        'key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants ' +
+        'and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

@@ -60,6 +60,7 @@ export function fakeChrome(
     Promise.reject(new Error('no content script')),
 ) {
   const listeners: Listener[] = [];
+  const opened: string[] = [];
   const session = fakeSession();
   const local = fakeArea();
   const chrome: ChromeApi = {
@@ -75,10 +76,16 @@ export function fakeChrome(
     },
     storage: { session, local },
     identity: { launchWebAuthFlow: launch },
-    tabs: { sendMessage: (tabId, msg, opts) => tabMessages(tabId, msg, opts) },
+    tabs: {
+      sendMessage: (tabId, msg, opts) => tabMessages(tabId, msg, opts),
+      create: ({ url }) => {
+        opened.push(url);
+        return Promise.resolve({});
+      },
+    },
     sidePanel: { setPanelBehavior: () => Promise.resolve() },
   };
-  return { chrome, listeners, session, local };
+  return { chrome, listeners, session, local, opened };
 }
 
 export const testCrypto = webcrypto as unknown as CryptoLike;

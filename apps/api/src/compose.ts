@@ -7,6 +7,7 @@
  * local KMS, in-memory object store, EICAR-only scanner, fake auth provider, ephemeral token
  * signing key and contact key.
  */
+import { withFixtureNetwork } from '@autopilot/config';
 import { randomBytes } from 'node:crypto';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import {
@@ -69,8 +70,10 @@ import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js'
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
+import { createDevDirObjectStore } from './files/dev-dir-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
 import { createFilesService } from './files/service.js';
@@ -253,6 +256,10 @@ function buildStorage(ctx: Ctx) {
         clean: cfg.S3_DOCUMENTS_BUCKET ?? '',
       },
     });
+  } else if (cfg.DEV_OBJECT_DIR !== undefined && cfg.FIXTURE_NETWORK_ORIGIN !== undefined) {
+    // T-728 D4: one directory shared with the workers, so files cross processes as on S3.
+    localOnly(ctx, 'the dev object directory', 'dev-object-dir');
+    store = createDevDirObjectStore(cfg.ENV, cfg.DEV_OBJECT_DIR, cfg.FIXTURE_NETWORK_ORIGIN);
   } else {
     localOnly(ctx, 'the in-memory object store', 'memory-object-store');
     store = createMemoryObjectStore(cfg.ENV);
@@ -307,8 +314,13 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
     logger,
     obs,
     region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
-    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
-    fallbacks: [],
+    fetch: withFixtureNetwork(
+      cfg.ENV,
+      cfg.FIXTURE_NETWORK_ORIGIN,
+      clients.fetch ?? ((url, init) => fetch(url, init)),
+    ),
+    // T-728: the fixture network is a dev/test stand-in like the others, so boot names it.
+    fallbacks: cfg.FIXTURE_NETWORK_ORIGIN === undefined ? [] : ['fixture-network'],
   };
 }
 
@@ -335,6 +347,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
   const reveals = createRevealBudget(kv);
   const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
+  // One render service, so the web download and the extension fill share the in-flight cap.
+  const documents = createDocumentsService({ db, keyring, store });
 
   const deps: AppDeps = {
     config: httpConfig(cfg),
@@ -366,6 +380,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
@@ -382,6 +397,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     practice: buildPractice(ctx, flags),
     extension: createExtensionService({
       db,
+      documents,
       keys: keyring,
       adapters: [greenhouse, lever, ashby],
       files,

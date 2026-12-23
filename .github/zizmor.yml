@@ -10,4 +10,4 @@ rules:
       # condition checks the event and the head repository, so a fork PR branch named main cannot
       # start it) and deploys the commit that run passed. The AWS role also trusts only
       # environment:dev on refs/heads/main (infra/src/stacks/ci-stack.ts).
-      - deploy.yml:7
+      - deploy.yml:9

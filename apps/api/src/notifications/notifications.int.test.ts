@@ -1,6 +1,6 @@
 /** T-717 part 3: web push subscribe and unsubscribe against real Postgres 16 (RLS, limits, KMS binding, audit). Skipped when DATABASE_URL is unset. */
 import { randomUUID } from 'node:crypto';
-import { MAX_PUSH_SUBSCRIPTIONS } from '@autopilot/contracts';
+import { MAX_PUSH_SUBSCRIPTIONS, NOTIFICATION_KINDS } from '@autopilot/contracts';
 import { LocalKms } from '@autopilot/crypto';
 import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
@@ -180,7 +180,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push subscriptions (real Post
       const view = res.json<{ timezone: string; digestHour: number; kinds: { kind: string }[] }>();
       expect(view.timezone).toBe('UTC');
       expect(view.digestHour).toBe(8);
-      expect(view.kinds).toHaveLength(6);
+      expect(view.kinds).toHaveLength(NOTIFICATION_KINDS.length);
     });
 
     it('saves, reads back, stores the shape the delivery pipeline reads, and audits', async () => {

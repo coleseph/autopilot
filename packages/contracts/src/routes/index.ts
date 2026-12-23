@@ -10,6 +10,7 @@ import {
 import {
   applicationsFile,
   applicationsOutcome,
+  applicationsResumeArtifact,
   applicationsUndoSubmit,
   extensionFillSession,
   jobsSave,
@@ -21,6 +22,7 @@ import {
   applicationsReviewApproveCover,
   applicationsReviewEdit,
   applicationsReviewSkip,
+  applicationsResumeFile,
 } from './review';
 import {
   authCallback,
@@ -151,6 +153,7 @@ export const routes = {
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
   'applications.file': applicationsFile,
+  'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
@@ -158,6 +161,7 @@ export const routes = {
   'applications.reviewApproveCover': applicationsReviewApproveCover,
   'applications.reviewApprove': applicationsReviewApprove,
   'applications.reviewSkip': applicationsReviewSkip,
+  'applications.resumeFile': applicationsResumeFile,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
   'applications.ready': applicationsReady,

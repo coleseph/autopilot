@@ -8,7 +8,7 @@
  */
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { installEgressGuard } from '@autopilot/ats-core/egress';
-import { installCrashHandlers } from '@autopilot/observability';
+import { initMetrics, installCrashHandlers } from '@autopilot/observability';
 import { pathToFileURL } from 'node:url';
 import { composeWorker } from './runtime/compose-process.js';
 import { WorkerCompositionError, type WorkerClients } from './runtime/boot-context.js';
@@ -50,16 +50,24 @@ export async function main(
   }
   const egress = installEgressGuard({ extraAllowedHosts: WORKER_EGRESS_HOSTS });
   const composed = composeWorker(cfg, clients);
+  // T-718: worker metrics go out as EMF lines; the last interval is flushed on stop.
+  const meters = initMetrics({
+    mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
+    service: 'workers',
+  });
   const running = await runWorkerProcess({
     env,
     build: (role) => composed.build(role),
     health: { host: cfg.HEALTH_HOST, port: cfg.HEALTH_PORT, ping: () => composed.ping() },
     log: composed.log,
     onClose: async () => {
+      await meters.forceFlush().catch(() => undefined);
+      await meters.shutdown();
       await composed.close();
       egress.uninstall();
     },
   }).catch(async (err: unknown) => {
+    await meters.shutdown();
     await composed.close();
     egress.uninstall();
     throw err;

@@ -1239,6 +1239,29 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     });
   });
 
+  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the two worker roles', () => {
+    const t = Template.fromStack(platform);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('Decrypt');
+    expect(pattern).toContain('KeysCredentials');
+    // Workers and privacy workers are excluded; the API role and identities with no session
+    // issuer (user, root) still count.
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
+    expect(pattern).toContain('ComputeWorkersTaskRole');
+    expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+    expect(pattern).not.toContain('ComputeApiTaskRole');
+    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-CredentialsKeyOtherCaller',
+      Threshold: 1,
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
   it('K_notify is injected into the API and the workers, never the privacy workers', () => {
     expect(SECRETS_BY_SERVICE.api).toContain('notify-hmac-key');
     expect(SECRETS_BY_SERVICE.workers).toContain('notify-hmac-key');

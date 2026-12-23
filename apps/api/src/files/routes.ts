@@ -20,18 +20,18 @@ export function registerFileRoutes(app: FastifyInstance): void {
     },
   });
   defineRoute(app, filesComplete, {
-    ownership: async (_tx, p, id) => (await app.autopilot.filesRepo.get(p.userId, id)) !== null,
+    ownership: (tx, p, id) => app.autopilot.filesRepo.ownedInTx(tx, p.userId, id),
     handler: async (ctx) => ({
       fileId: ctx.params.id,
       status: await files().complete(uid(ctx.principal), ctx.params.id),
     }),
   });
   defineRoute(app, filesGet, {
-    ownership: async (_tx, p, id) => (await app.autopilot.filesRepo.get(p.userId, id)) !== null,
+    ownership: (tx, p, id) => app.autopilot.filesRepo.ownedInTx(tx, p.userId, id),
     handler: (ctx) => files().status(uid(ctx.principal), ctx.params.id),
   });
   defineRoute(app, filesDownload, {
-    ownership: async (_tx, p, id) => (await app.autopilot.filesRepo.get(p.userId, id)) !== null,
+    ownership: (tx, p, id) => app.autopilot.filesRepo.ownedInTx(tx, p.userId, id),
     handler: (ctx) => files().downloadUrl(uid(ctx.principal), ctx.params.id),
   });
 }

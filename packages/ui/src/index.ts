@@ -27,7 +27,7 @@ export {
 export { Cluster, Grid, Page, PageHeader, Section, Stack } from './layout.js';
 export { ShellFrame } from './shell-frame.js';
 export { AccountMenu, NavDrawer, initialsOf } from './shell-parts.js';
-export { ActionForm, type ActionResult } from './action-form.js';
+export { ActionForm, type ActionDownload, type ActionResult } from './action-form.js';
 export {
   Checkbox,
   FilterBar,
