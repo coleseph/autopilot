@@ -1,4 +1,4 @@
-import { Badge, Button, Card, ErrorState } from '@autopilot/ui';
+import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ReviewUnavailableError, getReviewSource } from '../../../../review/source.js';
@@ -17,45 +17,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 interface Props {
   readonly params: Promise<{ applicationId: string }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const one = (v: string | string[] | undefined): string | undefined =>
-  typeof v === 'string' ? v : undefined;
-
-const NOTICE: Readonly<Record<string, string>> = {
-  saved: 'Saved. Your edit passed the source check.',
-  cover_approved: 'Cover letter approved. Later letters for this profile will not ask again.',
-  approved: 'Approved. It will open in the extension for you to submit.',
-  skipped: 'Skipped. You can find it again under Applications.',
-};
-const ERROR: Readonly<Record<string, string>> = {
-  not_found: 'That application could not be found.',
-  not_ready: 'This application is not ready to approve yet.',
-  edit: 'That edit was not saved. A line must stay backed by your own facts.',
-};
-
-function Banner({ q }: { q: Record<string, string | string[] | undefined> }) {
-  const error = one(q.error);
-  const notice = one(q.notice);
-  if (error !== undefined) {
-    return <p role="alert">{Object.hasOwn(ERROR, error) ? ERROR[error] : ERROR.not_found}</p>;
-  }
-  if (notice !== undefined && Object.hasOwn(NOTICE, notice)) {
-    return <p role="status">{NOTICE[notice]}</p>;
-  }
-  return null;
-}
-
-function Bullet({
-  applicationId,
-  bullet,
-  failedAt,
-}: {
-  applicationId: string;
-  bullet: BulletView;
-  failedAt: boolean;
-}) {
+function Bullet({ applicationId, bullet }: { applicationId: string; bullet: BulletView }) {
   const inputId = `edit-${bullet.path.replace(/[^a-z0-9]/gi, '-')}`;
   return (
     <li>
@@ -78,40 +42,34 @@ function Bullet({
           ))}
         </ul>
       </details>
-      <details open={failedAt}>
+      <details>
         <summary>Edit this line</summary>
-        <form action={editBulletAction}>
+        <ActionForm
+          action={editBulletAction}
+          submitLabel="Check and save"
+          variant="secondary"
+          pendingText="Checking…"
+        >
           <input type="hidden" name="applicationId" value={applicationId} />
           <input type="hidden" name="path" value={bullet.path} />
           <label htmlFor={inputId}>Text</label>
-          <textarea
+          <Textarea
             id={inputId}
             name="text"
             defaultValue={bullet.text}
             maxLength={MAX_BULLET_CHARS}
             rows={3}
           />
-          <Button type="submit" variant="secondary">
-            Check and save
-          </Button>
-        </form>
+        </ActionForm>
       </details>
     </li>
   );
 }
 
-function ReviewBody({
-  view,
-  q,
-}: {
-  view: ReviewView;
-  q: Record<string, string | string[] | undefined>;
-}) {
-  const failedPath = one(q.error) === 'edit' ? one(q.at) : undefined;
+function ReviewBody({ view }: { view: ReviewView }) {
   return (
     <>
-      <h1>{view.heading}</h1>
-      <Banner q={q} />
+      <PageHeader title={view.heading} />
       <div className="ap-review">
         <section aria-labelledby="posting-h">
           <h2 id="posting-h">What the posting asks for</h2>
@@ -131,11 +89,7 @@ function ReviewBody({
           <p>Open &quot;Source facts&quot; under any line to see what backs it.</p>
           {view.summary ? (
             <ul>
-              <Bullet
-                applicationId={view.applicationId}
-                bullet={view.summary}
-                failedAt={failedPath === view.summary.path}
-              />
+              <Bullet applicationId={view.applicationId} bullet={view.summary} />
             </ul>
           ) : null}
           {view.sections.map((s) => (
@@ -144,12 +98,7 @@ function ReviewBody({
               <p>{s.period}</p>
               <ul>
                 {s.bullets.map((b) => (
-                  <Bullet
-                    key={b.path}
-                    applicationId={view.applicationId}
-                    bullet={b}
-                    failedAt={failedPath === b.path}
-                  />
+                  <Bullet key={b.path} applicationId={view.applicationId} bullet={b} />
                 ))}
               </ul>
             </Card>
@@ -170,17 +119,22 @@ function ReviewBody({
             </ul>
           </details>
           {view.coverLetter.firstApprovalPending ? (
-            <form action={approveCoverAction}>
+            <ActionForm
+              action={approveCoverAction}
+              submitLabel="Approve this cover letter"
+              variant="secondary"
+            >
               <p>
                 This is the first cover letter for this profile. Read it and approve it before
                 anything is sent.
               </p>
               <input type="hidden" name="applicationId" value={view.applicationId} />
-              <Button type="submit" variant="secondary">
-                Approve this cover letter
-              </Button>
-            </form>
-          ) : null}
+            </ActionForm>
+          ) : (
+            <p role="status">
+              Cover letter approved. Later letters for this profile will not ask again.
+            </p>
+          )}
         </section>
       ) : null}
       <section aria-labelledby="answers-h">
@@ -210,36 +164,39 @@ function ReviewBody({
       <section aria-labelledby="decide-h">
         <h2 id="decide-h">Decide</h2>
         {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
-        <form action={approveAction}>
+        <ActionForm
+          action={approveAction}
+          submitLabel="Approve and open in extension"
+          pendingText="Approving…"
+          disabled={!view.canApprove}
+        >
           <input type="hidden" name="applicationId" value={view.applicationId} />
-          <Button type="submit" disabled={!view.canApprove}>
-            Approve and open in extension
-          </Button>
-        </form>
-        <form action={skipAction}>
+        </ActionForm>
+        <ActionForm
+          action={skipAction}
+          submitLabel="Skip"
+          variant="secondary"
+          pendingText="Skipping…"
+        >
           <input type="hidden" name="applicationId" value={view.applicationId} />
-          <Button type="submit" variant="secondary">
-            Skip
-          </Button>
-        </form>
+        </ActionForm>
       </section>
     </>
   );
 }
 
-export default async function ReviewPage({ params, searchParams }: Props) {
+export default async function ReviewPage({ params }: Props) {
   const { applicationId } = await params;
   if (!UUID.test(applicationId)) notFound();
-  const q = await searchParams;
   try {
     const data = await getReviewSource().load(applicationId);
     if (!data) notFound();
-    return <ReviewBody view={buildReviewView(data)} q={q} />;
+    return <ReviewBody view={buildReviewView(data)} />;
   } catch (err) {
     if (!(err instanceof ReviewUnavailableError)) throw err;
     return (
       <>
-        <h1>Review application</h1>
+        <PageHeader title="Review application" />
         <ErrorState
           title="Review is not available yet"
           description="This screen is not connected to your applications yet. Nothing was changed."

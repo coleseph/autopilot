@@ -86,6 +86,16 @@ afterAll(async () => {
 
 const PAGES = [...NAV_SECTIONS.map((s) => s.href), '/onboarding'];
 
+/**
+ * A page after a server action is still navigating when its heading is already there, and axe's
+ * `document-title` rule can run before the title is in the document. Wait for the load and a title.
+ */
+async function settled(page: Page): Promise<Page> {
+  await page.waitForLoadState('load');
+  await page.waitForFunction(() => document.title.trim().length > 0);
+  return page;
+}
+
 describe('shell pages', () => {
   it.each(PAGES)('%s has no axe violations (WCAG 2.2 AA)', async (path) => {
     const page = await (await browser.newContext()).newPage();
@@ -197,7 +207,7 @@ describe('headers and CSP', () => {
   });
 
   it('T-510: test for ASVS V14.3.2 authenticated pages are served no-store', async () => {
-    for (const path of ['/', '/agents', '/applications']) {
+    for (const path of ['/', '/menu', '/applications']) {
       const res = await fetch(`${base}${path}`);
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control') ?? '').toContain('no-store');
@@ -216,7 +226,7 @@ describe('headers and CSP', () => {
     page.on('console', (m) => {
       if (m.text().includes('Content Security Policy')) violations.push(m.text());
     });
-    await page.goto(`${base}/agents`);
+    await page.goto(`${base}/menu`);
     await page.locator('h1').waitFor();
     expect(violations).toEqual([]);
     await page.close();
@@ -305,7 +315,7 @@ describe('session through the API (T-103)', () => {
   });
 
   it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
-    const res = await fetch(`${webBase}/agents`, {
+    const res = await fetch(`${webBase}/menu`, {
       headers: { cookie: '__Host-ap_session=good; tracker=1' },
     });
     expect(res.status).toBe(200);
@@ -313,14 +323,14 @@ describe('session through the API (T-103)', () => {
   });
 
   it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
-    const anon = await fetch(`${webBase}/agents`, { redirect: 'manual' });
+    const anon = await fetch(`${webBase}/menu`, { redirect: 'manual' });
     expect(anon.headers.get('location')).toBe('/login');
-    const bad = await fetch(`${webBase}/agents`, {
+    const bad = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=stale' },
     });
     expect(bad.headers.get('location')).toBe('/login');
-    const pending = await fetch(`${webBase}/agents`, {
+    const pending = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=pending' },
     });
@@ -384,7 +394,7 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL and cut cost by 73%.');
     await first.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('alert').getByText('That edit was not saved').waitFor();
+    await page.getByRole('alert').getByText('That edit was not saved').first().waitFor();
     expect(await page.content()).toContain(
       'Moved the orders database to PostgreSQL with no downtime.',
     );
@@ -396,7 +406,7 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL without downtime.');
     await again.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('status').getByText('Saved.').waitFor();
+    await page.getByRole('status').getByText('Saved.').first().waitFor();
     expect(await page.content()).toContain('without downtime.');
     await page.close();
   });
@@ -411,7 +421,7 @@ describe('review and approve screen (T-412)', () => {
     const ready = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await ready.isDisabled()).toBe(false);
     await ready.click();
-    await page.getByRole('status').getByText('Approved.').waitFor();
+    await page.getByRole('status').getByText('Approved.').first().waitFor();
     await page.close();
   });
 
@@ -423,7 +433,7 @@ describe('review and approve screen (T-412)', () => {
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
-    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
     expect(await approve.isDisabled()).toBe(false);
     await page.close();
   });
@@ -748,7 +758,9 @@ describe('interview practice (T-602 part 4)', () => {
 
     await page.getByRole('button', { name: 'Delete this practice' }).click();
     await page.waitForURL(/\/interviews\/practice\?notice=deleted/);
-    expect(await page.locator('main [role="status"]').innerText()).toContain('deleted');
+    expect(
+      await page.locator('main [role="status"]', { hasText: 'deleted' }).innerText(),
+    ).toContain('deleted');
     expect(prompts).toEqual([]);
     await page.close();
     await context.close();
@@ -792,7 +804,7 @@ describe('interview practice (T-602 part 4)', () => {
     expect(await axeAll(page)).toEqual([]);
 
     await page.getByRole('button', { name: 'Allow voice practice' }).click();
-    await page.waitForURL(/notice=voice_on/);
+    await page.getByRole('button', { name: 'Switch voice practice off' }).waitFor();
     await page.getByRole('button', { name: 'Answer out loud' }).first().click();
     await page.waitForURL(/\/interviews\/practice\/[0-9a-f-]{36}$/);
     await page.getByRole('button', { name: 'Start recording' }).waitFor();
@@ -1268,7 +1280,7 @@ describe('profiles (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);
@@ -1829,7 +1841,7 @@ describe('experience bank (T-721)', () => {
 
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help} ${JSON.stringify(v.nodes.map((n) => n.target))}`);
@@ -2576,6 +2588,387 @@ describe('insights (T-724)', () => {
     const card = page.locator('section[aria-labelledby="insight-heading"]');
     await card.getByText('Applications with a cover letter are getting more replies').waitFor();
     expect(await card.getByRole('link', { name: 'See details and decide' }).count()).toBe(1);
+    await context.close();
+  });
+});
+
+describe('inbox (T-723)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000f1';
+  const EVENT = '0190f000-0000-7000-8000-0000000000f2';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let gmail = { status: 'not_connected', mode: null as string | null };
+  let undone = false;
+  const calls: string[] = [];
+  const bodies: unknown[] = [];
+
+  const view = () => ({
+    connected: gmail.status === 'active',
+    status: gmail.status,
+    mode: gmail.mode,
+    connectedAt: gmail.status === 'active' ? '2026-12-20T00:00:00.000Z' : null,
+    lastSyncAt: null,
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (status: number, v: unknown) => {
+        res.statusCode = status;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      let raw = '';
+      req.on('data', (c: Buffer) => (raw += c.toString()));
+      req.on('end', () => {
+        const body = raw === '' ? undefined : (JSON.parse(raw) as unknown);
+        if (body !== undefined) bodies.push(body);
+        if (url === '/v1/auth/me') {
+          send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        } else if (url === '/v1/inbox/gmail' && req.method === 'GET') {
+          send(200, view());
+        } else if (url === '/v1/inbox/gmail/connect' && req.method === 'POST') {
+          send(200, { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc' });
+        } else if (url === '/v1/inbox/gmail/callback' && req.method === 'POST') {
+          gmail = { status: 'active', mode: 'dry_run' };
+          send(200, view());
+        } else if (url === '/v1/inbox/gmail/mode' && req.method === 'PUT') {
+          gmail.mode = (body as { mode: string }).mode;
+          send(200, view());
+        } else if (url.startsWith('/v1/inbox/gmail/activity?')) {
+          send(200, {
+            items: [
+              {
+                id: EVENT,
+                senderDomain: 'acme.com',
+                category: 'rejection',
+                confidence: 0.97,
+                method: 'rules',
+                actionTaken: 'archive',
+                dryRun: false,
+                receivedAt: '2026-12-20T00:00:00.000Z',
+                createdAt: '2026-12-20T00:00:00.000Z',
+                undoneAt: undone ? '2026-12-20T00:05:00.000Z' : null,
+                undoExpiresAt: '2099-01-01T00:00:00.000Z',
+              },
+            ],
+          });
+        } else if (url === `/v1/inbox/gmail/activity/${EVENT}/undo` && req.method === 'POST') {
+          undone = true;
+          send(200, { queued: true });
+        } else if (url === '/v1/inbox/gmail' && req.method === 'DELETE') {
+          gmail = { status: 'not_connected', mode: null };
+          send(200, { disconnecting: true });
+        } else {
+          send(404, {});
+        }
+      });
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    gmail = { status: 'not_connected', mode: null };
+    undone = false;
+    calls.length = 0;
+    bodies.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  // Real cookies, not a header: the callback answers with a redirect, and Chromium drops a custom
+  // Cookie header when it follows one.
+  const signedIn = async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      {
+        name: '__Host-ap_session',
+        value: 'good',
+        domain: '127.0.0.1',
+        path: '/',
+        secure: true,
+        httpOnly: true,
+      },
+      { name: '__Host-ap_csrf', value: 'tok', domain: '127.0.0.1', path: '/', secure: true },
+    ]);
+    return context;
+  };
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('shows the disclosure before consent and sends the visitor to Google', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.route('https://accounts.google.com/**', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<p>google</p>' }),
+    );
+    await page.goto(`${webBase}/inbox`);
+    await page
+      .getByRole('heading', { name: 'Connect Gmail to sort your job-search email' })
+      .waitFor();
+    expect(await page.getByText(/never deletes, sends or forwards email/).count()).toBe(1);
+    expect(await page.getByText(/Limited Use requirements/).count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Continue to Google' }).click();
+    await page.waitForURL('https://accounts.google.com/**');
+    await context.close();
+  });
+
+  it('completes the connection from Google and starts in preview mode', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const landed = await page.goto(`${webBase}/inbox/callback?code=abc&state=st_1`);
+    const redirect = await landed?.request().redirectedFrom()?.response();
+    expect(redirect?.status()).toBe(303);
+    expect(redirect?.headers()['cache-control']).toBe('no-store');
+    expect(redirect?.headers()['referrer-policy']).not.toBe('unsafe-url');
+    expect(redirect?.headers().location).toBe('/inbox?notice=connected');
+    await page.getByText(/Gmail is connected/).waitFor();
+    expect(bodies).toContainEqual({ code: 'abc', state: 'st_1' });
+    expect(page.url()).not.toContain('code=');
+    expect(await page.getByLabel(/Preview only/).isChecked()).toBe(true);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('declined consent connects nothing', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/inbox/callback?error=access_denied`);
+    await page.getByText('Gmail was not connected.').waitFor();
+    expect(calls).not.toContain('POST /v1/inbox/gmail/callback');
+    await context.close();
+  });
+
+  it('changes mode, undoes an action and disconnects', async () => {
+    gmail = { status: 'active', mode: 'dry_run' };
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/inbox`);
+    await page.getByText('Sorted rejection from acme.com: archive').waitFor();
+    await page.getByLabel(/Active: label/).check();
+    await page.getByRole('button', { name: 'Save mode' }).click();
+    await page.getByText('Mode saved.').waitFor();
+    expect(bodies).toContainEqual({ mode: 'active' });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByText(/Undo queued/).waitFor();
+    await page.getByText('Undone').waitFor();
+    expect(await page.getByRole('button', { name: 'Undo' }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Disconnect Gmail' }).click();
+    await page.getByText(/Disconnecting\. Access is being revoked/).waitFor();
+    expect(calls).toContain('DELETE /v1/inbox/gmail');
+    await context.close();
+  });
+});
+
+describe('agents (T-724)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000d1';
+  const PENDING = '0190f000-0000-7000-8000-0000000000d2';
+  const APPROVED = '0190f000-0000-7000-8000-0000000000d3';
+  const DONE = '0190f000-0000-7000-8000-0000000000d4';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let st = new Map<string, string>();
+  let killed = false;
+  let copyChannel = false;
+  const calls: string[] = [];
+
+  const view = (id: string, status: string, body: string) => ({
+    id,
+    agentType: 'outreach',
+    kind: 'outreach_email',
+    status,
+    createdAt: '2026-12-20T00:00:00.000Z',
+    expiresAt: status === 'pending_approval' ? '2099-01-01T00:00:00.000Z' : null,
+    channel: 'mailto',
+    recipientName: 'Pat Lee',
+    recipientEmailMasked: 'p•••@acme.com',
+    subject: 'Quick hello',
+    body,
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (code: number, v: unknown) => {
+        res.statusCode = code;
+        res.end(JSON.stringify(v));
+      };
+      const stepped = (req.headers.cookie ?? '').includes('__Host-ap_stepup=ok');
+      calls.push(`${req.method ?? ''} ${url}`);
+      const m = /^\/v1\/agents\/actions\/([0-9a-f-]{36})\/(approve|reject|execute)$/.exec(url);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url.startsWith('/v1/agents/actions?')) {
+        send(200, {
+          items: [
+            view(PENDING, st.get(PENDING) ?? 'pending_approval', 'Hi Pat, I admire your team.'),
+            view(APPROVED, st.get(APPROVED) ?? 'approved', 'Second draft.'),
+            view(DONE, 'executed', 'Old draft.'),
+          ],
+          nextCursor: null,
+        });
+      } else if (m !== null && req.method === 'POST') {
+        const id = m[1] ?? '';
+        if (killed) {
+          send(409, {
+            error: {
+              code: 'conflict',
+              message: 'The action cannot be taken.',
+              details: [{ path: '', code: 'kill_switch' }],
+              traceId: 't',
+            },
+          });
+        } else if (m[2] === 'approve') {
+          if (!stepped) {
+            send(403, {
+              error: {
+                code: 'step_up_required',
+                message: 'Recent authentication required',
+                traceId: 't',
+              },
+            });
+            return;
+          }
+          st.set(id, 'approved');
+          send(200, { id, status: 'approved' });
+        } else if (m[2] === 'reject') {
+          st.set(id, 'rejected');
+          send(200, { id, status: 'rejected' });
+        } else {
+          send(200, {
+            id,
+            handoff: copyChannel
+              ? { channel: 'copy', text: 'Hi Pat,\nCopy me.' }
+              : { channel: 'mailto', url: 'mailto:pat@acme.com?subject=Quick%20hello&body=Hi' },
+          });
+        }
+      } else if (url === '/v1/auth/step-up/challenge' && req.method === 'POST') {
+        send(200, { challengeId: 'challenge-1' });
+      } else if (url === '/v1/auth/step-up/verify' && req.method === 'POST') {
+        res.setHeader('set-cookie', '__Host-ap_stepup=ok; Path=/; Secure; HttpOnly; Max-Age=300');
+        send(200, { method: 'totp' });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    st = new Map();
+    killed = false;
+    copyChannel = false;
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('lists drafts by state and never acts without a click', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('heading', { name: 'Waiting for you' }).waitFor();
+    expect(await page.getByText('Hi Pat, I admire your team.').count()).toBe(1);
+    expect(await page.getByText('Old draft.').count()).toBe(1);
+    expect(await page.getByRole('link', { name: 'Manage your contacts' }).count()).toBe(1);
+    expect(calls.some((c) => c.startsWith('POST '))).toBe(false);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('approves one draft after a step-up, and nothing else changes', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Approve this draft' }).click();
+    await page.getByRole('heading', { name: 'Confirm it is you' }).waitFor();
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await page.getByLabel(/Code from your authenticator app/).fill('123456');
+    await page.getByRole('button', { name: 'Confirm and approve' }).click();
+    await page.getByText(/Approved\. Nothing was sent/).waitFor();
+    expect(calls).toContain(`POST /v1/agents/actions/${PENDING}/approve`);
+    expect(calls.filter((c) => c.endsWith('/execute') || c.endsWith('/reject'))).toEqual([]);
+    await context.close();
+  });
+
+  it('rejects a draft', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Reject' }).click();
+    await page.getByText(/Rejected\. The draft was discarded/).waitFor();
+    expect(calls).toContain(`POST /v1/agents/actions/${PENDING}/reject`);
+    await context.close();
+  });
+
+  it('hands an approved draft back as a mailto link, or as text to copy', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    const link = page.getByRole('link', { name: 'Open in my email app' });
+    await link.waitFor();
+    expect(await link.getAttribute('href')).toMatch(/^mailto:/);
+    expect(page.url()).not.toContain('pat@acme.com');
+    copyChannel = true;
+    await page.reload();
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    await page.getByLabel('Copy this text').waitFor();
+    expect(await page.getByLabel('Copy this text').inputValue()).toBe('Hi Pat,\nCopy me.');
+    await context.close();
+  });
+
+  it('says why when the API refuses, in plain words', async () => {
+    killed = true;
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('button', { name: 'Reject' }).click();
+    await page.getByText(/Agents are switched off for now/).waitFor();
+    await page.getByRole('button', { name: 'Get my message' }).click();
+    await page
+      .getByText(/Agents are switched off for now/)
+      .first()
+      .waitFor();
     await context.close();
   });
 });

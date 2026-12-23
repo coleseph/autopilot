@@ -77,6 +77,11 @@ export interface Database {
   withUserTx<T>(userId: string, fn: (tx: UserTx) => Promise<T>): Promise<T>;
   /** `select 1`; rejects when the database is unreachable. */
   ping(): Promise<void>;
+  /**
+   * T-705 D6: stamps `users.last_active_at` (at most once per UTC day) in the request's own
+   * transaction. Called for signed-in web requests only. Absent in tests that fake the database.
+   */
+  markActive?(tx: UserTx, userId: string): Promise<void>;
 }
 
 /** T-105 supplies the redacting logger. Never pass S2/S3 values. */

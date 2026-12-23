@@ -11,6 +11,7 @@ import {
   finishAbandonedUploads,
   listAbandonedUploads,
   listStalledScans,
+  requeueStalledScans,
 } from './files-sweep.js';
 import { createDataAccess, type DataAccess } from './index.js';
 import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
@@ -126,6 +127,67 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
       [notRequested]: 0,
       [done]: 0,
     });
+  });
+
+  it('re-queues a stalled scan once per attempt number, ids only, and not clean, capped or recent rows', async () => {
+    await tdb.pool.query('DELETE FROM files');
+    const stalled = await file({
+      age: '3 hours',
+      scan: 'pending',
+      requested: '2 hours',
+      attempts: 2,
+    });
+    const recent = await file({ age: '3 hours', scan: 'pending', requested: '10 minutes' });
+    const capped = await file({
+      age: '3 hours',
+      scan: 'pending',
+      requested: '2 hours',
+      attempts: 5,
+    });
+    const done = await file({ age: '3 hours', scan: 'clean', requested: '2 hours' });
+    const queued = async () =>
+      (
+        await tdb.pool.query<{ idempotency_key: string; payload: unknown; user_id: string }>(
+          `SELECT idempotency_key, payload, user_id FROM outbox
+            WHERE topic = 'files.scan' AND payload->>'fileId' = ANY($1) ORDER BY idempotency_key`,
+          [[stalled, recent, capped, done]],
+        )
+      ).rows;
+
+    expect(await data.withSystemTx(sweep, (tx) => requeueStalledScans(tx, 100))).toBe(1);
+    expect(await queued()).toEqual([
+      {
+        idempotency_key: `files.scan:${stalled}:2`,
+        payload: { fileId: stalled, userId: user },
+        user_id: user,
+      },
+    ]);
+    // The request time moved forward, so the next hourly run leaves it alone until it stalls again.
+    expect(await data.withSystemTx(sweep, (tx) => requeueStalledScans(tx, 100))).toBe(0);
+    expect((await queued()).length).toBe(1);
+    // After another worker run the attempt count moved on and a new key is queued.
+    await tdb.pool.query(
+      "UPDATE files SET scan_attempts = 3, scan_requested_at = now() - interval '2 hours' WHERE id = $1",
+      [stalled],
+    );
+    expect(await data.withSystemTx(sweep, (tx) => requeueStalledScans(tx, 100))).toBe(1);
+    expect((await queued()).map((r) => r.idempotency_key)).toEqual([
+      `files.scan:${stalled}:2`,
+      `files.scan:${stalled}:3`,
+    ]);
+  });
+
+  it('re-queue needs the scope and opens no other outbox write', async () => {
+    const other = { scope: 'retention_purge' as const, reason: 't', traceId: 't' };
+    await expect(data.withSystemTx(other, (tx) => requeueStalledScans(tx, 10))).rejects.toThrow();
+    await expect(
+      data.withSystemTx(sweep, (tx) =>
+        tx.execute(
+          sql`INSERT INTO outbox (user_id, topic, payload, idempotency_key, status)
+              VALUES (${user}, 'files.scan', '{}'::jsonb, 'x', 'pending')`,
+        ),
+      ),
+    ).rejects.toThrow();
   });
 
   it('the worker reaches nothing but the functions: no direct rows, scope required', async () => {

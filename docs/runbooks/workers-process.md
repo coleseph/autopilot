@@ -12,10 +12,10 @@ exit code 78 and one line per variable naming it and the problem, never its valu
 
 ## Roles
 
-| Role      | Runs                                                                                                                                                                     | Never                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test)                     | unwraps a user DEK; runs a scheduled job |
-| `privacy` | data export, export download cleanup, account deletion, and every scheduled job (deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review) | calls a model; parses hostile input      |
+| Role      | Runs                                                                                                                                                                                                                                                                            | Never                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test); scheduled: closed-job sweep, board crawl and health, enrich, embed, dedupe, Gmail poll, Stripe reconcile and meter report | unwraps a user DEK; runs a privacy job |
+| `privacy` | data export, export download cleanup, account deletion; scheduled: deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review                                                                                                                       | calls a model; parses hostile input    |
 
 ## Variables
 
@@ -42,6 +42,16 @@ Required in staging and prod (dev and test fall back to stand-ins, each named in
 Optional groups (all or nothing; when unset the boot logs `worker integration not
 configured` with what stays off):
 
+- Resume import (general role only, T-203): `RESUME_EXTRACT_FUNCTION` (the
+  no-egress sandbox Lambda) with the storage group, and `KMS_IMPORT_KEY_ID`
+  (`alias/autopilot/<env>/import`, required outside dev and test). The worker reads
+  the resume from the clean bucket (owner's key only, never DEK-encrypted, at most
+  one byte past the 4 MiB sandbox cap), invokes the Lambda synchronously and
+  Zod-validates the reply; a Lambda timeout is `extraction_timeout`, any other
+  function error `extraction_failed`. Text is staged under a per-import key
+  (ADR-0026 amendment) and `workflow.resume_import_purge` drops it after 24 hours.
+  Without the function or the buckets the import fails closed (`extraction_failed`,
+  no file read) and the boot logs `workflow.resume_import` as disabled.
 - Storage: `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`. With `KMS_OBJECTS_KEY_ID`
   the general role turns on the voice path (Transcribe); the privacy role runs the
   audio sweeper and AI opt-out check.
@@ -49,7 +59,18 @@ configured` with what stays off):
   for `billing.sync`. The privacy role needs only `STRIPE_SECRET_KEY`.
 - Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
-  and test.
+  and test. With it the general role also runs `inbox.gmail_poll`.
+- Crawl store (general, T-703 part 2b): `CRAWL_KV_URL`, `CRAWL_KV_KEY_SECRET`
+  (`crawl-key-secret`, never the API's `kv-key-secret`). With `rediss://` also
+  `CRAWL_KV_USER` (output `KvWorkersUser`), `CRAWL_KV_CACHE_NAME` and `AWS_REGION`:
+  the worker signs in with an IAM token. A plain `redis://` store is for dev and test
+  only. Board crawling (`discovery.crawl`, `discovery.registry_health`) runs only
+  with this store and an https `WEB_ORIGIN` (the crawler's contact page). Without it
+  the boot warns `discovery.crawl` and the scheduler logs `scheduler.disabled`
+  (alarmed), because it never crawls on a per-process budget. If
+  `crawl.budget_unavailable` persists (alarm `crawl-budget-unavailable`), restart
+  the general workers service: a task whose first connection to the store failed
+  stays fail-closed until it restarts.
 - Notifications (general, T-717): `KMS_NOTIFY_KEY_ID`, `NOTIFY_KEYS` (every retained K_notify as
   `1:<base64 of 32 bytes>,...`), `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`,
   `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. With all six, email goes through SES, push
@@ -79,11 +100,6 @@ and it is retried.
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- Resume import is composed fail-closed: every import ends `extraction_failed`
-  without reading the file. The key side exists (ADR-0026 amendment: a per-import
-  staging key under the import CMK, `workflow.resume_import_purge` drops staged
-  text after 24 hours, the API moves it to the user's DEK when the user opens it).
-  The worker's S3 file read and sandbox Lambda call are the remaining step.
 - The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
   T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
   everyone (`auto_runner`) until then.
