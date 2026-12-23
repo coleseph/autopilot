@@ -1,7 +1,36 @@
 export { writeAudit, writeAuditDetached, type AuditEvent } from './audit.js';
 export { serializeError, type SerializedError } from './errors.js';
 export { col, SAFE_KEYS, type LogFields, type SafeKey } from './fields.js';
-export { initTracing, redactingExporter, type TracingOptions } from './init.js';
+export {
+  initMetrics,
+  initTracing,
+  redactingExporter,
+  type MetricsExport,
+  type MetricsHandle,
+  type MetricsOptions,
+  type TracingOptions,
+} from './init.js';
+export { DEFAULT_METRIC_NAMESPACE, EmfMetricExporter, emfLines } from './emf.js';
+export {
+  defineCounter,
+  defineGauge,
+  defineHistogram,
+  definedMetricNames,
+  droppedMetricPoints,
+  DURATION_BUCKETS_MS,
+  METRIC_ATTRIBUTES,
+  MetricAttributeError,
+  setMetricsStrict,
+  statusClass,
+  UNMATCHED_ROUTE,
+  type Counter,
+  type Gauge,
+  type Histogram,
+  type InstrumentSpec,
+  type MetricAttribute,
+  type MetricAttrs,
+  type MetricUnit,
+} from './metrics.js';
 export { createLogger, type Level, type Logger, type LoggerOptions } from './logger.js';
 export { redactFields, scrubString, unknownKeyCount } from './redact.js';
 export {

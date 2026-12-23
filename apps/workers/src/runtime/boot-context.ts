@@ -7,12 +7,15 @@ import { AwsKms, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autopilot/db';
 import {
   createAnthropicTransport,
+  createDbBudget,
   createDbLedger,
+  createDbSharedCache,
   createEmbedder,
   createGateway,
   createReplayTransport,
   resolveMode,
   selectEmbeddingTransport,
+  type BatchGateway,
   type Embedder,
   type Gateway,
 } from '@autopilot/llm-gateway';
@@ -21,7 +24,7 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import type { LambdaClient } from '@aws-sdk/client-lambda';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { SQSClient } from '@aws-sdk/client-sqs';
-import { isLocalEnv } from '@autopilot/config';
+import { isLocalEnv, withFixtureNetwork } from '@autopilot/config';
 import type { SesClientLike } from '../notify/ses.js';
 import type { SecretsClientLike } from '../notify/vapid.js';
 import type { WorkerRole } from '../workflows/roles.js';
@@ -91,8 +94,13 @@ export function workerContext(
     data,
     region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
     clients,
-    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
-    fallbacks: [],
+    fetch: withFixtureNetwork(
+      cfg.ENV,
+      cfg.FIXTURE_NETWORK_ORIGIN,
+      clients.fetch ?? ((url, init) => fetch(url, init)),
+    ),
+    // T-728: the fixture network is a dev/test stand-in like the others, so boot names it.
+    fallbacks: cfg.FIXTURE_NETWORK_ORIGIN === undefined ? [] : ['fixture-network'],
     disabled: [],
     closers: [],
   };
@@ -136,7 +144,10 @@ export function kmsFor(
  * explicit opt-in the config already checked. A missing replay fixture fails the call, so a dev
  * worker never reaches a provider by accident.
  */
-export function buildModels(ctx: WorkerCtx): { gateway: Gateway; embedder: Embedder } {
+export function buildModels(ctx: WorkerCtx): {
+  gateway: Gateway & BatchGateway;
+  embedder: Embedder;
+} {
   const { cfg } = ctx;
   const modeEnv = { LLM_MODE: cfg.LLM_MODE, LLM_ALLOW_LIVE: cfg.LLM_ALLOW_LIVE, CI: cfg.CI };
   const mode = resolveMode(modeEnv);
@@ -151,7 +162,15 @@ export function buildModels(ctx: WorkerCtx): { gateway: Gateway; embedder: Embed
       : createReplayTransport(cfg.LLM_REPLAY_DIR);
   const embedding = selectEmbeddingTransport({ ...modeEnv, VOYAGE_API_KEY: cfg.VOYAGE_API_KEY });
   return {
-    gateway: createGateway({ transport, ledger }),
+    gateway: createGateway({
+      transport,
+      ledger,
+      // The batch path (T-713 part 3b) needs holds that outlive a process and answers that survive
+      // between runs, so the database budget and the shared response cache are used with it.
+      ...(cfg.ENRICH_BATCH === '1'
+        ? { budget: createDbBudget(ctx.data), cache: createDbSharedCache(ctx.data) }
+        : {}),
+    }),
     embedder: createEmbedder({ transport: embedding.transport, ledger }),
   };
 }

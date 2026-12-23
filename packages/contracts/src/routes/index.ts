@@ -21,6 +21,7 @@ import {
   applicationsReviewApproveCover,
   applicationsReviewEdit,
   applicationsReviewSkip,
+  applicationsResumeFile,
 } from './review';
 import {
   authCallback,
@@ -158,6 +159,7 @@ export const routes = {
   'applications.reviewApproveCover': applicationsReviewApproveCover,
   'applications.reviewApprove': applicationsReviewApprove,
   'applications.reviewSkip': applicationsReviewSkip,
+  'applications.resumeFile': applicationsResumeFile,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
   'applications.ready': applicationsReady,

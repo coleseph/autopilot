@@ -7,6 +7,7 @@
  * local KMS, in-memory object store, EICAR-only scanner, fake auth provider, ephemeral token
  * signing key and contact key.
  */
+import { withFixtureNetwork } from '@autopilot/config';
 import { randomBytes } from 'node:crypto';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import {
@@ -69,6 +70,7 @@ import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js'
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
@@ -307,8 +309,13 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
     logger,
     obs,
     region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
-    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
-    fallbacks: [],
+    fetch: withFixtureNetwork(
+      cfg.ENV,
+      cfg.FIXTURE_NETWORK_ORIGIN,
+      clients.fetch ?? ((url, init) => fetch(url, init)),
+    ),
+    // T-728: the fixture network is a dev/test stand-in like the others, so boot names it.
+    fallbacks: cfg.FIXTURE_NETWORK_ORIGIN === undefined ? [] : ['fixture-network'],
   };
 }
 
@@ -366,6 +373,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    documents: createDocumentsService({ db, keyring, store }),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),

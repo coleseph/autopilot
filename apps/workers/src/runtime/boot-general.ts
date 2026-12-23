@@ -367,6 +367,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // workflow.submit is in UNCONSUMED_TOPICS (T-409): no ECS runner launcher or autoAvailable yet.
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
+  // Batch enrichment is off unless ENRICH_BATCH=1; off means disabled by name, not left unwired.
+  if (ctx.cfg.ENRICH_BATCH !== '1') ctx.disabled.push('discovery.enrich_batch');
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
@@ -409,6 +411,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     enrich: { data, gateway },
+    // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
+    ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
     dedupe: true,
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
