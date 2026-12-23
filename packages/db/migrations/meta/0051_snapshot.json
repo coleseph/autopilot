@@ -1,5 +1,5 @@
 {
-  "id": "187e9a57-c573-4e34-83ed-344dd54584b0",
+  "id": "4881fa10-85a3-4bee-931b-cf472d47e89b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3730,6 +3730,50 @@
           "primaryKey": false,
           "notNull": false
         },
+        "refresh_interval_s": {
+          "name": "refresh_interval_s",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3600
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listing_hash": {
+          "name": "listing_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_changed_at": {
+          "name": "last_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_modified": {
+          "name": "last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail_refreshed_at": {
+          "name": "detail_refreshed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail_sweep_seq": {
+          "name": "detail_sweep_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3801,7 +3845,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "company_boards_refresh_interval_range": {
+          "name": "company_boards_refresh_interval_range",
+          "value": "\"company_boards\".\"refresh_interval_s\" BETWEEN 3600 AND 86400"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.geo_places": {
@@ -5046,6 +5095,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listing_hash": {
+          "name": "listing_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5110,6 +5165,21 @@
           "columns": [
             {
               "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_board_idx": {
+          "name": "jobs_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

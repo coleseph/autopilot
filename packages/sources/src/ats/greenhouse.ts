@@ -25,6 +25,7 @@ import {
   parseDate,
   publicApiTerms,
   remoteFromText,
+  validators,
 } from './common.js';
 import {
   buildFormSchema,
@@ -220,7 +221,7 @@ export const greenhouseConnector: SourceConnector = {
       client,
       `${HOST}/v1/boards/${slug}/jobs?content=true`,
       'greenhouse list',
-      board.etag,
+      board,
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
@@ -232,7 +233,7 @@ export const greenhouseConnector: SourceConnector = {
         url: job.absolute_url,
         payload: { slug, job } satisfies Payload,
       })),
-      ...(res.etag === undefined ? {} : { etag: res.etag }),
+      ...validators(res),
     };
   },
 

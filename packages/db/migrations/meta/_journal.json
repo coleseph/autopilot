@@ -358,6 +358,13 @@
       "when": 1797738033231,
       "tag": "0054_t726_installation_id",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797738633231,
+      "tag": "0055_t714_board_cadence",
+      "breakpoints": true
     }
   ]
 }

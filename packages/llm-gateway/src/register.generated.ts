@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '671e90eae8b687b4e95f6926f473b9f24a7fe0c56bd228cc8cc34edafb911159';
+export const REGISTER_HASH = 'aa7f7c91de781d3db282d81109a85130507bd900dc3f0cace5ce499f963c68ca';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -175,13 +175,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.ats': { cls: 'S0', flags: '' },
   'company_boards.company_id': { cls: 'S0', flags: '' },
   'company_boards.created_at': { cls: 'S0', flags: '' },
+  'company_boards.detail_refreshed_at': { cls: 'S0', flags: '' },
+  'company_boards.detail_sweep_seq': { cls: 'S0', flags: '' },
   'company_boards.discovered_via': { cls: 'S0', flags: '' },
+  'company_boards.due_at': { cls: 'S0', flags: '' },
   'company_boards.etag': { cls: 'S0', flags: '' },
   'company_boards.failure_count': { cls: 'S0', flags: '' },
   'company_boards.health': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
+  'company_boards.last_changed_at': { cls: 'S0', flags: '' },
   'company_boards.last_checked_at': { cls: 'S0', flags: '' },
+  'company_boards.last_modified': { cls: 'S0', flags: '' },
+  'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
+  'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
@@ -523,6 +530,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.ghost_score': { cls: 'S0', flags: '' },
   'jobs.id': { cls: 'S0', flags: '' },
   'jobs.last_seen_at': { cls: 'S0', flags: '' },
+  'jobs.listing_hash': { cls: 'S0', flags: '' },
   'jobs.location': { cls: 'S0', flags: 'U' },
   'jobs.missing_count': { cls: 'S0', flags: '' },
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },

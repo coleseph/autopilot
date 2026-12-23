@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1032 columns: 5 S3, 69 S2, 616 S1, 342 S0.
+93 tables, 1040 columns: 5 S3, 69 S2, 616 S1, 350 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -627,6 +627,13 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
+| `due_at` | S0 |  |  |
+| `listing_hash` | S0 |  | hash of the last listing (T-714) |
+| `last_changed_at` | S0 |  |  |
+| `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
+| `detail_refreshed_at` | S0 |  |  |
+| `detail_sweep_seq` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -692,6 +699,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
+| `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

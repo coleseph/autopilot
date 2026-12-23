@@ -193,7 +193,11 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("company_id", "S0"), ("ats", "S0"), ("slug", "S0"), ("url", "S0"), ("health", "S0"),
     ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
     ("discovered_via", "S0"),
-    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs")))
+    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
+    ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
+    ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
+    ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
+    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0")))
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -211,7 +215,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
-    ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts")))
+    ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
+    ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)")))
 table("job_locations", "Discovery", "global", "T-306", "with the job", G(
     ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
     ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))
