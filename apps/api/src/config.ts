@@ -122,6 +122,8 @@ export const BootSchema = ConfigSchema.extend({
   KMS_IMPORT_KEY_ID: optional(z.string().min(1)),
   /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
   KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
+  /** The VAPID public key (base64url, 65-byte P-256 point), served to the browser to subscribe. Unset: push is off in the UI. */
+  VAPID_PUBLIC_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{87}$/)),
 
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),

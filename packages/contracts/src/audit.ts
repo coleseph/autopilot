@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   'file.quarantined',
   'notify.push_subscribed',
   'notify.push_unsubscribed',
+  'notify.prefs_changed',
   'support.outbox.requeue',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -143,6 +144,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'file.quarantined': 'T-716',
   'notify.push_subscribed': 'T-717',
   'notify.push_unsubscribed': 'T-717',
+  'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
 };
 

@@ -15,6 +15,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Where you are signed in, paired devices and confirming it is you.',
   },
   {
+    href: '/settings/notifications',
+    label: 'Notifications',
+    summary: 'What reaches you by email and push, quiet hours and your time zone.',
+  },
+  {
     href: '/settings/billing',
     label: 'Billing',
     summary: 'Your plan, what it includes and your payment details.',

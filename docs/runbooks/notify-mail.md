@@ -39,11 +39,11 @@ aws secretsmanager put-secret-value \
   --secret-string '{"subject":"mailto:ops@<domain>","publicKey":"<public>","privateKey":"<private>"}'
 ```
 
-Set the same **public** key as `VAPID_PUBLIC_KEY` on the API service (it is public; the Settings screen needs it). Replacing the pair invalidates every existing push subscription, so do it only if the private key may have leaked; users turn push back on from Settings.
+Put the same **public** key in CDK context as `<env>VapidPublicKey`; the services stack sets it as `VAPID_PUBLIC_KEY` on the API (it is public; the Settings screen needs it). Replacing the pair invalidates every existing push subscription, so do it only if the private key may have leaked; users turn push back on from Settings.
 
 ## 4. Settings the services read
 
-`NotifyMail.workerEnvironment()` (`infra/src/constructs/mail.ts`) names the three values the workers service needs and the one secret id: `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`, `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. None is a secret. The workers task role reads the VAPID secret itself; it is not injected as an environment variable.
+`NotifyMail.workerEnvironment()` (`infra/src/constructs/mail.ts`) names the three values the workers service needs and the one secret id: `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`, `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. None is a secret. The services stack (`plainEnvironment`) sets all four on the workers service, together with `KMS_NOTIFY_KEY_ID` (the notify key) and the secret `NOTIFY_KEYS`, only when the mail stack exists; the group is all or nothing, because a partly set group refuses to boot. Before the first deploy with mail, add a `NOTIFY_KEYS` field to the `notify-hmac-key` secret (`1:<base64 of 32 random bytes>`; a new version goes first in the list, old ones stay so unsubscribe links keep working). The API gets `KMS_NOTIFY_KEY_ID` (and `VAPID_PUBLIC_KEY` when set) in the same case. The workers task role reads the VAPID secret itself; it is not injected as an environment variable.
 
 ## 5. Live test (acceptance criterion 1)
 

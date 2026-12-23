@@ -1,0 +1,117 @@
+/**
+ * Scheduled job catalog (T-703, launch gate CO-13). Each cross-user job, the worker role that may
+ * run it, its cadence and its timeout. The worker scheduler claims one run per job per period
+ * through a `job_runs` lease (FOR UPDATE SKIP LOCKED), so with any number of worker tasks a job
+ * runs once per period. The scheduler flags a registered job with no success in two periods
+ * (`scheduler.stale`), and infra alarms on it.
+ *
+ * A job not listed here is refused by both roles (default deny); a new job is added here first.
+ */
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+export type ScheduledJobRole = 'general' | 'privacy';
+
+export interface ScheduledJobSpec {
+  readonly role: ScheduledJobRole;
+  /** Period between runs. A run after downtime happens once, then the period resumes. */
+  readonly everyMs: number;
+  /** A run longer than this is abandoned and recorded as `timeout`; the lease ends a little after. */
+  readonly timeoutMs: number;
+  /** Roadmap item that owns the job. */
+  readonly item: string;
+  /**
+   * When set, the job is stale after this long without a success instead of two periods. For a
+   * job whose run is a long poll, so that its period is only the pause between polls.
+   */
+  readonly staleAfterMs?: number;
+}
+
+export const SCHEDULED_JOBS = Object.freeze({
+  /** T-210: starts `account.deletion` for each request whose grace period has ended. */
+  'privacy.deletion_scheduler': {
+    role: 'privacy',
+    everyMs: HOUR_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-210',
+  },
+  /** T-210: age-based retention purge under the `retention_purge` scope. */
+  'privacy.retention_purge': {
+    role: 'privacy',
+    everyMs: DAY_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-210',
+  },
+  /** T-512 (CO-15): reviews each issued break-glass request's pgaudit lines. */
+  'privacy.breakglass_review': {
+    role: 'privacy',
+    everyMs: HOUR_MS,
+    timeoutMs: 15 * MINUTE_MS,
+    item: 'T-512',
+  },
+  /** T-602 (CO-14): deletes every version of practice audio past retention. */
+  'privacy.audio_sweep': {
+    role: 'privacy',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-602',
+  },
+  /** T-716 (AC 4): removes pending uploads older than 24 h with every quarantine version. */
+  'privacy.files_sweep': {
+    role: 'privacy',
+    everyMs: HOUR_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-716',
+  },
+  /** T-602 (AC 5): records whether the AWS AI services opt-out policy is in effect. */
+  'privacy.ai_optout_check': {
+    role: 'privacy',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-602',
+  },
+  /**
+   * T-706: moves applications on a closed job to needs_you (`job_closed`). Not a privacy job: it
+   * holds no data key and deletes nothing, so it runs in the general service.
+   */
+  'discovery.closed_job_sweep': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-706',
+  },
+  /**
+   * T-717: drains the SES bounce and complaint queue into the email suppression list. Each run
+   * long-polls for up to 20 s, so the period is only the pause between polls.
+   */
+  'notify.ses_events': {
+    role: 'general',
+    everyMs: 1000,
+    timeoutMs: 2 * MINUTE_MS,
+    staleAfterMs: 15 * MINUTE_MS,
+    item: 'T-717',
+  },
+} as const satisfies Record<string, ScheduledJobSpec>);
+
+export type ScheduledJobName = keyof typeof SCHEDULED_JOBS;
+export const SCHEDULED_JOB_NAMES = Object.keys(SCHEDULED_JOBS) as ScheduledJobName[];
+
+/** Error code stored on a job run and logged: a short token, never a message (column check). */
+export const JOB_ERROR_CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+/**
+ * Seconds from a run's end to the next one: the period plus up to 10 % jitter (at most 5 minutes),
+ * so tasks and jobs do not all wake on the same second. `random` is in [0, 1).
+ */
+export function nextRunDelaySeconds(everyMs: number, random: number): number {
+  const jitterMs =
+    Math.min(everyMs * 0.1, 5 * MINUTE_MS) * Math.min(Math.max(random, 0), 0.999_999);
+  return Math.max(1, Math.round((everyMs + jitterMs) / 1000));
+}
+
+/** Seconds before a new job's first run: spread over its first period, at most 5 minutes. */
+export function firstRunDelaySeconds(everyMs: number, random: number): number {
+  const spanMs = Math.min(everyMs, 5 * MINUTE_MS);
+  return Math.floor((spanMs * Math.min(Math.max(random, 0), 0.999_999)) / 1000);
+}
