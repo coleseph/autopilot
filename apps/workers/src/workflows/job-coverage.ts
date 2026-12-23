@@ -54,6 +54,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason: 'per user; needs a cross-user lister of deferred notifications with the real senders',
     owner: 'T-717',
   },
+  pollEventsOnce: {
+    reason: 'SES event queue consumer: a long-poll loop started with the real notify senders',
+    owner: 'T-717',
+  },
   sendDigest: {
     reason: 'per user; needs a cross-user digest lister with the real senders',
     owner: 'T-717',
