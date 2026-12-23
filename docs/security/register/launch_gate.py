@@ -183,10 +183,10 @@ EVIDENCE = {
     ],
     "V3.4.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "production allows scripts and styles only by nonce, with no unsafe-* sources (AC 2)"},
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
     ],
     "V3.4.6": [
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "uses a nonce CSP with no unsafe-inline or unsafe-eval, and the security headers"},
     ],
     "V14.2.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "allows no third-party origins (no scripts or trackers, T-005 S1)"},
@@ -195,7 +195,7 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "logout clears local, session, IndexedDB and Cache storage"},
     ],
     "V14.3.2": [
-        {"kind": "test", "path": "apps/web/e2e/shell.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
+        {"kind": "test", "path": "apps/web/e2e/pages.test.ts", "name": "T-510: test for ASVS V14.3.2 authenticated pages are served no-store"},
     ],
     "V14.3.3": [
         {"kind": "test", "path": "apps/web/src/lib/lib.test.ts", "name": "no source file outside client-cache.ts and the sign-out button reads or writes browser storage"},
