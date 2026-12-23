@@ -33,10 +33,11 @@ export async function seedHotPaths(pool: pg.Pool, seed: HotPathSeed): Promise<Se
     [seed.titles],
   );
   await q(
-    `INSERT INTO jobs (title, title_id, terms_flags, enrich_status, last_seen_at, first_seen_at, content_hash, closed_at)
+    `INSERT INTO jobs (title, title_id, terms_flags, enrich_status, enrich_level, last_seen_at, first_seen_at, content_hash, closed_at)
      SELECT 'Job ' || g,
             (SELECT id FROM title_catalog WHERE source = 'bench' ORDER BY id OFFSET (g % $1) LIMIT 1),
             $2::jsonb, CASE WHEN g % 10 = 0 THEN 'pending' ELSE 'done' END,
+            CASE WHEN g % 10 = 0 THEN 'none' ELSE 'full' END,
             now() - (g % 5000) * interval '1 minute', now() - interval '30 days', 'h' || g,
             CASE WHEN g % 20 = 0 THEN now() ELSE NULL END
      FROM generate_series(1, $3) g`,

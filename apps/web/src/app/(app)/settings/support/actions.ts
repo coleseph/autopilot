@@ -1,6 +1,8 @@
 'use server';
 
 import { SupportDuration, SupportScope } from '@autopilot/contracts';
+import type { ActionResult } from '@autopilot/ui';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   createGrant,
@@ -11,6 +13,7 @@ import {
 import { redeemStepUp } from '../../../../lib/step-up.js';
 import { requireSession } from '../../../../lib/session.js';
 import { serverDeps } from '../../../../lib/server-api.js';
+import { FAILURE_TEXT } from '../../../../lib/support-view.js';
 
 const PAGE = '/settings/support';
 
@@ -54,11 +57,16 @@ export async function createGrantAction(form: FormData): Promise<void> {
   redirect(`${PAGE}?notice=created`);
 }
 
-export async function revokeGrantAction(form: FormData): Promise<void> {
+/** Ends one grant. Inline, so the list updates in place and the result is announced. */
+export async function revokeGrantAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
   await requireSession();
   const id = text(form, 'grantId');
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(`${PAGE}?error=invalid`);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, summary: [FAILURE_TEXT.invalid] };
   const res = await revokeGrant(await deps(), id);
-  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=revoked`);
+  if (!res.ok) return { ok: false, summary: [FAILURE_TEXT[res.reason]] };
+  revalidatePath(PAGE);
+  return { ok: true, message: 'Support access has ended.' };
 }

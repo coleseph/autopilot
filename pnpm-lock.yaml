@@ -294,6 +294,9 @@ importers:
       '@autopilot/intents':
         specifier: workspace:*
         version: link:../../packages/intents
+      '@autopilot/kv':
+        specifier: workspace:*
+        version: link:../../packages/kv
       '@autopilot/llm-gateway':
         specifier: workspace:*
         version: link:../../packages/llm-gateway

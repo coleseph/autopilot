@@ -1,8 +1,10 @@
 'use server';
 
 import { NeedsYouAction } from '@autopilot/contracts';
-import { redirect } from 'next/navigation';
+import type { ActionResult } from '@autopilot/ui';
+import { revalidatePath } from 'next/cache';
 import { resolveNeedsYou, type ApiDeps } from '../../lib/needs-you-api.js';
+import { OUTCOME_TEXT, RESOLVE_FAILURE_TEXT } from '../../lib/needs-you-view.js';
 import { requireSession } from '../../lib/session.js';
 import { serverDeps } from '../../lib/server-api.js';
 
@@ -19,13 +21,16 @@ const text = (form: FormData, key: string): string => {
 };
 
 /** Resolves one needs-you item (T-410): answer it (save or use once), mark it done, or withdraw. */
-export async function resolveNeedsYouAction(form: FormData): Promise<void> {
+export async function resolveNeedsYouAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
   await requireSession();
   const itemId = text(form, 'itemId');
   const action = NeedsYouAction.safeParse(text(form, 'action'));
   const answer = text(form, 'text');
   if (!ID.test(itemId) || !action.success || (action.data === 'answer' && answer === '')) {
-    redirect(`${PAGE}?error=invalid`);
+    return { ok: false, summary: [RESOLVE_FAILURE_TEXT.invalid] };
   }
   const res = await resolveNeedsYou(
     await deps(),
@@ -34,6 +39,7 @@ export async function resolveNeedsYouAction(form: FormData): Promise<void> {
       ? { action: 'answer', text: answer.slice(0, 4000), save: text(form, 'save') === 'save' }
       : { action: action.data },
   );
-  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=${res.value}`);
+  if (!res.ok) return { ok: false, summary: [RESOLVE_FAILURE_TEXT[res.reason]] };
+  revalidatePath(PAGE);
+  return { ok: true, message: OUTCOME_TEXT[res.value] };
 }

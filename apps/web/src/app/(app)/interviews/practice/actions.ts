@@ -1,8 +1,15 @@
 'use server';
 
+import type { ActionResult } from '@autopilot/ui';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { PRACTICE_TEXT_MAX } from '@autopilot/contracts';
-import { PRACTICE_TEXT_MIN_WORDS, wordCount } from '../../../../lib/practice-view.js';
+import {
+  ERROR,
+  NOTICE,
+  PRACTICE_TEXT_MIN_WORDS,
+  wordCount,
+} from '../../../../lib/practice-view.js';
 import { requireSession } from '../../../../lib/session.js';
 import { getPracticeSource } from '../../../../practice/source.js';
 
@@ -40,12 +47,16 @@ export async function typeInstead(form: FormData): Promise<void> {
 }
 
 /** Voice consent is its own explicit step; withdrawing it is one press (AC 4). */
-export async function setVoiceConsent(form: FormData): Promise<void> {
+export async function setVoiceConsent(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
   await requireSession();
   const granted = field(form, 'granted') === 'yes';
   const res = await getPracticeSource().setConsent(granted);
-  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=${granted ? 'voice_on' : 'voice_off'}`);
+  if (!res.ok) return { ok: false, summary: [ERROR[res.reason]] };
+  revalidatePath(PAGE);
+  return { ok: true, message: NOTICE[granted ? 'voice_on' : 'voice_off'] ?? 'Saved.' };
 }
 
 export async function answerPractice(form: FormData): Promise<void> {

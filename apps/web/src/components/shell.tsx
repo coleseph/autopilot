@@ -1,4 +1,4 @@
-import { AccountMenu, ShellFrame } from '@autopilot/ui';
+import { AccountMenu, ShellFrame, ToastRegion } from '@autopilot/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { RouterNavDrawer } from './nav-drawer.js';
@@ -35,30 +35,32 @@ export function Shell({
   readonly children: ReactNode;
 }) {
   return (
-    <ShellFrame
-      sidebar={
-        <>
-          <p className="ap-shell__brand">Autopilot</p>
-          <MainNav />
-          <AccountMenu label={account.label} secondary={account.secondary} placement="up">
-            <AccountActions />
-          </AccountMenu>
-        </>
-      }
-      topbar={
-        <>
-          <RouterNavDrawer>
+    <ToastRegion>
+      <ShellFrame
+        sidebar={
+          <>
+            <p className="ap-shell__brand">Autopilot</p>
             <MainNav />
-            <AccountActions />
-          </RouterNavDrawer>
-          <span className="ap-shell__brand">Autopilot</span>
-          <AccountMenu label={account.label} secondary={account.secondary}>
-            <AccountActions />
-          </AccountMenu>
-        </>
-      }
-    >
-      {children}
-    </ShellFrame>
+            <AccountMenu label={account.label} secondary={account.secondary} placement="up">
+              <AccountActions />
+            </AccountMenu>
+          </>
+        }
+        topbar={
+          <>
+            <RouterNavDrawer>
+              <MainNav />
+              <AccountActions />
+            </RouterNavDrawer>
+            <span className="ap-shell__brand">Autopilot</span>
+            <AccountMenu label={account.label} secondary={account.secondary}>
+              <AccountActions />
+            </AccountMenu>
+          </>
+        }
+      >
+        {children}
+      </ShellFrame>
+    </ToastRegion>
   );
 }
