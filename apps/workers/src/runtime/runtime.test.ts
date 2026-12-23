@@ -3,7 +3,7 @@ import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NotifyDeps } from '../notify/index.js';
+import type { EventDeps, NotifyDeps, QueueLike } from '../notify/index.js';
 import {
   defineWorkflow,
   restrictWorkflowRegistration,
@@ -65,6 +65,7 @@ const full: WorkerWiring = {
     page: () => undefined,
   },
   notify: {} as NotifyDeps,
+  notifyEvents: { deps: {} as EventDeps, queue: {} as QueueLike },
   gmail: {} as GmailWorker,
 };
 const WIRED_JOBS = [
@@ -75,7 +76,7 @@ const WIRED_JOBS = [
   'privacy.files_sweep',
   'privacy.retention_purge',
 ];
-const GENERAL_JOBS = ['discovery.closed_job_sweep'];
+const GENERAL_JOBS = ['discovery.closed_job_sweep', 'notify.ses_events'];
 
 const engine = () => ({
   configure: vi.fn(),
@@ -285,7 +286,7 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
 
   const entries = Object.entries(SCHEDULED_JOB_ROLES);
 
-  it('every privacy job is a privacy workflow name; the only general job is the closed-job sweep', () => {
+  it('every privacy job is a privacy workflow name; the general jobs are the closed-job sweep and the bounce loop', () => {
     for (const [name, role] of entries.filter(([, r]) => r === 'privacy')) {
       expect(role, name).toBe('privacy');
       expect(workflowAllowed('privacy', name), name).toBe(true);
