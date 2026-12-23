@@ -52,7 +52,7 @@ describe('composeApi guards (T-701)', () => {
     expect(composed.deps.auth.floors).toBeTypeOf('function');
     // T-705 D6: optional on Database for test fakes, but the real root must wire it, or every user
     // looks inactive to the match fan-out's 30-day filter.
-    expect(composed.deps.db.markActive).toBeTypeOf('function');
+    expect(typeof composed.deps.db.markActive).toBe('function');
     return composed.close();
   });
 
