@@ -1,4 +1,4 @@
-/** Batch holds and the llm_batches table (T-713 part 3, migration 0069). */
+/** Batch holds and the llm_batches table (T-713 part 3, migration 0070). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import {

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-98 tables, 1094 columns: 5 S3, 73 S2, 632 S1, 384 S0.
+98 tables, 1095 columns: 5 S3, 73 S2, 633 S1, 384 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -956,6 +956,7 @@ Written only after the provenance validator passed; edits from the review screen
 | `version` | S1 |  | draft version an approval names; each edit increments it (T-708) |
 | `edited_at` | S1 |  | time of the last review-screen edit (T-708) |
 | `last_client_key` | S1 |  | client key of the last edit, so a repeated edit is a no-op (T-708) |
+| `cited_fact_ids` | S1 |  | experience fact ids the resume and letter cite; part of an approval's input fingerprint (T-704) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

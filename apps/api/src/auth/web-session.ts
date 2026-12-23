@@ -43,6 +43,8 @@ export interface WebSession {
   readonly authTime: number;
   readonly csrfToken: string | undefined;
   readonly linkPending: boolean;
+  /** Display only (the shell's account label). Never log it. */
+  readonly displayName?: string;
   readonly stepUp: { method: StepUpMethod; at: number } | undefined;
 }
 
@@ -162,6 +164,7 @@ export async function resolveWebSession(
       authTime: session.authTime,
       csrfToken: csrfValid(s, session.sid, csrf) ? csrf : undefined,
       linkPending: ctx.lp === true,
+      ...(user.firstName === undefined ? {} : { displayName: user.firstName }),
       stepUp: acceptGrant(s, readGrant(s, cookies[COOKIE.stepUp]), ctx.uid, session.sid, nowS, out),
     },
   };

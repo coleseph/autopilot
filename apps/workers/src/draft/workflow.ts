@@ -1,0 +1,149 @@
+/**
+ * `application.draft` (T-704, docs/design/T-704.md). Started from the `workflow.draft` outbox row
+ * the state machine writes when an application enters `queued`. The workflow id is that row's
+ * idempotency key (`<eventId>:workflow.draft`), so each entry into `queued` is its own attempt and
+ * a re-delivered row joins the run already there.
+ *
+ * Steps: `start_draft` (queued -> drafting), `draft` (tailor, cover, a save guarded on
+ * `drafting`), `draft_ready` (drafting -> drafted), `lane_gate` (Auto with an unapproved first
+ * cover letter goes to One-tap) and `route_to_lane`. Every state change goes through
+ * `transitionStep`, so `core/state-machine.transition` decides; an application the user withdrew or
+ * moved makes a step `not_applicable` and the run ends there with no further write.
+ *
+ * Step outputs are codes and counts only: the resume, the letter and the posting never reach a
+ * DBOS table (AC 4). Answers are prepared by `application.prepare_answers`, which the state
+ * machine starts on route_to_lane into a review lane. This workflow has no submit path: reaching
+ * `auto_ready` only writes `workflow.submit` through the state machine (T-409 consumes it).
+ */
+import type { ApplicationState } from '@autopilot/contracts';
+import {
+  gateAutoLaneOnCover,
+  raiseApplicationNeedsYou,
+  type DataAccess,
+  type LaneGateOutcome,
+} from '@autopilot/db';
+import { currentTraceId } from '@autopilot/observability';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { z } from 'zod';
+import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
+import { startsWorkflow } from '../workflows/dispatcher.js';
+import { step, transitionStep } from '../workflows/steps.js';
+import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
+
+export const DraftWorkflowInput = z.object({ applicationId: z.uuid(), userId: z.uuid() });
+export type DraftWorkflowInput = z.infer<typeof DraftWorkflowInput>;
+
+export const DRAFT_WORKFLOW = 'application.draft';
+const WORKER = 'draft';
+
+export type DraftWorkflowResult =
+  | { readonly kind: 'routed'; readonly state: ApplicationState; readonly lane: LaneGateOutcome }
+  /** The application left the path (withdrawn, skipped, moved by the user): nothing more written. */
+  | { readonly kind: 'ended'; readonly at: string; readonly state: string }
+  /** The draft needs the user: the application is in needs_you and this run is over. */
+  | { readonly kind: 'needs_you'; readonly reason: DraftNeedsYouReason };
+
+/** What the draft step checkpoints: a code, never text. */
+type DraftStepResult =
+  | { readonly kind: 'saved' }
+  | { readonly kind: 'moved' }
+  | { readonly kind: 'needs_you'; readonly reason: DraftNeedsYouReason };
+
+const txContext = (userId: string, name: string) => ({
+  scope: 'workflow_step' as const,
+  userId,
+  reason: `workflow ${DBOS.workflowID ?? ''} ${name}`.trim(),
+  traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+});
+
+export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<DraftWorkflowInput> {
+  return defineWorkflow(
+    DRAFT_WORKFLOW,
+    DraftWorkflowInput,
+    async ({ applicationId, userId }): Promise<DraftWorkflowResult> => {
+      const ids = { applicationId, userId, worker: WORKER };
+
+      // A first run starts from `queued`. A run started by the user resolving a draft needs-you
+      // item (resolve_needs_you -> drafting) finds the application already drafting.
+      const started = await transitionStep(deps.data, 'start_draft', {
+        ...ids,
+        event: 'start_draft',
+      });
+      if (started.kind === 'not_applicable' && started.state !== 'drafting')
+        return { kind: 'ended', at: 'start_draft', state: started.state };
+
+      const drafted = await step(
+        'draft',
+        async (): Promise<DraftStepResult> => {
+          const out = await draftApplication(deps, { userId, applicationId, signoffName: null });
+          return out.kind === 'ok' ? { kind: 'saved' } : out;
+        },
+        // A model refusal or budget stop is an outcome, not an exception: retries cover I/O only.
+        { retry: { maxAttempts: 3 } },
+      );
+      if (drafted.kind === 'moved') return { kind: 'ended', at: 'draft', state: 'moved' };
+      if (drafted.kind === 'needs_you') return raiseNeedsYou(deps.data, ids, drafted.reason);
+
+      const ready = await transitionStep(deps.data, 'draft_ready', {
+        ...ids,
+        event: 'draft_ready',
+      });
+      if (ready.kind === 'not_applicable')
+        return { kind: 'ended', at: 'draft_ready', state: ready.state };
+
+      const lane = await step('lane_gate', () => {
+        const ctx = txContext(userId, 'lane_gate');
+        return deps.data.withSystemTx(ctx, (tx) =>
+          gateAutoLaneOnCover(tx, { userId, applicationId, traceId: ctx.traceId }),
+        );
+      });
+      if (lane === 'moved') return { kind: 'ended', at: 'lane_gate', state: 'moved' };
+
+      const routed = await transitionStep(deps.data, 'route_to_lane', {
+        ...ids,
+        event: 'route_to_lane',
+      });
+      if (routed.kind === 'not_applicable')
+        return { kind: 'ended', at: 'route_to_lane', state: routed.state };
+      return { kind: 'routed', state: routed.to, lane };
+    },
+  );
+}
+
+/**
+ * The draft needs the user (no citable facts, a refusal, the budget): move the application to
+ * needs_you with reason `draft_failed` and raise an item naming the specific code. No workflow waits
+ * on it, so the user's resolution applies `resolve_needs_you` itself (T-410), back to `drafting`,
+ * and the state machine starts a new run. Nothing was saved, so no partial draft exists.
+ */
+async function raiseNeedsYou(
+  data: DataAccess,
+  ids: { readonly applicationId: string; readonly userId: string; readonly worker: string },
+  reason: DraftNeedsYouReason,
+): Promise<DraftWorkflowResult> {
+  const raised = await transitionStep(data, 'raise_needs_you', {
+    ...ids,
+    event: 'raise_needs_you',
+    reason: 'draft_failed',
+  });
+  if (raised.kind === 'not_applicable')
+    return { kind: 'ended', at: 'raise_needs_you', state: raised.state };
+  await step('raise_needs_you_item', () =>
+    data.withSystemTx(txContext(ids.userId, 'raise_needs_you_item'), (tx) =>
+      raiseApplicationNeedsYou(tx, {
+        userId: ids.userId,
+        applicationId: ids.applicationId,
+        reason,
+        workflowId: null,
+      }),
+    ),
+  );
+  return { kind: 'needs_you', reason };
+}
+
+/** Outbox handler for `workflow.draft`. */
+export const draftWorkflowHandler = (workflow: WorkflowDefinition<DraftWorkflowInput>) =>
+  startsWorkflow('workflow.draft', workflow, (p) => ({
+    applicationId: p.applicationId,
+    userId: p.userId,
+  }));

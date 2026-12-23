@@ -1,5 +1,5 @@
 {
-  "id": "0c95a6d9-e810-49f8-9d03-edf2bf50115f",
+  "id": "d83fc664-f217-4b2e-824f-cd3f6bd713f9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5963,6 +5963,12 @@
         "last_client_key": {
           "name": "last_client_key",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cited_fact_ids": {
+          "name": "cited_fact_ids",
+          "type": "uuid[]",
           "primaryKey": false,
           "notNull": false
         },
