@@ -43,8 +43,9 @@ export interface ChromeApi {
   readonly identity: {
     launchWebAuthFlow(opts: { url: string; interactive: boolean }): Promise<string | undefined>;
   };
-  /** Only `sendMessage`, which needs no `tabs` permission. */
+  /** `sendMessage` and `create`, neither of which needs the `tabs` permission. */
   readonly tabs: {
+    create(opts: { readonly url: string; readonly active: boolean }): Promise<unknown>;
     sendMessage(
       tabId: number,
       msg: unknown,

@@ -38,6 +38,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.prepare_answers'], a[0], opts),
       ready: (...a: ArgsTuple<R['applications.ready']>) =>
         callRoute(routes['applications.ready'], a[0], opts),
+      resumeFile: (...a: ArgsTuple<R['applications.resumeFile']>) =>
+        callRoute(routes['applications.resumeFile'], a[0], opts),
       review: (...a: ArgsTuple<R['applications.review']>) =>
         callRoute(routes['applications.review'], a[0], opts),
       reviewApprove: (...a: ArgsTuple<R['applications.reviewApprove']>) =>
