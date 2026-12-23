@@ -29,6 +29,8 @@ export interface ChromeApi {
     readonly id: string;
     getURL(path: string): string;
     getManifest(): { readonly version: string };
+    /** To the extension's own pages (the side panel); content scripts never receive it. */
+    sendMessage(msg: unknown): Promise<unknown>;
     readonly onMessage: {
       addListener(
         cb: (

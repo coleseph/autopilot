@@ -579,10 +579,22 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
       );
     }, html);
     await panel.evaluate(() => {
-      const w = window as unknown as { __panelSend(m: object): Promise<unknown>; chrome: object };
+      const w = window as unknown as {
+        __panelSend(m: object): Promise<unknown>;
+        __fromBackground?: (m: unknown, sender: object) => void;
+        chrome: object;
+      };
       w.chrome = {
-        runtime: { sendMessage: (m: object) => w.__panelSend(m) },
-        tabs: { query: () => Promise.resolve([]) },
+        runtime: {
+          id: 'ext',
+          sendMessage: (m: object) => w.__panelSend(m),
+          onMessage: {
+            addListener: (cb: (m: unknown, sender: object) => void) => {
+              w.__fromBackground = cb;
+            },
+          },
+        },
+        tabs: { query: () => Promise.resolve([{ id: 5 }]) },
       };
     });
     await panel.addScriptTag({
@@ -608,6 +620,32 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
         : false;
     });
     expect(first).toBe(true);
+
+    // T-708: the background says this tab's draft waits for approval. A notice from a tab, or
+    // for another tab, is ignored; the button asks the background, which has no record for tab 5
+    // here, so it answers that it cannot open it.
+    const notice = (sender: object, tabId: number) =>
+      panel.evaluate(
+        ([s, t]) => {
+          const w = window as unknown as { __fromBackground(m: unknown, s: object): void };
+          w.__fromBackground({ type: 'fill.notice', tabId: t, notice: 'awaiting_review' }, s);
+        },
+        [sender, tabId] as const,
+      );
+    const reviewButton = panel.getByRole('button', { name: 'Review on the web' });
+    await notice({ id: 'ext', tab: { id: 5 } }, 5);
+    await notice({ id: 'ext' }, 6);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await reviewButton.isHidden()).toBe(true);
+    await notice({ id: 'ext' }, 5);
+    await reviewButton.waitFor();
+    expect(await panel.locator('#status').innerText()).toBe(
+      'Review and approve this application first.',
+    );
+    await reviewButton.click();
+    await expect
+      .poll(() => panel.locator('#status').innerText())
+      .toBe('Could not open the review page. Open it from the web app.');
     await panel.close();
   });
 });
