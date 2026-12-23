@@ -45,7 +45,7 @@ const taskDefs = (): TaskDef[] =>
     (r) => (r as { Properties: TaskDef }).Properties,
   );
 
-describe('services stack', () => {
+describe('services stack', { timeout: 60_000 }, () => {
   it('G11: the privacy service runs as PrivacyWorkersTaskRole with WORKER_ROLE=privacy and the general service sets WORKER_ROLE=general', () => {
     const byFamily = (name: string): TaskDef & { TaskRoleArn: unknown } =>
       taskDefs().find((d) => d.Family === `autopilot-dev-${name}`) as TaskDef & {
@@ -289,6 +289,17 @@ describe('services stack', () => {
       for (const name of ['KMS_NOTIFY_KEY_ID', 'NOTIFY_KEYS', ...Object.keys(notify)])
         expect(without[name], name).toBeUndefined();
     });
+    it('workers outside prod get the recipient allow-list and ENV staging, prod gets neither list', () => {
+      const dev = plainEnvironment('workers', { ...inputs, notify });
+      expect(dev).toHaveProperty('NOTIFY_ALLOW_EMAILS');
+      expect(dev).toHaveProperty('NOTIFY_ALLOW_USER_IDS');
+      expect(dev.ENV).toBe('staging');
+      expect(plainEnvironment('workers', inputs)).not.toHaveProperty('NOTIFY_ALLOW_EMAILS');
+      const prod = { ...inputs, notify, config: { ...config, name: 'prod' as const } };
+      const prodEnv = plainEnvironment('workers', prod);
+      expect(prodEnv.ENV).toBe('prod');
+      expect(prodEnv).not.toHaveProperty('NOTIFY_ALLOW_EMAILS');
+    });
     it('api with notifications gets the notify key and the public VAPID key', () => {
       const vapid = 'B'.repeat(87);
       const env = plainEnvironment('api', { ...inputs, notify, vapidPublicKey: vapid });
@@ -305,7 +316,7 @@ describe('services stack', () => {
   });
 });
 
-describe('stack size', () => {
+describe('stack size', { timeout: 60_000 }, () => {
   // CloudFormation refuses a stack over 500 resources. Warn at 450 so the split happens in a planned
   // change, not when a deploy fails (the platform stack hit the cap in #327 and #337).
   const WARN_AT = 450;

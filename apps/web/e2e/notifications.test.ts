@@ -342,3 +342,86 @@ describe('notification settings', () => {
     await context.close();
   });
 });
+
+describe('installable web app (T-731)', () => {
+  it('registers the real service worker under the production CSP with no violation', async () => {
+    const { context, page } = await signedIn();
+    const consoleErrors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text());
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __violations: string[] }).__violations = [];
+      document.addEventListener('securitypolicyviolation', (e) => {
+        (window as unknown as { __violations: string[] }).__violations.push(
+          `${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber} ${e.sample}`,
+        );
+      });
+    });
+    const response = await page.goto(`${base}/settings/notifications`);
+    const csp = response?.headers()['content-security-policy'] ?? '';
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
+    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toContain('unsafe-eval');
+    expect(
+      await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations),
+    ).toEqual([]);
+    const scope = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      return reg.scope;
+    });
+    expect(scope).toBe(`${base}/`);
+    expect(
+      await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations),
+    ).toEqual([]);
+    expect(consoleErrors.filter((t) => /Content Security Policy|CSP/i.test(t))).toEqual([]);
+    await context.close();
+  });
+
+  it('serves a valid manifest and icons, and links the manifest from the page', async () => {
+    const { context, page } = await signedIn();
+    await page.goto(`${base}/settings/notifications`);
+    const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+    expect(href).toBe('/manifest.webmanifest');
+    const res = await page.request.get(`${base}/manifest.webmanifest`);
+    expect(res.status()).toBe(200);
+    const m = (await res.json()) as {
+      name: string;
+      start_url: string;
+      display: string;
+      theme_color: string;
+      icons: { src: string; sizes: string; type: string; purpose?: string }[];
+    };
+    expect(m).toMatchObject({ name: 'Autopilot', start_url: '/', display: 'standalone' });
+    expect(m.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
+    // Chromium installs from a 192 and a 512 icon.
+    expect(m.icons.map((i) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+    expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
+    for (const icon of m.icons) {
+      const r = await page.request.get(`${base}${icon.src}`);
+      expect(r.status(), icon.src).toBe(200);
+      expect(r.headers()['content-type']).toBe('image/png');
+    }
+    await context.close();
+  });
+
+  it('on an iPhone outside the Home Screen app, explains Add to Home Screen and offers no button', async () => {
+    const context = await browser.newContext({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+      hasTouch: true,
+      isMobile: true,
+    });
+    await context.addCookies([
+      { name: '__Host-ap_s', value: 'e2e', domain: '127.0.0.1', path: '/', secure: true },
+      { name: '__Host-ap_csrf', value: 'csrf-e2e', domain: '127.0.0.1', path: '/', secure: true },
+    ]);
+    const page = await context.newPage();
+    await page.goto(`${base}/settings/notifications`);
+    await page.getByText(/Add to Home Screen/).waitFor();
+    expect(await page.getByRole('button', { name: 'Turn on for this browser' }).count()).toBe(0);
+    await context.close();
+  });
+});

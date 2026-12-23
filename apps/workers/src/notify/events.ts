@@ -74,7 +74,7 @@ export async function handleSesEvent(
           out.push('hard_bounce');
         } else {
           deps.onMetric?.('notify.email.soft_bounce');
-          const suppressed = await recordSoftBounce(tx, hash, key.version);
+          const suppressed = await recordSoftBounce(tx, hash, source, key.version);
           out.push(suppressed ? 'soft_bounce_suppressed' : 'soft_bounce');
         }
       }
