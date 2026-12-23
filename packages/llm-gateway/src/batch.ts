@@ -20,7 +20,7 @@ import { cacheKey } from './cache.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import { ZERO, checkResponse, closeBudgetHold, type Runtime } from './gateway-runtime.js';
 import type { LedgerOutcome } from './ledger.js';
-import { costMicros, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
+import { costOf, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
 import type { LlmRoute } from './route.js';
 import { ROUTING_TABLE, isRouteName } from './routing.js';
 import type { BatchItem, BatchItemResult, TransportRequest } from './transport.js';
@@ -116,6 +116,7 @@ async function ledger(
     cacheHit: outcome === 'cache_hit',
     outcome,
     traceId: rt.traceId(),
+    transport: rt.transport.kind,
   });
 }
 
@@ -134,6 +135,7 @@ function requestFor<O>(
     outputJsonSchema: route.outputJsonSchema,
     fixtureKey: key,
     promptVersion: route.prompt.version,
+    input,
   };
 }
 
@@ -275,7 +277,7 @@ async function settleItem<O>(
     await ledger(rt, route, FAILED_ITEM_OUTCOME[r.kind], ZERO, 0);
     return { ok: false, fixtureKey: r.key, code: 'transient', costUsdMicros: 0 };
   }
-  const cost = costMicros(route.model, r.response.usage, { batch: true });
+  const cost = costOf(rt.transport.kind, route.model, r.response.usage, { batch: true });
   const checked = checkResponse(route, r.response);
   if (!checked.ok) {
     await ledger(rt, route, checked.outcome, r.response.usage, cost);

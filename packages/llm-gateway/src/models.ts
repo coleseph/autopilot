@@ -58,6 +58,19 @@ export function costMicros(
 }
 
 /**
+ * Spend for a transport's answer: a scripted answer (system test) never reached a provider, so it
+ * costs nothing whatever usage it reports, and so cannot count toward any budget or COGS.
+ */
+export function costOf(
+  transport: 'live' | 'replay' | 'record' | 'scripted',
+  model: ModelId,
+  usage: TokenUsage,
+  opts: { readonly batch?: boolean } = {},
+): number {
+  return transport === 'scripted' ? 0 : costMicros(model, usage, opts);
+}
+
+/**
  * Upper bound used for the budget check before a call: every input token at the cache-write
  * price (the most expensive input case) and the route's full max_tokens of output.
  */

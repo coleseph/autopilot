@@ -91,6 +91,7 @@ export const llmCalls = pgTable(
     cacheHit: boolean('cache_hit').default(false).notNull(), // S1
     outcome: text('outcome'), // S1
     traceId: text('trace_id'), // S1
+    transport: text('transport'), // S1
     ...timestamps(),
   },
   (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
