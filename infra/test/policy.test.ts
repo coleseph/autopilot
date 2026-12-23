@@ -493,6 +493,7 @@ describe('T-005 security acceptance', () => {
       '/audio/*',
       '/exports-tmp/*',
       '/exports/*',
+      '/review/users/*',
       '/stt/*',
       '/traces/*',
       '/users/*',
@@ -511,6 +512,7 @@ describe('T-005 security acceptance', () => {
       'exports-tmp/*',
       'traces/*',
       'audio/*',
+      'review/users/*',
     ]);
     const buckets = JSON.stringify(list?.Resource);
     for (const b of ['StorageDocuments', 'StorageQuarantine', 'StorageTraces'])
@@ -522,9 +524,9 @@ describe('T-005 security acceptance', () => {
     const resources = asArray(erase?.Resource as unknown[] | undefined).map((r) =>
       JSON.stringify(r),
     );
-    expect(resources).toHaveLength(15);
+    expect(resources).toHaveLength(18);
     for (const r of resources)
-      expect(r).toMatch(/\/(users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
+      expect(r).toMatch(/\/(users|review\/users|exports|exports-tmp|traces|audio)\/\*"\]\]\}$/u);
   });
 
   it('T-701: account deletion prefixes match the worker, and no user-object bucket is locked', () => {
@@ -534,7 +536,7 @@ describe('T-005 security acceptance', () => {
       'utf8',
     );
     const block = /USER_OBJECT_PREFIXES = \[([^\]]*)\]/u.exec(src)?.[1] ?? '';
-    const worker = [...block.matchAll(/'([a-z-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
+    const worker = [...block.matchAll(/'([a-z/-]+)\/\{id\}\/'/gu)].map((m) => `${m[1] ?? ''}/`);
     expect(worker).toEqual([...USER_OBJECT_PREFIXES]);
     // A locked version cannot be deleted: the deletion step would retry forever.
     for (const [id, b] of Object.entries(prod.findResources('AWS::S3::Bucket')))

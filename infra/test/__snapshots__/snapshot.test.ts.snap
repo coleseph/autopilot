@@ -3972,6 +3972,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4042,6 +4056,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4112,6 +4140,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -4143,6 +4185,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     "exports-tmp/*",
                     "traces/*",
                     "audio/*",
+                    "review/users/*",
                   ],
                 },
               },
@@ -16776,6 +16819,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16846,6 +16903,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16916,6 +16987,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                           "Arn",
                         ],
                       },
+                      "/review/users/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageTraces5D09ED83",
+                          "Arn",
+                        ],
+                      },
                       "/traces/*",
                     ],
                   ],
@@ -16947,6 +17032,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     "exports-tmp/*",
                     "traces/*",
                     "audio/*",
+                    "review/users/*",
                   ],
                 },
               },

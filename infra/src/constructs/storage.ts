@@ -21,6 +21,8 @@ export const USER_OBJECT_PREFIXES = [
   'exports-tmp/',
   'traces/',
   'audio/',
+  // T-716: infected copies kept for review live at review/users/<id>/…; deleting an account erases them.
+  'review/users/',
 ] as const;
 
 export interface StorageProps {
