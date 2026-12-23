@@ -254,7 +254,6 @@ describe('services stack', () => {
       WORKOS_COOKIE_PASSWORD: b64,
       AUTH_SIGNING_KEY_PEM: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----',
       CONTACT_KEYS: `1:${b64}`,
-      NOTIFY_KEYS: `1:${distinct(20)}`,
       STRIPE_SECRET_KEY: 'rk_test_' + 'a'.repeat(24),
       STRIPE_WEBHOOK_SECRETS: 'whsec_' + 'a'.repeat(24),
       STRIPE_BILLING_HMAC_KEYS: `1:${b64}`,
