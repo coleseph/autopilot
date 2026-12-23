@@ -49,7 +49,23 @@ export class MemoryObjectStore implements ObjectStore {
       `https://files.test/${bucket}/${key}?X-Expires=${o.ttlSeconds}&response-content-disposition=attachment`,
     );
   }
+  /** Bumped on every put, so a second PUT to the same key is a new version. */
+  versions = new Map<string, number>();
+  /** How many times `get` read the object; T-716 requires `complete` to read none. */
+  gets = 0;
+  head(bucket: Bucket, key: string) {
+    const bytes = this.objects.get(this.k(bucket, key));
+    return Promise.resolve(
+      bytes === undefined
+        ? null
+        : {
+            sizeBytes: bytes.length,
+            versionId: `v${String(this.versions.get(this.k(bucket, key)) ?? 1)}`,
+          },
+    );
+  }
   get(bucket: Bucket, key: string) {
+    this.gets += 1;
     return Promise.resolve(this.objects.get(this.k(bucket, key)) ?? null);
   }
   put(
@@ -59,6 +75,7 @@ export class MemoryObjectStore implements ObjectStore {
     opts?: { tags?: Readonly<Record<string, string>> },
   ) {
     this.objects.set(this.k(bucket, key), bytes);
+    this.versions.set(this.k(bucket, key), (this.versions.get(this.k(bucket, key)) ?? 0) + 1);
     if (opts?.tags) this.tags.set(this.k(bucket, key), opts.tags);
     return Promise.resolve();
   }

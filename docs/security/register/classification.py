@@ -415,6 +415,8 @@ table("files", "Platform", "user", "T-109", "with the owning record", U(
     ("original_filename", "S2", "U", "never used in paths; sanitised in Content-Disposition"),
     ("mime_sniffed", "S1"), ("size_bytes", "S1"), ("sha256", "S1"),
     ("scan_status", "S1", "", "pending | clean | quarantined"), ("scan_engine_version", "S1"),
+    ("scan_requested_at", "S1"), ("scan_version_id", "S1", "F", "S3 VersionId pinned at complete; opaque, never exposed, no analytics grant"),
+    ("scan_attempts", "S1"),
     ("dek_encrypted", "S1", "", "true for S3 purposes")))
 table("export_jobs", "Platform", "user", "T-210", "archive 7 days, row 1 year", U(
     ("status", "S1"), ("file_id", "S3", "P", "contains decrypted self-ID answers; signed URL 10 min"),

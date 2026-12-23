@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1056 columns: 5 S3, 72 S2, 623 S1, 356 S0.
+96 tables, 1059 columns: 5 S3, 72 S2, 626 S1, 356 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1460,6 +1460,9 @@ Owner **user** · RLS **yes** · item T-109 · retention: with the owning record
 | `sha256` | S1 |  |  |
 | `scan_status` | S1 |  | pending \| clean \| quarantined |
 | `scan_engine_version` | S1 |  |  |
+| `scan_requested_at` | S1 |  |  |
+| `scan_version_id` | S1 | F | S3 VersionId pinned at complete; opaque, never exposed, no analytics grant |
+| `scan_attempts` | S1 |  |  |
 | `dek_encrypted` | S1 |  | true for S3 purposes |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
