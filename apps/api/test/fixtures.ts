@@ -21,6 +21,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'stories.edit': { params: { storyId: R1 }, body: { action: 'Rewrote the cache layer.' } },
   'stories.hide': { params: { storyId: R1 } },
   'outreach.optOut': { body: { email: 'a@example.com' } },
+  'notify.unsubscribe': { body: { token: 'A'.repeat(43) } },
   'practice.create': { body: { questionKey: 'common:q1', mode: 'text' } },
   'practice.answer': { params: { sessionId: R1 }, body: { text: 'My answer.' } },
   'practice.get': { params: { sessionId: R1 } },

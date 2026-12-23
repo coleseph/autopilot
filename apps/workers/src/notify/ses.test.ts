@@ -113,7 +113,7 @@ describe('SES sender', () => {
     const headers: Record<string, string | undefined> = Object.fromEntries(
       (simple?.Headers ?? []).map((h) => [h.Name ?? '', h.Value]),
     );
-    expect(headers['List-Unsubscribe']).toBe(`<${ORIGIN}/u/${token}?k=needs_you>`);
+    expect(headers['List-Unsubscribe']).toBe(`<${ORIGIN}/u/${token}/one-click?k=needs_you>`);
     expect(headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     expect(headers['X-Autopilot-Msg']).toBe(messageHeaderValue(m.idempotencyKey));
   });

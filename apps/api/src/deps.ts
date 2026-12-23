@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { FilesRepo } from './files/ports';
 import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
+import type { NotifyService } from './notify/types';
 import type { OutreachService } from './outreach/types';
 import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
@@ -117,6 +118,8 @@ export interface AppDeps {
   billing: BillingService;
   /** Outreach contacts and the public recipient opt-out (T-604). */
   outreach: OutreachService;
+  /** The public unsubscribe redeem (T-717). */
+  notify: NotifyService;
   /** Interview practice sessions and the review queue (T-602). */
   practice: PracticeService;
   /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */

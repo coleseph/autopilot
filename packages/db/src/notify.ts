@@ -6,6 +6,7 @@
  * module.
  */
 import { sql } from 'drizzle-orm';
+import { keyedHash } from './auth-repo.js';
 import { normalizeEmail } from './contacts.js';
 import type { Hmac } from './schema/columns.js';
 import type { Tx } from './tx.js';
@@ -15,6 +16,14 @@ export type SuppressionReason = 'hard_bounce' | 'complaint';
 
 /** The one address normalisation for suppression: the same as contacts (trim, lowercase). */
 export const normalizeNotifyAddress = normalizeEmail;
+
+/**
+ * What the database keeps of an unsubscribe token: HMAC-SHA-256 under one version of K_notify with
+ * a domain label. Shared by the worker (which registers it) and the API (which redeems by it).
+ */
+export function unsubscribeTokenHash(key: Uint8Array, token: string): Hmac {
+  return keyedHash(key, `notify-unsub-hash:v1:${token}`);
+}
 
 const bytea = (h: Uint8Array) => sql`${Buffer.from(h)}`;
 
