@@ -3,7 +3,10 @@
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
  * synth without them still works for tests and policy scans.
  */
-export type EnvName = 'dev' | 'prod';
+export type EnvName = 'dev' | 'staging' | 'prod';
+
+/** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
+export const PROMOTION_ORDER: readonly EnvName[] = ['dev', 'staging', 'prod'];
 
 export interface EnvConfig {
   readonly name: EnvName;
@@ -145,6 +148,28 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1000,
       logLock: { mode: 'compliance', days: 365 },
+      retainData: true,
+    };
+  }
+  if (name === 'staging') {
+    // Prod's shape at a smaller size, in its own account (T-702 section 9): multi-AZ, data retained,
+    // deletion protection on. Log objects use governance mode so a mistake can still be cleaned up.
+    return {
+      ...base,
+      vpcCidr: '10.15.0.0/16',
+      availabilityZones: azs(region, 2),
+      natGateways: 2,
+      db: {
+        instanceClass: 't4g.large',
+        allocatedStorageGiB: 20,
+        maxAllocatedStorageGiB: 100,
+        multiAz: true,
+        backupRetentionDays: 14,
+        deletionProtection: true,
+      },
+      cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
+      monthlyBudgetUsd: 300,
+      logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
   }
