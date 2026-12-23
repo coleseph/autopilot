@@ -7,10 +7,10 @@ import {
   matchDeclared,
   UPLOAD_POLICY,
   UploadRejected,
+  verifyContent,
   type ClientPurpose,
-} from './policy';
-import type { Scanner } from './scanner';
-import { verifyContent } from './sniff';
+  type Scanner,
+} from '@autopilot/files';
 
 const UPLOAD_TTL_SECONDS = 300;
 const DOWNLOAD_TTL_SECONDS = 300;

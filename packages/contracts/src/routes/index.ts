@@ -1,4 +1,6 @@
 import {
+  applicationsCopySheet,
+  applicationsCopySheetField,
   applicationsDetail,
   applicationsList,
   applicationsPrepareAnswers,
@@ -136,6 +138,8 @@ export const routes = {
   'extension.fill_session': extensionFillSession,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
+  'applications.copySheet': applicationsCopySheet,
+  'applications.copySheetField': applicationsCopySheetField,
   'experience.importsCreate': experienceImportsCreate,
   'experience.importsGet': experienceImportsGet,
   'experience.get': experienceGet,
