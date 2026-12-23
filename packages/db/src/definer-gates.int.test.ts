@@ -25,6 +25,7 @@ export const DEFINER_GATES = [
   'app.notify_lookup',
   'app.files_sweep',
   'app.outbox_admin',
+  'app.match_fanout',
 ] as const;
 
 /**

@@ -32,6 +32,10 @@ export const SAFE_KEYS = [
   'ratio',
   // T-703: the worker role (general | privacy) on scheduler.check, for per-role alarms.
   'role',
+  // T-705: match.fanout counts (numbers only).
+  'enqueued',
+  'skippedInactive',
+  'skippedBudget',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

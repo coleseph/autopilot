@@ -20,7 +20,7 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
-import type { Gateway } from '@autopilot/llm-gateway';
+import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
@@ -333,6 +333,20 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     enrich: { data, gateway },
     embed: { data, embedder },
     dedupe: true,
+    // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
+    matchFanout: {
+      data,
+      userLimitMicros: DEFAULT_LIMITS.userDailyMicros,
+      onSummary: (s) => {
+        ctx.log.info('match fan-out', {
+          event: 'match.fanout',
+          count: s.batches,
+          enqueued: s.enqueued,
+          skippedInactive: s.skippedInactive,
+          skippedBudget: s.skippedBudget,
+        });
+      },
+    },
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

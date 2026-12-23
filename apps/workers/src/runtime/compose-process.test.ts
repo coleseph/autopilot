@@ -59,6 +59,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.embed_jobs',
       'discovery.enrich',
       'inbox.gmail_poll',
+      'match.fanout',
       'notify.ses_events',
     ]);
     expect(privacy.jobs.sort()).toEqual([
