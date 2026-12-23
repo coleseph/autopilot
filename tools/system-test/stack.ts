@@ -5,7 +5,7 @@
  * - FIXTURE_NETWORK_ORIGIN on the API and workers (D2), and the egress guard preloaded into every
  *   process (review condition 2);
  * - DEV_OBJECT_DIR shared by the API and workers (D4), RESUME_EXTRACT_LOCAL on the general worker
- *   (D5), SCHEDULE_SCALE on both workers (D7).
+ *   (D5), SCHEDULE_SCALE on both workers (D7), LLM_MODE=scripted on general (D12').
  *
  * Every output line is kept per process, for the step 9 checks (refusal count, error lines, the
  * S3-field log patterns). Fresh secrets every run; nothing is written outside the run directory.
@@ -52,7 +52,11 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
       if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
-      if (spec.name === 'general') env.RESUME_EXTRACT_LOCAL = '1';
+      if (spec.name === 'general') {
+        env.RESUME_EXTRACT_LOCAL = '1';
+        // D12': deterministic responders instead of replay (fixtures/llm-script).
+        env.LLM_MODE = 'scripted';
+      }
       return { ...spec, env };
     });
 }

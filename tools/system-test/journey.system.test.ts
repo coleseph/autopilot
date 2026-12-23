@@ -48,6 +48,11 @@ run('core journey (T-728)', () => {
 
   afterEach((t) => {
     if (t.task.result?.state !== 'fail') return;
+    if (fixtures !== undefined) {
+      process.stdout.write(`[fixtures] misses ${JSON.stringify(fixtures.misses)}\n`);
+      for (const r of fixtures.requests.slice(-20))
+        process.stdout.write(`[fixtures] ${r.method} ${r.host}${r.path}\n`);
+    }
     for (const [name, lines] of stack?.logs ?? [])
       for (const l of lines
         .filter((x) => /"level":"(error|warn)"|Error|refused/.test(x))
@@ -107,6 +112,52 @@ run('core journey (T-728)', () => {
           done: i.status === 'review' || i.status === 'done',
           seen: `import ${i.status}${i.errorCode === null ? '' : ` (${i.errorCode})`}`,
         };
+      },
+    });
+  });
+  it('3. discovers a fixture posting and queues it', async () => {
+    if (pool === undefined || fixtures === undefined || ctx.profileId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const profileId = ctx.profileId;
+    fixtures.boards.set('greenhouse', 'initrode', [
+      {
+        id: '4100001',
+        title: 'Senior Software Engineer',
+        workplace: 'remote',
+        description:
+          'Initrode is hiring a senior software engineer to own latency and billing services. ' +
+          'You will work in TypeScript and Postgres, and mentor engineers.',
+        // Jobs keep https URLs (packages/sources JobRecord) and fixture postings keep loopback
+        // hosts, so https on loopback. No server-side step dials it; part 3 routes it to the
+        // fixture ATS inside the browser.
+        applyUrl: 'https://127.0.0.1:4443/greenhouse/initrode/jobs/4100001',
+      },
+    ]);
+    // The board is due now; the scheduler's next tick fetches it through the fixture network.
+    const company = await db.query<{ id: string }>(
+      `INSERT INTO companies (name, normalized_name) VALUES ('Initrode', 'initrode') RETURNING id`,
+    );
+    await db.query(
+      `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', 'initrode', now())`,
+      [company.rows[0]?.id],
+    );
+    await waitFor('posting discovered', {
+      pool: db,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const r = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM jobs WHERE title = 'Senior Software Engineer'`,
+        );
+        return { done: r.rows[0]?.n === '1', seen: `jobs ${String(r.rows[0]?.n)}` };
+      },
+    });
+    await waitFor('posting queued for the profile', {
+      pool: db,
+      timeoutMs: 180_000,
+      probe: async () => {
+        const q = await api.queue.list({ params: { profileId } });
+        return { done: q.items.length > 0, seen: `queue ${String(q.items.length)}` };
       },
     });
   });
