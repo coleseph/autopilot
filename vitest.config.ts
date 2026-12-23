@@ -17,6 +17,7 @@ export default defineConfig({
             '**/*.e2e.test.ts',
             'fixtures/**/test/e2e/**',
             'apps/web/e2e/**',
+            '**/*.system.test.ts',
           ],
         },
       },
@@ -36,6 +37,19 @@ export default defineConfig({
           exclude,
           testTimeout: 60_000,
           hookTimeout: 180_000,
+        },
+      },
+      {
+        // T-728: the full-stack system test (tools/system-test), on the real processes.
+        test: {
+          name: 'system',
+          include: ['tools/system-test/**/*.system.test.ts'],
+          exclude,
+          pool: 'forks',
+          fileParallelism: false,
+          sequence: { concurrent: false },
+          testTimeout: 180_000,
+          hookTimeout: 420_000,
         },
       },
       {

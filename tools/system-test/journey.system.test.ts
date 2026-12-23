@@ -1,0 +1,113 @@
+/**
+ * T-728: the core journey on the real processes, on loopback only (docs/design/T-728.md section 3).
+ * Run with `pnpm test:system` against a Postgres in DATABASE_URL (a fresh database is created).
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDevObjectDir } from '../../packages/files/src/index.js';
+import { startSystemFixtures, type SystemFixtures } from '../../fixtures/system/src/index.js';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { migrateDatabase } from '../../packages/db/src/migrate.js';
+import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
+import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
+import { signIn, type Api } from './session.js';
+import { startSystemStack, type SystemStack } from './stack.js';
+import { step, timings, waitFor } from './wait.js';
+
+const BASE = process.env['DATABASE_URL'];
+const run = describe.runIf(BASE !== undefined);
+
+run('core journey (T-728)', () => {
+  // Undefined when beforeAll fails part way; afterAll cleans up what exists.
+  let fixtures: SystemFixtures | undefined;
+  let stack: SystemStack | undefined;
+  let pool: pg.Pool | undefined;
+  let api: Api;
+  let objectDir: string;
+  const ctx: { profileId?: string; importId?: string } = {};
+
+  beforeAll(async () => {
+    const admin = new pg.Pool({ connectionString: BASE, max: 1 });
+    const name = `system_${String(Date.now())}`;
+    await admin.query(`CREATE DATABASE ${name}`);
+    await admin.end();
+    const url = new URL(BASE ?? '');
+    url.pathname = `/${name}`;
+    const databaseUrl = url.href;
+    await migrateDatabase(databaseUrl);
+    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+    await importTitleCatalog(pool, []);
+    objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
+    fixtures = await startSystemFixtures({
+      objectDir: await openDevObjectDir(objectDir, 'http://127.0.0.1:0'),
+    });
+    stack = await startSystemStack({ databaseUrl, fixtureOrigin: fixtures.origin, objectDir });
+  }, 420_000);
+
+  afterEach((t) => {
+    if (t.task.result?.state !== 'fail') return;
+    for (const [name, lines] of stack?.logs ?? [])
+      for (const l of lines
+        .filter((x) => /"level":"(error|warn)"|Error|refused/.test(x))
+        .slice(-15))
+        process.stdout.write(`[${name}] ${l}\n`);
+  });
+
+  afterAll(async () => {
+    await stack?.stop();
+    await fixtures?.close();
+    await pool?.end();
+    rmSync(objectDir, { recursive: true, force: true });
+    for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
+  }, 60_000);
+
+  it('1. signs in and finishes onboarding', async () => {
+    ({ api } = await step('sign in', signIn));
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM title_catalog WHERE lower(title) = 'software engineer' LIMIT 1`,
+    );
+    const titleId = rows[0]?.id;
+    expect(titleId, 'the curated catalog has Software Engineer').toBeDefined();
+    const profile = await api.profiles.create({
+      body: { name: 'Engineering', titles: [{ titleId: titleId ?? '' }] },
+    });
+    ctx.profileId = profile.id;
+  });
+
+  it('2. imports a resume', async () => {
+    const pdf = makePdf([RESUME_LINES]);
+    const up = await api.files.createUpload({
+      body: {
+        purpose: 'resume',
+        filename: 'resume.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: pdf.length,
+      },
+    });
+    const put = await fetch(up.uploadUrl, { method: 'PUT', headers: up.uploadHeaders, body: pdf });
+    expect(put.status).toBe(200);
+    await api.files.complete({ params: { id: up.fileId } });
+    await waitFor('upload scanned clean', {
+      pool,
+      probe: async () => {
+        const f = await api.files.get({ params: { id: up.fileId } });
+        return { done: f.status === 'clean', seen: `scan ${f.status}` };
+      },
+    });
+    const imp = await api.experience.importsCreate({ body: { fileId: up.fileId } });
+    ctx.importId = imp.id;
+    await waitFor('resume import ready for review', {
+      pool,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const i = await api.experience.importsGet({ params: { importId: imp.id } });
+        return {
+          done: i.status === 'review' || i.status === 'done',
+          seen: `import ${i.status}${i.errorCode === null ? '' : ` (${i.errorCode})`}`,
+        };
+      },
+    });
+  });
+});
