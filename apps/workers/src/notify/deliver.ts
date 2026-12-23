@@ -14,14 +14,17 @@
 import type { ApplicationState, OutboxPayload } from '@autopilot/contracts';
 import {
   applications,
+  isEmailSuppressed,
   notifications,
+  registerUnsubToken,
+  unsubGeneration,
   userSettings,
   users,
   type DataAccess,
   type OutboxMessage,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
+import { createLogger, currentTraceId, type Logger } from '@autopilot/observability';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
 import {
@@ -35,8 +38,11 @@ import {
   type Kind,
   type NotificationContent,
 } from './kinds.js';
+import { addressHashes, currentKey, tokenHash, unsubscribeToken, type NotifyKey } from './hash.js';
 import { decide, localParts, resolvePrefs, type ResolvedPrefs } from './prefs.js';
 import {
+  PermanentSendError,
+  SenderUnavailableError,
   guardedEmail,
   guardedPush,
   type EmailSender,
@@ -52,6 +58,15 @@ export interface NotifyDeps {
   readonly pushTargets?: (userId: string) => Promise<readonly PushTarget[]>;
   /** Deletes a subscription the push service reported gone (T-717). Defaults to nothing. */
   readonly pushGone?: (userId: string, target: PushTarget) => Promise<void>;
+  /**
+   * K_notify, every retained version (T-717). With keys, each email is checked against the
+   * suppression list inside the claim transaction and carries an unsubscribe token; a failure of
+   * either check rolls the claim back, so the send fails closed. Left out only where the memory
+   * sender is wired (dev and test): the SES sender refuses a message with no token.
+   */
+  readonly notifyKeys?: readonly NotifyKey[];
+  /** Where `notify.sender_unavailable` goes (it alarms). Defaults to the process logger. */
+  readonly log?: Pick<Logger, 'error'>;
   readonly now?: () => Date;
 }
 
@@ -162,6 +177,58 @@ async function claimUnsent(
   }));
 }
 
+/** Log events that alarm (alert-rules.ts METRIC_EVENTS.notifySenderUnavailable). */
+export const NOTIFY_EVENTS = { senderUnavailable: 'notify.sender_unavailable' } as const;
+
+let defaultLog: Pick<Logger, 'error'> | undefined;
+function processLog(): Pick<Logger, 'error'> {
+  defaultLog ??= createLogger({
+    service: 'workers',
+    env: process.env['ENV'] ?? 'dev',
+    version: process.env['APP_VERSION'] ?? '0.0.0',
+  });
+  return defaultLog;
+}
+
+interface Prepared {
+  readonly claimed: readonly Claimed[];
+  /** One token per user, set when an email will be sent. */
+  readonly unsubscribeToken?: string;
+}
+
+/**
+ * Inside the claim transaction: drop email rows for a suppressed address (the claim stays, so the
+ * row is never retried) and resolve the user's unsubscribe token. Any error here rolls the whole
+ * claim back, so a failed check never turns into a send.
+ */
+async function prepareEmail(
+  tx: Tx,
+  deps: NotifyDeps,
+  userId: string,
+  address: string,
+  claimed: readonly Claimed[],
+): Promise<Prepared> {
+  const keys = deps.notifyKeys;
+  if (keys === undefined || !claimed.some((c) => c.channel === 'email')) return { claimed };
+  const hashes = addressHashes(keys, address).map((h) => h.hash);
+  if (await isEmailSuppressed(tx, hashes)) {
+    // There is no outcome column: the row stays claimed and says why in its payload.
+    for (const row of claimed.filter((c) => c.channel === 'email')) {
+      await tx
+        .update(notifications)
+        .set({ payload: { ...row.content, suppressed: true } })
+        .where(eq(notifications.id, row.id));
+    }
+    return { claimed: claimed.filter((c) => c.channel !== 'email') };
+  }
+  const key = currentKey(keys);
+  const generation = await unsubGeneration(tx);
+  const token = unsubscribeToken(key, userId, generation);
+  if (!(await registerUnsubToken(tx, tokenHash(key, token), generation, key.version)))
+    throw new Error('unsubscribe token generation moved; retry');
+  return { claimed, unsubscribeToken: token };
+}
+
 async function release(deps: NotifyDeps, userId: string, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
   await deps.data.withSystemTx(request(userId, 'release failed notification'), async (tx) => {
@@ -176,8 +243,9 @@ async function sendClaimed(
   deps: NotifyDeps,
   userId: string,
   email: string,
-  claimed: readonly Claimed[],
+  prepared: Prepared,
 ): Promise<void> {
+  const { claimed } = prepared;
   const mail = guardedEmail(deps.email);
   const push = guardedPush(deps.push);
   const failed: string[] = [];
@@ -192,6 +260,10 @@ async function sendClaimed(
           text: body,
           link,
           idempotencyKey: row.id,
+          kind: row.content.kind,
+          ...(prepared.unsubscribeToken === undefined
+            ? {}
+            : { unsubscribeToken: prepared.unsubscribeToken }),
         });
       } else {
         const targets = (await deps.pushTargets?.(userId)) ?? [];
@@ -208,6 +280,14 @@ async function sendClaimed(
         }
       }
     } catch (error) {
+      // A permanent refusal keeps the claim: a retry would be refused again.
+      if (error instanceof PermanentSendError) continue;
+      // Our account or setup, not the message: the claim is released below and the outbox retries.
+      if (error instanceof SenderUnavailableError)
+        (deps.log ?? processLog()).error('email sender unavailable', {
+          event: NOTIFY_EVENTS.senderUnavailable,
+          errorCode: error.code,
+        });
       failed.push(row.id);
       firstError ??= error;
     }
@@ -241,11 +321,14 @@ export async function deliverNotification(
         deliverAfter,
         now,
       );
-      return { email: user.email, claimed };
+      return {
+        email: user.email,
+        prepared: await prepareEmail(tx, deps, userId, user.email, claimed),
+      };
     },
   );
   if (planned === null) return;
-  await sendClaimed(deps, userId, planned.email, planned.claimed);
+  await sendClaimed(deps, userId, planned.email, planned.prepared);
 }
 
 /** Send notifications that were deferred by quiet hours and are now due. */
@@ -256,12 +339,16 @@ export async function flushDeferred(deps: NotifyDeps, userId: string): Promise<n
     async (tx) => {
       const user = await loadUser(tx, userId);
       if (user === null) return null;
-      return { email: user.email, claimed: await claimUnsent(tx, userId, now) };
+      const claimed = await claimUnsent(tx, userId, now);
+      return {
+        email: user.email,
+        prepared: await prepareEmail(tx, deps, userId, user.email, claimed),
+      };
     },
   );
   if (planned === null) return 0;
-  await sendClaimed(deps, userId, planned.email, planned.claimed);
-  return planned.claimed.length;
+  await sendClaimed(deps, userId, planned.email, planned.prepared);
+  return planned.prepared.claimed.length;
 }
 
 /** True when `now` falls in the user's digest hour. The caller decides which users to ask about. */

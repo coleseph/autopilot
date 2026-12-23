@@ -15,6 +15,8 @@ export const StateReply = z.object({
   pairing: z
     .object({ state: PairingStateName, deviceLabel: z.string().max(80).optional() })
     .optional(),
+  /** The API refused this build as too old (CO-8); absent otherwise. */
+  outdated: z.boolean().optional(),
 });
 export type StateReply = z.infer<typeof StateReply>;
 
@@ -46,6 +48,8 @@ export interface PanelView {
   readonly autoFillOnOpen: boolean;
   /** One short status line; always one of the fixed strings below. */
   readonly status: string;
+  /** Set only when the API retired this build: the panel shows the update message and no actions. */
+  readonly outdated?: true;
 }
 
 export const MESSAGES = {
@@ -108,6 +112,16 @@ export function viewOfState(raw: unknown): PanelView {
       ? 'never_paired'
       : s.data.pairing.state;
   const autoFillOnOpen = s.data.prefs.autoFillOnOpen;
+  if (s.data.outdated === true) {
+    return {
+      paired: name === 'paired',
+      pairing: name,
+      connectLabel: name === 'paired' ? 'Connect' : NOT_PAIRED[name].connectLabel,
+      autoFillOnOpen,
+      status: MESSAGES.outdated,
+      outdated: true,
+    };
+  }
   if (name === 'paired') {
     return {
       paired: true,
@@ -142,6 +156,7 @@ export function statusOfFill(raw: unknown): string {
   const r = FillReply.safeParse(raw);
   if (!r.success) return MESSAGES.fillFailed;
   if (r.data.ok) return MESSAGES.fillStarted;
+  if (r.data.reason === 'outdated') return MESSAGES.outdated;
   if (r.data.choose !== undefined && r.data.choose.length > 1) return MESSAGES.chooseForm;
   const refusal = r.data.reason === undefined ? undefined : FILL_REFUSALS[r.data.reason];
   return refusal ?? MESSAGES.fillFailed;

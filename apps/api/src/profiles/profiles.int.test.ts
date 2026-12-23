@@ -5,7 +5,7 @@
 import { createCatalogService } from '../catalog/service.js';
 import { createApplicationsService } from '../applications/service';
 import { createDrizzleFilesRepo } from '../files/drizzle-repo';
-import { createEicarScanner } from '../files/scanner';
+import { createEicarScanner } from '@autopilot/files';
 import { createFilesService } from '../files/service';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
@@ -25,6 +25,7 @@ import { createTestAuth } from '../../test/auth-helpers';
 import { fakeNotifications } from '../../test/helpers';
 import {
   fakeAnswers,
+  fakeCopySheet,
   fakeExperience,
   fakeInterviews,
   fakeExtension,
@@ -148,6 +149,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         answers: fakeAnswers,
         experience: fakeExperience,
         applications: createApplicationsService(),
+        copySheet: fakeCopySheet,
         needsYou: fakeNeedsYou,
         interviews: fakeInterviews,
         extension: fakeExtension,

@@ -95,6 +95,17 @@ const FIELDS = [
   'fitThreshold',
   'contactEmailOverride',
   'titles',
+  'compFloor',
+  'compTarget',
+  'compCurrency',
+  'compBasis',
+  'locations',
+  'workModes',
+  'companySizes',
+  'industries',
+  'excludedCompanyNames',
+  'startDate',
+  'value',
 ] as const;
 
 /** `?fe=name.too_small,dailyCap.too_big`: the redirect carries codes only, never messages. */
@@ -136,6 +147,9 @@ export const NOTICE_TEXT: Readonly<Record<string, string>> = {
   saved: 'Settings saved.',
   title_added: 'Target title added.',
   title_removed: 'Target title removed.',
+  prefs_saved: 'Preferences saved.',
+  answer_saved: 'Answer saved for this profile.',
+  answer_cleared: 'Answer cleared. This profile uses your account answer again.',
 };
 
 export const FAILURE_TEXT: Readonly<Record<string, string>> = {
@@ -172,4 +186,20 @@ export function optionalNumber(raw: string): number | null | 'invalid' {
   if (t === '') return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : 'invalid';
+}
+
+/** Where an answer comes from, by the API's resolution kind (never the value). */
+export const RESOLUTION_TEXT: Readonly<Record<string, string>> = {
+  account: 'Uses your account answer.',
+  profile_override: 'This profile has its own answer.',
+  user_answer: 'Uses an answer you gave earlier.',
+  pack: 'Uses a ready-made answer for this kind of role.',
+  compose: 'Autopilot writes this one from your experience.',
+  needs_you: 'Autopilot will ask you when this comes up.',
+};
+
+/** `salary_expectation` -> `Salary expectation`. */
+export function intentLabel(key: string): string {
+  const t = key.replace(/_/g, ' ').trim();
+  return t === '' ? key : t.charAt(0).toUpperCase() + t.slice(1);
 }

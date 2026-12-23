@@ -253,13 +253,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
       expect(rows.map((r) => r.rolname)).toEqual([
         'autopilot_analytics',
         'autopilot_app',
+        'autopilot_app_login',
         'autopilot_breakglass',
         'autopilot_breakglass_login',
         'autopilot_migrator',
         'autopilot_ops',
         'autopilot_ops_login',
+        'autopilot_privacy_login',
         'autopilot_support',
+        'autopilot_support_login',
         'autopilot_worker',
+        'autopilot_worker_login',
       ]);
       for (const r of rows) expect([r.rolsuper, r.rolbypassrls]).toEqual([false, false]);
     });

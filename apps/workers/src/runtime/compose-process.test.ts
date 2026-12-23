@@ -59,6 +59,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'privacy.audio_sweep',
       'privacy.breakglass_review',
       'privacy.deletion_scheduler',
+      'privacy.files_sweep',
       'privacy.retention_purge',
     ]);
   });
