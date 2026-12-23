@@ -7694,7 +7694,8 @@
                               "status_change",
                               "digest",
                               "export_ready",
-                              "billing_blocked"
+                              "billing_blocked",
+                              "ready_on_computer"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -7745,7 +7746,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "maxItems": 6,
+                    "maxItems": 7,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -7758,7 +7759,8 @@
                             "status_change",
                             "digest",
                             "export_ready",
-                            "billing_blocked"
+                            "billing_blocked",
+                            "ready_on_computer"
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -7808,7 +7810,8 @@
                               "status_change",
                               "digest",
                               "export_ready",
-                              "billing_blocked"
+                              "billing_blocked",
+                              "ready_on_computer"
                             ]
                           },
                           "email": { "type": "boolean" },
