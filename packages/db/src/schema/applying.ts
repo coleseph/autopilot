@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, ciphertext, pk, timestamps } from './columns.js';
+import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
 import { questionIntents } from './catalog.js';
 import { jobs } from './discovery.js';
 import { users } from './identity.js';
@@ -74,6 +74,7 @@ export const applications = pgTable(
     externalApplicationId: text('external_application_id'), // S1
     submittedAt: timestamp('submitted_at', TZ), // S1
     idempotencyKey: text('idempotency_key'), // S1
+    approvalInputs: hmac('approval_inputs'), // S1 H: SHA-256 of an approval's inputs (T-708)
     ...timestamps(),
   },
   (t) => [

@@ -8,7 +8,12 @@ import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { applyTransition, ClientKeyReusedError } from './applications.js';
-import { approvedAt, isApprovedForSubmit, reviseIfApproved } from './approval.js';
+import {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+} from './approval.js';
 import { loadApplicationDraft, saveApplicationDraft } from './application-drafts.js';
 import { recordUsage } from './billing.js';
 import { createDatabase, type Database } from './client.js';
@@ -293,6 +298,79 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
         [appId],
       );
       expect(ev.rows).toEqual([{ actor: 'worker:draft', reason: 'draft_edited' }]);
+    });
+
+    describe('a changed or deleted input makes the approval stale (review must-fix 1)', () => {
+      const q = (text: string, values: unknown[]) =>
+        tdb.pool.query<{ id: string }>(text, values).then((r) => r.rows[0]?.id as string);
+      let profileId: string;
+      let intentId: string;
+      beforeAll(async () => {
+        profileId = await q("INSERT INTO profiles (user_id, name) VALUES ($1, 'P') RETURNING id", [
+          user,
+        ]);
+        intentId = await q(
+          "INSERT INTO question_intents (key, version, label) VALUES ($1, 1, 'L') RETURNING id",
+          [`t708_${randomUUID()}`],
+        );
+      });
+      const current = () => withUserTx(db, user, (tx) => approvalIsCurrent(tx, appId));
+      const approveWith = async () => {
+        await tdb.pool.query('UPDATE applications SET profile_id = $2 WHERE id = $1', [
+          appId,
+          profileId,
+        ]);
+        await toReview();
+        await step('approve');
+        expect(await current()).toBe(true);
+      };
+      const inserts = {
+        files: () =>
+          q(
+            "INSERT INTO files (user_id, purpose, object_key, sha256) VALUES ($1, 'resume', $2, $3) RETURNING id",
+            [user, `u/${randomUUID()}`, 'a'.repeat(64)],
+          ),
+        answers: () =>
+          q('INSERT INTO answers (user_id, intent_id) VALUES ($1, $2) RETURNING id', [
+            user,
+            intentId,
+          ]),
+        profile_answer_overrides: () =>
+          q(
+            'INSERT INTO profile_answer_overrides (user_id, profile_id, intent_id) VALUES ($1, $2, $3) RETURNING id',
+            [user, profileId, intentId],
+          ),
+        application_answers: () =>
+          q(
+            "INSERT INTO application_answers (user_id, application_id, field_signature, decision) VALUES ($1, $2, $3, 'derive') RETURNING id",
+            [user, appId, randomUUID()],
+          ),
+      } as const;
+
+      it.each(Object.keys(inserts) as (keyof typeof inserts)[])(
+        'a deleted %s row',
+        async (table) => {
+          const id = await inserts[table]();
+          await approveWith();
+          await tdb.pool.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
+          expect(await current()).toBe(false);
+        },
+      );
+
+      it.each(Object.keys(inserts) as (keyof typeof inserts)[])(
+        'a %s row added after approval',
+        async (table) => {
+          await approveWith();
+          await inserts[table]();
+          expect(await current()).toBe(false);
+        },
+      );
+
+      it('an unrelated user change leaves the approval current', async () => {
+        await approveWith();
+        await tdb.pool.query("INSERT INTO profiles (user_id, name) VALUES ($1, 'Other')", [user]);
+        expect(await current()).toBe(true);
+      });
     });
 
     it('needs-you after approval resumes to review, not to approved', async () => {

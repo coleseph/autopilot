@@ -16,6 +16,7 @@ import {
 } from '@autopilot/contracts';
 import { transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
@@ -217,6 +218,12 @@ export async function applyTransition(
     .set({ state: result.to, ...(event === 'demote_lane' ? { lane: 'one_tap' } : {}) })
     .where(eq(applications.id, row.id));
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
+  // T-708: an approval stores the fingerprint of everything the fill reads, so approvalIsCurrent
+  // can tell when an input was changed or deleted afterwards.
+  if (result.to === 'approved') {
+    await tx.execute(sql`
+      UPDATE applications a SET approval_inputs = ${APPROVAL_INPUTS} WHERE a.id = ${row.id}`);
+  }
 
   const eventId = await insertEvent(
     tx,

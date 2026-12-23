@@ -8,6 +8,19 @@ import type { ReactNode } from 'react';
 import {
   AccountMenu,
   ActionForm,
+  Board,
+  BoardCard,
+  DataTable,
+  LinkTabs,
+  LoadingRegion,
+  Pagination,
+  SkeletonBoard,
+  SkeletonCard,
+  SkeletonTable,
+  SkeletonText,
+  StatGroup,
+  StatTile,
+  Tabs,
   Checkbox,
   ConfirmDialog,
   Dialog,
@@ -51,6 +64,17 @@ import {
   Stack,
   VisuallyHidden,
 } from '../index.js';
+
+interface Row {
+  readonly company: string;
+  readonly role: string;
+  readonly status: string;
+  readonly score: string;
+}
+const ROWS: readonly Row[] = [
+  { company: 'Acme', role: 'Backend Engineer', status: 'Ready', score: '92' },
+  { company: 'Globex', role: 'Platform Engineer', status: 'Sent', score: '81' },
+];
 
 export interface GalleryEntry {
   readonly id: string;
@@ -404,6 +428,150 @@ export const GALLERY: readonly GalleryEntry[] = [
           </Field>
         </ActionForm>
       </>
+    ),
+  },
+  {
+    id: 'link-tabs',
+    covers: ['LinkTabs'],
+    render: () => (
+      <LinkTabs
+        label="Inbox views"
+        items={[
+          { href: '#all', label: 'All', current: true, count: 12 },
+          { href: '#needs', label: 'Needs you', count: 3 },
+          { href: '#done', label: 'Done' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'tabs',
+    covers: ['Tabs'],
+    render: () => (
+      <Tabs
+        label="Application details"
+        tabs={[
+          { id: 'answers', label: 'Answers', panel: <p>Answers panel</p> },
+          { id: 'history', label: 'History', panel: <p>History panel</p> },
+          { id: 'notes', label: 'Notes', panel: <p>Notes panel</p> },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'data-table',
+    covers: ['DataTable', 'Pagination'],
+    render: () => (
+      <Stack>
+        <DataTable
+          id="apps"
+          caption="Applications"
+          columns={[
+            {
+              key: 'company',
+              header: 'Company',
+              cell: (r: Row) => r.company,
+              sortable: true,
+              width: 'grow',
+            },
+            { key: 'role', header: 'Role', cell: (r: Row) => r.role },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (r: Row) => <Badge tone="info">{r.status}</Badge>,
+            },
+            {
+              key: 'score',
+              header: 'Fit',
+              cell: (r: Row) => r.score,
+              align: 'end',
+              sortable: true,
+            },
+          ]}
+          rows={ROWS}
+          rowKey={(r) => r.company}
+          sort={{ key: 'company', dir: 'asc' }}
+          sortHref={(key, dir) => `?sort=${key}&dir=${dir}`}
+          empty={<EmptyState id="no-apps" title="No applications" description="Nothing yet." />}
+        />
+        <DataTable
+          id="none"
+          caption="None"
+          columns={[]}
+          rows={[]}
+          rowKey={() => ''}
+          empty={
+            <EmptyState id="no-rows" title="No applications yet" description="Nothing here." />
+          }
+        />
+        <Pagination prevHref="?page=1" nextHref="?page=3" summary="Page 2" />
+        <Pagination nextHref="?page=2" />
+      </Stack>
+    ),
+  },
+  {
+    id: 'board',
+    covers: ['Board', 'BoardCard'],
+    render: () => (
+      <Board
+        label="Applications by stage"
+        columns={[
+          {
+            id: 'ready',
+            title: 'Ready',
+            tone: 'info',
+            count: 1,
+            children: (
+              <BoardCard
+                href="#a"
+                title="Acme"
+                subtitle="Backend Engineer"
+                status={<Badge tone="success">Ready</Badge>}
+                meta={<span>Today</span>}
+                actions={
+                  <Button size="sm" variant="secondary">
+                    Move to
+                  </Button>
+                }
+              />
+            ),
+          },
+          { id: 'sent', title: 'Sent', count: 0, children: null },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'stat-tile',
+    covers: ['StatTile', 'StatGroup'],
+    render: () => (
+      <StatGroup>
+        <StatTile
+          label="Applied"
+          value="42"
+          delta={{ text: '+6 this week (n=42)', tone: 'success' }}
+        />
+        <StatTile label="Replies" value="7" href="#replies" />
+        <StatTile label="Needs you" value="3" delta={{ text: 'Open now', tone: 'warning' }} />
+      </StatGroup>
+    ),
+  },
+  {
+    id: 'skeletons',
+    covers: ['SkeletonText', 'SkeletonCard', 'SkeletonTable', 'SkeletonBoard', 'LoadingRegion'],
+    render: () => (
+      <Stack>
+        <LoadingRegion label="Loading text">
+          <SkeletonText />
+        </LoadingRegion>
+        <SkeletonCard />
+        <SkeletonTable rows={3} columns={3} />
+        <SkeletonBoard columns={2} />
+        <Cluster>
+          <Skeleton shape="circle" />
+          <Skeleton shape="line" size="lg" />
+        </Cluster>
+      </Stack>
     ),
   },
 ];

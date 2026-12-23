@@ -6,16 +6,21 @@
  * application's answer rows, the user's stored answers and self-ID, the profile's overrides, the
  * resume files) after the approval means the user has not approved what would be filled.
  * `reviseIfApproved` moves such an application back to `awaiting_review` in the writer's
- * transaction; `approvalIsCurrent` is the fill-time check that catches every other writer.
+ * transaction; `approvalIsCurrent` is the fill-time check that catches every other writer,
+ * deletions included, by comparing the input fingerprint stored at approve time.
  *
  * Call inside withUserTx (RLS) or withSystemTx with a user-subject scope.
  */
 import type { Actor, TransitionReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
+import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { applyTransition, type TraceRef } from './applications.js';
 import type { Tx } from './tx.js';
 
-/** True only when the application is in `approved` (T-732 reads approval only through this). */
+/**
+ * True when the application is in `approved`. Unlocked, and blind to inputs changed since the
+ * approval: for display only. A fill or submit (T-732) must use `approvalIsCurrent` instead.
+ */
 export async function isApprovedForSubmit(tx: Tx, applicationId: string): Promise<boolean> {
   return (await approvedAt(tx, applicationId)) !== null;
 }
@@ -30,24 +35,14 @@ export async function approvedAt(tx: Tx, applicationId: string): Promise<Date | 
 }
 
 /**
- * True when the application is `approved` and nothing it fills from changed after the approval.
- * Locks the application row (FOR SHARE) so an approval cannot change under the caller.
+ * True when the application is `approved` and nothing it fills from was inserted, changed or
+ * deleted since the approval (the stored input fingerprint still matches). Locks the application
+ * row (FOR SHARE) so an approval cannot change under the caller. T-732 calls this at submit time.
  */
 export async function approvalIsCurrent(tx: Tx, applicationId: string): Promise<boolean> {
   const res = await tx.execute<{ current: boolean }>(sql`
-    SELECT (a.state = 'approved' AND a.state_changed_at IS NOT NULL AND NOT (
-             EXISTS (SELECT 1 FROM application_answers x
-                      WHERE x.application_id = a.id AND x.updated_at > a.state_changed_at)
-          OR EXISTS (SELECT 1 FROM application_drafts d
-                      WHERE d.application_id = a.id AND d.updated_at > a.state_changed_at)
-          OR EXISTS (SELECT 1 FROM answers s
-                      WHERE s.user_id = a.user_id AND s.updated_at > a.state_changed_at)
-          OR EXISTS (SELECT 1 FROM profile_answer_overrides o
-                      WHERE o.user_id = a.user_id AND o.profile_id = a.profile_id
-                        AND o.updated_at > a.state_changed_at)
-          OR EXISTS (SELECT 1 FROM files f
-                      WHERE f.user_id = a.user_id AND f.purpose = 'resume'
-                        AND f.updated_at > a.state_changed_at))) AS current
+    SELECT (a.state = 'approved' AND a.approval_inputs IS NOT NULL
+            AND a.approval_inputs = ${APPROVAL_INPUTS}) AS current
       FROM applications a
      WHERE a.id = ${applicationId}
      FOR SHARE OF a`);
