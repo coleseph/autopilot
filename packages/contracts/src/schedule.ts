@@ -92,6 +92,62 @@ export const SCHEDULED_JOBS = Object.freeze({
     staleAfterMs: 15 * MINUTE_MS,
     item: 'T-717',
   },
+  /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
+  'discovery.crawl': {
+    role: 'general',
+    everyMs: 5 * MINUTE_MS,
+    timeoutMs: 4 * MINUTE_MS,
+    item: 'T-301',
+  },
+  /** T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. */
+  'discovery.registry_health': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-304',
+  },
+  /** T-306: normalizes and enriches newly discovered jobs (model calls via the gateway). */
+  'discovery.enrich': {
+    role: 'general',
+    everyMs: 5 * MINUTE_MS,
+    timeoutMs: 4 * MINUTE_MS,
+    item: 'T-306',
+  },
+  /** T-308: embeds enriched jobs that have no current embedding. */
+  'discovery.embed_jobs': {
+    role: 'general',
+    everyMs: 5 * MINUTE_MS,
+    timeoutMs: 4 * MINUTE_MS,
+    item: 'T-308',
+  },
+  /** T-307: dedupe, freshness and ghost-job heuristics. */
+  'discovery.dedupe': {
+    role: 'general',
+    everyMs: HOUR_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-307',
+  },
+  /** T-504: polling fallback for mailboxes and Gmail watch renewal. */
+  'inbox.gmail_poll': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-504',
+  },
+  /** T-508: nightly re-sync of plans from Stripe for drifted accounts. */
+  'billing.reconcile': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-508',
+  },
+  /** T-508 section 8: reports metered usage to Stripe every 10 minutes (meter.ts). */
+  'billing.meter_report': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 8 * MINUTE_MS,
+    item: 'T-508',
+  },
 } as const satisfies Record<string, ScheduledJobSpec>);
 
 export type ScheduledJobName = keyof typeof SCHEDULED_JOBS;

@@ -3,7 +3,10 @@
  * stale check runs in the scheduler against registered jobs only, so a job not yet wired in a
  * deployment never alarms (no per-job alarm breaching from the first deploy).
  */
-import { SCHEDULER_CHECK_MISSING_MINUTES } from '@autopilot/observability/alert-rules';
+import {
+  SCHEDULER_CHECK_MISSING_MINUTES,
+  SCHEDULER_ROLES,
+} from '@autopilot/observability/alert-rules';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { build, nestedStacks } from './helpers.js';
@@ -36,15 +39,32 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
     });
   });
 
-  it('alarms when no scheduler check arrives, breaching on missing data', () => {
+  it('alarms per role when no scheduler check arrives, breaching on missing data', () => {
     const found = byMetric('SchedulerCheck');
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({
-      ComparisonOperator: 'LessThanThreshold',
-      Threshold: 1,
-      TreatMissingData: 'breaching',
-      Period: SCHEDULER_CHECK_MISSING_MINUTES * 60,
-    });
+    expect(found).toHaveLength(SCHEDULER_ROLES.length);
+    for (const role of SCHEDULER_ROLES) {
+      const a = found.find((p) =>
+        (p['Dimensions'] as { Name: string; Value: string }[] | undefined)?.some(
+          (d) => d.Name === 'Role' && d.Value === role,
+        ),
+      );
+      expect(a, role).toMatchObject({
+        ComparisonOperator: 'LessThanThreshold',
+        Threshold: 1,
+        TreatMissingData: 'breaching',
+        Period: SCHEDULER_CHECK_MISSING_MINUTES * 60,
+      });
+    }
+  });
+
+  it('alarms when a deployed service turns a scheduled job off', () => {
+    expect(byMetric('SchedulerDisabled')).toHaveLength(1);
+    expect(byMetric('SchedulerDisabled')[0]).toMatchObject({ Threshold: 1 });
+  });
+
+  it('alarms on a run that ignored its timeout', () => {
+    expect(byMetric('SchedulerAbandoned')).toHaveLength(1);
+    expect(byMetric('SchedulerAbandoned')[0]).toMatchObject({ Threshold: 1 });
   });
 
   it('has no per-job heartbeat alarms', () => {
@@ -53,7 +73,7 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
 
   it('feeds both alarms from metric filters on the log groups', () => {
     const filters = allFilters();
-    for (const event of ['scheduler.check', 'scheduler.stale']) {
+    for (const event of ['scheduler.check', 'scheduler.stale', 'scheduler.disabled']) {
       expect(
         filters.some((f) => f['FilterPattern'] === `{ $.event = "${event}" }`),
         event,
