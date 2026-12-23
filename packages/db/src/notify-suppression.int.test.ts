@@ -28,6 +28,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       return fn(c);
     });
 
+  /**
+   * Redeems a link the way the API does: system scope notification_unsubscribe and no user. The
+   * session's own scope and user are put back afterwards so the test can read what changed.
+   */
+  const unsub = async (c: pg.PoolClient, token: Buffer, kind: string) => {
+    const was = await c.query<{ s: string; u: string }>(
+      "SELECT current_setting('app.system_scope', true) AS s, current_setting('app.user_id', true) AS u",
+    );
+    await c.query("SELECT set_config('app.system_scope', 'notification_unsubscribe', true)");
+    await c.query("SELECT set_config('app.user_id', '', true)");
+    try {
+      return await c.query<{ ok: boolean }>('SELECT notify_unsubscribe($1, $2) AS ok', [
+        token,
+        kind,
+      ]);
+    } finally {
+      await c.query("SELECT set_config('app.system_scope', $1, true)", [was.rows[0]?.s ?? '']);
+      await c.query("SELECT set_config('app.user_id', $1, true)", [was.rows[0]?.u ?? '']);
+    }
+  };
+
   beforeAll(async () => {
     tdb = await createTestDatabase();
     for (const [id, n] of [
@@ -100,9 +121,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
         'INSERT INTO user_settings (user_id, notification_prefs) VALUES ($1, \'{"digestHour": 7}\')',
         [alice],
       );
-      const one = await c.query<{ ok: boolean }>("SELECT notify_unsubscribe($1, 'digest') AS ok", [
-        token,
-      ]);
+      const one = await unsub(c, token, 'digest');
       expect(one.rows[0]?.ok).toBe(true);
       const p1 = await c.query<{
         p: { kinds: Record<string, { email: boolean }>; digestHour: number };
@@ -110,7 +129,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       expect(p1.rows[0]?.p.kinds.digest).toEqual({ email: false });
       expect(p1.rows[0]?.p.kinds.needs_you).toBeUndefined();
       expect(p1.rows[0]?.p.digestHour).toBe(7);
-      await c.query("SELECT notify_unsubscribe($1, 'bogus')", [token]);
+      await unsub(c, token, 'bogus');
       const p2 = await c.query<{ p: { kinds: Record<string, { email: boolean }> } }>(
         'SELECT notification_prefs AS p FROM user_settings WHERE user_id = $1',
         [alice],
@@ -129,13 +148,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
         ['link', 'all'],
       ]);
       // An unknown token changes nothing and still answers true.
-      const unknown = await c.query<{ ok: boolean }>("SELECT notify_unsubscribe($1, 'all') AS ok", [
-        h(),
-      ]);
+      const unknown = await unsub(c, h(), 'all');
       expect(unknown.rows[0]?.ok).toBe(true);
-      const junk = await c.query<{ ok: boolean }>("SELECT notify_unsubscribe($1, 'all') AS ok", [
-        Buffer.alloc(3),
-      ]);
+      const junk = await unsub(c, Buffer.alloc(3), 'all');
       expect(junk.rows[0]?.ok).toBe(true);
     });
   });
@@ -145,7 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     await asWorker('notification_send', bob, async (c) => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
-      await c.query("SELECT notify_unsubscribe($1, 'needs_you')", [token]);
+      await unsub(c, token, 'needs_you');
       const p = await c.query<{ p: unknown }>(
         'SELECT notification_prefs AS p FROM user_settings WHERE user_id = $1',
         [bob],
@@ -160,7 +175,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
       await c.query('SELECT notify_unsub_rotate()');
-      await c.query("SELECT notify_unsubscribe($1, 'all')", [token]);
+      await unsub(c, token, 'all');
       const n = await c.query("SELECT 1 FROM audit_events WHERE action = 'notify.unsubscribed'");
       expect(n.rowCount).toBe(0);
     });
@@ -266,6 +281,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     });
     await asRole(tdb.pool, 'autopilot_app', alice, async (c) => {
       // The user-session role no longer redeems links (migration 0056); the API's system role does.
+      expect(await sqlState(c, "SELECT notify_unsubscribe($1, 'all')", [h()])).toBe('42501');
+    });
+    // Holding the worker role is not enough: only the API's redeem scope, with no user, may call it.
+    await asWorker('notification_send', null, async (c) => {
+      expect(await sqlState(c, "SELECT notify_unsubscribe($1, 'all')", [h()])).toBe('42501');
+    });
+    await asWorker('notification_unsubscribe', alice, async (c) => {
       expect(await sqlState(c, "SELECT notify_unsubscribe($1, 'all')", [h()])).toBe('42501');
     });
     await asWorker('notification_unsubscribe', null, async (c) => {
