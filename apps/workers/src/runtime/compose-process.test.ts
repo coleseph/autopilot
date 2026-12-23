@@ -71,14 +71,10 @@ describe('worker composition (T-701 AC 2)', () => {
     ]);
   });
 
-  it('staging uses no stand-in; resume import and board crawling are left off', () => {
+  it('staging uses no stand-in; the resume import runs, board crawling is left off', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
-    expect(general.composed.disabled).toEqual([
-      'discovery.crawl',
-      'discovery.registry_health',
-      'workflow.resume_import',
-    ]);
+    expect(general.composed.disabled).toEqual(['discovery.crawl', 'discovery.registry_health']);
     expect(privacy.composed.disabled).toEqual([]);
   });
 

@@ -1,13 +1,13 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import type { ActionResult } from '@autopilot/ui';
+import { revalidatePath } from 'next/cache';
 import { dismissInterview, scheduleInterview, thankYouSent } from '../../../lib/interviews-api.js';
-import { toIso } from '../../../lib/interviews-view.js';
+import { ERROR, NOTICE, toIso } from '../../../lib/interviews-view.js';
 import { requireSession } from '../../../lib/session.js';
 import type { SupportApiDeps } from '../../../lib/support-api.js';
 import { serverDeps } from '../../../lib/server-api.js';
 
-const PAGE = '/interviews';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function deps(): Promise<SupportApiDeps> {
@@ -19,20 +19,36 @@ const text = (form: FormData, key: string): string => {
   return typeof v === 'string' ? v.trim() : '';
 };
 
-export async function interviewAction(form: FormData): Promise<void> {
+const failed = (reason: string): ActionResult => ({
+  ok: false,
+  message: (Object.hasOwn(ERROR, reason) ? ERROR[reason] : ERROR.unavailable) ?? '',
+});
+
+/**
+ * Schedules, marks a thank-you sent, or removes one interview item. The result shows inline and as
+ * a toast, and the queue is re-read, so there is no redirect and the scroll position stays.
+ */
+export async function interviewAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
   await requireSession();
   const itemId = text(form, 'itemId');
   const action = text(form, 'action');
-  if (!ID.test(itemId)) redirect(`${PAGE}?error=invalid`);
+  if (!ID.test(itemId)) return failed('invalid');
   const d = await deps();
   let res;
   if (action === 'schedule') {
     const at = toIso(text(form, 'when'), text(form, 'offset'));
-    if (at === null) redirect(`${PAGE}?error=invalid`);
+    if (at === null) return failed('invalid');
     res = await scheduleInterview(d, itemId, at);
   } else if (action === 'thank_you') res = await thankYouSent(d, itemId);
   else if (action === 'dismiss') res = await dismissInterview(d, itemId);
-  else redirect(`${PAGE}?error=invalid`);
-  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=${action}`);
+  else return failed('invalid');
+  if (!res.ok) return failed(res.reason);
+  revalidatePath('/interviews');
+  return {
+    ok: true,
+    message: Object.hasOwn(NOTICE, action) ? (NOTICE[action] ?? 'Done.') : 'Done.',
+  };
 }
