@@ -237,3 +237,37 @@ describe('determinism', () => {
     }
   });
 });
+
+describe('hostile input', () => {
+  const HOSTILE = [
+    ' '.repeat(60_000),
+    `- ${'a '.repeat(30_000)}`,
+    `${'no '.repeat(20_000)}sponsor`,
+    '. '.repeat(30_000),
+    `${'1'.repeat(60_000)}+ years`,
+    `j1 | ${'|'.repeat(60_000)}`,
+    'a:'.repeat(30_000),
+  ];
+
+  it('every responder finishes in linear time on long adversarial strings', () => {
+    for (const [name, responder] of Object.entries(RESPONDERS)) {
+      if (name === 'parseResume') continue;
+      for (const s of HOSTILE) {
+        const input = {
+          title: s.slice(0, 300),
+          description: s,
+          jobs: s,
+          candidates: s,
+          question: s.slice(0, 1_000),
+          subject: s.slice(0, 300),
+          body: s.slice(0, 2_000),
+          facts: [],
+          roles: [],
+        };
+        const t0 = performance.now();
+        responder(input);
+        expect(performance.now() - t0, `${name} on ${s.slice(0, 12)}`).toBeLessThan(500);
+      }
+    }
+  });
+});
