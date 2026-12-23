@@ -4,13 +4,15 @@ import {
   check,
   doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { pk, timestamps } from './columns.js';
+import { pk, timestamps, TZ } from './columns.js';
 import { jobs } from './discovery.js';
 import { users } from './identity.js';
 import { profiles } from './profiles.js';
@@ -43,5 +45,59 @@ export const matches = pgTable(
       .on(t.userId, t.profileId, t.score.desc(), t.jobId)
       .where(sql`status = 'scored' and score is not null`),
     check('matches_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
+  ],
+);
+
+/**
+ * posting_reports (user, CO-16 TM-DSC-02). Retention: with the job. One row per user per posting
+ * the user reported as a scam or otherwise bad. The reason is a closed list; the note is the
+ * user's own words (at most 500 characters), read only by that user and by the review process
+ * through support access. A report hides the posting for this user.
+ */
+export const postingReports = pgTable(
+  'posting_reports',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }), // S0
+    reason: text('reason').notNull(), // S1
+    note: text('note'), // S1 F
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('posting_reports_user_job_key').on(t.userId, t.jobId),
+    index('posting_reports_job_idx').on(t.jobId),
+    check(
+      'posting_reports_reason_ck',
+      sql`${t.reason} in ('scam', 'fake_company', 'asks_for_payment', 'other')`,
+    ),
+    check('posting_reports_note_ck', sql`${t.note} is null or char_length(${t.note}) <= 500`),
+  ],
+);
+
+/**
+ * posting_report_flags (global, CO-16). Retention: with the job. How many distinct users have
+ * reported a posting, kept by a trigger on posting_reports so nobody reads across users. A row
+ * with `flagged_at` set is queued for human review; the posting is never deleted automatically.
+ * It holds a count and a timestamp, no user id.
+ */
+export const postingReportFlags = pgTable(
+  'posting_report_flags',
+  {
+    id: pk(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }), // S0
+    reportCount: integer('report_count').notNull(), // S0
+    flaggedAt: timestamp('flagged_at', TZ), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('posting_report_flags_job_key').on(t.jobId),
+    check('posting_report_flags_count_ck', sql`${t.reportCount} >= 1`),
   ],
 );

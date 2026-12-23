@@ -77,6 +77,7 @@ import {
   storiesHide,
 } from './interviews';
 import { needsYouList, needsYouResolve } from './needs-you';
+import { postingsReport } from './postings';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
@@ -223,6 +224,7 @@ export const routes = {
   'interviews.prepPackRegenerate': interviewsPrepPackRegenerate,
   'stories.edit': storiesEdit,
   'stories.hide': storiesHide,
+  'postings.report': postingsReport,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,

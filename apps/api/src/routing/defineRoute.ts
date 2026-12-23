@@ -32,6 +32,8 @@ const RATE_LIMITS = {
   optout: { max: 5, timeWindow: '1 hour' },
   /** Server-side document rendering (T-704): synchronous CPU work on every request. */
   render: { max: 10, timeWindow: '1 minute' },
+  /** Posting reports (CO-16): a person reports a handful of postings, never dozens. */
+  report: { max: 20, timeWindow: '1 hour' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;

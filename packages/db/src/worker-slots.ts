@@ -1,6 +1,6 @@
 /**
  * Worker slots (T-702, executor identity). Run under system scope `worker_slots` through the
- * `app_worker_slot_*` SECURITY DEFINER functions (migration 0075); the worker role has no privilege on
+ * `app_worker_slot_*` SECURITY DEFINER functions (migration 0076); the worker role has no privilege on
  * the table. A task takes the lowest free slot of its role, renews the lease on a timer and gives the
  * slot back on shutdown; every renew, release and sweep finish is fenced on the lease id, so a stale
  * holder's late call changes nothing. A surviving task sweeps slots nobody holds any more.
