@@ -105,7 +105,7 @@ REQ = {
     "V1.2.4": (["T-101", "T-003"], "Drizzle parameterised queries; Semgrep bans sql.raw / string-built SQL outside packages/db."),
     "V1.2.5": (["T-203", "T-402", "T-003"], "No shell: parsers and renderers are libraries or execFile with fixed argv; Semgrep bans child_process.exec."),
     "V1.2.9": (["T-205", "T-501"], "Lexicon regexes are built from escaped phrases; Gmail filter queries escape operators."),
-    "V1.3.1": (["T-412", "T-606"], "Rich-text edits are stored as structured text or Markdown and rendered through an allowlist sanitizer."),
+    "V1.3.1": (None, "No rich-text, WYSIWYG or HTML input anywhere: every user text field is plain text that React renders as text (apps/web/src/lib/asvs-encoding.test.ts). Re-open if a rich-text editor is added."),
     "V1.3.2": (["T-003", "T-408"], "ESLint no-eval/no-implied-eval/no-new-func; MV3 forbids remote code."),
     "V1.3.3": (["T-501", "T-402"], "Filter XML built with an XML writer; renderer inputs are plain text."),
     "V1.3.4": (["T-109"], "SVG uploads rejected."),
@@ -167,6 +167,9 @@ REQ = {
 }
 
 NA = {
+    # T-510 G1 batch 3: not applicable as built.
+    "V4.4": "No WebSocket anywhere: voice practice uploads recorded audio and transcribes it with Amazon Transcribe batch jobs (ADR-0019), so no browser audio streams to our API. Re-open if streaming is added.",
+    "V10.2.2": "Each OAuth client talks to exactly one authorization server: Gmail connect only to Google, sign-in only to WorkOS (which brokers Google sign-in), so no mix-up is possible.",
     # T-510 G1 batch 1: not applicable by the T-103 design.
     "V6.1.2": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
     "V6.2.1": "Password sign-in is disabled in the WorkOS environment (T-103 design section 3; checkWorkOsSettings, verified on staging per docs/runbooks/auth-staging.md). Re-open if an ADR ever enables passwords.",
