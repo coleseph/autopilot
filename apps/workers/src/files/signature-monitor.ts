@@ -38,9 +38,12 @@ export function startSignatureMonitor(
   const tick = (): void => {
     if (busy) return;
     busy = true;
-    void pollSignatureAge(scanner).finally(() => {
-      busy = false;
-    });
+    // pollSignatureAge never rejects: it reports nothing for a scanner that cannot be asked.
+    pollSignatureAge(scanner)
+      .catch(() => null)
+      .finally(() => {
+        busy = false;
+      });
   };
   tick();
   const timer = setInterval(tick, intervalMs);
