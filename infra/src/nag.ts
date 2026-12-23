@@ -275,6 +275,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason:
       'Vendor-issued API keys and OAuth clients rotate at the vendor (docs/runbooks/infra.md); the DB secret rotates every 30 days.',
   },
+  {
+    path: 'Mail/Vapid',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'The VAPID key pair identifies this application server to the browsers push services. Replacing it ' +
+      'drops every existing push subscription, so it is replaced by hand when a key is exposed (docs/runbooks/notify-mail.md).',
+  },
 ];
 
 function matches(stack: Stack, node: IConstruct, pattern: string): boolean {

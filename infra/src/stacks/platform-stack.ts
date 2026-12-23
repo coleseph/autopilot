@@ -49,6 +49,8 @@ export class PlatformStack extends Stack {
   public readonly edge: Edge;
   public readonly registry: Registry;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
+  /** Where alarms go; the mail stack's dead-letter alarm uses it. */
+  public readonly alarmTopic: sns.ITopic;
   private readonly fixedAzs: string[];
 
   constructor(scope: Construct, id: string, props: PlatformStackProps) {
@@ -212,6 +214,7 @@ export class PlatformStack extends Stack {
       logGroups: Object.values(this.compute.logGroups),
       loadBalancer: this.edge.loadBalancer,
     });
+    this.alarmTopic = observability.topic;
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
     cache.alarms(config.name, observability.topic);
     runnerNetwork?.dropAlarm.addAlarmAction(new SnsAction(observability.topic));

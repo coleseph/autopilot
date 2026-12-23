@@ -26,7 +26,11 @@ export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp 
 }
 
 export function allStacks(built: BuiltApp): Stack[] {
-  return Object.values(built.stacks).flatMap((s) => [s.platform, s.ci]);
+  return Object.values(built.stacks).flatMap((s) => [
+    s.platform,
+    s.ci,
+    ...(s.mail ? [s.mail] : []),
+  ]);
 }
 
 export type CfnResource = { Type: string; Properties?: Record<string, unknown> };

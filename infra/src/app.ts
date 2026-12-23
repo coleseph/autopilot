@@ -4,11 +4,19 @@ import { loadConfig, type EnvName, type Lookup } from './config.js';
 import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
+import { MailStack } from './stacks/mail-stack.js';
 import { PlatformStack } from './stacks/platform-stack.js';
+
+export interface BuiltStacks {
+  readonly platform: PlatformStack;
+  readonly ci: CiStack;
+  /** Notification email (T-717 part 5); only when the environment names a sending domain. */
+  readonly mail: MailStack | undefined;
+}
 
 export interface BuiltApp {
   readonly app: App;
-  readonly stacks: Record<EnvName, { readonly platform: PlatformStack; readonly ci: CiStack }>;
+  readonly stacks: Record<EnvName, BuiltStacks>;
 }
 
 /**
@@ -28,7 +36,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const rawImages = read('images');
   const images = rawImages === undefined ? undefined : parseImageDigests(rawImages);
 
-  const build = (name: EnvName): { platform: PlatformStack; ci: CiStack } => {
+  const build = (name: EnvName): BuiltStacks => {
     const config = loadConfig(name, read);
     const env = { account: config.account, region: config.region };
     const platform = new PlatformStack(app, `Autopilot-${name}-platform`, {
@@ -45,12 +53,23 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       description: `Autopilot ${name}: GitHub OIDC deploy role`,
       terminationProtection: true,
     });
-    for (const stack of [platform, ci]) {
+    const mail =
+      config.mailDomain === undefined
+        ? undefined
+        : new MailStack(app, `Autopilot-${name}-mail`, {
+            env,
+            config,
+            alarmTopic: platform.alarmTopic,
+            secretsKey: platform.keys.secrets,
+            description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
+            terminationProtection: name === 'prod',
+          });
+    for (const stack of [platform, ci, ...(mail ? [mail] : [])]) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
       applySuppressions(stack, name);
     }
-    return { platform, ci };
+    return { platform, ci, mail };
   };
 
   const stacks = { dev: build('dev'), prod: build('prod') };
