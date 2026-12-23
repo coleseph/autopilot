@@ -1,0 +1,324 @@
+/**
+ * The per-environment deploy sequence (T-702 section 8), kept out of YAML so its ordering and its
+ * rollback are unit-tested. The workflow only authenticates, builds and pushes, then runs this.
+ *
+ *   platform stack (migrate task definition, infra) → migrate task (exit 0 or stop)
+ *   → services stack (CloudFormation waits for steady state; the circuit breaker rolls a bad task back)
+ *   → smoke test → record last good digests
+ *   on smoke failure: redeploy the services stack with the last good digests, then fail.
+ *
+ * The schema stays migrated on a rollback: migrations are expand/contract, so the previous release
+ * runs on it (CLAUDE.md). No credential is read here; AWS access comes from the runner's OIDC session.
+ */
+import { z } from 'zod';
+import {
+  clusterName,
+  deployParameterPrefix,
+  migrateFamily,
+  migrateLogGroupName,
+  platformStackName,
+  servicesStackName,
+} from '../../infra/src/names.ts';
+import { formatSmoke, smoke, type SmokeResult } from './smoke.ts';
+
+const Digest = z.string().regex(/^sha256:[0-9a-f]{64}$/u, 'image must be a sha256 digest');
+
+export const ImagesSchema = z.strictObject({
+  api: Digest,
+  workers: Digest,
+  web: Digest,
+  admin: Digest,
+  clamav: Digest,
+});
+export type Images = z.infer<typeof ImagesSchema>;
+
+export const LastGoodSchema = z.strictObject({
+  images: ImagesSchema,
+  commit: z.string().regex(/^[0-9a-f]{7,40}$/u),
+  at: z.iso.datetime(),
+});
+export type LastGood = z.infer<typeof LastGoodSchema>;
+
+export type DeployEnv = 'dev' | 'staging' | 'prod';
+
+export interface Exec {
+  (
+    cmd: string,
+    args: readonly string[],
+    opts?: { cwd?: string },
+  ): Promise<{
+    code: number;
+    stdout: string;
+    stderr: string;
+  }>;
+}
+
+export interface DeployInput {
+  readonly env: DeployEnv;
+  readonly images: Images;
+  readonly commit: string;
+  readonly domain: string;
+  readonly infraDir: string;
+  readonly exec: Exec;
+  readonly log: (line: string) => void;
+  readonly now?: () => Date;
+  readonly smokeFn?: (o: { apiOrigin: string; appOrigin: string }) => Promise<SmokeResult>;
+}
+
+export class DeployError extends Error {
+  constructor(
+    readonly step: string,
+    message: string,
+  ) {
+    super(`${step}: ${message}`);
+    this.name = 'DeployError';
+  }
+}
+
+export const lastGoodName = (env: string): string => `${deployParameterPrefix(env)}/last-good`;
+
+async function must(
+  input: DeployInput,
+  step: string,
+  cmd: string,
+  args: readonly string[],
+  cwd?: string,
+): Promise<string> {
+  const r = await input.exec(cmd, args, cwd === undefined ? undefined : { cwd });
+  if (r.code !== 0) {
+    throw new DeployError(step, `${cmd} exited ${String(r.code)}: ${r.stderr.trim().slice(-500)}`);
+  }
+  return r.stdout;
+}
+
+const StackOutputs = z.array(z.strictObject({ OutputKey: z.string(), OutputValue: z.string() }));
+
+async function platformOutputs(input: DeployInput): Promise<Record<string, string>> {
+  const out = await must(input, 'read platform outputs', 'aws', [
+    'cloudformation',
+    'describe-stacks',
+    '--stack-name',
+    platformStackName(input.env),
+    '--query',
+    'Stacks[0].Outputs',
+    '--output',
+    'json',
+  ]);
+  return Object.fromEntries(
+    StackOutputs.parse(JSON.parse(out)).map((o) => [o.OutputKey, o.OutputValue]),
+  );
+}
+
+function cdkDeploy(input: DeployInput, stack: string, images: Images): Promise<string> {
+  return must(
+    input,
+    `cdk deploy ${stack}`,
+    'pnpm',
+    [
+      'exec',
+      'cdk',
+      'deploy',
+      stack,
+      '--exclusively',
+      '--require-approval',
+      'never',
+      '-c',
+      `images=${JSON.stringify(images)}`,
+    ],
+    input.infraDir,
+  );
+}
+
+const RunTask = z.object({
+  tasks: z.array(z.object({ taskArn: z.string() })),
+  failures: z.array(z.object({ reason: z.string().optional() })),
+});
+const DescribeTasks = z.object({
+  tasks: z.array(
+    z.object({
+      stoppedReason: z.string().optional(),
+      containers: z.array(
+        z.object({ exitCode: z.number().optional(), reason: z.string().optional() }),
+      ),
+    }),
+  ),
+});
+const LogEvents = z.object({ events: z.array(z.object({ message: z.string() })) });
+
+/** Runs the migrate task once and requires exit code 0 (AC 3). Returns the log lines it printed. */
+export async function runMigrate(input: DeployInput): Promise<string[]> {
+  const outputs = await platformOutputs(input);
+  const subnets = outputs['PrivateSubnetIds'];
+  const sg = outputs['MigrateSecurityGroupId'];
+  if (subnets === undefined || sg === undefined)
+    throw new DeployError(
+      'migrate',
+      'platform stack lacks PrivateSubnetIds or MigrateSecurityGroupId',
+    );
+  const cluster = clusterName(input.env);
+  const started = RunTask.parse(
+    JSON.parse(
+      await must(input, 'migrate: run task', 'aws', [
+        'ecs',
+        'run-task',
+        '--cluster',
+        cluster,
+        '--task-definition',
+        migrateFamily(input.env),
+        '--launch-type',
+        'FARGATE',
+        '--count',
+        '1',
+        '--started-by',
+        `deploy-${input.commit.slice(0, 7)}`,
+        '--network-configuration',
+        `awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${sg}],assignPublicIp=DISABLED}`,
+        '--output',
+        'json',
+      ]),
+    ),
+  );
+  const taskArn = started.tasks[0]?.taskArn;
+  if (taskArn === undefined || started.failures.length > 0)
+    throw new DeployError(
+      'migrate',
+      `could not start: ${started.failures[0]?.reason ?? 'no task'}`,
+    );
+  await must(input, 'migrate: wait', 'aws', [
+    'ecs',
+    'wait',
+    'tasks-stopped',
+    '--cluster',
+    cluster,
+    '--tasks',
+    taskArn,
+  ]);
+  const described = DescribeTasks.parse(
+    JSON.parse(
+      await must(input, 'migrate: describe', 'aws', [
+        'ecs',
+        'describe-tasks',
+        '--cluster',
+        cluster,
+        '--tasks',
+        taskArn,
+        '--output',
+        'json',
+      ]),
+    ),
+  );
+  const container = described.tasks[0]?.containers[0];
+  const taskId = taskArn.split('/').at(-1) ?? '';
+  const logs = LogEvents.parse(
+    JSON.parse(
+      await must(input, 'migrate: logs', 'aws', [
+        'logs',
+        'get-log-events',
+        '--log-group-name',
+        migrateLogGroupName(input.env),
+        '--log-stream-name',
+        `migrate/migrate/${taskId}`,
+        '--limit',
+        '100',
+        '--output',
+        'json',
+      ]),
+    ),
+  );
+  const lines = logs.events.map((e) => e.message);
+  for (const line of lines) input.log(`  migrate: ${line}`);
+  if (container?.exitCode !== 0) {
+    throw new DeployError(
+      'migrate',
+      `exit code ${String(container?.exitCode)} (${container?.reason ?? described.tasks[0]?.stoppedReason ?? 'no reason'}); services were not changed`,
+    );
+  }
+  return lines;
+}
+
+async function readLastGood(input: DeployInput): Promise<LastGood | undefined> {
+  const r = await input.exec('aws', [
+    'ssm',
+    'get-parameter',
+    '--name',
+    lastGoodName(input.env),
+    '--query',
+    'Parameter.Value',
+    '--output',
+    'text',
+  ]);
+  if (r.code !== 0) {
+    if (r.stderr.includes('ParameterNotFound')) return undefined;
+    throw new DeployError('last good', `could not read: ${r.stderr.trim().slice(-300)}`);
+  }
+  return LastGoodSchema.parse(JSON.parse(r.stdout.trim()));
+}
+
+export async function deploy(input: DeployInput): Promise<void> {
+  const { env, images, log } = input;
+  const steps = (s: string): void => {
+    log(`[${env}] ${s}`);
+  };
+  const previous = await readLastGood(input);
+  steps(`platform stack ${platformStackName(env)}`);
+  await cdkDeploy(input, platformStackName(env), images);
+  steps('migrate task');
+  await runMigrate(input);
+  steps(`services stack ${servicesStackName(env)}`);
+  try {
+    await cdkDeploy(input, servicesStackName(env), images);
+  } catch (err) {
+    // CloudFormation already rolled the failed update back (circuit breaker); nothing to redo.
+    throw new DeployError(
+      'services',
+      `${err instanceof Error ? err.message : 'deploy failed'} (rolled back by CloudFormation)`,
+    );
+  }
+  steps('smoke test');
+  const origins = {
+    apiOrigin: `https://api.${input.domain}`,
+    appOrigin: `https://app.${input.domain}`,
+  };
+  const result = await (input.smokeFn ?? smoke)(origins);
+  log(formatSmoke(result));
+  if (!result.ok) {
+    if (previous === undefined)
+      throw new DeployError('smoke', 'failed and there is no last good release to roll back to');
+    steps(`smoke failed: rolling services back to ${previous.commit.slice(0, 7)}`);
+    await cdkDeploy(input, servicesStackName(env), previous.images);
+    throw new DeployError(
+      'smoke',
+      `failed; services rolled back to ${previous.commit.slice(0, 7)}`,
+    );
+  }
+  const record: LastGood = {
+    images,
+    commit: input.commit,
+    at: (input.now?.() ?? new Date()).toISOString(),
+  };
+  await must(input, 'record last good', 'aws', [
+    'ssm',
+    'put-parameter',
+    '--name',
+    lastGoodName(env),
+    '--type',
+    'String',
+    '--overwrite',
+    '--value',
+    JSON.stringify(LastGoodSchema.parse(record)),
+  ]);
+  steps(`done: ${input.commit.slice(0, 7)} is the last good release`);
+}
+
+/** The planned steps, printed instead of run when DEPLOY_DRY_RUN=1 (CI checks the sequence). */
+export function plan(env: DeployEnv, domain: string): string[] {
+  return [
+    `read ${lastGoodName(env)}`,
+    `cdk deploy ${platformStackName(env)} --exclusively -c images=<digests>`,
+    `ecs run-task ${migrateFamily(env)} on ${clusterName(env)}; require exit code 0`,
+    `cdk deploy ${servicesStackName(env)} --exclusively -c images=<digests>`,
+    `smoke https://api.${domain}/readyz, https://app.${domain}/login, https://app.${domain}/readyz`,
+    `on smoke failure: cdk deploy ${servicesStackName(env)} with the last good digests, then fail`,
+    `write ${lastGoodName(env)}`,
+  ];
+}

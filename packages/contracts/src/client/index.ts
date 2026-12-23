@@ -205,6 +205,10 @@ export function createClient(opts: ClientOptions) {
       vapidKey: (...a: ArgsTuple<R['notifications.vapidKey']>) =>
         callRoute(routes['notifications.vapidKey'], a[0], opts),
     },
+    notify: {
+      unsubscribe: (...a: ArgsTuple<R['notify.unsubscribe']>) =>
+        callRoute(routes['notify.unsubscribe'], a[0], opts),
+    },
     onboarding: {
       get: (...a: ArgsTuple<R['onboarding.get']>) =>
         callRoute(routes['onboarding.get'], a[0], opts),

@@ -4,7 +4,14 @@
  * loop (AC 3).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createDataAccess, enqueueOutbox, type DataAccess } from '@autopilot/db';
+import {
+  createDataAccess,
+  enqueueOutbox,
+  redeemUnsubscribe,
+  type DataAccess,
+  type Hmac,
+  type NotifyKind,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -47,22 +54,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
     );
   }
   const drain = () => drainOutboxOnce(data, notifyHandlers(deps));
-  const redeemAsApp = async (hash: Uint8Array, kind: string): Promise<void> => {
-    const c = await tdb.pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query('SET LOCAL ROLE autopilot_app');
-      await c.query('SELECT notify_unsubscribe($1, $2)', [Buffer.from(hash), kind]);
-      await c.query('COMMIT');
-    } finally {
-      c.release();
-    }
-  };
-  const bounce = (type: 'Permanent' | 'Transient', to = address) =>
+  const redeemAsApi = (hash: Uint8Array, kind: NotifyKind | 'all'): Promise<void> =>
+    data.withSystemTx(
+      { scope: 'notification_unsubscribe', reason: 'test redeem', traceId: 'test-unsub' },
+      (tx) => redeemUnsubscribe(tx, hash as Hmac, kind),
+    );
+  const bounce = (type: 'Permanent' | 'Transient', to = address, id = 'ses-msg-1') =>
     parseSesEvent(
       JSON.stringify({
         eventType: 'Bounce',
-        mail: { messageId: 'ses-msg-1' },
+        mail: { messageId: id },
         bounce: { bounceType: type, bouncedRecipients: [{ emailAddress: to }] },
       }),
     );
@@ -127,7 +128,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
     await drain();
     expect(mail.sent).toHaveLength(1);
     const token = mail.sent[0]?.unsubscribeToken ?? '';
-    await redeemAsApp(tokenHash(keys[1] as NotifyKey, token), 'needs_you');
+    await redeemAsApi(tokenHash(keys[1] as NotifyKey, token), 'needs_you');
     await enqueue();
     await drain();
     expect(mail.sent).toHaveLength(1);
@@ -235,8 +236,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
     const outcomes = [];
     for (let i = 0; i < 3; i++)
       outcomes.push(
-        ...(await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test'))),
+        ...(await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test', `m-${i}`))),
       );
+    // A redelivery of the third message adds nothing (still one suppression, no extra count).
+    await handleSesEvent({ data, keys }, bounce('Transient', 's@example.test', 'm-2'));
     expect(outcomes).toEqual(['soft_bounce', 'soft_bounce', 'soft_bounce_suppressed']);
     const { rows } = await tdb.pool.query<{ reason: string }>(
       'SELECT reason FROM email_suppressions ORDER BY reason',

@@ -6,6 +6,11 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  PageHeader,
+  Select,
+  StatGroup,
+  StatTile,
+  Textarea,
   VisuallyHidden,
 } from '@autopilot/ui';
 import type { Metadata } from 'next';
@@ -59,7 +64,7 @@ function AnswerField({ item }: { item: NeedsYouItem }) {
     return (
       <label htmlFor={id}>
         Your answer{' '}
-        <select id={id} name="text" required defaultValue="">
+        <Select id={id} name="text" required defaultValue="">
           <option value="" disabled>
             Choose one
           </option>
@@ -68,14 +73,14 @@ function AnswerField({ item }: { item: NeedsYouItem }) {
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     );
   }
   return (
     <>
       <label htmlFor={id}>Your answer</label>
-      <textarea
+      <Textarea
         id={id}
         name="text"
         rows={4}
@@ -234,8 +239,18 @@ async function QueueSections() {
       </>
     );
   }
+  const count = (s: TodayView['oneTap']): string => String(s.entries.length + s.more);
   return (
     <>
+      <StatGroup>
+        <StatTile label="Ready to review" value={count(view.oneTap)} href="#one-tap-heading" />
+        <StatTile
+          label="Interviews to schedule"
+          value={count(view.interviews)}
+          href="#interviews-heading"
+        />
+        <StatTile label="Follow-ups due" value={count(view.followUps)} href="#follow-ups-heading" />
+      </StatGroup>
       <QueueSection
         id="one-tap-heading"
         heading="Ready to review"
@@ -280,7 +295,15 @@ export default async function TodayPage({ searchParams }: Props) {
   const q = await searchParams;
   return (
     <>
-      <h1>Today</h1>
+      <PageHeader
+        title="Today"
+        description="What needs you, what is ready, and what is waiting."
+        actions={
+          <a className="ap-button" href="/applications">
+            All applications
+          </a>
+        }
+      />
       <Banner error={one(q.error)} notice={one(q.notice)} />
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>
         <NeedsYouSection />

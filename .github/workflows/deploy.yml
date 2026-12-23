@@ -1,0 +1,134 @@
+# Deploys main to dev after `ci` passes (T-702 section 8; docs/runbooks/deploy.md).
+# One path for infrastructure and images, so they never race: infra.yml only checks, this deploys.
+# AWS access is GitHub OIDC only (ADR-0001), as the protected `dev` environment on refs/heads/main.
+# Staging and prod promotion (by digest, from the previous environment's registry) is part 4c.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit sha on main to deploy (default: the dispatched ref)'
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/deploy.yml'
+      - 'tools/deploy/**'
+      - 'deploy/clamav.ref'
+      - 'infra/src/names.ts'
+
+permissions:
+  contents: read
+
+env:
+  CDK_DISABLE_CLI_TELEMETRY: 'true'
+
+jobs:
+  # No AWS: prints the planned steps, so a change to the sequence is visible in review.
+  plan:
+    name: deploy plan (dry run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Plan
+        env:
+          DEPLOY_DRY_RUN: '1'
+          DEPLOY_ENV: dev
+          DEPLOY_DOMAIN: dev.example.test
+        run: pnpm exec tsx tools/deploy/main.ts deploy
+
+  dev:
+    name: deploy dev
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)) &&
+      vars.AWS_DEV_ACCOUNT_ID != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      checks: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      REGISTRY: ${{ vars.AWS_DEV_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+      DEPLOY_ENV: dev
+      DEPLOY_DOMAIN: ${{ vars.AWS_DEV_DOMAIN }}
+      CDK_DEV_ACCOUNT: ${{ vars.AWS_DEV_ACCOUNT_ID }}
+      CDK_DEV_CERTIFICATE_ARN: ${{ vars.AWS_DEV_CERTIFICATE_ARN }}
+      CDK_DEV_ALERT_EMAIL: ${{ vars.AWS_DEV_ALERT_EMAIL }}
+      CDK_DEV_DOMAIN: ${{ vars.AWS_DEV_DOMAIN }}
+      CDK_DEV_ADMIN_CERTIFICATE_ARN: ${{ vars.AWS_DEV_ADMIN_CERTIFICATE_ARN }}
+      CDK_DEV_WORKOS_CLIENT_ID: ${{ vars.AWS_DEV_WORKOS_CLIENT_ID }}
+      CDK_DEV_WORKOS_STAFF_ORG_ID: ${{ vars.AWS_DEV_WORKOS_STAFF_ORG_ID }}
+      CDK_DEV_STAFF_EMAIL_DOMAIN: ${{ vars.AWS_DEV_STAFF_EMAIL_DOMAIN }}
+      CDK_DEV_HARDWARE_KEY_AAGUIDS: ${{ vars.AWS_DEV_HARDWARE_KEY_AAGUIDS }}
+      CDK_DEV_BREAKGLASS_REVIEW: ${{ vars.AWS_DEV_BREAKGLASS_REVIEW }}
+      CDK_DEV_EXTENSION_REDIRECT_URIS: ${{ vars.AWS_DEV_EXTENSION_REDIRECT_URIS }}
+    steps:
+      # Audit, not block, until the first real run lists the endpoints (Docker Hub, ECR, AWS, npm).
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # workflow_run: main's tip when the trigger fired (never the triggering run's own head); dispatch:
+          # the commit typed in. verify-commit.sh below requires either one to be on main with ci green.
+          ref: ${{ inputs.commit || github.sha }}
+      # Before any AWS credential: a sha can name a PR head or a fork commit, and the OIDC role trusts
+      # this workflow on main whatever commit it was pointed at.
+      - name: Verify the commit is on main and passed ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: COMMIT="$(git rev-parse HEAD)" tools/deploy/verify-commit.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_DEV_ACCOUNT_ID }}:role/autopilot-dev-github-deploy
+          role-session-name: autopilot-dev-${{ github.run_id }}
+          aws-region: us-east-1
+      - name: Registry login
+        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+      - name: Build, push and scan the images
+        id: images
+        run: |
+          GIT_SHA="$(git rev-parse HEAD)"
+          export GIT_SHA
+          images="$(tools/deploy/push-images.sh)"
+          echo "sha=$GIT_SHA" >> "$GITHUB_OUTPUT"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+      - name: Deploy (platform, migrate, services, smoke, rollback)
+        env:
+          DEPLOY_IMAGES: ${{ steps.images.outputs.images }}
+          DEPLOY_COMMIT: ${{ steps.images.outputs.sha }}
+        run: pnpm exec tsx tools/deploy/main.ts deploy

@@ -68,6 +68,9 @@ configured` with what stays off):
   `notify.ses_events` job drains the bounce queue. With none, dev and test deliver to memory and any
   other environment leaves the `notify.*` topics unhandled (`notify.*` in the boot warning); the
   outbox keeps the rows. See `notify-mail.md`.
+  Outside prod the senders reach only test recipients: `NOTIFY_ALLOW_EMAILS` (addresses or
+  `@domain`, comma list) for email and `NOTIFY_ALLOW_USER_IDS` (user ids) for push. Unset means
+  nobody; a malformed entry stops the boot. Prod ignores both.
 
 ## Account deletion hooks (T-701 part 1e)
 

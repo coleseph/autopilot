@@ -93,6 +93,7 @@ import {
   optOut,
   outreachRunsStart,
 } from './outreach';
+import { notifyUnsubscribe } from './notify';
 import {
   supportActivity,
   supportGrantsCreate,
@@ -179,6 +180,7 @@ export const routes = {
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
+  'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,

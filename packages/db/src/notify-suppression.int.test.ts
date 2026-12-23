@@ -96,7 +96,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     await asWorker('notification_send', alice, async (c) => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query(
         'INSERT INTO user_settings (user_id, notification_prefs) VALUES ($1, \'{"digestHour": 7}\')',
         [alice],
@@ -146,7 +145,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     await asWorker('notification_send', bob, async (c) => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query("SELECT notify_unsubscribe($1, 'needs_you')", [token]);
       const p = await c.query<{ p: unknown }>(
         'SELECT notification_prefs AS p FROM user_settings WHERE user_id = $1',
@@ -162,7 +160,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
       await c.query('SELECT notify_unsub_rotate()');
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query("SELECT notify_unsubscribe($1, 'all')", [token]);
       const n = await c.query("SELECT 1 FROM audit_events WHERE action = 'notify.unsubscribed'");
       expect(n.rowCount).toBe(0);
@@ -209,10 +206,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
   it('suppresses an address after three soft bounces in seven days, not before', async () => {
     const addr = h();
     await asWorker('notification_suppress', null, async (c) => {
-      const r1 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
-      const r2 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+      const m = [h(), h(), h()];
+      const r1 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[0],
+      ]);
+      // The same SES message again (a queue redelivery) adds nothing.
+      await c.query('SELECT notify_soft_bounce($1, $2, 1)', [addr, m[0]]);
+      await c.query('SELECT notify_soft_bounce($1, $2, 1)', [addr, m[0]]);
+      const r2 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[1],
+      ]);
       expect([r1.rows[0]?.n, r2.rows[0]?.n]).toEqual([false, false]);
-      const r3 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+      const r3 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[2],
+      ]);
       expect(r3.rows[0]?.n).toBe(true);
       await c.query('RESET ROLE');
       const row = await c.query<{ reason: string }>(
@@ -223,12 +233,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     });
   });
 
+  it('keeps the previous two-argument soft bounce callable during a rollout (expand/contract)', async () => {
+    const addr = h();
+    await asWorker('notification_suppress', null, async (c) => {
+      const out: (boolean | undefined)[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const r = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+        out.push(r.rows[0]?.n);
+      }
+      // The old form counts every call, as before; only the new form is idempotent per message.
+      expect(out).toEqual([false, false, true]);
+    });
+  });
+
   it('refuses suppression calls from the wrong scope or the app role', async () => {
     await asWorker('notification_send', null, async (c) => {
       expect(await sqlState(c, "SELECT notify_suppress($1, 'hard_bounce', NULL, 1)", [h()])).toBe(
         '42501',
       );
-      expect(await sqlState(c, 'SELECT notify_soft_bounce($1, 1)', [h()])).toBe('42501');
+      expect(await sqlState(c, 'SELECT notify_soft_bounce($1, $2, 1)', [h(), h()])).toBe('42501');
     });
     await asWorker('notification_suppress', alice, async (c) => {
       expect(await sqlState(c, "SELECT notify_suppress($1, 'hard_bounce', NULL, 1)", [h()])).toBe(
@@ -241,8 +264,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       );
       expect(await sqlState(c, 'SELECT notify_is_suppressed($1)', [[h()]])).toBe('42501');
     });
-    await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+    await asRole(tdb.pool, 'autopilot_app', alice, async (c) => {
+      // The user-session role no longer redeems links (migration 0056); the API's system role does.
       expect(await sqlState(c, "SELECT notify_unsubscribe($1, 'all')", [h()])).toBe('42501');
+    });
+    await asWorker('notification_unsubscribe', null, async (c) => {
+      const r = await c.query<{ ok: boolean }>("SELECT notify_unsubscribe($1, 'all') AS ok", [h()]);
+      expect(r.rows[0]?.ok).toBe(true);
     });
   });
 });
