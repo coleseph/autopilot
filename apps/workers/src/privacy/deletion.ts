@@ -25,6 +25,7 @@ export const USER_OBJECT_PREFIXES = [
   'exports-tmp/{id}/',
   'traces/{id}/',
   'audio/{id}/',
+  'review/users/{id}/', // T-716 infected copies kept for review in quarantine
 ] as const;
 
 export interface ObjectEraser {

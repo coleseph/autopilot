@@ -4,6 +4,7 @@ import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '../../../../lib/session.js';
 import { getReviewSource } from '../../../../review/source.js';
+import type { ReviewOutcome } from '../../../../review/source-types.js';
 import { applyEdit, buildReviewView } from '../../../../review/view.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,6 +20,42 @@ const done = (id: string, message: string): ActionResult => {
   revalidatePath(`/review/${id}`);
   return { ok: true, message };
 };
+
+const OUTCOME_TEXT = {
+  draft_changed: 'This draft changed since you opened it. Reload the page and look again.',
+  cover_template_pending: 'Approve your first cover letter for this profile first.',
+  no_cover_letter: 'This application has no cover letter to approve.',
+  state: 'This application has already moved on. Reload the page to see where it is.',
+  client_key_reused: 'That request was already used for something else. Reload and try again.',
+  unavailable: 'Review is not available right now. Nothing was changed.',
+} as const;
+
+/** One uuid per intent, from the form so a retry of the same click is the same decision. */
+function clientKeyOf(form: FormData): string {
+  const k = field(form, 'clientKey');
+  return UUID.test(k) ? k : crypto.randomUUID();
+}
+
+/** The user-facing refusal for a failed decision, or null when it went through. */
+function refusal(out: ReviewOutcome): ActionResult | null {
+  if (out.ok) return null;
+  if (out.kind === 'needs_you_open')
+    return fail(
+      `Answer the ${String(out.items.length)} question${out.items.length === 1 ? '' : 's'} marked "Needs you" first.`,
+    );
+  if (out.kind === 'edit_refused')
+    return fail(
+      'That edit was not saved. A line must stay backed by your own facts. Problem lines: ' +
+        out.issues.map((i) => `${i.path} (${i.code})`).join(', '),
+    );
+  return fail(OUTCOME_TEXT[out.kind]);
+}
+
+/** The draft version the user was looking at (a hidden field), or null when absent or malformed. */
+function seenVersion(form: FormData): number | null {
+  const n = Number(field(form, 'draftVersion'));
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
 
 /** The application id from the form, or null when it is not a uuid (nothing is read or written). */
 function idOf(form: FormData): string | null {
@@ -40,7 +77,11 @@ export async function editBulletAction(
   const result = applyEdit(data, field(form, 'path'), field(form, 'text'));
   if (!result.ok)
     return fail('That edit was not saved. A line must stay backed by your own facts.');
-  await source.saveEdit(id, result.data);
+  const seen = seenVersion(form);
+  if (seen === null) return fail(OUTCOME_TEXT.draft_changed);
+  const out = await source.saveEdit(id, { ...result.data, draftVersion: seen }, clientKeyOf(form));
+  const refused = refusal(out);
+  if (refused) return refused;
   return done(id, 'Saved. Your edit passed the source check.');
 }
 
@@ -57,7 +98,12 @@ export async function approveAction(
   // Server-side gate: the disabled button is not the control (T-403 AC 1, first cover letter).
   if (!buildReviewView(data).canApprove)
     return fail('This application is not ready to approve yet.');
-  await source.approve(id);
+  const seen = seenVersion(form);
+  if (seen === null) return fail(OUTCOME_TEXT.draft_changed);
+  const out = await source.approve(id, seen, clientKeyOf(form));
+  const refused = refusal(out);
+  if (refused) return refused;
+  // The where-to-submit copy is the page's width-only success note (T-732 §5).
   return done(id, 'Approved.');
 }
 
@@ -65,7 +111,9 @@ export async function skipAction(_previous: ActionResult, form: FormData): Promi
   await requireSession();
   const id = idOf(form);
   if (id === null) return fail(NOT_FOUND);
-  await getReviewSource().skip(id);
+  const out = await getReviewSource().skip(id, field(form, 'reason'), clientKeyOf(form));
+  const refused = refusal(out);
+  if (refused) return refused;
   return done(id, 'Skipped. You can find it again under Applications.');
 }
 
@@ -80,6 +128,7 @@ export async function approveCoverAction(
   const source = getReviewSource();
   const data = await source.load(id);
   if (!data?.coverLetter) return fail(NOT_FOUND);
-  await source.approveCoverTemplate(id);
+  const refused = refusal(await source.approveCoverTemplate(id));
+  if (refused) return refused;
   return done(id, 'Cover letter approved. Later letters for this profile will not ask again.');
 }

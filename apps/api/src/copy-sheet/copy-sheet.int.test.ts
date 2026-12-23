@@ -186,6 +186,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
           userId: A,
           applicationId: appId,
           resume: { summary: null, sections: [], skills: [] },
+          citedFactIds: [],
           fieldLabels: {
             sig_email: 'Email',
             sig_gender: 'Gender',

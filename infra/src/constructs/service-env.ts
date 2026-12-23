@@ -103,8 +103,6 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         FILES_ENDPOINT: `https://${i.hosts.files}`,
-        CLAMD_HOST: SCANNER_INTERNAL_HOST,
-        CLAMD_PORT: String(CLAMD_PORT),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn }),
         ...(i.notify === undefined || i.vapidPublicKey === undefined
           ? {}
@@ -125,6 +123,9 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,
+        // T-716: only the workers scan uploads, so only they know where clamd is.
+        CLAMD_HOST: SCANNER_INTERNAL_HOST,
+        CLAMD_PORT: String(CLAMD_PORT),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
         // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
         ...(i.notify === undefined || env === 'prod'
