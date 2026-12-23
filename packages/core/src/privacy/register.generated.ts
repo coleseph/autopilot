@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '05529414fd6aa376d1443ed8463711f0c82a50838e07506a4f596bb5c1e89ba6';
+export const REGISTER_HASH = '997fe9f3abd5ae46ea23d0d1a5a63673fda78cd5d031d39e438f088aaf622c8a';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -178,6 +178,53 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'completed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'known_devices',
+    owner: 'user',
+    retention: '400 days after last seen',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'device_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'first_seen_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'notified_at',
         cls: 'S1',
         flags: '',
       },
