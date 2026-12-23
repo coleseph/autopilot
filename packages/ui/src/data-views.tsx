@@ -49,7 +49,15 @@ export function StatTile({
   return (
     <div className="ap-stat">
       <dl>
-        <dt>{href ? <a href={href}>{label}</a> : label}</dt>
+        <dt>
+          {href ? (
+            <a className="ap-link-target" href={href}>
+              {label}
+            </a>
+          ) : (
+            label
+          )}
+        </dt>
         <dd>{value}</dd>
       </dl>
       {delta ? (

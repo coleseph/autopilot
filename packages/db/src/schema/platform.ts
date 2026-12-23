@@ -494,10 +494,16 @@ export const emailSoftBounces = pgTable(
   {
     id: pk(),
     addressHash: hmac('address_hash'), // S2 H
+    messageHash: hmac('message_hash'), // S1 H
     keyVersion: integer('key_version').notNull().default(1), // S0
     ...timestamps(),
   },
-  (t) => [index('email_soft_bounces_address_idx').on(t.addressHash, t.createdAt)],
+  (t) => [
+    index('email_soft_bounces_address_idx').on(t.addressHash, t.createdAt),
+    uniqueIndex('email_soft_bounces_message_key')
+      .on(t.addressHash, t.messageHash)
+      .where(sql`${t.messageHash} IS NOT NULL`),
+  ],
 );
 
 /** staff_users (system, T-512). Retention: employment + 1 year. */
@@ -593,4 +599,36 @@ export const supportAccessGrants = pgTable(
     ...timestamps(),
   },
   (t) => [index('support_access_grants_user_idx').on(t.userId)],
+);
+
+/**
+ * job_runs (system, T-703). One row per scheduled job: when it is next due, which worker task holds
+ * its lease and until when, and how the last run ended. Claimed with FOR UPDATE SKIP LOCKED under
+ * scope `job_scheduler`, so a job runs once per period however many tasks poll. Retention: kept
+ * (one row per job name).
+ */
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    name: text('name').primaryKey(), // S0: a SCHEDULED_JOBS name
+    dueAt: timestamp('due_at', TZ).notNull(), // S0
+    lockedBy: text('locked_by'), // S0: worker task id holding the lease
+    lockedUntil: timestamp('locked_until', TZ), // S0
+    leaseId: uuid('lease_id'), // S0: fencing token of the current claim
+    lastStartedAt: timestamp('last_started_at', TZ), // S0
+    lastOkAt: timestamp('last_ok_at', TZ), // S0
+    lastErrorCode: text('last_error_code'), // S0: error code token of the last failed run
+    ...timestamps(),
+  },
+  (t) => [
+    check('job_runs_name_token', sql`${t.name} ~ '^[a-z_]{1,32}\\.[a-z_]{1,48}$'`),
+    check(
+      'job_runs_error_code_token',
+      sql`${t.lastErrorCode} IS NULL OR ${t.lastErrorCode} ~ '^[A-Za-z0-9_.:-]{1,64}$'`,
+    ),
+    check(
+      'job_runs_locked_by_token',
+      sql`${t.lockedBy} IS NULL OR ${t.lockedBy} ~ '^[A-Za-z0-9_.:-]{1,128}$'`,
+    ),
+  ],
 );

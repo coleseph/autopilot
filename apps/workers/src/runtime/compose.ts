@@ -4,15 +4,23 @@
  * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
+import { SCHEDULED_JOBS, type OutboxTopic, type ScheduledJobName } from '@autopilot/contracts';
 import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
-import type { OutboxTopic } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
+import type { ConnectorRegistry, DiscoveryRuntime } from '@autopilot/sources';
 import { autoAttemptHandler, type AutoAttemptInput } from '../auto-runner/index.js';
 import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
-import { billingSyncHandler, type BillingSyncInput } from '../billing/index.js';
+import {
+  billingSyncHandler,
+  reconcileBilling,
+  reportMeterUsage,
+  type BillingSyncInput,
+  type MeterReportDeps,
+  type ReconcileDeps,
+} from '../billing/index.js';
 import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
 import {
   reviewBreakglassSession,
@@ -21,7 +29,11 @@ import {
   type ReviewBroker,
   type ScheduleSummary,
 } from '../breakglass/index.js';
-import { gmailHandlers } from '../gmail/index.js';
+import { runDedupePass } from '../dedupe/index.js';
+import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
+import { runEnrichPass, type EnrichDeps } from '../enrich/index.js';
+import { gmailHandlers, pollGmail } from '../gmail/index.js';
+import { runHealthPass } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import {
   notifyHandlers,
@@ -37,7 +49,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep } from '../discovery/closed-jobs.js';
+import { runClosedJobSweep, runDiscovery } from '../discovery/index.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -56,7 +68,7 @@ import {
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
-import { DAY_MS, HOUR_MS, type ScheduledJobs } from '../workflows/scheduled.js';
+import type { ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -65,15 +77,6 @@ import {
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
 
 type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
-
-/** The sweeper's interval (T-602 design section 3): audio is gone within 24 h of upload. */
-export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
-/** T-716: abandoned uploads are removed within 24 h; the sweep runs hourly. */
-export const FILES_SWEEP_EVERY_MS = HOUR_MS;
-/** The SES events job: each run long-polls, so this is only the pause between polls. */
-export const SES_EVENTS_EVERY_MS = 1000;
-/** T-706: how often applications on closed jobs are moved to needs_you. */
-export const CLOSED_JOB_SWEEP_EVERY_MS = 15 * 60_000;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
@@ -88,6 +91,11 @@ type Def<I> = WorkflowDefinition<I>;
 /** What a worker process has. Anything left out leaves its topics unhandled in that process. */
 export interface WorkerWiring {
   readonly data: DataAccess;
+  /**
+   * The role's scheduled jobs this deployment turned off for missing config. The scheduler reports
+   * them (`scheduler.disabled`, alarmed) instead of letting them go quiet.
+   */
+  readonly disabledJobs?: readonly ScheduledJobName[];
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
@@ -137,7 +145,29 @@ export interface WorkerWiring {
   readonly notify?: NotifyDeps;
   /** T-717: drains SES bounces and complaints into the suppression list. General service only. */
   readonly notifyEvents?: { readonly deps: EventDeps; readonly queue: QueueLike };
+  /** Mailbox sync handlers, and the polling fallback and watch renewal (`inbox.gmail_poll`). */
   readonly gmail?: GmailWorker;
+  /**
+   * Board discovery (T-301, T-714): the crawl tick and the board health pass. The runtime must carry
+   * the shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
+   */
+  readonly discovery?: {
+    readonly registry: ConnectorRegistry;
+    readonly runtime: DiscoveryRuntime & {
+      readonly shared: NonNullable<DiscoveryRuntime['shared']>;
+    };
+  };
+  /** Job enrichment through the gateway (T-306). */
+  readonly enrich?: EnrichDeps;
+  /** Job embeddings (T-308). */
+  readonly embed?: EmbedDeps;
+  /** Dedupe and freshness pass (T-307); database only. */
+  readonly dedupe?: boolean;
+  /** Nightly Stripe reconcile and the hourly meter report (T-508). */
+  readonly billingJobs?: {
+    readonly reconcile: ReconcileDeps;
+    readonly meter: MeterReportDeps;
+  };
 }
 
 const ghostTimerHandler = (workflow: Def<GhostTimerInput>) =>
@@ -180,8 +210,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
 
 /**
  * Every scheduled job this process can run (CO-13). Pass through `jobsForRole` before running:
- * all but `discovery.closed_job_sweep` belong to the privacy role, so the general service refuses
- * the rest at boot.
+ * each job's role comes from SCHEDULED_JOBS, and a service refuses the other role's jobs at boot.
  */
 export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
@@ -192,18 +221,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(deletion
       ? {
           'privacy.deletion_scheduler': {
-            everyMs: HOUR_MS,
             run: () => scheduleDueDeletions(w.data, deletion),
           },
         }
       : {}),
     ...(w.retentionPurge === true
-      ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      ? { 'privacy.retention_purge': { run: () => runRetentionPurge(w.data) } }
       : {}),
     ...(w.closedJobSweep === true
       ? {
           'discovery.closed_job_sweep': {
-            everyMs: CLOSED_JOB_SWEEP_EVERY_MS,
             run: async () => {
               await runClosedJobSweep({
                 data: w.data,
@@ -216,13 +243,11 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(audio
       ? {
           'privacy.audio_sweep': {
-            everyMs: AUDIO_SWEEP_EVERY_MS,
             run: async () => {
               await runAudioSweep({ data: w.data, store: audio.store });
             },
           },
           'privacy.ai_optout_check': {
-            everyMs: DAY_MS,
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
             },
@@ -233,7 +258,6 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           // Each run long-polls for up to 20 s, so the pause between runs only needs to be short.
           'notify.ses_events': {
-            everyMs: SES_EVENTS_EVERY_MS,
             run: async () => {
               const { deps, queue } = w.notifyEvents as NonNullable<WorkerWiring['notifyEvents']>;
               await pollEventsOnce(deps, queue);
@@ -244,17 +268,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(filesSweep
       ? {
           'privacy.files_sweep': {
-            everyMs: FILES_SWEEP_EVERY_MS,
             run: async () => {
               await runFilesSweep({ data: w.data, store: filesSweep.store });
             },
           },
         }
       : {}),
+    ...generalScheduledJobs(w),
     ...(breakglass
       ? {
           'privacy.breakglass_review': {
-            everyMs: HOUR_MS,
             run: async () => {
               const summary = await runBreakglassReviews({
                 broker: breakglass.broker,
@@ -271,4 +294,80 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
         }
       : {}),
   };
+}
+
+/** The general role's periodic work (T-703 part 2): discovery, enrichment, inbox, billing. */
+function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
+  const { discovery, enrich, embed, gmail, billingJobs } = w;
+  return {
+    ...(discovery
+      ? {
+          'discovery.crawl': {
+            run: async () => {
+              await runDiscovery(w.data, discovery.registry, discovery.runtime);
+            },
+          },
+          'discovery.registry_health': {
+            run: async (signal) => {
+              await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
+            },
+          },
+        }
+      : {}),
+    ...(enrich
+      ? {
+          'discovery.enrich': {
+            run: async (signal) => {
+              await runEnrichPass(enrich, { signal });
+            },
+          },
+        }
+      : {}),
+    ...(embed
+      ? {
+          'discovery.embed_jobs': {
+            run: async (signal) => {
+              await runEmbedJobsPass(embed, { signal });
+            },
+          },
+        }
+      : {}),
+    ...(w.dedupe === true
+      ? {
+          'discovery.dedupe': {
+            run: async () => {
+              await runDedupePass(w.data);
+            },
+          },
+        }
+      : {}),
+    ...(gmail
+      ? {
+          'inbox.gmail_poll': {
+            run: async () => {
+              await pollGmail(gmail);
+            },
+          },
+        }
+      : {}),
+    ...(billingJobs
+      ? {
+          'billing.reconcile': {
+            run: async (signal) => {
+              await reconcileBilling(billingJobs.reconcile, signal);
+            },
+          },
+          'billing.meter_report': {
+            run: async (signal) => {
+              await reportMeterUsage(billingJobs.meter, signal);
+            },
+          },
+        }
+      : {}),
+  };
+}
+
+/** The scheduled job names among a composition's `disabled` tags. */
+export function disabledJobNames(tags: readonly string[]): ScheduledJobName[] {
+  return tags.filter((t): t is ScheduledJobName => Object.hasOwn(SCHEDULED_JOBS, t));
 }

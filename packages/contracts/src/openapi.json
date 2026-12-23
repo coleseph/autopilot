@@ -4028,6 +4028,54 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/notify/unsubscribe": {
+      "post": {
+        "operationId": "notify.unsubscribe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "kind": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": ["needs_you", "interview", "status_change", "digest", "all"]
+                  }
+                },
+                "required": ["token"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
     "/v1/outreach/runs": {
       "post": {
         "operationId": "outreach.startRun",
@@ -7037,6 +7085,218 @@
                   "type": "object",
                   "properties": { "removed": { "type": "boolean" } },
                   "required": ["removed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/notifications/prefs": {
+      "get": {
+        "operationId": "notifications.getPrefs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "needs_you",
+                              "interview",
+                              "status_change",
+                              "digest",
+                              "export_ready",
+                              "billing_blocked"
+                            ]
+                          },
+                          "email": { "type": "boolean" },
+                          "push": { "type": "boolean" },
+                          "locked": { "type": "boolean" }
+                        },
+                        "required": ["kind", "email", "push", "locked"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                    "quiet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": { "type": "boolean" },
+                        "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                        "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                      },
+                      "required": ["enabled", "start", "end"],
+                      "additionalProperties": false
+                    },
+                    "timezone": { "type": "string" },
+                    "timezoneSet": { "type": "boolean" }
+                  },
+                  "required": ["kinds", "digestHour", "quiet", "timezone", "timezoneSet"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "notifications.setPrefs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kinds": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "needs_you",
+                            "interview",
+                            "status_change",
+                            "digest",
+                            "export_ready",
+                            "billing_blocked"
+                          ]
+                        },
+                        "email": { "type": "boolean" },
+                        "push": { "type": "boolean" }
+                      },
+                      "required": ["kind", "email", "push"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                  "quiet": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": { "type": "boolean" },
+                      "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                      "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                    },
+                    "required": ["enabled", "start", "end"],
+                    "additionalProperties": false
+                  },
+                  "timezone": { "type": "string" }
+                },
+                "required": ["kinds", "digestHour", "quiet", "timezone"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "needs_you",
+                              "interview",
+                              "status_change",
+                              "digest",
+                              "export_ready",
+                              "billing_blocked"
+                            ]
+                          },
+                          "email": { "type": "boolean" },
+                          "push": { "type": "boolean" },
+                          "locked": { "type": "boolean" }
+                        },
+                        "required": ["kind", "email", "push", "locked"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                    "quiet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": { "type": "boolean" },
+                        "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                        "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                      },
+                      "required": ["enabled", "start", "end"],
+                      "additionalProperties": false
+                    },
+                    "timezone": { "type": "string" },
+                    "timezoneSet": { "type": "boolean" }
+                  },
+                  "required": ["kinds", "digestHour", "quiet", "timezone", "timezoneSet"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/notifications/vapid-public-key": {
+      "get": {
+        "operationId": "notifications.vapidKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "publicKey": {
+                      "anyOf": [{ "type": "string", "maxLength": 256 }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["publicKey"],
                   "additionalProperties": false
                 }
               }

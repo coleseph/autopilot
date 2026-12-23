@@ -80,6 +80,9 @@ export const EXPERIENCE_NOTICE: Readonly<Record<string, string>> = {
 
 export const EXPERIENCE_FAILURE: Readonly<Record<string, string>> = {
   invalid: 'Check the highlighted fields and try again.',
+  import_type: 'Choose a PDF or a Word (.docx) file of 4 MB or less.',
+  import_not_clean: 'That file did not pass our safety check, so it was not imported.',
+  import_checking: 'We are still checking your file. Wait a minute, then upload it again.',
   limit_reached: 'You have reached a limit for your experience bank.',
   signed_out: 'Your session ended. Sign in again.',
   not_found: 'That was not found. It may have been removed.',

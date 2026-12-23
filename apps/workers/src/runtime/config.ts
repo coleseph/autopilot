@@ -116,6 +116,14 @@ export const WorkerBootSchema = z.object({
   /** The Secrets Manager id of the VAPID key pair (read on the first push). */
   NOTIFY_VAPID_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
 
+  /**
+   * Outside prod the senders refuse everyone not listed here (T-717): `NOTIFY_ALLOW_EMAILS` is a
+   * comma list of addresses and `@domain` entries, `NOTIFY_ALLOW_USER_IDS` of user ids for push.
+   * Empty means nobody. Ignored in prod. Not part of the notify group: unset is a valid, closed state.
+   */
+  NOTIFY_ALLOW_EMAILS: optional(z.string().max(2000)),
+  NOTIFY_ALLOW_USER_IDS: optional(z.string().max(2000)),
+
   BREAKGLASS_REVIEW_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
   BREAKGLASS_DB_LOG_GROUP: optional(z.string().regex(/^[\w#./-]{1,512}$/)),
 });

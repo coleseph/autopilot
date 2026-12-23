@@ -45,6 +45,9 @@ import {
   createWebPushSender,
   lazyPushTransport,
   loadVapid,
+  parseAllowList,
+  restrictEmailSender,
+  restrictPushTargets,
   type EventDeps,
   type NotifyDeps,
   type QueueLike,
@@ -91,7 +94,7 @@ function outreachUserAgent(ctx: WorkerCtx): string {
 function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'gmail')) {
-    ctx.disabled.push('gmail.*');
+    ctx.disabled.push('gmail.*', 'inbox.gmail_poll');
     return undefined;
   }
   const { kms, keyId } = kmsFor(
@@ -181,18 +184,26 @@ function buildFilesScan(ctx: WorkerCtx) {
   });
 }
 
-/** T-508: plan sync from Stripe. */
-function buildBillingSync(ctx: WorkerCtx) {
+/** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */
+function buildBilling(ctx: WorkerCtx) {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'stripe')) {
-    ctx.disabled.push('billing.sync');
+    ctx.disabled.push('billing.sync', 'billing.reconcile', 'billing.meter_report');
     return undefined;
   }
-  return registerBillingSync({
+  const stripe = createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' });
+  const sync = registerBillingSync({
     data: ctx.data,
-    stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' }),
+    stripe,
     fingerprintKeys: cfg.STRIPE_BILLING_HMAC_KEYS ?? [],
   });
+  return {
+    sync,
+    jobs: {
+      reconcile: { data: ctx.data, workflow: sync, stripe },
+      meter: { data: ctx.data, stripe },
+    },
+  };
 }
 
 /**
@@ -207,6 +218,8 @@ function buildNotify(
 ): { notify: NotifyDeps; events?: { deps: EventDeps; queue: QueueLike } } | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'notify')) {
+    // No events queue, so the bounce poller is off by name (scheduler.disabled, not unwired).
+    ctx.disabled.push('notify.ses_events');
     if (!isLocalEnv(cfg.ENV)) {
       ctx.disabled.push('notify.*');
       return undefined;
@@ -223,24 +236,29 @@ function buildNotify(
   const count = (name: string): void => {
     ctx.log.info('notify counter', { event: name });
   };
+  // Outside prod only test recipients get anything (empty lists refuse everyone).
+  const restricted = cfg.ENV !== 'prod';
+  const allow = parseAllowList(cfg.NOTIFY_ALLOW_EMAILS, cfg.NOTIFY_ALLOW_USER_IDS);
+  const ses = createSesEmailSender({
+    client: ctx.clients.ses ?? new SESv2Client(ctx.region),
+    from: cfg.SES_FROM_ADDRESS ?? '',
+    configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
+    appOrigin: new URL(cfg.WEB_ORIGIN).origin,
+    onMetric: count,
+  });
+  const targets = createPushTargetLoader({
+    data: ctx.data,
+    kms,
+    notifyKeyId: keyId,
+    onSkipped: () => {
+      count('notify.push.skipped');
+    },
+  });
   const notify: NotifyDeps = {
     data: ctx.data,
-    email: createSesEmailSender({
-      client: ctx.clients.ses ?? new SESv2Client(ctx.region),
-      from: cfg.SES_FROM_ADDRESS ?? '',
-      configurationSet: cfg.SES_CONFIGURATION_SET ?? '',
-      appOrigin: new URL(cfg.WEB_ORIGIN).origin,
-      onMetric: count,
-    }),
+    email: restricted ? restrictEmailSender(ses, allow, count) : ses,
     push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
-    pushTargets: createPushTargetLoader({
-      data: ctx.data,
-      kms,
-      notifyKeyId: keyId,
-      onSkipped: () => {
-        count('notify.push.skipped');
-      },
-    }),
+    pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
     pushGone: createPushGone(ctx.data),
     notifyKeys: keys,
     log: ctx.log,
@@ -275,7 +293,9 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
-  const billingSync = buildBillingSync(ctx);
+  const billing = buildBilling(ctx);
+  // Board crawling waits for the shared crawl budget store in the worker config (T-703 part 2b).
+  ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
   const built = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
@@ -303,10 +323,16 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
       ...(filesScan ? { filesScan } : {}),
-      ...(billingSync ? { billingSync } : {}),
+      ...(billing ? { billingSync: billing.sync } : {}),
     },
     ...(built ? { notify: built.notify } : {}),
     ...(built?.events ? { notifyEvents: built.events } : {}),
     ...(gmail ? { gmail } : {}),
+    // Scheduled work (T-703 part 2). Board crawling needs the shared crawl budget store (part 2b).
+    closedJobSweep: true,
+    enrich: { data, gateway },
+    embed: { data, embedder },
+    dedupe: true,
+    ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

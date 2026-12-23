@@ -3,6 +3,7 @@ import {
   defineContract,
   strict,
   Id,
+  resolveNotificationPrefs,
   type Profile,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -19,6 +20,7 @@ import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
+import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
 import type { PracticeService } from '../src/practice/types';
 import type { AgentsApiService } from '../src/agents/types';
@@ -118,6 +120,15 @@ export const fakeSupport: SupportService = {
 export const fakeNotifications: NotificationsService = {
   subscribePush: () => Promise.resolve({ id: R1 }),
   unsubscribePush: () => Promise.resolve({ removed: true }),
+  getPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  setPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  vapidKey: () => ({ publicKey: null }),
 };
 
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
@@ -199,6 +210,11 @@ export const fakeOutreach: OutreachService = {
   markSuppressed: () => Promise.resolve(),
   startRun: () => Promise.resolve('queued'),
   optOut: () => Promise.resolve(),
+};
+
+/** Static notify service for route-level tests; the real one is exercised in notify.int.test.ts. */
+export const fakeNotify: NotifyService = {
+  unsubscribe: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -539,6 +555,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
+    notify: fakeNotify,
     practice: fakePractice,
     agents: fakeAgents,
     logger: {

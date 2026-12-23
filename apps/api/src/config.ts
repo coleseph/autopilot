@@ -122,6 +122,8 @@ export const BootSchema = ConfigSchema.extend({
   KMS_IMPORT_KEY_ID: optional(z.string().min(1)),
   /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
   KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
+  /** The VAPID public key (base64url, 65-byte P-256 point), served to the browser to subscribe. Unset: push is off in the UI. */
+  VAPID_PUBLIC_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{87}$/)),
 
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
@@ -129,6 +131,8 @@ export const BootSchema = ConfigSchema.extend({
 
   /** Platform contact keys K_contact (T-604). Dev/test without it: an ephemeral key. */
   CONTACT_KEYS: optional(ContactKeys),
+  /** K_notify (T-717): unsubscribe tokens and email suppression hashes, every retained version. */
+  NOTIFY_KEYS: optional(VersionedKeys),
 });
 export type BootConfig = Readonly<z.output<typeof BootSchema>>;
 
@@ -161,6 +165,7 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   ...GROUPS.clamd,
   'AUTH_SIGNING_KEY_PEM',
   'CONTACT_KEYS',
+  'NOTIFY_KEYS',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';

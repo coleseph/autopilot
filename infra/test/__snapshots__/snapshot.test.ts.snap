@@ -73,6 +73,7 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
                 "ecr:BatchCheckLayerAvailability",
                 "ecr:BatchGetImage",
                 "ecr:CompleteLayerUpload",
+                "ecr:DescribeImageScanFindings",
                 "ecr:DescribeImages",
                 "ecr:GetDownloadUrlForLayer",
                 "ecr:InitiateLayerUpload",
@@ -9174,7 +9175,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/2e796ebb5b938bca397b327b070153e16620a1dd48f97cc6a3c483e48e0c7daf.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/2587d402f11de234946da2223d6fd15ecbfa61772916ac31d69fe9dbccd426a8.json",
             ],
           ],
         },
@@ -9632,6 +9633,168 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-general",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerstale278AA73E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [
@@ -12628,6 +12791,7 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
                 "ecr:BatchCheckLayerAvailability",
                 "ecr:BatchGetImage",
                 "ecr:CompleteLayerUpload",
+                "ecr:DescribeImageScanFindings",
                 "ecr:DescribeImages",
                 "ecr:GetDownloadUrlForLayer",
                 "ecr:InitiateLayerUpload",
@@ -22050,7 +22214,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/c088daea3f86f174bc2a0bddee250685db9216d54d7502bf8ccf558c33435a70.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/2f807cf0d632d01d0e908779c438fa83d4862f98f01661539866de64ff178237.json",
             ],
           ],
         },
@@ -22508,6 +22672,168 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "EvaluationPeriods": 1,
         "MetricName": "rls-violation",
         "Namespace": "Autopilot/Security",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerabandoned6D88431E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job ignored its timeout and still holds its lease (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-abandoned",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerAbandoned",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulercheckmissinggeneral3B9523E8": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No general scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-general",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "general",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulercheckmissingprivacyC90AEED2": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "No privacy scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing-privacy",
+        "ComparisonOperator": "LessThanThreshold",
+        "Dimensions": [
+          {
+            "Name": "Role",
+            "Value": "privacy",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityschedulerdisabledBE739B63": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job is turned off for missing config; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-disabled",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerDisabled",
+        "Namespace": "Autopilot/Workers",
+        "Period": 900,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityschedulerstale278AA73E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
         "Tags": [

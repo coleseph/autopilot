@@ -32,7 +32,8 @@ const actions = (s: Statement): string[] => (Array.isArray(s.Action) ? s.Action 
 const resources = (s: Statement): string[] =>
   (Array.isArray(s.Resource) ? s.Resource : [s.Resource]).map((r) => JSON.stringify(r));
 
-describe.each(['dev', 'prod'] as const)('%s deploy role', (env) => {
+// The first Template.fromStack synthesizes the whole app, which takes longer than 5 s on CI runners.
+describe.each(['dev', 'prod'] as const)('%s deploy role', { timeout: 60_000 }, (env) => {
   it('has no action wildcard and allows only', () => {
     for (const s of statements(env)) {
       expect(s.Effect).toBe('Allow');

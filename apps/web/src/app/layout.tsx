@@ -1,5 +1,5 @@
 import '@autopilot/ui/styles.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
@@ -7,7 +7,12 @@ export const metadata: Metadata = {
   title: { default: 'Autopilot', template: '%s · Autopilot' },
   description: 'Apply to jobs and keep your job-search email in order.',
   robots: { index: false, follow: false },
+  // iOS reads the Home Screen icon and name from these, not from the manifest.
+  icons: { apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'Autopilot', statusBarStyle: 'default' },
 };
+
+export const viewport: Viewport = { themeColor: '#1d4ed8' };
 
 /** The ap_theme cookie (system|light|dark) is read on the server, so there is no flash and no inline script. */
 export function themeFrom(value: string | undefined): 'light' | 'dark' | undefined {

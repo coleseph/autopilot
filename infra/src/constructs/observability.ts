@@ -17,6 +17,8 @@ import {
   QUEUE_STUCK_SECONDS,
   SECURITY_ALERTS,
   metricFilterPattern,
+  SCHEDULER_CHECK_MISSING_MINUTES,
+  SCHEDULER_ROLES,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
 
@@ -24,6 +26,11 @@ export interface ObservabilityProps {
   readonly config: EnvConfig;
   readonly key: kms.IKey;
   readonly logGroups: readonly logs.ILogGroup[];
+  /**
+   * The worker log groups (general and privacy). Events only workers log (scheduler, outbox) get
+   * their metric filters here alone: the platform stack is near CloudFormation's 500 resource cap.
+   */
+  readonly workerLogGroups: readonly logs.ILogGroup[];
   readonly loadBalancer: elbv2.IApplicationLoadBalancer;
 }
 
@@ -85,6 +92,7 @@ export class Observability extends Construct {
         periods?: number;
         description: string;
         operator?: cw.ComparisonOperator;
+        missing?: cw.TreatMissingData;
       },
     ): cw.Alarm => {
       const a = new cw.Alarm(this, alarmId, {
@@ -94,7 +102,7 @@ export class Observability extends Construct {
         threshold: p.threshold,
         evaluationPeriods: p.periods ?? 1,
         comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+        treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
       });
       a.addAlarmAction(action);
       return a;
@@ -106,9 +114,13 @@ export class Observability extends Construct {
       pattern: string,
       namespace: string,
       metricName: string,
-      extra: { metricValue?: string; dimensions?: Record<string, string> } = {},
+      extra: {
+        metricValue?: string;
+        dimensions?: Record<string, string>;
+        workersOnly?: boolean;
+      } = {},
     ): void => {
-      props.logGroups.forEach((group, i) => {
+      (extra.workersOnly ? props.workerLogGroups : props.logGroups).forEach((group, i) => {
         new logs.CfnMetricFilter(this.filters, `${name}${i}`, {
           logGroupName: group.logGroupName,
           filterPattern: pattern,
@@ -181,16 +193,62 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.outboxFailed),
       NS.workers,
       'OutboxFailed',
-      {
-        dimensions: { Topic: '$.queue' },
-      },
+      { dimensions: { Topic: '$.queue' }, workersOnly: true },
     );
-    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead');
+    filter('OutboxDead', metricFilterPattern(METRIC_EVENTS.outboxDead), NS.workers, 'OutboxDead', {
+      workersOnly: true,
+    });
+    // Scheduled jobs (T-703): successful and failed runs per job.
+    filter(
+      'SchedulerOk',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "ok" }`,
+      NS.workers,
+      'SchedulerRunOk',
+      { dimensions: { Job: '$.component' }, workersOnly: true },
+    );
+    filter(
+      'SchedulerFailed',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome != "ok" }`,
+      NS.workers,
+      'SchedulerRunFailed',
+      { dimensions: { Job: '$.component' }, workersOnly: true },
+    );
+    // Stale-job checks (T-703 AC 2): the scheduler logs a check line every minute and a stale
+    // line per registered job without a success in two periods. Jobs not wired have no row.
+    filter(
+      'SchedulerAbandoned',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "abandoned" }`,
+      NS.workers,
+      'SchedulerAbandoned',
+      { workersOnly: true },
+    );
+    filter(
+      'SchedulerCheck',
+      metricFilterPattern(METRIC_EVENTS.schedulerCheck),
+      NS.workers,
+      'SchedulerCheck',
+      { dimensions: { Role: '$.role' }, workersOnly: true },
+    );
+    filter(
+      'SchedulerDisabled',
+      metricFilterPattern(METRIC_EVENTS.schedulerDisabled),
+      NS.workers,
+      'SchedulerDisabled',
+      { workersOnly: true },
+    );
+    filter(
+      'SchedulerStale',
+      metricFilterPattern(METRIC_EVENTS.schedulerStale),
+      NS.workers,
+      'SchedulerStale',
+      { workersOnly: true },
+    );
     filter(
       'NotifySenderUnavailable',
       metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
       NS.workers,
       'NotifySenderUnavailable',
+      { workersOnly: true },
     );
 
     filter(
@@ -204,13 +262,14 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
       NS.workers,
       'CrawlBudgetUnavailable',
+      { workersOnly: true },
     );
     filter(
       'CrawlHostBudgetUsed',
       metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
       NS.workers,
       'CrawlHostBudgetUsed',
-      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' } },
+      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
     );
     filter(
       'LlmBudgetSettleFailed',
@@ -313,6 +372,70 @@ export class Observability extends Construct {
       statistic: 'Sum',
       period: Duration.minutes(5),
     });
+    // T-703 AC 2: a registered job has gone two periods without a success.
+    alarm(
+      'scheduler-stale',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerStale',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
+      },
+    );
+    // A run ignored its timeout's abort: its task holds the job until the run settles (T-703).
+    alarm(
+      'scheduler-abandoned',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerAbandoned',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job ignored its timeout and still holds its lease (T-703)',
+      },
+    );
+    // Per role: no scheduler of that role has checked in, so none of its jobs run or are checked.
+    // A running privacy service must not hide a general service that is down (and vice versa).
+    for (const role of SCHEDULER_ROLES) {
+      alarm(
+        `scheduler-check-missing-${role}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'SchedulerCheck',
+          dimensionsMap: { Role: role },
+          statistic: 'Sum',
+          period: Duration.minutes(SCHEDULER_CHECK_MISSING_MINUTES),
+        }),
+        {
+          threshold: 1,
+          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          missing: cw.TreatMissingData.BREACHING,
+          description: `No ${role} scheduler check in ${String(SCHEDULER_CHECK_MISSING_MINUTES)} minutes (T-703)`,
+        },
+      );
+    }
+    // A deployed service turned a scheduled job off for missing config (the log names it): set the
+    // config group or accept the gap on purpose. Deployed envs only run ENV=staging or prod.
+    alarm(
+      'scheduler-disabled',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerDisabled',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job is turned off for missing config; the log names it (T-703)',
+      },
+    );
+
     alarm('outbox-dead', outboxDead, {
       threshold: OUTBOX_DEAD_ALARM_THRESHOLD,
       description: 'An outbox message went dead (T-711): requeue it from the admin console',

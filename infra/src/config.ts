@@ -72,6 +72,12 @@ export interface ServicesInputs {
   readonly breakglassReview: 'live' | undefined;
   /** Extension redirect URIs the pairing page accepts (comma list). */
   readonly extensionRedirectUris: string | undefined;
+  /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
+  readonly vapidPublicKey: string | undefined;
+  /** Outside prod the notification senders reach only these: addresses or `@domain`, comma list. */
+  readonly notifyAllowEmails: string;
+  /** Outside prod, push goes only to subscriptions owned by these user ids, comma list. */
+  readonly notifyAllowUserIds: string;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -117,6 +123,9 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
+      notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
+      notifyAllowUserIds: lookup(`${name}NotifyAllowUserIds`) ?? '',
     },
   };
   if (name === 'prod') {
@@ -164,6 +173,15 @@ function mailDomainOf(value: string | undefined): string | undefined {
   if (value === undefined || value === '') return undefined;
   if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,}$/.test(value)) {
     throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
+  }
+  return value;
+}
+
+/** 87 base64url characters (an uncompressed P-256 point); a pasted private key or a typo fails synth. */
+function vapidPublicKeyOf(value: string | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!/^[A-Za-z0-9_-]{87}$/.test(value)) {
+    throw new Error('VapidPublicKey must be the 87-character base64url public key');
   }
   return value;
 }
