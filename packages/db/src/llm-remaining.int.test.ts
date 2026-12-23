@@ -1,4 +1,4 @@
-/** llm_budget_remaining (T-713 part 4, migration 0075). */
+/** llm_budget_remaining (T-713 part 4, migration 0073). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import {
