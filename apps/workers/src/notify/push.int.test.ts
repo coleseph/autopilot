@@ -142,6 +142,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
       }),
       pushTargets: loader(),
       pushGone: createPushGone(data),
+      // Midday UTC: the default quiet hours (22:00-07:00, no timezone set) would defer the push
+      // and fail this test whenever CI runs at night.
+      now: () => new Date('2026-06-15T12:00:00Z'),
     };
     const key = `test:${randomUUID()}`;
     await data.withUserTx(user, (tx) =>
