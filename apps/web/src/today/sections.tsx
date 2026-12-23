@@ -23,7 +23,7 @@ export function QueueSection(p: ListProps) {
         <ul>
           {p.section.entries.map((e) => (
             <li key={e.id}>
-              <Link href={e.href}>
+              <Link className="ap-link-target" href={e.href}>
                 {p.action}: {e.title}, {e.company}
               </Link>
               <p>{e.note}</p>
@@ -78,7 +78,9 @@ export function InsightSection({ card, failed }: { card: InsightCard | null; fai
           <h3>{card.headline}</h3>
           <p>{card.detail}</p>
           <p>
-            <Link href="/insights">See details and decide</Link>
+            <Link className="ap-link-target" href="/insights">
+              See details and decide
+            </Link>
           </p>
         </Card>
       )}
