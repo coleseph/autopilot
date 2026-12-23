@@ -450,6 +450,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       }
     });
 
+    it('keeps a match an application points to when its job closes, and the run succeeds', async () => {
+      await run(A, profileA);
+      const applied = jobs['vector'] ?? '';
+      const matchId = await one('SELECT id FROM matches WHERE profile_id = $1 AND job_id = $2', [
+        profileA,
+        applied,
+      ]);
+      expect(matchId).not.toBe('');
+      const app = await one(
+        "INSERT INTO applications (user_id, profile_id, state, lane, ats, job_id, match_id) VALUES ($1, $2, 'queued', 'one_tap', 'greenhouse', $3, $4) RETURNING id",
+        [A, profileA, applied, matchId],
+      );
+      await q("UPDATE matches SET status = 'skipped' WHERE profile_id = $1 AND job_id = $2", [
+        profileA,
+        jobs['knockout'],
+      ]);
+      await q('UPDATE jobs SET closed_at = now() WHERE id = ANY($1::uuid[])', [
+        [applied, jobs['knockout']],
+      ]);
+      try {
+        expect(await run(A, profileA)).toMatchObject({ status: 'done' });
+        const kept = await q('SELECT 1 FROM matches WHERE id = $1', [matchId]);
+        expect(kept.rows).toHaveLength(1);
+        // A skipped match on a closed job with no application goes (design section 6).
+        expect((await rows(profileA)).some((m) => m.jobId === jobs['knockout'])).toBe(false);
+      } finally {
+        await q('DELETE FROM applications WHERE id = $1', [app]);
+        await q('UPDATE jobs SET closed_at = NULL WHERE id = ANY($1::uuid[])', [
+          [applied, jobs['knockout']],
+        ]);
+      }
+    });
+
     it("stamps match_requested_at on the user's own active profiles only", async () => {
       const archived = await one(
         "INSERT INTO profiles (user_id, name, archived_at) VALUES ($1, 'Old', now()) RETURNING id",

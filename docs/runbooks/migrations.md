@@ -24,3 +24,8 @@ Do not use `drizzle-kit generate` to write a migration: its output would miss po
 grants. Use it only through the scripts above.
 
 **Racing schema changes.** There is one baseline snapshot, so two PRs that change the schema will conflict on it, like migration numbers. Whoever merges second re-merges main, then runs `refresh-snapshot.mjs` again (never hand-merge the JSON).
+
+**Indexes on large, hot tables.** A plain `CREATE INDEX` in a migration runs inside the migration's
+transaction and blocks writes to the table while it builds. That is fine before launch. After launch,
+an index on a large, hot table such as `jobs`, `matches` or `outbox` goes in its own migration with
+`CREATE INDEX CONCURRENTLY`, outside a transaction (watchdog note on #339).

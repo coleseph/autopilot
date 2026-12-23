@@ -369,12 +369,14 @@ export async function saveMatches(
         AND status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
-  // T-705 section 6: a closed job leaves the profile's matches on the next run. The queue already
-  // hides it; this keeps the table to open jobs (closed jobs are never recalled, so never re-added).
+  // T-705 section 6: a closed job leaves the profile's matches on the next run (a skipped one
+  // too). The queue already hides it; closed jobs are never recalled, so never re-added. A match an
+  // application points to is kept: applications.match_id has no cascade, and the history stays.
   const closed = await tx.execute(sql`
     DELETE FROM matches m USING jobs j
     WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
-      AND j.id = m.job_id AND j.closed_at IS NOT NULL`);
+      AND j.id = m.job_id AND j.closed_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)`);
   return { upserted: scored.length, filteredExisting, removedClosed: closed.rowCount ?? 0 };
 }
 
