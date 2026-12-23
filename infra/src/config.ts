@@ -72,6 +72,8 @@ export interface ServicesInputs {
   readonly breakglassReview: 'live' | undefined;
   /** Extension redirect URIs the pairing page accepts (comma list). */
   readonly extensionRedirectUris: string | undefined;
+  /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
+  readonly vapidPublicKey: string | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -117,6 +119,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      vapidPublicKey: lookup(`${name}VapidPublicKey`),
     },
   };
   if (name === 'prod') {

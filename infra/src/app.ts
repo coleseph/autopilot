@@ -82,6 +82,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
           config,
           platform,
           images,
+          ...(mail === undefined ? {} : { mail }),
           description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
         })
       : undefined;

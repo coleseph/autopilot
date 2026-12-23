@@ -2,15 +2,7 @@ import { AppError } from '@autopilot/contracts';
 import { isOwnObjectKey, objectKeyFor, uuidv7, type UserKey } from '@autopilot/crypto';
 import { createHash } from 'node:crypto';
 import type { FileRow, FilesRepo, ObjectStore, PresignedPut } from './ports';
-import {
-  extensionOf,
-  matchDeclared,
-  UPLOAD_POLICY,
-  UploadRejected,
-  verifyContent,
-  type ClientPurpose,
-  type Scanner,
-} from '@autopilot/files';
+import { matchDeclared, UPLOAD_POLICY, UploadRejected, type ClientPurpose } from '@autopilot/files';
 
 const UPLOAD_TTL_SECONDS = 300;
 const DOWNLOAD_TTL_SECONDS = 300;
@@ -19,21 +11,9 @@ const MIN_DOWNLOAD_TTL_SECONDS = 30;
 const PLACEHOLDER_SHA = '0'.repeat(64);
 export type ServerPurpose = 'artifact' | 'trace' | 'export';
 
-const MIME_BY_KIND = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  text: 'text/plain',
-  webm: 'audio/webm',
-  ogg: 'audio/ogg',
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  mp4: 'audio/mp4',
-} as const;
-
 export interface FilesServiceDeps {
   repo: FilesRepo;
   store: ObjectStore;
-  scanner: Scanner;
 }
 
 /** Strip any path and control characters; the name is display-only and never reaches an object key. */
@@ -54,7 +34,7 @@ const fileRef = (userId: string, rowId: string) => ({
   rowId,
 });
 
-export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
+export function createFilesService({ repo, store }: FilesServiceDeps) {
   const reject = (err: unknown): never => {
     if (err instanceof UploadRejected) throw new AppError('invalid_request', err.message);
     throw err;
@@ -95,44 +75,48 @@ export function createFilesService({ repo, store, scanner }: FilesServiceDeps) {
       return { fileId, upload, expiresInSeconds: UPLOAD_TTL_SECONDS };
     },
 
-    /** Step 2: sniff, check limits, scan; only a clean file leaves quarantine. Idempotent. */
+    /**
+     * Step 2 (T-716): checks the upload arrived (HEAD, never a read), pins the scan to the version
+     * HEAD saw and queues `files.scan`. Content rules, hashing and the malware scan run in the
+     * worker, so this answers `pending` in one HEAD and one short transaction whatever the file
+     * size. Idempotent: a repeated call returns the current status and queues nothing twice.
+     */
     async complete(userId: string, fileId: string): Promise<FileRow['scanStatus']> {
       const row = await repo.get(userId, fileId);
       if (!row) throw new AppError('not_found', 'Not found');
       if (row.scanStatus !== 'pending') return row.scanStatus;
-      const purpose = row.purpose as ClientPurpose;
-      const policy = UPLOAD_POLICY[purpose];
-      const bytes = await store.get('quarantine', row.objectKey);
-      if (!bytes) throw new AppError('conflict', 'Upload not received yet');
-      const discard = async (): Promise<void> => {
+      if (row.scanRequestedAt != null) return 'pending';
+      const policy = UPLOAD_POLICY[row.purpose as ClientPurpose];
+      const head = await store.head('quarantine', row.objectKey);
+      if (!head) throw new AppError('conflict', 'Upload not received yet');
+      if (head.sizeBytes > policy.maxBytes) {
         await store.delete('quarantine', row.objectKey);
         await repo.remove(userId, fileId);
+        throw new AppError('invalid_request', 'File too large');
+      }
+      await repo.requestScan(userId, fileId, head.versionId);
+      return 'pending';
+    },
+
+    /** What the client polls while the scan runs: no key, name or hash, only status and size. */
+    async status(
+      userId: string,
+      fileId: string,
+    ): Promise<{
+      fileId: string;
+      status: FileRow['scanStatus'];
+      purpose: string;
+      sizeBytes: number | null;
+    }> {
+      const row = await repo.get(userId, fileId);
+      if (!row) throw new AppError('not_found', 'Not found');
+      return {
+        fileId,
+        status: row.scanStatus,
+        purpose: row.purpose,
+        // The declared size until the scan records the real one, so null only for server files.
+        sizeBytes: row.sizeBytes,
       };
-      const ext = extensionOf(row.originalFilename ?? '');
-      const rule = policy.types.find((t) => t.extensions.includes(ext));
-      try {
-        if (!rule) throw new UploadRejected('type', 'File type not allowed for this purpose');
-        verifyContent(bytes, rule, policy);
-      } catch (err) {
-        await discard();
-        return reject(err);
-      }
-      const sha256 = createHash('sha256').update(bytes).digest('hex');
-      const scan = await scanner.scan(bytes); // a scanner error propagates: the file stays pending (fail closed)
-      const common = { sha256, sizeBytes: bytes.length, scanEngineVersion: scan.engineVersion };
-      if (!scan.clean) {
-        // Stays in the quarantine bucket for review; never copied, never served.
-        await repo.update(userId, fileId, { ...common, scanStatus: 'quarantined' });
-        return 'quarantined';
-      }
-      await store.put('clean', row.objectKey, bytes, tagsFor(purpose));
-      await store.delete('quarantine', row.objectKey);
-      await repo.update(userId, fileId, {
-        ...common,
-        scanStatus: 'clean',
-        mimeSniffed: MIME_BY_KIND[rule.kind],
-      });
-      return 'clean';
     },
 
     /**

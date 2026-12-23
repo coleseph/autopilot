@@ -44,7 +44,6 @@ describe('composeApi guards (T-701)', () => {
       'fake-auth',
       'ephemeral-signing-key',
       'memory-object-store',
-      'eicar-scanner',
       'ephemeral-contact-key',
       'ephemeral-notify-key',
     ]);

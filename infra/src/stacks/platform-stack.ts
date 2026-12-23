@@ -227,6 +227,7 @@ export class PlatformStack extends Stack {
       logGroups: Object.entries(this.compute.logGroups)
         .filter(([name]) => name !== 'scanner')
         .map(([, group]) => group),
+      workerLogGroups: [this.compute.logGroups.workers, this.compute.logGroups.privacyWorkers],
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
