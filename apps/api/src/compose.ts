@@ -73,6 +73,7 @@ import { createExtensionService } from './extension/service.js';
 import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
+import { createDevDirObjectStore } from './files/dev-dir-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
 import { createFilesService } from './files/service.js';
@@ -255,6 +256,10 @@ function buildStorage(ctx: Ctx) {
         clean: cfg.S3_DOCUMENTS_BUCKET ?? '',
       },
     });
+  } else if (cfg.DEV_OBJECT_DIR !== undefined && cfg.FIXTURE_NETWORK_ORIGIN !== undefined) {
+    // T-728 D4: one directory shared with the workers, so files cross processes as on S3.
+    localOnly(ctx, 'the dev object directory', 'dev-object-dir');
+    store = createDevDirObjectStore(cfg.ENV, cfg.DEV_OBJECT_DIR, cfg.FIXTURE_NETWORK_ORIGIN);
   } else {
     localOnly(ctx, 'the in-memory object store', 'memory-object-store');
     store = createMemoryObjectStore(cfg.ENV);

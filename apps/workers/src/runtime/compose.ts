@@ -103,6 +103,8 @@ export interface WorkerWiring {
    * them (`scheduler.disabled`, alarmed) instead of letting them go quiet.
    */
   readonly disabledJobs?: readonly ScheduledJobName[];
+  /** T-728 D7, dev/test only: divides every scheduled period (SCHEDULE_SCALE). */
+  readonly scheduleScale?: number;
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
