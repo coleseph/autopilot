@@ -32,7 +32,12 @@ import {
   type ScheduledJobName,
   type WorkerRole,
 } from '../workflows/roles.js';
-import { createScheduler, type ScheduledJobs, type SchedulerLog } from '../workflows/scheduled.js';
+import {
+  createScheduler,
+  scaledCadence,
+  type ScheduledJobs,
+  type SchedulerLog,
+} from '../workflows/scheduled.js';
 import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
 
 export interface StartWorkerOptions {
@@ -147,6 +152,9 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
         role,
         disabled: wiring.disabledJobs ?? [],
         log,
+        ...(wiring.scheduleScale === undefined
+          ? {}
+          : { cadence: scaledCadence(wiring.scheduleScale), tickMs: 1000 }),
       }).run(signal),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {

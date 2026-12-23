@@ -25,6 +25,7 @@ import {
   createValkeyKv,
   createValkeyKvWithIam,
   iamTokenProvider,
+  MemoryKv,
 } from '@autopilot/kv';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
 import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
@@ -43,6 +44,7 @@ import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
+import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
@@ -64,8 +66,15 @@ import {
 } from '../notify/index.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
+import {
+  createDevResumeReader,
+  createDevScanStore,
+  createLocalExtractor,
+  lazyDevObjectDir,
+} from './dev-objects.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
+import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
   buildModels,
   kmsFor,
@@ -168,6 +177,16 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
  */
 function buildFilesScan(ctx: WorkerCtx) {
   const { cfg } = ctx;
+  const dev = devObjects(ctx);
+  if (dev !== undefined) {
+    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
+    return registerFilesScan({
+      data: ctx.data,
+      scanner: createEicarScanner(),
+      store: createDevScanStore(dev),
+      limit: createLimiter(4),
+    });
+  }
   if (!workerGroupEnabled(cfg, 'storage')) {
     ctx.disabled.push('files.scan');
     return undefined;
@@ -193,6 +212,21 @@ function buildFilesScan(ctx: WorkerCtx) {
     }),
     limit: createLimiter(4),
   });
+}
+
+const devDirs = new WeakMap<WorkerCtx, ReturnType<typeof lazyDevObjectDir>>();
+
+/** T-728 D4: the dev/test object directory, opened once per process; undefined when not set. */
+function devObjects(ctx: WorkerCtx): ReturnType<typeof lazyDevObjectDir> | undefined {
+  const { DEV_OBJECT_DIR: root, FIXTURE_NETWORK_ORIGIN: origin } = ctx.cfg;
+  if (root === undefined || origin === undefined) return undefined;
+  localOnly(ctx, 'the dev object directory', 'dev-object-dir');
+  let dir = devDirs.get(ctx);
+  if (dir === undefined) {
+    dir = lazyDevObjectDir(root, origin);
+    devDirs.set(ctx, dir);
+  }
+  return dir;
 }
 
 /** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */
@@ -246,6 +280,23 @@ function connectCrawlStore(ctx: WorkerCtx) {
  */
 function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   const { cfg } = ctx;
+  const fixture = cfg.FIXTURE_NETWORK_ORIGIN;
+  if (fixture !== undefined && !workerGroupEnabled(cfg, 'crawl')) {
+    // T-728 D6 and review condition 6: on the fixture network only (dev/test, loopback, a fixed
+    // host list), so a per-process budget cannot add load to any real ATS host (AB-04). With a
+    // crawl store configured, the shared budget below is used as everywhere else.
+    localOnly(ctx, 'discovery on the fixture network', 'fixture-discovery');
+    return {
+      registry: boardConnectors(),
+      runtime: createWorkerDiscoveryRuntime({
+        userAgent: crawlerUserAgent(`https://${new URL(cfg.WEB_ORIGIN).host}`),
+        budgetStore: new MemoryKv(),
+        transport: fixtureTransport(fixture),
+        resolve: fixtureResolver,
+        log: ctx.log,
+      }),
+    };
+  }
   // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
   // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
   if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
@@ -335,6 +386,22 @@ function buildNotify(
  */
 function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
   const { cfg } = ctx;
+  const dev = devObjects(ctx);
+  if (cfg.RESUME_EXTRACT_LOCAL !== undefined && dev !== undefined) {
+    localOnly(ctx, 'the local resume extractor', 'local-resume-extractor');
+    const { kms, keyId } = kmsFor(ctx, cfg.KMS_IMPORT_KEY_ID, 'resume import keys', 'import');
+    const keys = new ImportKeyService(kms, keyId);
+    return registerResumeImport({
+      data: ctx.data,
+      importKeys: {
+        create: (userId, importId) => keys.create(userId, importId),
+        open: (userId, importId, wrapped) => keys.open(userId, importId, wrapped),
+      },
+      readFile: createDevResumeReader(dev),
+      extract: createLocalExtractor(),
+      gateway,
+    });
+  }
   const fn = cfg.RESUME_EXTRACT_FUNCTION;
   if (fn === undefined || !workerGroupEnabled(cfg, 'storage')) {
     ctx.disabled.push('workflow.resume_import'); // needs the clean bucket and the sandbox Lambda
@@ -399,6 +466,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       prepPack: registerPrepPack({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
+      readyReminder: registerReadyReminder(data),
       ...(filesScan ? { filesScan } : {}),
       ...(billing ? { billingSync: billing.sync } : {}),
     },

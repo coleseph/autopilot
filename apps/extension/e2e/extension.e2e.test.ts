@@ -4,6 +4,7 @@
  * files host that serves the resume. The extension fills; only the test, acting as the user,
  * presses Submit, and the extension then reports what it saw.
  */
+import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -196,6 +197,15 @@ beforeAll(async () => {
         mimeType: 'application/pdf',
         size: RESUME.length,
       });
+    } else if (path === `/v1/applications/${APP_ID}/resume-artifact`) {
+      // T-704 §8: the tailored resume comes in the response, never from the files host.
+      json(200, {
+        name: 'resume.pdf',
+        mimeType: 'application/pdf',
+        sha256: createHash('sha256').update(RESUME).digest('hex'),
+        size: RESUME.length,
+        contentBase64: Buffer.from(RESUME).toString('base64'),
+      });
     } else if (path === `/v1/applications/${APP_ID}/outcome`) {
       json(200, { state: 'submitted', changed: true });
     } else {
@@ -312,6 +322,42 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     expect(hitsOf(/fill-session/)).toEqual([]);
     expect(await page.locator('input[name="first_name"]').inputValue()).toBe('');
     await page.close();
+  });
+
+  it('attaches the tailored resume from the API response, not the files host (T-704)', async () => {
+    const before = plan;
+    plan = {
+      ...plan,
+      ops: plan.ops.map((op) =>
+        op.kind === 'attach' ? { ...op, file: { ...op.file, delivery: 'inline' } } : op,
+      ),
+    };
+    try {
+      await setAutoFill(true);
+      const page = await ctx.newPage();
+      await page.goto(fixtures.applyUrl('greenhouse', 'minimal'));
+      await waitFor(() => hitsOf(/resume-artifact/).length > 0, 'inline resume');
+      await page.waitForFunction(
+        () => document.querySelector<HTMLInputElement>('input[name="resume"]')?.files?.length,
+      );
+      expect(hitsOf(/resume-artifact/)[0]?.body).toEqual({ fileId: FILE_ID });
+      expect(hitsOf(/\/resume\//)).toEqual([]);
+      expect(hitsOf(/\/file$/)).toEqual([]);
+      const attached = await page.locator('input[type="file"][name="resume"]').evaluate((el) => {
+        const f = (el as HTMLInputElement).files?.[0];
+        return f === undefined ? null : { name: f.name, size: f.size, type: f.type };
+      });
+      expect(attached).toEqual({
+        name: 'resume.pdf',
+        size: RESUME.length,
+        type: 'application/pdf',
+      });
+      expect(fixtures.store.list({ variantId: 'minimal' })).toEqual([]);
+      await page.close();
+    } finally {
+      plan = before;
+      await setAutoFill(false);
+    }
   });
 
   it('fills the approved plan with the resume, never submits, and reports the user’s submit', async () => {

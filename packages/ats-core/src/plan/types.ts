@@ -49,6 +49,11 @@ export interface FileHandle {
   readonly name: string;
   readonly mimeType: string;
   readonly size: number;
+  /**
+   * `inline`: a rendered file sealed under the user's key, so the runtime asks the API for the
+   * bytes (T-704 §8). Absent: an uploaded file served by a short presigned URL.
+   */
+  readonly delivery?: 'inline' | undefined;
 }
 
 export interface FillContext {

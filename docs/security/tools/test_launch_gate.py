@@ -105,6 +105,13 @@ class GateTest(unittest.TestCase):
         self.assertFalse(data["go"])
         self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
 
+    def test_test_evidence_must_name_a_test_title(self):
+        (self.root / "a.test.ts").write_text("// decodes once\nit('other', () => {})", encoding="utf-8")
+        _res, data = self.run_gate(green_register())
+        self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
+        (self.root / "a.test.ts").write_text("it.each([1])(\n  'decodes once per %s', () => {})", encoding="utf-8")
+        self.assertFalse(self.blocking(self.run_gate(green_register())[1], "G1"))
+
     def test_missing_ci_job_fails_g1(self):
         reg = green_register()
         reg.EVIDENCE["V2.1.1"] = [{"kind": "ci", "job": "nonexistent"}]

@@ -34,6 +34,8 @@ export default defineConfig({
             'apps/runner/src/**/*.e2e.test.ts',
           ],
           exclude,
+          // One shared production build for the web e2e files (apps/web/e2e/support).
+          globalSetup: ['apps/web/e2e/support/global-setup.ts'],
           testTimeout: 60_000,
           hookTimeout: 180_000,
         },

@@ -315,6 +315,14 @@ export const OUTBOX_PAYLOADS = {
    * T-508: a subscription was cancelled and refunded because its card already pays for another
    * account (S1, AB-06). Ids only; the email names no card and no other account.
    */
+  /**
+   * T-732 §6: the user has applications ready to submit on their computer. The user id only: the
+   * worker counts them when it delivers, and the message carries the count, never a job or answer.
+   * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
+   */
+  'notify.ready_on_computer': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   'notify.billing_blocked': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),

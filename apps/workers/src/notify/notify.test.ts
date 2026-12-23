@@ -4,8 +4,11 @@ import {
   digestContent,
   exportReadyContent,
   needsYouContent,
+  readyOnComputerContent,
   statusContent,
+  ACCOUNT_KINDS,
   NOTIFY_STATES,
+  URGENT_KINDS,
   type NotificationContent,
 } from './kinds.js';
 import {
@@ -180,5 +183,32 @@ describe('message safety', () => {
       idempotencyKey: 'k',
     });
     expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe('ready on your computer (T-732 §6)', () => {
+  it('carries a count only, links to the app, and is not urgent or an account kind', () => {
+    expect(readyOnComputerContent(1).body).toMatch(/^1 application is ready/);
+    const c = readyOnComputerContent(3);
+    expect(c).toMatchObject({ kind: 'ready_on_computer', link: '/applications' });
+    expect(c.body).toMatch(/^3 applications are ready/);
+    expect(URGENT_KINDS.has('ready_on_computer')).toBe(false);
+    expect(ACCOUNT_KINDS.has('ready_on_computer')).toBe(false);
+  });
+
+  it('defaults to push on and email off, and keeps a saved choice', () => {
+    expect(
+      resolvePrefs({ notificationPrefs: null, quietHours: null, timezone: null }).channels
+        .ready_on_computer,
+    ).toEqual({
+      email: false,
+      push: true,
+    });
+    const saved = resolvePrefs({
+      notificationPrefs: { kinds: { ready_on_computer: { push: false } } },
+      quietHours: null,
+      timezone: null,
+    });
+    expect(saved.channels.ready_on_computer).toEqual({ email: false, push: false });
   });
 });

@@ -91,4 +91,14 @@ describe('one account per environment', () => {
     expect(() => build({ ...TEST_CONTEXT, stagingAccount: '333333333333' })).not.toThrow();
     expect(() => build({ images: TEST_CONTEXT['images'] ?? '' })).not.toThrow();
   });
+
+  it('needs every environment to name its account once staging or prod has one', () => {
+    const without = (key: string): Record<string, string> =>
+      Object.fromEntries(Object.entries(TEST_CONTEXT).filter(([k]) => k !== key));
+    const noDev = without('devAccount');
+    expect(() => build({ ...noDev, stagingAccount: '333333333333' })).toThrow(/dev must also/);
+    const noProd = without('prodAccount');
+    expect(() => build({ ...noProd, devAccount: '111111111111' })).not.toThrow();
+    expect(() => build({ ...noProd, prodAccount: '' })).not.toThrow();
+  });
 });
