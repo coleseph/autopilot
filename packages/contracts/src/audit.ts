@@ -74,6 +74,11 @@ export const AUDIT_ACTIONS = [
   'notify.push_unsubscribed',
   'notify.prefs_changed',
   'support.outbox.requeue',
+  /** T-708: the user edited the tailored resume or cover letter on the review screen. */
+  'application.review.edit',
+  'application.cover_template.approve',
+  'application.approve',
+  'application.skip',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -149,6 +154,10 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'notify.push_unsubscribed': 'T-717',
   'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
+  'application.review.edit': 'T-708',
+  'application.cover_template.approve': 'T-708',
+  'application.approve': 'T-708',
+  'application.skip': 'T-708',
 };
 
 export const AUDIT_TARGET_TYPES = [

@@ -250,10 +250,10 @@ export async function loadCopySheetTarget(
 export async function loadApplicationTarget(
   tx: Tx,
   applicationId: string,
-): Promise<{ jobId: string | null; profileId: string | null } | null> {
-  const res = await tx.execute<{ job_id: string | null; profile_id: string | null }>(
-    sql`SELECT job_id, profile_id FROM applications WHERE id = ${applicationId}`,
+): Promise<{ jobId: string | null; profileId: string | null; state: string } | null> {
+  const res = await tx.execute<{ job_id: string | null; profile_id: string | null; state: string }>(
+    sql`SELECT job_id, profile_id, state FROM applications WHERE id = ${applicationId}`,
   );
   const r = res.rows[0];
-  return r === undefined ? null : { jobId: r.job_id, profileId: r.profile_id };
+  return r === undefined ? null : { jobId: r.job_id, profileId: r.profile_id, state: r.state };
 }
