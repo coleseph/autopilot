@@ -24,7 +24,10 @@ export interface FakeBatchTransport extends BatchTransport {
 
 export function createFakeBatchTransport(
   respond: (request: TransportRequest) => Promise<TransportResponse | 'errored' | 'expired'>,
+  /** Items a batch has already processed when it is cancelled; the rest come back `canceled`. */
+  options: { readonly processedBeforeCancel?: number } = {},
 ): FakeBatchTransport {
+  const processed = options.processedBeforeCancel ?? 0;
   const created = new Map<string, readonly BatchItem[]>();
   const finished = new Set<string>();
   const cancelled: string[] = [];
@@ -43,7 +46,12 @@ export function createFakeBatchTransport(
       if (items === undefined) throw new LlmGatewayError('permanent', 'unknown batch', 'batch');
       if (!finished.has(batchId)) return { state: 'in_progress' };
       const results: BatchItemResult[] = [];
-      for (const item of items) {
+      const wasCancelled = cancelled.includes(batchId);
+      for (const [index, item] of items.entries()) {
+        if (wasCancelled && index >= processed) {
+          results.push({ key: item.key, kind: 'canceled' });
+          continue;
+        }
         const r = await respond(item.request).catch((): 'errored' => 'errored');
         results.push(
           typeof r === 'string'

@@ -319,18 +319,22 @@ export async function collectBatch<O>(
 }
 
 /**
- * Gives up on a batch that will not finish: asks the provider to cancel it and releases the hold
- * in the same step, so a dead batch never keeps budget. Provider failures are reported but the
- * hold is released regardless.
+ * Gives up on a batch that will not finish. Items the provider processed before the cancel are still
+ * billed, so the hold is settled from the batch's own results, never at zero: cancel, then collect.
+ * `settled` means the batch had ended and the hold now carries the real spend. `pending` means the
+ * provider is still winding it down (`canceling`): the hold stays open and the caller asks again
+ * later, or it expires on its own. A failed cancel or poll throws and leaves the hold open.
  */
 export async function cancelBatch(
   rt: Runtime,
   route: LlmRoute<unknown>,
   handle: BatchHandle,
-): Promise<void> {
+): Promise<'settled' | 'pending'> {
   try {
     await rt.transport.batch?.cancel(handle.batchId);
-  } finally {
-    await closeBudgetHold(rt, route.name, { id: handle.holdId, userId: null }, 0);
+  } catch (err) {
+    throw toError(err, route.name);
   }
+  const after = await collectBatch(rt, route, handle);
+  return after.state === 'ended' ? 'settled' : 'pending';
 }
