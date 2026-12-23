@@ -1615,24 +1615,46 @@ describe('answers, self-ID and voice screens (T-722)', () => {
     await context.close();
   });
 
-  it('self-ID: showing a saved choice asks for step-up, then shows the label only', async () => {
+  it('self-ID: the choice is read only on a tap, after step-up, as a label', async () => {
     const context = await signedIn();
     const page = await context.newPage();
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
+    const reads = () =>
+      calls.filter((c) => c.method === 'GET' && c.url === '/v1/self-id/eeo_gender').length;
+    const before = reads();
     await page.goto(`${webBase}/answers/self-id`);
     await page.getByRole('link', { name: 'Show my saved choice for Gender' }).click();
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    // Opening and reloading the page reads nothing: the choice is fetched by a tap only.
+    await page.reload();
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    expect(reads()).toBe(before);
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    const doc = await context.request.get(`${webBase}/answers/self-id/eeo_gender`);
+    expect(doc.headers()['cache-control']).toContain('no-store');
+    expect(await doc.text()).not.toContain(SECRET_CHOICE_LABEL);
+    // The first tap meets the step-up wall and moves to the code box.
+    await page.getByRole('button', { name: 'Show my choice' }).click();
     await page.getByText('Showing a saved answer needs a recent check').waitFor();
+    expect(reads()).toBe(before + 1);
     expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
     await page.getByRole('button', { name: 'Check it is me' }).click();
     await page.getByLabel('Code from your authenticator app').fill('123456');
     expect(stepUpAsked).toBe(1);
     expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Confirm code' }).click();
+    // Verifying the code reads nothing either; the next tap does.
+    await page.getByRole('button', { name: 'Show my choice' }).waitFor();
+    expect(reads()).toBe(before + 1);
     await page.getByRole('button', { name: 'Show my choice' }).click();
-    await page.getByText('Your saved choice:').waitFor();
-    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(1);
+    await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).waitFor();
+    expect(reads()).toBe(before + 2);
     expect(await page.content()).not.toContain(`"${SECRET_CHOICE_ID}"`);
     expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Hide' }).click();
+    expect(await page.getByText(SECRET_CHOICE_LABEL, { exact: true }).count()).toBe(0);
     for (const u of urls) expect(u).not.toContain(SECRET_CHOICE_ID);
     expect(page.url()).toBe(`${webBase}/answers/self-id/eeo_gender`);
     await context.close();
