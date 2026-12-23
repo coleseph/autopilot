@@ -44,6 +44,7 @@ export default defineConfig(
       '**/.next/**',
       'apps/web/next-env.d.ts',
       'apps/admin/public/**',
+      'apps/web/public/**',
     ],
   },
   js.configs.recommended,

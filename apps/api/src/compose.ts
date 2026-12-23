@@ -334,7 +334,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),
-    notifications: createNotificationsService({ db, kms: keys.kms, notifyKeyId: keys.notifyKeyId }),
+    notifications: createNotificationsService({
+      db,
+      kms: keys.kms,
+      notifyKeyId: keys.notifyKeyId,
+      vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
+    }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),
