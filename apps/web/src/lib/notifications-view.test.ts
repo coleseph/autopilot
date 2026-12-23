@@ -4,6 +4,8 @@ import {
   applicationServerKey,
   channelField,
   prefsBodyFromForm,
+  PUSH_TEXT,
+  needsHomeScreen,
   pushState,
   timezoneOptions,
 } from './notifications-view.js';
@@ -63,6 +65,59 @@ describe('push state', () => {
     expect(pushState({ ...on, subscribed: false })).toBe('off');
     expect(pushState({ ...on, permission: 'default' })).toBe('off');
     expect(pushState(on)).toBe('on');
+  });
+  it('on an iPhone outside the Home Screen app it explains Add to Home Screen, not a button', () => {
+    const ios = { ...on, supported: false, permission: 'default', subscribed: false } as const;
+    expect(pushState({ ...ios, needsHomeScreen: true })).toBe('install_first');
+    expect(PUSH_TEXT.install_first).toContain('Add to Home Screen');
+    // Without a key there is nothing to set up, so that is still said first.
+    expect(pushState({ ...ios, vapidKey: null, needsHomeScreen: true })).toBe('unavailable');
+    // Installed (or any other browser) falls back to the ordinary states.
+    expect(pushState({ ...ios, needsHomeScreen: false })).toBe('unsupported');
+  });
+});
+
+describe('needsHomeScreen', () => {
+  const SAFARI_IPHONE =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1';
+  const MAC =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+  const env = {
+    userAgent: SAFARI_IPHONE,
+    platform: 'iPhone',
+    maxTouchPoints: 5,
+    standalone: false,
+  };
+  it('is true for iPhone and iPad Safari that is not installed', () => {
+    expect(needsHomeScreen(env)).toBe(true);
+    // iPadOS reports a Mac with touch points.
+    expect(
+      needsHomeScreen({
+        userAgent: MAC,
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+        standalone: false,
+      }),
+    ).toBe(true);
+  });
+  it('is false once installed, on a Mac and on other platforms', () => {
+    expect(needsHomeScreen({ ...env, standalone: true })).toBe(false);
+    expect(
+      needsHomeScreen({
+        userAgent: MAC,
+        platform: 'MacIntel',
+        maxTouchPoints: 0,
+        standalone: false,
+      }),
+    ).toBe(false);
+    expect(
+      needsHomeScreen({
+        userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/124',
+        platform: 'Linux armv8l',
+        maxTouchPoints: 5,
+        standalone: false,
+      }),
+    ).toBe(false);
   });
 });
 

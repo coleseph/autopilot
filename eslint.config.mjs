@@ -44,7 +44,6 @@ export default defineConfig(
       '**/.next/**',
       'apps/web/next-env.d.ts',
       'apps/admin/public/**',
-      'apps/web/public/**',
     ],
   },
   js.configs.recommended,
@@ -145,6 +144,18 @@ export default defineConfig(
     languageOptions: {
       globals: { URL: 'readonly', process: 'readonly', console: 'readonly' },
     },
+  },
+  {
+    // The service worker is plain JavaScript served as is; its link check is security-relevant (T-731).
+    files: ['apps/web/public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        self: 'readonly',
+        URL: 'readonly',
+      },
+    },
+    extends: [tseslint.configs.disableTypeChecked],
   },
   {
     files: ['infra/lambda/**/*.mjs'],
