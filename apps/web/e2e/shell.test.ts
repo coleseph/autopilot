@@ -1661,6 +1661,20 @@ describe('experience bank (T-721)', () => {
     hasSource: boolean;
   }
   let facts: FakeFact[] = [];
+  let apiBase = '';
+  const IMPORT = '0190f000-0000-7000-8000-0000000005a1';
+  const UPLOADED = '0190f000-0000-7000-8000-0000000006a1';
+  let filePolls = 0;
+  let importPolls = 0;
+  const importView = (status: string) => ({
+    id: IMPORT,
+    fileId: UPLOADED,
+    status,
+    errorCode: null,
+    nameCheck: null,
+    stats: status === 'review' ? { roles: 1, facts: 3, new: 2, merged: 1 } : null,
+    createdAt: '2026-12-19T00:00:00.000Z',
+  });
   let items: { id: string; title: string }[] = [];
   const full = (f: FakeFact) => ({ ...f, metric: null, tools: [], isPublic: false });
 
@@ -1675,7 +1689,8 @@ describe('experience bank (T-721)', () => {
       let raw = '';
       req.on('data', (c: Buffer) => (raw += c.toString()));
       req.on('end', () => {
-        const body = raw === '' ? {} : (JSON.parse(raw) as Record<string, unknown>);
+        const body =
+          raw === '' || req.method === 'PUT' ? {} : (JSON.parse(raw) as Record<string, unknown>);
         const fact = /^\/v1\/experience\/facts\/([0-9a-f-]{36})(\/source)?$/.exec(url);
         if (url === '/v1/auth/me') {
           send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
@@ -1745,6 +1760,33 @@ describe('experience bank (T-721)', () => {
           bodies.push({ deleted: fact[1] });
           facts = facts.filter((f) => f.id !== fact[1]);
           send(200, { deleted: true });
+        } else if (url === '/v1/files/uploads' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, {
+            fileId: UPLOADED,
+            uploadUrl: `${apiBase}/put`,
+            uploadHeaders: {},
+            expiresInSeconds: 300,
+          });
+        } else if (url === '/put' && req.method === 'PUT') {
+          bodies.push({ put: raw.length });
+          send(200, {});
+        } else if (url === `/v1/files/${UPLOADED}/complete`) {
+          send(200, { fileId: UPLOADED, status: 'pending' });
+        } else if (url === `/v1/files/${UPLOADED}` && req.method === 'GET') {
+          filePolls += 1; // the scan finishes on the second look
+          send(200, {
+            fileId: UPLOADED,
+            status: filePolls < 2 ? 'pending' : 'clean',
+            purpose: 'resume',
+            sizeBytes: 12,
+          });
+        } else if (url === '/v1/experience/imports' && req.method === 'POST') {
+          bodies.push(body);
+          send(200, importView('queued'));
+        } else if (url === `/v1/experience/imports/${IMPORT}` && req.method === 'GET') {
+          importPolls += 1; // parsing first, then ready for review
+          send(200, importView(importPolls < 2 ? 'parsing' : 'review'));
         } else {
           send(404, {});
         }
@@ -1752,6 +1794,7 @@ describe('experience bank (T-721)', () => {
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
     const apiPort = (api.address() as { port: number }).port;
+    apiBase = `http://127.0.0.1:${String(apiPort)}`;
     const port = await freePort();
     webBase = `http://127.0.0.1:${String(port)}`;
     web = startServer(port, {
@@ -1766,6 +1809,8 @@ describe('experience bank (T-721)', () => {
   });
   beforeEach(() => {
     bodies.length = 0;
+    filePolls = 0;
+    importPolls = 0;
     items = [{ id: ITEM, title: 'Backend engineer' }];
     facts = [
       {
@@ -1857,6 +1902,53 @@ describe('experience bank (T-721)', () => {
       .getByText('Led the migration to Postgres', { exact: true })
       .first()
       .waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('imports a resume: upload, scan, progress, then the facts wait for review', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByRole('heading', { level: 2, name: 'Import a resume' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 a resume'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Importing your resume.').waitFor();
+    expect(bodies).toContainEqual({
+      purpose: 'resume',
+      filename: 'cv.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 17,
+    });
+    expect(bodies).toContainEqual({ fileId: UPLOADED });
+    await page.getByRole('listitem').filter({ hasText: 'Finding roles and facts (now)' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByRole('link', { name: 'Check again' }).click();
+    await page.getByText('Your resume was imported.').waitFor();
+    await page.getByText('2 new facts added, 1 matched facts you already had.').waitFor();
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('refuses a file type the policy does not take, before anything is uploaded', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/experience`);
+    await page.getByLabel('Resume (PDF or Word, 4 MB or less)').setInputFiles({
+      name: 'cv.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('plain'),
+    });
+    await page.getByRole('button', { name: 'Import resume' }).click();
+    await page.getByText('Choose a PDF or a Word (.docx) file of 4 MB or less.').waitFor();
+    expect(bodies).toEqual([]);
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
@@ -2334,6 +2426,156 @@ describe('settings data (T-723)', () => {
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await page.getByRole('alert').waitFor();
     expect(calls.some((c) => c.startsWith('POST /v1/privacy/deletion'))).toBe(false);
+    await context.close();
+  });
+});
+
+describe('insights (T-724)', () => {
+  const USER = '0190f000-0000-7000-8000-0000000000c1';
+  const NEW_ID = '0190f000-0000-7000-8000-0000000000c2';
+  const OLD_ID = '0190f000-0000-7000-8000-0000000000c3';
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  let status = new Map<string, string>();
+  let resolved = 55;
+  let empty = false;
+  const calls: string[] = [];
+
+  const group = (label: string, n: number, k: number) => ({
+    label,
+    n,
+    k,
+    mean: 0.5,
+    lo: 0.25,
+    hi: 0.75,
+  });
+  const item = (id: string, st: string) => ({
+    id,
+    ruleKey: 'cover_letter',
+    status: st,
+    narrative: null,
+    action: { kind: 'attach_cover_letter' },
+    better: group('with a cover letter', 30, 15),
+    worse: group('without a cover letter', 25, 5),
+    confidence: 0.95,
+    createdAt: '2026-12-20T00:00:00.000Z',
+  });
+
+  beforeAll(async () => {
+    api = createHttpServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      const url = req.url ?? '';
+      const send = (code: number, v: unknown) => {
+        res.statusCode = code;
+        res.end(JSON.stringify(v));
+      };
+      calls.push(`${req.method ?? ''} ${url}`);
+      const m = /^\/v1\/insights\/([0-9a-f-]{36})\/(accept|dismiss)$/.exec(url);
+      if (url === '/v1/auth/me') {
+        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+      } else if (url === '/v1/insights' && req.method === 'GET') {
+        send(200, {
+          minSample: 20,
+          totals: { submitted: 60, resolved, positive: 20, pending: 5 },
+          items: empty
+            ? []
+            : [
+                item(NEW_ID, status.get(NEW_ID) ?? 'new'),
+                item(OLD_ID, status.get(OLD_ID) ?? 'applied'),
+              ],
+        });
+      } else if (m !== null && req.method === 'POST') {
+        const id = m[1] ?? '';
+        const next = m[2] === 'accept' ? 'applied' : 'dismissed';
+        status.set(id, next);
+        send(200, { id, status: next });
+      } else if (url.startsWith('/v1/needs-you')) {
+        send(200, { items: [], nextCursor: null });
+      } else {
+        send(404, {});
+      }
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const apiPort = (api.address() as { port: number }).port;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+      AUTOPILOT_ENV: 'test',
+    });
+    await waitFor(webBase);
+  });
+  beforeEach(() => {
+    status = new Map();
+    resolved = 55;
+    empty = false;
+    calls.length = 0;
+  });
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  const signedIn = () =>
+    browser.newContext({
+      extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+    });
+  const axe = async (page: Page) =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('shows each suggestion with its evidence and sample sizes', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByRole('heading', { name: 'Suggestions' }).waitFor();
+    expect(await page.getByText(/with a cover letter: 50% replied/).count()).toBe(2);
+    expect(await page.getByText(/30 applications/).count()).toBe(2);
+    expect(await page.getByText(/25 applications/).count()).toBe(2);
+    expect(await page.getByText('Taken').count()).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('accepts or dismisses only an open suggestion, and nothing runs without a click', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByRole('heading', { name: 'Suggestions' }).waitFor();
+    expect(calls.some((c) => c.startsWith('POST /v1/insights/'))).toBe(false);
+    expect(await page.getByRole('button', { name: 'I will do this' }).count()).toBe(1);
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    await page.getByText(/Dismissed\. It will not come back/).waitFor();
+    expect(calls).toContain(`POST /v1/insights/${NEW_ID}/dismiss`);
+    expect(await page.getByRole('button', { name: 'I will do this' }).count()).toBe(0);
+    await context.close();
+  });
+
+  it('explains how far along the user is when nothing meets the minimum', async () => {
+    empty = true;
+    resolved = 8;
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/insights`);
+    await page.getByText('Nothing to suggest yet').waitFor();
+    await page.getByText(/8 of your 60 submitted applications have an outcome/).waitFor();
+    expect(await axe(page)).toEqual([]);
+    await page.goto(webBase);
+    await page.getByText(/8 of the\s+20 we need/).waitFor();
+    await context.close();
+  });
+
+  it('renders the Today insight card from the API', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(webBase);
+    const card = page.locator('section[aria-labelledby="insight-heading"]');
+    await card.getByText('Applications with a cover letter are getting more replies').waitFor();
+    expect(await card.getByRole('link', { name: 'See details and decide' }).count()).toBe(1);
     await context.close();
   });
 });

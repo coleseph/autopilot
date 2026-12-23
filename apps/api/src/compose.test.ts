@@ -45,6 +45,7 @@ describe('composeApi guards (T-701)', () => {
       'ephemeral-signing-key',
       'memory-object-store',
       'ephemeral-contact-key',
+      'ephemeral-notify-key',
     ]);
     expect(composed.integrations).toEqual({ gmail: false, stripe: false });
     // T-510 CO-8: the bulk revocation floors are always wired (database-backed, fail closed).

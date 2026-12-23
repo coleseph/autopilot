@@ -1,3 +1,4 @@
+import './zod-config';
 export * from './auth';
 export * from './common';
 export * from './errors';
@@ -29,6 +30,7 @@ export * from './routes/applications';
 export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/inbox';
+export * from './routes/notify';
 export * from './routes/insights';
 export * from './routes/outreach';
 export * from './routes/practice';

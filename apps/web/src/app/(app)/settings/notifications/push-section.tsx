@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import {
   PUSH_TEXT,
   applicationServerKey,
+  needsHomeScreen,
   pushState,
   type PushState,
 } from '../../../../lib/notifications-view.js';
@@ -23,6 +24,17 @@ const FAILED: Readonly<Record<Exclude<PushActionResult, 'ok'>, string>> = {
   unavailable: 'Push is not available right now. Try again later.',
   signed_out: 'You have been signed out. Sign in again and retry.',
 };
+
+/** Safari on an iPhone or iPad outside the installed Home Screen app (T-731). */
+const notInstalledOnIos = (): boolean =>
+  needsHomeScreen({
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+    standalone:
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as { standalone?: boolean }).standalone === true,
+  });
 
 const supported = (): boolean =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -49,6 +61,7 @@ export function PushSection({ vapidKey }: { readonly vapidKey: string | null }) 
           supported: supported(),
           permission: supported() ? Notification.permission : 'default',
           subscribed,
+          needsHomeScreen: notInstalledOnIos(),
         }),
       );
     })();
