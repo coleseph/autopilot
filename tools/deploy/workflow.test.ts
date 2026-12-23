@@ -36,7 +36,11 @@ describe('deploy workflow', () => {
       expect(job(name)).toContain('tools/deploy/promote-images.sh');
       expect(job(name)).not.toContain('push-images.sh');
       expect(job(name)).not.toContain('docker build');
-      expect(job(name)).not.toMatch(/inputs\.commit|github\.sha/u);
+      // The commit comes only from the previous job; github.sha is allowed for the attestation check
+      // alone (ATTEST_RUN_SHA), which never selects what is deployed.
+      expect(job(name).replace('ATTEST_RUN_SHA: ${{ github.sha }}', '')).not.toMatch(
+        /inputs\.commit|github\.sha/u,
+      );
       expect(job(name)).toContain('tools/deploy/verify-commit.sh');
       expect(job(name).indexOf('verify-commit.sh')).toBeLessThan(
         job(name).indexOf('configure-aws-credentials'),
@@ -89,6 +93,8 @@ describe('deploy workflow', () => {
       expect(j).not.toContain('attestations: write');
       expect(j).toContain('GH_TOKEN: ${{ github.token }}');
       expect(j).toContain('ATTEST_REPO: ${{ github.repository }}');
+      // The provenance records the run's sha, so an older-commit redeploy still verifies.
+      expect(j).toContain('ATTEST_RUN_SHA: ${{ github.sha }}');
       expect(j.indexOf('promote-images.sh')).toBeGreaterThan(j.indexOf('ATTEST_REPO'));
     }
   });

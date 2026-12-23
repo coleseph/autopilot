@@ -4,9 +4,6 @@
 # Staging and prod promote the same digests, never rebuild: each copies from the previous environment's
 # registry (tools/deploy/promote-images.sh), redeploys with its own config and smoke-tests, so a failure
 # stops the chain. prod waits for the required reviewers set on its GitHub environment.
-# Provenance (CO-23, TM-SUP-02): the `attest` job signs a SLSA provenance attestation for each image
-# digest dev pushed, in its own job so the signing token never shares a runner with AWS credentials or
-# project code. Promotion refuses any image whose attestation does not verify (promote-images.sh).
 name: deploy
 
 on:
@@ -149,7 +146,7 @@ jobs:
           DEPLOY_COMMIT: ${{ steps.images.outputs.sha }}
         run: pnpm exec tsx tools/deploy/main.ts deploy
 
-  # Signs provenance for the four images this workflow built, by digest, in a job of its own: it has the
+  # Provenance (CO-23, TM-SUP-02): signs provenance for the four images this workflow built, by digest, in a job of its own: it has the
   # OIDC token and attestations: write and nothing else (no AWS role, no project code, no checkout).
   # clamav is a pinned third-party mirror (deploy/clamav.ref), not a build of ours, so it has none.
   attest:
@@ -251,6 +248,9 @@ jobs:
           SRC_ACCOUNT: ${{ vars.AWS_DEV_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           ATTEST_REPO: ${{ github.repository }}
+          # The attestation records this run's sha (main's tip at dispatch), not the commit built, so an
+          # older-commit redeploy still verifies.
+          ATTEST_RUN_SHA: ${{ github.sha }}
           SRC_IMAGES: ${{ needs.dev.outputs.images }}
           GIT_SHA: ${{ needs.dev.outputs.sha }}
         run: |
@@ -337,6 +337,9 @@ jobs:
           SRC_ACCOUNT: ${{ vars.AWS_STAGING_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           ATTEST_REPO: ${{ github.repository }}
+          # The attestation records this run's sha (main's tip at dispatch), not the commit built, so an
+          # older-commit redeploy still verifies.
+          ATTEST_RUN_SHA: ${{ github.sha }}
           SRC_IMAGES: ${{ needs.staging.outputs.images }}
           GIT_SHA: ${{ needs.staging.outputs.sha }}
         run: |

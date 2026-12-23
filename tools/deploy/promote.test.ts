@@ -47,6 +47,8 @@ if [ -n "\${GH_FAIL_IMAGE:-}" ] && [[ "$*" == *"/autopilot/$GH_FAIL_IMAGE@"* ]];
   const env: Record<string, string> = {
     PATH: `${bin}:${process.env['PATH'] ?? ''}`,
     ATTEST_REPO: 'acme/autopilot',
+    // Not GIT_SHA: a redeploy of an older commit runs on main's tip (CO-23).
+    ATTEST_RUN_SHA: '1'.repeat(40),
     GH_TOKEN: 'test-token',
     SRC_ACCOUNT: '111111111111',
     SRC_IMAGES: JSON.stringify(SRC),
@@ -113,7 +115,8 @@ describe('promote-images.sh', () => {
       expect(call).toContain('--repo acme/autopilot');
       expect(call).toContain('--signer-workflow acme/autopilot/.github/workflows/deploy.yml');
       expect(call).toContain('--source-ref refs/heads/main');
-      expect(call).toContain(`--source-digest ${'f'.repeat(40)}`);
+      expect(call).toContain(`--source-digest ${'1'.repeat(40)}`);
+      expect(call).not.toContain(`--source-digest ${'f'.repeat(40)}`);
       expect(call).toContain('oci://111111111111.dkr.ecr.us-east-1.amazonaws.com/');
     }
     // clamav is a pinned mirror, not our build, so it has nothing to verify.
@@ -132,9 +135,10 @@ describe('promote-images.sh', () => {
     }
   });
 
-  it('fails closed when the repository or the token is not given', () => {
+  it('fails closed when the repository, the run sha or the token is not given', () => {
     expect(run({}, { ATTEST_REPO: '' }).code).toBe(1);
     expect(run({}, { GH_TOKEN: '' }).code).toBe(1);
+    expect(run({}, { ATTEST_RUN_SHA: '' }).code).toBe(1);
   });
 
   it('never puts a password on a command line', () => {
@@ -161,7 +165,8 @@ describe('promote-images.sh text', () => {
     expect(text.indexOf('gh attestation verify')).toBeLessThan(text.indexOf('skopeo copy'));
     expect(text).toContain('--signer-workflow "$ATTEST_REPO/.github/workflows/deploy.yml"');
     expect(text).toContain('--source-ref refs/heads/main');
-    expect(text).toContain('--source-digest "$GIT_SHA"');
+    expect(text).toContain('--source-digest "$ATTEST_RUN_SHA"');
+    expect(text).not.toContain('--source-digest "$GIT_SHA"');
     expect(text).toContain('export DOCKER_CONFIG="$AUTH_DIR"');
     expect(text).toContain('command -v gh');
   });

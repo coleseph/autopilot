@@ -9,16 +9,18 @@
 #   REGISTRY       this environment's registry (docker login not needed; skopeo logs in itself)
 #   GIT_SHA        full commit sha, used as the immutable tag
 #   ATTEST_REPO    owner/name of the repository whose workflow signed the images (CO-23)
+#   ATTEST_RUN_SHA github.sha of this workflow run: the provenance records the run's sha, which is main's
+#                  tip at dispatch and not GIT_SHA when an older commit is redeployed
 #   GH_TOKEN       token for `gh attestation verify` (attestations: read)
 #
 # Before anything is copied, every image this repository built (api, workers, web, admin) must carry a
-# build provenance attestation signed by this repository's deploy workflow on main for GIT_SHA
+# build provenance attestation signed by this repository's deploy workflow on main for this run
 # (`gh attestation verify`). Any failure, or a missing `gh`, stops the promotion with nothing copied.
 # clamav is a pinned third-party mirror (deploy/clamav.ref), so it has no attestation to check.
 set -euo pipefail
 
 : "${SRC_ACCOUNT:?}" "${SRC_IMAGES:?}" "${REGISTRY:?}" "${GIT_SHA:?}" "${AWS_REGION:?}"
-: "${ATTEST_REPO:?}" "${GH_TOKEN:?}"
+: "${ATTEST_REPO:?}" "${ATTEST_RUN_SHA:?}" "${GH_TOKEN:?}"
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 [[ "$SRC_ACCOUNT" =~ ^[0-9]{12}$ ]] || { log "SRC_ACCOUNT must be a 12-digit account id"; exit 1; }
@@ -44,8 +46,8 @@ for repo in api workers web admin; do
   [[ "$src" =~ ^sha256:[0-9a-f]{64}$ ]] || { log "SRC_IMAGES.$repo must be a sha256 digest"; exit 1; }
   if ! gh attestation verify "oci://$SRC_REGISTRY/autopilot/$repo@$src" --repo "$ATTEST_REPO" \
     --signer-workflow "$ATTEST_REPO/.github/workflows/deploy.yml" \
-    --source-ref refs/heads/main --source-digest "$GIT_SHA" >&2; then
-    log "refusing $repo $src: no valid provenance attestation from the deploy workflow on main for $GIT_SHA"
+    --source-ref refs/heads/main --source-digest "$ATTEST_RUN_SHA" >&2; then
+    log "refusing $repo $src: no valid provenance attestation from the deploy workflow on main for run $ATTEST_RUN_SHA"
     exit 1
   fi
 done
