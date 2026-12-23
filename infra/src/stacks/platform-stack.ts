@@ -27,6 +27,7 @@ import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
 import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
+import { migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -320,7 +321,7 @@ export class PlatformStack extends Stack {
   private createMigrateTask(images: ImageDigests, envName: string): ecs.FargateTaskDefinition {
     const { migrate } = this.compute;
     const task = new ecs.FargateTaskDefinition(this, 'MigrateTask', {
-      family: `autopilot-${envName}-migrate`,
+      family: migrateFamily(envName),
       cpu: 256,
       memoryLimitMiB: 512,
       runtimePlatform: {

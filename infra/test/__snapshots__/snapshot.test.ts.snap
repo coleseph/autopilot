@@ -62,6 +62,91 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-*-role-111111111111-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
             },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:111111111111:cluster/autopilot-dev",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task-definition/autopilot-dev-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-exec",
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task/autopilot-dev/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111111111111:log-group:/autopilot/dev/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:111111111111:stack/Autopilot-dev-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:111111111111:parameter/autopilot/dev/deploy/*",
+              "Sid": "LastGoodDigests",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -2998,6 +3083,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-dev",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -3105,6 +3191,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-dev-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -3186,6 +3273,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/dev/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
@@ -12355,6 +12443,91 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Resource": "arn:aws:iam::222222222222:role/cdk-hnb659fds-*-role-222222222222-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
             },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:222222222222:cluster/autopilot-prod",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task-definition/autopilot-prod-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-exec",
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task/autopilot-prod/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:222222222222:log-group:/autopilot/prod/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:222222222222:stack/Autopilot-prod-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:222222222222:parameter/autopilot/prod/deploy/*",
+              "Sid": "LastGoodDigests",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -15308,6 +15481,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-prod",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -15415,6 +15589,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-prod-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -15496,6 +15671,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/prod/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
