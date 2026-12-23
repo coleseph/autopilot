@@ -18,7 +18,7 @@ export const PIPELINE_COLUMNS: readonly PipelineColumn[] = [
   {
     id: 'preparing',
     label: 'Preparing',
-    states: ['drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep'],
+    states: ['drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep'],
   },
   { id: 'needs_you', label: 'Needs you', states: ['needs_you'] },
   {
@@ -43,6 +43,7 @@ export const STATE_LABEL: Readonly<Record<ApplicationState, string>> = {
   drafting: 'Drafting',
   drafted: 'Drafted',
   awaiting_review: 'Ready for your review',
+  approved: 'Approved, ready to submit',
   auto_ready: 'Ready to send automatically',
   manual_prep: 'Prepared for you to send',
   needs_you: 'Needs you',

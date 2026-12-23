@@ -77,7 +77,9 @@ export default async function ApplicationPage({ params }: Props) {
             </ul>
           )}
         </section>
-        {app.state === 'awaiting_review' || app.state === 'needs_you' ? (
+        {app.state === 'awaiting_review' ||
+        app.state === 'approved' ||
+        app.state === 'needs_you' ? (
           <p>
             <Link href={`/review/${app.id}`}>Open the review screen</Link>
           </p>

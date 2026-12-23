@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, ciphertext, pk, timestamps } from './columns.js';
+import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
 import { questionIntents } from './catalog.js';
 import { jobs } from './discovery.js';
 import { users } from './identity.js';
@@ -74,6 +74,7 @@ export const applications = pgTable(
     externalApplicationId: text('external_application_id'), // S1
     submittedAt: timestamp('submitted_at', TZ), // S1
     idempotencyKey: text('idempotency_key'), // S1
+    approvalInputs: hmac('approval_inputs'), // S1 H: SHA-256 of an approval's inputs (T-708)
     ...timestamps(),
   },
   (t) => [
@@ -82,7 +83,7 @@ export const applications = pgTable(
     index('applications_job_idx').on(t.jobId),
     check(
       'applications_state_ck',
-      sql`${t.state} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
+      sql`${t.state} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
     ),
     check('applications_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
   ],
@@ -105,14 +106,19 @@ export const applicationEvents = pgTable(
     actor: text('actor').notNull(), // S1
     reason: text('reason'), // S1 F
     traceId: text('trace_id'), // S1
+    /** T-708: the request's client key on approve, skip and revise; unique per application. */
+    clientKey: uuid('client_key'), // S1
     ...timestamps(),
   },
   (t) => [
     index('application_events_user_idx').on(t.userId),
     index('application_events_application_idx').on(t.applicationId, t.createdAt),
+    uniqueIndex('application_events_client_key')
+      .on(t.applicationId, t.clientKey)
+      .where(sql`${t.clientKey} IS NOT NULL`),
     check(
       'application_events_to_state_ck',
-      sql`${t.toState} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
+      sql`${t.toState} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
     ),
   ],
 );
@@ -161,11 +167,17 @@ export const applicationDrafts = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`), // S1 UF
     promptVersion: text('prompt_version'), // S1
+    /** T-708: an approval names this; every edit increments it, a new workflow run resets it. */
+    version: integer('version').notNull().default(1), // S1
+    editedAt: timestamp('edited_at', TZ), // S1
+    /** T-708: the client key of the last edit, so a repeated edit request is a no-op. */
+    lastClientKey: uuid('last_client_key'), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('application_drafts_application_key').on(t.applicationId),
     index('application_drafts_user_idx').on(t.userId),
+    check('application_drafts_version_ck', sql`${t.version} >= 1`),
   ],
 );
 

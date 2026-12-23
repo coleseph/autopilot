@@ -2,6 +2,16 @@ import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import { GITHUB_REPO, type EnvConfig } from '../config.js';
+import {
+  clusterName,
+  deployParameterPrefix,
+  migrateExecutionRoleName,
+  migrateFamily,
+  migrateLogGroupName,
+  platformStackName,
+} from '../names.js';
+import { taskRoleName } from '../org-guardrails.js';
+import { IMAGE_NAMES } from '../constructs/registry.js';
 
 export interface CiStackProps extends StackProps {
   readonly config: EnvConfig;
@@ -65,6 +75,103 @@ export class CiStack extends Stack {
         resources: [
           `arn:aws:iam::${this.account}:role/cdk-${CDK_QUALIFIER}-*-role-${this.account}-${this.region}`,
         ],
+      }),
+    );
+    this.grantPipeline(config.name);
+  }
+
+  /**
+   * What the deploy job does besides `cdk deploy` (T-702 section 8): push the images, run the migrate
+   * task once and read how it ended, and record the last good digests. Every statement names the
+   * environment's own resources; nothing here can start any other task or touch any other repository.
+   */
+  private grantPipeline(env: string): void {
+    const { account, region } = this;
+    const role = this.deployRole;
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EcrLogin',
+        actions: ['ecr:GetAuthorizationToken'],
+        resources: ['*'], // the action has no resource-level permissions
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EcrPushImages',
+        actions: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:BatchGetImage',
+          'ecr:CompleteLayerUpload',
+          'ecr:DescribeImages',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:InitiateLayerUpload',
+          'ecr:PutImage',
+          'ecr:UploadLayerPart',
+        ],
+        resources: IMAGE_NAMES.map(
+          (n) => `arn:aws:ecr:${region}:${account}:repository/autopilot/${n}`,
+        ),
+      }),
+    );
+    const execRole = `arn:aws:iam::${account}:role/${migrateExecutionRoleName(env)}`;
+    const taskRole = `arn:aws:iam::${account}:role/${taskRoleName(env, 'migrate')}`;
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RunMigrateTask',
+        actions: ['ecs:RunTask'],
+        resources: [`arn:aws:ecs:${region}:${account}:task-definition/${migrateFamily(env)}:*`],
+        conditions: {
+          ArnEquals: {
+            'ecs:cluster': `arn:aws:ecs:${region}:${account}:cluster/${clusterName(env)}`,
+          },
+        },
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'PassMigrateRoles',
+        actions: ['iam:PassRole'],
+        resources: [execRole, taskRole],
+        conditions: { StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } },
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadMigrateTask',
+        actions: ['ecs:DescribeTasks'],
+        resources: [`arn:aws:ecs:${region}:${account}:task/${clusterName(env)}/*`],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DescribeTaskDefinition',
+        actions: ['ecs:DescribeTaskDefinition'],
+        resources: ['*'], // the action has no resource-level permissions
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadMigrateLogs',
+        actions: ['logs:GetLogEvents'],
+        resources: [
+          `arn:aws:logs:${region}:${account}:log-group:${migrateLogGroupName(env)}:log-stream:*`,
+        ],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ReadStackOutputs',
+        actions: ['cloudformation:DescribeStacks'],
+        resources: [
+          `arn:aws:cloudformation:${region}:${account}:stack/${platformStackName(env)}/*`,
+        ],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'LastGoodDigests',
+        actions: ['ssm:GetParameter', 'ssm:PutParameter'],
+        resources: [`arn:aws:ssm:${region}:${account}:parameter${deployParameterPrefix(env)}/*`],
       }),
     );
   }

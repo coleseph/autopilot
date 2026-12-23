@@ -285,6 +285,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
@@ -321,6 +324,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1194.0
         version: 3.1194.0
+      '@aws-sdk/client-secrets-manager':
+        specifier: ^3.1196.0
+        version: 3.1196.0
       '@aws-sdk/client-sesv2':
         specifier: ^3.1196.0
         version: 3.1196.0
@@ -791,6 +797,10 @@ packages:
 
   '@aws-sdk/client-s3@3.1194.0':
     resolution: {integrity: sha512-scABXLy7luUoFY8c7hDxul38lhfheavePbECFINiLfPQENA22aThyR8dAE5KL6P+p6XrlsO1Tu4uWRCuWsgY/Q==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-secrets-manager@3.1196.0':
+    resolution: {integrity: sha512-cDsvojHiLtRk/8WAXeeLMZ+bJkpDPmUIiGrM9f8rACL0FmoUrhFcv9tEjcmHlAzSsDlkb7URAVVBBUaVWtErJA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-sesv2@3.1196.0':
@@ -3807,6 +3817,17 @@ snapshots:
       '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/middleware-sdk-s3': 3.972.98
       '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.3
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-secrets-manager@3.1196.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.43.3
       '@smithy/fetch-http-handler': 5.8.1

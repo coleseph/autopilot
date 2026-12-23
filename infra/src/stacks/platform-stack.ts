@@ -10,6 +10,7 @@ import { Audit } from '../constructs/audit.js';
 import { BudgetAlarms } from '../constructs/budget.js';
 import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
+import { AdminEndpoint } from '../constructs/admin-endpoint.js';
 import { Cache } from '../constructs/cache.js';
 import { Compute, MIGRATOR_LOGIN } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
@@ -26,6 +27,7 @@ import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
 import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
+import { migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -48,6 +50,12 @@ export class PlatformStack extends Stack {
   public readonly compute: Compute;
   public readonly edge: Edge;
   public readonly registry: Registry;
+  public readonly breakglass: Breakglass;
+  public readonly adminEndpoint: AdminEndpoint | undefined;
+  public readonly attemptApi: AttemptApiEndpoint | undefined;
+  public readonly cache: Cache;
+  public readonly appSecrets: AppSecrets;
+  public readonly alarmTopic: sns.ITopic;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
   private readonly fixedAzs: string[];
 
@@ -88,6 +96,7 @@ export class PlatformStack extends Stack {
       retainData,
     });
 
+    this.appSecrets = secrets;
     this.database = new Database(this, 'Database', {
       config,
       vpc,
@@ -136,6 +145,7 @@ export class PlatformStack extends Stack {
     // connects by IAM as its own cache user: the API on `ap:` keys, the workers on `crawl:` keys.
     // The privacy workers do not connect.
     const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
+    this.cache = cache;
     cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
     cache.grantConnect(this.compute.taskRoles.api, 'api');
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
@@ -175,6 +185,7 @@ export class PlatformStack extends Stack {
         accessLogs: this.storage.albLogs,
         retainData,
       });
+      this.attemptApi = attemptApi;
       attemptApi.allowTo(this.compute.securityGroups.api, 8080);
       runnerNetwork.runnerSg.addEgressRule(
         attemptApi.endpointSg,
@@ -204,14 +215,21 @@ export class PlatformStack extends Stack {
       logKey: this.keys.telemetry,
     });
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');
+    this.edge.allowTo(this.compute.securityGroups.web, 3000, 'ALB to web');
+    this.wireServiceNetwork();
 
     new BudgetAlarms(this, 'Budget', { config, key: this.keys.telemetry });
     const observability = new Observability(this, 'Observability', {
       config,
       key: this.keys.telemetry,
-      logGroups: Object.values(this.compute.logGroups),
+      // The scanner logs clamd's plain text, not JSON lines, so no metric filter applies to it (and each
+      // filter is one resource per group, against the 500-resource stack limit).
+      logGroups: Object.entries(this.compute.logGroups)
+        .filter(([name]) => name !== 'scanner')
+        .map(([, group]) => group),
       loadBalancer: this.edge.loadBalancer,
     });
+    this.alarmTopic = observability.topic;
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
     cache.alarms(config.name, observability.topic);
     runnerNetwork?.dropAlarm.addAlarmAction(new SnsAction(observability.topic));
@@ -230,6 +248,22 @@ export class PlatformStack extends Stack {
       databaseSecurityGroup: this.database.securityGroup,
     });
     this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
+    this.breakglass = breakglass;
+    const { services } = config;
+    if (services.adminCertificateArn !== undefined) {
+      // The console's own internal load balancer: reached through the bastion's port forward only.
+      this.adminEndpoint = new AdminEndpoint(this, 'AdminEndpoint', {
+        vpc,
+        certificateArn: services.adminCertificateArn,
+        accessLogs: this.storage.albLogs,
+        retainData,
+      });
+      this.adminEndpoint.allowFrom(bastion.securityGroup, 'HTTPS from the bastion port forward');
+      this.adminEndpoint.allowTo(this.compute.securityGroups.admin);
+    }
+    // CO-15: the console may invoke the broker only after the review job ran green here.
+    if (services.breakglassReview === 'live')
+      breakglass.grantConsoleInvoke(this.compute.taskRoles.admin);
     bastion.grantPortForward(breakglass.role);
     // The scheduled review (`privacy.breakglass_review`) runs in the privacy service (CO-13, CO-15).
     breakglass.grantReviewJob(
@@ -261,13 +295,33 @@ export class PlatformStack extends Stack {
   }
 
   /**
+   * Who may call whom inside the cluster (T-702 5.5). All rules live here, in the stack that owns the
+   * security groups, so the services stack only ever reads them (no cross-stack rule cycles).
+   */
+  private wireServiceNetwork(): void {
+    const { api, workers, web, scanner } = this.compute.securityGroups;
+    // web -> api over Service Connect (api.autopilot.internal:8080).
+    web.addEgressRule(api, ec2.Port.tcp(8080), 'Web to API (Service Connect)');
+    api.addIngressRule(web, ec2.Port.tcp(8080), 'API from web');
+    // clamd INSTREAM has no authentication, so only the services that scan may open 3310. The API
+    // scans uploads until T-716 part 3 moves scanning to the workers; that PR drops the API rule.
+    for (const [sg, who] of [
+      [api, 'API'],
+      [workers, 'workers'],
+    ] as const) {
+      sg.addEgressRule(scanner, ec2.Port.tcp(3310), `${who} to clamd`);
+      scanner.addIngressRule(sg, ec2.Port.tcp(3310), `clamd from ${who}`);
+    }
+  }
+
+  /**
    * The migrate task (T-702 section 7): the api image's `migrate.js`, run by the deploy before any
    * service changes. Exits non-zero on any failure, which stops the deploy (AC 3).
    */
   private createMigrateTask(images: ImageDigests, envName: string): ecs.FargateTaskDefinition {
     const { migrate } = this.compute;
     const task = new ecs.FargateTaskDefinition(this, 'MigrateTask', {
-      family: `autopilot-${envName}-migrate`,
+      family: migrateFamily(envName),
       cpu: 256,
       memoryLimitMiB: 512,
       runtimePlatform: {
@@ -335,6 +389,19 @@ export class PlatformStack extends Stack {
       description:
         'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
         'Find the caller in CloudTrail and rotate the affected subscriptions.',
+    });
+    // ADR-0026 amendment (T-203): only the general workers (generate and open) and the API (open,
+    // for the 24-hour review view) use the import staging key. Any other caller is an incident.
+    new KeyUseAlarm(this, 'ImportKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.importKey,
+      name: 'ImportKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.api],
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the workers or API role used the resume import key (staged resume ' +
+        'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

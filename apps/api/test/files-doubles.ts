@@ -15,6 +15,16 @@ export class MemoryFilesRepo implements FilesRepo {
     if (r?.userId === userId) Object.assign(r, patch);
     return Promise.resolve();
   }
+  /** What the real repo writes to the outbox in the same transaction. */
+  scanQueue: { fileId: string; userId: string }[] = [];
+  requestScan(userId: string, fileId: string, versionId: string) {
+    const r = this.rows.get(fileId);
+    if (r?.userId !== userId || r.scanStatus !== 'pending' || r.scanRequestedAt != null)
+      return Promise.resolve(false);
+    Object.assign(r, { scanRequestedAt: new Date(), scanVersionId: versionId });
+    this.scanQueue.push({ fileId, userId });
+    return Promise.resolve(true);
+  }
   remove(userId: string, fileId: string) {
     if (this.rows.get(fileId)?.userId === userId) this.rows.delete(fileId);
     return Promise.resolve();
@@ -88,45 +98,4 @@ export class MemoryObjectStore implements ObjectStore {
   }
 }
 
-/** Minimal zip writer (stored entries). `declaredSize` lets tests forge a zip bomb central directory. */
-export function makeZip(
-  entries: { name: string; data?: string; declaredSize?: number }[],
-): Uint8Array {
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
-  for (const e of entries) {
-    const name = Buffer.from(e.name);
-    const data = Buffer.from(e.data ?? '');
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    locals.push(local, name, data);
-    const cen = Buffer.alloc(46);
-    cen.writeUInt32LE(0x02014b50, 0);
-    cen.writeUInt32LE(data.length, 20);
-    cen.writeUInt32LE(e.declaredSize ?? data.length, 24);
-    cen.writeUInt16LE(name.length, 28);
-    cen.writeUInt32LE(offset, 42);
-    centrals.push(cen, name);
-    offset += 30 + name.length + data.length;
-  }
-  const cd = Buffer.concat(centrals);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(cd.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  return new Uint8Array(Buffer.concat([...locals, cd, eocd]));
-}
-
-export const docx = (extra: { name: string; data?: string; declaredSize?: number }[] = []) =>
-  makeZip([
-    { name: '[Content_Types].xml', data: '<Types/>' },
-    { name: 'word/document.xml', data: '<w:document/>' },
-    ...extra,
-  ]);
 export const pdf = () => new Uint8Array(Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF'));

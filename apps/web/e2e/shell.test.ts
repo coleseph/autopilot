@@ -598,7 +598,7 @@ describe('applications pipeline (T-505)', () => {
     await page.locator('h1').waitFor();
     const text = await page.locator('main').innerText();
     for (const label of Object.values(STATE_LABEL)) expect(text, label).toContain(label);
-    expect(await page.locator('main section h2').count()).toBe(PIPELINE_COLUMNS.length);
+    expect(await page.locator('.ap-board__column h2').count()).toBe(PIPELINE_COLUMNS.length);
     expect(await axe(page)).toEqual([]);
     await page.close();
   });
@@ -1729,6 +1729,7 @@ describe('experience bank (T-721)', () => {
           send(200, {});
         } else if (fact !== null && fact[2] !== undefined) {
           send(200, {
+            status: 'available',
             importId: ITEM,
             before: 'Worked on ',
             quote: 'the billing service',
