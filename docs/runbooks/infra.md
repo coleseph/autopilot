@@ -80,8 +80,8 @@ When the API and worker entrypoints are composed:
 
 ## Deploys
 
-- `main` deploys **dev** automatically after the scan job passes (`.github/workflows/infra.yml`), once `AWS_DEV_ACCOUNT_ID` is set. Until then the deploy job is skipped.
-- **prod** deploys are added with the release pipeline; until then they are manual by an admin.
+- `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. `infra.yml` only checks. See docs/runbooks/deploy.md.
+- **prod** promotion is added with the staging environment; until then prod deploys are manual by an admin.
 
 ## Teardown
 
