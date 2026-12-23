@@ -3,7 +3,8 @@ import { networkInterfaces } from 'node:os';
 import { connect } from 'node:net';
 import { FIXTURE_NETWORK_HOSTS } from '@autopilot/config';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startSystemFixtures, type ObjectDirLike, type SystemFixtures } from '../src/index.js';
+import type { DevObjectDir } from '@autopilot/files';
+import { startSystemFixtures, type SystemFixtures } from '../src/index.js';
 
 let fx: SystemFixtures | undefined;
 afterEach(async () => {
@@ -95,7 +96,7 @@ describe('the fixture server', () => {
     await fx.close();
 
     const seen: { method: string; url: string; type: string | undefined; bytes: number }[] = [];
-    const objectDir: ObjectDirLike = {
+    const objectDir: Pick<DevObjectDir, 'serve'> = {
       serve(method, url, headers, body) {
         seen.push({
           method,
