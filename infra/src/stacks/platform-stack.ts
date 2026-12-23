@@ -27,6 +27,7 @@ import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
 import { RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
+import { migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
 import { Storage } from '../constructs/storage.js';
@@ -321,7 +322,7 @@ export class PlatformStack extends Stack {
   private createMigrateTask(images: ImageDigests, envName: string): ecs.FargateTaskDefinition {
     const { migrate } = this.compute;
     const task = new ecs.FargateTaskDefinition(this, 'MigrateTask', {
-      family: `autopilot-${envName}-migrate`,
+      family: migrateFamily(envName),
       cpu: 256,
       memoryLimitMiB: 512,
       runtimePlatform: {
@@ -389,6 +390,19 @@ export class PlatformStack extends Stack {
       description:
         'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
         'Find the caller in CloudTrail and rotate the affected subscriptions.',
+    });
+    // ADR-0026 amendment (T-203): only the general workers (generate and open) and the API (open,
+    // for the 24-hour review view) use the import staging key. Any other caller is an incident.
+    new KeyUseAlarm(this, 'ImportKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.importKey,
+      name: 'ImportKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.api],
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the workers or API role used the resume import key (staged resume ' +
+        'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

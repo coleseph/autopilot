@@ -68,3 +68,150 @@ export const PushUnsubscribeBody = strict({
 
 export const PushSubscribed = strict({ id: z.uuid() });
 export const PushUnsubscribed = strict({ removed: z.boolean() });
+
+/**
+ * Notification preferences (T-717 part 4, docs/design/T-717.md section 8). They are stored in
+ * `user_settings.notification_prefs`, `quiet_hours` and `timezone` (all S1), which the delivery
+ * pipeline (apps/workers/src/notify/prefs.ts) reads. A test in the workers package keeps the
+ * defaults and the stored shape here in step with that reader.
+ */
+export const NOTIFICATION_KINDS = [
+  'needs_you',
+  'interview',
+  'status_change',
+  'digest',
+  'export_ready',
+  'billing_blocked',
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+/** Account messages the user cannot turn off. */
+export const ACCOUNT_NOTIFICATION_KINDS: readonly NotificationKind[] = [
+  'export_ready',
+  'billing_blocked',
+];
+export const isAccountKind = (k: NotificationKind): boolean =>
+  ACCOUNT_NOTIFICATION_KINDS.includes(k);
+
+export const DEFAULT_NOTIFICATION_CHANNELS: Readonly<
+  Record<NotificationKind, { readonly email: boolean; readonly push: boolean }>
+> = {
+  needs_you: { email: true, push: true },
+  interview: { email: true, push: true },
+  status_change: { email: false, push: false },
+  digest: { email: true, push: false },
+  export_ready: { email: true, push: false },
+  billing_blocked: { email: true, push: false },
+};
+export const DEFAULT_QUIET_HOURS = { enabled: true, start: '22:00', end: '07:00' } as const;
+export const DEFAULT_DIGEST_HOUR = 8;
+export const DEFAULT_NOTIFICATION_TIMEZONE = 'UTC';
+
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const QuietHoursBody = strict({ enabled: z.boolean(), start: HHMM, end: HHMM });
+export type QuietHoursValue = z.infer<typeof QuietHoursBody>;
+
+/** True for a name `Intl` accepts as an IANA zone (an offset such as "+02:00" is not one). */
+export function isIanaTimezone(tz: string): boolean {
+  if (tz.length === 0 || tz.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const Timezone = z.string().refine(isIanaTimezone, { error: 'Not an IANA time zone' });
+
+const KindName = z.enum(NOTIFICATION_KINDS);
+const ChannelPair = { email: z.boolean(), push: z.boolean() };
+
+/** What the Settings screen shows: one entry per kind, account kinds locked on. */
+export const NotificationPrefsView = strict({
+  kinds: z.array(strict({ kind: KindName, ...ChannelPair, locked: z.boolean() })),
+  digestHour: z.int().min(0).max(23),
+  quiet: QuietHoursBody,
+  timezone: Timezone,
+  /** False until a zone is saved, so the screen can default to the browser's zone. */
+  timezoneSet: z.boolean(),
+});
+export type NotificationPrefsViewValue = z.infer<typeof NotificationPrefsView>;
+
+/** The whole document is replaced on every save. Account kinds are not accepted. */
+export const SetNotificationPrefsBody = strict({
+  kinds: z
+    .array(strict({ kind: KindName, ...ChannelPair }))
+    .max(NOTIFICATION_KINDS.length)
+    .refine((ks) => ks.every((k) => !isAccountKind(k.kind)), {
+      error: 'Account messages cannot be turned off',
+    })
+    .refine((ks) => new Set(ks.map((k) => k.kind)).size === ks.length, {
+      error: 'A kind appears twice',
+    }),
+  digestHour: z.int().min(0).max(23),
+  quiet: QuietHoursBody,
+  timezone: Timezone,
+});
+export type SetNotificationPrefsInput = z.infer<typeof SetNotificationPrefsBody>;
+
+/** The VAPID application server key (public); null while push is not set up for this deployment. */
+export const VapidKeyView = strict({ publicKey: z.string().max(256).nullable() });
+
+const StoredFlags = z.object({ email: z.boolean(), push: z.boolean() }).partial().strict();
+/** The stored shape (what the delivery pipeline parses). Unknown keys fail, and then defaults apply. */
+export const StoredNotificationPrefs = z
+  .object({
+    kinds: z
+      .object({
+        needs_you: StoredFlags,
+        interview: StoredFlags,
+        status_change: StoredFlags,
+        digest: StoredFlags,
+      })
+      .partial()
+      .strict()
+      .default({}),
+    digestHour: z.int().min(0).max(23).default(DEFAULT_DIGEST_HOUR),
+  })
+  .strict();
+
+/**
+ * Stored values to the effective ones, with the same fall-back rule as the delivery pipeline: an
+ * invalid or missing value means the default, never "send everything".
+ */
+export function resolveNotificationPrefs(raw: {
+  notificationPrefs: unknown;
+  quietHours: unknown;
+  timezone: string | null;
+}): NotificationPrefsViewValue {
+  const prefs = StoredNotificationPrefs.safeParse(raw.notificationPrefs ?? {});
+  const quiet = QuietHoursBody.safeParse(raw.quietHours);
+  const kinds = NOTIFICATION_KINDS.map((kind) => {
+    const base = DEFAULT_NOTIFICATION_CHANNELS[kind];
+    const locked = isAccountKind(kind);
+    const own =
+      prefs.success && !locked
+        ? (prefs.data.kinds[kind as keyof typeof prefs.data.kinds] ?? {})
+        : {};
+    return { kind, email: own.email ?? base.email, push: own.push ?? base.push, locked };
+  });
+  return {
+    kinds,
+    digestHour: prefs.success ? prefs.data.digestHour : DEFAULT_DIGEST_HOUR,
+    quiet: quiet.success ? quiet.data : { ...DEFAULT_QUIET_HOURS },
+    timezone:
+      raw.timezone !== null && isIanaTimezone(raw.timezone)
+        ? raw.timezone
+        : DEFAULT_NOTIFICATION_TIMEZONE,
+    timezoneSet: raw.timezone !== null && isIanaTimezone(raw.timezone),
+  };
+}
+
+/** The stored prefs document for a save (account kinds are never stored). */
+export function storedNotificationPrefs(input: SetNotificationPrefsInput): {
+  kinds: Record<string, { email: boolean; push: boolean }>;
+  digestHour: number;
+} {
+  const kinds: Record<string, { email: boolean; push: boolean }> = {};
+  for (const k of input.kinds) kinds[k.kind] = { email: k.email, push: k.push };
+  return { kinds, digestHour: input.digestHour };
+}

@@ -1,4 +1,4 @@
-import { filesComplete, filesCreateUpload, filesDownload } from '@autopilot/contracts';
+import { filesComplete, filesCreateUpload, filesDownload, filesGet } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import { defineRoute } from '../routing/defineRoute';
 import type { Principal } from '../deps';
@@ -25,6 +25,10 @@ export function registerFileRoutes(app: FastifyInstance): void {
       fileId: ctx.params.id,
       status: await files().complete(uid(ctx.principal), ctx.params.id),
     }),
+  });
+  defineRoute(app, filesGet, {
+    ownership: async (_tx, p, id) => (await app.autopilot.filesRepo.get(p.userId, id)) !== null,
+    handler: (ctx) => files().status(uid(ctx.principal), ctx.params.id),
   });
   defineRoute(app, filesDownload, {
     ownership: async (_tx, p, id) => (await app.autopilot.filesRepo.get(p.userId, id)) !== null,

@@ -45,7 +45,7 @@ import {
   experienceItemDelete,
   experienceItemUpdate,
 } from './experience';
-import { filesComplete, filesCreateUpload, filesDownload } from './files';
+import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import {
   gmailActivity,
@@ -123,8 +123,15 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
+import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
-import { notificationsSubscribePush, notificationsUnsubscribePush } from './notifications';
+import {
+  notificationsGetPrefs,
+  notificationsSetPrefs,
+  notificationsSubscribePush,
+  notificationsUnsubscribePush,
+  notificationsVapidKey,
+} from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
@@ -153,6 +160,7 @@ export const routes = {
   'experience.itemDelete': experienceItemDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
+  'files.get': filesGet,
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
@@ -181,6 +189,9 @@ export const routes = {
   'agents.approveAction': agentsActionApprove,
   'agents.rejectAction': agentsActionReject,
   'agents.executeAction': agentsActionExecute,
+  'insights.list': insightsList,
+  'insights.accept': insightsAccept,
+  'insights.dismiss': insightsDismiss,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
@@ -203,6 +214,9 @@ export const routes = {
   'billing.portal': billingPortal,
   'notifications.subscribePush': notificationsSubscribePush,
   'notifications.unsubscribePush': notificationsUnsubscribePush,
+  'notifications.getPrefs': notificationsGetPrefs,
+  'notifications.setPrefs': notificationsSetPrefs,
+  'notifications.vapidKey': notificationsVapidKey,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
