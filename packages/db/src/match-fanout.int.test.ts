@@ -1,6 +1,6 @@
 /**
  * T-705 section 5 on real Postgres: app_match_fanout turns edits and newly enriched jobs into at
- * most one match run per profile per database hour, skips inactive and over-budget users, never
+ * most one edit run and one cycle run per profile per database hour, skips inactive and over-budget users, never
  * parks a profile behind a lost run (2 h escape), and answers only the `match_fanout` scope.
  */
 import { randomUUID } from 'node:crypto';

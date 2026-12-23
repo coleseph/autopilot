@@ -137,9 +137,10 @@ export const SYSTEM_SCOPES = {
   },
   /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched
-   * job on one of their titles into match runs, at most one per profile per database hour, through
-   * the app_match_fanout SECURITY DEFINER function (gate app.match_fanout). It returns three counts,
-   * never a user id or a row; no cross-user policy for the worker.
+   * job on one of their titles into match runs (per profile and database hour, at most one edit run
+   * and one cycle run), through the app_match_fanout SECURITY DEFINER function (gate
+   * app.match_fanout). It returns three counts, never a user id or a row; no cross-user policy for
+   * the worker.
    */
   match_fanout: {
     subject: 'none',

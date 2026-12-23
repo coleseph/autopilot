@@ -1,7 +1,8 @@
 -- T-705 part 3: the match fan-out (docs/design/T-705.md section 5). Expand only.
 -- One SECURITY DEFINER function, app_match_fanout, turns "requested" profiles (an edit) and
--- profiles with a newly enriched job on one of their titles (a cycle) into at most one
--- workflow.match_profile outbox row per profile per database hour. It checks the caller holds
+-- profiles with a newly enriched job on one of their titles (a cycle) into workflow.match_profile
+-- outbox rows: per profile and database hour, at most one edit row and one cycle row (keys
+-- match_profile:<profile>:edit|cycle:<hour>). It checks the caller holds
 -- system scope `match_fanout` and no user, then opens a dedicated gate (GUC app.match_fanout) for
 -- the rest of the call. The policies below are for the migrator role only and are keyed on that
 -- gate, never on the forgeable system scope, so every other definer function pins the gate to ''

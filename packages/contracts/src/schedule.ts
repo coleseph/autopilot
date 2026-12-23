@@ -129,8 +129,9 @@ export const SCHEDULED_JOBS = Object.freeze({
   },
   /**
    * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles
-   * into match runs (app_match_fanout), at most one per profile per database hour. Up to 20
-   * batches of 500 profiles per run, stalest first; the rest roll to the next run.
+   * into match runs (app_match_fanout): per profile and database hour, at most one edit run and
+   * one cycle run. Up to 20 batches of 500 profiles per run, stalest first; the rest roll to the
+   * next run.
    */
   'match.fanout': {
     role: 'general',
