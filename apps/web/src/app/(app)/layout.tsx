@@ -3,6 +3,12 @@ import { Shell } from '../../components/shell.js';
 import { requireSession } from '../../lib/session.js';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  await requireSession();
-  return <Shell>{children}</Shell>;
+  const session = await requireSession();
+  return (
+    <Shell
+      {...(session.displayName === undefined ? {} : { account: { label: session.displayName } })}
+    >
+      {children}
+    </Shell>
+  );
 }

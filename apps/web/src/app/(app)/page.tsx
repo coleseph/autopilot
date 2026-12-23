@@ -2,6 +2,7 @@ import type { NeedsYouItem } from '@autopilot/contracts';
 import {
   ActionForm,
   Badge,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -279,9 +280,9 @@ export default function TodayPage() {
         title="Today"
         description="What needs you, what is ready, and what is waiting."
         actions={
-          <a className="ap-button" href="/applications">
-            All applications
-          </a>
+          <Button asChild>
+            <Link href="/applications">All applications</Link>
+          </Button>
         }
       />
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>

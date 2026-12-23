@@ -104,6 +104,7 @@ export const fixtures: Record<string, RouteFixture> = {
   },
   'applications.copySheet': { params: { applicationId: R1 } },
   'applications.copySheetField': { params: { applicationId: R1, fieldId: R1 } },
+  'applications.ready': {},
   'answers.list': {},
   'answers.put': { params: { intentKey: 'work_authorization_us' }, body: { value: 'yes' } },
   'selfId.status': {},

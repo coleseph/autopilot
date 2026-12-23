@@ -9,6 +9,7 @@ import {
   getCoverApproval,
   listApplications,
   listArtifacts,
+  listReadyApplications,
   listReviewAnswers,
   loadApplicationDraft,
   loadApplicationTarget,
@@ -21,13 +22,19 @@ import { postingTermsFrom, resumeVoiceRules, selfIdQuestion } from '@autopilot/c
 import { injectCarrier } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
+import { checkApplyUrl, type ReadyUrlOptions } from './ready';
 import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
 import type { ApplicationsService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
-/** Applications read side (T-411). Reads only: snapshots are written by the submit step. */
-export function createApplicationsService(): ApplicationsService {
+/**
+ * Applications read side (T-411). Reads only: snapshots are written by the submit step. Without
+ * adapters the ready list returns no `applyUrl` (default deny); production passes the API's own.
+ */
+export function createApplicationsService(
+  opts: ReadyUrlOptions = { adapters: [], allowFixtureHosts: false },
+): ApplicationsService {
   const owns = async (tx: UserTx, userId: string, applicationId: string): Promise<boolean> => {
     const [row] = await db(tx)
       .select({ id: applications.id })
@@ -44,6 +51,18 @@ export function createApplicationsService(): ApplicationsService {
         items: page.items.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })),
         nextCursor: page.nextCursor,
         total: page.total,
+      };
+    },
+    async ready(tx, userId) {
+      const rows = await listReadyApplications(db(tx), userId);
+      return {
+        items: rows.map((r) => ({
+          applicationId: r.applicationId,
+          title: r.title,
+          company: r.company,
+          ...checkApplyUrl(r.postingUrl, opts),
+          approvedAt: r.approvedAt.toISOString(),
+        })),
       };
     },
     async detail(tx, userId, applicationId) {
