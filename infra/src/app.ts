@@ -6,10 +6,13 @@ import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
 import { MailStack } from './stacks/mail-stack.js';
 import { PlatformStack } from './stacks/platform-stack.js';
+import { ServicesStack } from './stacks/services-stack.js';
 
 export interface BuiltStacks {
   readonly platform: PlatformStack;
   readonly ci: CiStack;
+  /** Built only when the images, the domain and the certificates are all given (T-702 3b). */
+  readonly services: ServicesStack | undefined;
   /** Notification email (T-717 part 5); only when the environment names a sending domain. */
   readonly mail: MailStack | undefined;
 }
@@ -64,12 +67,30 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
             description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
             terminationProtection: name === 'prod',
           });
-    for (const stack of [platform, ci, ...(mail ? [mail] : [])]) {
+    const { services: svc } = config;
+    const ready =
+      images !== undefined &&
+      svc.domain !== undefined &&
+      config.certificateArn !== undefined &&
+      svc.adminCertificateArn !== undefined &&
+      svc.workosClientId !== undefined &&
+      svc.workosStaffOrgId !== undefined &&
+      svc.staffEmailDomain !== undefined;
+    const services = ready
+      ? new ServicesStack(app, `Autopilot-${name}-services`, {
+          env,
+          config,
+          platform,
+          images,
+          description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
+        })
+      : undefined;
+    for (const stack of [platform, ci, ...(services ? [services] : []), ...(mail ? [mail] : [])]) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
       applySuppressions(stack, name);
     }
-    return { platform, ci, mail };
+    return { platform, ci, services, mail };
   };
 
   const stacks = { dev: build('dev'), prod: build('prod') };

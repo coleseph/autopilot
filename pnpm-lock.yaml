@@ -285,6 +285,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@autopilot/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
