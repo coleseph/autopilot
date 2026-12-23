@@ -13,6 +13,7 @@
  * closed jobs lose their vectors at the start of each embed pass so the index stays mostly open.
  */
 import { sql } from 'drizzle-orm';
+import { chunks } from './batch.js';
 import type { Tx } from './tx.js';
 
 export const EMBEDDING_DIMS = 1024;
@@ -72,14 +73,29 @@ export interface JobEmbeddingWrite {
   readonly contentHash: string;
 }
 
+/** T-714 §5: one multi-row upsert per 500 embeddings. */
 export async function upsertJobEmbeddings(
   tx: Tx,
   rows: readonly JobEmbeddingWrite[],
 ): Promise<void> {
+  const byKey = new Map<string, JobEmbeddingWrite>();
   for (const r of rows) {
+    const key = `${r.jobId}\u0000${r.model}`;
+    byKey.delete(key);
+    byKey.set(key, r);
+  }
+  const all = [...byKey.values()].map((r) => ({
+    job_id: r.jobId,
+    model: r.model,
+    vector: toVectorLiteral(r.vector),
+    content_hash: r.contentHash,
+  }));
+  for (const chunk of chunks(all)) {
     await tx.execute(sql`
       INSERT INTO job_embeddings (job_id, model, vector, content_hash)
-      VALUES (${r.jobId}, ${r.model}, ${toVectorLiteral(r.vector)}::vector, ${r.contentHash})
+      SELECT r.job_id, r.model, r.vector::vector, r.content_hash
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+             AS r(job_id uuid, model text, vector text, content_hash text)
       ON CONFLICT (job_id, model) DO UPDATE
         SET vector = EXCLUDED.vector, content_hash = EXCLUDED.content_hash`);
   }

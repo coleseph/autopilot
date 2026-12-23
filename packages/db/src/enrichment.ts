@@ -4,6 +4,7 @@
  * knockouts. Call inside withSystemTx(scope 'discovery'); never call a model inside the transaction.
  */
 import { sql } from 'drizzle-orm';
+import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 export const MAX_ENRICH_ATTEMPTS = 5;
@@ -155,6 +156,22 @@ export async function getEnrichment(
      WHERE content_hash = ${contentHash} AND enrichment_version = ${version}`);
   const row = res.rows[0];
   return row === undefined ? null : toRow(row);
+}
+
+/** T-714 §5: the cached enrichments for many content hashes in one statement (`= ANY`). */
+export async function getEnrichments(
+  tx: Tx,
+  contentHashes: readonly string[],
+  version: number,
+): Promise<Map<string, EnrichmentRow>> {
+  const hashes = [...new Set(contentHashes)];
+  if (hashes.length === 0) return new Map();
+  const res = await tx.execute<EnrichmentDbRow>(sql`
+    SELECT content_hash, enrichment_version, requirements, knockouts, model_seniority,
+           prompt_versions, cost_usd_micros
+      FROM job_enrichments
+     WHERE content_hash = ANY(${textArray(hashes)}) AND enrichment_version = ${version}`);
+  return new Map(res.rows.map((r) => [r.content_hash, toRow(r)]));
 }
 
 /** Stores the shared enrichment; two workers racing on one hash both succeed and one row wins. */

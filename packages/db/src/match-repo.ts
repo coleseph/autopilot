@@ -21,6 +21,7 @@ import { SENIORITY_KEYS, type LaneDecision } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
+import { chunks } from './batch.js';
 import type { Tx } from './tx.js';
 
 /** `matches.policy_version` until the lane policy (T-310) assigns a lane. */
@@ -332,23 +333,33 @@ export async function saveMatches(
   const own = await tx.execute(sql`
     SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
   if (own.rows.length === 0) throw new InvalidReferenceError('profile');
-  for (const { jobId, result: r, lane } of scored) {
-    const reasons = sql`ARRAY[${sql.join(
-      lane.reasons.map((x) => sql`${x.code}`),
-      sql`, `,
-    )}]::text[]`;
-    const components = {
-      ...r.components,
-      raw: r.raw,
-      knockouts: r.knockouts,
-      unknowns: r.unknowns,
-    };
+  // T-714 §5: one multi-row upsert per 500 matches and one update for the filtered set.
+  const byJob = new Map<string, (typeof scored)[number]>();
+  for (const s of scored) {
+    byJob.delete(s.jobId);
+    byJob.set(s.jobId, s);
+  }
+  const rows = [...byJob.values()].map(({ jobId, result: r, lane }) => ({
+    job_id: jobId,
+    score: r.score,
+    components: { ...r.components, raw: r.raw, knockouts: r.knockouts, unknowns: r.unknowns },
+    explanation: r.explanation,
+    weights_version: r.weightsVersion,
+    status: r.status,
+    lane: lane.lane,
+    lane_reasons: lane.reasons.map((x) => x.code),
+    policy_version: lane.policyVersion,
+  }));
+  for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO matches (user_id, profile_id, job_id, score, components, explanation,
                            weights_version, status, lane, lane_reasons, policy_version)
-      VALUES (${userId}, ${profileId}, ${jobId}, ${r.score}, ${JSON.stringify(components)}::jsonb,
-              ${r.explanation}, ${r.weightsVersion}, ${r.status}, ${lane.lane}, ${reasons},
-              ${lane.policyVersion})
+      SELECT ${userId}::uuid, ${profileId}::uuid, r.job_id, r.score, r.components, r.explanation,
+             r.weights_version, r.status, r.lane, r.lane_reasons, r.policy_version
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
+               job_id uuid, score double precision, components jsonb, explanation text,
+               weights_version text, status text, lane text, lane_reasons text[],
+               policy_version text)
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,
@@ -361,12 +372,19 @@ export async function saveMatches(
       WHERE matches.user_id = ${userId}`);
   }
   let filteredExisting = 0;
-  for (const f of filtered) {
+  for (const chunk of chunks(filtered)) {
     const res = await tx.execute(sql`
-      UPDATE matches SET status = 'filtered', score = NULL, skip_reason = ${f.reason},
-                         weights_version = ${f.weightsVersion}, updated_at = now()
-      WHERE profile_id = ${profileId} AND job_id = ${f.jobId} AND user_id = ${userId}
-        AND status <> 'skipped'`);
+      UPDATE matches m SET status = 'filtered', score = NULL, skip_reason = f.reason,
+                           weights_version = f.weights_version, updated_at = now()
+        FROM jsonb_to_recordset(${JSON.stringify(
+          chunk.map((f) => ({
+            job_id: f.jobId,
+            reason: f.reason,
+            weights_version: f.weightsVersion,
+          })),
+        )}::jsonb) AS f(job_id uuid, reason text, weights_version text)
+       WHERE m.profile_id = ${profileId} AND m.job_id = f.job_id AND m.user_id = ${userId}
+         AND m.status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
   return { upserted: scored.length, filteredExisting };

@@ -8,6 +8,7 @@ import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { chunks } from './batch.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -243,6 +244,9 @@ const sha256Hex = (text: string): string => createHash('sha256').update(text).di
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
  * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
  * call. A reopened (previously skipped) job is queued again too.
+ *
+ * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
+ * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
  */
 export async function upsertDiscoveredJobs(
   tx: Tx,
@@ -252,8 +256,12 @@ export async function upsertDiscoveredJobs(
     readonly jobs: readonly DiscoveredJob[];
   },
 ): Promise<number> {
-  let n = 0;
+  const byId = new Map<string, DiscoveredJob>();
   for (const job of input.jobs) {
+    byId.delete(job.externalId);
+    byId.set(job.externalId, job);
+  }
+  const rows = [...byId.values()].map((job) => {
     const terms = TermsFlagsSchema.parse(job.termsFlags);
     const description = storedDescription(job.descriptionText);
     const hashes = upsertHashes(
@@ -265,21 +273,42 @@ export async function upsertDiscoveredJobs(
       },
       sha256Hex,
     );
+    return {
+      external_id: job.externalId,
+      canonical_url: job.canonicalUrl,
+      title: job.title,
+      location: job.location ?? null,
+      remote_type: job.remoteType ?? null,
+      comp_min: job.compMin ?? null,
+      comp_max: job.compMax ?? null,
+      comp_currency: job.compCurrency ?? null,
+      description_text: description,
+      posted_at: job.postedAt?.toISOString() ?? null,
+      terms_flags: terms,
+      normalized_title: hashes.normalizedTitle,
+      description_hash: hashes.descriptionHash,
+      content_hash: hashes.contentHash,
+      listing_hash: job.listingHash ?? null,
+    };
+  });
+  for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, comp_currency,
                         description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
                         listing_hash)
-      VALUES (${input.sourceId}, ${input.boardId},
-              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
-              ${job.externalId}, ${job.canonicalUrl}, ${job.title}, ${job.location ?? null},
-              ${job.remoteType ?? null}, ${job.compMin ?? null}, ${job.compMax ?? null},
-              ${job.compCurrency ?? null}, ${description},
-              ${job.postedAt?.toISOString() ?? null}, now(), now(),
-              ${JSON.stringify(terms)}::jsonb,
-              ${hashes.normalizedTitle}, ${hashes.descriptionHash}, ${hashes.contentHash}, 1, 'pending',
-              ${job.listingHash ?? null})
+      SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
+             (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
+             r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
+             r.comp_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
+             r.listing_hash
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
+               external_id text, canonical_url text, title text, location text, remote_type text,
+               comp_min integer, comp_max integer, comp_currency text, description_text text,
+               posted_at timestamptz, terms_flags jsonb, normalized_title text,
+               description_hash text, content_hash text, listing_hash text)
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
@@ -302,7 +331,6 @@ export async function upsertDiscoveredJobs(
         enrich_attempts = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                 OR jobs.enrich_status = 'skipped' THEN 0
                                ELSE jobs.enrich_attempts END`);
-    n += 1;
   }
-  return n;
+  return rows.length;
 }
