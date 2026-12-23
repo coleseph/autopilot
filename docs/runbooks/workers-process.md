@@ -12,10 +12,10 @@ exit code 78 and one line per variable naming it and the problem, never its valu
 
 ## Roles
 
-| Role      | Runs                                                                                                                                                                     | Never                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test)                     | unwraps a user DEK; runs a scheduled job |
-| `privacy` | data export, export download cleanup, account deletion, and every scheduled job (deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review) | calls a model; parses hostile input      |
+| Role      | Runs                                                                                                                                                                                                                                                                            | Never                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test); scheduled: closed-job sweep, board crawl and health, enrich, embed, dedupe, Gmail poll, Stripe reconcile and meter report | unwraps a user DEK; runs a privacy job |
+| `privacy` | data export, export download cleanup, account deletion; scheduled: deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review                                                                                                                       | calls a model; parses hostile input    |
 
 ## Variables
 
@@ -49,7 +49,14 @@ configured` with what stays off):
   for `billing.sync`. The privacy role needs only `STRIPE_SECRET_KEY`.
 - Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
-  and test.
+  and test. With it the general role also runs `inbox.gmail_poll`.
+- Crawl store (general, T-703 part 2b): `CRAWL_KV_URL`, `CRAWL_KV_KEY_SECRET`
+  (`crawl-key-secret`, never the API's `kv-key-secret`). With `rediss://` also
+  `CRAWL_KV_USER` (output `KvWorkersUser`), `CRAWL_KV_CACHE_NAME` and `AWS_REGION`:
+  the worker signs in with an IAM token. A plain `redis://` store is for dev and test
+  only. Board crawling (`discovery.crawl`, `discovery.registry_health`) runs only
+  with this store and an https `WEB_ORIGIN` (the crawler's contact page). Without it
+  the boot warns `discovery.crawl`, because it never crawls on a per-process budget.
 
 ## Account deletion hooks (T-701 part 1e)
 

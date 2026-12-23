@@ -20,7 +20,14 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
+import {
+  CRAWL_KEY_PREFIX,
+  createValkeyKv,
+  createValkeyKvWithIam,
+  iamTokenProvider,
+} from '@autopilot/kv';
 import type { Gateway } from '@autopilot/llm-gateway';
+import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
@@ -28,6 +35,7 @@ import { createOutreachRecord } from '../agents/service-deps.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
+import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import { MemoryEmailSender, MemoryPushSender, type NotifyDeps } from '../notify/index.js';
@@ -151,6 +159,53 @@ function buildBilling(ctx: WorkerCtx) {
   };
 }
 
+/** IAM over TLS (ElastiCache); a plain local Valkey only in dev and test (config checks the url). */
+function connectCrawlStore(ctx: WorkerCtx) {
+  const { cfg } = ctx;
+  const url = cfg.CRAWL_KV_URL ?? '';
+  const keySecret = cfg.CRAWL_KV_KEY_SECRET ?? '';
+  if (!url.startsWith('rediss://')) {
+    localOnly(ctx, 'a local crawl store without IAM', 'local-crawl-store');
+    return Promise.resolve(createValkeyKv({ url, keySecret, keyPrefix: CRAWL_KEY_PREFIX }));
+  }
+  const user = cfg.CRAWL_KV_USER ?? '';
+  return createValkeyKvWithIam({
+    url,
+    keySecret,
+    keyPrefix: CRAWL_KEY_PREFIX,
+    username: user,
+    token: iamTokenProvider({
+      cacheName: cfg.CRAWL_KV_CACHE_NAME ?? '',
+      userId: user,
+      region: cfg.AWS_REGION ?? '',
+    }),
+  });
+}
+
+/**
+ * T-301/T-714: board crawling on the shared per-host budget. Off without the crawl store: N tasks
+ * on per-process budgets would multiply the load on each ATS host (AB-04), so it never falls back.
+ */
+function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
+  const { cfg } = ctx;
+  // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
+  // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
+  if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
+    ctx.disabled.push('discovery.crawl');
+    return undefined;
+  }
+  const crawl = deferredCrawlStore(connectCrawlStore(ctx));
+  ctx.closers.push(() => crawl.close());
+  return {
+    registry: boardConnectors(),
+    runtime: createWorkerDiscoveryRuntime({
+      userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
+      budgetStore: crawl.store,
+      log: ctx.log,
+    }),
+  };
+}
+
 /** T-509: dev and test deliver to memory; the real senders are T-717. */
 function buildNotify(ctx: WorkerCtx): NotifyDeps | undefined {
   if (!isLocalEnv(ctx.cfg.ENV)) {
@@ -184,8 +239,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
   const voice = buildVoice(ctx);
   const billing = buildBilling(ctx);
-  // Board crawling waits for the shared crawl budget store in the worker config (T-703 part 2b).
-  ctx.disabled.push('discovery.crawl');
+  const discovery = buildDiscovery(ctx);
   const notify = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
   return {
@@ -215,7 +269,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     ...(notify ? { notify } : {}),
     ...(gmail ? { gmail } : {}),
-    // Scheduled work (T-703 part 2). Board crawling needs the shared crawl budget store (part 2b).
+    // Scheduled work (T-703 part 2).
+    ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     enrich: { data, gateway },
     embed: { data, embedder },

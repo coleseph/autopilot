@@ -21,6 +21,7 @@
     "@autopilot/db": "workspace:*",
     "@autopilot/inbox": "workspace:*",
     "@autopilot/intents": "workspace:*",
+    "@autopilot/kv": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@autopilot/sources": "workspace:*",
