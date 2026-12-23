@@ -9137,22 +9137,39 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"metric","width":8,"height":6,"x":0,"y":0,"properties":{"view":"timeSeries","title":"API latency p95 (s)","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"## SLOs","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API availability","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","",
-              {
-                "Fn::GetAtt": [
-                  "EdgeAlb09518372",
-                  "LoadBalancerFullName",
-                ],
-              },
-              "",{"stat":"p95"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":0,"properties":{"view":"timeSeries","title":"Worker queue depth and oldest age (s)","region":"",
+              "","metrics":[[{"label":"non-5xx share","expression":"1 - FILL(e, 0) / t"}],["Autopilot/App","api.slo.requests","status_class","5xx",{"id":"e","visible":false,"stat":"Sum"}],["Autopilot/App","api.slo.requests",{"id":"t","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":0.995,"label":"target","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":1,"properties":{"view":"timeSeries","title":"API latency p95 (ms)","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[["Autopilot/Workers","Depth",{"stat":"Maximum"}],["Autopilot/Workers","OldestAgeSeconds",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":0,"properties":{"view":"timeSeries","title":"Errors and 5xx","region":"",
+              "","metrics":[["Autopilot/App","api.slo.duration","latency_class","standard",{"label":"standard","stat":"p95"}],["Autopilot/App","api.slo.duration","latency_class","llm",{"label":"model routes","stat":"p95","yAxis":"right"}]],"annotations":{"horizontal":[{"value":800,"label":"standard target","yAxis":"left"},{"value":20000,"label":"model target","yAxis":"right"}]},"yAxis":{}}},{"type":"metric","width":4,"height":3,"x":12,"y":1,"properties":{"view":"singleValue","title":"Availability error budget left, 30 days (%)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"budget left","expression":"100 * (1 - (FILL(e, 0) / t) / 0.005)","period":2592000}],["Autopilot/App","api.slo.requests","status_class","5xx",{"id":"e","visible":false,"period":2592000,"stat":"Sum"}],["Autopilot/App","api.slo.requests",{"id":"t","visible":false,"period":2592000,"stat":"Sum"}]]}},{"type":"metric","width":4,"height":6,"x":16,"y":1,"properties":{"view":"timeSeries","title":"Accept to ready for review p90 (s)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","review.ready.latency","lane","review",{"label":"review","period":3600,"stat":"p90"}],["Autopilot/App","review.ready.latency","lane","auto",{"label":"auto","period":3600,"stat":"p90"}]],"annotations":{"horizontal":[{"value":900,"label":"target","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":4,"height":6,"x":20,"y":1,"properties":{"view":"timeSeries","title":"Board freshness (share fresh)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","discovery.boards_fresh_ratio",{"stat":"Minimum"}]],"annotations":{"horizontal":[{"value":0.9,"label":"good minute","yAxis":"left"}]},"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":7,"properties":{"markdown":"## API","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":8,"properties":{"view":"timeSeries","title":"Requests by route (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.requests\\"', 'Sum', 300), SUM, DESC, 10)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":8,"properties":{"view":"timeSeries","title":"5xx by route","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.requests\\" status_class=\\"5xx\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":8,"properties":{"view":"timeSeries","title":"p95 by route (ms, top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.duration\\"', 'p95', 300), MAX, DESC, 10)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":8,"properties":{"view":"timeSeries","title":"Errors, 5xx and ALB p95 (s)","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -9163,15 +9180,58 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "LoadBalancerFullName",
                 ],
               },
-              "",{"stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":0,"y":6,"properties":{"view":"timeSeries","title":"LLM cost per route (USD per day)","region":"",
+              "",{"stat":"Sum"}],["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","",
+              {
+                "Fn::GetAtt": [
+                  "EdgeAlb09518372",
+                  "LoadBalancerFullName",
+                ],
+              },
+              "",{"stat":"p95","yAxis":"right"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":14,"properties":{"markdown":"## Workers and outbox","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":15,"properties":{"view":"timeSeries","title":"Outbox oldest due (s) and dead","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/LLM,Route} MetricName=\\"CostUsd\\"', 'Sum', 86400)","period":86400}]],"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":12,"y":6,"properties":{"view":"timeSeries","title":"Application funnel (transitions by state)","region":"",
+              "","metrics":[["Autopilot/App","outbox.oldest_pending_seconds",{"label":"oldest due","period":60,"stat":"Maximum"}],["Autopilot/App","outbox.dead",{"label":"dead","period":60,"stat":"Maximum","yAxis":"right"}]],"annotations":{"horizontal":[{"value":300,"label":"SLO","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":15,"properties":{"view":"timeSeries","title":"Pending by topic","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":12,"properties":{"title":"Security and platform alarms","alarms":["",
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,topic} MetricName=\\"outbox.pending\\"', 'Maximum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":15,"properties":{"view":"timeSeries","title":"Deliveries by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"outbox.deliveries\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":15,"properties":{"view":"timeSeries","title":"Workflow runs by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"workflow.runs\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":21,"properties":{"markdown":"## Scheduler","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":22,"properties":{"view":"timeSeries","title":"Seconds since last good run, by job","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,job} MetricName=\\"scheduler.last_ok_age_seconds\\"', 'Maximum', 300)"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":22,"properties":{"view":"timeSeries","title":"Runs by job and outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,job,outcome} MetricName=\\"scheduler.runs\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":22,"properties":{"view":"timeSeries","title":"Job queue depth and oldest age (s)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/Workers","Depth",{"stat":"Maximum"}],["Autopilot/Workers","OldestAgeSeconds",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":28,"properties":{"markdown":"## Discovery and LLM","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":29,"properties":{"view":"timeSeries","title":"Crawl budget used by host class","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Workers,HostClass} MetricName=\\"CrawlHostBudgetUsed\\"', 'Maximum', 3600)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":29,"properties":{"view":"timeSeries","title":"LLM cost per route (USD per day)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/LLM,Route} MetricName=\\"CostUsd\\"', 'Sum', 86400)","period":86400}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":29,"properties":{"view":"timeSeries","title":"Model calls by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"llm.calls\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":29,"properties":{"view":"timeSeries","title":"Application funnel (transitions by state)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":36,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "Observabilityauthzdenialspike1A44AEB2",
@@ -9211,6 +9271,209 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilityllmcapceilinghitB65248BD",
                   "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityerrorrateEE1811A9",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitykvunavailable615CE18F",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlbudgetunavailable04A9F05B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlhostbudgethigh1878DEEB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityllmbudgetsettlefailedB2AED952",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityalb5xx7AD56669",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityqueuestuckAB8B47CB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulerstale278AA73E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulerabandoned6D88431E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulercheckmissinggeneral3B9523E8",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityschedulercheckmissingprivacyC90AEED2",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityschedulerdisabledBE739B63",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityoutboxdeadCBEDAB70",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitynotifysenderunavailable85DF8E54",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityllmbudgetburn5FB516D6",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsoutboxlag2A755FABArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsopssnapshotmissing646BF7D3Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsboardfreshnesslowA37C41DFArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsreviewbacklogoldCB1B6BC1Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsworkflowfailuresD0637998Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsllmrefusalshighA37C2405Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsapilatencystandard40601FACArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsapilatencyllm19F8897BArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmssloavailabilityburnpageA5D737DFArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsslooutboxburnpage9FACC0E7Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmssloboardfreshnessburnpage5A0D216EArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmssloavailabilityburnticket0A25499BArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsslooutboxburnticketFFF90704Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmssloboardfreshnessburnticketD8C51011Arn",
                 ],
               },
               ""]}}]}",
@@ -9270,6 +9533,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "Ref": "AWS::URLSuffix",
               },
               "/cdk-hnb659fds-assets-111111111111-us-east-1/2587d402f11de234946da2223d6fd15ecbfa61772916ac31d69fe9dbccd426a8.json",
+            ],
+          ],
+        },
+      },
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Parameters": {
+          "referencetoAutopilotdevplatformObservabilityAlarmTopic70CEBE68Ref": {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/de3c6373a15936c61f6e62c40c33175e208aea7db7a3a885573097971c3bba62.json",
             ],
           ],
         },
@@ -22288,22 +22585,39 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"metric","width":8,"height":6,"x":0,"y":0,"properties":{"view":"timeSeries","title":"API latency p95 (s)","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"## SLOs","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API availability","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","",
-              {
-                "Fn::GetAtt": [
-                  "EdgeAlb09518372",
-                  "LoadBalancerFullName",
-                ],
-              },
-              "",{"stat":"p95"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":0,"properties":{"view":"timeSeries","title":"Worker queue depth and oldest age (s)","region":"",
+              "","metrics":[[{"label":"non-5xx share","expression":"1 - FILL(e, 0) / t"}],["Autopilot/App","api.slo.requests","status_class","5xx",{"id":"e","visible":false,"stat":"Sum"}],["Autopilot/App","api.slo.requests",{"id":"t","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":0.995,"label":"target","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":1,"properties":{"view":"timeSeries","title":"API latency p95 (ms)","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[["Autopilot/Workers","Depth",{"stat":"Maximum"}],["Autopilot/Workers","OldestAgeSeconds",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":0,"properties":{"view":"timeSeries","title":"Errors and 5xx","region":"",
+              "","metrics":[["Autopilot/App","api.slo.duration","latency_class","standard",{"label":"standard","stat":"p95"}],["Autopilot/App","api.slo.duration","latency_class","llm",{"label":"model routes","stat":"p95","yAxis":"right"}]],"annotations":{"horizontal":[{"value":800,"label":"standard target","yAxis":"left"},{"value":20000,"label":"model target","yAxis":"right"}]},"yAxis":{}}},{"type":"metric","width":4,"height":3,"x":12,"y":1,"properties":{"view":"singleValue","title":"Availability error budget left, 30 days (%)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"budget left","expression":"100 * (1 - (FILL(e, 0) / t) / 0.005)","period":2592000}],["Autopilot/App","api.slo.requests","status_class","5xx",{"id":"e","visible":false,"period":2592000,"stat":"Sum"}],["Autopilot/App","api.slo.requests",{"id":"t","visible":false,"period":2592000,"stat":"Sum"}]]}},{"type":"metric","width":4,"height":6,"x":16,"y":1,"properties":{"view":"timeSeries","title":"Accept to ready for review p90 (s)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","review.ready.latency","lane","review",{"label":"review","period":3600,"stat":"p90"}],["Autopilot/App","review.ready.latency","lane","auto",{"label":"auto","period":3600,"stat":"p90"}]],"annotations":{"horizontal":[{"value":900,"label":"target","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":4,"height":6,"x":20,"y":1,"properties":{"view":"timeSeries","title":"Board freshness (share fresh)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","discovery.boards_fresh_ratio",{"stat":"Minimum"}]],"annotations":{"horizontal":[{"value":0.9,"label":"good minute","yAxis":"left"}]},"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":7,"properties":{"markdown":"## API","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":8,"properties":{"view":"timeSeries","title":"Requests by route (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.requests\\"', 'Sum', 300), SUM, DESC, 10)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":8,"properties":{"view":"timeSeries","title":"5xx by route","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.requests\\" status_class=\\"5xx\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":8,"properties":{"view":"timeSeries","title":"p95 by route (ms, top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,method,route,status_class} MetricName=\\"http.server.duration\\"', 'p95', 300), MAX, DESC, 10)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":8,"properties":{"view":"timeSeries","title":"Errors, 5xx and ALB p95 (s)","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -22314,15 +22628,58 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "LoadBalancerFullName",
                 ],
               },
-              "",{"stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":0,"y":6,"properties":{"view":"timeSeries","title":"LLM cost per route (USD per day)","region":"",
+              "",{"stat":"Sum"}],["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","",
+              {
+                "Fn::GetAtt": [
+                  "EdgeAlb09518372",
+                  "LoadBalancerFullName",
+                ],
+              },
+              "",{"stat":"p95","yAxis":"right"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":14,"properties":{"markdown":"## Workers and outbox","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":15,"properties":{"view":"timeSeries","title":"Outbox oldest due (s) and dead","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/LLM,Route} MetricName=\\"CostUsd\\"', 'Sum', 86400)","period":86400}]],"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":12,"y":6,"properties":{"view":"timeSeries","title":"Application funnel (transitions by state)","region":"",
+              "","metrics":[["Autopilot/App","outbox.oldest_pending_seconds",{"label":"oldest due","period":60,"stat":"Maximum"}],["Autopilot/App","outbox.dead",{"label":"dead","period":60,"stat":"Maximum","yAxis":"right"}]],"annotations":{"horizontal":[{"value":300,"label":"SLO","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":15,"properties":{"view":"timeSeries","title":"Pending by topic","region":"",
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":12,"properties":{"title":"Security and platform alarms","alarms":["",
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,topic} MetricName=\\"outbox.pending\\"', 'Maximum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":15,"properties":{"view":"timeSeries","title":"Deliveries by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"outbox.deliveries\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":15,"properties":{"view":"timeSeries","title":"Workflow runs by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"workflow.runs\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":21,"properties":{"markdown":"## Scheduler","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":22,"properties":{"view":"timeSeries","title":"Seconds since last good run, by job","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,job} MetricName=\\"scheduler.last_ok_age_seconds\\"', 'Maximum', 300)"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":22,"properties":{"view":"timeSeries","title":"Runs by job and outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,job,outcome} MetricName=\\"scheduler.runs\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":22,"properties":{"view":"timeSeries","title":"Job queue depth and oldest age (s)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/Workers","Depth",{"stat":"Maximum"}],["Autopilot/Workers","OldestAgeSeconds",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":28,"properties":{"markdown":"## Discovery and LLM","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":29,"properties":{"view":"timeSeries","title":"Crawl budget used by host class","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Workers,HostClass} MetricName=\\"CrawlHostBudgetUsed\\"', 'Maximum', 3600)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":6,"y":29,"properties":{"view":"timeSeries","title":"LLM cost per route (USD per day)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/LLM,Route} MetricName=\\"CostUsd\\"', 'Sum', 86400)","period":86400}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":29,"properties":{"view":"timeSeries","title":"Model calls by outcome","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/App,outcome} MetricName=\\"llm.calls\\"', 'Sum', 300)"}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":29,"properties":{"view":"timeSeries","title":"Application funnel (transitions by state)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":36,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "Observabilityauthzdenialspike1A44AEB2",
@@ -22362,6 +22719,209 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilityllmcapceilinghitB65248BD",
                   "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityerrorrateEE1811A9",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitykvunavailable615CE18F",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlbudgetunavailable04A9F05B",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlhostbudgethigh1878DEEB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityllmbudgetsettlefailedB2AED952",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityalb5xx7AD56669",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityqueuestuckAB8B47CB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulerstale278AA73E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulerabandoned6D88431E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityschedulercheckmissinggeneral3B9523E8",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityschedulercheckmissingprivacyC90AEED2",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityschedulerdisabledBE739B63",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityoutboxdeadCBEDAB70",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitynotifysenderunavailable85DF8E54",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityllmbudgetburn5FB516D6",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsoutboxlag55A6EF5DArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsopssnapshotmissing0C96AC3BArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsboardfreshnesslow65989D95Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsreviewbacklogold1E374CB7Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsworkflowfailures59E639E1Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsllmrefusalshigh6BBDF425Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsapilatencystandardB3D36183Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsapilatencyllm14D3ECFBArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmssloavailabilityburnpage89483C7AArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsslooutboxburnpageB8115F2EArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmssloboardfreshnessburnpage9C091C9FArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmssloavailabilityburnticketD1BEAE54Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsslooutboxburnticketCB32A2D2Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmssloboardfreshnessburnticketA6F98CB9Arn",
                 ],
               },
               ""]}}]}",
@@ -22421,6 +22981,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "Ref": "AWS::URLSuffix",
               },
               "/cdk-hnb659fds-assets-222222222222-us-east-1/2f807cf0d632d01d0e908779c438fa83d4862f98f01661539866de64ff178237.json",
+            ],
+          ],
+        },
+      },
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Parameters": {
+          "referencetoAutopilotprodplatformObservabilityAlarmTopic34B4DCA8Ref": {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/a3bd46efb8efd2d223a626dcf56a21c9d48dc68413c54da3421b3345a57f7eef.json",
             ],
           ],
         },

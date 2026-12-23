@@ -1,0 +1,179 @@
+/**
+ * T-718 §5, §6 and §7 (infra synth): every threshold alarm exists with its threshold, periods and
+ * missing-data rule; each burn-rate composite needs both of its windows, and only the composite
+ * notifies; the dashboard has its six rows; no metric filter reads an instrument metric (D1); and
+ * docs/runbooks/slo.md has a line for every alarm.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  BURN_SLOS,
+  BURN_WINDOWS,
+  EMF_NAMESPACE,
+  OPS_ALARMS,
+  SLO,
+  T718_ALARM_IDS,
+  badMinutesAt,
+} from '@autopilot/observability/alert-rules';
+import type { Stack } from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { build, nestedStacks } from './helpers.js';
+
+type Props = Record<string, unknown>;
+
+describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
+  const platform = build().stacks.dev.platform;
+  const nested = nestedStacks(platform);
+  const sloStack = nested.find((n) => n.node.path.endsWith('/SloAlarms'));
+  const all = [platform, ...nested].map((s) => Template.fromStack(s));
+  const resources = (type: string) =>
+    all.flatMap((t) =>
+      Object.values(t.findResources(type)).map((r) => (r as { Properties: Props }).Properties),
+    );
+  const alarms = resources('AWS::CloudWatch::Alarm');
+  const composites = resources('AWS::CloudWatch::CompositeAlarm');
+  const byName = (id: string) =>
+    [...alarms, ...composites].find((a) => {
+      const n = JSON.stringify(a['AlarmName']);
+      return n.includes(`autopilot-dev-${id}"`) || n.includes(`-${id}"`);
+    });
+  const named = (id: string) => alarms.find((a) => a['AlarmName'] === `autopilot-dev-${id}`);
+
+  it('puts the T-718 alarms in their own nested stack', () => {
+    expect(sloStack).toBeDefined();
+    const t = Template.fromStack(sloStack as Stack);
+    const n =
+      Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
+      Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
+    expect(n).toBe(8 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+  });
+
+  it('has each §5.1 threshold alarm with its rule', () => {
+    expect(named('outbox-lag')).toMatchObject({
+      Namespace: EMF_NAMESPACE,
+      MetricName: 'outbox.oldest_pending_seconds',
+      Statistic: 'Maximum',
+      Period: 60,
+      Threshold: OPS_ALARMS.outboxLagSeconds,
+      EvaluationPeriods: 3,
+      DatapointsToAlarm: 3,
+      TreatMissingData: 'notBreaching',
+    });
+    expect(named('ops-snapshot-missing')).toMatchObject({
+      MetricName: 'outbox.oldest_pending_seconds',
+      Statistic: 'SampleCount',
+      Period: OPS_ALARMS.snapshotMissingMinutes * 60,
+      ComparisonOperator: 'LessThanThreshold',
+      Threshold: 1,
+      TreatMissingData: 'breaching',
+    });
+    expect(named('board-freshness-low')).toMatchObject({
+      MetricName: 'discovery.boards_fresh_ratio',
+      ComparisonOperator: 'LessThanThreshold',
+      Threshold: OPS_ALARMS.boardFreshMin,
+      Period: 300,
+      EvaluationPeriods: 6,
+    });
+    expect(named('review-backlog-old')).toMatchObject({
+      MetricName: 'review.backlog_oldest_seconds',
+      Threshold: OPS_ALARMS.reviewBacklogSeconds,
+      Period: 300,
+      EvaluationPeriods: 3,
+    });
+    expect(named('workflow-failures')).toMatchObject({
+      MetricName: 'workflow.runs',
+      Dimensions: [{ Name: 'outcome', Value: 'failed' }],
+      Period: OPS_ALARMS.workflowFailuresMinutes * 60,
+      Threshold: OPS_ALARMS.workflowFailures,
+    });
+    expect(named('llm-refusals-high')).toMatchObject({
+      MetricName: 'llm.calls',
+      Dimensions: [{ Name: 'outcome', Value: 'budget_refused' }],
+      Period: 3600,
+      Threshold: OPS_ALARMS.llmBudgetRefusals,
+    });
+    for (const [cls, ms] of [
+      ['standard', SLO.latencyStandardMs],
+      ['llm', SLO.latencyLlmMs],
+    ] as const)
+      expect(named(`api-latency-${cls}`)).toMatchObject({
+        MetricName: 'api.slo.duration',
+        Dimensions: [{ Name: 'latency_class', Value: cls }],
+        ExtendedStatistic: 'p95',
+        Threshold: ms,
+        EvaluationPeriods: 5,
+        DatapointsToAlarm: 3,
+      });
+  });
+
+  it('each burn-rate composite needs both windows, and only the composite notifies', () => {
+    for (const slo of BURN_SLOS)
+      for (const w of BURN_WINDOWS) {
+        const id = `slo-${slo}-burn-${w.severity}`;
+        const c = composites.find((a) => a['AlarmName'] === `autopilot-dev-${id}`);
+        expect(c, id).toBeDefined();
+        // The rule references the two window alarms by logical id (Fn::GetAtt Arn).
+        const rule = JSON.stringify(c?.['AlarmRule']).toLowerCase();
+        const logical = id.replace(/-/g, '');
+        expect(rule).toContain(`${logical}long`);
+        expect(rule).toContain(`${logical}short`);
+        expect(rule).toContain(' and ');
+        expect(c?.['AlarmActions']).toHaveLength(1);
+        for (const win of ['long', 'short'] as const) {
+          const child = named(`${id}-${win}`);
+          expect(child, `${id}-${win}`).toBeDefined();
+          expect(child?.['AlarmActions'] ?? []).toEqual([]);
+        }
+      }
+    // Per-minute SLOs: the bad-minute count at each burn rate (condition 7: 1 of 5 is one minute).
+    const fast = BURN_WINDOWS[0];
+    expect(named('slo-outbox-burn-page-short')).toMatchObject({
+      EvaluationPeriods: fast.shortMinutes,
+      DatapointsToAlarm: badMinutesAt(fast.burn, SLO.outboxTarget, fast.shortMinutes),
+    });
+    expect(badMinutesAt(fast.burn, SLO.outboxTarget, fast.shortMinutes)).toBe(1);
+    expect(named('slo-outbox-burn-ticket-long')).toMatchObject({
+      EvaluationPeriods: 360,
+      DatapointsToAlarm: 22,
+    });
+    // The availability ratio: threshold is burn × (1 − target), over the window as one period.
+    expect(named('slo-availability-burn-page-long')).toMatchObject({
+      Threshold: 0.072,
+      EvaluationPeriods: 1,
+    });
+    expect(named('slo-availability-burn-ticket-short')).toMatchObject({ Threshold: 0.03 });
+  });
+
+  it('the dashboard has the six rows and an alarm widget with every alarm', () => {
+    const dash = resources('AWS::CloudWatch::Dashboard')[0];
+    const body = JSON.stringify(dash?.['DashboardBody']);
+    for (const row of [
+      'SLOs',
+      'API',
+      'Workers and outbox',
+      'Scheduler',
+      'Discovery and LLM',
+      'Alarms',
+    ])
+      expect(body, row).toContain(`## ${row}`);
+    for (const id of T718_ALARM_IDS) expect(byName(id), id).toBeDefined();
+    expect(body).toContain('Security, platform and SLO alarms');
+  });
+
+  it('adds no metric filter for instrument metrics (D1)', () => {
+    const filters = resources('AWS::Logs::MetricFilter');
+    // Instrument names have dots; log-derived metric names never do.
+    for (const f of filters)
+      for (const t of f['MetricTransformations'] as { MetricName: string }[])
+        expect(t.MetricName).not.toMatch(/\./);
+  });
+
+  it('docs/runbooks/slo.md has a line for every alarm', () => {
+    const doc = readFileSync(
+      fileURLToPath(new URL('../../docs/runbooks/slo.md', import.meta.url)),
+      'utf8',
+    );
+    for (const id of T718_ALARM_IDS) expect(doc, id).toMatch(new RegExp(`\`${id}\``));
+  });
+});

@@ -127,3 +127,76 @@ export function matchesPattern(pattern: string, line: Record<string, unknown>): 
   const m = /^\{ \$\.(\w+) = "([^"]+)" \}$/.exec(pattern);
   return m !== null && line[m[1] as string] === m[2];
 }
+
+/**
+ * T-718: the namespace of the EMF metrics every process writes (packages/observability emf.ts).
+ * Metric names are the instrument names; dimension names are the attribute names.
+ */
+export const EMF_NAMESPACE = 'Autopilot/App';
+
+/** T-718 §4 (docs/runbooks/slo.md). The window is 30 days, rolling. */
+export const SLO = {
+  /** api.slo.requests: share of responses that are not 5xx. */
+  availabilityTarget: 0.995,
+  /** p95 of api.slo.duration, latency_class standard and llm, 3 of 5 one-minute periods. */
+  latencyStandardMs: 800,
+  latencyLlmMs: 20_000,
+  /** p90 of review.ready.latency (seconds). Dashboard only; review-backlog-old alarms. */
+  reviewReadyP90Seconds: 900,
+  /** A minute is good when discovery.boards_fresh_ratio is at least this. */
+  boardFreshGoodRatio: 0.9,
+  boardFreshTarget: 0.95,
+  /** A minute is good when outbox.oldest_pending_seconds is under this. */
+  outboxGoodBelowSeconds: 300,
+  outboxTarget: 0.99,
+} as const;
+
+/** T-718 §5.2: multi-window burn rates. Both windows must burn for the composite to fire. */
+export const BURN_WINDOWS = [
+  { severity: 'page', longMinutes: 60, shortMinutes: 5, burn: 14.4 },
+  { severity: 'ticket', longMinutes: 360, shortMinutes: 30, burn: 6 },
+] as const;
+
+/** The ratio SLOs that get burn-rate composites. */
+export const BURN_SLOS = ['availability', 'outbox', 'board-freshness'] as const;
+
+/**
+ * For a per-minute SLO, the bad minutes in `windowMinutes` at which `burn` is reached:
+ * burn × (1 − target) × window, rounded up, at least 1. With a 5-minute window this is 1 of 5, so
+ * one bad minute crosses the short threshold; the long window keeps the alarm from flapping
+ * (condition 7).
+ */
+export function badMinutesAt(burn: number, target: number, windowMinutes: number): number {
+  return Math.max(1, Math.ceil(Number((burn * (1 - target) * windowMinutes).toFixed(6))));
+}
+
+/** T-718 §5.1 threshold alarms on the EMF metrics. */
+export const OPS_ALARMS = {
+  outboxLagSeconds: 300,
+  outboxLagMinutes: 3,
+  snapshotMissingMinutes: 10,
+  boardFreshMin: 0.9,
+  boardFreshMinutes: 30,
+  reviewBacklogSeconds: 3600,
+  reviewBacklogMinutes: 15,
+  workflowFailures: 10,
+  workflowFailuresMinutes: 15,
+  llmBudgetRefusals: 50,
+  llmBudgetRefusalsMinutes: 60,
+} as const;
+
+/**
+ * Every T-718 alarm id (the alarm name is `autopilot-<env>-<id>`). docs/runbooks/slo.md has a
+ * line for each, and a test checks it.
+ */
+export const T718_ALARM_IDS = [
+  'outbox-lag',
+  'ops-snapshot-missing',
+  'board-freshness-low',
+  'review-backlog-old',
+  'workflow-failures',
+  'llm-refusals-high',
+  'api-latency-standard',
+  'api-latency-llm',
+  ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
+] as const;
