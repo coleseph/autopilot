@@ -499,7 +499,9 @@ table("email_suppressions", "Platform", "system", "T-717", "kept indefinitely (d
     ("source_message_id_hash", "S1", "H", "HMAC of the SES message id, for support lookups"),
     ("key_version", "S0")), rls=True)
 table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on write)", G(
-    ("address_hash", "S2", "H", "HMAC of the normalised address"), ("key_version", "S0")), rls=True)
+    ("address_hash", "S2", "H", "HMAC of the normalised address"),
+    ("message_hash", "S1", "H", "HMAC of the SES message id: one count per message, so a redelivery cannot double-count"),
+    ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
     ("session_epoch", "S0", "", "raised to end every session of the member")))

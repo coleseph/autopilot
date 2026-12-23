@@ -206,10 +206,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
   it('suppresses an address after three soft bounces in seven days, not before', async () => {
     const addr = h();
     await asWorker('notification_suppress', null, async (c) => {
-      const r1 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
-      const r2 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+      const m = [h(), h(), h()];
+      const r1 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[0],
+      ]);
+      // The same SES message again (a queue redelivery) adds nothing.
+      await c.query('SELECT notify_soft_bounce($1, $2, 1)', [addr, m[0]]);
+      await c.query('SELECT notify_soft_bounce($1, $2, 1)', [addr, m[0]]);
+      const r2 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[1],
+      ]);
       expect([r1.rows[0]?.n, r2.rows[0]?.n]).toEqual([false, false]);
-      const r3 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, 1) AS n', [addr]);
+      const r3 = await c.query<{ n: boolean }>('SELECT notify_soft_bounce($1, $2, 1) AS n', [
+        addr,
+        m[2],
+      ]);
       expect(r3.rows[0]?.n).toBe(true);
       await c.query('RESET ROLE');
       const row = await c.query<{ reason: string }>(
@@ -225,7 +238,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       expect(await sqlState(c, "SELECT notify_suppress($1, 'hard_bounce', NULL, 1)", [h()])).toBe(
         '42501',
       );
-      expect(await sqlState(c, 'SELECT notify_soft_bounce($1, 1)', [h()])).toBe('42501');
+      expect(await sqlState(c, 'SELECT notify_soft_bounce($1, $2, 1)', [h(), h()])).toBe('42501');
     });
     await asWorker('notification_suppress', alice, async (c) => {
       expect(await sqlState(c, "SELECT notify_suppress($1, 'hard_bounce', NULL, 1)", [h()])).toBe(

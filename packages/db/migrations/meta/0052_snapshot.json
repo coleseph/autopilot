@@ -1,5 +1,5 @@
 {
-  "id": "e185648b-3564-4cf2-a979-e7a5d4438f1b",
+  "id": "36c48ab9-eb18-45b0-9546-c5d2840be6c8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -10537,6 +10537,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "message_hash": {
+          "name": "message_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
         "key_version": {
           "name": "key_version",
           "type": "integer",
@@ -10577,6 +10583,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_soft_bounces_message_key": {
+          "name": "email_soft_bounces_message_key",
+          "columns": [
+            {
+              "expression": "address_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "message_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"email_soft_bounces\".\"message_hash\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

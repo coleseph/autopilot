@@ -89,14 +89,18 @@ export async function suppressEmail(
   return res.rows[0]?.n === true;
 }
 
-/** Scope notification_suppress, no user. True when the third soft bounce suppressed the address. */
+/**
+ * Scope notification_suppress, no user. Counted once per SES message id (a redelivery adds
+ * nothing). True when the third soft bounce suppressed the address.
+ */
 export async function recordSoftBounce(
   tx: Tx,
   addressHash: Hmac,
+  messageIdHash: Hmac,
   keyVersion: number,
 ): Promise<boolean> {
   const res = await tx.execute<{ n: boolean }>(
-    sql`SELECT notify_soft_bounce(${bytea(addressHash)}, ${keyVersion}) AS n`,
+    sql`SELECT notify_soft_bounce(${bytea(addressHash)}, ${bytea(messageIdHash)}, ${keyVersion}) AS n`,
   );
   return res.rows[0]?.n === true;
 }
