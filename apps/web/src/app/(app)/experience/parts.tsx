@@ -150,6 +150,9 @@ export function FactRow({
         {fact.hasSource ? (
           <Link
             href={`/experience?source=${fact.id}`}
+            className="ap-button"
+            data-variant="ghost"
+            data-size="sm"
             aria-label={`Show source: ${fact.text.slice(0, 60)}`}
           >
             Show source
