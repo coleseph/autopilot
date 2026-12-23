@@ -33,6 +33,9 @@ regexTarget = "line"
 regexes = ['''"S3Key": "[a-f0-9]{64}\.zip",?''']
 condition = "AND"
 [[rules.allowlists]]
+description = "The ignore file lists finding fingerprints (commit sha, path, rule id, line); the generic rule reads a fingerprint as a key"
+paths = ['''^\.gitleaksignore$''']
+[[rules.allowlists]]
 description = "LLM replay fixture keys (T-106): the first 24 hex chars of a SHA-256 over the request, not a credential. Redefining this rule made the top-level fixtureKey allowlist stop applying to it; this restores it, scoped to fixture files and the exact key line"
 paths = ['''packages/llm-gateway/fixtures/[A-Za-z]+/[a-f0-9]{24}\.json$''']
 regexTarget = "line"
