@@ -56,3 +56,16 @@ T-717 needs the web-push auth secret in clear when the general workers send a pu
 - No role gains anything on the data key. The G11 test "the general workers role holds no data key statement" still holds.
 
 Design: docs/design/T-717.md (§1 decision 2, §4).
+
+## Amendment (T-203, 2026-12-20): resume import stages text under a per-import key
+
+Resume import (T-203) runs on the general role, because it parses a hostile file and calls the model. It used to encrypt the extracted text with the user's DEK, which that role may not unwrap (above), so since T-701 the import has failed closed. The watchdog chose option b: a dedicated import key.
+
+- **Key:** a single-purpose CMK, `alias/autopilot/<env>/import`, that rotates yearly.
+- **Staging:** for each import the worker asks KMS for a fresh data key (`GenerateDataKey`) with the encryption context `{ purpose: resume_import, user_id, import_id }`. It encrypts the extracted text with that key (envelope algorithm 0x03, bound to the row like DEK ciphertext). It stores only the wrapped key, in `resume_imports.wrapped_key`, together with `staged_at`. The parse step unwraps that same key. The worker never sees the user's DEK.
+- **Review view:** there is no promotion to the user's DEK and no long-term source view. During the 24-hour review the API unwraps the staging key to show a fact's source read-only, audits each view as `resume.source_view`, and never re-wraps the text. KMS runs between two short transactions; the second shows text only if the row still holds the key that was opened. Promoting would turn 24-hour staging into indefinite retention of raw resume text under a second key path.
+- **Purge:** the staging transaction also enqueues `workflow.resume_import_purge`. That workflow sleeps until 24 hours after staging, then drops the text and its wrapped key. The facts keep their ids and provenance, and the source answers `expired` (not `not_found`), so the UI can say why the text is gone. Text older than 24 hours answers `expired` even before the purge runs.
+- **IAM:** the general workers get `kms:GenerateDataKey` and `kms:Decrypt` on the import key. The API gets `kms:Decrypt` only. Every statement requires `purpose = resume_import` and the presence of `user_id` and `import_id` in the context. The privacy role gets nothing on the key. No role gains anything on the data key, and the infra policy test pins all of this. A CloudTrail alarm (`ImportKeyOtherCaller`) pages on `Decrypt` or `GenerateDataKey` by any caller other than the workers and API task roles, including identities with no role session.
+- **Algorithm separation:** a staging ciphertext never opens with a user DEK, and a DEK ciphertext never opens with a staging key, because the algorithm id is part of the authenticated header.
+
+The import itself stays off until the worker can read the stored file and reach the sandbox Lambda. That wiring is a separate change.

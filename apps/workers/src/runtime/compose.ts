@@ -47,7 +47,12 @@ import {
   type OptOutCheckDeps,
   type PracticeInput,
 } from '../practice/index.js';
-import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
+import {
+  resumeImportHandler,
+  resumeImportPurgeHandler,
+  type ResumeImportInput,
+  type ResumeImportPurgeInput,
+} from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
@@ -76,6 +81,8 @@ export interface WorkerWiring {
   readonly data: DataAccess;
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
+    /** Always with resumeImport: drops staged import text after 24 hours. */
+    readonly resumeImportPurge?: Def<ResumeImportPurgeInput>;
     readonly matchProfile?: Def<MatchProfileInput>;
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly agentRun?: Def<AgentRunInput>;
@@ -137,6 +144,9 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
   return {
     'workflow.needs_you_resolved': forwardNeedsYouResolution(w.data),
     ...(wf.resumeImport ? { 'workflow.resume_import': resumeImportHandler(wf.resumeImport) } : {}),
+    ...(wf.resumeImportPurge
+      ? { 'workflow.resume_import_purge': resumeImportPurgeHandler(wf.resumeImportPurge) }
+      : {}),
     ...(wf.matchProfile ? { 'workflow.match_profile': matchProfileHandler(wf.matchProfile) } : {}),
     ...(wf.prepareAnswers
       ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }

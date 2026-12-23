@@ -28,4 +28,5 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'trace_file_id',
   'workos_user_id',
   'wrapped_dek',
+  'wrapped_key',
 ];
