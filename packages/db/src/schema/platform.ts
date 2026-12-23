@@ -494,10 +494,16 @@ export const emailSoftBounces = pgTable(
   {
     id: pk(),
     addressHash: hmac('address_hash'), // S2 H
+    messageHash: hmac('message_hash'), // S1 H
     keyVersion: integer('key_version').notNull().default(1), // S0
     ...timestamps(),
   },
-  (t) => [index('email_soft_bounces_address_idx').on(t.addressHash, t.createdAt)],
+  (t) => [
+    index('email_soft_bounces_address_idx').on(t.addressHash, t.createdAt),
+    uniqueIndex('email_soft_bounces_message_key')
+      .on(t.addressHash, t.messageHash)
+      .where(sql`${t.messageHash} IS NOT NULL`),
+  ],
 );
 
 /** staff_users (system, T-512). Retention: employment + 1 year. */

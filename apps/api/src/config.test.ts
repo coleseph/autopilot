@@ -43,6 +43,7 @@ const STAGING_ENV: Record<string, string> = {
   CLAMD_HOST: 'clamd.internal',
   CLAMD_PORT: '3310',
   CONTACT_KEYS: CONTACT,
+  NOTIFY_KEYS: CONTACT,
 };
 
 /** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */
