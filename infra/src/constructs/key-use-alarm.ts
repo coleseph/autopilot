@@ -29,12 +29,18 @@ export interface KeyUseAlarmProps {
   readonly description: string;
   /** Count only calls from this role's sessions; omit to count every principal. */
   readonly role?: iam.IRole;
+  /** Count only calls from sessions of any role other than this one (any unexpected caller). */
+  readonly exceptRole?: iam.IRole;
+  /** Like `exceptRole`, for a key more than one role may use: counts callers outside all of them. */
+  readonly exceptRoles?: readonly iam.IRole[];
+  /** KMS operations to count (default Decrypt only). */
+  readonly eventNames?: readonly string[];
   /** Count only AccessDenied calls, on any key (CloudTrail may omit the resource on denials). */
   readonly deniedOnly?: boolean;
 }
 
 /**
- * Pages on kms:Decrypt against the data key, counted from CloudTrail (ADR-0024 detection, kept
+ * Pages on kms:Decrypt (or the given operations) against a key, counted from CloudTrail (ADR-0024 detection, kept
  * after the G11 split in ADR-0026). Sums over one hour; missing data never breaches.
  */
 export class KeyUseAlarm extends Construct {
@@ -44,7 +50,11 @@ export class KeyUseAlarm extends Construct {
     super(scope, id);
     const terms = [
       logs.FilterPattern.stringValue('$.eventSource', '=', 'kms.amazonaws.com'),
-      logs.FilterPattern.stringValue('$.eventName', '=', 'Decrypt'),
+      logs.FilterPattern.any(
+        ...(props.eventNames ?? ['Decrypt']).map((n) =>
+          logs.FilterPattern.stringValue('$.eventName', '=', n),
+        ),
+      ),
     ];
     // CloudTrail can omit resources[] when IAM denies the call, so the denied-probe alarm counts
     // every AccessDenied Decrypt in the account rather than only those naming the data key.
@@ -56,6 +66,27 @@ export class KeyUseAlarm extends Construct {
           '$.userIdentity.sessionContext.sessionIssuer.arn',
           '=',
           props.role.roleArn,
+        ),
+      );
+    // A comparison on a missing property never matches in a CloudWatch JSON filter, so identities
+    // with no session issuer (IAM users, root, federated callers) need their own branch.
+    const allowed = [
+      ...(props.exceptRole !== undefined ? [props.exceptRole] : []),
+      ...(props.exceptRoles ?? []),
+    ];
+    if (allowed.length > 0)
+      terms.push(
+        logs.FilterPattern.any(
+          logs.FilterPattern.all(
+            ...allowed.map((r) =>
+              logs.FilterPattern.stringValue(
+                '$.userIdentity.sessionContext.sessionIssuer.arn',
+                '!=',
+                r.roleArn,
+              ),
+            ),
+          ),
+          logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
         ),
       );
     if (props.deniedOnly === true)

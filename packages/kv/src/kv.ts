@@ -71,14 +71,24 @@ export class MemoryKv implements KvStore {
 /** Keys of the shared store: a fixed prefix and an HMAC of the logical key (T-709 AC 5). */
 export const STORED_KEY_RE = /^ap:[A-Za-z0-9_-]{43}$/;
 
+/** T-714: the workers' crawl budget keys. The workers' cache user may touch only `crawl:*`. */
+export const CRAWL_KEY_PREFIX = 'crawl:';
+/** Keys of the crawl budget: `crawl:` and an HMAC of the logical key. */
+export const STORED_CRAWL_KEY_RE = /^crawl:[A-Za-z0-9_-]{43}$/;
+
 /**
- * Wraps a store so every key it sees is `ap:` + HMAC-SHA256(secret, logical key), base64url. A
+ * Wraps a store so every key it sees is `prefix` + HMAC-SHA256(secret, logical key), base64url. A
  * logical key may name a user, a pairing or a hashed code; none of that reaches the store, and
- * keys of different callers never collide. The secret is at least 32 bytes.
+ * keys of different callers never collide. The secret is at least 32 bytes. The prefix is `ap:`
+ * for the API's auth state; T-714's crawl budget uses `crawl:` with its own secret, so the cache's
+ * per-role ACLs can keep the two apart.
  */
-export function hashKeys(inner: KvStore, secret: string | Buffer): KvStore {
+export function hashKeys(inner: KvStore, secret: string | Buffer, prefix = 'ap:'): KvStore {
   if (Buffer.byteLength(secret) < 32) throw new Error('kv key secret must be at least 32 bytes');
-  const k = (key: string) => `ap:${createHmac('sha256', secret).update(key).digest('base64url')}`;
+  if (!/^[a-z]+:$/.test(prefix))
+    throw new Error('kv key prefix must be lowercase letters and a colon');
+  const k = (key: string) =>
+    `${prefix}${createHmac('sha256', secret).update(key).digest('base64url')}`;
   return {
     get: (key) => inner.get(k(key)),
     setNx: (key, value, ttl) => inner.setNx(k(key), value, ttl),

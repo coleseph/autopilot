@@ -118,6 +118,8 @@ export interface DispatcherOptions {
   /** Lease per claim; extended every third of it while the handler runs. */
   readonly leaseSeconds?: number;
   readonly log?: DrainLog;
+  /** Called whenever a handler's slot frees up, so the loop can claim again without waiting. */
+  readonly onSlotFree?: () => void;
 }
 
 export interface OutboxDispatcher {
@@ -285,6 +287,7 @@ export function createOutboxDispatcher(
         bump(byTopic, message.topic, -1);
         bump(byUser, message.userId, -1);
         running.delete(p);
+        options.onSlotFree?.();
       });
     running.add(p);
   }

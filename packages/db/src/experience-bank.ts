@@ -14,7 +14,7 @@ import {
   resumeImports,
   skills,
 } from './schema/experience.js';
-import { InvalidReferenceError } from './experience.js';
+import { InvalidReferenceError, STAGED_TEXT_TTL_HOURS } from './experience.js';
 import type { Tx } from './tx.js';
 
 export type Origin = 'resume' | 'user';
@@ -190,19 +190,28 @@ export async function getItem(
   return row ? asItem(row) : null;
 }
 
-/** The ciphertext and span a resume fact points at, or null when the fact has no span. */
+/**
+ * What a resume fact's source span points at (ADR-0026 amendment, T-203). The text exists only
+ * while it is staged under its import key, for 24 hours; after that (or once purged) the fact
+ * keeps its id and provenance and the source answers `expired`.
+ */
+export type FactSourceRow =
+  | {
+      readonly kind: 'staged';
+      readonly importId: string;
+      readonly start: number;
+      readonly end: number;
+      readonly enc: Uint8Array;
+      readonly wrappedKey: Uint8Array;
+    }
+  | { readonly kind: 'expired'; readonly importId: string };
+
+/** The source of a resume fact, or null when the fact has no import span. */
 export async function loadFactSource(
   tx: Tx,
   userId: string,
   factId: string,
-): Promise<{
-  importId: string;
-  start: number;
-  end: number;
-  enc: Uint8Array;
-  /** Set while the text is still staged under the import key (not yet the user's DEK). */
-  wrappedKey: Uint8Array | null;
-} | null> {
+): Promise<FactSourceRow | null> {
   const [row] = await tx
     .select({
       importId: resumeImports.id,
@@ -210,6 +219,8 @@ export async function loadFactSource(
       end: experienceFacts.spanEnd,
       enc: resumeImports.encExtractedText,
       wrappedKey: resumeImports.wrappedKey,
+      // Judged by the database clock, the same one the purge and the staging write use.
+      fresh: sql<boolean>`coalesce(${resumeImports.stagedAt} > now() - make_interval(hours => ${STAGED_TEXT_TTL_HOURS}), false)`,
     })
     .from(experienceFacts)
     .innerJoin(
@@ -220,13 +231,16 @@ export async function loadFactSource(
       ),
     )
     .where(and(eq(experienceFacts.id, factId), eq(experienceFacts.userId, userId)));
-  if (!row || row.start === null || row.end === null || row.enc === null) return null;
+  if (!row || row.start === null || row.end === null) return null;
+  if (row.enc === null || row.wrappedKey === null || !row.fresh)
+    return { kind: 'expired', importId: row.importId };
   return {
+    kind: 'staged',
     importId: row.importId,
     start: row.start,
     end: row.end,
     enc: row.enc,
-    wrappedKey: row.wrappedKey ?? null,
+    wrappedKey: row.wrappedKey,
   };
 }
 

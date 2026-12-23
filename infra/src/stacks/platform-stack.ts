@@ -105,10 +105,14 @@ export class PlatformStack extends Stack {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
 
-    // Shared auth state and rate limits (T-709, ADR-0027): the API alone connects, by IAM.
+    // Shared auth state and rate limits (T-709, ADR-0027) and the crawl budget (T-714). Each role
+    // connects by IAM as its own cache user: the API on `ap:` keys, the workers on `crawl:` keys.
+    // The privacy workers do not connect.
     const cache = new Cache(this, 'Cache', { config, vpc, key: this.keys.cache });
     cache.allowFrom(this.compute.securityGroups.api, 'Valkey from API tasks');
-    cache.grantConnect(this.compute.taskRoles.api);
+    cache.grantConnect(this.compute.taskRoles.api, 'api');
+    cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
+    cache.grantConnect(this.compute.taskRoles.workers, 'workers');
 
     const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
@@ -210,6 +214,7 @@ export class PlatformStack extends Stack {
     new CfnOutput(this, 'KvEndpoint', { value: cache.cache.attrEndpointAddress });
     new CfnOutput(this, 'KvCacheName', { value: cache.cacheName });
     new CfnOutput(this, 'KvUser', { value: cache.userId });
+    new CfnOutput(this, 'KvWorkersUser', { value: cache.workersUserId });
     new CfnOutput(this, 'LoadBalancerDns', { value: this.edge.loadBalancer.loadBalancerDnsName });
     new CfnOutput(this, 'DatabaseEndpoint', {
       value: this.database.instance.dbInstanceEndpointAddress,
@@ -244,6 +249,31 @@ export class PlatformStack extends Stack {
       description:
         'The general workers role called Decrypt on the data key. It holds no grant (ADR-0026), ' +
         'so any call is an incident: follow the data key exposure playbook.',
+    });
+    // T-717 §13: the push-secret key may be opened by the workers role only. Any other principal
+    // calling Decrypt on it (the API role, a human, a stray service) is an incident.
+    new KeyUseAlarm(this, 'NotifyKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.notify,
+      name: 'NotifyKeyOtherCaller',
+      exceptRole: this.compute.taskRoles.workers,
+      threshold: 1,
+      description:
+        'Something other than the workers role called Decrypt on the notify key (push secrets). ' +
+        'Find the caller in CloudTrail and rotate the affected subscriptions.',
+    });
+    // ADR-0026 amendment (T-203): only the general workers (generate and open) and the API (open,
+    // for the 24-hour review view) use the import staging key. Any other caller is an incident.
+    new KeyUseAlarm(this, 'ImportKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.importKey,
+      name: 'ImportKeyOtherCaller',
+      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.api],
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the workers or API role used the resume import key (staged resume ' +
+        'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

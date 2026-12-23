@@ -316,7 +316,6 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     ...{ files, filesRepo, answers },
     experience: createExperienceService({
       db,
-      keys: keyring,
       ...(keys.importKeyId === undefined
         ? {}
         : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),

@@ -232,7 +232,7 @@ export async function storeImportText(tx: Tx, importId: string, t: StoredText): 
 
 export interface ImportText {
   readonly enc: Uint8Array;
-  /** Set while the text is staged under the import key; null once promoted to the user's DEK. */
+  /** Set while the text is staged under the import key; null once purged. */
   readonly wrappedKey: Uint8Array | null;
 }
 
@@ -245,33 +245,8 @@ export async function loadImportText(tx: Tx, importId: string): Promise<ImportTe
 }
 
 /**
- * Replaces staged text with the same text under the user's DEK (the API, which holds it, when the
- * user opens the text). Only when the row still holds the staging key the caller opened, so a
- * concurrent purge or promote wins cleanly. Returns false when nothing was replaced.
- */
-export async function promoteImportText(
-  tx: Tx,
-  importId: string,
-  openedKey: Uint8Array,
-  enc: Encrypted<string>,
-): Promise<boolean> {
-  const res = await tx
-    .update(resumeImports)
-    .set({ encExtractedText: enc, wrappedKey: null, stagedAt: null, updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(resumeImports.id, importId),
-        sql`${resumeImports.wrappedKey} = ${Buffer.from(openedKey)}`,
-        sql`${resumeImports.stagedAt} > now() - make_interval(hours => ${STAGED_TEXT_TTL_HOURS})`,
-      ),
-    )
-    .returning({ id: resumeImports.id });
-  return res.length > 0;
-}
-
-/**
- * Drops staged text that was never promoted (the workflow, 24 hours after staging). Promoted text
- * (no staging key) is the user's and stays. Returns true when text was dropped.
+ * Drops staged text (the workflow, 24 hours after staging): the text and its wrapped key go, and
+ * the facts keep their ids and provenance. Returns true when text was dropped.
  */
 export async function purgeStagedImportText(tx: Tx, importId: string): Promise<boolean> {
   const res = await tx

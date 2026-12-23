@@ -14,8 +14,8 @@
  *
  * Keys (ADR-0026 amendment): the general worker never holds the user's DEK. Step 2 stages the text
  * under a fresh per-import key from the import CMK and stores only the wrapped key; step 3 unwraps
- * it the same way. The API promotes the text to the user's DEK when the user opens it, and the
- * `workflow.resume_import_purge` row queued with the staging drops what is left after 24 hours.
+ * it the same way. The API only opens it to show sources during the 24-hour review, and the
+ * `workflow.resume_import_purge` row queued with the staging drops the text after 24 hours.
  *
  * DBOS checkpoints each step's return value in its system tables, so steps return ids, codes and
  * counts only. Resume text and model output stay inside a step (TM-DB-06). That is why parsing and
@@ -319,8 +319,8 @@ export const ResumeImportPurgeInput = z.object({
 export type ResumeImportPurgeInput = z.infer<typeof ResumeImportPurgeInput>;
 
 /**
- * Drops an import's staged text once its 24 hours have passed (ADR-0026 amendment). Text the API
- * already promoted to the user's DEK has no staging key and is left alone.
+ * Drops an import's staged text and its wrapped key once its 24 hours have passed (ADR-0026
+ * amendment). The facts keep their ids and provenance; their source then answers `expired`.
  */
 export function registerResumeImportPurge(
   deps: { readonly data: DataAccess; readonly now?: () => Date },

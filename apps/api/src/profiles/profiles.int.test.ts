@@ -323,6 +323,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       dailyCap: 7,
     });
     expect(copy.titles).toHaveLength(2);
+    // Each title carries the catalog's text, so a screen can name it.
+    expect(copy.titles.every((t) => typeof (t as { title: string }).title === 'string')).toBe(true);
+    expect(copy.titles.every((t) => (t as { title: string }).title !== '')).toBe(true);
     const ov = await tdb.pool.query(
       'SELECT value, enc_value FROM profile_answer_overrides WHERE profile_id = $1',
       [copy.id],

@@ -27,12 +27,10 @@ export interface ImportKeyOpener {
   open(userId: string, importId: string, wrapped: Uint8Array): Promise<UserKey>;
 }
 
-export interface FactSource {
-  importId: string;
-  before: string;
-  quote: string;
-  after: string;
-}
+/** The staged text around a fact's span, or `expired` once the 24-hour staging is over. */
+export type FactSource =
+  | { status: 'available'; importId: string; before: string; quote: string; after: string }
+  | { status: 'expired'; importId: string };
 
 /** The seam routes use; tests inject a fake, production uses createExperienceService. */
 export interface ExperienceService {

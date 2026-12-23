@@ -14,7 +14,6 @@ import {
   decryptField,
   deleteFact,
   deleteItem,
-  encryptField,
   enqueueOutbox,
   FileNotReadyError,
   getFact,
@@ -24,7 +23,6 @@ import {
   latestImportId,
   loadBankView,
   loadFactSource,
-  promoteImportText,
   resumeTextRef,
   updateFact,
   updateItem,
@@ -35,9 +33,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { writeAudit, type Logger } from '@autopilot/observability';
-import type { UserKey } from '@autopilot/crypto';
 import type { Database, UserTx } from '../deps';
-import type { ExperienceService, ImportKeyOpener, ItemPatchIn, KeyProvider } from './types';
+import type { ExperienceService, ImportKeyOpener, ItemPatchIn } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
@@ -103,6 +100,7 @@ function itemView(i: BankViewItem, facts: ExperienceFact[]): ExperienceItem {
 const bad = (path: string, code: string, message: string) =>
   new AppError('invalid_request', message, [{ path, code }]);
 const notFound = (what: string) => new AppError('not_found', `${what} not found`);
+const unavailableSource = () => new AppError('unavailable', 'source text is unavailable');
 
 /** An end before the start, or an end on a current role, is refused rather than stored. */
 function checkDates(f: ItemFields, current?: BankViewItem): void {
@@ -129,12 +127,11 @@ function itemFields(b: ItemPatchIn): ItemFields {
 }
 
 export interface ExperienceServiceOptions {
-  /** Used only by `factSource`, which reads the data key before opening its transaction. */
+  /** Used only by `factSource`, which opens the staging key before its transactions. */
   readonly db: Database;
-  readonly keys: KeyProvider;
   /**
-   * Opens staged import text so `factSource` can move it to the user's DEK. Without it, staged
-   * text is not shown (it is purged 24 hours after staging).
+   * Opens staged import text so `factSource` can show it read-only during the 24-hour review
+   * (ADR-0026 amendment). Without it, staged text is unavailable.
    */
   readonly importKeys?: ImportKeyOpener;
   readonly logger?: Logger;
@@ -153,49 +150,6 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       .filter((f) => f.itemId === item.id)
       .map((f) => factView(f, bank.latestImportId));
     return itemView(item, facts);
-  }
-
-  /**
-   * The worker staged the import's text under a per-import key (it cannot use the user's DEK). The
-   * first time the user opens it, the text moves to the user's DEK: KMS is called before the write
-   * transaction (T-102), and the write applies only if the row still holds the key that was opened.
-   */
-  async function promoteStagedSource(userId: string, factId: string, key: UserKey) {
-    const staged = await opts.db.withUserTx(userId, (txh) =>
-      loadFactSource(db(txh), userId, factId),
-    );
-    if (staged?.wrappedKey == null || opts.importKeys === undefined) return;
-    const ref = resumeTextRef(userId, staged.importId);
-    let text: string;
-    try {
-      const stagingKey = await opts.importKeys.open(userId, staged.importId, staged.wrappedKey);
-      try {
-        text = decryptField<string>(stagingKey, ref, staged.enc);
-      } finally {
-        stagingKey.destroy();
-      }
-    } catch (err) {
-      // KMS refused or the ciphertext did not open: log the error class only, never the text.
-      opts.logger?.warn('resume.promote_failed', {
-        errorCode: err instanceof Error ? err.name : 'unknown',
-      });
-      return;
-    }
-    const wrapped = staged.wrappedKey;
-    await opts.db.withUserTx(userId, async (txh) => {
-      const tx = db(txh);
-      if (await promoteImportText(tx, staged.importId, wrapped, encryptField(key, ref, text)))
-        await writeAudit(
-          tx,
-          {
-            userId,
-            actor: `user:${userId}`,
-            action: 'resume.text_promoted',
-            target: { type: 'resume_import', id: staged.importId },
-          },
-          opts.logger,
-        );
-    });
   }
 
   return {
@@ -258,13 +212,39 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
     },
 
     async factSource(userId, factId) {
-      const key = await opts.keys.get(userId);
-      await promoteStagedSource(userId, factId, key);
+      // KMS is called between two short transactions, never inside one (T-102).
+      const src = await opts.db.withUserTx(userId, (txh) =>
+        loadFactSource(db(txh), userId, factId),
+      );
+      if (!src) throw notFound('source');
+      if (src.kind === 'expired') return { status: 'expired', importId: src.importId };
+      if (opts.importKeys === undefined) throw unavailableSource();
+      const ref = resumeTextRef(userId, src.importId);
+      let text: string;
+      try {
+        const stagingKey = await opts.importKeys.open(userId, src.importId, src.wrappedKey);
+        try {
+          text = decryptField<string>(stagingKey, ref, src.enc);
+        } finally {
+          stagingKey.destroy();
+        }
+      } catch (err) {
+        // KMS refused or the ciphertext did not open: log the error class only, never the text.
+        opts.logger?.warn('resume.source_open_failed', {
+          errorCode: err instanceof Error ? err.name : 'unknown',
+        });
+        throw unavailableSource();
+      }
       return opts.db.withUserTx(userId, async (txh) => {
         const tx = db(txh);
-        const src = await loadFactSource(tx, userId, factId);
-        // Still staged here means the promote above could not run (expired or no import key).
-        if (!src || src.wrappedKey !== null) throw notFound('source');
+        // A purge between the two reads wins: show nothing once the staged text is gone.
+        const still = await loadFactSource(tx, userId, factId);
+        if (
+          still?.kind !== 'staged' ||
+          !Buffer.from(still.wrappedKey).equals(Buffer.from(src.wrappedKey))
+        )
+          return { status: 'expired', importId: src.importId };
+        if (src.end > text.length) throw notFound('source');
         // Audited in the same transaction as the read; a failed audit write aborts it.
         await writeAudit(
           tx,
@@ -276,9 +256,8 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
           },
           opts.logger,
         );
-        const text = decryptField<string>(key, resumeTextRef(userId, src.importId), src.enc);
-        if (src.end > text.length) throw notFound('source');
         return {
+          status: 'available',
           importId: src.importId,
           before: text.slice(Math.max(0, src.start - SOURCE_CONTEXT), src.start),
           quote: text.slice(src.start, src.end),

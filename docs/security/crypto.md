@@ -62,6 +62,7 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 | S3 objects | SSE-KMS (AES-256) | S3 | Objects CMK | T-006, T-109 |
 | RDS storage and snapshots | AES-256 | RDS | Data CMK | T-006 |
 | Shared KV keys (`ap:` prefix) | HMAC-SHA-256 | node:crypto | `kv-key-secret` (Secrets Manager, 32 bytes) | T-709 |
+| Crawl budget keys (`crawl:` prefix) | HMAC-SHA-256 | node:crypto | `crawl-key-secret` (Secrets Manager, 32 bytes, workers only) | T-714 |
 | Shared KV storage | AES-256 | ElastiCache | Cache CMK | T-709 |
 | Shared KV auth | SigV4 IAM token (15 min), TLS 1.2+ | @smithy/signature-v4 | API task role | T-709 |
 | TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |

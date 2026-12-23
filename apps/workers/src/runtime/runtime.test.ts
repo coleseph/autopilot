@@ -25,7 +25,7 @@ import {
   workerScheduledJobs,
   type WorkerWiring,
 } from './compose.js';
-import { roleHandlers, roleJobs, runDrainLoop, startWorker } from './start.js';
+import { createWake, roleHandlers, roleJobs, runDrainLoop, startWorker } from './start.js';
 import { z } from 'zod';
 
 const def = <I>(name: string): WorkflowDefinition<I> => ({
@@ -234,6 +234,48 @@ describe('startWorker (ADR-0026)', () => {
     stop.abort();
     await done;
     expect(drainOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it('a wake (row enqueued or slot freed) ends the idle pause at once (T-711)', async () => {
+    const stop = new AbortController();
+    const wake = createWake();
+    let n = 0;
+    const drainOnce = vi.fn(() => {
+      n += 1;
+      if (n === 3) stop.abort();
+      return Promise.resolve({ delivered: 0, failed: 0 });
+    });
+    const done = runDrainLoop(
+      { drainOnce, waitForWork: (ms, signal) => wake.wait(ms, signal) },
+      stop.signal,
+      60_000,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    wake.notify();
+    await new Promise((r) => setTimeout(r, 20));
+    wake.notify();
+    await done;
+    expect(drainOnce).toHaveBeenCalledTimes(3);
+    expect(getEventListeners(stop.signal, 'abort')).toHaveLength(0);
+  });
+
+  it('a wake that arrives during a pass is kept: the next pause returns at once', async () => {
+    const wake = createWake();
+    const never = new AbortController();
+    wake.notify();
+    const t0 = Date.now();
+    await wake.wait(60_000, never.signal);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    // Consumed: the next wait sleeps its full time.
+    const timed = await Promise.race([
+      wake.wait(50, never.signal).then(() => 'slept'),
+      new Promise((r) => {
+        setTimeout(() => {
+          r('late');
+        }, 1000);
+      }),
+    ]);
+    expect(timed).toBe('slept');
   });
 });
 

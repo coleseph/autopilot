@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-93 tables, 1033 columns: 5 S3, 70 S2, 616 S1, 342 S0.
+96 tables, 1053 columns: 5 S3, 73 S2, 619 S1, 356 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -109,6 +109,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`dbos_workflow_state`](#dbos_workflow_state) | Platform | system | no | S1 | T-107 | 30 days after completion |
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
+| [`notification_unsubscribe_tokens`](#notification_unsubscribe_tokens) | Platform | system | yes | S2 | T-717 | with the user (deleted with the account) |
+| [`email_suppressions`](#email_suppressions) | Platform | system | yes | S2 | T-717 | kept indefinitely (delivery proof) |
+| [`email_soft_bounces`](#email_soft_bounces) | Platform | system | yes | S2 | T-717 | 7 days (pruned on write) |
 | [`staff_users`](#staff_users) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
@@ -186,6 +189,7 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `pairing_id` | S1 |  | groups every refresh-token row of one paired device |
 | `used_at` | S1 |  | set on rotation; a second presentation is reuse (TM-EXT-03) |
 | `device_label` | S2 |  |  |
+| `installation_id` | S1 |  | random id of one extension install (T-726); links a user's own re-pairs, grants nothing |
 | `audience` | S1 |  |  |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |
@@ -398,7 +402,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 
 Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
-The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API promotes it to the user DEK when the user opens it.
+The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API only opens it to show sources during the 24 h review, then it is purged and sources answer expired.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -414,8 +418,8 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `name_check` | S1 |  | match \| mismatch \| not_found (AB-07) |
 | `stats` | S1 |  | jsonb counts only |
 | `prompt_version` | S1 |  |  |
-| `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared on promote or purge |
-| `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later unless promoted |
+| `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge |
+| `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1797,6 +1801,46 @@ Owner **user** · RLS **yes** · item T-509 · retention: until revoked or expir
 | `enc_auth_secret` | S2 | K |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### notification_unsubscribe_tokens
+
+Owner **system** · RLS **yes** · item T-717 · retention: with the user (deleted with the account)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | FK; reached only through the notify_* definer functions |
+| `token_hash` | S2 | H | HMAC-SHA-256 under K_notify of the derived token; the token is never stored |
+| `generation` | S0 |  | bumped to invalidate the old link (email change) |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### email_suppressions
+
+Owner **system** · RLS **yes** · item T-717 · retention: kept indefinitely (delivery proof)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `address_hash` | S2 | H | HMAC of the normalised address; the address is never stored or logged |
+| `reason` | S0 |  | hard_bounce \| complaint \| soft_bounce_repeat \| staff |
+| `source_message_id_hash` | S1 | H | HMAC of the SES message id, for support lookups |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### email_soft_bounces
+
+Owner **system** · RLS **yes** · item T-717 · retention: 7 days (pruned on write)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `address_hash` | S2 | H | HMAC of the normalised address |
+| `key_version` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 #### staff_users
 

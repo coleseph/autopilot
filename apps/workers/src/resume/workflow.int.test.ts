@@ -141,7 +141,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
     expect(audits.rows.map((r) => r.action)).toEqual(['resume.import', 'resume.name_mismatch']);
   }, 60_000);
 
-  it('the purge drops staged text after its time, and leaves promoted text alone', async () => {
+  it('the purge drops staged text and its key after its time, and a second run is a no-op', async () => {
     const id = await newImport(await newFile());
     await tdb.pool.query(
       "UPDATE resume_imports SET enc_extracted_text = '\\x01'::bytea, wrapped_key = '\\x02'::bytea, staged_at = now(), status = 'review' WHERE id = $1",
@@ -158,11 +158,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
     );
     expect(row.rows[0]).toEqual({ enc_extracted_text: null, wrapped_key: null, staged_at: null });
 
-    // Promoted (the user's DEK holds it now): nothing to drop.
-    await tdb.pool.query(
-      "UPDATE resume_imports SET enc_extracted_text = '\\x01'::bytea WHERE id = $1",
-      [id],
-    );
+    // A redelivered purge finds nothing staged.
     const again = await purge.run(
       { importId: id, userId: user, purgeAfterMs: Date.now() - 1 },
       { workflowId: `t-${randomUUID()}` },
