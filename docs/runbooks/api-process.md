@@ -18,7 +18,9 @@ extension tokens), and five distinct 32+ character secrets `AUTH_GRANT_KEY`,
 
 With defaults: `ENV` (dev), `HOST` (127.0.0.1), `PORT` (8080), `TRUST_PROXY_HOPS`
 (0; 1 behind the ALB), `WEB_ORIGIN`, `EXTENSION_ORIGIN`, `LOG_LEVEL` (info),
-`SERVICE_VERSION`, `DB_POOL_MAX` (10), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`.
+`SERVICE_VERSION`, `DB_POOL_MAX` (10), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`,
+`METRICS_EXPORT` (`emf` in staging and prod, `none` elsewhere: T-718 per-route metrics as CloudWatch
+EMF lines on stdout, flushed on shutdown).
 
 Required in staging and prod (dev and test fall back to in-process stand-ins):
 
