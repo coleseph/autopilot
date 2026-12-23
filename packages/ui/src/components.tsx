@@ -5,27 +5,69 @@
 import { Slot } from '@radix-ui/react-slot';
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { cx } from './classnames.js';
+import { SpinnerIcon } from './icons.js';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  readonly variant?: 'primary' | 'secondary' | 'danger';
+  readonly variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  /** `sm` is 32px tall, for tables and cards only; everything else is 44px. */
+  readonly size?: 'md' | 'sm';
   readonly asChild?: boolean;
+  /**
+   * True while the request this button started runs: the button is disabled, `aria-busy`, and
+   * shows a spinner over its unchanged label (so it keeps its width and its accessible name).
+   */
+  readonly pending?: boolean;
 }
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   asChild = false,
+  pending = false,
   className,
   type,
+  children,
+  disabled,
   ...rest
 }: ButtonProps) {
   const Comp = asChild ? Slot : 'button';
+  const busy = pending && !asChild;
   return (
     <Comp
       className={cx('ap-button', className)}
       data-variant={variant}
+      {...(size === 'sm' ? { 'data-size': 'sm' } : {})}
+      {...(busy ? { 'data-pending': '', 'aria-busy': true, disabled: true } : {})}
       {...(asChild ? {} : { type: type ?? 'button' })}
+      {...(!busy && disabled !== undefined ? { disabled } : {})}
       {...rest}
-    />
+    >
+      {busy ? (
+        <>
+          <SpinnerIcon className="ap-button__spinner" />
+          <span className="ap-button__label">{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
+  );
+}
+
+/** A square icon-only button; `label` is required and is the accessible name. */
+export function IconButton({
+  label,
+  icon,
+  ...rest
+}: Omit<ButtonProps, 'children' | 'asChild'> & {
+  readonly label: string;
+  readonly icon: ReactNode;
+}) {
+  return (
+    <Button {...rest} className={cx('ap-button--icon', rest.className)}>
+      {icon}
+      <VisuallyHidden>{label}</VisuallyHidden>
+    </Button>
   );
 }
 
@@ -60,8 +102,24 @@ export function SkipLink({
 }
 
 /** Placeholder block while content loads. Decorative, so hidden from assistive tech. */
-export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLSpanElement>) {
-  return <span aria-hidden="true" className={cx('ap-skeleton', className)} {...rest} />;
+export function Skeleton({
+  className,
+  shape = 'block',
+  size = 'md',
+  ...rest
+}: HTMLAttributes<HTMLSpanElement> & {
+  readonly shape?: 'line' | 'block' | 'circle';
+  readonly size?: 'sm' | 'md' | 'lg';
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('ap-skeleton', className)}
+      data-shape={shape}
+      data-size={size}
+      {...rest}
+    />
+  );
 }
 
 export function LoadingState({ label = 'Loading' }: { readonly label?: string }) {
@@ -76,17 +134,20 @@ export function LoadingState({ label = 'Loading' }: { readonly label?: string })
 }
 
 export function EmptyState({
+  id = 'empty-title',
   title,
   description,
   action,
 }: {
+  /** Heading id; give each one a unique value when two render on a page. */
+  readonly id?: string;
   readonly title: string;
   readonly description: string;
   readonly action?: ReactNode;
 }) {
   return (
-    <section className="ap-state" aria-labelledby="empty-title">
-      <h2 id="empty-title">{title}</h2>
+    <section className="ap-state" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
       <p>{description}</p>
       {action}
     </section>

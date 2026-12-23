@@ -12,20 +12,40 @@ describe('side panel view (T-408 §4)', () => {
   it('shows connect when unpaired and the fill hint when paired', () => {
     expect(viewOfState({ paired: false, prefs: { autoFillOnOpen: false } })).toEqual({
       paired: false,
+      pairing: 'never_paired',
+      connectLabel: 'Connect',
       autoFillOnOpen: false,
       status: MESSAGES.unpaired,
     });
     expect(viewOfState({ paired: true, prefs: { autoFillOnOpen: true } })).toEqual({
       paired: true,
+      pairing: 'paired',
+      connectLabel: 'Connect',
       autoFillOnOpen: true,
       status: MESSAGES.ready,
     });
+  });
+
+  it('T-726: every not-paired state has one sentence and one primary button', () => {
+    const prefs = { autoFillOnOpen: false };
+    const v = (state: string, paired = false) => viewOfState({ paired, prefs, pairing: { state } });
+    expect(v('never_paired')).toMatchObject({ status: MESSAGES.unpaired, connectLabel: 'Connect' });
+    expect(v('session_ended')).toMatchObject({
+      status: MESSAGES.sessionEnded,
+      connectLabel: 'Reconnect',
+    });
+    expect(v('revoked')).toMatchObject({ status: MESSAGES.revoked, connectLabel: 'Reconnect' });
+    // The tokens decide: a "paired" name without tokens, or a stale name with tokens, never mislead.
+    expect(v('paired')).toMatchObject({ paired: false, pairing: 'never_paired' });
+    expect(v('revoked', true)).toMatchObject({ paired: true, pairing: 'paired' });
   });
 
   it('a malformed or failed reply shows a fixed message and nothing from the reply', () => {
     for (const raw of [undefined, { error: 'rejected' }, { paired: 'yes' }, '<img onerror=x>']) {
       expect(viewOfState(raw)).toEqual({
         paired: false,
+        pairing: 'never_paired',
+        connectLabel: 'Connect',
         autoFillOnOpen: false,
         status: MESSAGES.failed,
       });

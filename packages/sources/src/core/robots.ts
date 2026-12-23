@@ -7,6 +7,7 @@
  * everything, files are read up to 500 KiB, and results are cached (24 h here).
  */
 import type { Fetcher } from './fetcher.js';
+import { HostBudgetExhausted, HostBudgetUnavailable } from './host-budget.js';
 import type { Clock } from './politeness.js';
 import { systemClock } from './politeness.js';
 
@@ -17,6 +18,8 @@ interface Rule {
 
 export interface Robots {
   isAllowed(pathAndQuery: string): boolean;
+  /** T-714: the group's Crawl-delay in ms, when it gives one. Applied only when it is stricter. */
+  readonly crawlDelayMs?: number;
 }
 
 export const ROBOTS_MAX_BYTES = 500 * 1024;
@@ -66,8 +69,9 @@ export function robotsPatternMatches(pattern: string, path: string): boolean {
 /** Parses robots.txt and returns the rules for `productToken` (falls back to `*`). */
 export function parseRobots(text: string, productToken: string): Robots {
   const token = productToken.toLowerCase();
-  const groups: { agents: string[]; rules: Rule[] }[] = [];
-  let current: { agents: string[]; rules: Rule[] } | undefined;
+  type Group = { agents: string[]; rules: Rule[]; crawlDelayMs?: number };
+  const groups: Group[] = [];
+  let current: Group | undefined;
   let lastWasAgent = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
@@ -85,6 +89,14 @@ export function parseRobots(text: string, productToken: string): Robots {
       continue;
     }
     lastWasAgent = false;
+    if (current && key === 'crawl-delay') {
+      // Seconds, possibly fractional. Anything else is ignored; the largest value in a group wins.
+      if (/^\d{1,6}(\.\d{1,3})?$/.test(value)) {
+        const ms = Math.round(Number(value) * 1000);
+        current.crawlDelayMs = Math.max(current.crawlDelayMs ?? 0, ms);
+      }
+      continue;
+    }
     if (!current || (key !== 'allow' && key !== 'disallow')) continue;
     if (value === '' || value.length > MAX_PATTERN) continue; // empty Disallow allows everything
     current.rules.push({ allow: key === 'allow', pattern: value });
@@ -92,8 +104,12 @@ export function parseRobots(text: string, productToken: string): Robots {
   const mine = groups.filter((g) => g.agents.includes(token));
   const chosen = mine.length > 0 ? mine : groups.filter((g) => g.agents.includes('*'));
   const rules = chosen.flatMap((g) => g.rules);
-  if (rules.length === 0) return ALLOW_ALL;
+  const delays = chosen.map((g) => g.crawlDelayMs ?? 0);
+  const crawlDelayMs = delays.length > 0 ? Math.max(...delays) : 0;
+  const delay = crawlDelayMs > 0 ? { crawlDelayMs } : {};
+  if (rules.length === 0) return crawlDelayMs > 0 ? { ...ALLOW_ALL, ...delay } : ALLOW_ALL;
   return {
+    ...delay,
     isAllowed(pathAndQuery) {
       let best: Rule | undefined;
       for (const r of rules) {
@@ -130,6 +146,16 @@ export class RobotsCache {
     return robots;
   }
 
+  /**
+   * T-714: the Crawl-delay robots.txt asked of us for this host, if its file is cached. Read
+   * synchronously by the shared budget; never fetches.
+   */
+  crawlDelayMsFor(host: string): number | undefined {
+    const hit = this.cache.get(`https://${host}`);
+    if (!hit || hit.expires <= this.clock.now()) return undefined;
+    return hit.robots.crawlDelayMs;
+  }
+
   async isAllowed(url: URL): Promise<boolean> {
     return (await this.forUrl(url)).isAllowed(`${url.pathname}${url.search}`);
   }
@@ -145,7 +171,9 @@ export class RobotsCache {
       }
       if (res.status >= 400 && res.status < 500) return ALLOW_ALL;
       return DISALLOW_ALL;
-    } catch {
+    } catch (err) {
+      // T-714: a budget refusal is not an answer from the host; nothing is cached, the board defers.
+      if (err instanceof HostBudgetExhausted || err instanceof HostBudgetUnavailable) throw err;
       return DISALLOW_ALL;
     }
   }

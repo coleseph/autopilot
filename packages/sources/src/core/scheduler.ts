@@ -7,6 +7,11 @@
  */
 import type { Fetcher } from './fetcher.js';
 import {
+  HostBudgetExhausted,
+  HostBudgetUnavailable,
+  type SharedHostLimiter,
+} from './host-budget.js';
+import {
   discoveryClient,
   toJobRecord,
   type BoardRef,
@@ -27,12 +32,24 @@ export type BoardOutcome =
   | { readonly status: 'ok'; readonly etag: string | null; readonly jobs: number }
   | { readonly status: 'not_modified' }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed'; readonly error: string };
+  | { readonly status: 'failed'; readonly error: string }
+  /**
+   * T-714: the shared host budget refused (hourly cap, a long pause, or the store is down). The
+   * board is not recorded: it stays claimed and comes due again after one interval, with its
+   * health and failure count untouched.
+   */
+  | {
+      readonly status: 'deferred';
+      readonly reason: 'hourly_cap' | 'paused' | 'budget_unavailable';
+    };
+
+/** Outcomes the board store records; a deferred board is left as claimed. */
+export type RecordedOutcome = Exclude<BoardOutcome, { readonly status: 'deferred' }>;
 
 export interface BoardStore {
   /** Claims up to `limit` due boards so no other worker refreshes them concurrently. */
   claimDue(limit: number): Promise<readonly BoardRef[]>;
-  record(board: BoardRef, outcome: BoardOutcome): Promise<void>;
+  record(board: BoardRef, outcome: RecordedOutcome): Promise<void>;
 }
 
 export interface JobSink {
@@ -47,6 +64,8 @@ export interface TickDeps {
   readonly robots: RobotsCache;
   readonly sink: JobSink;
   readonly signal?: AbortSignal;
+  /** T-714: when set, a tick checks the shared budget answers before it claims any board. */
+  readonly shared?: Pick<SharedHostLimiter, 'ready'>;
 }
 
 export interface TickSummary {
@@ -55,7 +74,10 @@ export interface TickSummary {
   readonly notModified: number;
   readonly failed: number;
   readonly unsupported: number;
+  readonly deferred: number;
   readonly jobs: number;
+  /** True when the shared budget did not answer: nothing was claimed or fetched (fail closed). */
+  readonly budgetUnavailable: boolean;
 }
 
 /** Error text safe to store: the error's class and code, never a body or URL. */
@@ -84,17 +106,40 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
     await deps.sink.upsert(board, jobs);
     return { status: 'ok', etag: listed.etag ?? null, jobs: jobs.length };
   } catch (err) {
+    if (err instanceof HostBudgetExhausted) return { status: 'deferred', reason: err.reason };
+    if (err instanceof HostBudgetUnavailable) {
+      return { status: 'deferred', reason: 'budget_unavailable' };
+    }
     return { status: 'failed', error: describe(err) };
   }
 }
 
+const EMPTY_SUMMARY: TickSummary = {
+  boards: 0,
+  ok: 0,
+  notModified: 0,
+  failed: 0,
+  unsupported: 0,
+  deferred: 0,
+  jobs: 0,
+  budgetUnavailable: false,
+};
+
 /** Runs one scheduler tick. Boards are refreshed concurrently; the host limiter paces them. */
 export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<TickSummary> {
+  if (deps.shared) {
+    try {
+      await deps.shared.ready();
+    } catch (err) {
+      if (!(err instanceof HostBudgetUnavailable)) throw err;
+      return { ...EMPTY_SUMMARY, budgetUnavailable: true };
+    }
+  }
   const boards = await deps.store.claimDue(limit);
   const outcomes = await Promise.all(
     boards.map(async (board) => {
       const outcome = await refreshBoard(deps, board);
-      await deps.store.record(board, outcome);
+      if (outcome.status !== 'deferred') await deps.store.record(board, outcome);
       return outcome;
     }),
   );
@@ -105,6 +150,10 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     notModified: count('not_modified'),
     failed: count('failed'),
     unsupported: count('unsupported'),
+    deferred: count('deferred'),
+    budgetUnavailable: outcomes.some(
+      (o) => o.status === 'deferred' && o.reason === 'budget_unavailable',
+    ),
     jobs: outcomes.reduce((n, o) => n + (o.status === 'ok' ? o.jobs : 0), 0),
   };
 }

@@ -29,6 +29,8 @@ export interface KeyUseAlarmProps {
   readonly description: string;
   /** Count only calls from this role's sessions; omit to count every principal. */
   readonly role?: iam.IRole;
+  /** Count only calls from sessions of any role other than this one (any unexpected caller). */
+  readonly exceptRole?: iam.IRole;
   /** Count only AccessDenied calls, on any key (CloudTrail may omit the resource on denials). */
   readonly deniedOnly?: boolean;
 }
@@ -56,6 +58,19 @@ export class KeyUseAlarm extends Construct {
           '$.userIdentity.sessionContext.sessionIssuer.arn',
           '=',
           props.role.roleArn,
+        ),
+      );
+    // A comparison on a missing property never matches in a CloudWatch JSON filter, so identities
+    // with no session issuer (IAM users, root, federated callers) need their own branch.
+    if (props.exceptRole !== undefined)
+      terms.push(
+        logs.FilterPattern.any(
+          logs.FilterPattern.stringValue(
+            '$.userIdentity.sessionContext.sessionIssuer.arn',
+            '!=',
+            props.exceptRole.roleArn,
+          ),
+          logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
         ),
       );
     if (props.deniedOnly === true)

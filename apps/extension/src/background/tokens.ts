@@ -47,6 +47,8 @@ export interface TokenStoreDeps {
   readonly session: SessionStorageArea;
   readonly refresh: (refreshToken: string) => Promise<TokenPair>;
   readonly now?: () => number;
+  /** Called when the server ended the pairing (refresh refused), after the tokens are cleared. */
+  readonly onRevoked?: () => Promise<void>;
 }
 
 export interface TokenStore {
@@ -54,6 +56,8 @@ export interface TokenStore {
   init(): Promise<void>;
   save(pair: TokenPair): Promise<void>;
   clear(): Promise<void>;
+  /** The server ended this pairing: clear the tokens and let the panel say so (T-726). */
+  revoke(): Promise<void>;
   isPaired(): Promise<boolean>;
   /** A valid access token, refreshing first if it is near expiry. */
   accessToken(opts?: { forceRefresh?: boolean }): Promise<string>;
@@ -79,6 +83,10 @@ export function createTokenStore(deps: TokenStoreDeps): TokenStore {
   };
 
   const clear = () => deps.session.remove(TOKENS_KEY);
+  const revoke = async (): Promise<void> => {
+    await clear();
+    await deps.onRevoked?.().catch(() => undefined);
+  };
 
   const refresh = async (current: Stored): Promise<string> => {
     let pair: TokenPair;
@@ -86,7 +94,7 @@ export function createTokenStore(deps: TokenStoreDeps): TokenStore {
       pair = await deps.refresh(current.refreshToken);
     } catch (err) {
       if (err instanceof RefreshRejectedError) {
-        await clear();
+        await revoke();
         throw new NotPairedError();
       }
       throw err;
@@ -114,6 +122,7 @@ export function createTokenStore(deps: TokenStoreDeps): TokenStore {
     init: () => deps.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }),
     save,
     clear,
+    revoke,
     isPaired: async () => (await read()) !== null,
     async accessToken(opts) {
       if (inflight) return inflight;
