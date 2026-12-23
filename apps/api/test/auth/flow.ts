@@ -101,9 +101,15 @@ export async function signIn(
     stepUp?: boolean;
     linkedIdentity?: { provider: 'google'; sub: string; emailVerified: boolean };
     emailVerified?: boolean;
+    firstName?: string;
   } = {},
 ): Promise<LightMyRequestResponse> {
-  const user = { id: who.idp, email: who.email, emailVerified: opts.emailVerified ?? true };
+  const user = {
+    id: who.idp,
+    email: who.email,
+    emailVerified: opts.emailVerified ?? true,
+    ...(opts.firstName === undefined ? {} : { firstName: opts.firstName }),
+  };
   stack.auth.provider.registerUser(user);
   const code = `code_${randomUUID()}`;
   stack.auth.provider.script(code, {

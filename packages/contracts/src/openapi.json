@@ -11335,7 +11335,8 @@
                     },
                     "audience": { "type": "string", "enum": ["web", "extension"] },
                     "stepUpFresh": { "type": "boolean" },
-                    "linkPending": { "type": "boolean" }
+                    "linkPending": { "type": "boolean" },
+                    "displayName": { "type": "string", "minLength": 1, "maxLength": 60 }
                   },
                   "required": ["userId", "audience", "stepUpFresh", "linkPending"],
                   "additionalProperties": false

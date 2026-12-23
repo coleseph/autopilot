@@ -70,6 +70,7 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         ...(w.csrfToken ? { csrfToken: w.csrfToken } : {}),
         ...(w.stepUp ? { stepUp: w.stepUp } : {}),
         ...(w.linkPending ? { linkPending: true } : {}),
+        ...(w.displayName === undefined ? {} : { displayName: w.displayName }),
       };
       return principal;
     },

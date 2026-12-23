@@ -2,6 +2,7 @@ import {
   Badge,
   Board,
   BoardCard,
+  Button,
   DataTable,
   EmptyState,
   ErrorState,
@@ -79,9 +80,9 @@ export default async function ApplicationsPage({ searchParams }: Props) {
         <PageHeader
           title="Applications"
           actions={
-            <a className="ap-button" href="/jobs">
-              Find jobs
-            </a>
+            <Button asChild>
+              <Link href="/jobs">Find jobs</Link>
+            </Button>
           }
         />
         <EmptyState
@@ -143,9 +144,9 @@ export default async function ApplicationsPage({ searchParams }: Props) {
         title="Applications"
         description="Your pipeline from queued to offer."
         actions={
-          <a className="ap-button" href="/jobs">
-            Find jobs
-          </a>
+          <Button asChild>
+            <Link href="/jobs">Find jobs</Link>
+          </Button>
         }
       />
       <LinkTabs
