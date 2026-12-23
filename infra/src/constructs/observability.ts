@@ -18,6 +18,7 @@ import {
   SECURITY_ALERTS,
   metricFilterPattern,
   SCHEDULER_CHECK_MISSING_MINUTES,
+  SCHEDULER_ROLES,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
 
@@ -215,10 +216,24 @@ export class Observability extends Construct {
     // Stale-job checks (T-703 AC 2): the scheduler logs a check line every minute and a stale
     // line per registered job without a success in two periods. Jobs not wired have no row.
     filter(
+      'SchedulerAbandoned',
+      `{ $.event = "${METRIC_EVENTS.schedulerRun}" && $.outcome = "abandoned" }`,
+      NS.workers,
+      'SchedulerAbandoned',
+      { workersOnly: true },
+    );
+    filter(
       'SchedulerCheck',
       metricFilterPattern(METRIC_EVENTS.schedulerCheck),
       NS.workers,
       'SchedulerCheck',
+      { dimensions: { Role: '$.role' }, workersOnly: true },
+    );
+    filter(
+      'SchedulerDisabled',
+      metricFilterPattern(METRIC_EVENTS.schedulerDisabled),
+      NS.workers,
+      'SchedulerDisabled',
       { workersOnly: true },
     );
     filter(
@@ -371,20 +386,53 @@ export class Observability extends Construct {
         description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
       },
     );
-    // No scheduler has checked in: none is running, so no job runs and none can be found stale.
+    // A run ignored its timeout's abort: its task holds the job until the run settles (T-703).
     alarm(
-      'scheduler-check-missing',
+      'scheduler-abandoned',
       new cw.Metric({
         namespace: NS.workers,
-        metricName: 'SchedulerCheck',
+        metricName: 'SchedulerAbandoned',
         statistic: 'Sum',
-        period: Duration.minutes(SCHEDULER_CHECK_MISSING_MINUTES),
+        period: Duration.minutes(15),
       }),
       {
         threshold: 1,
-        operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
-        missing: cw.TreatMissingData.BREACHING,
-        description: `No scheduler check in ${String(SCHEDULER_CHECK_MISSING_MINUTES)} minutes (T-703)`,
+        description: 'A scheduled job ignored its timeout and still holds its lease (T-703)',
+      },
+    );
+    // Per role: no scheduler of that role has checked in, so none of its jobs run or are checked.
+    // A running privacy service must not hide a general service that is down (and vice versa).
+    for (const role of SCHEDULER_ROLES) {
+      alarm(
+        `scheduler-check-missing-${role}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'SchedulerCheck',
+          dimensionsMap: { Role: role },
+          statistic: 'Sum',
+          period: Duration.minutes(SCHEDULER_CHECK_MISSING_MINUTES),
+        }),
+        {
+          threshold: 1,
+          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          missing: cw.TreatMissingData.BREACHING,
+          description: `No ${role} scheduler check in ${String(SCHEDULER_CHECK_MISSING_MINUTES)} minutes (T-703)`,
+        },
+      );
+    }
+    // A deployed service turned a scheduled job off for missing config (the log names it): set the
+    // config group or accept the gap on purpose. Deployed envs only run ENV=staging or prod.
+    alarm(
+      'scheduler-disabled',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerDisabled',
+        statistic: 'Sum',
+        period: Duration.minutes(15),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job is turned off for missing config; the log names it (T-703)',
       },
     );
 
