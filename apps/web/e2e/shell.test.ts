@@ -197,7 +197,7 @@ describe('headers and CSP', () => {
   });
 
   it('T-510: test for ASVS V14.3.2 authenticated pages are served no-store', async () => {
-    for (const path of ['/', '/agents', '/applications']) {
+    for (const path of ['/', '/menu', '/applications']) {
       const res = await fetch(`${base}${path}`);
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control') ?? '').toContain('no-store');
@@ -216,7 +216,7 @@ describe('headers and CSP', () => {
     page.on('console', (m) => {
       if (m.text().includes('Content Security Policy')) violations.push(m.text());
     });
-    await page.goto(`${base}/agents`);
+    await page.goto(`${base}/menu`);
     await page.locator('h1').waitFor();
     expect(violations).toEqual([]);
     await page.close();
@@ -305,7 +305,7 @@ describe('session through the API (T-103)', () => {
   });
 
   it('a valid session cookie opens the app; the cookie is forwarded to the API', async () => {
-    const res = await fetch(`${webBase}/agents`, {
+    const res = await fetch(`${webBase}/menu`, {
       headers: { cookie: '__Host-ap_session=good; tracker=1' },
     });
     expect(res.status).toBe(200);
@@ -313,14 +313,14 @@ describe('session through the API (T-103)', () => {
   });
 
   it('no cookie, a rejected cookie or a pending account link send the user to /login', async () => {
-    const anon = await fetch(`${webBase}/agents`, { redirect: 'manual' });
+    const anon = await fetch(`${webBase}/menu`, { redirect: 'manual' });
     expect(anon.headers.get('location')).toBe('/login');
-    const bad = await fetch(`${webBase}/agents`, {
+    const bad = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=stale' },
     });
     expect(bad.headers.get('location')).toBe('/login');
-    const pending = await fetch(`${webBase}/agents`, {
+    const pending = await fetch(`${webBase}/menu`, {
       redirect: 'manual',
       headers: { cookie: '__Host-ap_session=pending' },
     });
