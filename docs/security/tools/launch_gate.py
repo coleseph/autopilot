@@ -158,9 +158,13 @@ def shape_errors(reg, mapped, na, threat_ids):
             e.append(f"CARRYOVER {c.get('id')}: superseded needs 'by' (a gate or carry-over id)")
         if not c.get("summary"):
             e.append(f"CARRYOVER {c.get('id')}: missing summary")
-    for tid in reg.THREAT_REVIEW:
+    for tid, row in reg.THREAT_REVIEW.items():
         if tid not in threat_ids:
             e.append(f"THREAT_REVIEW {tid}: unknown threat or abuse case")
+        if row.get("residual") not in ("Low", "Medium", "High"):
+            e.append(f"THREAT_REVIEW {tid}: residual must be Low, Medium or High")
+        if row.get("reviewedOn") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row["reviewedOn"])):
+            e.append(f"THREAT_REVIEW {tid}: reviewedOn must be YYYY-MM-DD")
     return e
 
 

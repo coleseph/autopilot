@@ -217,6 +217,13 @@ class GateTest(unittest.TestCase):
         for g in ("G10", "G4", "G6"):
             self.assertTrue(self.blocking(data, g), g)
 
+    def test_threat_review_shape(self):
+        reg = green_register()
+        reg.THREAT_REVIEW["AB-01"] = {"reviewedOn": "1 Feb", "reviewer": "watchdog", "residual": "Meh"}
+        errs = lg.shape_errors(reg, set(MAPPED), set(), THREATS)
+        self.assertTrue(any("residual must be" in e for e in errs))
+        self.assertTrue(any("YYYY-MM-DD" in e for e in errs))
+
     def test_shape_errors(self):
         reg = green_register()
         reg.EVIDENCE["V9.9.9"] = [{"kind": "test", "path": "a", "name": "b"}]
