@@ -13,7 +13,6 @@ export * from './dedupe/index.js';
 export * from './answers/index.js';
 export * from './tailor/index.js';
 export * from './cover/index.js';
-export * from './render/index.js';
 export * from './match/index.js';
 export * from './site/index.js';
 export * from './apply/index.js';
