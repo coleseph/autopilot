@@ -74,6 +74,7 @@ export {
 } from './catalog/map.js';
 export type { Ciphertext, Hmac, WrappedKey } from './schema/columns.js';
 export {
+  afterCommit,
   assertNotInDbTx,
   currentDbScope,
   TenantScopeError,
@@ -174,6 +175,11 @@ export * from './dedupe.js';
 export * from './job-closure.js';
 export * from './match-fanout.js';
 export * from './ops-snapshot.js';
+export {
+  observeReviewReady,
+  type ReviewReadyLane,
+  type ReviewReadyObserver,
+} from './review-ready.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
