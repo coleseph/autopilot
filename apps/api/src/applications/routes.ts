@@ -9,6 +9,7 @@ import {
   applicationsReviewApproveCover,
   applicationsReviewEdit,
   applicationsReviewSkip,
+  applicationsResumeFile,
   applicationsSnapshot,
 } from '@autopilot/contracts';
 import { InvalidCursorError } from '@autopilot/db';
@@ -76,6 +77,20 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
       );
       if (review === null) throw new AppError('not_found', 'no draft for this application yet');
       return review;
+    },
+  });
+  // T-704 part 2: external I/O (KMS, S3), so the handler runs after the ownership transaction.
+  defineRoute(app, applicationsResumeFile, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) => {
+      const documents = app.autopilot.documents;
+      if (documents === undefined)
+        throw new AppError('unavailable', 'documents are not configured');
+      return documents.resumeFile(
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+        c.query.format,
+      );
     },
   });
   defineRoute(app, applicationsPrepareAnswers, {
