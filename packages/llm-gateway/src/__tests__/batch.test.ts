@@ -7,6 +7,7 @@ import {
   type BudgetRequest,
 } from '../budget.js';
 import { MAX_BATCH_ITEMS, batchBlocker } from '../batch.js';
+import { LlmGatewayError } from '../errors.js';
 import { createMemoryCache } from '../cache.js';
 import { createFakeBatchTransport } from '../fake-batch.js';
 import { createGateway, fixtureKeyFor } from '../gateway.js';
@@ -174,24 +175,48 @@ describe('submitBatch / collectBatch', () => {
     expect(batch.created.size).toBe(0);
   });
 
-  it('releases the hold when the provider refuses to create the batch', async () => {
+  const withCreate = (create: (items: never) => Promise<string>) => {
     const batch = createFakeBatchTransport(() => Promise.resolve(answer));
-    let fail = true;
     const realCreate = batch.create.bind(batch);
-    batch.create = (items) => (fail ? Promise.reject(new Error('503')) : realCreate(items));
+    let fail = true;
+    batch.create = ((items) =>
+      fail ? create(items as never) : realCreate(items)) as typeof batch.create;
     const gateway = createGateway({
       transport: { kind: 'replay', batch, send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
     });
+    return { gateway, batch, heal: () => (fail = false) };
+  };
+
+  it('releases the hold when the provider definitely refuses to create the batch (4xx)', async () => {
+    const { gateway, heal } = withCreate(() =>
+      Promise.reject(new LlmGatewayError('permanent', 'bad request', 'batch')),
+    );
     for (let i = 0; i < MAX_OPEN_BATCH_HOLDS + 1; i += 1) {
       await expect(
         gateway.submitBatch(publicRoute, [{ key: 'a', input: { description: `p${String(i)}` } }]),
-      ).rejects.toMatchObject({ code: 'transient' });
+      ).rejects.toMatchObject({ code: 'permanent', ambiguousHoldId: undefined });
     }
-    fail = false;
+    heal();
     expect(
       (await gateway.submitBatch(publicRoute, [{ key: 'a', input: A }])).handle,
     ).not.toBeNull();
+  });
+
+  it('keeps the hold open when create fails after the provider may have accepted it', async () => {
+    const { gateway, heal } = withCreate(() => Promise.reject(new Error('socket hang up')));
+    for (let i = 0; i < MAX_OPEN_BATCH_HOLDS; i += 1) {
+      const err: unknown = await gateway
+        .submitBatch(publicRoute, [{ key: 'a', input: { description: `p${String(i)}` } }])
+        .catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: 'transient' });
+      expect((err as LlmGatewayError).ambiguousHoldId).toEqual(expect.any(String));
+    }
+    heal();
+    // Both holds are still open, so the route is at its cap: the spend cannot escape the budget.
+    await expect(gateway.submitBatch(publicRoute, [{ key: 'a', input: A }])).rejects.toMatchObject({
+      code: 'over_budget',
+    });
   });
 
   it('keys a result by the same fixture key the single-call path uses', async () => {
