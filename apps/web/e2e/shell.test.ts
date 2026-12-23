@@ -685,6 +685,43 @@ describe('interview queue (T-506)', () => {
     await page.close();
   });
 
+  it('prep pack (T-720): a refused rebuild shows beside the form, with no redirect and no query string', async () => {
+    const page = await (await browser.newContext()).newPage();
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    await page.goto(prep);
+    await page.locator('h1').waitFor();
+    await page.getByRole('button', { name: 'Rebuild for this stage' }).click();
+    await page
+      .getByText('Interview prep is not available right now. Nothing was changed.')
+      .first()
+      .waitFor();
+    expect(page.url()).toBe(prep);
+    expect(await page.getByRole('button', { name: 'Rebuild for this stage' }).isEnabled()).toBe(
+      true,
+    );
+    await page.close();
+  });
+
+  it('prep pack (T-720): a story edit that is too short is refused inline and axe stays clean', async () => {
+    const page = await (await browser.newContext()).newPage();
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=stories`;
+    await page.goto(prep);
+    await page.locator('h1').waitFor();
+    await page.getByText('Edit in your words').first().click();
+    await page.getByLabel('Title').first().fill('ab');
+    await page.getByRole('button', { name: 'Save my words' }).first().click();
+    await page
+      .getByText('That could not be saved. Check the text and try again.')
+      .first()
+      .waitFor();
+    expect(page.url()).toBe(prep);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.close();
+  });
+
   it('prep pack (T-601): rebuilding is disabled while a build runs; an unknown id shows not found', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002/prep`);
