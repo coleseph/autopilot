@@ -8,7 +8,7 @@ import { type ChildProcess } from 'node:child_process';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NAV_SECTIONS } from '../src/lib/nav.js';
-import { PAGES, startDefaultServer } from './support/harness.js';
+import { PAGES, settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
 let base = '';
@@ -113,7 +113,7 @@ describe('responsive shell (T-719 part 2)', () => {
         await page.goto(base + path);
         await page.locator('h1').waitFor();
         expect(await page.locator('html').getAttribute('data-theme')).toBe(theme);
-        const results = await new AxeBuilder({ page })
+        const results = await new AxeBuilder({ page: await settled(page) })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();
         expect(

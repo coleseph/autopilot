@@ -8,7 +8,7 @@ import { type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { freePort, startServer, waitFor } from './support/harness.js';
+import { freePort, settled, startServer, waitFor } from './support/harness.js';
 
 let browser: Browser;
 
@@ -148,7 +148,7 @@ describe('settings data (T-723)', () => {
     });
   const axe = async (page: Page) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);
