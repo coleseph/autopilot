@@ -4,6 +4,7 @@
  * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
+import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { OutboxTopic } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
@@ -22,7 +23,13 @@ import {
 } from '../breakglass/index.js';
 import { gmailHandlers } from '../gmail/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
-import { notifyHandlers, type NotifyDeps } from '../notify/index.js';
+import {
+  notifyHandlers,
+  pollEventsOnce,
+  type EventDeps,
+  type NotifyDeps,
+  type QueueLike,
+} from '../notify/index.js';
 import {
   privacyExportHandlers,
   scheduleDueDeletions,
@@ -59,6 +66,7 @@ export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> =
   'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
+  'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
 });
 
 type Def<I> = WorkflowDefinition<I>;
@@ -73,6 +81,7 @@ export interface WorkerWiring {
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
     readonly practice?: Def<PracticeInput>;
+    readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
     readonly billingSync?: Def<BillingSyncInput>;
@@ -110,6 +119,8 @@ export interface WorkerWiring {
     readonly onRun?: (summary: ScheduleSummary) => void;
   };
   readonly notify?: NotifyDeps;
+  /** T-717: drains SES bounces and complaints into the suppression list. General service only. */
+  readonly notifyEvents?: { readonly deps: EventDeps; readonly queue: QueueLike };
   readonly gmail?: GmailWorker;
 }
 
@@ -133,6 +144,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
+    ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
@@ -190,6 +202,17 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'privacy.ai_optout_check': {
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
+            },
+          },
+        }
+      : {}),
+    ...(w.notifyEvents
+      ? {
+          // Each run long-polls for up to 20 s, so the pause between runs only needs to be short.
+          'notify.ses_events': {
+            run: async () => {
+              const { deps, queue } = w.notifyEvents as NonNullable<WorkerWiring['notifyEvents']>;
+              await pollEventsOnce(deps, queue);
             },
           },
         }

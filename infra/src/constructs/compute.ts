@@ -4,6 +4,7 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as servicediscovery from 'aws-cdk-lib/aws-servicediscovery';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
@@ -53,6 +54,8 @@ export const DB_LOGIN_BY_SERVICE = {
   admin: 'autopilot_support_login',
 } as const satisfies Partial<Record<ServiceName, string>>;
 export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
+/** The Service Connect namespace: `api.autopilot.internal`, `scanner.autopilot.internal`. */
+export const SERVICE_NAMESPACE = 'autopilot.internal';
 
 /**
  * Which third-party secrets each service's execution role may inject (least privilege; the Stripe
@@ -69,6 +72,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'kv-key-secret',
     // T-717: derive the unsubscribe token and suppression hashes (K_notify).
     'notify-hmac-key',
+    // T-702: the AUTH_* keys, the cookie password and the contact keys the API cannot boot without.
+    'api-auth-keys',
+    'contact-keys',
   ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [
@@ -80,6 +86,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'notify-hmac-key',
     // T-714: the shared crawl budget's key HMAC (not kv-key-secret, which stays API-only).
     'crawl-key-secret',
+    // T-604: sealed contact data is opened by the outreach jobs.
+    'contact-keys',
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
@@ -185,6 +193,13 @@ export class Compute extends Construct {
     });
     return new ecs.Cluster(this, 'Cluster', {
       vpc: props.vpc,
+      // Service Connect: web reaches the API, and the API and workers reach clamd, by name inside the
+      // cluster (T-702 decision 9). An HTTP namespace needs no DNS records and no hosted zone.
+      defaultCloudMapNamespace: {
+        name: SERVICE_NAMESPACE,
+        type: servicediscovery.NamespaceType.HTTP,
+        useForServiceConnect: true,
+      },
       containerInsightsV2: ecs.ContainerInsights.ENHANCED,
       executeCommandConfiguration: {
         kmsKey: props.keys.telemetry,

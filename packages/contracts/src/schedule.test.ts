@@ -13,8 +13,16 @@ describe('scheduled job catalog (T-703)', () => {
     for (const [name, s] of Object.entries(SCHEDULED_JOBS)) {
       expect(name).toMatch(/^[a-z_]{1,32}\.[a-z_]{1,48}$/);
       expect(['general', 'privacy']).toContain(s.role);
-      expect(s.everyMs, name).toBeGreaterThanOrEqual(MIN);
-      expect(s.timeoutMs, name).toBeLessThan(s.everyMs);
+      // A long-poll job's period is only the pause between polls (at least 1 s); its timeout and
+      // period are bounded by its stale limit instead.
+      const staleAfterMs = 'staleAfterMs' in s ? s.staleAfterMs : undefined;
+      if (staleAfterMs === undefined) {
+        expect(s.everyMs, name).toBeGreaterThanOrEqual(MIN);
+        expect(s.timeoutMs, name).toBeLessThan(s.everyMs);
+      } else {
+        expect(s.everyMs, name).toBeGreaterThanOrEqual(1000);
+        expect(s.everyMs + s.timeoutMs, name).toBeLessThan(staleAfterMs);
+      }
       expect(s.item).toMatch(/^T-\d{3}$/);
     }
   });

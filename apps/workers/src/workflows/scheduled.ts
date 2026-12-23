@@ -66,6 +66,7 @@ export type SchedulerLog = Pick<Logger, 'info' | 'error'>;
 export interface CadenceSpec {
   readonly everyMs: number;
   readonly timeoutMs: number;
+  readonly staleAfterMs?: number;
 }
 
 export interface SchedulerOptions {
@@ -262,7 +263,10 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       while (running.size > 0) await Promise.allSettled([...running.values()]);
     },
     async checkStale() {
-      const specs = SCHEDULED_JOB_NAMES.map((n) => ({ name: n, everyMs: spec(n).everyMs }));
+      const specs = SCHEDULED_JOB_NAMES.map((n) => {
+        const { everyMs, staleAfterMs } = spec(n);
+        return { name: n, everyMs, ...(staleAfterMs === undefined ? {} : { staleAfterMs }) };
+      });
       const stale = await opts.data.withSystemTxIfAny(
         request('scheduler check'),
         (tx) => staleJobRuns(tx, specs),

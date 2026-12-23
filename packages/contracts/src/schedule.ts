@@ -21,6 +21,11 @@ export interface ScheduledJobSpec {
   readonly timeoutMs: number;
   /** Roadmap item that owns the job. */
   readonly item: string;
+  /**
+   * When set, the job is stale after this long without a success instead of two periods. For a
+   * job whose run is a long poll, so that its period is only the pause between polls.
+   */
+  readonly staleAfterMs?: number;
 }
 
 export const SCHEDULED_JOBS = Object.freeze({
@@ -75,6 +80,17 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: 15 * MINUTE_MS,
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-706',
+  },
+  /**
+   * T-717: drains the SES bounce and complaint queue into the email suppression list. Each run
+   * long-polls for up to 20 s, so the period is only the pause between polls.
+   */
+  'notify.ses_events': {
+    role: 'general',
+    everyMs: 1000,
+    timeoutMs: 2 * MINUTE_MS,
+    staleAfterMs: 15 * MINUTE_MS,
+    item: 'T-717',
   },
 } as const satisfies Record<string, ScheduledJobSpec>);
 
