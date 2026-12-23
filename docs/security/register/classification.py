@@ -464,7 +464,8 @@ table("llm_reservations", "Platform", "system", "T-712", "2 days (pruned by llm_
     note="Worst-case spend held for one in-flight model call (T-712). Written only through the llm_budget_* definer functions.")
 table("llm_batches", "Platform", "system", "T-713", "30 days", G(
     ("route", "S0"), ("provider_batch_id", "S0", "", "the provider's batch id; no request body is kept"),
-    ("reservation_id", "S0", "", "the budget hold the batch spends"), ("item_count", "S0"),
+    ("reservation_id", "S0", "", "the budget hold the batch spends"),
+    ("group_id", "S0", "", "batches submitted together for one set of jobs, one per route"), ("item_count", "S0"),
     ("state", "S0", "", "submitted | collected | expired"), ("collected_at", "S0")),
     note="One row per submitted Message Batch of an all-S0 route (T-713 part 3). System scope enrich_batch only; no app grant.")
 table("llm_response_cache", "Platform", "system", "T-712", "30 days", G(

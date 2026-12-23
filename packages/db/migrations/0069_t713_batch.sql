@@ -8,7 +8,8 @@
 --    and accepts no duration. The reservation prune (2 days) stays above 26 hours.
 -- 2. A batch hold's worst case and settled actual may reach the route day (1000 dollars cap), not the
 --    20 dollar single-call bound; close_core reads the reservation's own flag for that.
--- 3. llm_batches records each submitted batch: provider id, hold id, item count and state. It
+-- 3. llm_batches records each submitted batch: provider id, hold id, group id (the batches submitted
+--    together for one set of jobs, one per route, which are collected together), item count and state. It
 --    holds no request body and nothing about a user. Worker access is the new system scope
 --    enrich_batch only (plus the 30-day retention purge); the app role has no grant.
 -- 4. jobs.enrich_batch_id marks jobs whose enrichment is in flight in a batch, so the next run
@@ -197,6 +198,7 @@ CREATE TABLE "llm_batches" (
 	"route" text NOT NULL,
 	"provider_batch_id" text NOT NULL,
 	"reservation_id" uuid NOT NULL,
+	"group_id" uuid NOT NULL,
 	"item_count" integer NOT NULL,
 	"state" text DEFAULT 'submitted' NOT NULL,
 	"collected_at" timestamp with time zone,
@@ -209,6 +211,8 @@ CREATE TABLE "llm_batches" (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX "llm_batches_provider_key" ON "llm_batches" USING btree ("provider_batch_id");
+--> statement-breakpoint
+CREATE INDEX "llm_batches_group_idx" ON "llm_batches" USING btree ("group_id");
 --> statement-breakpoint
 CREATE INDEX "llm_batches_open_idx" ON "llm_batches" USING btree ("route", "created_at") WHERE state = 'submitted';
 --> statement-breakpoint
@@ -243,6 +247,8 @@ COMMENT ON COLUMN "llm_batches"."route" IS 'class=S0 flags=';
 COMMENT ON COLUMN "llm_batches"."provider_batch_id" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "llm_batches"."reservation_id" IS 'class=S0 flags=';
+--> statement-breakpoint
+COMMENT ON COLUMN "llm_batches"."group_id" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "llm_batches"."item_count" IS 'class=S0 flags=';
 --> statement-breakpoint

@@ -191,6 +191,8 @@ export const llmBatches = pgTable(
     route: text('route').notNull(), // S0
     providerBatchId: text('provider_batch_id').notNull(), // S0
     reservationId: uuid('reservation_id').notNull(), // S0
+    /** The batches submitted together for one set of jobs (one per route); collected together. */
+    groupId: uuid('group_id').notNull(), // S0
     itemCount: integer('item_count').notNull(), // S0
     /** submitted | collected | expired */
     state: text('state').default('submitted').notNull(), // S0
@@ -199,6 +201,7 @@ export const llmBatches = pgTable(
   },
   (t) => [
     uniqueIndex('llm_batches_provider_key').on(t.providerBatchId),
+    index('llm_batches_group_idx').on(t.groupId),
     index('llm_batches_open_idx')
       .on(t.route, t.createdAt)
       .where(sql`state = 'submitted'`),

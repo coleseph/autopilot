@@ -196,6 +196,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
           route: r,
           providerBatchId: `msgbatch_${randomUUID().replaceAll('-', '')}`,
           reservationId: h.reservationId,
+          groupId: randomUUID(),
           itemCount: 3,
         }),
       );
@@ -214,9 +215,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
     it('is invisible to every other scope and to the app role', async () => {
       const r = route();
       await tdb.pool.query(
-        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, item_count)
-         VALUES ($1, $2, $3, 1)`,
-        [r, `msgbatch_${randomUUID().replaceAll('-', '')}`, randomUUID()],
+        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count)
+         VALUES ($1, $2, $3, $4, 1)`,
+        [r, `msgbatch_${randomUUID().replaceAll('-', '')}`, randomUUID(), randomUUID()],
       );
       const other = await withSystemTx(
         db,
@@ -232,8 +233,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
     it('refuses a bad provider id, an oversize batch and an unknown state', async () => {
       const bad = (providerId: string, items: number, state = 'submitted') =>
         tdb.pool.query(
-          `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, item_count, state)
-           VALUES ('r', $1, $2, $3, $4)`,
+          `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count, state)
+           VALUES ('r', $1, $2, $2, $3, $4)`,
           [providerId, randomUUID(), items, state],
         );
       await expect(bad('has space', 1)).rejects.toThrow();
@@ -244,13 +245,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
 
     it('purges only batches older than 30 days, and a purged batch frees its jobs', async () => {
       const old = await tdb.pool.query<{ id: string }>(
-        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, item_count, created_at)
-         VALUES ('purgeRoute', 'msgbatch_old1', $1, 1, now() - interval '31 days') RETURNING id`,
+        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count, created_at)
+         VALUES ('purgeRoute', 'msgbatch_old1', $1, $1, 1, now() - interval '31 days') RETURNING id`,
         [randomUUID()],
       );
       const fresh = await tdb.pool.query<{ id: string }>(
-        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, item_count)
-         VALUES ('purgeRoute', 'msgbatch_new1', $1, 1) RETURNING id`,
+        `INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count)
+         VALUES ('purgeRoute', 'msgbatch_new1', $1, $1, 1) RETURNING id`,
         [randomUUID()],
       );
       const oldId = old.rows[0]?.id ?? '';

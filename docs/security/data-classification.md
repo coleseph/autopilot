@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-98 tables, 1096 columns: 5 S3, 73 S2, 632 S1, 386 S0.
+98 tables, 1097 columns: 5 S3, 73 S2, 632 S1, 387 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1625,6 +1625,7 @@ One row per submitted Message Batch of an all-S0 route (T-713 part 3). System sc
 | `route` | S0 |  |  |
 | `provider_batch_id` | S0 |  | the provider's batch id; no request body is kept |
 | `reservation_id` | S0 |  | the budget hold the batch spends |
+| `group_id` | S0 |  | batches submitted together for one set of jobs, one per route |
 | `item_count` | S0 |  |  |
 | `state` | S0 |  | submitted \| collected \| expired |
 | `collected_at` | S0 |  |  |

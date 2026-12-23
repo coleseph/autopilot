@@ -13,6 +13,7 @@ export interface LlmBatchRow {
   readonly route: string;
   readonly providerBatchId: string;
   readonly reservationId: string;
+  readonly groupId: string;
   readonly itemCount: number;
   readonly state: LlmBatchState;
   readonly createdAt: Date;
@@ -23,6 +24,7 @@ interface Row extends Record<string, unknown> {
   route: string;
   provider_batch_id: string;
   reservation_id: string;
+  group_id: string;
   item_count: number;
   state: LlmBatchState;
   created_at: Date | string;
@@ -33,6 +35,7 @@ const toRow = (r: Row): LlmBatchRow => ({
   route: r.route,
   providerBatchId: r.provider_batch_id,
   reservationId: r.reservation_id,
+  groupId: r.group_id,
   itemCount: r.item_count,
   state: r.state,
   createdAt: new Date(r.created_at),
@@ -45,12 +48,14 @@ export async function recordLlmBatch(
     readonly route: string;
     readonly providerBatchId: string;
     readonly reservationId: string;
+    /** Shared by the batches of one job set (one per route). */
+    readonly groupId: string;
     readonly itemCount: number;
   },
 ): Promise<string> {
   const res = await tx.execute<{ id: string }>(sql`
-    INSERT INTO llm_batches (route, provider_batch_id, reservation_id, item_count)
-    VALUES (${b.route}, ${b.providerBatchId}, ${b.reservationId}::uuid, ${b.itemCount})
+    INSERT INTO llm_batches (route, provider_batch_id, reservation_id, group_id, item_count)
+    VALUES (${b.route}, ${b.providerBatchId}, ${b.reservationId}::uuid, ${b.groupId}::uuid, ${b.itemCount})
     RETURNING id`);
   const id = res.rows[0]?.id;
   if (id === undefined) throw new Error('llm_batches insert returned no row');
@@ -60,7 +65,7 @@ export async function recordLlmBatch(
 /** Batches still awaiting collection for a route, oldest first. */
 export async function listOpenLlmBatches(tx: Tx, route: string): Promise<readonly LlmBatchRow[]> {
   const res = await tx.execute<Row>(sql`
-    SELECT id, route, provider_batch_id, reservation_id, item_count, state, created_at
+    SELECT id, route, provider_batch_id, reservation_id, group_id, item_count, state, created_at
       FROM llm_batches WHERE route = ${route} AND state = 'submitted'
      ORDER BY created_at, id`);
   return res.rows.map(toRow);
