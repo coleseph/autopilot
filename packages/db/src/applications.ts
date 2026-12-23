@@ -22,7 +22,8 @@ import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
-import type { Tx } from './tx.js';
+import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
+import { afterCommit, type Tx } from './tx.js';
 
 export interface TraceRef {
   /** OpenTelemetry trace id (observability `currentTraceId()`), stored on the event. */
@@ -233,6 +234,8 @@ export async function applyTransition(
     input.trace.traceId,
     input.clientKey ?? null,
   );
+  if (result.to === 'awaiting_review' || result.to === 'auto_ready')
+    await observeReadyLatency(tx, row.id, result.to === 'auto_ready' ? 'auto' : 'review');
   for (const effect of result.effects) {
     await enqueueOutbox(tx, {
       userId: row.userId,
@@ -279,6 +282,24 @@ export async function applyTransition(
     }
   }
   return { ...result, applicationId: row.id, eventId, replayed: false };
+}
+
+/**
+ * T-718 §4.1: time from the latest entry into `queued` to now (the transaction's start, which is
+ * also the new event's created_at), recorded only after the transaction commits.
+ */
+async function observeReadyLatency(tx: Tx, applicationId: string, lane: ReviewReadyLane) {
+  const observe = reviewReadyObserver();
+  if (observe === null) return;
+  const r = await tx.execute<{ s: number | null }>(sql`
+    SELECT extract(epoch FROM now() - max(e.created_at))::float8 AS s
+      FROM application_events e
+     WHERE e.application_id = ${applicationId} AND e.to_state = 'queued'`);
+  const seconds = r.rows[0]?.s;
+  if (seconds === null || seconds === undefined) return;
+  afterCommit(() => {
+    observe(lane, Math.max(0, seconds));
+  });
 }
 
 async function insertEvent(
