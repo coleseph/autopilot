@@ -156,3 +156,19 @@ export async function putSharedCacheEntry(
     ON CONFLICT (cache_key) DO UPDATE
       SET route = EXCLUDED.route, value = EXCLUDED.value, expires_at = EXCLUDED.expires_at`);
 }
+
+/**
+ * What is left of a shared route's budget for today, in micro-dollars: the limit less settled
+ * spend and every open hold. Needs system scope `llm_ledger_shared`. Reads only; never a hold.
+ */
+export async function routeBudgetRemaining(
+  tx: Tx,
+  req: { readonly route: string; readonly routeLimitMicros: number },
+): Promise<number> {
+  const res = await tx.execute<{ remaining: string | number | null }>(sql`
+    SELECT llm_budget_remaining(${req.route}, ${micros(req.routeLimitMicros, 'route limit')}::bigint)
+      AS remaining`);
+  const n = Number(res.rows[0]?.remaining);
+  if (!Number.isFinite(n) || n < 0) throw new Error('llm_budget_remaining returned no amount');
+  return n;
+}

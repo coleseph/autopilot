@@ -40,6 +40,16 @@ PROVIDER_MAX_AGE_DAYS = 365
 DRILL_MAX_AGE_DAYS = 30
 TABLETOP_MAX_AGE_DAYS = 90
 SEVERITIES = ("critical", "high", "medium", "low", "info")
+# G8 dueOn: an ISO date, or one of these milestones (watchdog on #410: every row above Low needs
+# an owner and a dueOn, and a milestone pinned to a checklist is fine).
+DUE_MILESTONES = (
+    "first-staging-deploy",  # docs/runbooks/infra.md
+    "first-store-release",  # docs/runbooks/extension-release.md
+    "first-prod-deploy",  # docs/runbooks/deploy.md
+    "gmail-ga",  # leaving the Google unverified-app cap (docs/security/casa/README.md)
+    "auto-lane-on",  # before any user's Auto lane can turn on (T-409)
+    "public-beta",  # the T-510 launch gate itself
+)
 IR_SECTIONS = ("Severity", "Roles", "First hour", "Containment", "Evidence", "Notification", "Post-incident")
 G11_TEST = "G11: the general workers role holds no data key statement"
 # T-702 (CO-10): the deployed services keep the two worker roles apart.
@@ -53,6 +63,17 @@ OUT_JSON = secdocs.SEC / "launch-gate.json"
 
 def day(s):
     return dt.date.fromisoformat(s)
+
+
+def due_ok(due):
+    """A dueOn is a known milestone or an ISO date."""
+    if due in DUE_MILESTONES:
+        return True
+    try:
+        day(due)
+    except (ValueError, TypeError):
+        return False
+    return True
 
 
 class Ctx:
@@ -158,10 +179,45 @@ def shape_errors(reg, mapped, na, threat_ids):
             e.append(f"CARRYOVER {c.get('id')}: superseded needs 'by' (a gate or carry-over id)")
         if not c.get("summary"):
             e.append(f"CARRYOVER {c.get('id')}: missing summary")
-    for tid in reg.THREAT_REVIEW:
+        if c.get("dueOn") is not None and not due_ok(c["dueOn"]):
+            e.append(f"CARRYOVER {c.get('id')}: dueOn must be an ISO date or one of {', '.join(DUE_MILESTONES)}")
+    for tid, row in reg.THREAT_REVIEW.items():
         if tid not in threat_ids:
             e.append(f"THREAT_REVIEW {tid}: unknown threat or abuse case")
+        if row.get("residual") not in ("Low", "Medium", "High"):
+            e.append(f"THREAT_REVIEW {tid}: residual must be Low, Medium or High")
+        if row.get("reviewedOn") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row["reviewedOn"])):
+            e.append(f"THREAT_REVIEW {tid}: reviewedOn must be YYYY-MM-DD")
+        if row.get("dueOn") is not None and not due_ok(row["dueOn"]):
+            e.append(f"THREAT_REVIEW {tid}: dueOn must be an ISO date or one of {', '.join(DUE_MILESTONES)}")
     return e
+
+
+# G8 evidence is prose, but a repo path followed by quoted test titles is a citation the gate can check,
+# the same way G1 checks a test row: the file must exist and hold the title. " ... " inside a title
+# elides words; the pieces must appear in order.
+CITE_RE = re.compile(r"((?:apps|packages|infra|tools|docs|scripts)/[\w.@\[\]/-]+\.[a-z]+)((?:\s*(?:,|and)?\s*'[^']+')+)")
+TITLE_RE = re.compile(r"'([^']+)'")
+
+
+def cite_problems(text_of, evidence):
+    """Unresolved `path 'title'` citations in G8 evidence strings."""
+    out = []
+    for ev in evidence:
+        for m in CITE_RE.finditer(ev):
+            path, text = m.group(1), text_of(m.group(1))
+            for title in TITLE_RE.findall(m.group(2)):
+                if text is None:
+                    out.append(f"{path} not found")
+                    break
+                at = 0
+                for piece in title.split(" ... "):
+                    at = text.find(piece, at)
+                    if at < 0:
+                        out.append(f"{path} has no test '{title}'")
+                        break
+                    at += len(piece)
+    return out
 
 
 def exception_problem(x, as_of):
@@ -374,9 +430,14 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     for tid, row in sorted(reg.THREAT_REVIEW.items()):
         if not row.get("reviewedOn") or not row.get("reviewer"):
             g8.append(f"{tid}: reviewedOn and reviewer required")
-        if row.get("residual") == "High" and not (row.get("owner") and row.get("dueOn")):
-            g8.append(f"{tid}: High residual risk needs owner and dueOn")
-    gate("G8", g8)
+        if row.get("residual") in ("Medium", "High") and not (row.get("owner") and row.get("dueOn")):
+            g8.append(f"{tid}: {row['residual']} residual risk needs owner and dueOn")
+        g8 += [f"{tid}: {p}" for p in cite_problems(ctx.text, row.get("evidence", []))]
+    levels = [row.get("residual") for row in reg.THREAT_REVIEW.values()]
+    g8_detail = (f"Residuals: {levels.count('High')} High, {levels.count('Medium')} Medium, "
+                 f"{levels.count('Low')} Low. The 'each High has an owner and a date' condition holds "
+                 "trivially while there are no High rows; every Medium is held to the same rule.")
+    gate("G8", g8, g8_detail)
     # G9
     g9 = []
     for key in ctx.required_terms():

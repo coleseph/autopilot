@@ -23,24 +23,44 @@ import {
   loadGeoIndex,
   mapTitlesToCatalog,
   releaseClaims,
+  enrichBacklog,
+  meanEnrichmentCostMicros,
+  routeBudgetRemaining,
   type DataAccess,
   type EnrichmentRow,
   type PendingJob,
   type Tx,
 } from '@autopilot/db';
 import {
+  ROUTING_TABLE,
   extractKnockouts,
   extractRequirements,
   isLlmError,
+  type BudgetLimits,
   type Gateway,
   type LlmErrorCode,
 } from '@autopilot/llm-gateway';
-import { currentTraceId } from '@autopilot/observability';
+import { currentTraceId, type Logger } from '@autopilot/observability';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { randomUUID } from 'node:crypto';
+import {
+  demandShare,
+  pacedClaimLimit,
+  spendForecastMicros,
+  worstCasePerJobMicros,
+} from './pacing.js';
 
 export interface EnrichDeps {
   readonly data: DataAccess;
   readonly gateway: Gateway;
+  /**
+   * Budget pacing and the backlog and forecast metrics (T-713 section 6). Without it the pass
+   * claims its full limit and emits nothing (tests, one-off backfills).
+   */
+  readonly pacing?: {
+    readonly limits: BudgetLimits;
+    readonly log: Pick<Logger, 'info' | 'warn'>;
+  };
 }
 
 export interface EnrichOptions {
@@ -77,6 +97,7 @@ const DEFAULT_LIMIT = 50;
 const DEFAULT_CONCURRENCY = 4;
 export const BUDGET_PAUSE_MS = 10 * 60_000;
 const ROUTE_NAMES = { requirements: 'extractRequirements', knockouts: 'extractKnockouts' } as const;
+const PACED_ROUTES = [ROUTE_NAMES.requirements, ROUTE_NAMES.knockouts] as const;
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx(
@@ -145,13 +166,155 @@ async function callModel(
   }
 }
 
+function routeLimitMicros(limits: BudgetLimits, route: string): number {
+  return (
+    (limits.routeDailyMicros as Readonly<Record<string, number | undefined>>)[route] ??
+    limits.defaultRouteDailyMicros
+  );
+}
+
+function shared<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return data.withSystemTx(
+    { scope: 'llm_ledger_shared', reason, traceId: currentTraceId() ?? randomUUID() },
+    fn,
+  );
+}
+
+const WORST_PER_JOB = worstCasePerJobMicros(
+  PACED_ROUTES.map((r) => ({
+    model: ROUTING_TABLE[r].model,
+    maxTokens: ROUTING_TABLE[r].maxTokens,
+  })),
+);
+
+/** What is left today on each paced route; the tightest one bounds the claim. */
+async function remainingByRoute(
+  deps: EnrichDeps & { readonly pacing: NonNullable<EnrichDeps['pacing']> },
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const route of PACED_ROUTES)
+    out[route] = await shared(deps.data, `read the remaining budget of ${route}`, (tx) =>
+      routeBudgetRemaining(tx, {
+        route,
+        routeLimitMicros: routeLimitMicros(deps.pacing.limits, route),
+      }),
+    );
+  return out;
+}
+
+/**
+ * Emits `enrich.backlog` per level and `llm.route.spend_forecast` per route (design section 6).
+ * It never fails the pass: a read error is logged and the pass goes on.
+ */
+async function reportMetrics(
+  deps: EnrichDeps & { readonly pacing: NonNullable<EnrichDeps['pacing']> },
+  remaining: Record<string, number>,
+): Promise<void> {
+  const { log, limits } = deps.pacing;
+  try {
+    const demand = await sys(deps.data, 'read demanded titles', (tx) => activeDemandTitleIds(tx));
+    const { backlog, mean } = await sys(deps.data, 'read the enrichment backlog', async (tx) => ({
+      backlog: await enrichBacklog(tx, demand),
+      mean: await meanEnrichmentCostMicros(tx, 7),
+    }));
+    log.info('enrich backlog', {
+      event: METRIC_EVENTS.enrichBacklog,
+      level: 'pending',
+      count: backlog.pending,
+    });
+    log.info('enrich backlog', {
+      event: METRIC_EVENTS.enrichBacklog,
+      level: 'basic',
+      count: backlog.basicInDemand,
+    });
+    if (mean === null) return; // nothing has cost anything yet, so there is nothing to forecast
+    const share = demandShare(backlog.done, backlog.full);
+    for (const route of PACED_ROUTES) {
+      const limit = routeLimitMicros(limits, route);
+      const weight =
+        worstCasePerJobMicros([
+          { model: ROUTING_TABLE[route].model, maxTokens: ROUTING_TABLE[route].maxTokens },
+        ]) / WORST_PER_JOB;
+      const forecast = spendForecastMicros({
+        settledTodayMicros: Math.max(0, limit - (remaining[route] ?? limit)),
+        pending: backlog.pending,
+        basicInDemand: backlog.basicInDemand,
+        demandShare: share,
+        meanCostPerJobMicros: mean * weight,
+        batchShare: 0,
+      });
+      log.info('route spend forecast', {
+        event: METRIC_EVENTS.spendForecast,
+        route,
+        forecastMicros: forecast,
+        ratio: limit > 0 ? forecast / limit : 0,
+      });
+    }
+  } catch {
+    log.warn('enrich metrics unavailable', { event: 'enrich.metrics_unavailable' });
+  }
+}
+
 export async function runEnrichPass(
   deps: EnrichDeps,
   options: EnrichOptions = {},
 ): Promise<EnrichSummary> {
+  // Pacing (design section 6): a regular pass sizes its claim to the budget left today. An
+  // upgrade (`only`) is not paced; it uses the 20% headroom this leaves.
+  let limit = options.limit ?? DEFAULT_LIMIT;
+  const paced = deps.pacing === undefined ? undefined : { ...deps, pacing: deps.pacing };
+  let remaining: Record<string, number> | undefined;
+  if (paced !== undefined && options.only === undefined) {
+    try {
+      remaining = await remainingByRoute(paced);
+    } catch {
+      // Fail closed like the gateway: an unreadable budget claims nothing this pass.
+      paced.pacing.log.warn('budget unreadable; not claiming', {
+        event: 'enrich.pacing_unavailable',
+      });
+      return {
+        claimed: 0,
+        enriched: 0,
+        cacheHits: 0,
+        basic: 0,
+        modelCalls: 0,
+        costUsdMicros: 0,
+        retried: {},
+        budgetExhausted: true,
+      };
+    }
+    limit = pacedClaimLimit({
+      remainingMicros: Math.min(...Object.values(remaining)),
+      worstCasePerJobMicros: WORST_PER_JOB,
+      requested: limit,
+    });
+    if (limit === 0) {
+      await reportMetrics(paced, remaining);
+      return {
+        claimed: 0,
+        enriched: 0,
+        cacheHits: 0,
+        basic: 0,
+        modelCalls: 0,
+        costUsdMicros: 0,
+        retried: {},
+        budgetExhausted: true,
+      };
+    }
+  }
+  const summary = await claimAndEnrich(deps, options, limit);
+  if (paced !== undefined && remaining !== undefined) await reportMetrics(paced, remaining);
+  return summary;
+}
+
+async function claimAndEnrich(
+  deps: EnrichDeps,
+  options: EnrichOptions,
+  limit: number,
+): Promise<EnrichSummary> {
   const { data, gateway } = deps;
   const jobs = await sys(data, 'claim pending jobs', (tx) =>
-    claimPendingJobs(tx, options.limit ?? DEFAULT_LIMIT, options.only),
+    claimPendingJobs(tx, limit, options.only),
   );
   const retried: Record<string, number> = {};
   const totals = { enriched: 0, cacheHits: 0, basic: 0, modelCalls: 0, costUsdMicros: 0 };

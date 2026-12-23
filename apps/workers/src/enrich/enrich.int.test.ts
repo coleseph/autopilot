@@ -288,6 +288,35 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     expect((await tdb.pool.query('SELECT 1 FROM job_enrichments')).rowCount).toBe(2);
   });
 
+  it('a full job put back to pending with the same content gets its model rows rewritten from the cache', async () => {
+    const before = await row('j2');
+    expect(before['n_ko']).toBe(1);
+    const hash = String(before['content_hash']);
+    await tdb.pool.query(
+      `UPDATE job_enrichments SET knockouts = '[]'::jsonb,
+              requirements = '[{"text":"Rewritten","kind":"skill","required":true,"years":null}]'::jsonb
+        WHERE content_hash = $1`,
+      [hash],
+    );
+    await tdb.pool.query(
+      "UPDATE jobs SET enrich_status = 'pending', enrich_attempts = 0 WHERE id = $1",
+      [before['id']],
+    );
+    const t = scripted(() => GOOD);
+    const s = await runEnrichPass({
+      data,
+      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+    });
+    expect(s).toMatchObject({ claimed: 1, cacheHits: 1, modelCalls: 0 });
+    const after = await row('j2');
+    expect(after['n_ko']).toBe(0);
+    expect(after['n_req']).toBe(1);
+    const req = await tdb.pool.query('SELECT text FROM job_requirements WHERE job_id = $1', [
+      before['id'],
+    ]);
+    expect(req.rows).toEqual([{ text: 'Rewritten' }]);
+  });
+
   it('two workers racing on the same new content leave one enrichment row and both jobs done', async () => {
     const text = `${POSTING}\nRace condition posting.`;
     await upsert(0, [job({ externalId: 'r1', descriptionText: text })]);

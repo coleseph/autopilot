@@ -185,6 +185,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
     case 'web':
       return {
         NODE_ENV: 'production',
+        // Web boot refuses a deployed environment without EXPORTS_DOWNLOAD_HOST (privacy-view.ts).
+        AUTOPILOT_ENV: env,
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
         // The only host an export download link may send the browser to (ASVS V3.7.2): the API signs

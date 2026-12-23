@@ -18,7 +18,7 @@ REVIEW = {
     },
     "TM-RUN-02": {
         # Stays Medium: a browser escape is the worst case here and the runner image is not built yet.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "auto-lane-on",
         "evidence": [
             "#252 infra/test/auto-runner.test.ts 'has no task role: the container holds no AWS "
             "credentials', 'is locked down: read-only root, non-root, no capabilities, scratch only "
@@ -28,8 +28,9 @@ REVIEW = {
             "#266 runner-network.test.ts 'is its own VPC, outside the main VPC range', 'allows "
             "exactly the shared domain list on SNI, default drop and alert', 'DNS Firewall ... fails "
             "closed'. The egress list is every supported ATS domain, not only the attempt's target host.",
-            "Open: images.yml builds the four service images but no runner image yet, so 'patched "
-            "Chromium' has no pipeline to check; it lands with the runner image build.",
+            "Not built: the runner image. images.yml builds and scans only the four service images, "
+            "so no patched-Chromium claim is made. Follow-up CO-17: build and scan the runner image "
+            "and pin egress per attempt to the target host. The Auto lane stays off until both exist.",
         ],
     },
     "TM-RUN-03": {
