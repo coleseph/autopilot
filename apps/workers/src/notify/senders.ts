@@ -4,6 +4,20 @@
  */
 import { assertAddress, assertAppLink, assertBodyClean, assertHeaderSafe } from './safety.js';
 
+/**
+ * A transport refused the message for good (an unverified sender, a rejected message). Retrying
+ * cannot help, so delivery keeps the claim and the outbox is not asked to retry.
+ */
+export class PermanentSendError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = 'PermanentSendError';
+  }
+}
+
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
@@ -13,6 +27,10 @@ export interface EmailMessage {
   readonly link: string;
   /** Stable per logical notification; a transport that supports idempotency should pass it on. */
   readonly idempotencyKey: string;
+  /** For the SES configuration-set tag only (an enum value); never in a header or the body. */
+  readonly kind?: string;
+  /** The opaque unsubscribe token for List-Unsubscribe (43 base64url characters). */
+  readonly unsubscribeToken?: string;
 }
 
 export interface PushTarget {
