@@ -3,6 +3,7 @@ import {
   defineContract,
   strict,
   Id,
+  resolveNotificationPrefs,
   type Profile,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -10,15 +11,16 @@ import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
+import type { InsightsService } from '../src/insights/types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
-import { createEicarScanner } from '@autopilot/files';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { OnboardingService } from '../src/onboarding/types';
+import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
 import type { PracticeService } from '../src/practice/types';
 import type { AgentsApiService } from '../src/agents/types';
@@ -118,6 +120,15 @@ export const fakeSupport: SupportService = {
 export const fakeNotifications: NotificationsService = {
   subscribePush: () => Promise.resolve({ id: R1 }),
   unsubscribePush: () => Promise.resolve({ removed: true }),
+  getPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  setPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  vapidKey: () => ({ publicKey: null }),
 };
 
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
@@ -199,6 +210,11 @@ export const fakeOutreach: OutreachService = {
   markSuppressed: () => Promise.resolve(),
   startRun: () => Promise.resolve('queued'),
   optOut: () => Promise.resolve(),
+};
+
+/** Static notify service for route-level tests; the real one is exercised in notify.int.test.ts. */
+export const fakeNotify: NotifyService = {
+  unsubscribe: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -363,6 +379,16 @@ const FAKE_ITEM = {
 };
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 /** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
+export const fakeInsights: InsightsService = {
+  list: () =>
+    Promise.resolve({
+      minSample: 20,
+      totals: { submitted: 0, resolved: 0, positive: 0, pending: 0 },
+      items: [],
+    }),
+  decide: (_tx, _user, id, status) => Promise.resolve({ id, status }),
+};
+
 export const fakeNeedsYou: NeedsYouService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve([]),
@@ -474,7 +500,8 @@ export const fakeExperience: ExperienceService = {
   ownsItem: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   bank: () =>
     Promise.resolve({ items: [], otherFacts: [], projects: [], skills: [], latestImportId: null }),
-  factSource: () => Promise.resolve({ importId: R1, before: '', quote: 'q', after: '' }),
+  factSource: () =>
+    Promise.resolve({ status: 'available', importId: R1, before: '', quote: 'q', after: '' }),
   updateFact: () => Promise.resolve(FAKE_FACT),
   deleteFact: () => Promise.resolve(),
   createFact: () => Promise.resolve(FAKE_FACT),
@@ -503,7 +530,6 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     files: createFilesService({
       repo: filesRepo,
       store: new MemoryObjectStore(),
-      scanner: createEicarScanner(),
     }),
     config: testConfig(),
     auth: createTestAuth().services,
@@ -522,12 +548,14 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
+    insights: fakeInsights,
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
+    notify: fakeNotify,
     practice: fakePractice,
     agents: fakeAgents,
     logger: {

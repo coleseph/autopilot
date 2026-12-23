@@ -13,7 +13,18 @@ export const PRE_SUBMIT_STATES = [
   'drafting',
   'drafted',
   'awaiting_review',
+  'approved',
   'auto_ready',
+  'manual_prep',
+] as const satisfies readonly ApplicationState[];
+
+/**
+ * Open One-tap or Manual work the user acts on (T-708): every reader of "waiting for the user"
+ * uses this list, so `approved` can never be missed.
+ */
+export const REVIEW_STATES = [
+  'awaiting_review',
+  'approved',
   'manual_prep',
 ] as const satisfies readonly ApplicationState[];
 
@@ -48,19 +59,24 @@ const AFTER_SUBMIT_OPEN = ['submitted', 'acknowledged', 'assessment'] as const;
 
 export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   match: { from: ['discovered'], to: 'matched' },
-  skip: { from: ['discovered', 'matched'], to: 'skipped' },
+  // T-708: the user may also skip from review; transition() then requires a skip reason.
+  skip: { from: ['discovered', 'matched', ...REVIEW_STATES], to: 'skipped' },
   queue: { from: ['discovered', 'matched'], to: 'queued' },
   start_draft: { from: ['queued'], to: 'drafting' },
   draft_ready: { from: ['drafting'], to: 'drafted' },
   route_to_lane: { from: ['drafted'], to: 'lane' },
-  start_submit: { from: ['awaiting_review', 'auto_ready'], to: 'submitting' },
+  // T-708: only the user approves; any change to the draft or answers afterwards revises.
+  approve: { from: ['awaiting_review'], to: 'approved' },
+  revise: { from: ['approved'], to: 'awaiting_review' },
+  // Nothing submits unapproved One-tap work (T-708).
+  start_submit: { from: ['approved', 'auto_ready'], to: 'submitting' },
   submit_succeeded: { from: ['submitting'], to: 'submitted' },
   submit_failed_retryable: { from: ['submitting'], to: 'failed_retryable' },
   submit_failed_final: { from: ['submitting'], to: 'failed_final' },
   retry_submit: { from: ['failed_retryable'], to: 'submitting' },
   give_up: { from: ['failed_retryable'], to: 'failed_final' },
   // Extension-first (ADR-0002) and Manual lane: the user submits on the ATS page.
-  mark_submitted_manually: { from: ['awaiting_review', 'manual_prep'], to: 'submitted' },
+  mark_submitted_manually: { from: REVIEW_STATES, to: 'submitted' },
   // T-408: back to where an extension-observed submit came from. The database half only offers
   // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
   undo_observed_submit: { from: ['submitted'], to: 'undo' },

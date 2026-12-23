@@ -80,23 +80,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
         limits,
       });
     const [g1, g2] = [make(p1), make(p2)];
+    let refusedSoFar = 0;
     const calls = Array.from({ length: 50 }, (_, i) =>
-      (i % 2 === 0 ? g1 : g2).run(
-        publicRoute,
-        { userId: null },
-        { description: `job ${String(i).padStart(2, '0')}` },
-      ),
+      (i % 2 === 0 ? g1 : g2)
+        .run(publicRoute, { userId: null }, { description: `job ${String(i).padStart(2, '0')}` })
+        .catch((e: unknown) => {
+          refusedSoFar++;
+          throw e;
+        }),
     );
     const settled = Promise.allSettled(calls);
-    await new Promise((r) => setTimeout(r, 300));
+    // Open the gate only once every call has either taken a hold (and is waiting in the transport)
+    // or been refused. A fixed sleep was not enough on a slow runner: calls still reserving when the
+    // first holds settled for less than their worst case were then admitted against freed budget,
+    // which is correct behaviour but breaks the count this test asserts (T-712).
+    const deadline = Date.now() + 20_000;
+    while (transport.requests.length + refusedSoFar < 50) {
+      if (Date.now() > deadline) throw new Error('reservations did not finish');
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    // The invariant: with every hold open at once, no more calls run than the route limit fits.
+    expect(transport.requests.length).toBe(10);
     open();
     const results = await settled;
-    expect(transport.requests.length).toBeLessThanOrEqual(10);
-    expect(transport.requests.length).toBeGreaterThan(0);
+    expect(transport.requests.length).toBe(10);
     const refused = results.filter(
       (r) => r.status === 'rejected' && (r.reason as LlmGatewayError).code === 'over_budget',
     );
-    expect(refused).toHaveLength(50 - transport.requests.length);
+    expect(refused).toHaveLength(40);
     // Settled spend is shared: after the day's real cost, the route is still capped.
     const openHolds = await tdb.pool.query<{ n: string }>(
       "SELECT count(*) AS n FROM llm_reservations WHERE state = 'open'",
@@ -106,6 +117,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
       "SELECT spent_micros AS s FROM llm_spend_days WHERE route = 'extractKnockouts'",
     );
     expect(Number(spent.rows[0]?.s)).toBeGreaterThan(0);
+    expect(Number(spent.rows[0]?.s)).toBeLessThanOrEqual(limits.routeDailyMicros.extractKnockouts);
   });
 
   it('shares shared-route answers across processes and never stores per-user ones (AC 2, 4)', async () => {

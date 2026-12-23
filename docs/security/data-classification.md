@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1058 columns: 5 S3, 72 S2, 625 S1, 356 S0.
+97 tables, 1084 columns: 5 S3, 73 S2, 632 S1, 374 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -93,6 +93,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`deletion_requests`](#deletion_requests) | Platform | system | no | S1 | T-210 | 3 years (proof of deletion) |
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
+| [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
 | [`llm_response_cache`](#llm_response_cache) | Platform | system | no | S1 | T-712 | 30 days |
@@ -406,7 +407,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 
 Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
-The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).
+The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API only opens it to show sources during the 24 h review, then it is purged and sources answer expired.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -422,6 +423,8 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `name_check` | S1 |  | match \| mismatch \| not_found (AB-07) |
 | `stats` | S1 |  | jsonb counts only |
 | `prompt_version` | S1 |  |  |
+| `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge |
+| `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -634,6 +637,13 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
+| `due_at` | S0 |  |  |
+| `listing_hash` | S0 |  | hash of the last listing (T-714) |
+| `last_changed_at` | S0 |  |  |
+| `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
+| `detail_refreshed_at` | S0 |  |  |
+| `detail_sweep_seq` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -699,6 +709,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
+| `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -882,6 +893,7 @@ Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes
 | `external_application_id` | S1 |  |  |
 | `submitted_at` | S1 |  |  |
 | `idempotency_key` | S1 |  |  |
+| `approval_inputs` | S1 | H | SHA-256 over the ids and update times of the rows an approval covers (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -902,6 +914,7 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `actor` | S1 |  | user \| system \| worker:<name> \| agent:<name> |
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
+| `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -938,6 +951,9 @@ Written only after the provenance validator passed; edits from the review screen
 | `cover_letter` | S2 | F | cover letter text and fact ids, null until one is drafted |
 | `field_labels` | S1 | UF | form field signature to the employer's label, so the review screen can name each answer |
 | `prompt_version` | S1 |  |  |
+| `version` | S1 |  | draft version an approval names; each edit increments it (T-708) |
+| `edited_at` | S1 |  | time of the last review-screen edit (T-708) |
+| `last_client_key` | S1 |  | client key of the last edit, so a repeated edit is a no-op (T-708) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1539,6 +1555,25 @@ No prompt or completion text in prod. user_id NULL for shared job-enrichment cal
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+#### job_runs
+
+Owner **system** · RLS **yes** · item T-703 · retention: kept (one row per scheduled job)
+
+Scheduler leases (T-703): written only under system scope job_scheduler; no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `name` | S0 |  | scheduled job name (SCHEDULED_JOBS) |
+| `due_at` | S0 |  |  |
+| `locked_by` | S0 |  | worker task id |
+| `locked_until` | S0 |  |  |
+| `lease_id` | S0 |  | fencing token of the current claim |
+| `last_started_at` | S0 |  |  |
+| `last_ok_at` | S0 |  |  |
+| `last_error_code` | S0 |  | error code token of the last failed run; never a message |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
 #### llm_spend_days
 
 Owner **system** · RLS **no** · item T-712 · retention: 35 days (pruned by llm_budget_reserve)
@@ -1843,6 +1878,7 @@ Owner **system** · RLS **yes** · item T-717 · retention: 7 days (pruned on wr
 |---|---|---|---|
 | `id` | S0 |  | uuid v7 |
 | `address_hash` | S2 | H | HMAC of the normalised address |
+| `message_hash` | S1 | H | HMAC of the SES message id: one count per message, so a redelivery cannot double-count |
 | `key_version` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |

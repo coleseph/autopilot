@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
   'application.submit.anomaly',
   'agent.action.approve',
+  'insights.accept',
+  'insights.dismiss',
   'agent.action.reject',
   'agent.action.execute',
   'agent.kill_switch',
@@ -62,8 +64,13 @@ export const AUDIT_ACTIONS = [
   'billing.usage_credit_needed',
   'billing.usage_credit_cancelled',
   'support.billing.allow_card',
+  /** T-716: an upload failed the type, size or content rules and was discarded. */
+  'file.rejected',
+  /** T-716: the scanner flagged an upload; it moved to the review prefix and is never served. */
+  'file.quarantined',
   'notify.push_subscribed',
   'notify.push_unsubscribed',
+  'notify.prefs_changed',
   'support.outbox.requeue',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -95,6 +102,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.submit.auto': 'T-409',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
+  'insights.accept': 'T-724',
+  'insights.dismiss': 'T-724',
   'agent.action.reject': 'T-607',
   'agent.action.execute': 'T-607',
   'agent.kill_switch': 'T-607',
@@ -131,8 +140,11 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'billing.usage_credit_needed': 'T-508',
   'billing.usage_credit_cancelled': 'T-508',
   'support.billing.allow_card': 'T-508',
+  'file.rejected': 'T-716',
+  'file.quarantined': 'T-716',
   'notify.push_subscribed': 'T-717',
   'notify.push_unsubscribed': 'T-717',
+  'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
 };
 
@@ -154,6 +166,7 @@ export const AUDIT_TARGET_TYPES = [
   'system_scope',
   'resume_import',
   'contact',
+  'recommendation',
   'push_subscription',
   'outbox',
 ] as const;

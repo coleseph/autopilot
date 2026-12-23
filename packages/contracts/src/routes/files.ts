@@ -40,6 +40,21 @@ export const filesComplete = defineContract({
   externalIo: true,
 });
 
+/** The status a client polls while the worker scans an upload (T-716). */
+export const filesGet = defineContract({
+  id: 'files.get',
+  method: 'GET',
+  path: '/v1/files/:id',
+  params: strict({ id: Id }),
+  response: z.object({
+    fileId: Id,
+    status: ScanStatus,
+    purpose: z.string().max(40),
+    sizeBytes: z.number().int().nonnegative().nullable(),
+  }),
+  auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+});
+
 export const filesDownload = defineContract({
   id: 'files.download',
   method: 'GET',

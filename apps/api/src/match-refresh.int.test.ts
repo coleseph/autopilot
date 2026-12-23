@@ -48,7 +48,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-705 match refresh triggers (real 
     data = createDataAccess({ connectionString: url.href });
     experience = createExperienceService({
       db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
-      keys: {} as never,
     });
     for (const [id, n] of [
       [A, 'a'],

@@ -4,3 +4,10 @@ rules:
       # tools/action.yml appends a constant directory under $HOME to GITHUB_PATH; no attacker-controlled
       # data reaches it. zizmor matches by file name and line, so update the line if the step moves.
       - action.yml:14
+  dangerous-triggers:
+    ignore:
+      # deploy.yml starts only from a successful `ci` push run of this repository on main (the job
+      # condition checks the event and the head repository, so a fork PR branch named main cannot
+      # start it) and deploys the commit that run passed. The AWS role also trusts only
+      # environment:dev on refs/heads/main (infra/src/stacks/ci-stack.ts).
+      - deploy.yml:7

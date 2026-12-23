@@ -1,4 +1,5 @@
-# Infrastructure: policy scan on every PR touching infra, deploy dev on main.
+# Infrastructure: policy scan on every PR touching infra. Deploys live in deploy.yml (T-702), so
+# infrastructure and images never race.
 # AWS access is GitHub OIDC only (ADR-0001): no long-lived keys in secrets.
 name: infra
 
@@ -48,38 +49,7 @@ jobs:
       - name: Checkov
         working-directory: infra
         run: |
+          # The metric filters live in a nested stack; fail if its template is not in the scan.
+          ls cdk.out/*.nested.template.json > /dev/null
           python -m pip install --quiet 'checkov==3.4.15'
           checkov -d cdk.out --config-file .checkov.yaml
-
-  deploy-dev:
-    name: deploy dev
-    needs: scan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEV_ACCOUNT_ID != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: dev
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      CDK_DEV_ACCOUNT: ${{ vars.AWS_DEV_ACCOUNT_ID }}
-      CDK_DEV_CERTIFICATE_ARN: ${{ vars.AWS_DEV_CERTIFICATE_ARN }}
-      CDK_DEV_ALERT_EMAIL: ${{ vars.AWS_DEV_ALERT_EMAIL }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_DEV_ACCOUNT_ID }}:role/autopilot-dev-github-deploy
-          role-session-name: autopilot-dev-${{ github.run_id }}
-          aws-region: us-east-1
-      - name: Deploy dev platform
-        working-directory: infra
-        run: pnpm exec cdk deploy Autopilot-dev-platform --require-approval never

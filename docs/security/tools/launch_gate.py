@@ -42,6 +42,11 @@ TABLETOP_MAX_AGE_DAYS = 90
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 IR_SECTIONS = ("Severity", "Roles", "First hour", "Containment", "Evidence", "Notification", "Post-incident")
 G11_TEST = "G11: the general workers role holds no data key statement"
+# T-702 (CO-10): the deployed services keep the two worker roles apart.
+G11_SERVICES_TEST = (
+    "G11: the privacy service runs as PrivacyWorkersTaskRole with WORKER_ROLE=privacy "
+    "and the general service sets WORKER_ROLE=general"
+)
 OUT_MD = secdocs.SEC / "launch-gate.md"
 OUT_JSON = secdocs.SEC / "launch-gate.json"
 
@@ -339,7 +344,9 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
                  if not st.get(k)])
     # G11
     pol = ctx.text("infra/test/policy.test.ts") or ""
-    gate("G11", [] if G11_TEST in pol else [f"infra policy test '{G11_TEST}' not present (design 7a)"])
+    svc = ctx.text("infra/test/services.test.ts") or ""
+    gate("G11", ([] if G11_TEST in pol else [f"infra policy test '{G11_TEST}' not present (design 7a)"])
+         + ([] if G11_SERVICES_TEST in svc else [f"infra services test '{G11_SERVICES_TEST}' not present (CO-10)"]))
     # G12
     gate("G12", [f"{c['id']}: {c['summary']}" for c in reg.CARRYOVERS if c["status"] == "open"])
     for x in reg.EXCEPTIONS:

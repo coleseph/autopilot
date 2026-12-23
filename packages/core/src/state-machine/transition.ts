@@ -6,6 +6,7 @@
  */
 import {
   GHOST_AFTER_DAYS,
+  SKIP_REASONS,
   type Actor,
   type ApplicationEvent,
   type ApplicationState,
@@ -14,7 +15,7 @@ import {
   type OutboxTopic,
   type TransitionReason,
 } from '@autopilot/contracts';
-import { LANE_TARGET, PRE_SUBMIT_STATES, TRANSITIONS } from './table.js';
+import { LANE_TARGET, PRE_SUBMIT_STATES, REVIEW_STATES, TRANSITIONS } from './table.js';
 
 export interface ApplicationRef {
   readonly id: string;
@@ -51,6 +52,8 @@ export type InvalidTransitionCode =
   | 'lane_required'
   | 'resume_state_invalid'
   | 'reason_required'
+  | 'reason_not_allowed'
+  | 'actor_not_allowed'
   | 'undo_not_allowed';
 
 export class InvalidTransitionError extends Error {
@@ -65,7 +68,14 @@ export class InvalidTransitionError extends Error {
 }
 
 const PRE_SUBMIT: ReadonlySet<ApplicationState> = new Set(PRE_SUBMIT_STATES);
-const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set(['awaiting_review', 'manual_prep']);
+const REVIEW: ReadonlySet<ApplicationState> = new Set(REVIEW_STATES);
+const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set([
+  'awaiting_review',
+  'approved',
+  'manual_prep',
+]);
+const SKIP_REASON_SET: ReadonlySet<TransitionReason> = new Set(SKIP_REASONS);
+const REVISE_REASONS: ReadonlySet<TransitionReason> = new Set(['draft_edited', 'answers_changed']);
 const NOTIFY_ON: ReadonlySet<ApplicationState> = new Set([
   'submitted',
   'interview_requested',
@@ -87,7 +97,8 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
     if (input.resumeTo === undefined || !PRE_SUBMIT.has(input.resumeTo)) {
       throw new InvalidTransitionError('resume_state_invalid', app.state, input.event);
     }
-    return input.resumeTo;
+    // T-708: whatever needs-you asked for changed the answers, so an approval needs renewing.
+    return input.resumeTo === 'approved' ? 'awaiting_review' : input.resumeTo;
   }
   if (edge.to === 'undo') {
     // Only the user may undo, and only back to a state the extension fills from.
@@ -98,7 +109,8 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
     ) {
       throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
     }
-    return input.undoTo;
+    // T-708: only `approve` enters `approved`, so the approval time is always the approval itself.
+    return input.undoTo === 'approved' ? 'awaiting_review' : input.undoTo;
   }
   return edge.to;
 }
@@ -115,6 +127,7 @@ function effectsFor(
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
   if (to === 'queued') effects.push({ topic: 'workflow.draft', payload: ids });
+  if (event === 'approve') effects.push({ topic: 'application.approved', payload: ids });
   // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers.
   if (event === 'route_to_lane' && PREPARE_ON.has(to))
     effects.push({ topic: 'workflow.prepare_answers', payload: ids });
@@ -131,6 +144,45 @@ function effectsFor(
   return effects;
 }
 
+/**
+ * T-708 rules for the review events. Only the user approves. A revise (the draft or answers
+ * changed after approval) may come from the user or from a worker writing answers, never from an
+ * agent or `system`, and names what changed. A user who skips from review gives a skip reason,
+ * and skip reasons belong to skip only.
+ */
+function checkReviewEvent(
+  from: ApplicationState,
+  input: TransitionInput,
+  reason: TransitionReason | null,
+): void {
+  const { event, actor } = input;
+  const isUser = actor.startsWith('user:');
+  if (event === 'approve' && (!isUser || reason !== null)) {
+    throw new InvalidTransitionError(
+      isUser ? 'reason_not_allowed' : 'actor_not_allowed',
+      from,
+      event,
+    );
+  }
+  if (event === 'revise') {
+    if (!isUser && !actor.startsWith('worker:'))
+      throw new InvalidTransitionError('actor_not_allowed', from, event);
+    if (reason === null) throw new InvalidTransitionError('reason_required', from, event);
+    if (!REVISE_REASONS.has(reason))
+      throw new InvalidTransitionError('reason_not_allowed', from, event);
+  }
+  if (event === 'skip') {
+    if (isUser && REVIEW.has(from) && (reason === null || !SKIP_REASON_SET.has(reason)))
+      throw new InvalidTransitionError('reason_required', from, event);
+    if (reason !== null && SKIP_REASON_SET.has(reason) && !isUser)
+      throw new InvalidTransitionError('actor_not_allowed', from, event);
+  } else if (reason !== null && SKIP_REASON_SET.has(reason)) {
+    throw new InvalidTransitionError('reason_not_allowed', from, event);
+  }
+  if (event !== 'revise' && reason !== null && REVISE_REASONS.has(reason))
+    throw new InvalidTransitionError('reason_not_allowed', from, event);
+}
+
 /** Validate one state change and list its side effects. Throws InvalidTransitionError. */
 export function transition(app: ApplicationRef, input: TransitionInput): TransitionResult {
   const to = resolveTarget(app, input);
@@ -143,6 +195,7 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
   ) {
     throw new InvalidTransitionError('reason_required', app.state, input.event);
   }
+  checkReviewEvent(app.state, input, reason);
   return {
     from: app.state,
     to,

@@ -61,11 +61,13 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
-export { searchTitles, scoreTitleRow, type TitleHit } from './catalog/search.js';
+export { searchTitles, searchTitlesMany, scoreTitleRow, type TitleHit } from './catalog/search.js';
 export {
   mapTitleToCatalog,
+  mapTitlesToCatalog,
   TITLE_MATCH_MARGIN,
   TITLE_MATCH_MIN,
   type TitleMapping,
@@ -86,12 +88,20 @@ export {
 export {
   applyTransition,
   ApplicationNotFoundError,
+  ClientKeyReusedError,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
   type TraceRef,
 } from './applications.js';
+export {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+  type ReviseInput,
+} from './approval.js';
 export {
   claimOutbox,
   claimOutboxBatch,
@@ -113,13 +123,18 @@ export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
   claimDueBoards,
+  DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
+  loadListingHashes,
+  markPostingsSeen,
   recordBoardCheck,
   upsertDiscoveredJobs,
+  type BoardCadence,
   type BoardCheck,
   type DiscoveredJob,
   type DueBoard,
   type JobSourceDef,
+  type SeenPosting,
 } from './discovery.js';
 export * from './retention.js';
 export {
@@ -183,6 +198,18 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
+export {
+  claimDueJobs,
+  ensureJobRuns,
+  extendJobLease,
+  finishJobRun,
+  readJobRuns,
+  staleJobRuns,
+  type JobLease,
+  type JobRunState,
+  type StaleJob,
+  type StaleJobSpec,
+} from './job-runs.js';
 export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,

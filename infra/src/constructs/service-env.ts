@@ -1,0 +1,231 @@
+import type { EnvConfig } from '../config.js';
+import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
+import type { AppSecretName } from './secrets.js';
+
+/** The five long-running application services (the scanner has no application configuration). */
+export type AppService = 'api' | 'workers' | 'privacyWorkers' | 'web' | 'admin';
+
+export const API_PORT = 8080;
+export const WEB_PORT = 3000;
+export const ADMIN_PORT = 8090;
+export const WORKERS_HEALTH_PORT = 8081;
+export const CLAMD_PORT = 3310;
+
+/** The names clients use inside the cluster (Service Connect aliases). */
+export const API_INTERNAL_HOST = `api.${SERVICE_NAMESPACE}`;
+export const SCANNER_INTERNAL_HOST = `scanner.${SERVICE_NAMESPACE}`;
+
+export interface ServiceHosts {
+  readonly app: string;
+  readonly api: string;
+  readonly admin: string;
+  readonly files: string;
+}
+
+export function serviceHosts(domain: string): ServiceHosts {
+  return {
+    app: `app.${domain}`,
+    api: `api.${domain}`,
+    admin: `admin.${domain}`,
+    files: `files.${domain}`,
+  };
+}
+
+/** Everything the plain (non-secret) environment is built from; all of it is stack outputs. */
+export interface EnvInputs {
+  readonly config: EnvConfig;
+  readonly hosts: ServiceHosts;
+  readonly region: string;
+  readonly dbEndpoint: string;
+  readonly dataKeyArn: string;
+  readonly credentialsKeyArn: string;
+  readonly objectsKeyArn: string;
+  readonly documentsBucket: string;
+  readonly quarantineBucket: string;
+  readonly tracesBucket: string;
+  readonly deletionLedgerBucket: string;
+  readonly breakerFunction: string;
+  readonly reviewerFunction: string;
+  readonly dbAuditLogGroup: string;
+  readonly notifyKeyArn: string;
+  /**
+   * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
+   * the environment has a mail stack. The workers' notify settings are all or nothing (a partial
+   * group refuses to boot), so every one of them keys off this.
+   */
+  readonly notify?: Readonly<Record<string, string>>;
+  /** The public half of the VAPID key pair (not a secret), for the API's `vapid-public-key` route. */
+  readonly vapidPublicKey?: string;
+  /** Short build identity (the image digest prefix) logged with every line. */
+  readonly version: string;
+}
+
+/** `ENV` is `prod` or `staging`; dev is the first deployed environment and runs as staging. */
+export function deployEnv(config: EnvConfig): 'prod' | 'staging' {
+  return config.name === 'prod' ? 'prod' : 'staging';
+}
+
+const dbUrl = (i: EnvInputs, login: string): string =>
+  `postgres://${login}@${i.dbEndpoint}:5432/autopilot`;
+
+/**
+ * The plain environment of one service. Secrets come from `SECRET_ENV`, never from here. Every name
+ * here must exist in that process's boot schema (the services test diffs them), so a typo or a
+ * removed setting fails a test instead of a deploy.
+ */
+export function plainEnvironment(service: AppService, i: EnvInputs): Record<string, string> {
+  const env = deployEnv(i.config);
+  const common = { ENV: env, AUTOPILOT_ENV: env, LOG_LEVEL: 'info', SERVICE_VERSION: i.version };
+  const dbCommon = (login: string): Record<string, string> => ({
+    DATABASE_URL: dbUrl(i, login),
+    DB_IAM_AUTH: '1',
+    AWS_REGION: i.region,
+  });
+  const { services } = i.config;
+  switch (service) {
+    case 'api':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.api),
+        HOST: '0.0.0.0',
+        PORT: String(API_PORT),
+        TRUST_PROXY_HOPS: '1',
+        API_ORIGIN: `https://${i.hosts.api}`,
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        WORKOS_CLIENT_ID: services.workosClientId ?? '',
+        KMS_DATA_KEY_ID: i.dataKeyArn,
+        KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
+        S3_QUARANTINE_BUCKET: i.quarantineBucket,
+        S3_DOCUMENTS_BUCKET: i.documentsBucket,
+        FILES_ENDPOINT: `https://${i.hosts.files}`,
+        CLAMD_HOST: SCANNER_INTERNAL_HOST,
+        CLAMD_PORT: String(CLAMD_PORT),
+        ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn }),
+        ...(i.notify === undefined || i.vapidPublicKey === undefined
+          ? {}
+          : { VAPID_PUBLIC_KEY: i.vapidPublicKey }),
+      };
+    case 'workers':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.workers),
+        WORKER_ROLE: 'general',
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        LLM_MODE: 'live',
+        LLM_ALLOW_LIVE: '1',
+        KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
+        KMS_OBJECTS_KEY_ID: i.objectsKeyArn,
+        S3_QUARANTINE_BUCKET: i.quarantineBucket,
+        S3_DOCUMENTS_BUCKET: i.documentsBucket,
+        S3_TRACES_BUCKET: i.tracesBucket,
+        ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
+        // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
+        ...(i.notify === undefined || env === 'prod'
+          ? {}
+          : {
+              NOTIFY_ALLOW_EMAILS: services.notifyAllowEmails,
+              NOTIFY_ALLOW_USER_IDS: services.notifyAllowUserIds,
+            }),
+      };
+    case 'privacyWorkers':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.privacyWorkers),
+        WORKER_ROLE: 'privacy',
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        KMS_DATA_KEY_ID: i.dataKeyArn,
+        KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
+        S3_QUARANTINE_BUCKET: i.quarantineBucket,
+        S3_DOCUMENTS_BUCKET: i.documentsBucket,
+        S3_TRACES_BUCKET: i.tracesBucket,
+        DELETION_LEDGER_BUCKET: i.deletionLedgerBucket,
+        BREAKGLASS_REVIEW_FUNCTION: i.reviewerFunction,
+        BREAKGLASS_DB_LOG_GROUP: i.dbAuditLogGroup,
+      };
+    case 'admin':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.admin),
+        HOST: '0.0.0.0',
+        PORT: String(ADMIN_PORT),
+        TRUST_PROXY_HOPS: '1',
+        ADMIN_ORIGIN: `https://${i.hosts.admin}`,
+        STAFF_EMAIL_DOMAIN: services.staffEmailDomain ?? '',
+        WORKOS_STAFF_ORG_ID: services.workosStaffOrgId ?? '',
+        WORKOS_CLIENT_ID: services.workosClientId ?? '',
+        HARDWARE_KEY_AAGUIDS: services.hardwareKeyAaguids,
+        BREAKGLASS_BROKER_FUNCTION: i.breakerFunction,
+      };
+    case 'web':
+      return {
+        NODE_ENV: 'production',
+        API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
+        NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
+        ...(services.extensionRedirectUris === undefined
+          ? {}
+          : { EXTENSION_REDIRECT_URIS: services.extensionRedirectUris }),
+      };
+  }
+}
+
+/**
+ * Which environment variable comes from which field of which secret. Every secret is a JSON object
+ * whose keys are the environment variable names it provides (docs/runbooks/deploy.md); ECS injects one
+ * field per variable, so a task never receives a field it does not name. Secrets a service may read
+ * (`SECRETS_BY_SERVICE`) but that are not listed here are not injected: their variables are not in
+ * that process's boot schema yet.
+ */
+export interface SecretField {
+  readonly secret: AppSecretName;
+  readonly name: string;
+  /** Skip in these environments (the PEM signer is refused in prod, which signs with KMS). */
+  readonly notIn?: 'prod';
+}
+
+const field = (secret: AppSecretName, name: string, notIn?: 'prod'): SecretField =>
+  notIn === undefined ? { secret, name } : { secret, name, notIn };
+
+export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
+  api: [
+    field('workos-api-key', 'WORKOS_API_KEY'),
+    field('api-auth-keys', 'AUTH_GRANT_KEY'),
+    field('api-auth-keys', 'AUTH_CSRF_KEY'),
+    field('api-auth-keys', 'AUTH_CONTEXT_KEY'),
+    field('api-auth-keys', 'AUTH_REFRESH_PEPPER'),
+    field('api-auth-keys', 'AUTH_COUNTER_KEY'),
+    field('api-auth-keys', 'WORKOS_COOKIE_PASSWORD'),
+    field('api-auth-keys', 'AUTH_SIGNING_KEY_PEM', 'prod'),
+    field('contact-keys', 'CONTACT_KEYS'),
+    // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
+    field('notify-hmac-key', 'NOTIFY_KEYS'),
+    field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
+    field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
+  ],
+  workers: [
+    field('anthropic-api-key', 'ANTHROPIC_API_KEY'),
+    field('voyage-api-key', 'VOYAGE_API_KEY'),
+    field('contact-keys', 'CONTACT_KEYS'),
+    field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
+    field('stripe-billing-hmac-key', 'STRIPE_BILLING_HMAC_KEYS'),
+  ],
+  privacyWorkers: [
+    field('workos-api-key', 'WORKOS_API_KEY'),
+    field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
+  ],
+  admin: [
+    field('workos-api-key', 'WORKOS_API_KEY'),
+    field('admin-session-secret', 'SESSION_SECRET'),
+  ],
+  web: [],
+};
+
+/**
+ * The secret fields one service gets in an environment with or without the notification stack. The
+ * workers' `NOTIFY_KEYS` (K_notify, `1:<base64>`) joins the other notify settings only when the mail
+ * stack exists, so the group is never half set.
+ */
+export function secretEnvFor(service: AppService, notify: boolean): readonly SecretField[] {
+  return service === 'workers' && notify
+    ? [...SECRET_ENV.workers, field('notify-hmac-key', 'NOTIFY_KEYS')]
+    : SECRET_ENV[service];
+}
