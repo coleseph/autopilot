@@ -41,14 +41,16 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
 
   const refresh = async () => {
     const v = viewOfState(await env.send({ type: 'panel.state' }).catch(() => undefined));
-    connect.hidden = v.paired;
+    // An outdated build can neither connect nor fill: only the update message and Disconnect remain.
+    const usable = v.paired && v.outdated !== true;
+    connect.hidden = v.paired || v.outdated === true;
     connect.textContent = v.connectLabel;
     disconnect.hidden = !v.paired;
     // Not paired: the actions are not shown at all, so the connect card is the only thing to do.
-    for (const e of [fill, save, autoRow]) e.hidden = !v.paired;
-    fill.disabled = !v.paired;
-    save.disabled = !v.paired;
-    auto.disabled = !v.paired;
+    for (const e of [fill, save, autoRow]) e.hidden = !usable;
+    fill.disabled = !usable;
+    save.disabled = !usable;
+    auto.disabled = !usable;
     auto.checked = v.autoFillOnOpen;
     say(v.status);
   };
