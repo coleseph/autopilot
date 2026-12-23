@@ -22,6 +22,10 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
     },
     applications: {
+      copySheet: (...a: ArgsTuple<R['applications.copySheet']>) =>
+        callRoute(routes['applications.copySheet'], a[0], opts),
+      copySheetField: (...a: ArgsTuple<R['applications.copySheetField']>) =>
+        callRoute(routes['applications.copySheetField'], a[0], opts),
       detail: (...a: ArgsTuple<R['applications.detail']>) =>
         callRoute(routes['applications.detail'], a[0], opts),
       file: (...a: ArgsTuple<R['applications.file']>) =>
@@ -180,6 +184,12 @@ export function createClient(opts: ClientOptions) {
       list: (...a: ArgsTuple<R['needsYou.list']>) => callRoute(routes['needsYou.list'], a[0], opts),
       resolve: (...a: ArgsTuple<R['needsYou.resolve']>) =>
         callRoute(routes['needsYou.resolve'], a[0], opts),
+    },
+    notifications: {
+      subscribePush: (...a: ArgsTuple<R['notifications.subscribePush']>) =>
+        callRoute(routes['notifications.subscribePush'], a[0], opts),
+      unsubscribePush: (...a: ArgsTuple<R['notifications.unsubscribePush']>) =>
+        callRoute(routes['notifications.unsubscribePush'], a[0], opts),
     },
     onboarding: {
       get: (...a: ArgsTuple<R['onboarding.get']>) =>

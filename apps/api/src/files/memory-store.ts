@@ -8,6 +8,7 @@ export function createMemoryObjectStore(env: 'dev' | 'test' | 'staging' | 'prod'
   if (env !== 'dev' && env !== 'test')
     throw new Error('the in-memory object store is for dev and test only');
   const objects = new Map<string, Uint8Array>();
+  const versions = new Map<string, number>();
   const k = (b: Bucket, key: string) => `${b}:${key}`;
   return {
     presignPut: (bucket, key, o) =>
@@ -19,9 +20,18 @@ export function createMemoryObjectStore(env: 'dev' | 'test' | 'staging' | 'prod'
       Promise.resolve(
         `https://files.invalid/${bucket}/${encodeURI(key)}?expires=${String(o.ttlSeconds)}`,
       ),
+    head: (bucket, key) => {
+      const bytes = objects.get(k(bucket, key));
+      return Promise.resolve(
+        bytes === undefined
+          ? null
+          : { sizeBytes: bytes.length, versionId: `v${String(versions.get(k(bucket, key)) ?? 1)}` },
+      );
+    },
     get: (bucket, key) => Promise.resolve(objects.get(k(bucket, key)) ?? null),
     put: (bucket, key, bytes) => {
       objects.set(k(bucket, key), bytes);
+      versions.set(k(bucket, key), (versions.get(k(bucket, key)) ?? 0) + 1);
       return Promise.resolve();
     },
     delete: (bucket, key) => {

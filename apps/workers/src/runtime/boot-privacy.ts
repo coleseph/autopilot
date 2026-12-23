@@ -3,6 +3,7 @@
  * deletion and every scheduled job (CO-13). Its task role is the only worker role that may unwrap a
  * user DEK, and only with Decrypt.
  */
+import { createS3QuarantineStore } from '../files/quarantine-store.js';
 import { createStripeAdapter } from '@autopilot/billing';
 import { CredentialCipher, UserKeyring } from '@autopilot/crypto';
 import { createWrappedKeyStore } from '@autopilot/db';
@@ -157,6 +158,20 @@ function breakglass(ctx: WorkerCtx): WorkerWiring['breakglassReview'] {
   });
 }
 
+function filesSweep(ctx: WorkerCtx): WorkerWiring['filesSweep'] {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('privacy.files_sweep');
+    return undefined;
+  }
+  return {
+    store: createS3QuarantineStore({
+      client: s3Client(ctx),
+      quarantineBucket: cfg.S3_QUARANTINE_BUCKET ?? '',
+    }),
+  };
+}
+
 function practiceAudio(ctx: WorkerCtx): WorkerWiring['practiceAudio'] {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'storage')) {
@@ -184,6 +199,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
   const stores = buildStores(ctx);
   const review = breakglass(ctx);
   const audio = practiceAudio(ctx);
+  const sweep = filesSweep(ctx);
   return {
     data,
     workflows: {
@@ -199,6 +215,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
     },
     retentionPurge: true,
     ...(audio ? { practiceAudio: audio } : {}),
+    ...(sweep ? { filesSweep: sweep } : {}),
     ...(review ? { breakglassReview: review } : {}),
   };
 }

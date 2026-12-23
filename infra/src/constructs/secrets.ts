@@ -19,6 +19,8 @@ export const APP_SECRET_NAMES = [
   'notify-hmac-key',
   // T-714: HMAC key for the workers' crawl budget keys (32+ random bytes); never the auth key.
   'crawl-key-secret',
+  // T-702: seals the admin console's session cookie (32+ random bytes, base64).
+  'admin-session-secret',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

@@ -1,0 +1,129 @@
+/** Malware scanning port, an EICAR-only dev scanner and a ClamAV (clamd INSTREAM) adapter. */
+import { currentDeployment, type Deployment } from '@autopilot/ats-core';
+import net from 'node:net';
+
+export interface ScanResult {
+  clean: boolean;
+  signature?: string;
+  engineVersion: string;
+}
+export interface Scanner {
+  scan(bytes: Uint8Array): Promise<ScanResult>;
+  /**
+   * Scans an object as it streams, so memory is bounded by the chunk size and never the file size
+   * (T-716). The whole stream must be consumed: a stream that ends early or errors rejects, and the
+   * file is never treated as clean.
+   */
+  scanStream(chunks: AsyncIterable<Uint8Array>): Promise<ScanResult>;
+}
+
+const toBytes = (b: Uint8Array): Buffer => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+
+/** Standard EICAR test string; harmless, recognised by every engine. */
+export const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+
+/**
+ * Dev/test scanner: reports every file without the EICAR string as clean, so it must never run in prod.
+ * Creation throws when the deployment resolves to prod (T-008 signals); production wires `clamdScanner`.
+ */
+export function createEicarScanner(deployment: Deployment = currentDeployment()): Scanner {
+  if (deployment.isProd) throw new Error('The EICAR-only scanner cannot be used in production');
+  const result = (found: boolean): ScanResult => ({
+    clean: !found,
+    ...(found ? { signature: 'Eicar-Test-Signature' } : {}),
+    engineVersion: 'eicar-only',
+  });
+  return {
+    scan(bytes) {
+      return Promise.resolve(result(Buffer.from(bytes).includes(EICAR)));
+    },
+    async scanStream(chunks) {
+      // Keep the last EICAR.length - 1 bytes, so a signature split across two chunks is still found.
+      const keep = EICAR.length - 1;
+      let tail: Buffer = Buffer.alloc(0);
+      for await (const chunk of chunks) {
+        const window: Buffer = Buffer.concat([tail, toBytes(chunk)]);
+        if (window.includes(EICAR)) return result(true);
+        tail = window.subarray(Math.max(0, window.length - keep));
+      }
+      return result(false);
+    },
+  };
+}
+
+export interface ClamdOptions {
+  host: string;
+  port: number;
+  timeoutMs?: number;
+}
+
+/** clamd INSTREAM protocol. Fails closed: any error rejects, and the file stays pending. */
+export function clamdScanner(opts: ClamdOptions): Scanner {
+  const CHUNK = 64 * 1024;
+
+  async function* parts(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+    for (let i = 0; i < bytes.length; i += CHUNK) yield bytes.subarray(i, i + CHUNK);
+    await Promise.resolve();
+  }
+
+  /** Frames are length-prefixed (4 bytes, big endian); a zero-length frame ends the stream. */
+  function scanStream(chunks: AsyncIterable<Uint8Array>): Promise<ScanResult> {
+    return new Promise((resolve, reject) => {
+      const socket = net.createConnection({ host: opts.host, port: opts.port });
+      let settled = false;
+      const fail = (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        reject(err instanceof Error ? err : new Error('clamd scan failed'));
+      };
+      socket.setTimeout(opts.timeoutMs ?? 30_000, () => {
+        fail(new Error('clamd timeout'));
+      });
+      const reply: Buffer[] = [];
+      socket.on('error', fail);
+      socket.on('data', (d: Buffer) => {
+        reply.push(d);
+      });
+      socket.on('close', () => {
+        if (settled) return;
+        settled = true;
+        const text = Buffer.concat(reply).toString('utf8').replace(/\0/g, '').trim();
+        const m = /^stream: (.+) FOUND$/.exec(text);
+        if (m) {
+          resolve({ clean: false, signature: m[1] ?? 'unknown', engineVersion: 'clamd' });
+          return;
+        }
+        if (text === 'stream: OK') {
+          resolve({ clean: true, engineVersion: 'clamd' });
+          return;
+        }
+        reject(new Error('clamd returned an unexpected reply'));
+      });
+      /** Resolves once the socket accepted the bytes; waits for `drain` when its buffer is full. */
+      const write = (b: Buffer) =>
+        new Promise<void>((ok, bad) => {
+          if (socket.write(b)) ok();
+          else socket.once('drain', ok).once('error', bad);
+        });
+      async function pump(): Promise<void> {
+        await write(Buffer.from('zINSTREAM\0'));
+        for await (const chunk of chunks) {
+          for (let i = 0; i < chunk.length; i += CHUNK) {
+            const part = toBytes(chunk.subarray(i, i + CHUNK));
+            const len = Buffer.alloc(4);
+            len.writeUInt32BE(part.length);
+            await write(len);
+            await write(part);
+          }
+        }
+        await write(Buffer.alloc(4));
+      }
+      socket.on('connect', () => {
+        pump().catch(fail);
+      });
+    });
+  }
+
+  return { scan: (bytes) => scanStream(parts(bytes)), scanStream };
+}

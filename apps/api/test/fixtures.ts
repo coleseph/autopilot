@@ -5,6 +5,18 @@ import type { RouteFixture } from './authz-matrix';
 const P = { profileId: R1 };
 const OVERRIDE = { profileId: R1, intentKey: 'salary_expectation' };
 export const fixtures: Record<string, RouteFixture> = {
+  'notifications.subscribePush': {
+    body: {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      keys: {
+        p256dh: Buffer.alloc(65, 7).toString('base64url'),
+        auth: Buffer.alloc(16, 7).toString('base64url'),
+      },
+    },
+  },
+  'notifications.unsubscribePush': {
+    body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
+  },
   'support.grants_create': { body: { scopes: ['account'], duration: '1h' } },
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
@@ -59,6 +71,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },
+  'applications.copySheet': { params: { applicationId: R1 } },
+  'applications.copySheetField': { params: { applicationId: R1, fieldId: R1 } },
   'answers.list': {},
   'answers.put': { params: { intentKey: 'work_authorization_us' }, body: { value: 'yes' } },
   'selfId.status': {},
