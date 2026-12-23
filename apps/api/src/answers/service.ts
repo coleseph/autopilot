@@ -17,6 +17,7 @@ import {
 import { writeAudit, type Logger } from '@autopilot/observability';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, UserTx } from '../deps';
+import type { RevealBudget } from './reveal-budget';
 import type { AnswersService, KeyProvider } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -76,6 +77,8 @@ function validateStandard(intent: IntentRow, value: string): void {
 export interface AnswersServiceOptions {
   readonly db: Database;
   readonly keys: KeyProvider;
+  /** The S3 reveal budget shared with the copy sheet (T-732); required, there is no unlimited default. */
+  readonly reveals: RevealBudget;
   readonly logger?: Logger;
 }
 
@@ -184,6 +187,8 @@ export function createAnswersService(opts: AnswersServiceOptions): AnswersServic
 
     async selfIdGet(userId, intentKey) {
       if (!selfIdQuestion(intentKey)) throw new AppError('not_found', 'Not found');
+      // Counted before the key is fetched: a refused reveal touches neither KMS nor the row.
+      await opts.reveals.take(userId);
       const key = await opts.keys.get(userId);
       return opts.db.withUserTx(userId, async (txh) => {
         const tx = db(txh);

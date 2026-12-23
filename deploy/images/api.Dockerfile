@@ -24,6 +24,8 @@ LABEL org.opencontainers.image.source="https://github.com/coleseph/autopilot" \
 WORKDIR /app
 # Owned by root and read-only to the runtime user: the process cannot rewrite its own code.
 COPY --from=build --chown=0:0 /src/apps/api/dist/ /app/
+# RDS CA bundle for TLS verify-full with IAM database auth (T-702 section 6); sha256 in docs/runbooks/deploy.md.
+COPY --chown=0:0 deploy/certs/rds-global-bundle.pem /app/certs/rds-global-bundle.pem
 ENV NODE_ENV=production \
     NODE_OPTIONS="--disallow-code-generation-from-strings --enable-source-maps"
 USER 65532:65532
