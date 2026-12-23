@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
   'application.submit.anomaly',
   'agent.action.approve',
+  'insights.accept',
+  'insights.dismiss',
   'agent.action.reject',
   'agent.action.execute',
   'agent.kill_switch',
@@ -92,6 +94,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.submit.auto': 'T-409',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
+  'insights.accept': 'T-724',
+  'insights.dismiss': 'T-724',
   'agent.action.reject': 'T-607',
   'agent.action.execute': 'T-607',
   'agent.kill_switch': 'T-607',
@@ -148,6 +152,7 @@ export const AUDIT_TARGET_TYPES = [
   'system_scope',
   'resume_import',
   'contact',
+  'recommendation',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
