@@ -366,20 +366,37 @@ describe('T-005 security acceptance', () => {
     });
   });
 
-  it('CO-20: the audit key pages on any caller but the workers and the verifier', () => {
-    const filters = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
-      JSON.stringify(f).includes('AuditExportKeyOtherCaller'),
-    );
-    expect(filters).toHaveLength(1);
-    const pattern = JSON.stringify(filters[0]);
-    for (const op of ['Decrypt', 'GenerateDataKey', 'Encrypt']) expect(pattern).toContain(op);
-    // The workers and the verifier are excluded; identities with no session issuer still count.
-    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
-    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
-    prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
-      AlarmName: 'autopilot-prod-AuditExportKeyOtherCaller',
-      AlarmActions: Match.anyValue(),
-    });
+  it('CO-20: the audit key pages on a worker Decrypt and on a verifier write', () => {
+    const filterOf = (name: string): string => {
+      const hits = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+        JSON.stringify(f).includes(name),
+      );
+      expect(hits).toHaveLength(1);
+      return JSON.stringify(hits[0]);
+    };
+    const writer = filterOf('AuditExportKeyOtherWriter');
+    const reader = filterOf('AuditExportKeyOtherReader');
+    // Writes: only GenerateDataKey and Encrypt count, and only the workers are excused.
+    expect(writer).toContain('GenerateDataKey');
+    expect(writer).toContain('Encrypt');
+    expect(writer).not.toContain('Decrypt');
+    expect(writer).toContain('Workers');
+    expect(writer).not.toContain('AuditVerifier');
+    // Reads: only Decrypt counts, and only the verifier is excused (the workers are not).
+    expect(reader).toContain('Decrypt');
+    expect(reader).not.toContain('GenerateDataKey');
+    expect(reader).toContain('AuditVerifier');
+    expect(reader).not.toContain('Workers');
+    for (const f of [writer, reader]) {
+      expect(f.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+      // Identities with no session issuer (IAM users, root) still count.
+      expect(f).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    }
+    for (const name of ['AuditExportKeyOtherWriter', 'AuditExportKeyOtherReader'])
+      prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-${name}`,
+        AlarmActions: Match.anyValue(),
+      });
   });
 
   it('T-210: the deletion ledger is locked past any backup; workers put, the operator reads', () => {

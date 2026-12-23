@@ -49,7 +49,7 @@ export class Keys extends Construct {
   /**
    * The audit export bucket (CO-20, TM-OBS-02): its own key, so a grant on any other key never
    * opens the locked audit trail. The workers may only generate data keys (S3 PUT); only the MFA
-   * verifier role may decrypt; any other caller pages (AuditExportKeyOtherCaller).
+   * verifier role may decrypt; any other caller pages (AuditExportKeyOtherWriter and AuditExportKeyOtherReader).
    */
   public readonly auditExport: kms.Key;
 

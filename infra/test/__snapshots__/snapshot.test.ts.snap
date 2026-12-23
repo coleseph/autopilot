@@ -324,18 +324,18 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
   },
   "Resources": {
-    "AuditExportKeyOtherCallerAlarmC5C86F6A": {
+    "AuditExportKeyOtherReaderAlarmC43F0C5F": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or the audit verifier role used the audit export key (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
-        "AlarmName": "autopilot-dev-AuditExportKeyOtherCaller",
+        "AlarmDescription": "Something other than the audit verifier role decrypted with the audit export key, including the workers, which may only write. Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-dev-AuditExportKeyOtherReader",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
-        "MetricName": "AuditExportKeyOtherCaller",
+        "MetricName": "AuditExportKeyOtherReader",
         "Namespace": "Autopilot/Security",
         "Period": 3600,
         "Statistic": "Sum",
@@ -354,34 +354,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "AuditExportKeyOtherCallerFilter56FC3755": {
+    "AuditExportKeyOtherReaderFilter857584F6": {
       "Properties": {
         "FilterPattern": {
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysAuditExport2BCBE0D1",
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "StorageAuditVerifierRole98E026EE",
                   "Arn",
                 ],
               },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -390,7 +383,74 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "MetricTransformations": [
           {
-            "MetricName": "AuditExportKeyOtherCaller",
+            "MetricName": "AuditExportKeyOtherReader",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "AuditExportKeyOtherWriterAlarmFFC6D86D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers used the audit export key to write (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-dev-AuditExportKeyOtherWriter",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherWriter",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherWriterFilterC304C2EC": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherWriter",
             "MetricNamespace": "Autopilot/Security",
             "MetricValue": "1",
           },
@@ -14474,18 +14534,18 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
   },
   "Resources": {
-    "AuditExportKeyOtherCallerAlarmC5C86F6A": {
+    "AuditExportKeyOtherReaderAlarmC43F0C5F": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or the audit verifier role used the audit export key (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
-        "AlarmName": "autopilot-prod-AuditExportKeyOtherCaller",
+        "AlarmDescription": "Something other than the audit verifier role decrypted with the audit export key, including the workers, which may only write. Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-prod-AuditExportKeyOtherReader",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
-        "MetricName": "AuditExportKeyOtherCaller",
+        "MetricName": "AuditExportKeyOtherReader",
         "Namespace": "Autopilot/Security",
         "Period": 3600,
         "Statistic": "Sum",
@@ -14504,34 +14564,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "AuditExportKeyOtherCallerFilter56FC3755": {
+    "AuditExportKeyOtherReaderFilter857584F6": {
       "Properties": {
         "FilterPattern": {
           "Fn::Join": [
             "",
             [
-              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
               {
                 "Fn::GetAtt": [
                   "KeysAuditExport2BCBE0D1",
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "StorageAuditVerifierRole98E026EE",
                   "Arn",
                 ],
               },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -14540,7 +14593,74 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "MetricTransformations": [
           {
-            "MetricName": "AuditExportKeyOtherCaller",
+            "MetricName": "AuditExportKeyOtherReader",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "AuditExportKeyOtherWriterAlarmFFC6D86D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers used the audit export key to write (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-prod-AuditExportKeyOtherWriter",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherWriter",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherWriterFilterC304C2EC": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherWriter",
             "MetricNamespace": "Autopilot/Security",
             "MetricValue": "1",
           },

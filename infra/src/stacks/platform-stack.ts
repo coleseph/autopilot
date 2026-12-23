@@ -409,18 +409,31 @@ export class PlatformStack extends Stack {
         'Something other than the workers or API role used the resume import key (staged resume ' +
         'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
-    // CO-20: the audit export key is used by the workers (S3 PUT, GenerateDataKey) and, in a
-    // verification, by the MFA verifier role (Decrypt). Any other caller is an incident.
-    new KeyUseAlarm(this, 'AuditExportKeyOtherCaller', {
+    // CO-20: the audit export key is used by the workers for GenerateDataKey and Encrypt (S3 PUT)
+    // and, in a verification, by the MFA verifier role for Decrypt only. Two alarms, so a worker
+    // Decrypt (or a verifier write) pages even though IAM blocks it today.
+    new KeyUseAlarm(this, 'AuditExportKeyOtherWriter', {
       ...common,
       dataKey: this.keys.auditExport,
-      name: 'AuditExportKeyOtherCaller',
-      exceptRoles: [this.compute.taskRoles.workers, this.storage.auditVerifier],
-      eventNames: ['Decrypt', 'GenerateDataKey', 'Encrypt'],
+      name: 'AuditExportKeyOtherWriter',
+      exceptRoles: [this.compute.taskRoles.workers],
+      eventNames: ['GenerateDataKey', 'Encrypt'],
       threshold: 1,
       description:
-        'Something other than the workers or the audit verifier role used the audit export key ' +
-        '(the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.',
+        'Something other than the workers used the audit export key to write (the locked audit ' +
+        'trail). Find the caller in CloudTrail and follow the incident playbook.',
+    });
+    new KeyUseAlarm(this, 'AuditExportKeyOtherReader', {
+      ...common,
+      dataKey: this.keys.auditExport,
+      name: 'AuditExportKeyOtherReader',
+      exceptRoles: [this.storage.auditVerifier],
+      eventNames: ['Decrypt'],
+      threshold: 1,
+      description:
+        'Something other than the audit verifier role decrypted with the audit export key, ' +
+        'including the workers, which may only write. Find the caller in CloudTrail and follow ' +
+        'the incident playbook.',
     });
     // TM-INB-01 (watchdog on #419): Gmail refresh tokens may be opened only by the workers (sync)
     // and the privacy workers (revoke on deletion). Any other Decrypt of the credentials key, such
