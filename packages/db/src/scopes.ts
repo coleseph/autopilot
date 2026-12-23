@@ -45,6 +45,14 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Suppress an email address after a bounce or complaint',
   },
+  /**
+   * The public unsubscribe redeem (T-717): calls notify_unsubscribe only, which resolves the
+   * token to a user inside the definer. No user is named, so the scope is subjectless.
+   */
+  notification_unsubscribe: {
+    subject: 'none',
+    description: 'Redeem an unsubscribe link from an email',
+  },
   /** Workflow steps acting for one user (T-107). */
   workflow_step: { subject: 'user', description: 'Run a durable workflow step for a user' },
   /** Sign-in lookup of a users row by its WorkOS id, before the user is known (T-103). Served by the app_auth_user_id() SECURITY DEFINER function (no cross-user policy). */

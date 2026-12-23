@@ -65,6 +65,7 @@ import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
+import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createCatalogService } from './catalog/service.js';
@@ -255,6 +256,13 @@ function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
+/** T-717: unsubscribe links must work wherever email is sent. Dev and test get a per-process key. */
+function buildNotifyKeys(ctx: Ctx) {
+  if (ctx.cfg.NOTIFY_KEYS !== undefined) return ctx.cfg.NOTIFY_KEYS;
+  localOnly(ctx, 'an ephemeral notify key', 'ephemeral-notify-key');
+  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
+}
+
 function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const obs = createLogger({
     service: 'api',
@@ -319,6 +327,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     onboarding: createOnboardingService({ answers }),
     privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
+    notify: createNotifyService({ data, keys: buildNotifyKeys(ctx) }),
     agents: createAgentsApiService({
       db: data,
       killSwitch: switches.agents,

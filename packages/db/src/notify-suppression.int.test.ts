@@ -96,7 +96,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     await asWorker('notification_send', alice, async (c) => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query(
         'INSERT INTO user_settings (user_id, notification_prefs) VALUES ($1, \'{"digestHour": 7}\')',
         [alice],
@@ -146,7 +145,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
     await asWorker('notification_send', bob, async (c) => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query("SELECT notify_unsubscribe($1, 'needs_you')", [token]);
       const p = await c.query<{ p: unknown }>(
         'SELECT notification_prefs AS p FROM user_settings WHERE user_id = $1',
@@ -162,7 +160,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       await c.query('SELECT notify_unsub_generation()');
       await c.query('SELECT notify_unsub_register($1, 1, 1)', [token]);
       await c.query('SELECT notify_unsub_rotate()');
-      await c.query('SET LOCAL ROLE autopilot_app');
       await c.query("SELECT notify_unsubscribe($1, 'all')", [token]);
       const n = await c.query("SELECT 1 FROM audit_events WHERE action = 'notify.unsubscribed'");
       expect(n.rowCount).toBe(0);
@@ -241,8 +238,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
       );
       expect(await sqlState(c, 'SELECT notify_is_suppressed($1)', [[h()]])).toBe('42501');
     });
-    await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+    await asRole(tdb.pool, 'autopilot_app', alice, async (c) => {
+      // The user-session role no longer redeems links (migration 0056); the API's system role does.
       expect(await sqlState(c, "SELECT notify_unsubscribe($1, 'all')", [h()])).toBe('42501');
+    });
+    await asWorker('notification_unsubscribe', null, async (c) => {
+      const r = await c.query<{ ok: boolean }>("SELECT notify_unsubscribe($1, 'all') AS ok", [h()]);
+      expect(r.rows[0]?.ok).toBe(true);
     });
   });
 });
