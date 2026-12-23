@@ -136,12 +136,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push subscriptions (real Post
   it('a user cannot see or remove another user’s subscription (RLS)', async () => {
     await subscribe(B, 100);
     const gone = await call(A, '/v1/notifications/push/remove', { endpoint: endpoint(100) });
+    expect(gone.statusCode, gone.body).toBe(200);
     expect(gone.json<{ removed: boolean }>().removed).toBe(false);
     expect((await rows(B)).rows).toHaveLength(1);
   });
 
   it('unsubscribing removes the row and audits it', async () => {
     const res = await call(B, '/v1/notifications/push/remove', { endpoint: endpoint(100) });
+    expect(res.statusCode, res.body).toBe(200);
     expect(res.json<{ removed: boolean }>().removed).toBe(true);
     expect((await rows(B)).rows).toHaveLength(0);
     const audit = await tdb.pool.query(

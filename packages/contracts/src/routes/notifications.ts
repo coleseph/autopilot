@@ -25,4 +25,6 @@ export const notificationsUnsubscribePush = defineContract({
   body: PushUnsubscribeBody,
   response: PushUnsubscribed,
   auth: { kind: 'authenticated', audiences: ['web'] },
+  // The service opens its own transaction, like subscribePush.
+  externalIo: true,
 });
