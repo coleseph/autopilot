@@ -572,10 +572,9 @@ describe('needs-you queue on Today (T-410)', () => {
     await expect.poll(() => answer.inputValue()).toBe('One month');
     await page.getByLabel(/Save to my answers/).check();
     await page.getByRole('button', { name: 'Use this answer' }).click();
-    await page.getByRole('status').waitFor();
-    expect(await page.getByRole('status').innerText()).toBe(
-      'Thanks. The application is moving again.',
-    );
+    const thanks = page.getByRole('status').filter({ hasText: 'Thanks.' }).first();
+    await thanks.waitFor();
+    expect(await thanks.innerText()).toContain('Thanks. The application is moving again.');
     expect(resolved).toEqual([
       { body: { action: 'answer', text: 'One month', save: true }, csrf: 'tok' },
     ]);

@@ -1,7 +1,7 @@
 import type { NeedsYouItem } from '@autopilot/contracts';
 import {
+  ActionForm,
   Badge,
-  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -20,12 +20,7 @@ import { loadInsights } from '../../lib/insights-api.js';
 import { topCard } from '../../lib/insights-view.js';
 import { NAV_SECTIONS } from '../../lib/nav.js';
 import { loadNeedsYou } from '../../lib/needs-you-api.js';
-import {
-  itemHeading,
-  OUTCOME_TEXT,
-  reasonText,
-  RESOLVE_FAILURE_TEXT,
-} from '../../lib/needs-you-view.js';
+import { itemHeading, reasonText, RESOLVE_FAILURE_TEXT } from '../../lib/needs-you-view.js';
 import {
   InsightUnavailableError,
   getRegisteredInsightSource,
@@ -40,25 +35,6 @@ import { serverDeps } from '../../lib/server-api.js';
 export const metadata: Metadata = { title: 'Today' };
 export const dynamic = 'force-dynamic';
 const today = NAV_SECTIONS[0];
-
-interface Props {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-const one = (v: string | string[] | undefined): string | undefined =>
-  typeof v === 'string' ? v : undefined;
-
-function Banner({ error, notice }: { error: string | undefined; notice: string | undefined }) {
-  if (error !== undefined) {
-    const text = Object.hasOwn(RESOLVE_FAILURE_TEXT, error)
-      ? RESOLVE_FAILURE_TEXT[error as keyof typeof RESOLVE_FAILURE_TEXT]
-      : RESOLVE_FAILURE_TEXT.unavailable;
-    return <p role="alert">{text}</p>;
-  }
-  if (notice !== undefined && Object.hasOwn(OUTCOME_TEXT, notice))
-    return <p role="status">{OUTCOME_TEXT[notice as keyof typeof OUTCOME_TEXT]}</p>;
-  return null;
-}
 
 function AnswerField({ item }: { item: NeedsYouItem }) {
   const id = `answer-${item.id}`;
@@ -116,8 +92,9 @@ function Suggestion({ item }: { item: NeedsYouItem }) {
 
 function FieldItem({ item }: { item: NeedsYouItem }) {
   return (
-    <form action={resolveNeedsYouAction}>
+    <ActionForm action={resolveNeedsYouAction} submitLabel="Use this answer">
       <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="action" value="answer" />
       <p>
         <strong>{item.questionText ?? 'A question on the form'}</strong>
       </p>
@@ -136,18 +113,16 @@ function FieldItem({ item }: { item: NeedsYouItem }) {
           application only
         </label>
       </fieldset>
-      <Button type="submit" name="action" value="answer">
-        Use this answer
-      </Button>
-    </form>
+    </ActionForm>
   );
 }
 
 /** Self-ID (S3) questions are never typed here: they are set, encrypted, on the self-ID screen. */
 function SensitiveItem({ item }: { item: NeedsYouItem }) {
   return (
-    <form action={resolveNeedsYouAction}>
+    <ActionForm action={resolveNeedsYouAction} submitLabel="I have set it">
       <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="action" value="done" />
       <p>
         <strong>{item.questionText ?? 'A voluntary self-identification question'}</strong>
       </p>
@@ -156,10 +131,7 @@ function SensitiveItem({ item }: { item: NeedsYouItem }) {
         the <Link href="/answers">self-ID screen</Link>, where it is stored encrypted. Then come
         back and mark this done.
       </p>
-      <Button type="submit" name="action" value="done">
-        I have set it
-      </Button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -175,19 +147,19 @@ function Item({ item }: { item: NeedsYouItem }) {
         ) : item.kind === 'field' ? (
           <FieldItem item={item} />
         ) : (
-          <form action={resolveNeedsYouAction}>
+          <ActionForm action={resolveNeedsYouAction} submitLabel="I have done it">
             <input type="hidden" name="itemId" value={item.id} />
-            <Button type="submit" name="action" value="done">
-              I have done it
-            </Button>
-          </form>
+            <input type="hidden" name="action" value="done" />
+          </ActionForm>
         )}
-        <form action={resolveNeedsYouAction}>
+        <ActionForm
+          action={resolveNeedsYouAction}
+          submitLabel="Withdraw this application"
+          variant="secondary"
+        >
           <input type="hidden" name="itemId" value={item.id} />
-          <Button type="submit" name="action" value="withdraw" variant="secondary">
-            Withdraw this application
-          </Button>
-        </form>
+          <input type="hidden" name="action" value="withdraw" />
+        </ActionForm>
       </Card>
     </li>
   );
@@ -300,8 +272,7 @@ async function InsightSlot() {
   return <InsightSection card={card} failed={insightFailed} />;
 }
 
-export default async function TodayPage({ searchParams }: Props) {
-  const q = await searchParams;
+export default function TodayPage() {
   return (
     <>
       <PageHeader
@@ -313,7 +284,6 @@ export default async function TodayPage({ searchParams }: Props) {
           </a>
         }
       />
-      <Banner error={one(q.error)} notice={one(q.notice)} />
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>
         <NeedsYouSection />
       </Suspense>
