@@ -45,8 +45,8 @@ JSON
 | `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                |
 | `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                |
 | `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                           |
-| `rls-drift`      | placeholder until T-102 replaces it                                                                     |
-| `authz-matrix`   | placeholder until T-108 replaces it                                                                     |
+| `rls-drift`      | a user table without a forced RLS policy, a permissive policy, or a cross-tenant read or write succeeds |
+| `authz-matrix`   | a route answers the wrong user, anonymous or the extension, or a non-public route has no fixture        |
 
 ## Maintaining the gates
 

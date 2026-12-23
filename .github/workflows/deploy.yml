@@ -96,6 +96,10 @@ jobs:
       CDK_DEV_HARDWARE_KEY_AAGUIDS: ${{ vars.AWS_DEV_HARDWARE_KEY_AAGUIDS }}
       CDK_DEV_BREAKGLASS_REVIEW: ${{ vars.AWS_DEV_BREAKGLASS_REVIEW }}
       CDK_DEV_EXTENSION_REDIRECT_URIS: ${{ vars.AWS_DEV_EXTENSION_REDIRECT_URIS }}
+      CDK_DEV_GMAIL_CLIENT_ID: ${{ vars.AWS_DEV_GMAIL_CLIENT_ID }}
+      CDK_DEV_GMAIL_PUSH_SERVICE_ACCOUNT: ${{ vars.AWS_DEV_GMAIL_PUSH_SERVICE_ACCOUNT }}
+      CDK_DEV_GMAIL_PUSH_TOPIC: ${{ vars.AWS_DEV_GMAIL_PUSH_TOPIC }}
+      CDK_DEV_GMAIL_PUSH_SUBSCRIPTION: ${{ vars.AWS_DEV_GMAIL_PUSH_SUBSCRIPTION }}
     steps:
       # Audit, not block, until the first real run lists the endpoints (Docker Hub, ECR, AWS, npm).
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -175,6 +179,10 @@ jobs:
       CDK_STAGING_HARDWARE_KEY_AAGUIDS: ${{ vars.AWS_STAGING_HARDWARE_KEY_AAGUIDS }}
       CDK_STAGING_BREAKGLASS_REVIEW: ${{ vars.AWS_STAGING_BREAKGLASS_REVIEW }}
       CDK_STAGING_EXTENSION_REDIRECT_URIS: ${{ vars.AWS_STAGING_EXTENSION_REDIRECT_URIS }}
+      CDK_STAGING_GMAIL_CLIENT_ID: ${{ vars.AWS_STAGING_GMAIL_CLIENT_ID }}
+      CDK_STAGING_GMAIL_PUSH_SERVICE_ACCOUNT: ${{ vars.AWS_STAGING_GMAIL_PUSH_SERVICE_ACCOUNT }}
+      CDK_STAGING_GMAIL_PUSH_TOPIC: ${{ vars.AWS_STAGING_GMAIL_PUSH_TOPIC }}
+      CDK_STAGING_GMAIL_PUSH_SUBSCRIPTION: ${{ vars.AWS_STAGING_GMAIL_PUSH_SUBSCRIPTION }}
     steps:
       # Audit, not block, until the first real run lists the endpoints (Docker Hub, ECR, AWS, npm).
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -254,6 +262,10 @@ jobs:
       CDK_PROD_HARDWARE_KEY_AAGUIDS: ${{ vars.AWS_PROD_HARDWARE_KEY_AAGUIDS }}
       CDK_PROD_BREAKGLASS_REVIEW: ${{ vars.AWS_PROD_BREAKGLASS_REVIEW }}
       CDK_PROD_EXTENSION_REDIRECT_URIS: ${{ vars.AWS_PROD_EXTENSION_REDIRECT_URIS }}
+      CDK_PROD_GMAIL_CLIENT_ID: ${{ vars.AWS_PROD_GMAIL_CLIENT_ID }}
+      CDK_PROD_GMAIL_PUSH_SERVICE_ACCOUNT: ${{ vars.AWS_PROD_GMAIL_PUSH_SERVICE_ACCOUNT }}
+      CDK_PROD_GMAIL_PUSH_TOPIC: ${{ vars.AWS_PROD_GMAIL_PUSH_TOPIC }}
+      CDK_PROD_GMAIL_PUSH_SUBSCRIPTION: ${{ vars.AWS_PROD_GMAIL_PUSH_SUBSCRIPTION }}
     steps:
       # Audit, not block, until the first real run lists the endpoints (Docker Hub, ECR, AWS, npm).
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

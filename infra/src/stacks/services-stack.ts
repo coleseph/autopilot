@@ -103,6 +103,7 @@ export class ServicesStack extends Stack {
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
       notifyKeyArn: platform.keys.notify.keyArn,
       ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
+      ...(config.services.gmail === undefined ? {} : { gmail: config.services.gmail }),
       ...(config.services.vapidPublicKey === undefined
         ? {}
         : { vapidPublicKey: config.services.vapidPublicKey }),
@@ -155,7 +156,10 @@ export class ServicesStack extends Stack {
     const { compute, registry } = this.platform;
     const taskDef = this.taskDefinition(service, family, ARM64);
     const secrets: Record<string, ecs.Secret> = {};
-    for (const f of secretEnvFor(service, this.inputs.notify !== undefined)) {
+    for (const f of secretEnvFor(service, {
+      notify: this.inputs.notify !== undefined,
+      gmail: this.inputs.gmail !== undefined,
+    })) {
       if (f.notIn === this.cfg.name) continue;
       secrets[f.name] = ecs.Secret.fromSecretsManager(
         this.platform.appSecrets.secrets[f.secret],

@@ -13,7 +13,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
-| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
+| G8 | Threat model and abuse cases re-reviewed | pass | 0 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
@@ -23,10 +23,10 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G1 ASVS L1 + L2 verified
 
-- 146/202 mapped requirements evidenced; 51 N/A
-- 55 requirement(s) without evidence
+- 172/202 mapped requirements evidenced; 51 N/A
+- 29 requirement(s) without evidence
 - 1 requirement(s) whose evidence does not resolve: V10.5.4
-- still open by owning item: T-002 2, T-003 1, T-005 2, T-006 18, T-007 1, T-008 1, T-101 2, T-103 3, T-104 1, T-105 2, T-106 3, T-107 2, T-108 16, T-109 1, T-110 4, T-111 4, T-112 2, T-204 2, T-205 1, T-301 3, T-311 4, T-402 1, T-408 1, T-409 1, T-412 1, T-501 2, T-504 4, T-508 2, T-509 1, T-512 2, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+- still open by owning item: T-002 1, T-003 1, T-005 1, T-006 1, T-103 2, T-105 2, T-106 3, T-107 1, T-108 2, T-109 1, T-110 1, T-111 1, T-112 1, T-204 2, T-205 1, T-301 1, T-311 4, T-402 1, T-408 1, T-412 1, T-501 2, T-504 4, T-508 2, T-509 1, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
 
 ### G2 Provider assurance reports filed
 
@@ -54,10 +54,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 ### G7 Restore drill under RTO and RPO
 
 - no restore drill recorded
-
-### G8 Threat model and abuse cases re-reviewed
-
-- 84 threat(s) or abuse case(s) not re-reviewed
 
 ### G9 ATS and aggregator terms reviewed
 
