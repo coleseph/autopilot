@@ -45,7 +45,7 @@ import {
   experienceItemDelete,
   experienceItemUpdate,
 } from './experience';
-import { filesComplete, filesCreateUpload, filesDownload } from './files';
+import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import {
   gmailActivity,
@@ -153,6 +153,7 @@ export const routes = {
   'experience.itemDelete': experienceItemDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
+  'files.get': filesGet,
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,

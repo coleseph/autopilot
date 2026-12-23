@@ -136,6 +136,7 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['files.createUpload'], a[0], opts),
       download: (...a: ArgsTuple<R['files.download']>) =>
         callRoute(routes['files.download'], a[0], opts),
+      get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
     },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),

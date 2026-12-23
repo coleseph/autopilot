@@ -13,7 +13,6 @@ import { buildApp, type BuildOptions } from '../src/app';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
-import { createEicarScanner } from '@autopilot/files';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
@@ -503,7 +502,6 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     files: createFilesService({
       repo: filesRepo,
       store: new MemoryObjectStore(),
-      scanner: createEicarScanner(),
     }),
     config: testConfig(),
     auth: createTestAuth().services,
