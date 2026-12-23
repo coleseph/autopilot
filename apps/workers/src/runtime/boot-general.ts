@@ -406,7 +406,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
-    enrich: { data, gateway },
+    enrich: { data, gateway, pacing: { limits: DEFAULT_LIMITS, log: ctx.log } },
     embed: { data, embedder },
     dedupe: true,
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
