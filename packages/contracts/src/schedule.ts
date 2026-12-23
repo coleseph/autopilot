@@ -2,7 +2,8 @@
  * Scheduled job catalog (T-703, launch gate CO-13). Each cross-user job, the worker role that may
  * run it, its cadence and its timeout. The worker scheduler claims one run per job per period
  * through a `job_runs` lease (FOR UPDATE SKIP LOCKED), so with any number of worker tasks a job
- * runs once per period. Infra builds one missed-heartbeat alarm per job from this list.
+ * runs once per period. The scheduler flags a registered job with no success in two periods
+ * (`scheduler.stale`), and infra alarms on it.
  *
  * A job not listed here is refused by both roles (default deny); a new job is added here first.
  */

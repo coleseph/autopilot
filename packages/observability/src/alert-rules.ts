@@ -77,6 +77,10 @@ export const METRIC_EVENTS = {
   outboxDead: 'outbox.dead',
   /** One line per scheduled job run (T-703): job (component), outcome, duration, error code. */
   schedulerRun: 'scheduler.run',
+  /** Each scheduler task logs one per minute (T-703); alarms when none arrive. */
+  schedulerCheck: 'scheduler.check',
+  /** A registered scheduled job has not succeeded in two periods (T-703 AC 2). */
+  schedulerStale: 'scheduler.stale',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
@@ -86,14 +90,10 @@ export const METRIC_EVENTS = {
 } as const;
 
 /**
- * Missed-heartbeat alarm window for a scheduled job (T-703 AC 2): it fires when no run of the job
- * ended `ok` in two of its periods. CloudWatch periods are whole minutes up to a day, so a longer
- * cadence is counted in day-long periods.
+ * The scheduler checks for stale jobs every minute in every worker task. When no check line
+ * arrives for this many minutes, no scheduler is running anywhere (T-703 AC 2).
  */
-export function schedulerHeartbeat(everyMs: number): { periodMinutes: number; periods: number } {
-  const periodMinutes = Math.min(Math.max(Math.ceil(everyMs / 60_000), 1), 24 * 60);
-  return { periodMinutes, periods: Math.ceil((2 * everyMs) / (periodMinutes * 60_000)) };
-}
+export const SCHEDULER_CHECK_MISSING_MINUTES = 15;
 
 /** An outbox row went dead: alarm on the first (T-711 AC 4); requeue from the admin console. */
 export const OUTBOX_DEAD_ALARM_THRESHOLD = 1;

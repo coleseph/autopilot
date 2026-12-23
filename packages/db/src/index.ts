@@ -183,8 +183,12 @@ export * from './llm-budget.js';
 export {
   claimDueJobs,
   ensureJobRuns,
+  extendJobLease,
   finishJobRun,
   readJobRuns,
+  staleJobRuns,
   type JobLease,
   type JobRunState,
+  type StaleJob,
+  type StaleJobSpec,
 } from './job-runs.js';

@@ -93,6 +93,24 @@ export async function claimDueJobs(
 }
 
 /**
+ * Extends a held lease to `leaseSeconds` from now (a run still going past its timeout). Fenced on
+ * the claim's `leaseId`; returns false when the lease was lost.
+ */
+export async function extendJobLease(
+  tx: Tx,
+  lease: JobLease,
+  leaseSeconds: number,
+): Promise<boolean> {
+  assertSeconds('lease', leaseSeconds, 86_400);
+  const rows = await tx
+    .update(jobRuns)
+    .set({ lockedUntil: sql`now() + make_interval(secs => ${leaseSeconds})` })
+    .where(and(eq(jobRuns.name, lease.name), eq(jobRuns.leaseId, lease.leaseId)))
+    .returning({ name: jobRuns.name });
+  return rows.length > 0;
+}
+
+/**
  * Ends a claimed run: next due `nextDueSeconds` from now, lease released, outcome recorded
  * (`errorCode` null for success; a non-token code is stored as `unknown`). Returns false when the
  * lease was lost and nothing changed.
@@ -132,4 +150,47 @@ export async function readJobRuns(tx: Tx, names: readonly string[]): Promise<Job
     })
     .from(jobRuns)
     .where(inArray(jobRuns.name, [...names]));
+}
+
+export interface StaleJobSpec {
+  readonly name: string;
+  /** The job's period; it is stale after `stalePeriods` periods without a success. */
+  readonly everyMs: number;
+}
+
+export interface StaleJob {
+  readonly name: string;
+  /** Seconds since the last success (or since the job was registered, if it never succeeded). */
+  readonly ageSeconds: number;
+}
+
+/**
+ * Registered jobs among `specs` with no success for `stalePeriods` periods, counted from the last
+ * success or, for a job that never succeeded, from registration. A job with no row (not wired in
+ * this deployment) is never stale.
+ */
+export async function staleJobRuns(
+  tx: Tx,
+  specs: readonly StaleJobSpec[],
+  stalePeriods = 2,
+): Promise<StaleJob[]> {
+  if (specs.length === 0) return [];
+  if (!Number.isInteger(stalePeriods) || stalePeriods < 1 || stalePeriods > 10)
+    throw new Error('stalePeriods must be 1..10');
+  const limits = new Map<string, number>();
+  for (const s of specs) {
+    const seconds = Math.ceil((s.everyMs * stalePeriods) / 1000);
+    assertSeconds('stale limit', seconds, 10 * 31 * 86_400);
+    limits.set(s.name, seconds);
+  }
+  const rows = await tx
+    .select({
+      name: jobRuns.name,
+      ageSeconds: sql<number>`floor(extract(epoch from now() - coalesce(${jobRuns.lastOkAt}, ${jobRuns.createdAt})))::int`,
+    })
+    .from(jobRuns)
+    .where(inArray(jobRuns.name, [...limits.keys()]));
+  return rows
+    .filter((r) => r.ageSeconds > (limits.get(r.name) ?? Number.POSITIVE_INFINITY))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

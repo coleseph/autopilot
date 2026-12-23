@@ -1,8 +1,9 @@
 /**
  * T-703: the job_runs scheduler against Postgres. Two schedulers run a job once per period, a
  * failure is recorded and retried next period, a task that dies mid-run loses its lease, an
- * overdue job runs once after downtime, a run past its timeout is cut, and idle polls write no
- * audit rows.
+ * overdue job runs once after downtime, a run past its timeout is aborted and recorded once it
+ * settles, a run that ignores the abort keeps its lease (no second copy anywhere), stale checks
+ * cover registered jobs only, and idle polls write no audit rows.
  */
 import { AppError } from '@autopilot/contracts';
 import { claimDueJobs, createDataAccess, finishJobRun, type DataAccess } from '@autopilot/db';
@@ -37,7 +38,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
         [JOB],
       )
     ).rows[0];
-  const sched = (jobs: ScheduledJobs, everyMs: number, owner: string, timeoutMs = 5000) =>
+  const sched = (
+    jobs: ScheduledJobs,
+    everyMs: number,
+    owner: string,
+    timeoutMs = 5000,
+    leaseMarginSeconds = 60,
+  ) =>
     createScheduler({
       data,
       jobs,
@@ -45,6 +52,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
       log,
       tickMs: 50,
       random: () => 0,
+      leaseMarginSeconds,
       cadence: { [JOB]: { everyMs, timeoutMs } },
     });
 
@@ -174,19 +182,90 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     expect((await state())?.due_in).toBeGreaterThan(3500);
   });
 
-  it('a run past its timeout is recorded as timeout and the lease is released', async () => {
+  it('a run past its timeout is aborted, then recorded as timeout and released', async () => {
     await tdb.pool.query('INSERT INTO job_runs (name, due_at) VALUES ($1, now())', [JOB]);
+    let sawAbort = false;
     const s = sched(
-      { [JOB]: { run: () => new Promise(() => undefined) } },
+      {
+        [JOB]: {
+          run: (signal) =>
+            new Promise((_, reject) => {
+              signal.addEventListener('abort', () => {
+                sawAbort = true;
+                reject(new Error('aborted'));
+              });
+            }),
+        },
+      },
       60_000,
       'privacy:t:1:abcd',
       200,
     );
     expect(await s.tick()).toBe(1);
     await s.settled();
+    expect(sawAbort).toBe(true);
     const st = await state();
     expect(st?.last_error_code).toBe('timeout');
     expect(st?.locked_by).toBeNull();
+    expect(lines.find((l) => l.fields['outcome'] === 'failed')?.fields['errorCode']).toBe(
+      'timeout',
+    );
+  });
+
+  it('a run that ignores its timeout for longer than a period gets no second concurrent run', async () => {
+    // Period 300 ms, timeout 200 ms, lease margin 1 s: the run ignores the abort for 3 s, well past
+    // its lease and many periods. The lease is extended meanwhile, so the other task never claims.
+    await tdb.pool.query('INSERT INTO job_runs (name, due_at) VALUES ($1, now())', [JOB]);
+    let runs = 0;
+    let now = 0;
+    let peak = 0;
+    const jobs: ScheduledJobs = {
+      [JOB]: {
+        run: async () => {
+          runs += 1;
+          now += 1;
+          peak = Math.max(peak, now);
+          await sleep(runs === 1 ? 3000 : 10);
+          now -= 1;
+        },
+      },
+    };
+    const stop = new AbortController();
+    const a = sched(jobs, 300, 'privacy:a:1:aaaa', 200, 1).run(stop.signal);
+    const b = sched(jobs, 300, 'privacy:b:2:bbbb', 200, 1).run(stop.signal);
+    await sleep(2800);
+    expect(runs).toBe(1);
+    expect((await state())?.locked_by).not.toBeNull();
+    expect(lines.filter((l) => l.fields['outcome'] === 'abandoned')).toHaveLength(1);
+    await sleep(500);
+    // Settled: recorded as timeout, released, and the next period runs normally.
+    expect(lines.find((l) => l.fields['outcome'] === 'failed')?.fields['errorCode']).toBe(
+      'timeout',
+    );
+    await sleep(1600);
+    stop.abort();
+    await Promise.all([a, b]);
+    expect(peak).toBe(1);
+    expect(runs).toBeGreaterThanOrEqual(2); // next period (due in whole seconds)
+  });
+
+  it('stale checks report registered jobs only, and log a check line', async () => {
+    // retention_purge registered long ago and never succeeded; breakglass_review has no row.
+    await tdb.pool.query(
+      "INSERT INTO job_runs (name, due_at, created_at) VALUES ($1, now(), now() - interval '30 days')",
+      [JOB],
+    );
+    const s = sched({}, 86_400_000, 'privacy:s:1:abcd');
+    expect(await s.checkStale()).toEqual([JOB]);
+    expect(lines.find((l) => l.fields['event'] === 'scheduler.stale')?.fields).toMatchObject({
+      component: JOB,
+    });
+    expect(lines.find((l) => l.fields['event'] === 'scheduler.check')?.fields).toMatchObject({
+      count: 1,
+    });
+    // A recent success clears it.
+    await tdb.pool.query('UPDATE job_runs SET last_ok_at = now() WHERE name = $1', [JOB]);
+    expect(await s.checkStale()).toEqual([]);
   });
 
   it('idle polls write no audit rows; a claim and a finish write one each', async () => {

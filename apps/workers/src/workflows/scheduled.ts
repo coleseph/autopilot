@@ -5,10 +5,17 @@
  *
  * Each worker task polls `job_runs` every `tickMs` and leases the jobs that are due (FOR UPDATE SKIP
  * LOCKED), so with any number of tasks a job runs once per period. A run that throws or outlives
- * its timeout is recorded with its error code and tried again next period. The next run is due a
+ * its timeout is recorded with its error code and tried again next period. On timeout the run's
+ * AbortSignal fires; the outcome is recorded only once the run settles. A run that ignores the
+ * signal keeps its lease: the task extends it (fenced on the lease id) every half margin until the
+ * run settles, so no task starts a second copy while it still runs; if the task dies the lease
+ * expires and the job runs again. The next run is due a
  * period (plus jitter) after this one ends, so after downtime an overdue job runs once, not once
  * per missed period. One structured line per run (`scheduler.run`: job, outcome, duration, error
- * code) feeds a metric and a per-job missed-heartbeat alarm (infra observability).
+ * code) feeds a metric. Every `checkMs` the scheduler logs `scheduler.check`, plus one
+ * `scheduler.stale` line per registered job with no success for two periods; infra alarms on a
+ * stale line and on missing check lines. Jobs not wired in a deployment have no row and never
+ * alarm.
  *
  * Jobs stay idempotent: a task that dies mid-run loses its lease when it expires, and the job runs
  * again from the start.
@@ -16,13 +23,16 @@
 import {
   firstRunDelaySeconds,
   nextRunDelaySeconds,
+  SCHEDULED_JOB_NAMES,
   SCHEDULED_JOBS,
   type ScheduledJobName,
 } from '@autopilot/contracts';
 import {
   claimDueJobs,
   ensureJobRuns,
+  extendJobLease,
   finishJobRun,
+  staleJobRuns,
   type DataAccess,
   type JobLease,
 } from '@autopilot/db';
@@ -30,7 +40,8 @@ import { currentTraceId, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
 
 export interface ScheduledJob {
-  run(): Promise<unknown>;
+  /** `signal` aborts when the run outlives its timeout; a job should stop soon after. */
+  run(signal: AbortSignal): Promise<unknown>;
 }
 
 export type ScheduledJobs = Readonly<Partial<Record<ScheduledJobName, ScheduledJob>>>;
@@ -38,9 +49,16 @@ export type ScheduledJobs = Readonly<Partial<Record<ScheduledJobName, ScheduledJ
 export const HOUR_MS = 60 * 60_000;
 export const DAY_MS = 24 * HOUR_MS;
 
-/** Log event per run; the metric filter and the heartbeat alarms key on it (alert-rules.ts). */
+/** Log event per run; the run metric keys on it (alert-rules.ts). */
 export const SCHEDULER_RUN_EVENT = 'scheduler.run';
-/** Extra lease beyond a job's timeout, so the lease never ends while the run is still settling. */
+/** Logged once per stale check; infra alarms when these stop (scheduler not running anywhere). */
+export const SCHEDULER_CHECK_EVENT = 'scheduler.check';
+/** Logged per registered job with no success for two periods; infra alarms on any. */
+export const SCHEDULER_STALE_EVENT = 'scheduler.stale';
+/**
+ * Extra lease beyond a job's timeout. A run still going past its timeout has its lease extended
+ * by this much every half of it until it settles.
+ */
 export const LEASE_MARGIN_SECONDS = 60;
 
 export type SchedulerLog = Pick<Logger, 'info' | 'error'>;
@@ -62,6 +80,10 @@ export interface SchedulerOptions {
   readonly cadence?: Partial<Record<ScheduledJobName, CadenceSpec>>;
   /** Source of jitter in [0, 1). */
   readonly random?: () => number;
+  /** Lease beyond a job's timeout, in seconds (tests). */
+  readonly leaseMarginSeconds?: number;
+  /** How often to look for stale jobs and log `scheduler.check`. */
+  readonly checkMs?: number;
 }
 
 export interface Scheduler {
@@ -71,10 +93,8 @@ export interface Scheduler {
   tick(): Promise<number>;
   /** Resolves once no job started by this scheduler is running. */
   settled(): Promise<void>;
-}
-
-class JobTimeout extends Error {
-  override readonly name = 'timeout';
+  /** Logs `scheduler.check` and one `scheduler.stale` per stale registered job. Returns them. */
+  checkStale(): Promise<readonly string[]>;
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -93,6 +113,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export function createScheduler(opts: SchedulerOptions): Scheduler {
   const tickMs = opts.tickMs ?? 5000;
   const random = opts.random ?? Math.random;
+  const marginSeconds = opts.leaseMarginSeconds ?? LEASE_MARGIN_SECONDS;
+  const checkMs = opts.checkMs ?? 60_000;
   const names = Object.keys(opts.jobs) as ScheduledJobName[];
   const spec = (name: ScheduledJobName): CadenceSpec =>
     opts.cadence?.[name] ?? SCHEDULED_JOBS[name];
@@ -103,27 +125,86 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
     traceId: currentTraceId() ?? 'scheduler',
   });
 
+  /**
+   * Keeps the lease while a run that ignored its abort is still going, so no task starts a second
+   * copy. Logs `abandoned` once, and `lease_lost` if another task took the job over anyway.
+   */
+  async function holdLease(
+    lease: JobLease,
+    name: ScheduledJobName,
+    run: Promise<unknown>,
+    started: number,
+  ): Promise<void> {
+    const settledRun = run.then(() => true);
+    let logged = false;
+    for (;;) {
+      let timer: NodeJS.Timeout | undefined;
+      const done = await Promise.race([
+        settledRun,
+        new Promise<false>((resolve) => {
+          timer = setTimeout(
+            () => {
+              resolve(false);
+            },
+            (marginSeconds * 1000) / 2,
+          );
+        }),
+      ]);
+      clearTimeout(timer);
+      if (done) return;
+      if (!logged) {
+        logged = true;
+        opts.log.error('scheduled job ignored its timeout', {
+          event: SCHEDULER_RUN_EVENT,
+          component: name,
+          outcome: 'abandoned',
+          durationMs: Date.now() - started,
+          errorCode: 'timeout',
+        });
+      }
+      let held: boolean;
+      try {
+        held = await opts.data.withSystemTxIfAny(
+          request('scheduler extend'),
+          (tx) => extendJobLease(tx, lease, marginSeconds),
+          (ok) => (ok ? 1 : 0),
+        );
+      } catch {
+        held = true; // database blip: try again next half margin; the lease may still hold
+      }
+      if (!held) {
+        // Taken over: finishJobRun will be refused and log lease_lost once the run settles.
+        await run;
+        return;
+      }
+    }
+  }
+
   async function execute(lease: JobLease): Promise<void> {
     const name = lease.name as ScheduledJobName;
     const job = opts.jobs[name];
     const { everyMs, timeoutMs } = spec(name);
     const started = Date.now();
-    let timer: NodeJS.Timeout | undefined;
-    let errorCode: string | null = null;
-    try {
+    const abort = new AbortController();
+    const run: Promise<string | null> = (async () => {
       if (job === undefined) throw new Error('no job');
-      await Promise.race([
-        job.run(),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            reject(new JobTimeout());
-          }, timeoutMs);
-        }),
-      ]);
-    } catch (err) {
-      errorCode = err instanceof JobTimeout ? 'timeout' : outboxErrorCode(err);
-    } finally {
-      clearTimeout(timer);
+      await job.run(abort.signal);
+    })().then(
+      () => null,
+      (err: unknown) => (abort.signal.aborted ? 'timeout' : outboxErrorCode(err)),
+    );
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<'timed_out'>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('timed_out');
+      }, timeoutMs);
+    });
+    let errorCode = await Promise.race([run, timedOut]);
+    clearTimeout(timer);
+    if (errorCode === 'timed_out') {
+      abort.abort();
+      errorCode = 'timeout';
+      await holdLease(lease, name, run, started);
     }
     const durationMs = Date.now() - started;
     const owned = await opts.data.withSystemTxIfAny(
@@ -154,7 +235,7 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
             tx,
             idle,
             opts.owner,
-            (n) => Math.ceil(spec(n as ScheduledJobName).timeoutMs / 1000) + LEASE_MARGIN_SECONDS,
+            (n) => Math.ceil(spec(n as ScheduledJobName).timeoutMs / 1000) + marginSeconds,
           ),
         (l) => l.length,
       );
@@ -180,13 +261,32 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
     async settled() {
       while (running.size > 0) await Promise.allSettled([...running.values()]);
     },
-    async run(signal) {
-      if (names.length === 0) return;
-      await opts.data.withSystemTx(request('scheduler register'), (tx) =>
-        ensureJobRuns(tx, names, (n) =>
-          firstRunDelaySeconds(spec(n as ScheduledJobName).everyMs, random()),
-        ),
+    async checkStale() {
+      const specs = SCHEDULED_JOB_NAMES.map((n) => ({ name: n, everyMs: spec(n).everyMs }));
+      const stale = await opts.data.withSystemTxIfAny(
+        request('scheduler check'),
+        (tx) => staleJobRuns(tx, specs),
+        () => 0,
       );
+      for (const s of stale) {
+        opts.log.error('scheduled job is stale', {
+          event: SCHEDULER_STALE_EVENT,
+          component: s.name,
+          ageSeconds: s.ageSeconds,
+        });
+      }
+      opts.log.info('scheduler check', { event: SCHEDULER_CHECK_EVENT, count: stale.length });
+      return stale.map((s) => s.name);
+    },
+    async run(signal) {
+      if (names.length > 0) {
+        await opts.data.withSystemTx(request('scheduler register'), (tx) =>
+          ensureJobRuns(tx, names, (n) =>
+            firstRunDelaySeconds(spec(n as ScheduledJobName).everyMs, random()),
+          ),
+        );
+      }
+      let nextCheck = 0;
       while (!signal.aborted) {
         try {
           await scheduler.tick();
@@ -196,6 +296,18 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
             outcome: 'poll_failed',
             errorCode: outboxErrorCode(err),
           });
+        }
+        if (Date.now() >= nextCheck) {
+          nextCheck = Date.now() + checkMs;
+          try {
+            await scheduler.checkStale();
+          } catch (err) {
+            opts.log.error('scheduler check failed', {
+              event: SCHEDULER_CHECK_EVENT,
+              outcome: 'check_failed',
+              errorCode: outboxErrorCode(err),
+            });
+          }
         }
         await pause(tickMs, signal);
       }

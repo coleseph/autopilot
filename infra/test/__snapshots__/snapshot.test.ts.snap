@@ -7678,6 +7678,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySchedulerCheck03B733188": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerCheck188FA2F6B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerCheck2E57FE483": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySchedulerFailed0C9AD7BE6": {
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
@@ -7808,6 +7859,57 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
             ],
             "MetricName": "SchedulerRunOk",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale097A97453": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale17C5543FC": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale29399BB70": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
             "Unit": "None",
@@ -8523,24 +8625,18 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulerdiscoveryclosedjobsweepheartbeat5BEDEE07": {
+    "Observabilityschedulercheckmissing8AB625C6": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Scheduled job discovery.closed_job_sweep has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-discovery-closed-job-sweep-heartbeat",
+        "AlarmDescription": "No scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-check-missing",
         "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "discovery.closed_job_sweep",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
         "Namespace": "Autopilot/Workers",
         "Period": 900,
         "Statistic": "Sum",
@@ -8559,26 +8655,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulerprivacyaioptoutcheckheartbeat694284FC": {
+    "Observabilityschedulerstale278AA73E": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Scheduled job privacy.ai_optout_check has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-privacy-ai-optout-check-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.ai_optout_check",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-dev-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
         "Namespace": "Autopilot/Workers",
-        "Period": 86400,
+        "Period": 300,
         "Statistic": "Sum",
         "Tags": [
           {
@@ -8591,151 +8681,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacyaudiosweepheartbeat310C1E31": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.audio_sweep has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-privacy-audio-sweep-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.audio_sweep",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 900,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "ObservabilityschedulerprivacybreakglassreviewheartbeatD98655EC": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.breakglass_review has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-privacy-breakglass-review-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.breakglass_review",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 3600,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacydeletionschedulerheartbeat171D5CC5": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.deletion_scheduler has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-privacy-deletion-scheduler-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.deletion_scheduler",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 3600,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacyretentionpurgeheartbeat6C7A6067": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.retention_purge has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-dev-scheduler-privacy-retention-purge-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.retention_purge",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 86400,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
+        "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
@@ -19361,6 +19307,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::Logs::MetricFilter",
     },
+    "ObservabilitySchedulerCheck03B733188": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerCheck188FA2F6B": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerCheck2E57FE483": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.check" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerCheck",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "ObservabilitySchedulerFailed0C9AD7BE6": {
       "Properties": {
         "FilterPattern": "{ $.event = "scheduler.run" && $.outcome != "ok" }",
@@ -19491,6 +19488,57 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
             ],
             "MetricName": "SchedulerRunOk",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale097A97453": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputeApiLogsD9ACDEB7",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale17C5543FC": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputeWorkersLogs2D6EAA9D",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
+            "MetricNamespace": "Autopilot/Workers",
+            "MetricValue": "1",
+            "Unit": "None",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "ObservabilitySchedulerStale29399BB70": {
+      "Properties": {
+        "FilterPattern": "{ $.event = "scheduler.stale" }",
+        "LogGroupName": {
+          "Ref": "ComputePrivacyWorkersLogsC6077F77",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SchedulerStale",
             "MetricNamespace": "Autopilot/Workers",
             "MetricValue": "1",
             "Unit": "None",
@@ -20206,24 +20254,18 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulerdiscoveryclosedjobsweepheartbeat5BEDEE07": {
+    "Observabilityschedulercheckmissing8AB625C6": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Scheduled job discovery.closed_job_sweep has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-discovery-closed-job-sweep-heartbeat",
+        "AlarmDescription": "No scheduler check in 15 minutes (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-check-missing",
         "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "discovery.closed_job_sweep",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerCheck",
         "Namespace": "Autopilot/Workers",
         "Period": 900,
         "Statistic": "Sum",
@@ -20242,26 +20284,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "Observabilityschedulerprivacyaioptoutcheckheartbeat694284FC": {
+    "Observabilityschedulerstale278AA73E": {
       "Properties": {
         "AlarmActions": [
           {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Scheduled job privacy.ai_optout_check has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-privacy-ai-optout-check-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.ai_optout_check",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
+        "AlarmDescription": "A scheduled job has not completed in two periods; the log names it (T-703)",
+        "AlarmName": "autopilot-prod-scheduler-stale",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SchedulerStale",
         "Namespace": "Autopilot/Workers",
-        "Period": 86400,
+        "Period": 300,
         "Statistic": "Sum",
         "Tags": [
           {
@@ -20274,151 +20310,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacyaudiosweepheartbeat310C1E31": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.audio_sweep has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-privacy-audio-sweep-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.audio_sweep",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 900,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "ObservabilityschedulerprivacybreakglassreviewheartbeatD98655EC": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.breakglass_review has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-privacy-breakglass-review-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.breakglass_review",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 3600,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacydeletionschedulerheartbeat171D5CC5": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.deletion_scheduler has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-privacy-deletion-scheduler-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.deletion_scheduler",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 3600,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Observabilityschedulerprivacyretentionpurgeheartbeat6C7A6067": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "ObservabilityAlarmTopicF724909D",
-          },
-        ],
-        "AlarmDescription": "Scheduled job privacy.retention_purge has not completed in two periods (T-703)",
-        "AlarmName": "autopilot-prod-scheduler-privacy-retention-purge-heartbeat",
-        "ComparisonOperator": "LessThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "Job",
-            "Value": "privacy.retention_purge",
-          },
-        ],
-        "EvaluationPeriods": 2,
-        "MetricName": "SchedulerRunOk",
-        "Namespace": "Autopilot/Workers",
-        "Period": 86400,
-        "Statistic": "Sum",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "breaching",
+        "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },

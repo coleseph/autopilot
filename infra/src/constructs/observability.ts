@@ -16,9 +16,8 @@ import {
   QUEUE_STUCK_SECONDS,
   SECURITY_ALERTS,
   metricFilterPattern,
-  schedulerHeartbeat,
+  SCHEDULER_CHECK_MISSING_MINUTES,
 } from '@autopilot/observability/alert-rules';
-import { SCHEDULED_JOBS } from '@autopilot/contracts';
 import type { EnvConfig } from '../config.js';
 
 export interface ObservabilityProps {
@@ -196,6 +195,20 @@ export class Observability extends Construct {
       'SchedulerRunFailed',
       { dimensions: { Job: '$.component' } },
     );
+    // Stale-job checks (T-703 AC 2): the scheduler logs a check line every minute and a stale
+    // line per registered job without a success in two periods. Jobs not wired have no row.
+    filter(
+      'SchedulerCheck',
+      metricFilterPattern(METRIC_EVENTS.schedulerCheck),
+      NS.workers,
+      'SchedulerCheck',
+    );
+    filter(
+      'SchedulerStale',
+      metricFilterPattern(METRIC_EVENTS.schedulerStale),
+      NS.workers,
+      'SchedulerStale',
+    );
 
     filter(
       'KvUnavailable',
@@ -293,28 +306,36 @@ export class Observability extends Construct {
       statistic: 'Sum',
       period: Duration.minutes(5),
     });
-    // A missed heartbeat per scheduled job (T-703 AC 2): no successful run in two periods. No data
-    // counts as missed, so a job that stopped running at all alarms too.
-    for (const [job, spec] of Object.entries(SCHEDULED_JOBS)) {
-      const hb = schedulerHeartbeat(spec.everyMs);
-      alarm(
-        `scheduler-${job.replace(/[._]/g, '-')}-heartbeat`,
-        new cw.Metric({
-          namespace: NS.workers,
-          metricName: 'SchedulerRunOk',
-          dimensionsMap: { Job: job },
-          statistic: 'Sum',
-          period: Duration.minutes(hb.periodMinutes),
-        }),
-        {
-          threshold: 1,
-          periods: hb.periods,
-          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
-          missing: cw.TreatMissingData.BREACHING,
-          description: `Scheduled job ${job} has not completed in two periods (T-703)`,
-        },
-      );
-    }
+    // T-703 AC 2: a registered job has gone two periods without a success.
+    alarm(
+      'scheduler-stale',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerStale',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
+      },
+    );
+    // No scheduler has checked in: none is running, so no job runs and none can be found stale.
+    alarm(
+      'scheduler-check-missing',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SchedulerCheck',
+        statistic: 'Sum',
+        period: Duration.minutes(SCHEDULER_CHECK_MISSING_MINUTES),
+      }),
+      {
+        threshold: 1,
+        operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+        missing: cw.TreatMissingData.BREACHING,
+        description: `No scheduler check in ${String(SCHEDULER_CHECK_MISSING_MINUTES)} minutes (T-703)`,
+      },
+    );
 
     alarm('outbox-dead', outboxDead, {
       threshold: OUTBOX_DEAD_ALARM_THRESHOLD,

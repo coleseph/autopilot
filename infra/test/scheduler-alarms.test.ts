@@ -1,39 +1,57 @@
-/** T-703 AC 2: one missed-heartbeat alarm per scheduled job, breaching on missing data. */
-import { SCHEDULED_JOBS } from '@autopilot/contracts';
-import { schedulerHeartbeat } from '@autopilot/observability/alert-rules';
+/**
+ * T-703 AC 2: a stale scheduled job alarms, and so does a scheduler that stopped checking in. The
+ * stale check runs in the scheduler against registered jobs only, so a job not yet wired in a
+ * deployment never alarms (no per-job alarm breaching from the first deploy).
+ */
+import { SCHEDULER_CHECK_MISSING_MINUTES } from '@autopilot/observability/alert-rules';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { build } from './helpers.js';
 
-describe('scheduled job heartbeat alarms (T-703)', { timeout: 60_000 }, () => {
+type Props = Record<string, unknown>;
+
+describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
   const platform = build().stacks.dev.platform;
   const template = Template.fromStack(platform);
-  const alarms = template.findResources('AWS::CloudWatch::Alarm');
+  const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm')).map(
+    (a) => (a as { Properties: Props }).Properties,
+  );
+  const byMetric = (m: string) => alarms.filter((p) => p['MetricName'] === m);
 
-  it('every job in SCHEDULED_JOBS has a heartbeat alarm over two of its periods', () => {
-    for (const [job, spec] of Object.entries(SCHEDULED_JOBS)) {
-      const hb = schedulerHeartbeat(spec.everyMs);
-      const found = Object.values(alarms).filter((a) => {
-        const p = (a as { Properties: Record<string, unknown> }).Properties;
-        const dims = p['Dimensions'] as { Name: string; Value: string }[] | undefined;
-        return p['MetricName'] === 'SchedulerRunOk' && dims?.some((d) => d.Value === job);
-      });
-      expect(found, job).toHaveLength(1);
-      const p = (found[0] as { Properties: Record<string, unknown> }).Properties;
-      expect(p).toMatchObject({
-        ComparisonOperator: 'LessThanThreshold',
-        Threshold: 1,
-        TreatMissingData: 'breaching',
-        Period: hb.periodMinutes * 60,
-        EvaluationPeriods: hb.periods,
-      });
-      expect(hb.periodMinutes * 60_000 * hb.periods).toBeGreaterThanOrEqual(2 * spec.everyMs);
-    }
+  it('alarms on any stale job line, without breaching on missing data', () => {
+    const found = byMetric('SchedulerStale');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+      Threshold: 1,
+      TreatMissingData: 'notBreaching',
+    });
   });
 
-  it('counts long cadences in day-long periods', () => {
-    expect(schedulerHeartbeat(15 * 60_000)).toEqual({ periodMinutes: 15, periods: 2 });
-    expect(schedulerHeartbeat(24 * 3_600_000)).toEqual({ periodMinutes: 1440, periods: 2 });
-    expect(schedulerHeartbeat(7 * 24 * 3_600_000)).toEqual({ periodMinutes: 1440, periods: 14 });
+  it('alarms when no scheduler check arrives, breaching on missing data', () => {
+    const found = byMetric('SchedulerCheck');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      ComparisonOperator: 'LessThanThreshold',
+      Threshold: 1,
+      TreatMissingData: 'breaching',
+      Period: SCHEDULER_CHECK_MISSING_MINUTES * 60,
+    });
+  });
+
+  it('has no per-job heartbeat alarms', () => {
+    expect(byMetric('SchedulerRunOk')).toHaveLength(0);
+  });
+
+  it('feeds both alarms from metric filters on the log groups', () => {
+    const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
+      (f) => (f as { Properties: Props }).Properties,
+    );
+    for (const event of ['scheduler.check', 'scheduler.stale']) {
+      expect(
+        filters.some((f) => f['FilterPattern'] === `{ $.event = "${event}" }`),
+        event,
+      ).toBe(true);
+    }
   });
 });
