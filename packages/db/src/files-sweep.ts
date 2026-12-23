@@ -64,3 +64,14 @@ export async function bumpScanAttempts(tx: Tx, fileIds: readonly string[]): Prom
   );
   return res.rows[0]?.n ?? 0;
 }
+
+/**
+ * Queues a fresh `files.scan` row for each stalled scan (requested over an hour ago, still pending,
+ * under the cap) and moves its request time forward. Returns how many rows were newly queued.
+ */
+export async function requeueStalledScans(tx: Tx, limit: number): Promise<number> {
+  const res = await tx.execute<{ n: number }>(
+    sql`SELECT app_files_sweep_requeue(${Math.trunc(limit)}) AS n`,
+  );
+  return res.rows[0]?.n ?? 0;
+}
