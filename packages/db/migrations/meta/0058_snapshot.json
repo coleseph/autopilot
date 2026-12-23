@@ -1,5 +1,5 @@
 {
-  "id": "2fb6c726-1006-4dcf-815d-d359fd5d2bd5",
+  "id": "0b20091a-92e5-4d7c-a068-fde721286d64",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2781,6 +2781,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "staged_at": {
+          "name": "staged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "text_length": {
           "name": "text_length",
           "type": "integer",
@@ -2912,6 +2924,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "resume_imports_staging_ck": {
+          "name": "resume_imports_staging_ck",
+          "value": "(\"resume_imports\".\"wrapped_key\" is null) = (\"resume_imports\".\"staged_at\" is null) and (\"resume_imports\".\"wrapped_key\" is null or \"resume_imports\".\"enc_extracted_text\" is not null)"
+        },
         "resume_imports_status_ck": {
           "name": "resume_imports_status_ck",
           "value": "\"resume_imports\".\"status\" in ('queued', 'extracting', 'parsing', 'merging', 'review', 'done', 'failed')"

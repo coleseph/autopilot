@@ -42,6 +42,9 @@ export const fixtures: Record<string, RouteFixture> = {
   'agents.approveAction': { params: { actionId: R1 } },
   'agents.rejectAction': { params: { actionId: R1 } },
   'agents.executeAction': { params: { actionId: R1 } },
+  'insights.list': {},
+  'insights.accept': { params: { insightId: R1 } },
+  'insights.dismiss': { params: { insightId: R1 } },
   'practice.voiceStatus': {},
   'practice.voiceConsent': { body: { granted: true } },
   'contacts.list': {},
@@ -163,6 +166,7 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'files.complete': { params: { id: R1 } },
+  'files.get': { params: { id: R1 } },
   'files.download': { params: { id: R1 } },
 };
 

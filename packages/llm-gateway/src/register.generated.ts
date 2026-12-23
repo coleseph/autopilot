@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '6f268615d5e3128601d5d784280cf540925c324217a8990059d22ab747485aa7';
+export const REGISTER_HASH = '3fab0056d4de1cd0ceb61f7fdcb8338a9a491f8c4e957f5b5dd025082fe6c908';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -884,12 +884,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'resume_imports.id': { cls: 'S1', flags: '' },
   'resume_imports.name_check': { cls: 'S1', flags: '' },
   'resume_imports.prompt_version': { cls: 'S1', flags: '' },
+  'resume_imports.staged_at': { cls: 'S1', flags: '' },
   'resume_imports.stats': { cls: 'S1', flags: '' },
   'resume_imports.status': { cls: 'S1', flags: '' },
   'resume_imports.text_length': { cls: 'S1', flags: '' },
   'resume_imports.text_sha256': { cls: 'S1', flags: '' },
   'resume_imports.updated_at': { cls: 'S1', flags: '' },
   'resume_imports.user_id': { cls: 'S1', flags: '' },
+  'resume_imports.wrapped_key': { cls: 'S2', flags: 'K' },
   'saved_links.created_at': { cls: 'S1', flags: '' },
   'saved_links.id': { cls: 'S1', flags: '' },
   'saved_links.resolution_status': { cls: 'S1', flags: '' },

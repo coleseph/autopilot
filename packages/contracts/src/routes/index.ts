@@ -45,7 +45,7 @@ import {
   experienceItemDelete,
   experienceItemUpdate,
 } from './experience';
-import { filesComplete, filesCreateUpload, filesDownload } from './files';
+import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import {
   gmailActivity,
@@ -123,6 +123,7 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
+import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { notificationsSubscribePush, notificationsUnsubscribePush } from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
@@ -153,6 +154,7 @@ export const routes = {
   'experience.itemDelete': experienceItemDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
+  'files.get': filesGet,
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
@@ -181,6 +183,9 @@ export const routes = {
   'agents.approveAction': agentsActionApprove,
   'agents.rejectAction': agentsActionReject,
   'agents.executeAction': agentsActionExecute,
+  'insights.list': insightsList,
+  'insights.accept': insightsAccept,
+  'insights.dismiss': insightsDismiss,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,

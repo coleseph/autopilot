@@ -115,6 +115,11 @@ export const BootSchema = ConfigSchema.extend({
   GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
   /** Dedicated credentials key (TM-INB-01). Unset with local KMS: a local key. */
   KMS_CREDENTIALS_KEY_ID: optional(z.string().min(1)),
+  /**
+   * Import CMK (ADR-0026 amendment): the API only opens staged resume text, read-only, during the
+   * 24-hour review. Unset with local KMS: a local key; unset on AWS: staged text is unavailable.
+   */
+  KMS_IMPORT_KEY_ID: optional(z.string().min(1)),
   /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
   KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
 
@@ -199,7 +204,10 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
   if (cfg.DB_IAM_AUTH !== undefined && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   const usesAws =
-    has('KMS_DATA_KEY_ID') || GROUPS.storage.some(has) || has('KMS_CREDENTIALS_KEY_ID');
+    has('KMS_DATA_KEY_ID') ||
+    GROUPS.storage.some(has) ||
+    has('KMS_CREDENTIALS_KEY_ID') ||
+    has('KMS_IMPORT_KEY_ID');
   if (usesAws && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (groupEnabled(cfg, 'gmail') && has('KMS_DATA_KEY_ID') && !has('KMS_CREDENTIALS_KEY_ID'))

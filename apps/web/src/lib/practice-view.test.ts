@@ -56,7 +56,14 @@ describe('submitVoice (T-602 part 4b)', () => {
           expiresInSeconds: 300,
         });
       if (u.endsWith('/complete'))
-        return json({ fileId: '018f0000-0000-7000-8000-0000000000f1', status: 'clean' });
+        return json({ fileId: '018f0000-0000-7000-8000-0000000000f1', status: 'pending' });
+      if (u.includes('/v1/files/018f0000-0000-7000-8000-0000000000f1'))
+        return json({
+          fileId: '018f0000-0000-7000-8000-0000000000f1',
+          status: 'clean',
+          purpose: 'audio',
+          sizeBytes: 3,
+        });
       return json({
         id: '018f0000-0000-7000-8000-0000000000a1',
         mode: 'voice',
@@ -85,6 +92,7 @@ describe('submitVoice (T-602 part 4b)', () => {
       'POST https://api.test/v1/files/uploads',
       'PUT https://store.test/put',
       expect.stringMatching(/^POST .*\/complete$/),
+      expect.stringMatching(/^GET .*\/v1\/files\/018f0000-0000-7000-8000-0000000000f1$/),
       expect.stringMatching(/^POST .*\/answer$/),
     ]);
   });

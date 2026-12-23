@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1068 columns: 5 S3, 72 S2, 626 S1, 365 S0.
+96 tables, 1070 columns: 5 S3, 73 S2, 627 S1, 365 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -402,7 +402,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 
 Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
-The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).
+The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API only opens it to show sources during the 24 h review, then it is purged and sources answer expired.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -418,6 +418,8 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `name_check` | S1 |  | match \| mismatch \| not_found (AB-07) |
 | `stats` | S1 |  | jsonb counts only |
 | `prompt_version` | S1 |  |  |
+| `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge |
+| `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
