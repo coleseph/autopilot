@@ -8,10 +8,12 @@ import {
   deleteItem,
   patchFact,
   patchItem,
+  startImport,
   type ApiDeps,
   type ItemBody,
 } from '../../../lib/experience-api.js';
 import { dateFromInput, encodeIssues } from '../../../lib/experience-view.js';
+import { RESUME_MAX_BYTES, resumeType } from '../../../lib/resume-import-view.js';
 import { isId } from '../../../lib/profiles-view.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
@@ -117,4 +119,23 @@ export async function deleteFactAction(form: FormData): Promise<void> {
   const res = await deleteFact(await deps(), id);
   if (!res.ok) fail(res, id);
   go('notice=fact_deleted');
+}
+
+/** Resume import: the file goes to the API as the user's own upload; the bank fills in the background. */
+export async function importResumeAction(form: FormData): Promise<void> {
+  await requireSession();
+  const file = form.get('resume');
+  if (!(file instanceof File) || file.size === 0 || file.size > RESUME_MAX_BYTES)
+    go('error=import_type');
+  const type = resumeType(file.name);
+  if (type === null) go('error=import_type');
+  const res = await startImport(await deps(), {
+    filename: file.name,
+    contentType: type.contentType,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  });
+  if (!res.ok) go(`error=${res.reason}`);
+  if (res.value.status === 'not_clean') go('error=import_not_clean');
+  if (res.value.status === 'still_checking') go('error=import_checking');
+  go(`import=${res.value.importId}`);
 }

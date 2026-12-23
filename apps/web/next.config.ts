@@ -21,7 +21,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Next 16.5 writes AGENTS.md into the app on `next dev`; keep the tree clean (T-701 dev:stack).
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // Resume imports post a file (4 MB at most) to a server action; the default limit is 1 MB.
+  experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: '5mb' } },
   // No next/image: avoids the optional sharp/libvips (LGPL) dependency, which the licence gate refuses.
   images: { unoptimized: true },
   // Workspace packages export TypeScript sources.
