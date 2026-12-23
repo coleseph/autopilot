@@ -48,7 +48,7 @@ CREATE FUNCTION app_worker_slot_acquire(p_role text, p_holder text, p_max intege
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.ops_metrics = '' SET app.enrich_demand = ''
 AS $$
 DECLARE
   s integer;
@@ -89,7 +89,7 @@ CREATE FUNCTION app_worker_slot_renew(p_role text, p_slot integer, p_lease_id uu
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.ops_metrics = '' SET app.enrich_demand = ''
 AS $$
 DECLARE
   v_until timestamptz;
@@ -117,7 +117,7 @@ CREATE FUNCTION app_worker_slot_release(p_role text, p_slot integer, p_lease_id 
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.ops_metrics = '' SET app.enrich_demand = ''
 AS $$
 DECLARE
   v_n integer;
@@ -143,7 +143,7 @@ CREATE FUNCTION app_worker_slot_sweep_claim(p_role text, p_holder text, p_lease_
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.ops_metrics = '' SET app.enrich_demand = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'worker_slots' THEN
@@ -183,7 +183,7 @@ CREATE FUNCTION app_worker_slot_sweep_finish(p_role text, p_slot integer, p_leas
   SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
-  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.ops_metrics = '' SET app.enrich_demand = ''
 AS $$
 DECLARE
   v_n integer;
