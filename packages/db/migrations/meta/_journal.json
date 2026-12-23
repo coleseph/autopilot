@@ -477,6 +477,13 @@
       "when": 1798053230215,
       "tag": "0071_t732_unsubscribe_ready",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798059900000,
+      "tag": "0072_t702_worker_slots",
+      "breakpoints": true
     }
   ]
 }

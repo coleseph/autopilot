@@ -215,6 +215,16 @@ export {
   type StaleJobSpec,
 } from './job-runs.js';
 export {
+  acquireWorkerSlot,
+  claimOrphanSlot,
+  finishOrphanSweep,
+  releaseWorkerSlot,
+  renewWorkerSlot,
+  SLOT_HOLDER_MARGIN_SECONDS,
+  SLOT_TAKEOVER_GRACE_SECONDS,
+  type SlotLease,
+} from './worker-slots.js';
+export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,
   PoolAuthError,

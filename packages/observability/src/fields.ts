@@ -36,6 +36,8 @@ export const SAFE_KEYS = [
   'enqueued',
   'skippedInactive',
   'skippedBudget',
+  // T-702: the worker slot number (a small integer) on worker.slot.* lines.
+  'slot',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

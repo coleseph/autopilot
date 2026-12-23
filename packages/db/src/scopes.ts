@@ -159,6 +159,13 @@ export const SYSTEM_SCOPES = {
    */
   job_scheduler: { subject: 'none', description: 'Claim and record scheduled job runs' },
   /**
+   * Worker slots (T-702): a worker task leases a slot number and runs DBOS under that slot's executor
+   * id; a sweep recovers slots nobody holds. Only the app_worker_slot_* SECURITY DEFINER functions
+   * (migration 0072) touch worker_slots; the worker role has no privilege on it. Names, numbers and
+   * timings only.
+   */
+  worker_slots: { subject: 'none', description: 'Lease worker slots and recover orphaned ones' },
+  /**
    * Seed and version the global question intent catalog, and read the exemplar review queue
    * (T-205). Cross-user access is only the aggregate function app_intent_exemplar_candidates
    * (migration 0007); the scope cannot read observation rows.

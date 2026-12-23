@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -664,6 +665,36 @@ export const jobRuns = pgTable(
     check(
       'job_runs_locked_by_token',
       sql`${t.lockedBy} IS NULL OR ${t.lockedBy} ~ '^[A-Za-z0-9_.:-]{1,128}$'`,
+    ),
+  ],
+);
+
+/**
+ * worker_slots (system, T-702 executor identity). One row per (worker role, slot number): which task
+ * holds the slot's lease and until when. A task runs DBOS under its slot's executor id; a slot nobody
+ * takes again is recovered by a sweep. No RLS and no privilege for the worker role: only the
+ * `app_worker_slot_*` SECURITY DEFINER functions (system scope `worker_slots`) touch it. Names,
+ * numbers, task tokens and timings only. Retention: kept (a handful of rows per role).
+ */
+export const workerSlots = pgTable(
+  'worker_slots',
+  {
+    role: text('role').notNull(), // S0: general | privacy
+    slot: integer('slot').notNull(), // S0
+    holder: text('holder'), // S0: worker task id holding the lease; null when free
+    leaseId: uuid('lease_id'), // S0: fencing token of the current lease
+    leaseUntil: timestamp('lease_until', TZ).notNull(), // S0
+    lastSeenAt: timestamp('last_seen_at', TZ).defaultNow().notNull(), // S0
+    sweptAt: timestamp('swept_at', TZ), // S0: when a sweep last recovered this slot's workflows
+    ...timestamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.role, t.slot], name: 'worker_slots_pk' }),
+    check('worker_slots_role_token', sql`${t.role} ~ '^[a-z]{1,16}$'`),
+    check('worker_slots_slot_range', sql`${t.slot} BETWEEN 0 AND 63`),
+    check(
+      'worker_slots_holder_token',
+      sql`${t.holder} IS NULL OR ${t.holder} ~ '^[A-Za-z0-9_.:-]{1,128}$'`,
     ),
   ],
 );

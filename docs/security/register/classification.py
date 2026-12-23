@@ -452,6 +452,12 @@ table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled jo
     ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
     ("created_at", "S0"), ("updated_at", "S0")],
     rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
+table("worker_slots", "Platform", "system", "T-702", "kept (a handful of rows per worker role)", [
+    ("role", "S0", "", "worker role token (general, privacy)"), ("slot", "S0"),
+    ("holder", "S0", "", "worker task id holding the lease"), ("lease_id", "S0", "", "fencing token of the current lease"),
+    ("lease_until", "S0"), ("last_seen_at", "S0"), ("swept_at", "S0", "", "when a sweep last recovered this slot's workflows"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=False, note="Executor slots (T-702): no RLS and no privilege for the worker role; only the app_worker_slot_* SECURITY DEFINER functions under system scope worker_slots touch it. No user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),

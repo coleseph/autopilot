@@ -1,5 +1,5 @@
 {
-  "id": "f14cec04-b94d-4d3d-9979-27e144a920ca",
+  "id": "d3c4f8a9-1e5a-4c7b-9868-e1c8bda7e242",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -13698,6 +13698,97 @@
         "usage_ledger_meter_state_ck": {
           "name": "usage_ledger_meter_state_ck",
           "value": "\"usage_ledger\".\"meter_state\" IN ('pending', 'sent', 'local', 'expired', 'voided')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.worker_slots": {
+      "name": "worker_slots",
+      "schema": "",
+      "columns": {
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "holder": {
+          "name": "holder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "swept_at": {
+          "name": "swept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "worker_slots_pk": {
+          "name": "worker_slots_pk",
+          "columns": [
+            "role",
+            "slot"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "worker_slots_role_token": {
+          "name": "worker_slots_role_token",
+          "value": "\"worker_slots\".\"role\" ~ '^[a-z]{1,16}$'"
+        },
+        "worker_slots_slot_range": {
+          "name": "worker_slots_slot_range",
+          "value": "\"worker_slots\".\"slot\" BETWEEN 0 AND 63"
+        },
+        "worker_slots_holder_token": {
+          "name": "worker_slots_holder_token",
+          "value": "\"worker_slots\".\"holder\" IS NULL OR \"worker_slots\".\"holder\" ~ '^[A-Za-z0-9_.:-]{1,128}$'"
         }
       },
       "isRLSEnabled": false

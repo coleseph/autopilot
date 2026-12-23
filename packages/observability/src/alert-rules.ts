@@ -81,6 +81,10 @@ export const METRIC_EVENTS = {
   schedulerCheck: 'scheduler.check',
   /** A registered scheduled job has not succeeded in two periods (T-703 AC 2). */
   schedulerStale: 'scheduler.stale',
+  /** A task took over a worker slot nobody held and recovered its workflows (T-702); alarmed by rate. */
+  workerSlotRecovered: 'worker.slot.recovered',
+  /** A task lost its slot lease and stopped itself (T-702); alarms at the first one. */
+  workerSlotLost: 'worker.slot.lost',
   /** A deployed service turned one of its scheduled jobs off for missing config (T-703). */
   schedulerDisabled: 'scheduler.disabled',
   /**
