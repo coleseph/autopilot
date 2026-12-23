@@ -327,7 +327,7 @@ export async function saveMatches(
   profileId: string,
   scored: readonly { jobId: string; result: ScoredResult; lane: LaneDecision }[],
   filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
-): Promise<{ upserted: number; filteredExisting: number }> {
+): Promise<{ upserted: number; filteredExisting: number; removedClosed: number }> {
   // The FK ignores RLS: the profile must be the caller's own, checked in this transaction.
   const own = await tx.execute(sql`
     SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
@@ -369,7 +369,13 @@ export async function saveMatches(
         AND status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
-  return { upserted: scored.length, filteredExisting };
+  // T-705 section 6: a closed job leaves the profile's matches on the next run. The queue already
+  // hides it; this keeps the table to open jobs (closed jobs are never recalled, so never re-added).
+  const closed = await tx.execute(sql`
+    DELETE FROM matches m USING jobs j
+    WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
+      AND j.id = m.job_id AND j.closed_at IS NOT NULL`);
+  return { upserted: scored.length, filteredExisting, removedClosed: closed.rowCount ?? 0 };
 }
 
 export interface MatchRow {
@@ -394,18 +400,90 @@ export async function listMatches(
 
 /**
  * Asks the match worker to rescore one profile. `bucket` coalesces bursts (e.g. the hour of a
- * preferences edit, or the discovery run id): one workflow per profile per bucket.
+ * preferences edit, or the discovery run id): one workflow per profile per bucket. False when
+ * that bucket already has its row.
  */
 export async function enqueueMatchRefresh(
   tx: Tx,
   userId: string,
   profileId: string,
   bucket: string,
-): Promise<void> {
-  await enqueueOutbox(tx, {
+): Promise<boolean> {
+  return enqueueOutbox(tx, {
     userId,
     topic: 'workflow.match_profile',
     payload: { userId, profileId },
     idempotencyKey: `match_profile:${profileId}:${bucket}`,
   });
+}
+
+/**
+ * Marks profiles as needing a fresh match run (T-705 D1). Edits call this in their own user
+ * transaction instead of enqueueing: the fan-out job turns "requested" into at most one run per
+ * profile per hour. `'all'` stamps every active profile of the user (user-wide inputs such as the
+ * experience bank). Returns how many profiles were stamped.
+ */
+export async function requestMatchRefresh(
+  tx: Tx,
+  userId: string,
+  profileIds: readonly string[] | 'all',
+): Promise<number> {
+  if (profileIds !== 'all' && profileIds.length === 0) return 0;
+  const which =
+    profileIds === 'all'
+      ? sql``
+      : sql`AND id IN (${sql.join(
+          profileIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`;
+  const res = await tx.execute(sql`
+    UPDATE profiles SET match_requested_at = now()
+    WHERE user_id = ${userId} AND archived_at IS NULL ${which}`);
+  return res.rowCount ?? 0;
+}
+
+/**
+ * Onboarding's immediate first run (T-705 D2): one outbox row per active profile, bucket
+ * `onboarding` (so once per profile ever), and `match_enqueued_at` stamped so the fan-out adds no
+ * second run that hour. Returns how many profiles were enqueued.
+ */
+export async function enqueueOnboardingMatches(tx: Tx, userId: string): Promise<number> {
+  const profiles = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM profiles WHERE user_id = ${userId} AND archived_at IS NULL ORDER BY id`);
+  const enqueued: string[] = [];
+  for (const p of profiles.rows)
+    if (await enqueueMatchRefresh(tx, userId, p.id, 'onboarding')) enqueued.push(p.id);
+  if (enqueued.length > 0)
+    await tx.execute(sql`
+      UPDATE profiles SET match_enqueued_at = now()
+      WHERE user_id = ${userId} AND id IN (${sql.join(
+        enqueued.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`);
+  return enqueued.length;
+}
+
+/** The database's transaction start time, in ms: a match run's start for `markMatched`. */
+export async function matchRunStartMs(tx: Tx): Promise<number> {
+  const res = await tx.execute<{ ms: string }>(
+    sql`SELECT (extract(epoch FROM now()) * 1000)::bigint::text AS ms`,
+  );
+  return Number(res.rows[0]?.ms);
+}
+
+/**
+ * Records a finished run (T-705 D8): `last_matched_at` is the run's start, so a job enriched while
+ * the run was going still counts as new for the next fan-out. Never moves backwards.
+ */
+export async function markMatched(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  startedAtMs: number,
+): Promise<void> {
+  await tx.execute(sql`
+    UPDATE profiles
+    SET last_matched_at = greatest(coalesce(last_matched_at, '-infinity'),
+                                   to_timestamp(${startedAtMs}::double precision / 1000))
+    WHERE id = ${profileId} AND user_id = ${userId}`);
 }

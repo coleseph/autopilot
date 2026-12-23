@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-96 tables, 1054 columns: 5 S3, 72 S2, 621 S1, 356 S0.
+96 tables, 1058 columns: 5 S3, 72 S2, 625 S1, 356 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,6 +143,7 @@ Contact fields are fill-plan inputs; tailoring prompts use placeholders, not val
 | `status` | S1 |  | active \| disabled \| pending_deletion |
 | `auth_link_pending` | S1 |  | true while an identity link awaits user confirmation (T-103 S4) |
 | `deleted_at` | S1 |  |  |
+| `last_active_at` | S1 |  | UTC day of the last authenticated request, written at most once a day (T-705) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -235,6 +236,9 @@ Owner **user** · RLS **yes** · item T-202 · retention: until the user deletes
 | `contact_email_override` | S2 | N |  |
 | `archived_at` | S1 |  |  |
 | `cover_template_approved_at` | S1 |  | set when the user approves the first cover letter written for this profile (T-403) |
+| `match_requested_at` | S1 |  | set by an edit that changes match inputs; the fan-out turns it into a run (T-705) |
+| `match_enqueued_at` | S1 |  | set by the match fan-out when it enqueues a run (T-705) |
+| `last_matched_at` | S1 |  | start time of the last match run (T-705) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
