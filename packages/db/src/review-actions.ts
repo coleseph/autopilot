@@ -67,7 +67,29 @@ export async function saveDraftEdit(tx: Tx, edit: DraftEdit): Promise<number> {
  RETURNING version`);
   const v = res.rows[0]?.version;
   if (v === undefined) throw new Error('draft missing after it was locked');
+  await refreshCitedFactIds(tx, edit.applicationId);
   return v;
+}
+
+/**
+ * T-704: the approval fingerprint covers the facts a draft cites, so an edit restores
+ * `cited_fact_ids` from what the draft now says: every `factIds` entry anywhere in the stored resume
+ * and letter (the letter kept or replaced). The column has no foreign key, so only the draft owner's
+ * own facts are kept; an id that names another user's fact, or no fact, is dropped.
+ */
+export async function refreshCitedFactIds(tx: Tx, applicationId: string): Promise<void> {
+  await tx.execute(sql`
+    UPDATE application_drafts d
+       SET cited_fact_ids = ARRAY(
+             SELECT f.id FROM experience_facts f
+              WHERE f.user_id = d.user_id
+                AND f.id::text IN (
+                      SELECT jsonb_path_query(d.resume, 'lax $.**.factIds[*]') #>> '{}'
+                      UNION
+                      SELECT jsonb_path_query(coalesce(d.cover_letter, 'null'::jsonb),
+                                              'lax $.**.factIds[*]') #>> '{}')
+              ORDER BY f.id)
+     WHERE d.application_id = ${applicationId}`);
 }
 
 export interface KeyedEvent {
