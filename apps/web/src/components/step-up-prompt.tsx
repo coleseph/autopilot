@@ -1,4 +1,5 @@
 import { Button, Card } from '@autopilot/ui';
+import type { ReactNode } from 'react';
 
 interface Props {
   readonly title: string;
@@ -11,6 +12,8 @@ interface Props {
   readonly resume: (form: FormData) => Promise<void>;
   readonly confirmLabel: string;
   readonly danger?: boolean;
+  /** Extra fields of the resumed action (a hidden id, or a typed confirmation), inside the code form. */
+  readonly children?: ReactNode;
 }
 
 /**
@@ -31,6 +34,7 @@ export function StepUpPrompt(p: Props) {
       ) : (
         <form action={p.resume}>
           <input type="hidden" name="challenge" value={p.challenge} />
+          {p.children}
           <label>
             Code from your authenticator app{' '}
             <input

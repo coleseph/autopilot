@@ -20,7 +20,13 @@ import {
   createInMemoryFlagStore,
   type FlagDefinition,
 } from '@autopilot/config';
-import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
+import {
+  AwsKms,
+  ImportKeyService,
+  LocalKms,
+  UserKeyring,
+  type KeyManagementService,
+} from '@autopilot/crypto';
 import { createDataAccess, createWrappedKeyStore, poolAuthFromEnv } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
@@ -61,7 +67,6 @@ import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
-import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
@@ -141,6 +146,7 @@ function buildKeys(ctx: Ctx): Keys {
   let kms: KeyManagementService;
   let dataKeyId: string;
   let credentialsKeyId = cfg.KMS_CREDENTIALS_KEY_ID;
+  let importKeyId = cfg.KMS_IMPORT_KEY_ID;
   let notifyKeyId = cfg.KMS_NOTIFY_KEY_ID;
   if (cfg.KMS_DATA_KEY_ID !== undefined) {
     kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
@@ -154,6 +160,7 @@ function buildKeys(ctx: Ctx): Keys {
     dataKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, 'data');
     credentialsKeyId ??=
       seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
+    importKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'import');
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
   }
   const keyring = new UserKeyring({
@@ -161,7 +168,7 @@ function buildKeys(ctx: Ctx): Keys {
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
   });
-  return { kms, keyring, credentialsKeyId, notifyKeyId };
+  return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId };
 }
 
 /**
@@ -243,15 +250,8 @@ function buildStorage(ctx: Ctx) {
     localOnly(ctx, 'the in-memory object store', 'memory-object-store');
     store = createMemoryObjectStore(cfg.ENV);
   }
-  let scanner: Scanner;
-  if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
-    scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
-  } else {
-    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
-    scanner = createEicarScanner();
-  }
   const filesRepo = createDrizzleFilesRepo(ctx.data);
-  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store, scanner }) };
+  return { store, filesRepo, files: createFilesService({ repo: filesRepo, store }) };
 }
 
 /** T-604: suppression must work wherever outreach does. */
@@ -323,12 +323,23 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     auth,
     principals: createPrincipalResolver(auth),
     ...{ files, filesRepo, answers },
-    experience: createExperienceService({ db, keys: keyring, logger: obs }),
+    experience: createExperienceService({
+      db,
+      ...(keys.importKeyId === undefined
+        ? {}
+        : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
+      logger: obs,
+    }),
     profiles: createProfilesService(),
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),
-    notifications: createNotificationsService({ db, kms: keys.kms, notifyKeyId: keys.notifyKeyId }),
+    notifications: createNotificationsService({
+      db,
+      kms: keys.kms,
+      notifyKeyId: keys.notifyKeyId,
+      vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
+    }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),

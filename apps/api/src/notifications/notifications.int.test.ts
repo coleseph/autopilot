@@ -153,6 +153,86 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push subscriptions (real Post
     expect(audit.rowCount).toBe(1);
   });
 
+  describe('preferences (part 4)', () => {
+    const SAVE = {
+      kinds: [{ kind: 'needs_you', email: false, push: true }],
+      digestHour: 17,
+      quiet: { enabled: false, start: '23:30', end: '06:15' },
+      timezone: 'Europe/Berlin',
+    };
+    const get = (user: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/notifications/prefs',
+        headers: { 'x-test-user': user },
+      });
+    const put = (user: string, body: object) =>
+      app.inject({
+        method: 'PUT',
+        url: '/v1/notifications/prefs',
+        headers: { 'x-test-user': user, 'x-csrf-token': 'csrf-1' },
+        payload: body,
+      });
+
+    it('returns the defaults before anything is saved', async () => {
+      const res = await get(A);
+      expect(res.statusCode, res.body).toBe(200);
+      const view = res.json<{ timezone: string; digestHour: number; kinds: { kind: string }[] }>();
+      expect(view.timezone).toBe('UTC');
+      expect(view.digestHour).toBe(8);
+      expect(view.kinds).toHaveLength(6);
+    });
+
+    it('saves, reads back, stores the shape the delivery pipeline reads, and audits', async () => {
+      const res = await put(A, SAVE);
+      expect(res.statusCode, res.body).toBe(200);
+      const view = res.json<{ kinds: { kind: string; email: boolean; push: boolean }[] }>();
+      expect(view.kinds.find((k) => k.kind === 'needs_you')).toMatchObject({
+        email: false,
+        push: true,
+      });
+      const row = await tdb.pool.query<{ notification_prefs: unknown; timezone: string }>(
+        'SELECT notification_prefs, timezone FROM user_settings WHERE user_id = $1',
+        [A],
+      );
+      expect(row.rows[0]?.timezone).toBe('Europe/Berlin');
+      expect(row.rows[0]?.notification_prefs).toEqual({
+        kinds: { needs_you: { email: false, push: true } },
+        digestHour: 17,
+      });
+      const audit = await tdb.pool.query(
+        "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'notify.prefs_changed'",
+        [A],
+      );
+      expect(audit.rowCount).toBe(1);
+      // A second save updates the one row.
+      expect((await put(A, { ...SAVE, digestHour: 6 })).statusCode).toBe(200);
+      const count = await tdb.pool.query('SELECT 1 FROM user_settings WHERE user_id = $1', [A]);
+      expect(count.rowCount).toBe(1);
+    });
+
+    it('keeps one user’s settings from another', async () => {
+      const res = await get(B);
+      expect(res.json<{ timezone: string }>().timezone).toBe('UTC');
+    });
+
+    it('refuses a bad zone and an account kind', async () => {
+      expect((await put(A, { ...SAVE, timezone: 'Mars/Base' })).statusCode).toBe(400);
+      const account = { ...SAVE, kinds: [{ kind: 'billing_blocked', email: false, push: false }] };
+      expect((await put(A, account)).statusCode).toBe(400);
+    });
+
+    it('serves the VAPID public key, null when unset', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/notifications/vapid-public-key',
+        headers: { 'x-test-user': A },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json<{ publicKey: string | null }>().publicKey).toBeNull();
+    });
+  });
+
   it('fails closed when no notify key is configured', async () => {
     const db = { withUserTx: data.withUserTx.bind(data), ping: () => Promise.resolve() };
     const svc = createNotificationsService({ db, kms, notifyKeyId: undefined });

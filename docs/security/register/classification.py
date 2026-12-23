@@ -137,8 +137,10 @@ table("resume_imports", "Experience", "user", "T-203", KEEP, U(
     ("extractor_version", "S1"), ("text_sha256", "S1", "", "of the normalized text; equal hash short-circuits re-parsing"),
     ("enc_extracted_text", "S2", "EFU", "normalized resume text; fact spans index into the decrypted string"),
     ("text_length", "S1"), ("name_check", "S1", "", "match | mismatch | not_found (AB-07)"),
-    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1")),
-    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed).")
+    ("stats", "S1", "", "jsonb counts only"), ("prompt_version", "S1"),
+    ("wrapped_key", "S2", "K", "per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge"),
+    ("staged_at", "S1", "", "when the text was staged under the import key; purged 24 h later")),
+    note="The model sees only a redacted copy (contact details, name line and S3-shaped lines removed). The worker stages the text under a per-import key (ADR-0026 amendment); the API only opens it to show sources during the 24 h review, then it is purged and sources answer expired.")
 table("voice_profile", "Experience", "user", "T-209", KEEP, U(
     ("sample_file_ids", "S1", "P"), ("style_features", "S1", "F", "jsonb"), ("banned_phrases", "S1", "F")))
 
@@ -438,6 +440,13 @@ table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
     ("trace_id", "S1")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
+table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
+    ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),
+    ("locked_until", "S0"), ("lease_id", "S0", "", "fencing token of the current claim"),
+    ("last_started_at", "S0"), ("last_ok_at", "S0"),
+    ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),

@@ -57,6 +57,9 @@ configured` with what stays off):
   `notify.ses_events` job drains the bounce queue. With none, dev and test deliver to memory and any
   other environment leaves the `notify.*` topics unhandled (`notify.*` in the boot warning); the
   outbox keeps the rows. See `notify-mail.md`.
+  Outside prod the senders reach only test recipients: `NOTIFY_ALLOW_EMAILS` (addresses or
+  `@domain`, comma list) for email and `NOTIFY_ALLOW_USER_IDS` (user ids) for push. Unset means
+  nobody; a malformed entry stops the boot. Prod ignores both.
 
 ## Account deletion hooks (T-701 part 1e)
 
@@ -76,9 +79,11 @@ and it is retried.
 ## Refused on purpose
 
 - `LLM_MODE=record` in any worker (it is for the eval harness).
-- Resume import is composed fail-closed: the general role cannot unwrap a DEK, so
-  every import ends `extraction_failed` without reading the file, until the
-  dedicated import key lands (watchdog decision, option b).
+- Resume import is composed fail-closed: every import ends `extraction_failed`
+  without reading the file. The key side exists (ADR-0026 amendment: a per-import
+  staging key under the import CMK, `workflow.resume_import_purge` drops staged
+  text after 24 hours, the API moves it to the user's DEK when the user opens it).
+  The worker's S3 file read and sandbox Lambda call are the remaining step.
 - The Auto submit workflow (`workflow.submit`) is in `UNCONSUMED_TOPICS` (owner
   T-409) until the ECS runner launcher and `autoAvailable` exist; Auto is off for
   everyone (`auto_runner`) until then.

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e3f0461a9aed55e5b1472830a24814c87e48ec1da9ad79cab50eaab05d0ae03e';
+export const REGISTER_HASH = 'ae222ab5b917d72f5bce377c25e550e0df0ded48fc00135420240a75c02064cb';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -514,6 +514,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'job_requirements.text': { cls: 'S0', flags: 'U' },
   'job_requirements.updated_at': { cls: 'S0', flags: '' },
   'job_requirements.years': { cls: 'S0', flags: '' },
+  'job_runs.created_at': { cls: 'S0', flags: '' },
+  'job_runs.due_at': { cls: 'S0', flags: '' },
+  'job_runs.last_error_code': { cls: 'S0', flags: '' },
+  'job_runs.last_ok_at': { cls: 'S0', flags: '' },
+  'job_runs.last_started_at': { cls: 'S0', flags: '' },
+  'job_runs.lease_id': { cls: 'S0', flags: '' },
+  'job_runs.locked_by': { cls: 'S0', flags: '' },
+  'job_runs.locked_until': { cls: 'S0', flags: '' },
+  'job_runs.name': { cls: 'S0', flags: '' },
+  'job_runs.updated_at': { cls: 'S0', flags: '' },
   'job_sources.created_at': { cls: 'S0', flags: '' },
   'job_sources.enabled': { cls: 'S0', flags: '' },
   'job_sources.id': { cls: 'S0', flags: '' },
@@ -883,12 +893,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'resume_imports.id': { cls: 'S1', flags: '' },
   'resume_imports.name_check': { cls: 'S1', flags: '' },
   'resume_imports.prompt_version': { cls: 'S1', flags: '' },
+  'resume_imports.staged_at': { cls: 'S1', flags: '' },
   'resume_imports.stats': { cls: 'S1', flags: '' },
   'resume_imports.status': { cls: 'S1', flags: '' },
   'resume_imports.text_length': { cls: 'S1', flags: '' },
   'resume_imports.text_sha256': { cls: 'S1', flags: '' },
   'resume_imports.updated_at': { cls: 'S1', flags: '' },
   'resume_imports.user_id': { cls: 'S1', flags: '' },
+  'resume_imports.wrapped_key': { cls: 'S2', flags: 'K' },
   'saved_links.created_at': { cls: 'S1', flags: '' },
   'saved_links.id': { cls: 'S1', flags: '' },
   'saved_links.resolution_status': { cls: 'S1', flags: '' },

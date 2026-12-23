@@ -3,6 +3,7 @@ import {
   defineContract,
   strict,
   Id,
+  resolveNotificationPrefs,
   type Profile,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -14,7 +15,6 @@ import type { InsightsService } from '../src/insights/types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
-import { createEicarScanner } from '@autopilot/files';
 import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
@@ -119,6 +119,15 @@ export const fakeSupport: SupportService = {
 export const fakeNotifications: NotificationsService = {
   subscribePush: () => Promise.resolve({ id: R1 }),
   unsubscribePush: () => Promise.resolve({ removed: true }),
+  getPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  setPrefs: () =>
+    Promise.resolve(
+      resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),
+    ),
+  vapidKey: () => ({ publicKey: null }),
 };
 
 /** Static voice service for route-level tests; the real one is exercised in voice.int.test.ts. */
@@ -485,7 +494,8 @@ export const fakeExperience: ExperienceService = {
   ownsItem: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   bank: () =>
     Promise.resolve({ items: [], otherFacts: [], projects: [], skills: [], latestImportId: null }),
-  factSource: () => Promise.resolve({ importId: R1, before: '', quote: 'q', after: '' }),
+  factSource: () =>
+    Promise.resolve({ status: 'available', importId: R1, before: '', quote: 'q', after: '' }),
   updateFact: () => Promise.resolve(FAKE_FACT),
   deleteFact: () => Promise.resolve(),
   createFact: () => Promise.resolve(FAKE_FACT),
@@ -514,7 +524,6 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     files: createFilesService({
       repo: filesRepo,
       store: new MemoryObjectStore(),
-      scanner: createEicarScanner(),
     }),
     config: testConfig(),
     auth: createTestAuth().services,

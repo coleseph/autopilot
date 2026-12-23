@@ -75,6 +75,12 @@ export const METRIC_EVENTS = {
   outboxFailed: 'outbox.failed',
   /** One line per outbox row that went dead (T-711); alarms at the first one. */
   outboxDead: 'outbox.dead',
+  /** One line per scheduled job run (T-703): job (component), outcome, duration, error code. */
+  schedulerRun: 'scheduler.run',
+  /** Each scheduler task logs one per minute (T-703); alarms when none arrive. */
+  schedulerCheck: 'scheduler.check',
+  /** A registered scheduled job has not succeeded in two periods (T-703 AC 2). */
+  schedulerStale: 'scheduler.stale',
   /**
    * T-717: SES refused to send for a reason about our account or setup (paused, suspended, an
    * unverified sender), not about one message. Mail is held and retried; the first one alarms.
@@ -89,6 +95,12 @@ export const METRIC_EVENTS = {
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
 } as const;
+
+/**
+ * The scheduler checks for stale jobs every minute in every worker task. When no check line
+ * arrives for this many minutes, no scheduler is running anywhere (T-703 AC 2).
+ */
+export const SCHEDULER_CHECK_MISSING_MINUTES = 15;
 
 /** T-714 §6.4: alarm when a host class stays above this share of its hourly cap for 3 hours. */
 export const CRAWL_BUDGET_USED_ALARM_RATIO = 0.8;

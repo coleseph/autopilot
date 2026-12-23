@@ -2055,19 +2055,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "importId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": { "type": "string", "const": "available" },
+                        "importId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "before": { "type": "string" },
+                        "quote": { "type": "string" },
+                        "after": { "type": "string" }
+                      },
+                      "required": ["status", "importId", "before", "quote", "after"],
+                      "additionalProperties": false
                     },
-                    "before": { "type": "string" },
-                    "quote": { "type": "string" },
-                    "after": { "type": "string" }
-                  },
-                  "required": ["importId", "before", "quote", "after"],
-                  "additionalProperties": false
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": { "type": "string", "const": "expired" },
+                        "importId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": ["status", "importId"],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               }
             }
@@ -2968,6 +2986,65 @@
                     "status": { "type": "string", "enum": ["pending", "clean", "quarantined"] }
                   },
                   "required": ["fileId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web"],
+          "resource": "file",
+          "idParam": "id"
+        }
+      }
+    },
+    "/v1/files/{id}": {
+      "get": {
+        "operationId": "files.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fileId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": { "type": "string", "enum": ["pending", "clean", "quarantined"] },
+                    "purpose": { "type": "string", "maxLength": 40 },
+                    "sizeBytes": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["fileId", "status", "purpose", "sizeBytes"],
                   "additionalProperties": false
                 }
               }
@@ -6960,6 +7037,218 @@
                   "type": "object",
                   "properties": { "removed": { "type": "boolean" } },
                   "required": ["removed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/notifications/prefs": {
+      "get": {
+        "operationId": "notifications.getPrefs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "needs_you",
+                              "interview",
+                              "status_change",
+                              "digest",
+                              "export_ready",
+                              "billing_blocked"
+                            ]
+                          },
+                          "email": { "type": "boolean" },
+                          "push": { "type": "boolean" },
+                          "locked": { "type": "boolean" }
+                        },
+                        "required": ["kind", "email", "push", "locked"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                    "quiet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": { "type": "boolean" },
+                        "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                        "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                      },
+                      "required": ["enabled", "start", "end"],
+                      "additionalProperties": false
+                    },
+                    "timezone": { "type": "string" },
+                    "timezoneSet": { "type": "boolean" }
+                  },
+                  "required": ["kinds", "digestHour", "quiet", "timezone", "timezoneSet"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "notifications.setPrefs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kinds": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "needs_you",
+                            "interview",
+                            "status_change",
+                            "digest",
+                            "export_ready",
+                            "billing_blocked"
+                          ]
+                        },
+                        "email": { "type": "boolean" },
+                        "push": { "type": "boolean" }
+                      },
+                      "required": ["kind", "email", "push"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                  "quiet": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": { "type": "boolean" },
+                      "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                      "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                    },
+                    "required": ["enabled", "start", "end"],
+                    "additionalProperties": false
+                  },
+                  "timezone": { "type": "string" }
+                },
+                "required": ["kinds", "digestHour", "quiet", "timezone"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "needs_you",
+                              "interview",
+                              "status_change",
+                              "digest",
+                              "export_ready",
+                              "billing_blocked"
+                            ]
+                          },
+                          "email": { "type": "boolean" },
+                          "push": { "type": "boolean" },
+                          "locked": { "type": "boolean" }
+                        },
+                        "required": ["kind", "email", "push", "locked"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "digestHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+                    "quiet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": { "type": "boolean" },
+                        "start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+                        "end": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+                      },
+                      "required": ["enabled", "start", "end"],
+                      "additionalProperties": false
+                    },
+                    "timezone": { "type": "string" },
+                    "timezoneSet": { "type": "boolean" }
+                  },
+                  "required": ["kinds", "digestHour", "quiet", "timezone", "timezoneSet"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/notifications/vapid-public-key": {
+      "get": {
+        "operationId": "notifications.vapidKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "publicKey": {
+                      "anyOf": [{ "type": "string", "maxLength": 256 }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["publicKey"],
                   "additionalProperties": false
                 }
               }

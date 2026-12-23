@@ -1,5 +1,5 @@
 {
-  "id": "2ebb84d6-761b-4886-b1d1-56d59d84f9f8",
+  "id": "b864f701-a6cc-4a4d-9df2-17e828da2bea",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2781,6 +2781,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "staged_at": {
+          "name": "staged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "text_length": {
           "name": "text_length",
           "type": "integer",
@@ -2912,6 +2924,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "resume_imports_staging_ck": {
+          "name": "resume_imports_staging_ck",
+          "value": "(\"resume_imports\".\"wrapped_key\" is null) = (\"resume_imports\".\"staged_at\" is null) and (\"resume_imports\".\"wrapped_key\" is null or \"resume_imports\".\"enc_extracted_text\" is not null)"
+        },
         "resume_imports_status_ck": {
           "name": "resume_imports_status_ck",
           "value": "\"resume_imports\".\"status\" in ('queued', 'extracting', 'parsing', 'merging', 'review', 'done', 'failed')"
@@ -11241,6 +11257,94 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.job_runs": {
+      "name": "job_runs",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locked_by": {
+          "name": "locked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_started_at": {
+          "name": "last_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_ok_at": {
+          "name": "last_ok_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "job_runs_name_token": {
+          "name": "job_runs_name_token",
+          "value": "\"job_runs\".\"name\" ~ '^[a-z_]{1,32}\\.[a-z_]{1,48}$'"
+        },
+        "job_runs_error_code_token": {
+          "name": "job_runs_error_code_token",
+          "value": "\"job_runs\".\"last_error_code\" IS NULL OR \"job_runs\".\"last_error_code\" ~ '^[A-Za-z0-9_.:-]{1,64}$'"
+        },
+        "job_runs_locked_by_token": {
+          "name": "job_runs_locked_by_token",
+          "value": "\"job_runs\".\"locked_by\" IS NULL OR \"job_runs\".\"locked_by\" ~ '^[A-Za-z0-9_.:-]{1,128}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.llm_calls": {

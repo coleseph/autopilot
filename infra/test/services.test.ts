@@ -3,7 +3,12 @@
  */
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { SECRET_ENV, plainEnvironment, serviceHosts } from '../src/constructs/service-env.js';
+import {
+  SECRET_ENV,
+  plainEnvironment,
+  secretEnvFor,
+  serviceHosts,
+} from '../src/constructs/service-env.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 // Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
 // validation (dependency-cruiser scans only apps/ and packages/).
@@ -227,7 +232,15 @@ describe('services stack', { timeout: 60_000 }, () => {
       breakerFunction: 'autopilot-dev-breaker',
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
+      notifyKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/notify',
       version: 'abcdef123456',
+    };
+    const notify = {
+      SES_FROM_ADDRESS: 'notify@mail.example.test',
+      SES_CONFIGURATION_SET: 'autopilot-dev-notify',
+      NOTIFY_EVENTS_QUEUE_URL:
+        'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-dev-notify-events',
+      NOTIFY_VAPID_SECRET_ID: 'autopilot/dev/notify-vapid',
     };
     const b64 = Buffer.alloc(32, 7).toString('base64');
     const distinct = (n: number): string => Buffer.alloc(32, n).toString('base64');
@@ -247,18 +260,41 @@ describe('services stack', { timeout: 60_000 }, () => {
       ANTHROPIC_API_KEY: 'sk-ant-' + 'a'.repeat(24),
       VOYAGE_API_KEY: 'pa-' + 'a'.repeat(24),
       SESSION_SECRET: b64,
+      NOTIFY_KEYS: `1:${b64}`,
     };
-    const envOf = (svc: 'api' | 'workers' | 'privacyWorkers' | 'admin'): Record<string, string> => {
+    const envOf = (
+      svc: 'api' | 'workers' | 'privacyWorkers' | 'admin',
+      withNotify = false,
+    ): Record<string, string> => {
       const secrets = Object.fromEntries(
-        SECRET_ENV[svc].map((f) => [f.name, placeholder[f.name] ?? '']),
+        secretEnvFor(svc, withNotify).map((f) => [f.name, placeholder[f.name] ?? '']),
       );
-      return { ...plainEnvironment(svc, inputs), ...secrets };
+      return {
+        ...plainEnvironment(svc, withNotify ? { ...inputs, notify } : inputs),
+        ...secrets,
+      };
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
     });
     it('workers (general)', () => {
       expect(() => loadWorkerConfig(envOf('workers'))).not.toThrow();
+    });
+    it('workers with the notification group set boot, and the group is all or nothing', () => {
+      const env = envOf('workers', true);
+      expect(() => loadWorkerConfig(env)).not.toThrow();
+      for (const name of ['KMS_NOTIFY_KEY_ID', 'NOTIFY_KEYS', ...Object.keys(notify)])
+        expect(env[name], name).toBeDefined();
+      const without = envOf('workers');
+      for (const name of ['KMS_NOTIFY_KEY_ID', 'NOTIFY_KEYS', ...Object.keys(notify)])
+        expect(without[name], name).toBeUndefined();
+    });
+    it('api with notifications gets the notify key and the public VAPID key', () => {
+      const vapid = 'B'.repeat(87);
+      const env = plainEnvironment('api', { ...inputs, notify, vapidPublicKey: vapid });
+      expect(env.KMS_NOTIFY_KEY_ID).toBe(inputs.notifyKeyArn);
+      expect(env.VAPID_PUBLIC_KEY).toBe(vapid);
+      expect(plainEnvironment('api', inputs).KMS_NOTIFY_KEY_ID).toBeUndefined();
     });
     it('workers (privacy)', () => {
       expect(() => loadWorkerConfig(envOf('privacyWorkers'))).not.toThrow();
