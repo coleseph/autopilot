@@ -1,5 +1,5 @@
 {
-  "id": "2b65d826-14f8-427e-81e5-fd411ba0f9b0",
+  "id": "633fd12c-326b-4afc-9f0e-cb1c85fcfb6c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5182,6 +5182,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "enrich_batch_id": {
+          "name": "enrich_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "duplicate_of": {
           "name": "duplicate_of",
           "type": "uuid",
@@ -5262,6 +5268,22 @@
           ],
           "isUnique": false,
           "where": "enrich_status = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_enrich_batch_idx": {
+          "name": "jobs_enrich_batch_idx",
+          "columns": [
+            {
+              "expression": "enrich_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "enrich_batch_id is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5503,6 +5525,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "jobs_enrich_batch_id_llm_batches_id_fk": {
+          "name": "jobs_enrich_batch_id_llm_batches_id_fk",
+          "tableFrom": "jobs",
+          "tableTo": "llm_batches",
+          "columnsFrom": [
+            "enrich_batch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "jobs_duplicate_of_jobs_id_fk": {
@@ -5963,6 +5998,12 @@
         "last_client_key": {
           "name": "last_client_key",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cited_fact_ids": {
+          "name": "cited_fact_ids",
+          "type": "uuid[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -11476,6 +11517,153 @@
       },
       "isRLSEnabled": false
     },
+    "public.llm_batches": {
+      "name": "llm_batches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_batch_id": {
+          "name": "provider_batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_count": {
+          "name": "item_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'submitted'"
+        },
+        "collected_at": {
+          "name": "collected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "llm_batches_provider_key": {
+          "name": "llm_batches_provider_key",
+          "columns": [
+            {
+              "expression": "provider_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "llm_batches_group_idx": {
+          "name": "llm_batches_group_idx",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "llm_batches_open_idx": {
+          "name": "llm_batches_open_idx",
+          "columns": [
+            {
+              "expression": "route",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "state = 'submitted'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "llm_batches_state_ck": {
+          "name": "llm_batches_state_ck",
+          "value": "\"llm_batches\".\"state\" IN ('submitted', 'collected', 'expired')"
+        },
+        "llm_batches_items_ck": {
+          "name": "llm_batches_items_ck",
+          "value": "\"llm_batches\".\"item_count\" BETWEEN 1 AND 2000"
+        },
+        "llm_batches_route_ck": {
+          "name": "llm_batches_route_ck",
+          "value": "\"llm_batches\".\"route\" ~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'"
+        },
+        "llm_batches_provider_id_ck": {
+          "name": "llm_batches_provider_id_ck",
+          "value": "\"llm_batches\".\"provider_batch_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.llm_calls": {
       "name": "llm_calls",
       "schema": "",
@@ -11666,6 +11854,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "batch": {
+          "name": "batch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

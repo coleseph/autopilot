@@ -10,6 +10,8 @@ export interface Session {
   readonly userId: string;
   /** A Google identity is waiting for the user to confirm the link; the app stays locked until then. */
   readonly linkPending: boolean;
+  /** The profile first name for the account label, when the provider has one. */
+  readonly displayName?: string;
 }
 
 export interface ApiSessionDeps {
@@ -38,7 +40,13 @@ export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null
       validateResponses: true,
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
     });
-    return me.audience === 'web' ? { userId: me.userId, linkPending: me.linkPending } : null;
+    return me.audience === 'web'
+      ? {
+          userId: me.userId,
+          linkPending: me.linkPending,
+          ...(me.displayName === undefined ? {} : { displayName: me.displayName }),
+        }
+      : null;
   } catch (err) {
     // 401 is the normal "signed out"; anything else is an outage. Neither grants access.
     if (!(err instanceof ApiError)) return null;

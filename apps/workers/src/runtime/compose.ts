@@ -13,6 +13,7 @@ import type { ConnectorRegistry, DiscoveryRuntime } from '@autopilot/sources';
 import { autoAttemptHandler, type AutoAttemptInput } from '../auto-runner/index.js';
 import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
+import { draftWorkflowHandler, type DraftWorkflowInput } from '../draft/workflow.js';
 import {
   billingSyncHandler,
   reconcileBilling,
@@ -81,7 +82,6 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
-  'workflow.draft': 'T-409: the drafting workflow (tailor, cover, answers) for queued applications',
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
   'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
@@ -102,6 +102,8 @@ export interface WorkerWiring {
     /** Always with resumeImport: drops staged import text after 24 hours. */
     readonly resumeImportPurge?: Def<ResumeImportPurgeInput>;
     readonly matchProfile?: Def<MatchProfileInput>;
+    /** T-704: queued applications through to review (or to the Auto hand-off). */
+    readonly draft?: Def<DraftWorkflowInput>;
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
@@ -195,6 +197,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       ? { 'workflow.resume_import_purge': resumeImportPurgeHandler(wf.resumeImportPurge) }
       : {}),
     ...(wf.matchProfile ? { 'workflow.match_profile': matchProfileHandler(wf.matchProfile) } : {}),
+    ...(wf.draft ? { 'workflow.draft': draftWorkflowHandler(wf.draft) } : {}),
     ...(wf.prepareAnswers
       ? { 'workflow.prepare_answers': prepareAnswersHandler(wf.prepareAnswers) }
       : {}),

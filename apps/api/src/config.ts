@@ -105,8 +105,6 @@ export const BootSchema = ConfigSchema.extend({
   FILES_ENDPOINT: optional(z.url()),
 
   // Malware scanner group.
-  CLAMD_HOST: optional(z.string().min(1)),
-  CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
 
   // Gmail group (T-504).
   GOOGLE_OAUTH_CLIENT_ID: optional(z.string().min(8)),
@@ -144,7 +142,6 @@ type Key = keyof z.input<typeof BootSchema>;
 export const GROUPS = {
   workos: ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID', 'WORKOS_COOKIE_PASSWORD'],
   storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET', 'FILES_ENDPOINT'],
-  clamd: ['CLAMD_HOST', 'CLAMD_PORT'],
   gmail: [
     'GOOGLE_OAUTH_CLIENT_ID',
     'GOOGLE_OAUTH_CLIENT_SECRET',
@@ -164,7 +161,6 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'KMS_DATA_KEY_ID',
   ...GROUPS.workos,
   ...GROUPS.storage,
-  ...GROUPS.clamd,
   'AUTH_SIGNING_KEY_PEM',
   'CONTACT_KEYS',
   'NOTIFY_KEYS',

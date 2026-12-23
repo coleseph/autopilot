@@ -276,6 +276,7 @@ export const fakeCopySheet: CopySheetService = {
 
 export const fakeApplications: ApplicationsService = {
   list: () => Promise.resolve({ items: [], nextCursor: null, total: 0 }),
+  ready: () => Promise.resolve({ items: [] }),
   detail: (_tx, userId, id) =>
     Promise.resolve(
       OWNERS[id] === userId
@@ -288,6 +289,7 @@ export const fakeApplications: ApplicationsService = {
             lane: null,
             updatedAt: new Date(0).toISOString(),
             strength: null,
+            ready: false,
             strengthParts: [],
             timeline: [],
             emails: [],
@@ -298,9 +300,16 @@ export const fakeApplications: ApplicationsService = {
   snapshot: (_tx, _userId, applicationId) =>
     Promise.resolve({ applicationId, snapshot: null, artifacts: [] }),
   prepareAnswers: () => Promise.resolve('queued'),
+  reviewEdit: () => Promise.resolve({ version: 2, state: 'awaiting_review' }),
+  reviewApproveCover: () => Promise.resolve({ firstApprovalPending: false }),
+  reviewApprove: () =>
+    Promise.resolve({ state: 'approved', approvedAt: new Date(0).toISOString() }),
+  reviewSkip: () => Promise.resolve({ state: 'skipped' }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
+      state: 'awaiting_review',
+      draftVersion: 1,
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,

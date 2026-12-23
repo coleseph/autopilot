@@ -10,6 +10,10 @@
  * The application's profile and the resume files its answers attach are part of the digest too, so
  * switching either after the approval invalidates it even when no input row changed.
  *
+ * T-704: so are the experience facts the draft cites (`application_drafts.cited_fact_ids`), by
+ * content. A cited fact edited or deleted after the approval changes the digest; a fact the draft
+ * does not cite does not.
+ *
  * The fragment is correlated: the caller supplies `applications a` in its FROM clause.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -25,6 +29,20 @@ function rowsOf(table: SQL, alias: SQL, where: SQL): SQL {
                  ',' ORDER BY ${alias}.id)
                FROM ${table} ${alias} WHERE ${where}`;
 }
+
+/**
+ * The cited facts by content, not `updated_at`: the embedding pass rewrites a fact's vector (and so
+ * its `updated_at`) without changing what it says, which must not void an approval. A deleted fact
+ * drops out of the list, and an edit, a `never_use` mark or a metric change alters its hash.
+ */
+const citedFacts = sql`SELECT string_agg(e.id::text || '@' || md5(concat_ws(chr(31),
+                 coalesce(e.text, ''), coalesce(e.metric_value::text, ''), coalesce(e.metric_unit, ''),
+                 coalesce(array_to_string(e.tools, chr(30)), ''), e.never_use::text)),
+                 ',' ORDER BY e.id)
+               FROM experience_facts e
+              WHERE e.user_id = a.user_id
+                AND e.id = ANY (coalesce((SELECT d.cited_fact_ids FROM application_drafts d
+                                           WHERE d.application_id = a.id), '{}'::uuid[]))`;
 
 /** The fingerprint of application `a`'s fill inputs, as bytea. */
 export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
@@ -43,5 +61,8 @@ export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
       sql`o.user_id = a.user_id AND o.profile_id = a.profile_id`,
     ),
   )},
-  ${part('files', rowsOf(sql`files`, sql`f`, sql`f.user_id = a.user_id AND f.purpose = 'resume'`))}
+  ${part('files', rowsOf(sql`files`, sql`f`, sql`f.user_id = a.user_id AND f.purpose = 'resume'`))},
+  'cited:' || coalesce((SELECT array_to_string(d.cited_fact_ids, ',')
+                          FROM application_drafts d WHERE d.application_id = a.id), ''),
+  ${part('experience_facts', citedFacts)}
 ), 'UTF8'))`;
