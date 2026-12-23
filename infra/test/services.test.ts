@@ -19,6 +19,7 @@ import { loadBootConfig } from '../../apps/api/src/config.js';
 import { loadConfig as loadAdminConfig } from '../../apps/admin/src/config.js';
 import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
 import { loadConfig as loadEnvConfig } from '../src/config.js';
+import { SYSTEM_TEST_KEYS } from '../../packages/config/src/system-test.js';
 /* eslint-enable no-restricted-imports */
 import { allStacks, build, RUNNER_CONTEXT, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
 
@@ -236,6 +237,18 @@ describe('services stack', { timeout: 60_000 }, () => {
 
   it('never injects the PEM signing key in prod', () => {
     expect(SECRET_ENV.api.find((f) => f.name === 'AUTH_SIGNING_KEY_PEM')?.notIn).toBe('prod');
+  });
+
+  it('T-728: no task definition names a dev/test-only setting', () => {
+    const devOnly = new Set<string>([...SYSTEM_TEST_KEYS, 'LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL']);
+    const named = taskDefs().flatMap((d) =>
+      d.ContainerDefinitions.flatMap((c) => [
+        ...(c.Environment ?? []).map((e) => e.Name),
+        ...(c.Secrets ?? []).map((e) => e.Name),
+      ]),
+    );
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((n) => devOnly.has(n))).toEqual([]);
   });
 
   it('keeps secrets out of the plain environment', () => {

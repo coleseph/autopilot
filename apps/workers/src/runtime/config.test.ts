@@ -163,3 +163,16 @@ describe('worker boot config (T-701 AC 3)', () => {
     expect(paths({ ...stagingEnv('general'), CONTACT_KEYS: '' })).toContain('CONTACT_KEYS');
   });
 });
+
+describe('T-728 system-test settings', () => {
+  it('takes the fixture network in dev and refuses it in a deployed process', () => {
+    const env = { ...devEnv('general'), FIXTURE_NETWORK_ORIGIN: 'http://[::1]:4100' };
+    expect(loadWorkerConfig(env).FIXTURE_NETWORK_ORIGIN).toBe('http://[::1]:4100');
+    expect(paths({ ...env, AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE' })).toEqual([
+      'FIXTURE_NETWORK_ORIGIN',
+    ]);
+    expect(paths({ ...stagingEnv('general'), RESUME_EXTRACT_LOCAL: '1' })).toContain(
+      'RESUME_EXTRACT_LOCAL',
+    );
+  });
+});

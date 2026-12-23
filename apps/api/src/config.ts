@@ -4,6 +4,8 @@ import {
   LocalKmsSeed,
   localOnlyIssues,
   parseBootEnv,
+  refuseSystemTestLeaks,
+  FixtureNetworkOrigin,
   VersionedKeys,
   type Issue,
   type RawEnv,
@@ -62,6 +64,8 @@ export const BootSchema = ConfigSchema.extend({
   SERVICE_VERSION: z.string().max(64).default('dev'),
 
   DATABASE_URL: z.url(),
+  /** T-728 system test only (dev/test, never in a deployed process): the fixture network. */
+  FIXTURE_NETWORK_ORIGIN: optional(FixtureNetworkOrigin),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
   DB_IAM_AUTH: optional(z.literal('1')),
@@ -242,7 +246,9 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
  * caller prints them and exits non-zero (AC 3). Empty strings count as unset.
  */
 export function loadBootConfig(env: RawEnv = process.env): BootConfig {
-  return parseBootEnv(BootSchema, env, crossChecks);
+  const cfg = parseBootEnv(BootSchema, env, crossChecks);
+  refuseSystemTestLeaks(cfg.ENV, env);
+  return cfg;
 }
 
 /** The HTTP subset buildApp needs. */
