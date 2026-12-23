@@ -140,7 +140,14 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
     drainOnce: async () => ({ delivered: await dispatcher.pump(), failed: 0 }),
     waitForWork: (ms, signal) => wake.wait(ms, signal),
     runJobs: (signal, log) =>
-      createScheduler({ data: wiring.data, jobs, owner: schedulerOwner(role), log }).run(signal),
+      createScheduler({
+        data: wiring.data,
+        jobs,
+        owner: schedulerOwner(role),
+        role,
+        disabled: wiring.disabledJobs ?? [],
+        log,
+      }).run(signal),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {
       await listener?.close();

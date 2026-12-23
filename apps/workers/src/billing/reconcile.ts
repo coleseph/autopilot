@@ -56,7 +56,11 @@ async function countDuplicateCustomers(
   return n;
 }
 
-export async function reconcileBilling(deps: ReconcileDeps): Promise<ReconcileSummary> {
+/** `signal` (the scheduler's timeout) stops between users; the rest are picked up the next night. */
+export async function reconcileBilling(
+  deps: ReconcileDeps,
+  signal?: AbortSignal,
+): Promise<ReconcileSummary> {
   const now = (deps.now ?? (() => new Date()))();
   const users = await deps.data.withSystemTx(
     {
@@ -72,7 +76,10 @@ export async function reconcileBilling(deps: ReconcileDeps): Promise<ReconcileSu
       ),
   );
   const day = now.toISOString().slice(0, 10);
+  let started = 0;
   for (const u of users) {
+    if (signal?.aborted === true) break;
+    started += 1;
     await deps.workflow.start(
       { userId: u.userId, stripeEventId: null },
       { workflowId: `billing.reconcile:${day}:${u.userId}` },
@@ -81,7 +88,7 @@ export async function reconcileBilling(deps: ReconcileDeps): Promise<ReconcileSu
   const stale = users.filter((u) => u.stale).length;
   if (stale > 0) deps.onStale?.(stale);
   const duplicateCustomers =
-    deps.stripe === undefined
+    deps.stripe === undefined || signal?.aborted === true
       ? null
       : await countDuplicateCustomers(
           deps.stripe,
@@ -89,5 +96,5 @@ export async function reconcileBilling(deps: ReconcileDeps): Promise<ReconcileSu
         );
   if (duplicateCustomers !== null && duplicateCustomers > 0)
     deps.onDuplicateCustomers?.(duplicateCustomers);
-  return { started: users.length, stale, duplicateCustomers };
+  return { started, stale, duplicateCustomers };
 }
