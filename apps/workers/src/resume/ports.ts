@@ -6,16 +6,11 @@
 import { isOwnObjectKey } from '@autopilot/crypto';
 import { InvokeCommand, type LambdaClient } from '@aws-sdk/client-lambda';
 import { GetObjectCommand, type S3Client } from '@aws-sdk/client-s3';
+import { ResumeFileRefused } from './errors.js';
 import type { ResumeImportDeps } from './workflow.js';
-import { EXTRACT_LIMITS, ExtractResult, type FileKind } from './sandbox/result.js';
 
-/** A read the import must not retry: the file is not the user's resume as the worker can read it. */
-export class ResumeFileRefused extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ResumeFileRefused';
-  }
-}
+export { ResumeFileRefused };
+import { EXTRACT_LIMITS, ExtractResult, type FileKind } from './sandbox/result.js';
 
 /**
  * Reads a resume from the clean bucket. Refuses another user's key and DEK-encrypted objects (the

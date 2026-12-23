@@ -59,7 +59,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
-import { ResumeFileRefused } from './ports.js';
+import { ResumeFileRefused } from './errors.js';
 import type { ExtractResult, FileKind } from './sandbox/result.js';
 
 /** Below this many characters a resume is empty; above, too long for one parse (section 3.1). */
