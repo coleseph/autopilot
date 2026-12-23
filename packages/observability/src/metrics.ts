@@ -202,17 +202,29 @@ export interface Gauge<A extends MetricAttribute, O extends string> {
 }
 
 export function defineGauge<A extends MetricAttribute, O extends string = never>(
-  spec: InstrumentSpec<A, O>,
+  spec: InstrumentSpec<A, O> & {
+    /**
+     * A value older than this is no longer reported. For gauges one task sets on behalf of all
+     * (the ops snapshot runs on whichever task holds its lease): without it, a task that set the
+     * gauge once would keep reporting that stale value next to the fresh one.
+     */
+    readonly ttlMs?: number;
+  },
+  now: () => number = Date.now,
 ): Gauge<A, O> {
   checkSpec(spec);
-  const last = new Map<string, { value: number; attrs: Attributes }>();
+  const last = new Map<string, { value: number; attrs: Attributes; at: number }>();
   const get = lazy((m) => {
     const gauge = m.createObservableGauge(spec.name, {
       description: spec.description,
       unit: spec.unit,
     });
     gauge.addCallback((result) => {
-      for (const { value, attrs } of last.values()) result.observe(value, attrs);
+      const t = now();
+      for (const [key, { value, attrs, at }] of last) {
+        if (spec.ttlMs !== undefined && t - at > spec.ttlMs) last.delete(key);
+        else result.observe(value, attrs);
+      }
     });
     return gauge;
   });
@@ -222,7 +234,7 @@ export function defineGauge<A extends MetricAttribute, O extends string = never>
       const a = clean(spec, attrs);
       if (a === null) return;
       get();
-      last.set(JSON.stringify(Object.entries(a).sort()), { value, attrs: a });
+      last.set(JSON.stringify(Object.entries(a).sort()), { value, attrs: a, at: now() });
     },
   };
 }
