@@ -256,6 +256,14 @@ table("matches", "Matching", "user", "T-309", "until job closes + 1 year", U(
     ("profile_id", "S1"), ("job_id", "S0"), ("score", "S1"), ("components", "S1", "", "jsonb"),
     ("explanation", "S1", "F"), ("lane", "S1"), ("lane_reasons", "S1"), ("policy_version", "S1"),
     ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1", "F")))
+table("posting_reports", "Matching", "user", "T-301", "with the job", U(
+    ("job_id", "S0"), ("reason", "S1", "", "closed list: scam | fake_company | asks_for_payment | other"),
+    ("note", "S1", "F", "the user's own words, at most 500 characters")),
+    analytics=False, note="CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.")
+table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
+    ("job_id", "S0"), ("report_count", "S0", "", "distinct users who reported it, kept by a trigger"),
+    ("flagged_at", "S0", "", "set when the third distinct user reports; queues human review, never deletes")),
+    analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying
 table("applications", "Applying", "user", "T-107", KEEP, U(
@@ -547,15 +555,15 @@ table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry",
 table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
     ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
     ("trace_id", "S0")))
-table("user_audit_salts", "Platform", "system", "CO-20", "deleted with the user (cascade)", G(
+table("user_audit_salts", "Platform", "system", "T-112", "deleted with the user (cascade)", G(
     ("user_id", "S1", "", "FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table"),
     ("salt", "S2", "N", "random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it")),
     note="Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator role inside app_audit_export_*; erased with the account so the locked copy cannot be linked back.")
-table("audit_export_cursor", "Platform", "system", "CO-20", "kept", G(
+table("audit_export_cursor", "Platform", "system", "T-112", "kept", G(
     ("stream", "S0", "", "audit | staff"), ("seq", "S0", "", "fence: advance succeeds only from the expected value"),
     ("after_created_at", "S0"), ("after_id", "S0"), ("last_sha256", "S0", "", "hash of the last exported object (the prev_sha256 chain)")),
     note="Position of the audit export per stream (CO-20). No user data; the worker moves it only through app_audit_export_advance.")
-table("audit_export_days", "Platform", "system", "CO-20", "kept", G(
+table("audit_export_days", "Platform", "system", "T-112", "kept", G(
     ("stream", "S0"), ("day", "S0", "", "UTC day"), ("row_count", "S0", "", "rows exported for the day")),
     note="Exported row counts per day for the daily reconciliation (CO-20).")
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(

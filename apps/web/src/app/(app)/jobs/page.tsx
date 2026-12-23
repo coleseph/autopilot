@@ -9,6 +9,7 @@ import {
   PageHeader,
   Select,
   Stack,
+  Textarea,
 } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { loadFeed, loadProfiles } from '../../../lib/jobs-api.js';
@@ -25,10 +26,12 @@ import {
   knockoutLines,
   laneLine,
   parseLane,
+  POSTING_REPORT_NOTE_MAX,
+  REPORT_OPTIONS,
   splitByLane,
   type FeedLane,
 } from '../../../lib/jobs-view.js';
-import { acceptAction, skipAction } from './actions.js';
+import { acceptAction, reportAction, skipAction } from './actions.js';
 import { serverDeps } from '../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
@@ -96,6 +99,31 @@ function Card1({ item }: { item: QueueItem }) {
               </Select>
             </label>
           </ActionForm>
+          <details>
+            <summary>Report this posting</summary>
+            <ActionForm
+              action={reportAction}
+              submitLabel="Report and hide"
+              variant="danger"
+              pendingText="Reporting…"
+            >
+              <input type="hidden" name="jobId" value={item.jobId} />
+              <label>
+                Why{' '}
+                <Select name="reason" defaultValue="scam">
+                  {REPORT_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label>
+                Anything we should know (optional)
+                <Textarea name="note" rows={2} maxLength={POSTING_REPORT_NOTE_MAX} />
+              </label>
+            </ActionForm>
+          </details>
         </Stack>
       </Card>
     </li>

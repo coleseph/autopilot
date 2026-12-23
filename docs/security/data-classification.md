@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-101 tables, 1118 columns: 5 S3, 74 S2, 635 S1, 404 S0.
+103 tables, 1131 columns: 5 S3, 74 S2, 641 S1, 411 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -59,6 +59,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`job_embeddings`](#job_embeddings) | Discovery | global | no | S0 | T-308 | with the job |
 | [`saved_links`](#saved_links) | Discovery | user | yes | S1 | T-408 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`matches`](#matches) | Matching | user | yes | S1 | T-309 | until job closes + 1 year |
+| [`posting_reports`](#posting_reports) | Matching | user | yes | S1 | T-301 | with the job |
+| [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S0 | T-301 | with the job |
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -118,9 +120,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
-| [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | CO-20 | deleted with the user (cascade) |
-| [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | CO-20 | kept |
-| [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | CO-20 | kept |
+| [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
+| [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
+| [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
 
 ## 3. Columns by table
@@ -878,6 +880,37 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### posting_reports
+
+Owner **user** · RLS **yes** · item T-301 · retention: with the job
+
+CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `job_id` | S0 |  |  |
+| `reason` | S1 |  | closed list: scam \| fake_company \| asks_for_payment \| other |
+| `note` | S1 | F | the user's own words, at most 500 characters |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### posting_report_flags
+
+Owner **global** · RLS **no** · item T-301 · retention: with the job
+
+CO-16 part 1 counter; holds no user id.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `job_id` | S0 |  |  |
+| `report_count` | S0 |  | distinct users who reported it, kept by a trigger |
+| `flagged_at` | S0 |  | set when the third distinct user reports; queues human review, never deletes |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 ### Applying
 
@@ -1974,7 +2007,7 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 
 #### user_audit_salts
 
-Owner **system** · RLS **no** · item CO-20 · retention: deleted with the user (cascade)
+Owner **system** · RLS **no** · item T-112 · retention: deleted with the user (cascade)
 
 Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator role inside app_audit_export_*; erased with the account so the locked copy cannot be linked back.
 
@@ -1988,7 +2021,7 @@ Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator rol
 
 #### audit_export_cursor
 
-Owner **system** · RLS **no** · item CO-20 · retention: kept
+Owner **system** · RLS **no** · item T-112 · retention: kept
 
 Position of the audit export per stream (CO-20). No user data; the worker moves it only through app_audit_export_advance.
 
@@ -2005,7 +2038,7 @@ Position of the audit export per stream (CO-20). No user data; the worker moves 
 
 #### audit_export_days
 
-Owner **system** · RLS **no** · item CO-20 · retention: kept
+Owner **system** · RLS **no** · item T-112 · retention: kept
 
 Exported row counts per day for the daily reconciliation (CO-20).
 
