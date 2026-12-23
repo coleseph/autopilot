@@ -20,6 +20,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Your plan, what it includes and your payment details.',
   },
   {
+    href: '/settings/data',
+    label: 'Your data',
+    summary: 'Export what we hold about you, or delete your account.',
+  },
+  {
     href: '/settings/support',
     label: 'Support access',
     summary: 'Decide whether support can look at your account.',
