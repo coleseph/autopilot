@@ -8,6 +8,7 @@ import {
   Dialog,
   Field,
   Input,
+  Tabs,
   ToastRegion,
   useToast,
 } from '../index.js';
@@ -81,6 +82,14 @@ function App() {
       >
         Danger toast
       </Button>
+      <Tabs
+        label="Sections"
+        tabs={[
+          { id: 'one', label: 'One', panel: <p>Panel one</p> },
+          { id: 'two', label: 'Two', panel: <p>Panel two</p> },
+          { id: 'three', label: 'Three', panel: <p>Panel three</p> },
+        ]}
+      />
       <ActionForm
         submitLabel="Save"
         action={(_previous, data) => {
