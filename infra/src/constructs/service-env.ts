@@ -187,6 +187,9 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         NODE_ENV: 'production',
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
+        // The only host an export download link may send the browser to (ASVS V3.7.2): the API signs
+        // those links through FILES_ENDPOINT, so this must be the same files hostname.
+        EXPORTS_DOWNLOAD_HOST: i.hosts.files,
         ...(services.extensionRedirectUris === undefined
           ? {}
           : { EXTENSION_REDIRECT_URIS: services.extensionRedirectUris }),

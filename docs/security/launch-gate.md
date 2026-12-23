@@ -17,16 +17,16 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 16 |
+| G12 | Review carry-overs closed | blocking | 14 |
 
 ## Open items
 
 ### G1 ASVS L1 + L2 verified
 
-- 171/202 mapped requirements evidenced; 51 N/A
-- 30 requirement(s) without evidence
+- 173/202 mapped requirements evidenced; 51 N/A
+- 28 requirement(s) without evidence
 - 1 requirement(s) whose evidence does not resolve: V10.5.4
-- still open by owning item: T-002 1, T-003 1, T-005 1, T-006 1, T-103 2, T-105 2, T-106 3, T-107 1, T-108 3, T-109 1, T-110 1, T-111 1, T-112 1, T-204 2, T-205 1, T-301 1, T-311 4, T-402 1, T-408 1, T-412 1, T-501 2, T-504 5, T-508 2, T-509 1, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
+- still open by owning item: T-002 1, T-003 1, T-005 1, T-006 1, T-103 2, T-105 2, T-106 3, T-107 1, T-108 2, T-109 1, T-110 1, T-111 1, T-112 1, T-204 1, T-205 1, T-301 1, T-311 4, T-402 1, T-408 1, T-412 1, T-501 2, T-504 4, T-508 2, T-509 1, T-601 1, T-602 4, T-603 1, T-605 3, T-606 1
 
 ### G2 Provider assurance reports filed
 
@@ -88,7 +88,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required).
 - CO-5: T-308: 500k-job recall benchmark run on a larger box.
 - CO-6: ATS fixture selectors verified read-only against real public pages.
-- CO-8: Global kill switches the incident runbook marks as gaps: minimum extension version, bulk session and pairing revoke, global Auto off, agents and outreach pause. Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill (PRs 229, 246); left: minimum extension version (PR 223).
 - CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
 - CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
@@ -97,6 +96,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
 - CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
-- CO-23: TM-SUP-02: provenance attestations on the service images.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.

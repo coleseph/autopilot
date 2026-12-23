@@ -85,10 +85,13 @@ export async function startDefaultServer(): Promise<{ server: ChildProcess; base
 
 /**
  * A page after a server action is still navigating when its heading is already there, and axe's
- * `document-title` rule can run before the title is in the document. Wait for the load and a title.
+ * `document-title` rule can run before the title is in the document. Wait for the load, the network to go quiet, and a title.
  */
 export async function settled(page: Page): Promise<Page> {
   await page.waitForLoadState('load');
+  // The refresh after a server action is a fetch: let it finish, so the document it replaces
+  // (and its title) is the one axe scans. A page that never goes quiet is scanned after 5 s.
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined);
   await page.waitForFunction(() => document.title.trim().length > 0);
   return page;
 }

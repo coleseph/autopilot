@@ -40,6 +40,9 @@ function setup(probe: () => unknown = () => GOOD) {
     now: () => clock,
     fetch: vi.fn<typeof fetch>(() => Promise.reject(new Error('no fetch'))),
     filesOrigin: 'https://files.example',
+    appOrigin: 'https://app.example',
+    openTab: () => Promise.resolve(),
+    notifyPanel: () => Promise.resolve(),
   });
   return {
     fill,

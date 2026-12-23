@@ -13,7 +13,7 @@ import {
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
 import { PHONE_CONTEXT } from './phone-checks.js';
-import { startDefaultServer } from './support/harness.js';
+import { settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
 let base = '';
@@ -41,7 +41,9 @@ describe('review and approve screen (T-412)', () => {
       await page.goto(`${base}/review/${id}`);
       await page.locator('h1').waitFor();
       await page.locator('details summary', { hasText: 'Edit this line' }).first().click();
-      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      const results = await new AxeBuilder({ page: await settled(page) })
+        .withTags(AXE_TAGS)
+        .analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
       await page.close();
     },
@@ -135,7 +137,9 @@ describe('review and approve screen (T-412)', () => {
     await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
     const approve = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await approve.isDisabled()).toBe(true);
-    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const results = await new AxeBuilder({ page: await settled(page) })
+      .withTags(AXE_TAGS)
+      .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
     await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();

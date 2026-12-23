@@ -29,6 +29,7 @@ import type { SesClientLike } from '../notify/ses.js';
 import type { SecretsClientLike } from '../notify/vapid.js';
 import type { WorkerRole } from '../workflows/roles.js';
 import type { WorkerBootConfig } from './config.js';
+import { lazyScriptedTransport } from './dev-llm.js';
 
 /** A builder refused to compose (a stand-in outside dev/test, a missing piece). Value-free. */
 export class WorkerCompositionError extends Error {
@@ -153,23 +154,26 @@ export function buildModels(ctx: WorkerCtx): {
   const mode = resolveMode(modeEnv);
   if (mode === 'record') throw new WorkerCompositionError('LLM_MODE=record is never a worker mode');
   if (mode === 'replay') localOnly(ctx, 'replayed model answers', 'replay-llm');
+  if (mode === 'scripted') localOnly(ctx, 'scripted model answers', 'scripted-llm');
   const ledger = createDbLedger(ctx.data);
   const transport =
     mode === 'live'
       ? createAnthropicTransport(
           cfg.ANTHROPIC_API_KEY === undefined ? {} : { apiKey: cfg.ANTHROPIC_API_KEY },
         )
-      : createReplayTransport(cfg.LLM_REPLAY_DIR);
+      : mode === 'scripted'
+        ? lazyScriptedTransport()
+        : createReplayTransport(cfg.LLM_REPLAY_DIR);
   const embedding = selectEmbeddingTransport({ ...modeEnv, VOYAGE_API_KEY: cfg.VOYAGE_API_KEY });
   return {
     gateway: createGateway({
       transport,
       ledger,
-      // The batch path (T-713 part 3b) needs holds that outlive a process and answers that survive
-      // between runs, so the database budget and the shared response cache are used with it.
-      ...(cfg.ENRICH_BATCH === '1'
-        ? { budget: createDbBudget(ctx.data), cache: createDbSharedCache(ctx.data) }
-        : {}),
+      // The route-day cap must hold across worker tasks, so every process uses the atomic database
+      // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
+      // answers must survive between runs, so it stays behind that flag.
+      budget: createDbBudget(ctx.data),
+      ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
     }),
     embedder: createEmbedder({ transport: embedding.transport, ledger }),
   };

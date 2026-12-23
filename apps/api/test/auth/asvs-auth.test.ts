@@ -3,10 +3,11 @@
  * that no earlier test exercised directly. Each title names the requirement it evidences.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { routes } from '@autopilot/contracts';
+import { routes, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { COOKIE } from '../../src/auth/cookies';
 import { startPairing } from '../../src/auth/extension-tokens';
+import { WorkOsProvider } from '../../src/auth/workos';
 import { errorCode, Jar, makeStack, person, request, signIn, signInWithStepUp } from './flow';
 
 const b64u = (b: Buffer) => b.toString('base64url');
@@ -102,5 +103,27 @@ describe('T-510 ASVS HTTP method evidence', () => {
     expect(named).toEqual([]);
     // The OAuth redirect must be a GET; it is bound to this browser's signed state cookie (V10.5.1).
     expect(safe.map((r) => r.id)).toContain('auth.callback');
+  });
+});
+
+describe('T-510 ASVS redirect evidence', () => {
+  it('T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL the web allowlists', () => {
+    const provider = new WorkOsProvider({
+      apiKey: 'sk_test_not_a_real_key',
+      clientId: 'client_test',
+      cookiePassword: 'x'.repeat(32),
+    });
+    for (const maxAgeZero of [false, true]) {
+      const url = new URL(
+        provider.authorizationUrl({
+          state: 's1',
+          redirectUri: 'https://app.example.test/auth/callback',
+          maxAgeZero,
+        }),
+      );
+      expect(`${url.origin}${url.pathname}`).toBe(WORKOS_AUTHORIZE_URL);
+      expect(url.username + url.password).toBe('');
+      expect(url.searchParams.get('redirect_uri')).toBe('https://app.example.test/auth/callback');
+    }
   });
 });

@@ -80,7 +80,11 @@ describe('session through the API (T-103)', () => {
         res.setHeader('set-cookie', '__Host-ap_session=; Path=/; Max-Age=0; Secure; HttpOnly');
         res.end(JSON.stringify({ ok: true }));
       } else if (req.url === '/v1/auth/sign-in') {
-        res.end(JSON.stringify({ authorizationUrl: 'https://auth.example.test/authorize?x=1' }));
+        res.end(
+          JSON.stringify({
+            authorizationUrl: 'https://api.workos.com/user_management/authorize?x=1',
+          }),
+        );
       } else {
         res.statusCode = 404;
         res.end('{}');
@@ -127,7 +131,9 @@ describe('session through the API (T-103)', () => {
   it('sign-in redirects to the provider URL the API returned', async () => {
     const res = await fetch(`${webBase}/auth/login`, { redirect: 'manual' });
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('https://auth.example.test/authorize?x=1');
+    expect(res.headers.get('location')).toBe(
+      'https://api.workos.com/user_management/authorize?x=1',
+    );
   });
 
   it('sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back', async () => {

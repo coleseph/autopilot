@@ -146,11 +146,39 @@ jobs:
           DEPLOY_COMMIT: ${{ steps.images.outputs.sha }}
         run: pnpm exec tsx tools/deploy/main.ts deploy
 
+  # Provenance (CO-23, TM-SUP-02): signs provenance for the four images this workflow built, by digest, in a job of its own: it has the
+  # OIDC token and attestations: write and nothing else (no AWS role, no project code, no checkout).
+  # clamav is a pinned third-party mirror (deploy/clamav.ref), not a build of ours, so it has none.
+  attest:
+    name: attest ${{ matrix.app }}
+    needs: dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [api, workers, web, admin]
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 fulcio.sigstore.dev:443 rekor.sigstore.dev:443 tuf-repo-cdn.sigstore.dev:443
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ vars.AWS_DEV_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com/autopilot/${{ matrix.app }}
+          subject-digest: ${{ fromJSON(needs.dev.outputs.images)[matrix.app] }}
+
   staging:
     name: deploy staging
-    needs: dev
+    needs: [dev, attest]
     if: >-
-      needs.dev.result == 'success' && vars.AWS_STAGING_ACCOUNT_ID != ''
+      needs.dev.result == 'success' && needs.attest.result == 'success' &&
+      vars.AWS_STAGING_ACCOUNT_ID != ''
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     environment: staging
@@ -164,6 +192,7 @@ jobs:
       contents: read
       checks: read
       id-token: write
+      attestations: read
     env:
       AWS_REGION: us-east-1
       REGISTRY: ${{ vars.AWS_STAGING_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
@@ -217,6 +246,11 @@ jobs:
         id: images
         env:
           SRC_ACCOUNT: ${{ vars.AWS_DEV_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          ATTEST_REPO: ${{ github.repository }}
+          # The attestation records this run's sha (main's tip at dispatch), not the commit built, so an
+          # older-commit redeploy still verifies.
+          ATTEST_RUN_SHA: ${{ github.sha }}
           SRC_IMAGES: ${{ needs.dev.outputs.images }}
           GIT_SHA: ${{ needs.dev.outputs.sha }}
         run: |
@@ -247,6 +281,7 @@ jobs:
       contents: read
       checks: read
       id-token: write
+      attestations: read
     env:
       AWS_REGION: us-east-1
       REGISTRY: ${{ vars.AWS_PROD_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
@@ -300,6 +335,11 @@ jobs:
         id: images
         env:
           SRC_ACCOUNT: ${{ vars.AWS_STAGING_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          ATTEST_REPO: ${{ github.repository }}
+          # The attestation records this run's sha (main's tip at dispatch), not the commit built, so an
+          # older-commit redeploy still verifies.
+          ATTEST_RUN_SHA: ${{ github.sha }}
           SRC_IMAGES: ${{ needs.staging.outputs.images }}
           GIT_SHA: ${{ needs.staging.outputs.sha }}
         run: |

@@ -1,0 +1,26 @@
+{
+  "name": "@autopilot/fixtures-llm-script",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Scripted model answers for the T-728 full-stack system test. Dev and test only; never imported by production code.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@autopilot/llm-gateway": "workspace:*"
+  },
+  "devDependencies": {
+    "@autopilot/core": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

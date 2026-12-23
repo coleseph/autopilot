@@ -503,6 +503,19 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/workers/src/privacy/external/hooks.int.test.ts", "name": "revokes the grant, unpublishes the site and deletes the WorkOS user, for that user only"},
         {"kind": "test", "path": "apps/admin/src/app.int.test.ts", "name": "ends a session at once when the member is disabled"},
     ],
+    "V2.1.2": [
+        {"kind": "doc", "path": "docs/security/cross-field-rules.md", "heading": "How cross-field rules are validated"},
+        {"kind": "test", "path": "apps/api/test/asvs-crossfield.test.ts", "name": "T-510: test for ASVS V2.1.2 experience end_before_start and current_with_end"},
+        {"kind": "test", "path": "packages/core/src/preferences/preferences.test.ts", "name": "floor may not exceed target"},
+        {"kind": "test", "path": "packages/core/src/answers/self-id.test.ts", "name": "validates choices and keeps declining on its own"},
+    ],
+    "V3.7.2": [
+        {"kind": "test", "path": "apps/web/src/lib/auth-flow.test.ts", "name": "T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect"},
+        {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL"},
+        {"kind": "test", "path": "apps/web/src/lib/inbox-view.test.ts", "name": "only sends the browser to https accounts.google.com"},
+        {"kind": "test", "path": "apps/web/src/lib/privacy-view.test.ts", "name": "follows only https download links"},
+        {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-510: test for ASVS V3.7.2 web pins export download links"},
+    ],
     "V7.4.4": [
         {"kind": "test", "path": "apps/web/src/lib/asvs-logout.test.ts", "name": "T-510: test for ASVS V7.4.4"},
         {"kind": "test", "path": "apps/web/e2e/auth.test.ts", "name": "sign-out is same-origin POST only, sends the CSRF header and passes the cleared cookies back"},
@@ -746,12 +759,11 @@ CARRYOVERS = [
      "summary": "ATS fixture selectors verified read-only against real public pages."},
     {"id": "CO-7", "sourcePr": None, "status": "superseded", "fixPr": None, "by": "G4",
      "summary": "Privacy policy lawyer review (tracked by G4, not duplicated here)."},
-    {"id": "CO-8", "sourcePr": None, "status": "open", "fixPr": None,
-     "summary": "Global kill switches the incident runbook marks as gaps: minimum extension version, "
-                "bulk session and pairing revoke, global Auto off, agents and outreach pause. "
-                "Agents pause and the auto.kill switch exist (ops:switch, PR 218); bulk session "
-                "and pairing revoke floors exist (ops:revoke, PR 230); SubmitGate reads auto.kill "
-                "(PRs 229, 246); left: minimum extension version (PR 223)."},
+    {"id": "CO-8", "sourcePr": None, "status": "done", "fixPr": 223,
+     "summary": "Global kill switches the incident runbook marked as gaps, all built: agents pause and "
+                "auto.kill (ops:switch, PR 218), bulk session and pairing revoke floors (ops:revoke, "
+                "PR 230), SubmitGate reads auto.kill (PRs 229, 246), minimum extension version "
+                "(ops:switch min-version, PR 223)."},
     {"id": "CO-9", "sourcePr": 161, "status": "done", "fixPr": 181,
      "summary": "Enforce workflowAllowed at registration when the worker entry point is composed: "
                 "registering a disallowed workflow name throws, with a test in that PR (ADR-0026)."},
@@ -797,8 +809,9 @@ CARRYOVERS = [
     {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
-    {"id": "CO-23", "sourcePr": 429, "status": "open", "fixPr": None, "owner": "S5", "dueOn": "first-prod-deploy",
-     "summary": "TM-SUP-02: provenance attestations on the service images."},
+    {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",
+     "summary": "TM-SUP-02: provenance attestations on the service images, verified before staging and prod "
+                "promotion. TM-SUP-02 stays Medium until the first live deploy run."},
     {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
      "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
     {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",

@@ -13,6 +13,7 @@ export const outboxDeliveries = defineCounter({
   unit: '1',
   attributes: ['topic', 'outcome'],
   outcomes: ['ok', 'failed', 'dead', 'lease_lost'],
+  rollups: [['outcome']],
 });
 
 export const outboxDeliveryDuration = defineHistogram({
@@ -29,6 +30,7 @@ export const schedulerRuns = defineCounter({
   unit: '1',
   attributes: ['job', 'outcome'],
   outcomes: ['ok', 'failed', 'lease_lost'],
+  rollups: [['outcome']],
 });
 
 export const schedulerRunDuration = defineHistogram({
@@ -45,4 +47,6 @@ export const workflowRuns = defineCounter({
   unit: '1',
   attributes: ['workflow', 'outcome'],
   outcomes: ['ok', 'failed'],
+  // The workflow-failures alarm sums failures over every workflow.
+  rollups: [['outcome']],
 });
