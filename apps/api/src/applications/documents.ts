@@ -37,7 +37,14 @@ export interface DocumentsDeps {
   readonly db: Database;
   readonly keyring: Pick<UserKeyring, 'get'>;
   readonly store: ObjectStore;
+  /**
+   * Requests allowed in this process at once (render plus its I/O); more answer 429. Rendering is
+   * synchronous and runs on every request, cache hits included, so this bounds event-loop time.
+   */
+  readonly maxInFlight?: number;
 }
+
+export const DEFAULT_MAX_IN_FLIGHT_RENDERS = 2;
 
 /** Same reference shape as files/service.ts, so getServerObject opens these files too. */
 const fileRef = (userId: string, rowId: string) => ({
@@ -50,86 +57,102 @@ const fileRef = (userId: string, rowId: string) => ({
 const db = (tx: UserTx): Tx => tx as Tx;
 
 export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
-  return {
-    async resumeFile(userId, applicationId, format) {
-      const key = await deps.keyring.get(userId);
-      const inputs = await deps.db.withUserTx(userId, (tx) =>
-        loadResumeRenderInputs(db(tx), applicationId),
-      );
-      if (inputs === null) throw new AppError('not_found', 'no draft for this application yet');
-
-      let rendered;
-      try {
-        rendered = renderResume(
-          { name: inputs.name ?? '', contact: inputs.contact },
-          inputs.resume as TailoredResume,
-        );
-      } catch (err) {
-        if (err instanceof RenderRefusedError)
-          throw new AppError('conflict', 'The resume could not be rendered', [
-            { path: 'resume', code: err.code },
-          ]);
-        throw err;
-      }
-      const file = rendered[format];
-      const filename = `resume.${format}`;
-
-      const found = await deps.db.withUserTx(userId, (tx) =>
-        findRenderedArtifact(db(tx), applicationId, file.sha256),
-      );
-      let fileId = found?.fileId ?? null;
-      if (fileId === null) {
-        const newId = uuidv7();
-        const objectKey = objectKeyFor(userId, 'artifact', newId);
-        await deps.store.put('clean', objectKey, key.encrypt(fileRef(userId, newId), file.bytes));
-        const stored = await deps.db
-          .withUserTx(userId, async (tx) => {
-            const r = await recordRenderedArtifact(db(tx), {
-              userId,
-              applicationId,
-              fileId: newId,
-              objectKey,
-              filename,
-              mime: file.mime,
-              sizeBytes: file.bytes.length,
-              contentSha256: file.sha256,
-              factIds: inputs.citedFactIds,
-              promptVersion: inputs.promptVersion,
-            });
-            if (r.created)
-              await writeAudit(db(tx), {
-                userId,
-                actor: `user:${userId}`,
-                action: 'artifact.rendered',
-                target: { type: 'file', id: r.fileId },
-                reason: 'user_request',
-              });
-            return r;
-          })
-          .catch(async (err: unknown) => {
-            await deps.store.delete('clean', objectKey);
-            throw err;
-          });
-        if (!stored.created) await deps.store.delete('clean', objectKey);
-        fileId = stored.fileId;
-      }
-      const servedId = fileId;
-      await deps.db.withUserTx(userId, (tx) =>
-        writeAudit(db(tx), {
-          userId,
-          actor: `user:${userId}`,
-          action: 'artifact.downloaded',
-          target: { type: 'file', id: servedId },
-          reason: 'user_request',
-        }),
-      );
-      return {
-        filename,
-        mimeType: file.mime,
-        sha256: file.sha256,
-        size: file.bytes.length,
-        contentBase64: file.bytes.toString('base64'),
-      };
-    },
+  const max = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT_RENDERS;
+  let inFlight = 0;
+  const resumeFile: DocumentsService['resumeFile'] = async (...args) => {
+    if (inFlight >= max)
+      throw new AppError('rate_limited', 'Too many files being prepared; try again shortly', [
+        { path: 'resume', code: 'busy' },
+      ]);
+    inFlight += 1;
+    try {
+      return await render(...args);
+    } finally {
+      inFlight -= 1;
+    }
   };
+  return { resumeFile };
+
+  async function render(
+    ...[userId, applicationId, format]: Parameters<DocumentsService['resumeFile']>
+  ): ReturnType<DocumentsService['resumeFile']> {
+    const key = await deps.keyring.get(userId);
+    const inputs = await deps.db.withUserTx(userId, (tx) =>
+      loadResumeRenderInputs(db(tx), applicationId),
+    );
+    if (inputs === null) throw new AppError('not_found', 'no draft for this application yet');
+
+    let rendered;
+    try {
+      rendered = renderResume(
+        { name: inputs.name ?? '', contact: inputs.contact },
+        inputs.resume as TailoredResume,
+      );
+    } catch (err) {
+      if (err instanceof RenderRefusedError)
+        throw new AppError('conflict', 'The resume could not be rendered', [
+          { path: 'resume', code: err.code },
+        ]);
+      throw err;
+    }
+    const file = rendered[format];
+    const filename = `resume.${format}`;
+
+    const found = await deps.db.withUserTx(userId, (tx) =>
+      findRenderedArtifact(db(tx), applicationId, file.sha256),
+    );
+    let fileId = found?.fileId ?? null;
+    if (fileId === null) {
+      const newId = uuidv7();
+      const objectKey = objectKeyFor(userId, 'artifact', newId);
+      await deps.store.put('clean', objectKey, key.encrypt(fileRef(userId, newId), file.bytes));
+      const stored = await deps.db
+        .withUserTx(userId, async (tx) => {
+          const r = await recordRenderedArtifact(db(tx), {
+            userId,
+            applicationId,
+            fileId: newId,
+            objectKey,
+            filename,
+            mime: file.mime,
+            sizeBytes: file.bytes.length,
+            contentSha256: file.sha256,
+            factIds: inputs.citedFactIds,
+            promptVersion: inputs.promptVersion,
+          });
+          if (r.created)
+            await writeAudit(db(tx), {
+              userId,
+              actor: `user:${userId}`,
+              action: 'artifact.rendered',
+              target: { type: 'file', id: r.fileId },
+              reason: 'user_request',
+            });
+          return r;
+        })
+        .catch(async (err: unknown) => {
+          await deps.store.delete('clean', objectKey);
+          throw err;
+        });
+      if (!stored.created) await deps.store.delete('clean', objectKey);
+      fileId = stored.fileId;
+    }
+    const servedId = fileId;
+    await deps.db.withUserTx(userId, (tx) =>
+      writeAudit(db(tx), {
+        userId,
+        actor: `user:${userId}`,
+        action: 'artifact.downloaded',
+        target: { type: 'file', id: servedId },
+        reason: 'user_request',
+      }),
+    );
+    return {
+      filename,
+      mimeType: file.mime,
+      sha256: file.sha256,
+      size: file.bytes.length,
+      contentBase64: file.bytes.toString('base64'),
+    };
+  }
 }

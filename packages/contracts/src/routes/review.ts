@@ -202,4 +202,5 @@ export const applicationsResumeFile = defineContract({
   }),
   auth: applicationOwner,
   externalIo: true,
+  rateLimit: 'render',
 });
