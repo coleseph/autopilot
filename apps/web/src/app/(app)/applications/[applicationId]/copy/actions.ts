@@ -1,7 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { NOT_MANUAL, revealCopyField } from '../../../../../lib/copy-sheet-api.js';
 import { UUID } from '../../../../../lib/copy-sheet-view.js';
+import type { FailureReason } from '../../../../../lib/support-api.js';
 import { redeemStepUp } from '../../../../../lib/step-up.js';
 import { requireSession } from '../../../../../lib/session.js';
 import { serverDeps } from '../../../../../lib/server-api.js';
@@ -37,4 +39,26 @@ export async function verifyFieldCodeAction(form: FormData): Promise<void> {
     redirect(`${page}?error=invalid`);
   await redeemStepUp(form, await serverDeps(), page);
   redirect(page);
+}
+
+export type RevealResult =
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly reason: FailureReason | typeof NOT_MANUAL };
+
+/**
+ * Reads one hidden answer when the person taps "Show" (T-732 §4). A POST, never part of a page
+ * render: the value travels only in this action's response into component state, so it is not in
+ * the document, a reload or prefetch does not spend the reveal budget, and each audited
+ * `answers.s3.view` is a deliberate tap.
+ */
+export async function revealFieldAction(
+  applicationId: string,
+  fieldId: string,
+): Promise<RevealResult> {
+  await requireSession();
+  if (!UUID.test(applicationId) || !UUID.test(fieldId)) return { ok: false, reason: 'invalid' };
+  const res = await revealCopyField(await serverDeps(), applicationId, fieldId);
+  if (!res.ok) return res;
+  if (res.value === NOT_MANUAL) return { ok: false, reason: NOT_MANUAL };
+  return { ok: true, value: res.value.value };
 }

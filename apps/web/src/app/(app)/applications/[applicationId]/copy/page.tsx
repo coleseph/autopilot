@@ -39,6 +39,7 @@ function RowCard({
           <p>{HIDDEN_NOTE}</p>
           <Link
             className="ap-link-target"
+            prefetch={false}
             href={`/applications/${applicationId}/copy/${r.fieldId}`}
           >
             Show {r.label}

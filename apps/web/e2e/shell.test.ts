@@ -2123,25 +2123,35 @@ describe('Manual-lane copy sheet (T-732 part 2)', () => {
     await context.close();
   });
 
-  it('shows a hidden answer only after step-up, never in a URL or client storage', async () => {
+  it('shows a hidden answer only on a tap after step-up, never in the document, a URL or storage', async () => {
     const context = await phone();
     const page = await context.newPage();
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
     await page.goto(`${webBase}/applications/${APP}/copy`);
     await page.getByRole('link', { name: 'Show Veteran status' }).click();
-    await page.getByText('Showing a sensitive answer needs a recent check').waitFor();
+    const reveal = page.getByRole('button', { name: 'Show Veteran status' });
+    await reveal.waitFor();
+    // Loading the page reads nothing: the value is fetched only by the tap's server action.
+    expect(reveals).toHaveLength(0);
     expect(await page.content()).not.toContain(SECRET);
+    await reveal.click();
     await page.getByRole('button', { name: 'Check it is me' }).click();
     await page.getByLabel('Code from your authenticator app').fill('123456');
     expect(await axe(page)).toEqual([]);
     await page.getByRole('button', { name: 'Show Veteran status' }).click();
+    // Back on the page with a fresh step-up: still nothing read until the next tap.
+    await page.getByText('It stays hidden until you choose to show it').waitFor();
+    expect(reveals).toHaveLength(0);
+    expect(await page.content()).not.toContain(SECRET);
+    await page.getByRole('button', { name: 'Show Veteran status' }).click();
     await page.getByRole('button', { name: 'Clear clipboard' }).waitFor();
     expect(await page.getByLabel('Veteran status').textContent()).toBe(SECRET);
+    expect(reveals).toHaveLength(1);
     expect(await axe(page)).toEqual([]);
     await page.getByRole('button', { name: 'Hide' }).click();
-    await page.getByText('Hidden again.').waitFor();
-    expect(await page.getByText(SECRET).count()).toBe(0);
+    await page.getByRole('button', { name: 'Show Veteran status' }).waitFor();
+    expect(await page.content()).not.toContain(SECRET);
     for (const u of urls) expect(u).not.toContain(SECRET);
     const stored = await page.evaluate(() =>
       JSON.stringify([
@@ -2151,6 +2161,20 @@ describe('Manual-lane copy sheet (T-732 part 2)', () => {
       ]),
     );
     expect(stored).not.toContain(SECRET);
+    // A reload reads nothing either.
+    await page.reload();
+    await page.getByRole('button', { name: 'Show Veteran status' }).waitFor();
+    expect(reveals).toHaveLength(1);
+    expect(await page.content()).not.toContain(SECRET);
     await context.close();
+  });
+
+  it('marks the sheet and reveal pages no-store', async () => {
+    for (const path of [`/applications/${APP}/copy`, `/applications/${APP}/copy/${F_VET}`]) {
+      const res = await fetch(`${webBase}${path}`, {
+        headers: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
+      });
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+    }
   });
 });

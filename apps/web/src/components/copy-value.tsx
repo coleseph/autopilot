@@ -1,8 +1,10 @@
 'use client';
 
 import { Button } from '@autopilot/ui';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CLIPBOARD_NOTE, REVEAL_CLEAR_MS } from '../lib/copy-sheet-view.js';
+import { failureText } from '../lib/answers-view.js';
+import { CLIPBOARD_NOTE, NOT_MANUAL_TEXT, REVEAL_CLEAR_MS } from '../lib/copy-sheet-view.js';
 
 interface CopyProps {
   readonly label: string;
@@ -29,35 +31,75 @@ export function CopyButton({ label, value }: CopyProps) {
   );
 }
 
+export type RevealOutcome =
+  { readonly ok: true; readonly value: string } | { readonly ok: false; readonly reason: string };
+
+interface RevealProps {
+  readonly label: string;
+  /** The server action that reads the value; called only on a tap. */
+  readonly reveal: () => Promise<RevealOutcome>;
+  /** Where to send the person when the API wants a fresh check that it is them. */
+  readonly stepUpHref: string;
+}
+
 /**
- * A shown sensitive answer (T-732 §4): held in component state only, cleared after two minutes or
- * when the page is left, copied only on a tap, with a "Clear clipboard" that writes an empty
- * string. Browsers cannot clear the clipboard in the background, so the page says so.
+ * A hidden answer shown on a tap (T-732 §4). The value comes back from a server action into this
+ * component's state only, so it is never in the page's HTML. It is cleared after two minutes or
+ * on "Hide", copied only on a tap, and "Clear clipboard" writes an empty string; browsers cannot
+ * clear the clipboard in the background, so the page says so.
  */
-export function RevealedValue({ label, value }: CopyProps) {
-  const [shown, setShown] = useState<string | null>(value);
+export function RevealField({ label, reveal, stepUpHref }: RevealProps) {
+  const router = useRouter();
+  const [value, setValue] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
+    if (value === null) return undefined;
     const t = setTimeout(() => {
-      setShown(null);
+      setValue(null);
     }, REVEAL_CLEAR_MS);
     return () => {
       clearTimeout(t);
     };
-  }, []);
-  if (shown === null) {
-    return <p>Hidden again. Show it once more if you still need it.</p>;
+  }, [value]);
+
+  const show = async () => {
+    setPending(true);
+    setProblem(null);
+    const res = await reveal();
+    setPending(false);
+    if (res.ok) {
+      setValue(res.value);
+      return;
+    }
+    if (res.reason === 'step_up_required' || res.reason === 'enroll_factor') {
+      router.push(stepUpHref);
+      return;
+    }
+    setProblem(res.reason === 'not_manual' ? NOT_MANUAL_TEXT : failureText(res.reason));
+  };
+
+  if (value === null) {
+    return (
+      <>
+        {problem === null ? null : <p role="alert">{problem}</p>}
+        <Button type="button" pending={pending} onClick={() => void show()}>
+          Show {label}
+        </Button>
+      </>
+    );
   }
   return (
     <>
       <p>
-        <output aria-label={label}>{shown}</output>
+        <output aria-label={label}>{value}</output>
       </p>
       <p>
         <Button
           type="button"
           onClick={() => {
-            void navigator.clipboard.writeText(shown).then(() => {
+            void navigator.clipboard.writeText(value).then(() => {
               setCopied(true);
             });
           }}
@@ -77,7 +119,7 @@ export function RevealedValue({ label, value }: CopyProps) {
         <Button
           type="button"
           onClick={() => {
-            setShown(null);
+            setValue(null);
           }}
         >
           Hide

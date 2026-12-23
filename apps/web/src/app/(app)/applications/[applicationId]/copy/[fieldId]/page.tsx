@@ -2,16 +2,12 @@ import { Button, Card, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { RevealedValue } from '../../../../../../components/copy-value.js';
-import {
-  NOT_MANUAL,
-  loadCopySheet,
-  revealCopyField,
-} from '../../../../../../lib/copy-sheet-api.js';
-import { NOT_MANUAL_TEXT, UUID } from '../../../../../../lib/copy-sheet-view.js';
+import { RevealField } from '../../../../../../components/copy-value.js';
+import { NOT_MANUAL, loadCopySheet } from '../../../../../../lib/copy-sheet-api.js';
+import { HIDDEN_NOTE, NOT_MANUAL_TEXT, UUID } from '../../../../../../lib/copy-sheet-view.js';
 import { failureText } from '../../../../../../lib/answers-view.js';
 import { serverDeps } from '../../../../../../lib/server-api.js';
-import { requestFieldCodeAction, verifyFieldCodeAction } from '../actions.js';
+import { requestFieldCodeAction, revealFieldAction, verifyFieldCodeAction } from '../actions.js';
 
 export const metadata: Metadata = { title: 'Sensitive answer', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -65,23 +61,24 @@ function StepUpCard(p: {
 }
 
 /**
- * Shows one hidden copy-sheet answer (T-732 §4). The API answers only after a fresh step-up and
- * counts each showing against the hourly budget; without a step-up this page asks for one. The
- * value is in this response only: never in a URL (only ids are), never in client storage, and the
- * component clears it after two minutes.
+ * One hidden copy-sheet answer (T-732 §4). This page never reads the value: it renders the label
+ * and a "Show" button, and the value is read by a server action on that tap only (a POST), so it
+ * is never in this document, a reload or prefetch spends nothing, and each audited read is a
+ * deliberate tap. When the API wants a fresh step-up the button sends the person to `?stepup=1`,
+ * which shows the code box; after the check they tap "Show" again.
  */
 export default async function RevealFieldPage({ params, searchParams }: Props) {
   const { applicationId, fieldId } = await params;
   if (!UUID.test(applicationId) || !UUID.test(fieldId)) notFound();
   const q = await searchParams;
-  const deps = await serverDeps();
-  const sheet = await loadCopySheet(deps, applicationId);
+  const sheet = await loadCopySheet(await serverDeps(), applicationId);
   if (!sheet.ok && sheet.reason === 'not_found') notFound();
   const row =
     sheet.ok && sheet.value !== NOT_MANUAL
       ? sheet.value.rows.find((r) => r.fieldId === fieldId && r.kind === 'hidden')
       : undefined;
   const label = row?.label ?? 'Sensitive answer';
+  const page = `/applications/${applicationId}/copy/${fieldId}`;
   const back = (
     <p>
       <Link className="ap-link-target" href={`/applications/${applicationId}/copy`}>
@@ -89,57 +86,44 @@ export default async function RevealFieldPage({ params, searchParams }: Props) {
       </Link>
     </p>
   );
-  if (sheet.ok && sheet.value === NOT_MANUAL) {
+  if (!sheet.ok || sheet.value === NOT_MANUAL) {
     return (
       <>
         <h1>{label}</h1>
-        <p>{NOT_MANUAL_TEXT}</p>
+        {sheet.ok ? (
+          <p>{NOT_MANUAL_TEXT}</p>
+        ) : (
+          <ErrorState title="Could not load this answer" description={failureText(sheet.reason)} />
+        )}
         {back}
       </>
     );
   }
-  if (sheet.ok && row === undefined) notFound();
-  // Without a fresh step-up the API refuses before its handler runs, so a plain visit reads
-  // nothing and draws nothing from the hourly reveal budget; it only leads to the check below.
-  const revealed = await revealCopyField(deps, applicationId, fieldId);
-  if (revealed.ok && revealed.value !== NOT_MANUAL) {
-    return (
-      <>
-        <h1>{label}</h1>
-        <Card>
-          <RevealedValue label={label} value={revealed.value.value} />
-        </Card>
-        {back}
-      </>
-    );
-  }
-  if (
-    revealed.ok ||
-    (revealed.reason !== 'step_up_required' && revealed.reason !== 'enroll_factor')
-  ) {
-    return (
-      <>
-        <h1>{label}</h1>
-        <ErrorState
-          title="Could not show this answer"
-          description={revealed.ok ? NOT_MANUAL_TEXT : failureText(revealed.reason)}
-        />
-        {back}
-      </>
-    );
-  }
+  if (row === undefined) notFound();
   const challenge = one(q.challenge);
   const error = one(q.error);
+  const stepUp = challenge !== undefined || one(q.stepup) === '1' || error !== undefined;
   return (
     <>
       <h1>{label}</h1>
       {error === undefined ? null : <p role="alert">{failureText(error)}</p>}
-      <StepUpCard
-        applicationId={applicationId}
-        fieldId={fieldId}
-        label={label}
-        challenge={challenge}
-      />
+      {stepUp ? (
+        <StepUpCard
+          applicationId={applicationId}
+          fieldId={fieldId}
+          label={label}
+          challenge={challenge}
+        />
+      ) : (
+        <Card>
+          <p>{HIDDEN_NOTE}</p>
+          <RevealField
+            label={label}
+            reveal={revealFieldAction.bind(null, applicationId, fieldId)}
+            stepUpHref={`${page}?stepup=1`}
+          />
+        </Card>
+      )}
       {back}
     </>
   );
