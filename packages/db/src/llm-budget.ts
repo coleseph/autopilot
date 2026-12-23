@@ -11,7 +11,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-export type BudgetDenial = 'user' | 'route';
+export type BudgetDenial = 'user' | 'route' | 'batches';
 
 export type BudgetReserveResult =
   | { readonly ok: true; readonly reservationId: string }
@@ -28,7 +28,7 @@ function reserveResult(row: { reservation_id: string | null; denied: string | nu
   if (row === undefined) throw new Error('llm_budget_reserve returned no row');
   if (row.reservation_id !== null && UUID_RE.test(row.reservation_id))
     return { ok: true, reservationId: row.reservation_id } as const;
-  if (row.denied === 'user' || row.denied === 'route')
+  if (row.denied === 'user' || row.denied === 'route' || row.denied === 'batches')
     return { ok: false, denied: row.denied } as const;
   throw new Error('llm_budget_reserve returned an unexpected row');
 }
@@ -65,6 +65,34 @@ export async function reserveSharedBudget(
     SELECT reservation_id, denied FROM llm_budget_reserve_shared(
       ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
       ${micros(req.routeLimitMicros, 'route limit')}::bigint)`);
+  return reserveResult(res.rows[0]);
+}
+
+/** Longest batch hold the database accepts (it clamps to this too). */
+export const MAX_BATCH_HOLD_SECONDS = 26 * 3600;
+/** At most this many open batch holds per route; the database refuses a further one. */
+export const MAX_OPEN_BATCHES_PER_ROUTE = 2;
+
+/**
+ * Holds `worstMicros` for one batch of a shared route for `holdSeconds` (clamped to 26 h). Needs
+ * system scope `llm_ledger_shared`. Denied 'batches' when the route already has 2 open batch holds.
+ */
+export async function reserveBatchBudget(
+  tx: Tx,
+  req: {
+    readonly route: string;
+    readonly worstMicros: number;
+    readonly routeLimitMicros: number;
+    readonly holdSeconds: number;
+  },
+): Promise<BudgetReserveResult> {
+  if (!Number.isInteger(req.holdSeconds) || req.holdSeconds < 60)
+    throw new Error('hold seconds must be an integer of at least 60');
+  const res = await tx.execute<ReserveRow>(sql`
+    SELECT reservation_id, denied FROM llm_budget_reserve_shared(
+      ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
+      ${micros(req.routeLimitMicros, 'route limit')}::bigint,
+      ${Math.min(req.holdSeconds, MAX_BATCH_HOLD_SECONDS)}::integer)`);
   return reserveResult(res.rows[0]);
 }
 
@@ -137,4 +165,68 @@ export async function putSharedCacheEntry(
             now() + make_interval(secs => ${entry.ttlSeconds}))
     ON CONFLICT (cache_key) DO UPDATE
       SET route = EXCLUDED.route, value = EXCLUDED.value, expires_at = EXCLUDED.expires_at`);
+}
+
+export interface OpenBatch {
+  readonly id: string;
+  readonly providerBatchId: string;
+  readonly itemKeys: readonly string[];
+  readonly reservationId: string;
+  readonly createdAt: Date;
+}
+
+const BATCH_STATES = ['collected', 'expired', 'failed'] as const;
+export type BatchEndState = (typeof BATCH_STATES)[number];
+
+/** Records a submitted batch (system scope `llm_batch_run`). Returns the llm_batches id. */
+export async function recordBatch(
+  tx: Tx,
+  req: {
+    readonly route: string;
+    readonly providerBatchId: string;
+    readonly itemKeys: readonly string[];
+    readonly reservationId: string;
+  },
+): Promise<string> {
+  if (!UUID_RE.test(req.reservationId)) throw new Error('bad reservation id');
+  const keys = sql.join(
+    req.itemKeys.map((k) => sql`${k}`),
+    sql`, `,
+  );
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT llm_batch_create(${req.route}, ${req.providerBatchId}, ARRAY[${keys}]::text[],
+                            ${req.reservationId}::uuid) AS id`);
+  const id = res.rows[0]?.id;
+  if (id === undefined || !UUID_RE.test(id)) throw new Error('llm_batch_create returned no id');
+  return id;
+}
+
+interface OpenBatchRow extends Record<string, unknown> {
+  id: string;
+  provider_batch_id: string;
+  item_keys: string[];
+  reservation_id: string;
+  created_at: Date | string;
+}
+
+/** The open batches of a route, oldest first (system scope `llm_batch_run`). */
+export async function listOpenBatches(tx: Tx, route: string): Promise<readonly OpenBatch[]> {
+  const res = await tx.execute<OpenBatchRow>(sql`SELECT * FROM llm_batch_open(${route})`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    providerBatchId: r.provider_batch_id,
+    itemKeys: r.item_keys,
+    reservationId: r.reservation_id,
+    createdAt: new Date(r.created_at),
+  }));
+}
+
+/** Moves an open batch to its end state; idempotent for the same state, false for another. */
+export async function markBatch(tx: Tx, id: string, state: BatchEndState): Promise<boolean> {
+  if (!UUID_RE.test(id)) throw new Error('bad batch id');
+  if (!BATCH_STATES.includes(state)) throw new Error('bad batch state');
+  const res = await tx.execute<{ ok: boolean | null }>(
+    sql`SELECT llm_batch_mark(${id}::uuid, ${state}) AS ok`,
+  );
+  return res.rows[0]?.ok === true;
 }

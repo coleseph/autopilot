@@ -67,7 +67,8 @@ export interface BudgetHold {
 
 export type BudgetDecision =
   | { readonly ok: true; readonly hold: BudgetHold }
-  | { readonly ok: false; readonly denied: 'user' | 'route' };
+  /** 'batches': the route already has its maximum of open batch holds (T-713 part 3). */
+  | { readonly ok: false; readonly denied: 'user' | 'route' | 'batches' };
 
 /**
  * Atomic budgets (T-712): `reserve` counts settled spend plus every open hold and, only if the

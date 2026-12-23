@@ -1,5 +1,5 @@
 {
-  "id": "2b65d826-14f8-427e-81e5-fd411ba0f9b0",
+  "id": "0c95a6d9-e810-49f8-9d03-edf2bf50115f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11476,6 +11476,126 @@
       },
       "isRLSEnabled": false
     },
+    "public.llm_batches": {
+      "name": "llm_batches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_batch_id": {
+          "name": "provider_batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_keys": {
+          "name": "item_keys",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "llm_batches_provider_id_idx": {
+          "name": "llm_batches_provider_id_idx",
+          "columns": [
+            {
+              "expression": "provider_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "llm_batches_open_idx": {
+          "name": "llm_batches_open_idx",
+          "columns": [
+            {
+              "expression": "route",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "state = 'open'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "llm_batches_state_ck": {
+          "name": "llm_batches_state_ck",
+          "value": "\"llm_batches\".\"state\" IN ('open', 'collected', 'expired', 'failed')"
+        },
+        "llm_batches_items_ck": {
+          "name": "llm_batches_items_ck",
+          "value": "cardinality(\"llm_batches\".\"item_keys\") BETWEEN 1 AND 2000"
+        },
+        "llm_batches_route_ck": {
+          "name": "llm_batches_route_ck",
+          "value": "\"llm_batches\".\"route\" ~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'"
+        },
+        "llm_batches_provider_id_ck": {
+          "name": "llm_batches_provider_id_ck",
+          "value": "\"llm_batches\".\"provider_batch_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.llm_calls": {
       "name": "llm_calls",
       "schema": "",
@@ -11666,6 +11786,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "batch": {
+          "name": "batch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

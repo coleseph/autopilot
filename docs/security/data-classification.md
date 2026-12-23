@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-97 tables, 1085 columns: 5 S3, 73 S2, 632 S1, 375 S0.
+98 tables, 1094 columns: 5 S3, 73 S2, 632 S1, 384 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -96,6 +96,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
+| [`llm_batches`](#llm_batches) | Platform | system | no | S0 | T-713 | 30 days |
 | [`llm_response_cache`](#llm_response_cache) | Platform | system | no | S1 | T-712 | 30 days |
 | [`usage_ledger`](#usage_ledger) | Platform | user | yes | S1 | T-508 | 7 years (billing records) |
 | [`subscriptions`](#subscriptions) | Platform | user | yes | S2 | T-508 | 7 years (billing records) |
@@ -1606,7 +1607,25 @@ Worst-case spend held for one in-flight model call (T-712). Written only through
 | `worst_micros` | S1 |  |  |
 | `actual_micros` | S1 |  |  |
 | `state` | S0 |  | open \| settled \| released |
-| `expires_at` | S0 |  | an open reservation stops counting after 15 minutes |
+| `expires_at` | S0 |  | an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours |
+| `batch` | S0 |  | true for a batch hold (T-713): shared only, at most 2 open per route |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### llm_batches
+
+Owner **system** · RLS **no** · item T-713 · retention: 30 days
+
+One row per submitted model batch (T-713 part 3). Written only through the llm_batch_* definer functions under scope llm_batch_run; no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `route` | S0 |  |  |
+| `provider_batch_id` | S0 |  | the model provider's batch id; never a request body |
+| `item_keys` | S0 |  | public job ids of the batch items |
+| `reservation_id` | S0 |  | the batch's budget hold |
+| `state` | S0 |  | open \| collected \| expired \| failed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

@@ -140,6 +140,8 @@ export const llmReservations = pgTable(
     actualMicros: bigint('actual_micros', { mode: 'number' }), // S1
     state: text('state').default('open').notNull(), // S0
     expiresAt: timestamp('expires_at', TZ).notNull(), // S0
+    /** A batch hold (T-713 part 3): shared only, lasts up to 26 h, at most 2 open per route. */
+    batch: boolean('batch').default(false).notNull(), // S0
     ...timestamps(),
   },
   (t) => [
@@ -154,6 +156,35 @@ export const llmReservations = pgTable(
       'llm_reservations_micros_ck',
       sql`${t.worstMicros} >= 0 AND (${t.actualMicros} IS NULL OR ${t.actualMicros} >= 0)`,
     ),
+  ],
+);
+
+/**
+ * llm_batches (system, T-713 part 3). One row per submitted provider batch: the provider batch id,
+ * the public job ids of its items and its budget hold. No user data, no request body; no grants for
+ * the app or worker roles beyond the 30-day retention purge. Written only through the llm_batch_*
+ * definer functions under system scope llm_batch_run.
+ */
+export const llmBatches = pgTable(
+  'llm_batches',
+  {
+    id: pk(),
+    route: text('route').notNull(), // S0
+    providerBatchId: text('provider_batch_id').notNull(), // S0
+    itemKeys: text('item_keys').array().notNull(), // S0
+    reservationId: uuid('reservation_id').notNull(), // S0
+    state: text('state').default('open').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('llm_batches_provider_id_idx').on(t.providerBatchId),
+    index('llm_batches_open_idx')
+      .on(t.route, t.createdAt)
+      .where(sql`state = 'open'`),
+    check('llm_batches_state_ck', sql`${t.state} IN ('open', 'collected', 'expired', 'failed')`),
+    check('llm_batches_items_ck', sql`cardinality(${t.itemKeys}) BETWEEN 1 AND 2000`),
+    check('llm_batches_route_ck', sql`${t.route} ~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'`),
+    check('llm_batches_provider_id_ck', sql`${t.providerBatchId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
   ],
 );
 

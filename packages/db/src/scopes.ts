@@ -187,6 +187,11 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Turn a global incident switch or revocation floor on or off',
   },
+  /**
+   * Records and reads submitted model batches (T-713 part 3): the llm_batch_* definer functions only.
+   * No user; the table holds a provider batch id and public job ids, never a request body.
+   */
+  llm_batch_run: { subject: 'none', description: 'Track submitted model batches' },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;
