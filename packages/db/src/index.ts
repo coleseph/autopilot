@@ -49,6 +49,7 @@ export {
 } from './migrate.js';
 export * from './application-answers.js';
 export * from './contacts.js';
+export * from './notify.js';
 export * from './cover-approval.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
