@@ -97,6 +97,12 @@ export const WorkerBootSchema = z.object({
   VOYAGE_API_KEY: optional(z.string().min(20)),
   /** Replay fixtures for dev and test; missing fixtures fail the call, never reach a provider. */
   LLM_REPLAY_DIR: z.string().default('fixtures/llm-replay'),
+  /**
+   * "1": backlog enrichment goes through the Message Batches API (T-713 part 3b): the
+   * discovery.enrich_batch job runs, and the gateway uses the shared database budget and response
+   * cache, which the batch path needs. Off by default.
+   */
+  ENRICH_BATCH: optional(z.literal('1')),
 
   CONTACT_KEYS: optional(VersionedKeys),
   OUTREACH_USER_AGENT: optional(UserAgent),
