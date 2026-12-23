@@ -148,6 +148,29 @@ describe('background wiring (T-408 part 1)', () => {
     expect(session.data.has(TOKENS_KEY)).toBe(true);
   });
 
+  it('a 426 is remembered for the panel until a call succeeds (CO-8)', async () => {
+    const { chrome } = fakeChrome();
+    let status = 426;
+    const fetch = vi.fn(() =>
+      Promise.resolve(
+        status === 426 ? jsonResponse(426, errorBody('upgrade_required')) : jsonResponse(200, me),
+      ),
+    );
+    const bg = startBackground(
+      chrome,
+      { ...config, target: 'prod' },
+      { fetch, crypto: testCrypto },
+    );
+    await bg.tokens.save(tokens(1));
+    const state = () => bg.handle({ type: 'panel.state' }, panelSender());
+    expect(await state()).not.toHaveProperty('outdated');
+    await expect(bg.api.call(authMe)).rejects.toBeInstanceOf(ExtensionOutdatedError);
+    expect(await state()).toMatchObject({ paired: true, outdated: true });
+    status = 200;
+    await bg.api.call(authMe);
+    expect(await state()).not.toHaveProperty('outdated');
+  });
+
   it('the listener answers asynchronously', async () => {
     const { chrome, listeners } = fakeChrome();
     startBackground(chrome, config, { fetch: vi.fn(), crypto: testCrypto });

@@ -208,6 +208,17 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         </form>
       </section>
 
+      <nav aria-label="More about this profile">
+        <ul>
+          <li>
+            <Link href={`/profiles/${p.id}/preferences`}>Job preferences</Link>
+          </li>
+          <li>
+            <Link href={`/profiles/${p.id}/answers`}>Answers for this profile</Link>
+          </li>
+        </ul>
+      </nav>
+
       <section aria-labelledby="titles-heading">
         <h2 id="titles-heading">Target titles</h2>
         {errors.titles !== undefined ? <p role="alert">{errors.titles}</p> : null}

@@ -31,13 +31,17 @@
     "@aws-sdk/client-lambda": "^3.1194.0",
     "@aws-sdk/client-organizations": "^3.1194.0",
     "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/client-sesv2": "^3.1196.0",
+    "@aws-sdk/client-sqs": "^3.1196.0",
     "@dbos-inc/dbos-sdk": "5.9.0",
     "drizzle-orm": "0.45.4",
     "pdfjs-dist": "6.5.438",
+    "web-push": "4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@autopilot/evals": "workspace:*",
+    "@types/web-push": "^3.6.4",
     "esbuild": "0.28.2"
   }
 }
