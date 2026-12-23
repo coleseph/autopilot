@@ -98,6 +98,10 @@ export const MAX_REFRESH_INTERVAL_SECONDS = 86_400;
 /** The longest a recorded due time may be pushed out: 24 h plus 10% jitter. */
 const MAX_DUE_IN_SECONDS = Math.round(MAX_REFRESH_INTERVAL_SECONDS * 1.1);
 
+/** Defence in depth for the echoed Last-Modified: printable ASCII, at most 64 chars, else NULL. */
+const storableLastModified = (v: string | null | undefined): string | null =>
+  v !== null && v !== undefined && v.length <= 64 && /^[\x20-\x7e]+$/.test(v) ? v : null;
+
 const clampInterval = (s: number): number =>
   Math.min(MAX_REFRESH_INTERVAL_SECONDS, Math.max(MIN_REFRESH_INTERVAL_SECONDS, Math.round(s)));
 const clampDueIn = (s: number): number => Math.min(MAX_DUE_IN_SECONDS, Math.max(0, Math.round(s)));
@@ -169,7 +173,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
       const next = check.next;
       await tx.execute(sql`UPDATE company_boards SET
           health = 'ok', failure_count = 0, etag = ${check.etag},
-          last_modified = ${check.lastModified ?? null},
+          last_modified = ${storableLastModified(check.lastModified)},
           listing_hash = coalesce(${check.listingHash ?? null}, listing_hash),
           last_changed_at = CASE WHEN ${check.changed === true} THEN now() ELSE last_changed_at END,
           detail_refreshed_at = CASE WHEN ${check.swept === true} THEN now()
@@ -187,7 +191,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
       await tx.execute(sql`UPDATE company_boards SET
           health = 'ok', failure_count = 0,
           etag = coalesce(${check.etag ?? null}, etag),
-          last_modified = coalesce(${check.lastModified ?? null}, last_modified),
+          last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
           due_at = ${dueAt(next)}
