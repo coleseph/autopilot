@@ -3,8 +3,8 @@
  *
  * IAM requires a user_id context on the data key but cannot tie its value to the caller's user,
  * so the API does. defineRoute runs every request that has a principal inside withSubject; while
- * it runs, a KMS call whose context names a user_id, and every keyring operation, must be for that
- * subject or it throws SubjectMismatchError. Code outside a request (boot, sign-in provisioning
+ * it runs, every KMS call's context must name a user_id, and that user_id and every keyring
+ * operation must be for that subject, or it throws SubjectMismatchError. Code outside a request (boot, sign-in provisioning
  * before a principal exists, background loops) has no subject and is unchanged.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -35,8 +35,14 @@ function assertSubject(userId: string | undefined, operation: string): void {
   if (current !== undefined && userId !== current) throw new SubjectMismatchError(operation);
 }
 
+/**
+ * Inside a request every KMS context must name the subject. A context with no user_id is refused
+ * too, so a future cipher keyed by something else cannot skip the binding unnoticed.
+ */
 function checkContext(context: EncryptionContext, operation: string): void {
-  if (Object.hasOwn(context, 'user_id')) assertSubject(context['user_id'], operation);
+  if (subject.getStore() === undefined) return;
+  if (!Object.hasOwn(context, 'user_id')) throw new SubjectMismatchError(`${operation}.no_user_id`);
+  assertSubject(context['user_id'], operation);
 }
 
 /** Wraps a KMS client so a request can only use encryption contexts for its own subject. */

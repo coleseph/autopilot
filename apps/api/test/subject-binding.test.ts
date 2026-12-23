@@ -78,6 +78,22 @@ describe('CO-19 subject binding of the KMS encryption context (TM-KEY-02)', () =
     });
   });
 
+  it('refuses a KMS call inside a request whose context has no user_id at all', async () => {
+    const { kms, keyId } = setup();
+    const blob = await kms.encrypt(keyId, Buffer.from('x'), { owner: B });
+    await withSubject(A, async () => {
+      await expect(kms.decrypt(keyId, blob, { owner: B })).rejects.toThrow(
+        new SubjectMismatchError('kms.decrypt.no_user_id'),
+      );
+      await expect(kms.encrypt(keyId, Buffer.from('x'), {})).rejects.toThrow(
+        new SubjectMismatchError('kms.encrypt.no_user_id'),
+      );
+      await expect(kms.generateDataKey(keyId, { purpose: 't' })).rejects.toThrow(
+        new SubjectMismatchError('kms.generateDataKey.no_user_id'),
+      );
+    });
+  });
+
   it('refuses the key of another user even when it is already in the keyring cache', async () => {
     const { local, keyring } = setup();
     await keyring.provision(B);
