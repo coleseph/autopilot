@@ -198,6 +198,18 @@ export * from './switches.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
 export {
+  claimDueJobs,
+  ensureJobRuns,
+  extendJobLease,
+  finishJobRun,
+  readJobRuns,
+  staleJobRuns,
+  type JobLease,
+  type JobRunState,
+  type StaleJob,
+  type StaleJobSpec,
+} from './job-runs.js';
+export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,
   PoolAuthError,

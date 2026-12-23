@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'f96a36447ffe252f3d3c91b2382e5ffe25b2f3a9707a0748179bf27b8308eb83';
+export const REGISTER_HASH = 'ae222ab5b917d72f5bce377c25e550e0df0ded48fc00135420240a75c02064cb';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -514,6 +514,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'job_requirements.text': { cls: 'S0', flags: 'U' },
   'job_requirements.updated_at': { cls: 'S0', flags: '' },
   'job_requirements.years': { cls: 'S0', flags: '' },
+  'job_runs.created_at': { cls: 'S0', flags: '' },
+  'job_runs.due_at': { cls: 'S0', flags: '' },
+  'job_runs.last_error_code': { cls: 'S0', flags: '' },
+  'job_runs.last_ok_at': { cls: 'S0', flags: '' },
+  'job_runs.last_started_at': { cls: 'S0', flags: '' },
+  'job_runs.lease_id': { cls: 'S0', flags: '' },
+  'job_runs.locked_by': { cls: 'S0', flags: '' },
+  'job_runs.locked_until': { cls: 'S0', flags: '' },
+  'job_runs.name': { cls: 'S0', flags: '' },
+  'job_runs.updated_at': { cls: 'S0', flags: '' },
   'job_sources.created_at': { cls: 'S0', flags: '' },
   'job_sources.enabled': { cls: 'S0', flags: '' },
   'job_sources.id': { cls: 'S0', flags: '' },

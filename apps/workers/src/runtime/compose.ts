@@ -56,7 +56,7 @@ import {
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
-import { DAY_MS, HOUR_MS, type ScheduledJobs } from '../workflows/scheduled.js';
+import type { ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -65,15 +65,6 @@ import {
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
 
 type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
-
-/** The sweeper's interval (T-602 design section 3): audio is gone within 24 h of upload. */
-export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
-/** T-716: abandoned uploads are removed within 24 h; the sweep runs hourly. */
-export const FILES_SWEEP_EVERY_MS = HOUR_MS;
-/** The SES events job: each run long-polls, so this is only the pause between polls. */
-export const SES_EVENTS_EVERY_MS = 1000;
-/** T-706: how often applications on closed jobs are moved to needs_you. */
-export const CLOSED_JOB_SWEEP_EVERY_MS = 15 * 60_000;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
@@ -192,18 +183,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(deletion
       ? {
           'privacy.deletion_scheduler': {
-            everyMs: HOUR_MS,
             run: () => scheduleDueDeletions(w.data, deletion),
           },
         }
       : {}),
     ...(w.retentionPurge === true
-      ? { 'privacy.retention_purge': { everyMs: DAY_MS, run: () => runRetentionPurge(w.data) } }
+      ? { 'privacy.retention_purge': { run: () => runRetentionPurge(w.data) } }
       : {}),
     ...(w.closedJobSweep === true
       ? {
           'discovery.closed_job_sweep': {
-            everyMs: CLOSED_JOB_SWEEP_EVERY_MS,
             run: async () => {
               await runClosedJobSweep({
                 data: w.data,
@@ -216,13 +205,11 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(audio
       ? {
           'privacy.audio_sweep': {
-            everyMs: AUDIO_SWEEP_EVERY_MS,
             run: async () => {
               await runAudioSweep({ data: w.data, store: audio.store });
             },
           },
           'privacy.ai_optout_check': {
-            everyMs: DAY_MS,
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
             },
@@ -233,7 +220,6 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           // Each run long-polls for up to 20 s, so the pause between runs only needs to be short.
           'notify.ses_events': {
-            everyMs: SES_EVENTS_EVERY_MS,
             run: async () => {
               const { deps, queue } = w.notifyEvents as NonNullable<WorkerWiring['notifyEvents']>;
               await pollEventsOnce(deps, queue);
@@ -244,7 +230,6 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(filesSweep
       ? {
           'privacy.files_sweep': {
-            everyMs: FILES_SWEEP_EVERY_MS,
             run: async () => {
               await runFilesSweep({ data: w.data, store: filesSweep.store });
             },
@@ -254,7 +239,6 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(breakglass
       ? {
           'privacy.breakglass_review': {
-            everyMs: HOUR_MS,
             run: async () => {
               const summary = await runBreakglassReviews({
                 broker: breakglass.broker,
