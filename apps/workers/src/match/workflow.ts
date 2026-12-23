@@ -51,6 +51,7 @@ import {
 import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
+import { upgradeForProfile } from '../enrich/upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
@@ -221,6 +222,27 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       return { jobIds: ids, vectorRecall: vector !== null, startedAtMs };
     });
 
+  /**
+   * Step 0 (T-713 AC 3). Gives the profile's target-title jobs the full enrichment first, so the
+   * refresh below sees them. Counts only; a budget stop or a failure leaves them basic and the
+   * refresh runs on what is already full.
+   */
+  const upgrade = (input: MatchProfileInput) =>
+    step('upgrade', async () => {
+      const gateway = deps.gateway;
+      if (gateway === undefined) return 0;
+      const seeker = await sys(input, 'upgrade.load', (tx) =>
+        loadSeekerFacts(tx, input.userId, input.profileId, now()),
+      );
+      if (seeker === null) return 0;
+      try {
+        return (await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds)).upgraded;
+      } catch (err) {
+        if (isLlmError(err)) return 0;
+        throw err;
+      }
+    });
+
   /** Step 2. Score every candidate and save in one transaction; returns counts. */
   const scoreSave = (input: MatchProfileInput, jobIds: readonly string[], startedAtMs: number) =>
     step('score_save', () =>
@@ -323,6 +345,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
     `match.profile${variant ? `.${variant}` : ''}`,
     MatchProfileInput,
     async (input): Promise<MatchProfileOutcome> => {
+      await upgrade(input);
       const r = await recall(input);
       if ('skip' in r) return { status: 'skipped' };
       const counts = await scoreSave(input, r.jobIds, r.startedAtMs);
