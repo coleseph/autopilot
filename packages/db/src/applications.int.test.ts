@@ -7,7 +7,14 @@ import { randomUUID } from 'node:crypto';
 import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { applyTransition } from './applications.js';
+import { applyTransition, ClientKeyReusedError } from './applications.js';
+import {
+  approvalIsCurrent,
+  approvedAt,
+  isApprovedForSubmit,
+  reviseIfApproved,
+} from './approval.js';
+import { loadApplicationDraft, saveApplicationDraft } from './application-drafts.js';
 import { recordUsage } from './billing.js';
 import { createDatabase, type Database } from './client.js';
 import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
@@ -102,6 +109,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
     ] as const) {
@@ -122,7 +130,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'queued>drafting',
       'drafting>drafted',
       'drafted>awaiting_review',
-      'awaiting_review>submitting',
+      'awaiting_review>approved',
+      'approved>submitting',
       'submitting>submitted',
     ]);
     expect(new Set(events.rows.map((r) => r.actor))).toEqual(new Set([actor]));
@@ -133,6 +142,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     );
     expect(topics.rows.map((r) => r.topic).sort()).toEqual(
       [
+        'application.approved',
         'notify.status_change',
         'workflow.draft',
         'workflow.ghost_timer',
@@ -148,6 +158,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       'start_draft',
       'draft_ready',
       'route_to_lane',
+      'approve',
       'start_submit',
       'submit_succeeded',
     ] as const) {
@@ -188,6 +199,214 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       appId,
     ]);
     expect(n.rowCount).toBe(0);
+  });
+
+  describe('T-708 approval', () => {
+    const toReview = async () => {
+      for (const e of ['queue', 'start_draft', 'draft_ready', 'route_to_lane'] as const)
+        await step(e);
+    };
+    const count = async (q: string) => (await tdb.pool.query(q, [appId])).rowCount ?? 0;
+
+    it('a repeat with the same client key writes nothing and answers the stored event (AC 2)', async () => {
+      await toReview();
+      const key = randomUUID();
+      const first = await step('approve', { clientKey: key });
+      const again = await step('approve', { clientKey: key });
+      expect(first.replayed).toBe(false);
+      expect(again).toMatchObject({ replayed: true, eventId: first.eventId, to: 'approved' });
+      expect(again.effects).toEqual([]);
+      expect(
+        await count(
+          "SELECT 1 FROM application_events WHERE application_id = $1 AND event = 'approve'",
+        ),
+      ).toBe(1);
+      expect(
+        await count(
+          "SELECT 1 FROM outbox WHERE topic = 'application.approved' AND payload->>'applicationId' = $1",
+        ),
+      ).toBe(1);
+      // A new key on an approved application is a real second approve: the edge refuses it.
+      await expect(step('approve', { clientKey: randomUUID() })).rejects.toBeInstanceOf(
+        InvalidTransitionError,
+      );
+      expect(await withUserTx(db, user, (tx) => isApprovedForSubmit(tx, appId))).toBe(true);
+    });
+
+    it('a client key is bound to its event and its actor', async () => {
+      await toReview();
+      const key = randomUUID();
+      await step('approve', { clientKey: key });
+      await expect(step('skip', { clientKey: key, reason: 'skip_other' })).rejects.toBeInstanceOf(
+        ClientKeyReusedError,
+      );
+      expect(await state()).toBe('approved');
+      await expect(
+        withUserTx(db, user, (tx) =>
+          applyTransition(tx, {
+            applicationId: appId,
+            event: 'approve',
+            actor: `user:${randomUUID()}`,
+            trace,
+            clientKey: key,
+          }),
+        ),
+      ).rejects.toBeInstanceOf(ClientKeyReusedError);
+    });
+
+    it('approvedAt and isApprovedForSubmit read only the approved state', async () => {
+      await toReview();
+      expect(await withUserTx(db, user, (tx) => isApprovedForSubmit(tx, appId))).toBe(false);
+      await step('approve');
+      const at = await withUserTx(db, user, (tx) => approvedAt(tx, appId));
+      expect(at).toBeInstanceOf(Date);
+      const revised = await withUserTx(db, user, (tx) =>
+        reviseIfApproved(tx, {
+          applicationId: appId,
+          actor,
+          reason: 'draft_edited',
+          trace,
+        }),
+      );
+      expect(revised).toBe(true);
+      expect(await state()).toBe('awaiting_review');
+      expect(await withUserTx(db, user, (tx) => approvedAt(tx, appId))).toBeNull();
+      // Not approved: a no-op.
+      expect(
+        await withUserTx(db, user, (tx) =>
+          reviseIfApproved(tx, { applicationId: appId, actor, reason: 'draft_edited', trace }),
+        ),
+      ).toBe(false);
+    });
+
+    it('a new draft run moves the version forward and revises an approval', async () => {
+      await toReview();
+      const save = () =>
+        withUserTx(db, user, (tx) =>
+          saveApplicationDraft(tx, { userId: user, applicationId: appId, resume: { roles: [] } }),
+        );
+      const version = async () =>
+        (await withUserTx(db, user, (tx) => loadApplicationDraft(tx, appId)))?.version;
+      await save();
+      expect(await version()).toBe(1);
+      await step('approve');
+      await save();
+      expect(await version()).toBe(2);
+      expect(await state()).toBe('awaiting_review');
+      const ev = await tdb.pool.query<{ actor: string; reason: string }>(
+        "SELECT actor, reason FROM application_events WHERE application_id = $1 AND event = 'revise'",
+        [appId],
+      );
+      expect(ev.rows).toEqual([{ actor: 'worker:draft', reason: 'draft_edited' }]);
+    });
+
+    describe('a changed or deleted input makes the approval stale (review must-fix 1)', () => {
+      const q = (text: string, values: unknown[]) =>
+        tdb.pool.query<{ id: string }>(text, values).then((r) => r.rows[0]?.id as string);
+      let profileId: string;
+      let intentId: string;
+      beforeAll(async () => {
+        profileId = await q("INSERT INTO profiles (user_id, name) VALUES ($1, 'P') RETURNING id", [
+          user,
+        ]);
+        intentId = await q(
+          "INSERT INTO question_intents (key, version, label) VALUES ($1, 1, 'L') RETURNING id",
+          [`t708_${randomUUID()}`],
+        );
+      });
+      const current = () => withUserTx(db, user, (tx) => approvalIsCurrent(tx, appId));
+      const approveWith = async () => {
+        await tdb.pool.query('UPDATE applications SET profile_id = $2 WHERE id = $1', [
+          appId,
+          profileId,
+        ]);
+        await toReview();
+        await step('approve');
+        expect(await current()).toBe(true);
+      };
+      const inserts = {
+        files: () =>
+          q(
+            "INSERT INTO files (user_id, purpose, object_key, sha256) VALUES ($1, 'resume', $2, $3) RETURNING id",
+            [user, `u/${randomUUID()}`, 'a'.repeat(64)],
+          ),
+        answers: () =>
+          q('INSERT INTO answers (user_id, intent_id) VALUES ($1, $2) RETURNING id', [
+            user,
+            intentId,
+          ]),
+        profile_answer_overrides: () =>
+          q(
+            'INSERT INTO profile_answer_overrides (user_id, profile_id, intent_id) VALUES ($1, $2, $3) RETURNING id',
+            [user, profileId, intentId],
+          ),
+        application_answers: () =>
+          q(
+            "INSERT INTO application_answers (user_id, application_id, field_signature, decision) VALUES ($1, $2, $3, 'derive') RETURNING id",
+            [user, appId, randomUUID()],
+          ),
+      } as const;
+
+      it.each(Object.keys(inserts) as (keyof typeof inserts)[])(
+        'a deleted %s row',
+        async (table) => {
+          const id = await inserts[table]();
+          await approveWith();
+          await tdb.pool.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
+          expect(await current()).toBe(false);
+        },
+      );
+
+      it.each(Object.keys(inserts) as (keyof typeof inserts)[])(
+        'a %s row added after approval',
+        async (table) => {
+          await approveWith();
+          await inserts[table]();
+          expect(await current()).toBe(false);
+        },
+      );
+
+      it('switching the profile after approval', async () => {
+        await approveWith();
+        const other = await q(
+          "INSERT INTO profiles (user_id, name) VALUES ($1, 'P2') RETURNING id",
+          [user],
+        );
+        await tdb.pool.query('UPDATE applications SET profile_id = $2 WHERE id = $1', [
+          appId,
+          other,
+        ]);
+        expect(await current()).toBe(false);
+      });
+
+      it('switching the resume file an answer attaches after approval', async () => {
+        const [f1, f2] = [await inserts.files(), await inserts.files()];
+        const ans = await q(
+          "INSERT INTO application_answers (user_id, application_id, field_signature, decision, answer_ref) VALUES ($1, $2, $3, 'stored', $4) RETURNING id",
+          [user, appId, randomUUID(), `file:${f1}`],
+        );
+        await approveWith();
+        await tdb.pool.query('UPDATE application_answers SET answer_ref = $2 WHERE id = $1', [
+          ans,
+          `file:${f2}`,
+        ]);
+        expect(await current()).toBe(false);
+      });
+
+      it('an unrelated user change leaves the approval current', async () => {
+        await approveWith();
+        await tdb.pool.query("INSERT INTO profiles (user_id, name) VALUES ($1, 'Other')", [user]);
+        expect(await current()).toBe(true);
+      });
+    });
+
+    it('needs-you after approval resumes to review, not to approved', async () => {
+      await toReview();
+      await step('approve');
+      await step('raise_needs_you', { reason: 'missing_answer' });
+      await step('resolve_needs_you');
+      expect(await state()).toBe('awaiting_review');
+    });
   });
 
   it('resumes needs_you to the state that raised it', async () => {

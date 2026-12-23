@@ -62,6 +62,91 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-*-role-111111111111-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
             },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:111111111111:cluster/autopilot-dev",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task-definition/autopilot-dev-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-exec",
+                "arn:aws:iam::111111111111:role/autopilot-dev-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:111111111111:task/autopilot-dev/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111111111111:log-group:/autopilot/dev/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:111111111111:stack/Autopilot-dev-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:111111111111:parameter/autopilot/dev/deploy/*",
+              "Sid": "LastGoodDigests",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -2429,6 +2514,12 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Effect": "Allow",
               "Resource": [
                 {
+                  "Ref": "Secretsapiauthkeys139ED011",
+                },
+                {
+                  "Ref": "SecretscontactkeysFFADE77A",
+                },
+                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
@@ -2527,6 +2618,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeApiSgfromAutopilotdevplatformComputeWebSg261B33C8808004021E6B": {
+      "Properties": {
+        "Description": "API from web",
+        "FromPort": 8080,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "ToPort": 8080,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "ComputeApiSgfromAutopilotdevplatformEdgeSg53DC652780805BF22215": {
       "Properties": {
         "Description": "ALB to API",
@@ -2566,6 +2678,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "IpProtocol": "tcp",
         "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeApiSgtoAutopilotdevplatformComputeScannerSgD2903C193310E49C5EC9": {
+      "Properties": {
+        "Description": "API to clamd",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3310,
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
@@ -2821,6 +2954,26 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -2950,6 +3103,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-dev",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -2973,6 +3127,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Logging": "OVERRIDE",
           },
         },
+        "ServiceConnectDefaults": {
+          "Namespace": {
+            "Fn::GetAtt": [
+              "ComputeClusterDefaultServiceDiscoveryNamespaceC42D48F6",
+              "Arn",
+            ],
+          },
+        },
         "Tags": [
           {
             "Key": "app",
@@ -2985,6 +3147,22 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
       },
       "Type": "AWS::ECS::Cluster",
+    },
+    "ComputeClusterDefaultServiceDiscoveryNamespaceC42D48F6": {
+      "Properties": {
+        "Name": "autopilot.internal",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::ServiceDiscovery::HttpNamespace",
     },
     "ComputeExecLogsAF9BB7E6": {
       "DeletionPolicy": "Delete",
@@ -3033,6 +3211,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-dev-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -3114,6 +3293,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/dev/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
@@ -4343,6 +4523,48 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeScannerSgfromAutopilotdevplatformComputeApiSg2EDF32563310B09D6323": {
+      "Properties": {
+        "Description": "clamd from API",
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3310,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeScannerSgfromAutopilotdevplatformComputeWorkersSgC5AC61173310D12184C8": {
+      "Properties": {
+        "Description": "clamd from workers",
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3310,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "ComputeScannerTaskRole678A0E67": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -4617,6 +4839,48 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeWebSgfromAutopilotdevplatformEdgeSg53DC6527300074FB4398": {
+      "Properties": {
+        "Description": "ALB to web",
+        "FromPort": 3000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "EdgeSg021F5283",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeWebSgtoAutopilotdevplatformComputeApiSg2EDF32568080461FF7C5": {
+      "Properties": {
+        "Description": "Web to API (Service Connect)",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "FromPort": 8080,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 8080,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "ComputeWebTaskRoleB8355806": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -4838,6 +5102,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsanthropicapikey30DB3C6A",
                 },
                 {
+                  "Ref": "SecretscontactkeysFFADE77A",
+                },
+                {
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
@@ -4954,6 +5221,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
         "IpProtocol": "tcp",
         "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeWorkersSgtoAutopilotdevplatformComputeScannerSgD2903C1933101D885BC5": {
+      "Properties": {
+        "Description": "workers to clamd",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3310,
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
@@ -5138,6 +5426,29 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
             },
             {
               "Action": "kms:Decrypt",
@@ -6302,6 +6613,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
+    "EdgeSgtoAutopilotdevplatformComputeWebSg261B33C83000D8916DE5": {
+      "Properties": {
+        "Description": "ALB to web",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "EdgeSg021F5283",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "EdgeWafLoggingE0FA7C27": {
       "Properties": {
         "LogDestinationConfigs": [
@@ -6532,6 +6864,80 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
     },
+    "ImportKeyOtherCallerAlarm0E059FBB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or API role used the resume import key (staged resume text). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-ImportKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "ImportKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ImportKeyOtherCallerFilter616B284A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "ImportKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -6697,6 +7103,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },
@@ -8573,246 +9036,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
-    "ObservabilityCrawlBudgetUnavailable027175848": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable1C16423D4": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable3F5528DDC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable41F568A66": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable573D2A10F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed011A31C90": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed3D7748181": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed463D511C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed5639A8DE9": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -8913,1847 +9136,51 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Dashboard",
     },
-    "ObservabilityErrors0885EF518": {
+    "ObservabilityMetricFiltersNestedStackMetricFiltersNestedStackResource01A4F426": {
+      "DeletionPolicy": "Delete",
       "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+        "Parameters": {
+          "referencetoAutopilotdevplatformComputeAdminLogsFDCC683BRef": {
+            "Ref": "ComputeAdminLogsF13581B8",
+          },
+          "referencetoAutopilotdevplatformComputeApiLogsF3216FA1Ref": {
+            "Ref": "ComputeApiLogsD9ACDEB7",
+          },
+          "referencetoAutopilotdevplatformComputePrivacyWorkersLogs785EA044Ref": {
+            "Ref": "ComputePrivacyWorkersLogsC6077F77",
+          },
+          "referencetoAutopilotdevplatformComputeWebLogs41D8913ARef": {
+            "Ref": "ComputeWebLogsE999DF4C",
+          },
+          "referencetoAutopilotdevplatformComputeWorkersLogs3CF97136Ref": {
+            "Ref": "ComputeWorkersLogs2D6EAA9D",
+          },
         },
-        "MetricTransformations": [
+        "Tags": [
           {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
           },
         ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors15E2037CE": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors2E8B8E620": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors3688EDFFF": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors482097992": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors5C1A281CD": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel0492C7D70": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
               {
-                "Key": "ToState",
-                "Value": "$.toState",
+                "Ref": "AWS::URLSuffix",
               },
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/2e796ebb5b938bca397b327b070153e16620a1dd48f97cc6a3c483e48e0c7daf.json",
             ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel11771AE86": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel2CC68F8B5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel3DD354661": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel47598F7D5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel5823DD748": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable0E77CB7CF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable189A89E85": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable25A542607": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable38AE848B5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable411EA1A2B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable57763F61F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed0D036E27C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed1E7C95225": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed2175E6FC2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed3BB9F3771": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed425CCEA17": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed5A17543EB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost0A46ADB0C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost1B823C70B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost218431619": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost384D0C8E3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost4F6A344D8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost5B790DC05": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal035AB05DD": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal1A696FC78": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal2D1F21436": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal301C73AF3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal420B81CC6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal5D54800A6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable0DDC32D34": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable1C234C24A": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable29BE5A529": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable310EAF949": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable42A58AA19": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable53E8C2002": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead03DAB504F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead13CAD6FA3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead2747BFBBC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead38689C627": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead43866EC5D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead5B6F39842": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed0FA3D573D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed14AA8F8F8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed210B328F0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed3823674DE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed4EDA0D68F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed5F3FFB19D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge0D2B79599": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge17F94472C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge258A1790F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge3949F2EF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge4ED6BA3F5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge501AB2D65": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth07A3006D3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth18717B061": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth2C44D89FA": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth3AD516D73": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth4AADB1122": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth5D617D2C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike0AF341082": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike1E789F2DB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike23F42CD1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike3E9AA4B10": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike46B71B4CE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike5707EA3B6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit04A7DED95": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit1FBEF9FC8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit22E378E21": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit30425E889": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit4AA23CB33": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit54EC074DC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit0C270BEAF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit15AFCE739": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit25E04EA20": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit388D62F63": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit47265223D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit5D7924FA6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock00CE1A117": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock1CF101D1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock252605E7C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock3E0F14033": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock4C3838DE2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock5EA4C229B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation0370E1C93": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation1672B2202": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation21D431C7B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation36D0EF244": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation42B9B8DB3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation5BA8A02EF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected04A7CB7AF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected1F89E09B6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected23D058582": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected328F00B7E": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected483E912EB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected57EE2EF68": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
+          ],
         },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
       },
-      "Type": "AWS::Logs::MetricFilter",
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
     },
     "Observabilityalb5xx7AD56669": {
       "Properties": {
@@ -11761,6 +10188,58 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/anthropic-api-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretsapiauthkeys139ED011": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: api-auth-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/api-auth-keys",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "SecretscontactkeysFFADE77A": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: contact-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/contact-keys",
         "Tags": [
           {
             "Key": "app",
@@ -14137,6 +12616,91 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Effect": "Allow",
               "Resource": "arn:aws:iam::222222222222:role/cdk-hnb659fds-*-role-222222222222-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
+            },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "EcrLogin",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:CompleteLayerUpload",
+                "ecr:DescribeImages",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/admin",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/api",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/web",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/workers",
+              ],
+              "Sid": "EcrPushImages",
+            },
+            {
+              "Action": "ecs:RunTask",
+              "Condition": {
+                "ArnEquals": {
+                  "ecs:cluster": "arn:aws:ecs:us-east-1:222222222222:cluster/autopilot-prod",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task-definition/autopilot-prod-migrate:*",
+              "Sid": "RunMigrateTask",
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ecs-tasks.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-exec",
+                "arn:aws:iam::222222222222:role/autopilot-prod-migrate-task",
+              ],
+              "Sid": "PassMigrateRoles",
+            },
+            {
+              "Action": "ecs:DescribeTasks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecs:us-east-1:222222222222:task/autopilot-prod/*",
+              "Sid": "ReadMigrateTask",
+            },
+            {
+              "Action": "ecs:DescribeTaskDefinition",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "DescribeTaskDefinition",
+            },
+            {
+              "Action": "logs:GetLogEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:222222222222:log-group:/autopilot/prod/migrate:log-stream:*",
+              "Sid": "ReadMigrateLogs",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": "arn:aws:cloudformation:us-east-1:222222222222:stack/Autopilot-prod-platform/*",
+              "Sid": "ReadStackOutputs",
+            },
+            {
+              "Action": [
+                "ssm:GetParameter",
+                "ssm:PutParameter",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ssm:us-east-1:222222222222:parameter/autopilot/prod/deploy/*",
+              "Sid": "LastGoodDigests",
             },
           ],
           "Version": "2012-10-17",
@@ -16522,6 +15086,12 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Effect": "Allow",
               "Resource": [
                 {
+                  "Ref": "Secretsapiauthkeys139ED011",
+                },
+                {
+                  "Ref": "SecretscontactkeysFFADE77A",
+                },
+                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
@@ -16620,6 +15190,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeApiSgfromAutopilotprodplatformComputeWebSgC4B487F4808006BBB55C": {
+      "Properties": {
+        "Description": "API from web",
+        "FromPort": 8080,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "ToPort": 8080,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "ComputeApiSgfromAutopilotprodplatformEdgeSg54641619808043700FDE": {
       "Properties": {
         "Description": "ALB to API",
@@ -16659,6 +15250,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "IpProtocol": "tcp",
         "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeApiSgtoAutopilotprodplatformComputeScannerSg8A48D0AE3310E7BF3019": {
+      "Properties": {
+        "Description": "API to clamd",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3310,
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
@@ -16914,6 +15526,26 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "GmailTokenSealOnly",
             },
             {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -17043,6 +15675,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "ComputeCluster4F8E5F81": {
       "Properties": {
+        "ClusterName": "autopilot-prod",
         "ClusterSettings": [
           {
             "Name": "containerInsights",
@@ -17066,6 +15699,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Logging": "OVERRIDE",
           },
         },
+        "ServiceConnectDefaults": {
+          "Namespace": {
+            "Fn::GetAtt": [
+              "ComputeClusterDefaultServiceDiscoveryNamespaceC42D48F6",
+              "Arn",
+            ],
+          },
+        },
         "Tags": [
           {
             "Key": "app",
@@ -17078,6 +15719,22 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
       "Type": "AWS::ECS::Cluster",
+    },
+    "ComputeClusterDefaultServiceDiscoveryNamespaceC42D48F6": {
+      "Properties": {
+        "Name": "autopilot.internal",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::ServiceDiscovery::HttpNamespace",
     },
     "ComputeExecLogsAF9BB7E6": {
       "DeletionPolicy": "Retain",
@@ -17126,6 +15783,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (migrate): image pull and logs only",
+        "RoleName": "autopilot-prod-migrate-exec",
         "Tags": [
           {
             "Key": "app",
@@ -17207,6 +15865,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Arn",
           ],
         },
+        "LogGroupName": "/autopilot/prod/migrate",
         "RetentionInDays": 90,
         "Tags": [
           {
@@ -18436,6 +17095,48 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeScannerSgfromAutopilotprodplatformComputeApiSg765297D53310A33A2509": {
+      "Properties": {
+        "Description": "clamd from API",
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3310,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeScannerSgfromAutopilotprodplatformComputeWorkersSgA639D35A3310BB4A5600": {
+      "Properties": {
+        "Description": "clamd from workers",
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3310,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
     "ComputeScannerTaskRole678A0E67": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -18710,6 +17411,48 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
+    "ComputeWebSgfromAutopilotprodplatformEdgeSg546416193000D08ACDBF": {
+      "Properties": {
+        "Description": "ALB to web",
+        "FromPort": 3000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "EdgeSg021F5283",
+            "GroupId",
+          ],
+        },
+        "ToPort": 3000,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "ComputeWebSgtoAutopilotprodplatformComputeApiSg765297D58080D7EE828E": {
+      "Properties": {
+        "Description": "Web to API (Service Connect)",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "FromPort": 8080,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 8080,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "ComputeWebTaskRoleB8355806": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -18931,6 +17674,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretsanthropicapikey30DB3C6A",
                 },
                 {
+                  "Ref": "SecretscontactkeysFFADE77A",
+                },
+                {
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
@@ -19047,6 +17793,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
         "IpProtocol": "tcp",
         "ToPort": 6379,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeWorkersSgtoAutopilotprodplatformComputeScannerSg8A48D0AE3310EE34E75B": {
+      "Properties": {
+        "Description": "workers to clamd",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeScannerSg413BEEA6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3310,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeWorkersSg3AE90D3B",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3310,
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
@@ -19231,6 +17998,29 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:import_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "resume_import",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "ImportStagingKeys",
             },
             {
               "Action": "kms:Decrypt",
@@ -20334,6 +19124,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
+    "EdgeSgtoAutopilotprodplatformComputeWebSgC4B487F430008C378199": {
+      "Properties": {
+        "Description": "ALB to web",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeWebSgEF5CDAF6",
+            "GroupId",
+          ],
+        },
+        "FromPort": 3000,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "EdgeSg021F5283",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 3000,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
     "EdgeWafLoggingE0FA7C27": {
       "Properties": {
         "LogDestinationConfigs": [
@@ -20564,6 +19375,80 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::WAFv2::WebACLAssociation",
     },
+    "ImportKeyOtherCallerAlarm0E059FBB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers or API role used the resume import key (staged resume text). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-ImportKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "ImportKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ImportKeyOtherCallerFilter616B284A": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "ImportKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -20729,6 +19614,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysDataA2F7C5E6",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysImport32EDB730": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: per-import resume staging keys",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysImportAliasA6068B0A": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/import",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysImport32EDB730",
             "Arn",
           ],
         },
@@ -22970,246 +21912,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
-    "ObservabilityCrawlBudgetUnavailable027175848": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable1C16423D4": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable23FFBD98C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable3F5528DDC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable41F568A66": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlBudgetUnavailable573D2A10F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.budget_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CrawlBudgetUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed011A31C90": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed1DF133AF6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed2E3C76DF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed3D7748181": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed463D511C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityCrawlHostBudgetUsed5639A8DE9": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "crawl.host.budget_used" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "HostClass",
-                "Value": "$.hostClass",
-              },
-            ],
-            "MetricName": "CrawlHostBudgetUsed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ratio",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
     "ObservabilityDashboard9A1D08B3": {
       "Properties": {
         "DashboardBody": {
@@ -23310,1847 +22012,51 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Dashboard",
     },
-    "ObservabilityErrors0885EF518": {
+    "ObservabilityMetricFiltersNestedStackMetricFiltersNestedStackResource01A4F426": {
+      "DeletionPolicy": "Delete",
       "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
+        "Parameters": {
+          "referencetoAutopilotprodplatformComputeAdminLogs1CE58316Ref": {
+            "Ref": "ComputeAdminLogsF13581B8",
+          },
+          "referencetoAutopilotprodplatformComputeApiLogsB1ACA338Ref": {
+            "Ref": "ComputeApiLogsD9ACDEB7",
+          },
+          "referencetoAutopilotprodplatformComputePrivacyWorkersLogsBFCCEA40Ref": {
+            "Ref": "ComputePrivacyWorkersLogsC6077F77",
+          },
+          "referencetoAutopilotprodplatformComputeWebLogs03ACA256Ref": {
+            "Ref": "ComputeWebLogsE999DF4C",
+          },
+          "referencetoAutopilotprodplatformComputeWorkersLogs1E1234B9Ref": {
+            "Ref": "ComputeWorkersLogs2D6EAA9D",
+          },
         },
-        "MetricTransformations": [
+        "Tags": [
           {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
           },
         ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors15E2037CE": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors2E8B8E620": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors3688EDFFF": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors482097992": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityErrors5C1A281CD": {
-      "Properties": {
-        "FilterPattern": "{ $.level = "error" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Errors",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel0492C7D70": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
               {
-                "Key": "ToState",
-                "Value": "$.toState",
+                "Ref": "AWS::URLSuffix",
               },
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/c088daea3f86f174bc2a0bddee250685db9216d54d7502bf8ccf558c33435a70.json",
             ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel11771AE86": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel2CC68F8B5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel3DD354661": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel47598F7D5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityFunnel5823DD748": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "application.transition" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "ToState",
-                "Value": "$.toState",
-              },
-            ],
-            "MetricName": "Transitions",
-            "MetricNamespace": "Autopilot/Funnel",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable0E77CB7CF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable189A89E85": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable25A542607": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable38AE848B5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable411EA1A2B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityKvUnavailable57763F61F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "kv.unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "KvUnavailable",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed0D036E27C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed1E7C95225": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed2175E6FC2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed3BB9F3771": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed425CCEA17": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmBudgetSettleFailed5A17543EB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.budget_settle_failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "LlmBudgetSettleFailed",
-            "MetricNamespace": "Autopilot/App",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost0A46ADB0C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost1B823C70B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost218431619": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost384D0C8E3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost4F6A344D8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCost5B790DC05": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Route",
-                "Value": "$.route",
-              },
-            ],
-            "MetricName": "CostUsd",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal035AB05DD": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal1A696FC78": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal2D1F21436": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal301C73AF3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal420B81CC6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityLlmCostTotal5D54800A6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.call" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "CostUsdTotal",
-            "MetricNamespace": "Autopilot/LLM",
-            "MetricValue": "$.costUsd",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable0DDC32D34": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable1C234C24A": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable29BE5A529": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable310EAF949": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable42A58AA19": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityNotifySenderUnavailable53E8C2002": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "notify.sender_unavailable" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "NotifySenderUnavailable",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead03DAB504F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead13CAD6FA3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead2747BFBBC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead38689C627": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead43866EC5D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxDead5B6F39842": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.dead" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OutboxDead",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed0FA3D573D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed14AA8F8F8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed210B328F0": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed3823674DE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed4EDA0D68F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityOutboxFailed5F3FFB19D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "outbox.failed" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "Dimensions": [
-              {
-                "Key": "Topic",
-                "Value": "$.queue",
-              },
-            ],
-            "MetricName": "OutboxFailed",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge0D2B79599": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge17F94472C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge258A1790F": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge3949F2EF1": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge4ED6BA3F5": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueAge501AB2D65": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "OldestAgeSeconds",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.ageSeconds",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth07A3006D3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth18717B061": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth2C44D89FA": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth3AD516D73": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth4AADB1122": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilityQueueDepth5D617D2C6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "queue.depth" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "Depth",
-            "MetricNamespace": "Autopilot/Workers",
-            "MetricValue": "$.queueDepth",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike0AF341082": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike1E789F2DB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike23F42CD1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike3E9AA4B10": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike46B71B4CE": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecauthzdenialspike5707EA3B6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "authz.denied" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "authz-denial-spike",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit04A7DED95": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit1FBEF9FC8": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit22E378E21": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit30425E889": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit4AA23CB33": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecllmcapceilinghit54EC074DC": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "llm.cap_ceiling" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "llm-cap-ceiling-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit0C270BEAF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit15AFCE739": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit25E04EA20": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit388D62F63": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit47265223D": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecneverllmguardhit5D7924FA6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.never_llm.hit" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "never-llm-guard-hit",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock00CE1A117": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock1CF101D1B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock252605E7C": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock3E0F14033": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock4C3838DE2": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrealemployerguardblock5EA4C229B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "guard.real_employer.block" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "real-employer-guard-block",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation0370E1C93": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation1672B2202": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation21D431C7B": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation36D0EF244": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation42B9B8DB3": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecrlsviolation5BA8A02EF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "rls.violation" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "rls-violation",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected04A7CB7AF": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeApiLogsD9ACDEB7",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected1F89E09B6": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeWorkersLogs2D6EAA9D",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected23D058582": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputePrivacyWorkersLogsC6077F77",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected328F00B7E": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeWebLogsE999DF4C",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected483E912EB": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeAdminLogsF13581B8",
-        },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::MetricFilter",
-    },
-    "ObservabilitySecvalidationbypassrejected57EE2EF68": {
-      "Properties": {
-        "FilterPattern": "{ $.event = "validation.rejected_bypass" }",
-        "LogGroupName": {
-          "Ref": "ComputeScannerLogs349609CC",
+          ],
         },
-        "MetricTransformations": [
-          {
-            "MetricName": "validation-bypass-rejected",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-            "Unit": "None",
-          },
-        ],
       },
-      "Type": "AWS::Logs::MetricFilter",
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
     },
     "Observabilityalb5xx7AD56669": {
       "Properties": {
@@ -26163,6 +23069,58 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/anthropic-api-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsapiauthkeys139ED011": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: api-auth-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/api-auth-keys",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "SecretscontactkeysFFADE77A": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: contact-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/contact-keys",
         "Tags": [
           {
             "Key": "app",

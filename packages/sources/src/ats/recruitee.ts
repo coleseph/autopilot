@@ -24,6 +24,7 @@ import {
   getJson,
   parseDate,
   publicApiTerms,
+  validators,
 } from './common.js';
 import { htmlToText } from './html.js';
 
@@ -81,13 +82,7 @@ export const recruiteeConnector: SourceConnector = {
     const host = `${assertHostLabel(board.slug)}.recruitee.com`;
     let res;
     try {
-      res = await getJson(
-        client,
-        `https://${host}/api/offers/`,
-        'recruitee list',
-        board.etag,
-        signal,
-      );
+      res = await getJson(client, `https://${host}/api/offers/`, 'recruitee list', board, signal);
     } catch (err) {
       if (err instanceof FetchPolicyError && err.code === 'dns_no_answer') {
         throw new ConnectorError('unknown_company', 'recruitee company does not exist');
@@ -102,7 +97,7 @@ export const recruiteeConnector: SourceConnector = {
         url: o.careers_url,
         payload: o,
       })),
-      ...(res.etag === undefined ? {} : { etag: res.etag }),
+      ...validators(res),
     };
   },
 

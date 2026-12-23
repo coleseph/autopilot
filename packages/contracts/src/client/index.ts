@@ -136,6 +136,7 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['files.createUpload'], a[0], opts),
       download: (...a: ArgsTuple<R['files.download']>) =>
         callRoute(routes['files.download'], a[0], opts),
+      get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
     },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
@@ -158,6 +159,13 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['inbox.gmail_status'], a[0], opts),
       gmail_undo: (...a: ArgsTuple<R['inbox.gmail_undo']>) =>
         callRoute(routes['inbox.gmail_undo'], a[0], opts),
+    },
+    insights: {
+      accept: (...a: ArgsTuple<R['insights.accept']>) =>
+        callRoute(routes['insights.accept'], a[0], opts),
+      dismiss: (...a: ArgsTuple<R['insights.dismiss']>) =>
+        callRoute(routes['insights.dismiss'], a[0], opts),
+      list: (...a: ArgsTuple<R['insights.list']>) => callRoute(routes['insights.list'], a[0], opts),
     },
     interviews: {
       dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>

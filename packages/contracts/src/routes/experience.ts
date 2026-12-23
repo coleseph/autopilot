@@ -186,10 +186,23 @@ export const experienceFactSource = defineContract({
   method: 'GET',
   path: '/v1/experience/facts/:factId/source',
   params: FactParams,
-  /** The located span and up to 200 characters either side, decrypted for the owner only. */
-  response: z.object({ importId: Id, before: z.string(), quote: z.string(), after: z.string() }),
+  /**
+   * The located span and up to 200 characters either side, decrypted for the owner only, while the
+   * import's text is staged (24 hours, ADR-0026 amendment). Afterwards `expired`: the fact keeps
+   * its id and provenance, and the UI can say why the text is gone.
+   */
+  response: z.discriminatedUnion('status', [
+    z.object({
+      status: z.literal('available'),
+      importId: Id,
+      before: z.string(),
+      quote: z.string(),
+      after: z.string(),
+    }),
+    z.object({ status: z.literal('expired'), importId: Id }),
+  ]),
   auth: factOwner,
-  // Reads the user's data key (KMS) before decrypting: no I/O inside the request transaction.
+  // Opens the import's staging key (KMS) before decrypting: no I/O inside the request transaction.
   externalIo: true,
 });
 

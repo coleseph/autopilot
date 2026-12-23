@@ -8,3 +8,4 @@ export * from './hash.js';
 export * from './ses.js';
 export * from './events.js';
 export * from './events-sqs.js';
+export * from './vapid.js';
