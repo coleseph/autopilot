@@ -61,7 +61,7 @@ import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
-import { clamdScanner, createEicarScanner, type Scanner } from './files/scanner.js';
+import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';

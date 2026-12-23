@@ -4,7 +4,7 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFilesService } from '../src/files/service';
-import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '../src/files/scanner';
+import { clamdScanner, createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
 import { as, testApp, USER_A, USER_B } from './helpers';
 import { docx, makeZip, MemoryFilesRepo, MemoryObjectStore, pdf } from './files-doubles';
 
