@@ -3,7 +3,18 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { buildApp, type BuiltApp } from '../src/app.js';
 import { newApp } from '../src/flags.js';
 
+const digest = (c: string): string => `sha256:${c.repeat(64)}`;
+/** Fake image digests, as a deploy passes them (`-c images=<json>`). */
+export const TEST_IMAGES = {
+  api: digest('a'),
+  workers: digest('b'),
+  web: digest('c'),
+  admin: digest('d'),
+  clamav: digest('e'),
+};
+
 export const TEST_CONTEXT: Record<string, string> = {
+  images: JSON.stringify(TEST_IMAGES),
   devAccount: '111111111111',
   prodAccount: '222222222222',
   devCertificateArn:
