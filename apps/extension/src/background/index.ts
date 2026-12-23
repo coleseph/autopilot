@@ -5,10 +5,17 @@
  */
 import type { BuildTarget } from '../hosts.js';
 import { acceptMessage } from './accept.js';
-import { createAuthedApi, exchangeCode, refreshTokens, type AuthedApi } from './api.js';
+import {
+  createAuthedApi,
+  exchangeCode,
+  ExtensionOutdatedError,
+  refreshTokens,
+  type AuthedApi,
+} from './api.js';
 import type { ChromeApi } from './chrome.js';
 import { createFillController, type FillController } from './fill.js';
 import { startPairing } from './pairing.js';
+import { createOutdatedFlag, trackOutdated } from './outdated.js';
 import { createPairingMeta } from './pairing-state.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
@@ -45,7 +52,8 @@ export function startBackground(
     refresh: (rt) => refreshTokens(apiDeps, rt),
     onRevoked: () => meta.markUnpaired('revoked'),
   });
-  const api = createAuthedApi(apiDeps, tokens);
+  const outdated = createOutdatedFlag(chrome.storage.session);
+  const api = trackOutdated(createAuthedApi(apiDeps, tokens), outdated);
   const fill = createFillController({
     api,
     session: chrome.storage.session,
@@ -74,6 +82,7 @@ export function startBackground(
           paired,
           prefs: await fill.prefs(),
           pairing: { state, ...(deviceLabel === null ? {} : { deviceLabel }) },
+          ...((await outdated.isOutdated()) ? { outdated: true } : {}),
         };
       }
       case 'panel.setPrefs':
@@ -87,7 +96,11 @@ export function startBackground(
           session: chrome.storage.session,
           launchWebAuthFlow: (o) => chrome.identity.launchWebAuthFlow(o),
           exchange: (code, verifier, installationId) =>
-            exchangeCode(apiDeps, code, verifier, installationId),
+            exchangeCode(apiDeps, code, verifier, installationId).catch(async (err: unknown) => {
+              if (err instanceof ExtensionOutdatedError)
+                await outdated.mark().catch(() => undefined);
+              throw err;
+            }),
           tokens,
           meta,
         });
