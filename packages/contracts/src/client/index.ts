@@ -235,6 +235,10 @@ export function createClient(opts: ClientOptions) {
       startRun: (...a: ArgsTuple<R['outreach.startRun']>) =>
         callRoute(routes['outreach.startRun'], a[0], opts),
     },
+    postings: {
+      report: (...a: ArgsTuple<R['postings.report']>) =>
+        callRoute(routes['postings.report'], a[0], opts),
+    },
     practice: {
       answer: (...a: ArgsTuple<R['practice.answer']>) =>
         callRoute(routes['practice.answer'], a[0], opts),

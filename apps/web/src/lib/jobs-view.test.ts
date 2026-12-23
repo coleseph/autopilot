@@ -1,4 +1,4 @@
-import { QUEUE_SKIP_REASONS, type QueueItem } from '@autopilot/contracts';
+import { POSTING_REPORT_REASONS, QUEUE_SKIP_REASONS, type QueueItem } from '@autopilot/contracts';
 import { LANE_REASON_CODES } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,7 +9,11 @@ import {
   knockoutLines,
   laneLine,
   parseLane,
+  parseReportNote,
+  parseReportReason,
   parseSkipReason,
+  REPORT_LABEL,
+  REPORT_OPTIONS,
   reasonText,
   SKIP_LABEL,
   splitByLane,
@@ -90,5 +94,29 @@ describe('jobs feed view (T-312)', () => {
         }),
       ),
     ).toEqual(['Requires a security clearance: Active TS/SCI', 'Does not sponsor visas']);
+  });
+});
+
+describe('report this posting (CO-16)', () => {
+  it('has a plain label for every closed reason, in order', () => {
+    expect(REPORT_OPTIONS.map((o) => o.value)).toEqual([...POSTING_REPORT_REASONS]);
+    for (const r of POSTING_REPORT_REASONS) expect(REPORT_LABEL[r].length).toBeGreaterThan(5);
+  });
+
+  it('accepts only a listed reason', () => {
+    expect(parseReportReason('scam')).toBe('scam');
+    expect(parseReportReason('spam')).toBeUndefined();
+    expect(parseReportReason(null)).toBeUndefined();
+  });
+
+  it('trims the note, drops an empty one and refuses one over 500 characters', () => {
+    expect(parseReportNote('  asked for money  ')).toBe('asked for money');
+    expect(parseReportNote('   ')).toBeUndefined();
+    expect(parseReportNote(null)).toBeUndefined();
+    expect(parseReportNote('x'.repeat(500))).toHaveLength(500);
+    expect(parseReportNote('x'.repeat(501))).toBeNull();
+    // Counted the way the API counts (UTF-16 units), so the two never disagree.
+    expect(parseReportNote('😀'.repeat(250))).not.toBeNull();
+    expect(parseReportNote('😀'.repeat(251))).toBeNull();
   });
 });

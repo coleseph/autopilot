@@ -2,8 +2,13 @@
 
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
-import { acceptMatch, skipMatch, type ApiDeps } from '../../../lib/jobs-api.js';
-import { FAILURE_TEXT, parseSkipReason } from '../../../lib/jobs-view.js';
+import { acceptMatch, reportJob, skipMatch, type ApiDeps } from '../../../lib/jobs-api.js';
+import {
+  FAILURE_TEXT,
+  parseReportNote,
+  parseReportReason,
+  parseSkipReason,
+} from '../../../lib/jobs-view.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
 
@@ -45,4 +50,21 @@ export async function skipAction(_previous: ActionResult, form: FormData): Promi
   if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
   revalidatePath('/jobs');
   return { ok: true, message: 'Skipped. We use your reason to tune what we show.' };
+}
+
+/**
+ * Reports a posting as a scam or otherwise bad (CO-16, TM-DSC-02). The API hides it for this user,
+ * counts it once per user and flags it for review when enough people report it; the reason is a
+ * closed list and the note is the user's own words, at most 500 characters.
+ */
+export async function reportAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const jobId = field(form, 'jobId');
+  const reason = parseReportReason(field(form, 'reason'));
+  const note = parseReportNote(form.get('note'));
+  if (!UUID.test(jobId) || reason === undefined || note === null) return INVALID;
+  const res = await reportJob(await deps(), jobId, reason, note);
+  if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
+  revalidatePath('/jobs');
+  return { ok: true, message: 'Reported. We hid this posting from your feed.' };
 }
