@@ -45,6 +45,8 @@ export interface Principal {
   stepUp?: { method: 'passkey' | 'totp'; at: number };
   /** An identity link awaits confirmation: only /v1/auth/* routes are reachable. */
   linkPending?: boolean;
+  /** The profile first name for the shell label. Returned by auth.me only; never log it. */
+  displayName?: string;
   /** Extension pairing and token ids (T-103). */
   pairingId?: string;
   tokenId?: string;

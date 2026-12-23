@@ -363,7 +363,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
-    applications: createApplicationsService(),
+    applications: createApplicationsService({
+      adapters: [greenhouse, lever, ashby],
+      allowFixtureHosts: isLocal(cfg.ENV),
+    }),
     documents: createDocumentsService({ db, keyring, store }),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),

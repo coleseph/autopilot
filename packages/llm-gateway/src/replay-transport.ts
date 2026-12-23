@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as z from 'zod/v4';
 import { LlmGatewayError } from './errors.js';
+import { createFakeBatchTransport } from './fake-batch.js';
 import type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 
 export const FixtureSchema = z.strictObject({
@@ -47,24 +48,32 @@ export function fixturePath(dir: string, route: string, key: string): string {
 }
 
 export function createReplayTransport(dir: string): ModelTransport {
-  return {
-    kind: 'replay',
-    send(request: TransportRequest): Promise<TransportResponse> {
-      const path = fixturePath(dir, request.route, request.fixtureKey);
-      if (!existsSync(path)) {
-        return Promise.reject(
-          new LlmGatewayError('replay_miss', `no replay fixture at ${path}`, request.route),
-        );
-      }
-      const fixture = FixtureSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-      if (fixture.promptVersion !== request.promptVersion || fixture.model !== request.model) {
-        return Promise.reject(
-          new LlmGatewayError('replay_miss', `stale fixture at ${path}`, request.route),
-        );
-      }
-      return Promise.resolve(fixture.response);
-    },
+  const send = (request: TransportRequest): Promise<TransportResponse> => replaySend(dir, request);
+  // Batches replay the same fixtures, ended at once: CI proves the wiring without a live batch.
+  const batch = createFakeBatchTransport(send);
+  const create = batch.create.bind(batch);
+  batch.create = async (items) => {
+    const id = await create(items);
+    batch.finish(id);
+    return id;
   };
+  return { kind: 'replay', batch, send };
+}
+
+function replaySend(dir: string, request: TransportRequest): Promise<TransportResponse> {
+  const path = fixturePath(dir, request.route, request.fixtureKey);
+  if (!existsSync(path)) {
+    return Promise.reject(
+      new LlmGatewayError('replay_miss', `no replay fixture at ${path}`, request.route),
+    );
+  }
+  const fixture = FixtureSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+  if (fixture.promptVersion !== request.promptVersion || fixture.model !== request.model) {
+    return Promise.reject(
+      new LlmGatewayError('replay_miss', `stale fixture at ${path}`, request.route),
+    );
+  }
+  return Promise.resolve(fixture.response);
 }
 
 export function createRecordTransport(dir: string, live: ModelTransport): ModelTransport {
