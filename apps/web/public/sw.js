@@ -2,7 +2,7 @@
  * a notification is clicked. The payload is a small JSON object the worker built: { title, body, link }, where link is a path on this site.
  * Nothing sensitive is in it, and the click target must be a path on this site. */
 self.addEventListener('push', (event) => {
-  let data = {};
+  let data;
   try {
     data = event.data ? event.data.json() : {};
   } catch {
@@ -25,8 +25,11 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const w of windows) {
         if (new URL(w.url).origin === url.origin && 'focus' in w) {
-          w.navigate(url.href);
-          return w.focus();
+          // navigate() rejects for a window this worker does not control; open a new one then.
+          return w
+            .navigate(url.href)
+            .then((moved) => (moved ?? w).focus())
+            .catch(() => self.clients.openWindow(url.href));
         }
       }
       return self.clients.openWindow(url.href);
