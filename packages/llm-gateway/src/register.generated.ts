@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd86a081c924e60c6712db942ff736d13a294478904418fd26e0155dc606445a8';
+export const REGISTER_HASH = '9c4cd035b26f7b608c429a9ef82294e588efe09b205e438efd9781414e25fb80';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -610,6 +610,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_calls.prompt_version': { cls: 'S1', flags: '' },
   'llm_calls.route': { cls: 'S1', flags: '' },
   'llm_calls.trace_id': { cls: 'S1', flags: '' },
+  'llm_calls.transport': { cls: 'S1', flags: '' },
   'llm_calls.updated_at': { cls: 'S1', flags: '' },
   'llm_calls.user_id': { cls: 'S1', flags: '' },
   'llm_reservations.actual_micros': { cls: 'S1', flags: '' },

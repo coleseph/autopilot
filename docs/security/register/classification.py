@@ -448,7 +448,7 @@ table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows d
 table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("route", "S1"), ("model", "S1"), ("effort", "S1"), ("input_tokens", "S1"), ("output_tokens", "S1"),
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
-    ("trace_id", "S1")),
+    ("trace_id", "S1"), ("transport", "S1", "", "live | replay | record | scripted; scripted only in the system test, always cost 0")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
 table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
     ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),

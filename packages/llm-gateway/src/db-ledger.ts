@@ -21,6 +21,7 @@ function values(row: LedgerRow) {
     cacheHit: row.cacheHit,
     outcome: row.outcome,
     traceId: row.traceId,
+    transport: row.transport ?? null,
   };
 }
 

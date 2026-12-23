@@ -135,10 +135,22 @@ async function collectOpen(
         continue;
       }
       if (status.state === 'ended') {
-        await scoped(deps.data, 'enrich_batch', 'close collected batch', (tx) =>
-          closeLlmBatch(tx, row.id, 'collected'),
-        );
-        c.collected += 1;
+        // A batch that ends after its age limit with items not done was cut short by our own cancel
+        // (or expired at the provider): its set is incomplete, so it closes as expired and its jobs
+        // are only unmarked. One that finished everything late is still a normal collection.
+        const late = now.getTime() - row.createdAt.getTime() > BATCH_MAX_AGE_MS;
+        const incomplete = status.results.some((r) => !r.ok);
+        if (late && incomplete) {
+          await scoped(deps.data, 'enrich_batch', 'close expired batch', (tx) =>
+            closeLlmBatch(tx, row.id, 'expired'),
+          );
+          c.expired += 1;
+        } else {
+          await scoped(deps.data, 'enrich_batch', 'close collected batch', (tx) =>
+            closeLlmBatch(tx, row.id, 'collected'),
+          );
+          c.collected += 1;
+        }
       } else if (now.getTime() - row.createdAt.getTime() > BATCH_MAX_AGE_MS) {
         let outcome;
         try {
