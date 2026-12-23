@@ -23,7 +23,10 @@ export interface S3ObjectEraserOptions {
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** The shapes of USER_OBJECT_PREFIXES with a user id filled in. */
-const USER_PREFIX = new RegExp(`^(users|exports|exports-tmp|traces|audio)/${UUID}/$`, 'u');
+const USER_PREFIX = new RegExp(
+  `^(users|review/users|exports|exports-tmp|traces|audio)/${UUID}/$`,
+  'u',
+);
 
 /** S3 DeleteObjects takes at most 1000 keys per call. */
 const BATCH = 1000;
