@@ -28,6 +28,8 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
 import { createApplicationsService } from './applications/service.js';
+import { createRevealBudget } from './answers/reveal-budget.js';
+import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
   buildAutoAttempt,
@@ -306,7 +308,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // Kill switches never come from the in-memory flags: always the feature_flags rows (T-510).
   const switches = { agents: createTxKillSwitch(), autoKilled: autoKillReader };
   const gmail = buildGmail(ctx, keys, kv);
-  const answers = createAnswersService({ db, keys: keyring, logger: obs });
+  // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
+  const reveals = createRevealBudget(kv);
+  const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
 
   const deps: AppDeps = {
     config: httpConfig(cfg),
@@ -323,6 +327,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),
+    copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     onboarding: createOnboardingService({ answers }),
