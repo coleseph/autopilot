@@ -103,7 +103,7 @@ export interface Gateway {
 export interface BatchGateway {
   submitBatch<O>(route: LlmRoute<O>, items: readonly BatchInput[]): Promise<BatchSubmission<O>>;
   collectBatch<O>(route: LlmRoute<O>, handle: BatchHandle): Promise<BatchCollection<O>>;
-  cancelBatch(route: LlmRoute<unknown>, handle: BatchHandle): Promise<void>;
+  cancelBatch(route: LlmRoute<unknown>, handle: BatchHandle): Promise<'settled' | 'pending'>;
 }
 
 interface Call<O> {

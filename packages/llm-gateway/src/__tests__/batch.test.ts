@@ -22,8 +22,9 @@ const answer = reply({ knockouts: ['x'] });
 
 function setup(
   respond: Parameters<typeof createFakeBatchTransport>[0] = () => Promise.resolve(answer),
+  fake: Parameters<typeof createFakeBatchTransport>[1] = {},
 ) {
-  const batch = createFakeBatchTransport(respond);
+  const batch = createFakeBatchTransport(respond, fake);
   const transport: ModelTransport = {
     kind: 'replay',
     batch,
@@ -160,6 +161,32 @@ describe('submitBatch / collectBatch', () => {
     await gateway.cancelBatch(publicRoute, first);
     expect(batch.cancelled).toEqual([first.batchId]);
     expect((await send(10)).handle).not.toBeNull();
+  });
+
+  it('settles a cancelled batch from what the provider already processed, not at zero', async () => {
+    const { gateway, routeSpend } = setup(undefined, { processedBeforeCancel: 1 });
+    const sub = await gateway.submitBatch(publicRoute, [
+      { key: 'a', input: A },
+      { key: 'b', input: B },
+    ]);
+    if (sub.handle === null) throw new Error('no handle');
+    expect(await gateway.cancelBatch(publicRoute, sub.handle)).toBe('settled');
+    const each = costMicros(publicRoute.model, USAGE, { batch: true });
+    expect(await routeSpend.spentSince('extractKnockouts', new Date())).toBe(each);
+  });
+
+  it('keeps the hold open when a cancelled batch is still winding down', async () => {
+    const { gateway, batch } = setup();
+    const sub = await gateway.submitBatch(publicRoute, [{ key: 'a', input: A }]);
+    if (sub.handle === null) throw new Error('no handle');
+    batch.cancel = () => Promise.resolve(); // accepted, but the provider reports canceling
+    expect(await gateway.cancelBatch(publicRoute, sub.handle)).toBe('pending');
+    const again = await gateway.submitBatch(publicRoute, [
+      { key: 'a', input: { description: 'x' } },
+    ]);
+    const third = gateway.submitBatch(publicRoute, [{ key: 'a', input: { description: 'y' } }]);
+    expect(again.handle).not.toBeNull();
+    await expect(third).rejects.toMatchObject({ code: 'over_budget' });
   });
 
   it('refuses when the route day cannot hold the batch, and sends nothing', async () => {
