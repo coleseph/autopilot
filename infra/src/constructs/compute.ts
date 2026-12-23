@@ -9,6 +9,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
+import { clusterName, migrateExecutionRoleName, migrateLogGroupName } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
 import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX, USER_OBJECT_PREFIXES } from './storage.js';
@@ -192,6 +193,7 @@ export class Compute extends Construct {
       removalPolicy,
     });
     return new ecs.Cluster(this, 'Cluster', {
+      clusterName: clusterName(this.envName),
       vpc: props.vpc,
       // Service Connect: web reaches the API, and the API and workers reach clamd, by name inside the
       // cluster (T-702 decision 9). An HTTP namespace needs no DNS records and no hosted zone.
@@ -664,11 +666,13 @@ export class Compute extends Construct {
   ): Compute['migrate'] {
     const { account, region } = Stack.of(this);
     const logGroup = new logs.LogGroup(this, 'MigrateLogs', {
+      logGroupName: migrateLogGroupName(this.envName),
       retention: logs.RetentionDays.THREE_MONTHS,
       encryptionKey: props.keys.telemetry,
       removalPolicy,
     });
     const executionRole = new iam.Role(this, 'MigrateExecutionRole', {
+      roleName: migrateExecutionRoleName(this.envName),
       assumedBy: ecsTasks,
       description: 'ECS task execution (migrate): image pull and logs only',
     });
