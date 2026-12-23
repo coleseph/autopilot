@@ -2859,10 +2859,12 @@ describe('onboarding stepper (T-720)', () => {
         let raw = '';
         req.on('data', (c: Buffer) => (raw += c.toString()));
         req.on('end', () => {
-          if (refuse)
-            return send(400, {
+          if (refuse) {
+            send(400, {
               error: { code: 'invalid_request', message: 'x', traceId: 't', details: [] },
             });
+            return;
+          }
           const outcome = (JSON.parse(raw) as { outcome: 'done' | 'skipped' }).outcome;
           done[step] = outcome;
           send(200, view());
