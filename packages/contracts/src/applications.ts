@@ -186,6 +186,13 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /**
+   * T-716: scan one uploaded file off the request path. Ids only; the worker reads the pinned
+   * object version from the row, so a re-delivered row never scans a different object.
+   */
+  'files.scan': z
+    .object({ fileId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   /** T-602: score one practice answer (text, or voice once the speech adapter lands); ids only. */
   'workflow.practice': z
     .object({ sessionId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })

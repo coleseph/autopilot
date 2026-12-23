@@ -69,6 +69,9 @@ export const WorkerBootSchema = z.object({
   S3_QUARANTINE_BUCKET: optional(bucket),
   S3_DOCUMENTS_BUCKET: optional(bucket),
   S3_TRACES_BUCKET: optional(bucket),
+  /** clamd for the upload scan (T-716); both or neither. Without it uploads stay pending. */
+  CLAMD_HOST: optional(z.string().min(1)),
+  CLAMD_PORT: optional(z.coerce.number().int().min(1).max(65535)),
   DELETION_LEDGER_BUCKET: optional(bucket),
 
   LLM_MODE: optional(z.enum(['replay', 'record', 'live'])),
@@ -106,6 +109,7 @@ type Key = keyof z.input<typeof WorkerBootSchema>;
 /** All-or-nothing integration groups. */
 export const WORKER_GROUPS = {
   storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET'],
+  clamd: ['CLAMD_HOST', 'CLAMD_PORT'],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_BILLING_HMAC_KEYS'],
   gmail: [
     'GOOGLE_OAUTH_CLIENT_ID',

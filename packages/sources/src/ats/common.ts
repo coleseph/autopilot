@@ -56,22 +56,49 @@ export function jsonBody(res: FetchResult, what: string): unknown {
   }
 }
 
+/** The validators a conditional list request sends (T-714 §3.3); null means none stored. */
+export interface ListValidators {
+  readonly etag: string | null;
+  readonly lastModified?: string | null | undefined;
+}
+
 export async function getJson(
   client: DiscoveryClient,
   url: string,
   what: string,
-  etag: string | null,
+  cond: ListValidators,
   signal?: AbortSignal,
-): Promise<{ notModified: true } | { notModified: false; json: unknown; etag?: string }> {
+): Promise<
+  | { notModified: true }
+  | { notModified: false; json: unknown; etag?: string; lastModified?: string }
+> {
   const res = await client.fetch(
-    { url, accept: 'application/json', ...(etag === null ? {} : { etag }) },
+    {
+      url,
+      accept: 'application/json',
+      ...(cond.etag === null ? {} : { etag: cond.etag }),
+      ...(cond.lastModified === null || cond.lastModified === undefined
+        ? {}
+        : { lastModified: cond.lastModified }),
+    },
     signal,
   );
   if (res.notModified) return { notModified: true };
   return {
     notModified: false,
     json: jsonBody(res, what),
+    ...validators(res),
+  };
+}
+
+/** The response validators to store for the next conditional request. */
+export function validators(res: { readonly etag?: string; readonly lastModified?: string }): {
+  etag?: string;
+  lastModified?: string;
+} {
+  return {
     ...(res.etag === undefined ? {} : { etag: res.etag }),
+    ...(res.lastModified === undefined ? {} : { lastModified: res.lastModified }),
   };
 }
 

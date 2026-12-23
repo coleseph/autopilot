@@ -113,13 +113,18 @@ export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
   claimDueBoards,
+  DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
+  loadListingHashes,
+  markPostingsSeen,
   recordBoardCheck,
   upsertDiscoveredJobs,
+  type BoardCadence,
   type BoardCheck,
   type DiscoveredJob,
   type DueBoard,
   type JobSourceDef,
+  type SeenPosting,
 } from './discovery.js';
 export * from './retention.js';
 export {

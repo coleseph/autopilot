@@ -22,6 +22,7 @@ import {
   getJson,
   parseDate,
   publicApiTerms,
+  validators,
 } from './common.js';
 import { htmlToText } from './html.js';
 
@@ -62,7 +63,7 @@ export const workableConnector: SourceConnector = {
         client,
         `https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`,
         'workable list',
-        board.etag,
+        board,
         signal,
       );
     } catch (err) {
@@ -79,7 +80,7 @@ export const workableConnector: SourceConnector = {
         url: j.url,
         payload: j,
       })),
-      ...(res.etag === undefined ? {} : { etag: res.etag }),
+      ...validators(res),
     };
   },
 

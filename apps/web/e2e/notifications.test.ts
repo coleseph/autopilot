@@ -334,7 +334,10 @@ describe('notification settings', () => {
   it('is reachable from Settings', async () => {
     const { context, page } = await signedIn();
     await page.goto(`${base}/settings`);
-    await page.getByRole('link', { name: 'Notifications' }).first().click();
+    await page
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('link', { name: 'Notifications' })
+      .click();
     await page.getByRole('heading', { name: 'Notifications', level: 1 }).waitFor();
     await context.close();
   });

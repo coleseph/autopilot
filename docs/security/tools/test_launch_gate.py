@@ -74,6 +74,7 @@ class GateTest(unittest.TestCase):
         w("docs/security/casa/status.json", json.dumps({"letterOfValidationOn": "2027-02-01",
                                                        "restrictedScopeApprovedOn": "2027-02-05"}))
         w("infra/test/policy.test.ts", f"it('{G11}', () => {{}})")
+        w("infra/test/services.test.ts", f"it('{lg.G11_SERVICES_TEST}', () => {{}})")
         w("packages/sources/src/ats/greenhouse.ts", "export {}")
         w("packages/sources/src/ats/common.ts", "export {}")
         w("packages/sources/src/aggregators/gated.ts", "export const ADZUNA_SOURCE_KEY = 'adzuna';")
@@ -195,6 +196,11 @@ class GateTest(unittest.TestCase):
         reg.THREAT_REVIEW["AB-01"].update(owner="O3", dueOn="2027-04-01")
         self.assertFalse(self.blocking(self.run_gate(reg)[1], "G8"))
 
+    def test_missing_services_test_blocks_g11(self):
+        (self.root / "infra/test/services.test.ts").write_text("", encoding="utf-8")
+        data = self.run_gate(green_register())[1]
+        self.assertTrue(self.blocking(data, "G11"))
+
     def test_open_carryover_and_missing_g11_test_block(self):
         reg = green_register()
         reg.CARRYOVERS[0]["status"] = "open"
@@ -232,3 +238,4 @@ class GateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

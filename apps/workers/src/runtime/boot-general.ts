@@ -21,10 +21,12 @@ import {
   taxonomyExemplars,
 } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
+import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
+import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { registerBillingSync } from '../billing/sync.js';
@@ -129,6 +131,40 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
   };
 }
 
+/**
+ * T-716: the upload scan. Needs the buckets and a scanner. Outside dev and test a missing clamd
+ * leaves `files.scan` unhandled, so uploads stay pending and nothing is promoted (fail closed,
+ * AC 3); dev and test fall back to the EICAR-only scanner.
+ */
+function buildFilesScan(ctx: WorkerCtx) {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'storage')) {
+    ctx.disabled.push('files.scan');
+    return undefined;
+  }
+  let scanner: Scanner;
+  if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
+    scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
+  } else if (isLocalEnv(cfg.ENV)) {
+    localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
+    scanner = createEicarScanner();
+  } else {
+    ctx.disabled.push('files.scan');
+    return undefined;
+  }
+  return registerFilesScan({
+    data: ctx.data,
+    scanner,
+    store: createS3ScanStore({
+      client: s3Client(ctx),
+      quarantineBucket: cfg.S3_QUARANTINE_BUCKET ?? '',
+      cleanBucket: cfg.S3_DOCUMENTS_BUCKET ?? '',
+      ...(cfg.KMS_OBJECTS_KEY_ID === undefined ? {} : { kmsKeyId: cfg.KMS_OBJECTS_KEY_ID }),
+    }),
+    limit: createLimiter(4),
+  });
+}
+
 /** T-508: plan sync from Stripe. */
 function buildBillingSync(ctx: WorkerCtx) {
   const { cfg } = ctx;
@@ -175,6 +211,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   const voice = buildVoice(ctx);
+  const filesScan = buildFilesScan(ctx);
   const billingSync = buildBillingSync(ctx);
   const notify = buildNotify(ctx);
   const gmail = buildGmail(ctx, gateway);
@@ -201,6 +238,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       prepPack: registerPrepPack({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
+      ...(filesScan ? { filesScan } : {}),
       ...(billingSync ? { billingSync } : {}),
     },
     ...(notify ? { notify } : {}),

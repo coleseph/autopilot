@@ -1,0 +1,27 @@
+/**
+ * The pages under /settings (T-723). One list, read by the settings page and its tests, so a screen
+ * cannot be built without being reachable from the hub.
+ */
+export interface SettingsPage {
+  readonly href: string;
+  readonly label: string;
+  readonly summary: string;
+}
+
+export const SETTINGS_PAGES: readonly SettingsPage[] = [
+  {
+    href: '/settings/security',
+    label: 'Security',
+    summary: 'Where you are signed in, paired devices and confirming it is you.',
+  },
+  {
+    href: '/settings/notifications',
+    label: 'Notifications',
+    summary: 'What reaches you by email and push, quiet hours and your time zone.',
+  },
+  {
+    href: '/settings/support',
+    label: 'Support access',
+    summary: 'Decide whether support can look at your account.',
+  },
+];
