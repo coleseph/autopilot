@@ -204,7 +204,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     const statements = await withUserTx(db, user, async (tx) => {
       const c = counting(tx);
       const out = await saveMatches(c.tx, user, profile, scored, []);
-      expect(out).toEqual({ upserted: 500, filteredExisting: 0 });
+      expect(out).toEqual({ upserted: 500, filteredExisting: 0, removedClosed: 0 });
       return c.count();
     });
     expect(statements).toBeLessThanOrEqual(2);
@@ -235,7 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
         [...scored.slice(0, 1), ...scored.slice(0, 1)],
         filtered,
       );
-      expect(out).toEqual({ upserted: 1, filteredExisting: 2 });
+      expect(out).toEqual({ upserted: 1, filteredExisting: 2, removedClosed: 0 });
       return c.count();
     });
     expect(second).toBe(3);

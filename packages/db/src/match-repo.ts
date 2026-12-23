@@ -330,9 +330,22 @@ export async function saveMatches(
   filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
 ): Promise<{ upserted: number; filteredExisting: number; removedClosed: number }> {
   // The FK ignores RLS: the profile must be the caller's own, checked in this transaction.
-  const own = await tx.execute(sql`
-    SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}`);
-  if (own.rows.length === 0) throw new InvalidReferenceError('profile');
+  // T-705 section 6, in the same statement (T-714 §5 allows two for 500 matches): a closed job
+  // leaves the profile's matches on the next run (a skipped one too). The queue already hides it;
+  // closed jobs are never recalled, so never re-added. A match an application points to is kept:
+  // applications.match_id has no cascade, and the history stays. The delete is scoped to this
+  // user and profile, so it touches nothing when the ownership check fails.
+  const own = await tx.execute<{ own: boolean; removed: number }>(sql`
+    WITH removed AS (
+      DELETE FROM matches m USING jobs j
+       WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
+         AND j.id = m.job_id AND j.closed_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
+      RETURNING 1)
+    SELECT EXISTS (SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}) AS own,
+           (SELECT count(*)::int FROM removed) AS removed`);
+  if (own.rows[0]?.own !== true) throw new InvalidReferenceError('profile');
+  const removedClosed = own.rows[0].removed;
   // T-714 §5: one multi-row upsert per 500 matches and one update for the filtered set.
   const byJob = new Map<string, (typeof scored)[number]>();
   for (const s of scored) {
@@ -387,15 +400,7 @@ export async function saveMatches(
          AND m.status <> 'skipped'`);
     filteredExisting += res.rowCount ?? 0;
   }
-  // T-705 section 6: a closed job leaves the profile's matches on the next run (a skipped one
-  // too). The queue already hides it; closed jobs are never recalled, so never re-added. A match an
-  // application points to is kept: applications.match_id has no cascade, and the history stays.
-  const closed = await tx.execute(sql`
-    DELETE FROM matches m USING jobs j
-    WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
-      AND j.id = m.job_id AND j.closed_at IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)`);
-  return { upserted: rows.length, filteredExisting, removedClosed: closed.rowCount ?? 0 };
+  return { upserted: rows.length, filteredExisting, removedClosed };
 }
 
 export interface MatchRow {
