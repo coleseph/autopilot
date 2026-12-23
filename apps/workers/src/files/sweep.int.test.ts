@@ -82,6 +82,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 runFilesSweep', () => {
     expect(await exists(f.id)).toBe(false);
   });
 
+  it('queues a stalled scan again once per attempt, and leaves fresh, capped and clean ones', async () => {
+    const stalled = await file('3 hours', 'pending');
+    const fresh = await file('3 hours', 'pending');
+    const capped = await file('3 hours', 'pending');
+    const clean = await file('3 hours', 'clean');
+    await tdb.pool.query(
+      `UPDATE files SET scan_requested_at = now() - CASE WHEN id = $1 THEN interval '10 minutes'
+                                                         ELSE interval '2 hours' END,
+                        scan_attempts = CASE WHEN id = $2 THEN 5 ELSE 1 END
+        WHERE id = ANY($3)`,
+      [fresh.id, capped.id, [stalled.id, fresh.id, capped.id, clean.id]],
+    );
+    const queued = async () =>
+      (
+        await tdb.pool.query<{ idempotency_key: string }>(
+          "SELECT idempotency_key FROM outbox WHERE topic = 'files.scan' AND payload->>'fileId' = ANY($1)",
+          [[stalled.id, fresh.id, capped.id, clean.id]],
+        )
+      ).rows.map((r) => r.idempotency_key);
+    expect(await runFilesSweep({ data, store })).toMatchObject({ deleted: 0, requeued: 1 });
+    expect(await queued()).toEqual([`files.scan:${stalled.id}:1`]);
+    expect(await runFilesSweep({ data, store })).toMatchObject({ requeued: 0 });
+    expect(await queued()).toHaveLength(1);
+  });
+
   it('stops at the batch cap and says there is more', async () => {
     for (let i = 0; i < 3; i += 1) await file('30 hours', 'pending');
     const out = await runFilesSweep({ data, store, batchSize: 1, maxBatches: 2 });

@@ -54,6 +54,8 @@ export class PlatformStack extends Stack {
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
+  /** The no-egress resume extractor (T-203); the general workers invoke it. */
+  public readonly resumeSandbox: ResumeSandbox;
   public readonly appSecrets: AppSecrets;
   public readonly alarmTopic: sns.ITopic;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
@@ -151,11 +153,11 @@ export class PlatformStack extends Stack {
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
     cache.grantConnect(this.compute.taskRoles.workers, 'workers');
 
-    const resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
+    const resumeSandbox = (this.resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
       vpc,
       logKey: this.keys.telemetry,
-    });
+    }));
     resumeSandbox.grantInvoke(this.compute.taskRoles.workers);
 
     // The Auto lane runner (T-409 part 3). Deployed only once its private attempt API URL is set.

@@ -118,6 +118,19 @@ describe('worker boot config (T-701 AC 3)', () => {
     expect(text).not.toContain(marker);
   });
 
+  it('the resume import is general-only, needs the buckets, and a real import key outside dev', () => {
+    const fn = { RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract' };
+    const general = stagingEnv('general');
+    delete general['KMS_IMPORT_KEY_ID'];
+    expect(paths(general)).toEqual(['KMS_IMPORT_KEY_ID']);
+    expect(paths({ ...devEnv('general'), ...fn, AWS_REGION: 'us-east-1' })).toEqual([
+      'RESUME_EXTRACT_FUNCTION',
+    ]);
+    expect(
+      paths({ ...stagingEnv('privacy'), ...fn, KMS_IMPORT_KEY_ID: 'alias/autopilot/x/import' }),
+    ).toEqual(['KMS_IMPORT_KEY_ID', 'RESUME_EXTRACT_FUNCTION']);
+  });
+
   it('empty strings count as unset', () => {
     expect(paths({ ...stagingEnv('general'), CONTACT_KEYS: '' })).toContain('CONTACT_KEYS');
   });
