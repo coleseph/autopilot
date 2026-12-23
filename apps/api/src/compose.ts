@@ -73,6 +73,7 @@ import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
+import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
 
@@ -139,6 +140,7 @@ function buildKeys(ctx: Ctx): Keys {
   let kms: KeyManagementService;
   let dataKeyId: string;
   let credentialsKeyId = cfg.KMS_CREDENTIALS_KEY_ID;
+  let notifyKeyId = cfg.KMS_NOTIFY_KEY_ID;
   if (cfg.KMS_DATA_KEY_ID !== undefined) {
     kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
     dataKeyId = cfg.KMS_DATA_KEY_ID;
@@ -151,13 +153,14 @@ function buildKeys(ctx: Ctx): Keys {
     dataKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, 'data');
     credentialsKeyId ??=
       seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
+    notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
   }
   const keyring = new UserKeyring({
     kms,
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
   });
-  return { kms, keyring, credentialsKeyId };
+  return { kms, keyring, credentialsKeyId, notifyKeyId };
 }
 
 /**
@@ -324,6 +327,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),
+    notifications: createNotificationsService({ db, kms: keys.kms, notifyKeyId: keys.notifyKeyId }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),
