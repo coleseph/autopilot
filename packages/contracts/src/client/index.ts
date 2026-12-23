@@ -181,6 +181,12 @@ export function createClient(opts: ClientOptions) {
       resolve: (...a: ArgsTuple<R['needsYou.resolve']>) =>
         callRoute(routes['needsYou.resolve'], a[0], opts),
     },
+    notifications: {
+      subscribePush: (...a: ArgsTuple<R['notifications.subscribePush']>) =>
+        callRoute(routes['notifications.subscribePush'], a[0], opts),
+      unsubscribePush: (...a: ArgsTuple<R['notifications.unsubscribePush']>) =>
+        callRoute(routes['notifications.unsubscribePush'], a[0], opts),
+    },
     onboarding: {
       get: (...a: ArgsTuple<R['onboarding.get']>) =>
         callRoute(routes['onboarding.get'], a[0], opts),

@@ -50,6 +50,8 @@ export interface NotifyDeps {
   readonly push: PushSender;
   /** Loads the user's web-push endpoints (decrypting the auth secret). Defaults to none. */
   readonly pushTargets?: (userId: string) => Promise<readonly PushTarget[]>;
+  /** Deletes a subscription the push service reported gone (T-717). Defaults to nothing. */
+  readonly pushGone?: (userId: string, target: PushTarget) => Promise<void>;
   readonly now?: () => Date;
 }
 
@@ -194,7 +196,15 @@ async function sendClaimed(
       } else {
         const targets = (await deps.pushTargets?.(userId)) ?? [];
         for (const target of targets) {
-          await push.send(target, { title, body, link, idempotencyKey: row.id });
+          const urgency = row.content.kind === 'needs_you' || row.content.kind === 'interview';
+          const result = await push.send(target, {
+            title,
+            body,
+            link,
+            idempotencyKey: row.id,
+            urgency: urgency ? 'high' : 'normal',
+          });
+          if (result === 'gone') await deps.pushGone?.(userId, target);
         }
       }
     } catch (error) {
