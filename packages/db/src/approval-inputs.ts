@@ -7,6 +7,9 @@
  * so the approve transition stores a SHA-256 over every input row's id and `updated_at`, and the
  * fill-time check recomputes it. An insert, an update or a delete in any input changes the digest.
  *
+ * The application's profile and the resume files its answers attach are part of the digest too, so
+ * switching either after the approval invalidates it even when no input row changed.
+ *
  * The fragment is correlated: the caller supplies `applications a` in its FROM clause.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -25,6 +28,10 @@ function rowsOf(table: SQL, alias: SQL, where: SQL): SQL {
 
 /** The fingerprint of application `a`'s fill inputs, as bytea. */
 export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
+  'profile:' || coalesce(a.profile_id::text, ''),
+  'resume_files:' || coalesce((SELECT string_agg(DISTINCT r.answer_ref, ',' ORDER BY r.answer_ref)
+                                 FROM application_answers r
+                                WHERE r.application_id = a.id AND r.answer_ref LIKE 'file:%'), ''),
   ${part('application_answers', rowsOf(sql`application_answers`, sql`x`, sql`x.application_id = a.id`))},
   ${part('application_drafts', rowsOf(sql`application_drafts`, sql`d`, sql`d.application_id = a.id`))},
   ${part('answers', rowsOf(sql`answers`, sql`s`, sql`s.user_id = a.user_id`))},

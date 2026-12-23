@@ -366,6 +366,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
         },
       );
 
+      it('switching the profile after approval', async () => {
+        await approveWith();
+        const other = await q(
+          "INSERT INTO profiles (user_id, name) VALUES ($1, 'P2') RETURNING id",
+          [user],
+        );
+        await tdb.pool.query('UPDATE applications SET profile_id = $2 WHERE id = $1', [
+          appId,
+          other,
+        ]);
+        expect(await current()).toBe(false);
+      });
+
+      it('switching the resume file an answer attaches after approval', async () => {
+        const [f1, f2] = [await inserts.files(), await inserts.files()];
+        const ans = await q(
+          "INSERT INTO application_answers (user_id, application_id, field_signature, decision, answer_ref) VALUES ($1, $2, $3, 'stored', $4) RETURNING id",
+          [user, appId, randomUUID(), `file:${f1}`],
+        );
+        await approveWith();
+        await tdb.pool.query('UPDATE application_answers SET answer_ref = $2 WHERE id = $1', [
+          ans,
+          `file:${f2}`,
+        ]);
+        expect(await current()).toBe(false);
+      });
+
       it('an unrelated user change leaves the approval current', async () => {
         await approveWith();
         await tdb.pool.query("INSERT INTO profiles (user_id, name) VALUES ($1, 'Other')", [user]);
