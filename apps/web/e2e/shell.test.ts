@@ -3019,14 +3019,14 @@ describe('onboarding stepper (T-720)', () => {
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
-  let done: Record<string, 'done' | 'skipped'> = {};
+  let done = new Map<string, 'done' | 'skipped'>();
   let refuse = false;
   const view = () => {
-    const current = STEPS.find((s) => done[s.id] === undefined);
+    const current = STEPS.find((s) => !done.has(s.id));
     return {
       steps: STEPS.map((s) => ({
         ...s,
-        status: done[s.id] ?? (s === current ? 'current' : 'upcoming'),
+        status: done.get(s.id) ?? (s === current ? 'current' : 'upcoming'),
       })),
       currentStep: current?.id ?? null,
       complete: current === undefined,
@@ -3062,7 +3062,7 @@ describe('onboarding stepper (T-720)', () => {
             return;
           }
           const outcome = (JSON.parse(raw) as { outcome: 'done' | 'skipped' }).outcome;
-          done[step] = outcome;
+          if (STEPS.some((x) => x.id === step)) done.set(step, outcome);
           send(200, view());
         });
       } else {
@@ -3084,7 +3084,7 @@ describe('onboarding stepper (T-720)', () => {
     api.close();
   });
   beforeEach(() => {
-    done = {};
+    done = new Map();
     refuse = false;
   });
 
@@ -3115,13 +3115,16 @@ describe('onboarding stepper (T-720)', () => {
     expect(await page.locator('li[aria-current="step"]').innerText()).toContain(
       'Create your profile',
     );
-    expect(done).toEqual({ titles: 'done' });
+    expect(Object.fromEntries(done)).toEqual({ titles: 'done' });
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
 
   it('skips a skippable step, and shows the refusal beside the step without leaving the page', async () => {
-    done = { titles: 'done', profile: 'done' };
+    done = new Map([
+      ['titles', 'done'],
+      ['profile', 'done'],
+    ]);
     const context = await signedIn();
     const page = await context.newPage();
     await page.goto(`${webBase}/onboarding`);
@@ -3137,7 +3140,7 @@ describe('onboarding stepper (T-720)', () => {
     refuse = false;
     await page.getByRole('button', { name: 'Skip for now' }).click();
     await page.waitForURL(`${webBase}/`);
-    expect(done['title_pack']).toBe('skipped');
+    expect(done.get('title_pack')).toBe('skipped');
     await context.close();
   });
 });
