@@ -4,6 +4,8 @@ import {
   LocalKmsSeed,
   localOnlyIssues,
   parseBootEnv,
+  withSystemTestRefusal,
+  FixtureNetworkOrigin,
   VersionedKeys,
   type Issue,
   type RawEnv,
@@ -64,6 +66,10 @@ export const BootSchema = ConfigSchema.extend({
   SERVICE_VERSION: z.string().max(64).default('dev'),
 
   DATABASE_URL: z.url(),
+  /** T-728 system test only (dev/test, never in a deployed process): the fixture network. */
+  FIXTURE_NETWORK_ORIGIN: optional(FixtureNetworkOrigin),
+  /** T-728 D4: the dev/test object directory shared with the workers (absolute path). */
+  DEV_OBJECT_DIR: optional(z.string().regex(/^\/[^\0]*$/)),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
   DB_IAM_AUTH: optional(z.literal('1')),
@@ -179,6 +185,8 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL']),
   ];
   const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
+  if (has('DEV_OBJECT_DIR') && !has('FIXTURE_NETWORK_ORIGIN'))
+    issues.push({ path: 'FIXTURE_NETWORK_ORIGIN', message: 'is required with DEV_OBJECT_DIR' });
   if (!isLocal(cfg.ENV)) {
     for (const k of REQUIRED_OUTSIDE_DEV)
       if (!has(k) && !(k === 'AUTH_SIGNING_KEY_PEM' && cfg.ENV === 'prod'))
@@ -244,7 +252,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
  * caller prints them and exits non-zero (AC 3). Empty strings count as unset.
  */
 export function loadBootConfig(env: RawEnv = process.env): BootConfig {
-  return parseBootEnv(BootSchema, env, crossChecks);
+  return withSystemTestRefusal(env, () => parseBootEnv(BootSchema, env, crossChecks));
 }
 
 /** The HTTP subset buildApp needs. */

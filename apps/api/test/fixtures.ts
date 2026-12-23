@@ -82,6 +82,7 @@ export const fixtures: Record<string, RouteFixture> = {
   },
   'applications.undo_submit': { params: { applicationId: R1 } },
   'applications.file': { params: { applicationId: R1 }, body: { fileId: R1 } },
+  'applications.resumeArtifact': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },

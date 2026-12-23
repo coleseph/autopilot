@@ -24,7 +24,7 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import type { LambdaClient } from '@aws-sdk/client-lambda';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { SQSClient } from '@aws-sdk/client-sqs';
-import { isLocalEnv } from '@autopilot/config';
+import { isLocalEnv, withFixtureNetwork } from '@autopilot/config';
 import type { SesClientLike } from '../notify/ses.js';
 import type { SecretsClientLike } from '../notify/vapid.js';
 import type { WorkerRole } from '../workflows/roles.js';
@@ -94,8 +94,13 @@ export function workerContext(
     data,
     region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
     clients,
-    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
-    fallbacks: [],
+    fetch: withFixtureNetwork(
+      cfg.ENV,
+      cfg.FIXTURE_NETWORK_ORIGIN,
+      clients.fetch ?? ((url, init) => fetch(url, init)),
+    ),
+    // T-728: the fixture network is a dev/test stand-in like the others, so boot names it.
+    fallbacks: cfg.FIXTURE_NETWORK_ORIGIN === undefined ? [] : ['fixture-network'],
     disabled: [],
     closers: [],
   };
@@ -160,11 +165,11 @@ export function buildModels(ctx: WorkerCtx): {
     gateway: createGateway({
       transport,
       ledger,
-      // The batch path (T-713 part 3b) needs holds that outlive a process and answers that survive
-      // between runs, so the database budget and the shared response cache are used with it.
-      ...(cfg.ENRICH_BATCH === '1'
-        ? { budget: createDbBudget(ctx.data), cache: createDbSharedCache(ctx.data) }
-        : {}),
+      // The route-day cap must hold across worker tasks, so every process uses the atomic database
+      // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
+      // answers must survive between runs, so it stays behind that flag.
+      budget: createDbBudget(ctx.data),
+      ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
     }),
     embedder: createEmbedder({ transport: embedding.transport, ledger }),
   };

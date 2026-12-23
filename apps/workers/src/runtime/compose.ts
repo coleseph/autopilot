@@ -83,14 +83,15 @@ import {
   type OutboxHandlers,
 } from '../workflows/dispatcher.js';
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
+import type { ReadyReminderInput as ReadyReminderSchema } from '../workflows/ready-reminder.js';
 
 type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
+type ReadyReminderInput = z.infer<typeof ReadyReminderSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
 export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
   'workflow.submit':
     'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
-  'application.approved': 'T-732: the phone handoff reminder for approved One-tap applications',
 });
 
 type Def<I> = WorkflowDefinition<I>;
@@ -103,6 +104,8 @@ export interface WorkerWiring {
    * them (`scheduler.disabled`, alarmed) instead of letting them go quiet.
    */
   readonly disabledJobs?: readonly ScheduledJobName[];
+  /** T-728 D7, dev/test only: divides every scheduled period (SCHEDULE_SCALE). */
+  readonly scheduleScale?: number;
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
@@ -117,6 +120,8 @@ export interface WorkerWiring {
     readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
     readonly ghostTimer?: Def<GhostTimerInput>;
+    /** T-732 §6: the 2-hour "ready on your computer" check after a One-tap approval. */
+    readonly readyReminder?: Def<ReadyReminderInput>;
     readonly billingSync?: Def<BillingSyncInput>;
     readonly dataExport?: Def<DataExportInput>;
     readonly exportDownloadCleanup?: Def<ExportDownloadCleanupInput>;
@@ -217,6 +222,14 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
+    ...(wf.readyReminder
+      ? {
+          'application.approved': startsWorkflow('application.approved', wf.readyReminder, (p) => ({
+            applicationId: p.applicationId,
+            userId: p.userId,
+          })),
+        }
+      : {}),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({

@@ -11,18 +11,51 @@ describe('deploy workflow', () => {
     expect(workflow).not.toMatch(/AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|secrets\./u);
   });
 
-  it('never runs on pull_request_target and only the dev job can get an OIDC token', () => {
+  const job = (name: string): string => {
+    const start = workflow.indexOf(`\n  ${name}:\n`);
+    expect(start).toBeGreaterThan(0);
+    const next = /\n {2}[a-z]+:\n/u.exec(workflow.slice(start + 1));
+    return workflow.slice(start, next === null ? undefined : start + 1 + next.index);
+  };
+
+  it('never runs on pull_request_target and only the three deploy jobs get an OIDC token', () => {
     expect(workflow).not.toContain('pull_request_target');
-    const tokens = workflow.match(/id-token: write/gu) ?? [];
-    expect(tokens).toHaveLength(1);
-    expect(workflow.indexOf('id-token: write')).toBeGreaterThan(workflow.indexOf('  dev:\n'));
+    expect(workflow.match(/id-token: write/gu) ?? []).toHaveLength(3);
+    for (const name of ['dev', 'staging', 'prod']) {
+      expect(job(name)).toContain('id-token: write');
+      expect(job(name)).toContain(`environment: ${name}`);
+      expect(job(name)).toContain(`role/autopilot-${name}-github-deploy`);
+    }
+    expect(job('plan')).not.toContain('id-token');
+  });
+
+  it('promotes in order and rebuilds nothing past dev', () => {
+    expect(job('staging')).toContain('needs: dev');
+    expect(job('prod')).toContain('needs: staging');
+    for (const name of ['staging', 'prod']) {
+      expect(job(name)).toContain('tools/deploy/promote-images.sh');
+      expect(job(name)).not.toContain('push-images.sh');
+      expect(job(name)).not.toContain('docker build');
+      expect(job(name)).not.toMatch(/inputs\.commit|github\.sha/u);
+      expect(job(name)).toContain('tools/deploy/verify-commit.sh');
+      expect(job(name).indexOf('verify-commit.sh')).toBeLessThan(
+        job(name).indexOf('configure-aws-credentials'),
+      );
+    }
+    expect(job('dev')).toContain('push-images.sh');
+    expect(job('staging')).toContain('SRC_IMAGES: ${{ needs.dev.outputs.images }}');
+    expect(job('prod')).toContain('SRC_IMAGES: ${{ needs.staging.outputs.images }}');
+  });
+
+  it('gives every synth every environment account (the app refuses a partial set)', () => {
+    for (const env of ['DEV', 'STAGING', 'PROD'])
+      expect(workflow).toContain(`CDK_${env}_ACCOUNT: \${{ vars.AWS_${env}_ACCOUNT_ID }}`);
   });
 
   it('only deploys what a successful push run of this repository passed', () => {
     expect(workflow).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(workflow).toContain("github.event.workflow_run.event == 'push'");
     expect(workflow).toContain('head_repository.full_name == github.repository');
-    expect(workflow).toContain('environment: dev');
     // Never check out the triggering run's own head (semgrep workflow-run-target-code-checkout).
     expect(workflow).not.toMatch(/ref:\s*\$\{\{[^}]*workflow_run\.head/u);
   });
@@ -35,8 +68,23 @@ describe('deploy workflow', () => {
     expect(workflow).toContain('fetch-depth: 0');
   });
 
+  it('passes the Gmail settings to every environment job', () => {
+    for (const [name, env] of [
+      ['dev', 'DEV'],
+      ['staging', 'STAGING'],
+      ['prod', 'PROD'],
+    ] as const)
+      for (const k of ['CLIENT_ID', 'PUSH_SERVICE_ACCOUNT', 'PUSH_TOPIC', 'PUSH_SUBSCRIPTION'])
+        expect(job(name)).toContain(`CDK_${env}_GMAIL_${k}: \${{ vars.AWS_${env}_GMAIL_${k} }}`);
+  });
+
   it('is skipped until an account is configured', () => {
-    expect(workflow).toContain("vars.AWS_DEV_ACCOUNT_ID != ''");
+    for (const [name, env] of [
+      ['dev', 'DEV'],
+      ['staging', 'STAGING'],
+      ['prod', 'PROD'],
+    ] as const)
+      expect(job(name)).toContain(`vars.AWS_${env}_ACCOUNT_ID != ''`);
   });
 });
 

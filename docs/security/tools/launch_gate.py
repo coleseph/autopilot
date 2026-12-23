@@ -182,6 +182,14 @@ def exception_problem(x, as_of):
 
 
 # ------------------------------------------------------------------------------- evaluation
+_TITLE = re.compile(r"""\b(?:it|test|describe)(?:\.\w+)*(?:\([^()]*\))?\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1""")
+
+
+def test_titles(text):
+    """Every it/test/describe title in a test file (also it.each(...)('title') and wrapped calls)."""
+    return [m.group(2).replace("\\'", "'") for m in _TITLE.finditer(text)]
+
+
 def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, owners=None):
     """Returns {gate: {"ok", "excepted", "blocking": [...], "detail"}}."""
     exc = {x["id"]: x for x in reg.EXCEPTIONS}
@@ -209,8 +217,9 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     def evidence_ok(ev):
         k = ev["kind"]
         if k in ("test", "policy"):
+            # The name must be (part of) a test title in that file, not just any text in it.
             t = ctx.text(ev["path"])
-            return t is not None and ev["name"] in t
+            return t is not None and any(ev["name"] in title for title in test_titles(t))
         if k == "ci":
             return ev["job"] in ctx.jobs()
         if k == "doc":
@@ -290,6 +299,15 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
         for s in IR_SECTIONS:
             if not re.search(rf"^##\s+.*{re.escape(s)}", ir, re.M | re.I):
                 g6.append(f"incident response runbook lacks a '{s}' section")
+        # A control the runbook marks **gap** must be tracked by an open carry-over (G12), so a gap
+        # can neither be forgotten nor outlive the carry-over that closed it.
+        open_cos = {c["id"] for c in reg.CARRYOVERS if c.get("status") == "open"}
+        for line in ir.splitlines():
+            if "**gap**" not in line or line.startswith("Controls marked **gap**"):
+                continue
+            cited = set(re.findall(r"\bCO-\d+\b", line))
+            if not cited & open_cos:
+                g6.append("runbook marks a gap with no open carry-over: " + line.strip()[:80])
     if not reg.TABLETOP_ON:
         g6.append("tabletop not run")
     elif (as_of - day(reg.TABLETOP_ON)).days > TABLETOP_MAX_AGE_DAYS:

@@ -130,3 +130,20 @@ export async function recordRenderedArtifact(
   if (winner === null) throw new Error('rendered artifact conflict without a winner');
   return { ...winner, created: false };
 }
+
+/**
+ * A rendered resume of this application by its files row (T-704 §8), or null. RLS scopes it to the
+ * caller, so another user's file, or another application's, reads as absent.
+ */
+export async function findResumeArtifactFile(
+  tx: Tx,
+  applicationId: string,
+  fileId: string,
+): Promise<{ readonly mime: string; readonly contentSha256: string } | null> {
+  const res = await tx.execute<{ mime: string | null; sha: string }>(sql`
+    SELECT f.mime_sniffed AS mime, a.content_sha256 AS sha
+      FROM artifacts a JOIN files f ON f.id = a.file_id
+     WHERE a.application_id = ${applicationId} AND a.kind = 'resume' AND a.file_id = ${fileId}`);
+  const r = res.rows[0];
+  return r?.mime == null ? null : { mime: r.mime, contentSha256: r.sha };
+}

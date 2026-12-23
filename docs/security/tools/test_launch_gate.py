@@ -105,6 +105,13 @@ class GateTest(unittest.TestCase):
         self.assertFalse(data["go"])
         self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
 
+    def test_test_evidence_must_name_a_test_title(self):
+        (self.root / "a.test.ts").write_text("// decodes once\nit('other', () => {})", encoding="utf-8")
+        _res, data = self.run_gate(green_register())
+        self.assertTrue(any("V1.1.1" in b for b in self.blocking(data, "G1")))
+        (self.root / "a.test.ts").write_text("it.each([1])(\n  'decodes once per %s', () => {})", encoding="utf-8")
+        self.assertFalse(self.blocking(self.run_gate(green_register())[1], "G1"))
+
     def test_missing_ci_job_fails_g1(self):
         reg = green_register()
         reg.EVIDENCE["V2.1.1"] = [{"kind": "ci", "job": "nonexistent"}]
@@ -216,6 +223,17 @@ class GateTest(unittest.TestCase):
         data = self.run_gate(green_register())[1]
         for g in ("G10", "G4", "G6"):
             self.assertTrue(self.blocking(data, g), g)
+
+    def test_runbook_gap_needs_an_open_carry_over(self):
+        ir = self.root / "docs/runbooks/incident-response.md"
+        base = ir.read_text(encoding="utf-8")
+        ir.write_text(base + "| Extension | **gap**: minimum version (CO-1) |\n", encoding="utf-8")
+        reg = green_register()
+        self.assertTrue(self.blocking(self.run_gate(reg)[1], "G6"))  # CO-1 is done: stale gap
+        reg.CARRYOVERS[0]["status"] = "open"
+        self.assertFalse(self.blocking(self.run_gate(reg)[1], "G6"))
+        ir.write_text(base + "| Extension | **gap**: minimum version |\n", encoding="utf-8")
+        self.assertTrue(self.blocking(self.run_gate(green_register())[1], "G6"))  # untracked gap
 
     def test_shape_errors(self):
         reg = green_register()
