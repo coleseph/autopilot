@@ -12,6 +12,8 @@
  *   outside any transaction; its fit fills the `rerank` component and its reason is stored as that
  *   component's note. Budget stops, refusals and invalid output leave the jobs "not reranked".
  * - Steps return ids and counts only: DBOS checkpoints hold no user data (TM-DB-06).
+ * - T-705: `score_save` records the run's start (database clock, taken in `recall`) as the
+ *   profile's `last_matched_at`, and `saveMatches` drops the profile's matches on closed jobs.
  */
 import {
   applyRerank,
@@ -30,6 +32,8 @@ import {
   loadJobTitles,
   loadLaneContext,
   loadSeekerFacts,
+  markMatched,
+  matchRunStartMs,
   recallJobs,
   saveMatches,
   titleCandidates,
@@ -180,9 +184,12 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
   /** Step 1. Candidate job ids (S0), or skip when the profile is gone or archived. */
   const recall = (input: MatchProfileInput) =>
     step('recall', async () => {
-      const seeker = await sys(input, 'recall.load', (tx) =>
-        loadSeekerFacts(tx, input.userId, input.profileId, now()),
-      );
+      const loaded = await sys(input, 'recall.load', async (tx) => ({
+        seeker: await loadSeekerFacts(tx, input.userId, input.profileId, now()),
+        // The run's start on the database clock (T-705 D8), checkpointed with this step.
+        startedAtMs: await matchRunStartMs(tx),
+      }));
+      const { seeker, startedAtMs } = loaded;
       if (seeker === null) return { skip: true as const };
       let vector: readonly number[] | null = null;
       if (seeker.titleNames.length > 0 || seeker.facts.skills.length > 0) {
@@ -211,11 +218,11 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
               ).map((h) => h.jobId);
         return [...new Set([...byTitle, ...byVector])];
       });
-      return { jobIds: ids, vectorRecall: vector !== null };
+      return { jobIds: ids, vectorRecall: vector !== null, startedAtMs };
     });
 
   /** Step 2. Score every candidate and save in one transaction; returns counts. */
-  const scoreSave = (input: MatchProfileInput, jobIds: readonly string[]) =>
+  const scoreSave = (input: MatchProfileInput, jobIds: readonly string[], startedAtMs: number) =>
     step('score_save', () =>
       sys(input, 'score_save', async (tx) => {
         const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
@@ -237,6 +244,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           await decideLanes(tx, input, scored, laneSettings, at),
           filtered,
         );
+        await markMatched(tx, input.userId, input.profileId, startedAtMs);
         return {
           top: selectForRerank(scored),
           scored: scored.filter((s) => s.result.status === 'scored').length,
@@ -317,7 +325,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
     async (input): Promise<MatchProfileOutcome> => {
       const r = await recall(input);
       if ('skip' in r) return { status: 'skipped' };
-      const counts = await scoreSave(input, r.jobIds);
+      const counts = await scoreSave(input, r.jobIds, r.startedAtMs);
       if (counts === null) return { status: 'skipped' };
       const { top, ...rest } = counts;
       const reranked = await rerank(input, top);
