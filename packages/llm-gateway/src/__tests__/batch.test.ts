@@ -206,8 +206,7 @@ describe('submitBatch / collectBatch', () => {
     const batch = createFakeBatchTransport(() => Promise.resolve(answer));
     const realCreate = batch.create.bind(batch);
     let fail = true;
-    batch.create = ((items) =>
-      fail ? create(items as never) : realCreate(items)) as typeof batch.create;
+    batch.create = (items) => (fail ? create(items as never) : realCreate(items));
     const gateway = createGateway({
       transport: { kind: 'replay', batch, send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
