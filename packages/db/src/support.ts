@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
+import type { PoolAuth } from './pool-auth.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
 export const SUPPORT_SOURCE_COLUMNS: Record<SupportScope, readonly string[]> = {
@@ -362,9 +363,14 @@ export interface SupportConnection {
  * Opens the admin app's own pool. The login must be the only member of autopilot_support (see
  * docs/runbooks/infra.md); every transaction then runs `set local role autopilot_support`.
  */
-export function connectSupport(connectionString: string, max = 5): SupportConnection {
-  const pool = createPool({ connectionString, max, applicationName: 'autopilot-admin' });
+export function connectSupport(
+  connectionString: string,
+  max = 5,
+  auth?: PoolAuth,
+): SupportConnection {
+  const pool = createPool({ connectionString, max, applicationName: 'autopilot-admin', auth });
   return { db: createDatabase(pool), close: () => pool.end() };
 }
 
+export { poolAuthFromEnv } from './pool-auth.js';
 export type { Database as SupportDatabase };
