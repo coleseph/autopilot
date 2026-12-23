@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-ADM-01": {
         # Stays Medium: a compromised admin with a valid key still sees what a live grant allows.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "public-beta",
         "evidence": [
             "#76 no standing access: packages/db/src/support.int.test.ts 'the support role holds no "
             "table privilege and cannot read any user table (AC 1)', 'commits the read together with "
