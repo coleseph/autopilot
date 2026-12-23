@@ -1,6 +1,6 @@
 import { type App, Tags, Validations } from 'aws-cdk-lib';
 import { AwsSolutionsChecks } from 'cdk-nag';
-import { loadConfig, type EnvName, type Lookup } from './config.js';
+import { loadConfig, PROMOTION_ORDER, type EnvName, type Lookup } from './config.js';
 import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
@@ -19,7 +19,9 @@ export interface BuiltStacks {
 
 export interface BuiltApp {
   readonly app: App;
-  readonly stacks: Record<EnvName, BuiltStacks>;
+  readonly stacks: { readonly dev: BuiltStacks; readonly prod: BuiltStacks };
+  /** Present only when `stagingAccount` is given. */
+  readonly staging: BuiltStacks | undefined;
 }
 
 /**
@@ -47,7 +49,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       config,
       images,
       description: `Autopilot ${name}: network, data, storage, compute, edge`,
-      terminationProtection: name === 'prod',
+      terminationProtection: name !== 'dev',
     });
     const ci = new CiStack(app, `Autopilot-${name}-ci`, {
       env,
@@ -65,7 +67,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
             alarmTopic: platform.alarmTopic,
             secretsKey: platform.keys.secrets,
             description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
-            terminationProtection: name === 'prod',
+            terminationProtection: name !== 'dev',
           });
     const { services: svc } = config;
     const ready =
@@ -94,7 +96,29 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
     return { platform, ci, services, mail };
   };
 
+  assertDistinctAccounts(read);
+  // Staging exists only once its account is given: a synth without it (tests, a fresh clone) is unchanged.
   const stacks = { dev: build('dev'), prod: build('prod') };
+  const staging = read('stagingAccount') === undefined ? undefined : build('staging');
   Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));
-  return { app, stacks };
+  return { app, stacks, staging };
+}
+
+/**
+ * The registries' repository policies and the deploy roles are named per environment, not per account,
+ * so a shared account would let one environment's deploy role touch another's images and data. Fail
+ * synth if two environments are given the same account (watchdog on #343).
+ */
+export function assertDistinctAccounts(read: Lookup): void {
+  const seen = new Map<string, EnvName>();
+  for (const name of PROMOTION_ORDER) {
+    const account = read(`${name}Account`);
+    if (account === undefined || account === '') continue;
+    const other = seen.get(account);
+    if (other !== undefined)
+      throw new Error(
+        `${other} and ${name} are configured with the same AWS account: each environment needs its own`,
+      );
+    seen.set(account, name);
+  }
 }

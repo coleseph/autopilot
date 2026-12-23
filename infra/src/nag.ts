@@ -1,5 +1,6 @@
 import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
+import type { EnvName } from './config.js';
 import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
 
 interface Ack {
@@ -311,7 +312,7 @@ function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
     : rel === pattern;
 }
 
-export function applySuppressions(stack: Stack, envName: 'dev' | 'prod'): void {
+export function applySuppressions(stack: Stack, envName: EnvName): void {
   const ctx: Ctx = {
     // cdk-nag prints unresolved pseudo-parameters as <AWS::AccountId>.
     account: Token.isUnresolved(stack.account) ? '<AWS::AccountId>' : stack.account,

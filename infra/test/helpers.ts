@@ -26,7 +26,10 @@ export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp 
 }
 
 export function allStacks(built: BuiltApp): Stack[] {
-  return Object.values(built.stacks).flatMap((s) => [
+  return [
+    ...Object.values(built.stacks),
+    ...(built.staging === undefined ? [] : [built.staging]),
+  ].flatMap((s) => [
     s.platform,
     s.ci,
     ...(s.services ? [s.services] : []),
