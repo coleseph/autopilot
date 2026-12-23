@@ -33,6 +33,35 @@ describe('fetchSession', () => {
     ]);
   });
 
+  it('carries the first name for the account label, and omits it when there is none', async () => {
+    const named = await fetchSession({
+      apiOrigin: 'http://api.test',
+      cookieHeader,
+      fetch: () =>
+        json({
+          userId: ID,
+          audience: 'web',
+          stepUpFresh: false,
+          linkPending: false,
+          displayName: 'Ada',
+        }),
+    });
+    expect(named).toEqual({ userId: ID, linkPending: false, displayName: 'Ada' });
+    const bad = await fetchSession({
+      apiOrigin: 'http://api.test',
+      cookieHeader,
+      fetch: () =>
+        json({
+          userId: ID,
+          audience: 'web',
+          stepUpFresh: false,
+          linkPending: false,
+          displayName: '',
+        }),
+    });
+    expect(bad).toBeNull();
+  });
+
   it('reports a pending account link', async () => {
     const session = await fetchSession({
       apiOrigin: 'http://api.test',

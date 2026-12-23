@@ -436,7 +436,8 @@ describe('review and approve screen (T-412)', () => {
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
     await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
-    expect(await approve.isDisabled()).toBe(false);
+    // The toast shows before the refreshed page does.
+    await expect.poll(() => approve.isDisabled()).toBe(false);
     await page.close();
   });
 
@@ -466,7 +467,13 @@ describe('needs-you queue on Today (T-410)', () => {
       const url = req.url ?? '';
       if (url === '/v1/auth/me') {
         res.end(
-          JSON.stringify({ userId: USER, audience: 'web', stepUpFresh: false, linkPending: false }),
+          JSON.stringify({
+            userId: USER,
+            audience: 'web',
+            stepUpFresh: false,
+            linkPending: false,
+            displayName: 'Ada',
+          }),
         );
       } else if (url === '/v1/needs-you?limit=50' && req.method === 'GET') {
         const item = {
@@ -542,6 +549,9 @@ describe('needs-you queue on Today (T-410)', () => {
     });
     const page = await context.newPage();
     await page.goto(webBase);
+    // The shell shows the signed-in first name from /v1/auth/me.
+    await page.getByRole('button', { name: /Ada/ }).first().waitFor();
+    expect(await page.getByRole('button', { name: /Your account/ }).count()).toBe(0);
     await page
       .getByRole('heading', { name: 'Backend Engineer at Example Payments' })
       .first()
