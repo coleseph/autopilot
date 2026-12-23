@@ -44,6 +44,13 @@ export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> 
         GOOGLE_OAUTH_CLIENT_SECRET: fakeApiKey('google'),
         GMAIL_REDIRECT_URI: 'https://staging.autopilot.example/v1/inbox/callback',
         GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
+        KMS_NOTIFY_KEY_ID: 'alias/autopilot/staging/notify',
+        NOTIFY_KEYS: key32(5),
+        SES_FROM_ADDRESS: 'notify@mail.staging.autopilot.example',
+        SES_CONFIGURATION_SET: 'autopilot-staging-notify',
+        NOTIFY_EVENTS_QUEUE_URL:
+          'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-staging-notify-events',
+        NOTIFY_VAPID_SECRET_ID: 'autopilot/staging/notify-vapid',
       }
     : {
         KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
