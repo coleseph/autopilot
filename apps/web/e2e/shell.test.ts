@@ -384,7 +384,7 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL and cut cost by 73%.');
     await first.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('alert').getByText('That edit was not saved').waitFor();
+    await page.getByRole('alert').getByText('That edit was not saved').first().waitFor();
     expect(await page.content()).toContain(
       'Moved the orders database to PostgreSQL with no downtime.',
     );
@@ -396,7 +396,7 @@ describe('review and approve screen (T-412)', () => {
       .locator('textarea')
       .fill('Moved the orders database to PostgreSQL without downtime.');
     await again.getByRole('button', { name: 'Check and save' }).click();
-    await page.getByRole('status').getByText('Saved.').waitFor();
+    await page.getByRole('status').getByText('Saved.').first().waitFor();
     expect(await page.content()).toContain('without downtime.');
     await page.close();
   });
@@ -411,7 +411,7 @@ describe('review and approve screen (T-412)', () => {
     const ready = page.getByRole('button', { name: 'Approve and open in extension' });
     expect(await ready.isDisabled()).toBe(false);
     await ready.click();
-    await page.getByRole('status').getByText('Approved.').waitFor();
+    await page.getByRole('status').getByText('Approved.').first().waitFor();
     await page.close();
   });
 
@@ -423,7 +423,7 @@ describe('review and approve screen (T-412)', () => {
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.getByRole('button', { name: 'Approve this cover letter' }).click();
-    await page.getByRole('status').getByText('Cover letter approved.').waitFor();
+    await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
     expect(await approve.isDisabled()).toBe(false);
     await page.close();
   });
