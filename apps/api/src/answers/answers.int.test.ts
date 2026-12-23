@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
+import { MemoryKv } from '@autopilot/kv';
+import { createRevealBudget } from './reveal-budget';
 import { createAnswersService } from './service';
 
 const A = randomUUID();
@@ -90,7 +92,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
     app = await buildApp(
       testDeps({
         db,
-        answers: createAnswersService({ db, keys: { get: (u) => Promise.resolve(keyFor(u)) } }),
+        answers: createAnswersService({
+          db,
+          keys: { get: (u) => Promise.resolve(keyFor(u)) },
+          reveals: createRevealBudget(new MemoryKv()),
+        }),
         principals: {
           resolve: (h) => {
             const now = Math.floor(Date.now() / 1000);

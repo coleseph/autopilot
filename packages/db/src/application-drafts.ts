@@ -82,6 +82,8 @@ export async function loadApplicationDraft(
 }
 
 export interface ReviewAnswerRow {
+  /** The application_answers row id (the copy sheet's field id, T-732). */
+  readonly id: string;
   readonly fieldSignature: string;
   readonly intentKey: string | null;
   readonly decision: 'stored' | 'derive' | 'compose_text' | 'needs_you';
@@ -96,6 +98,7 @@ export interface ReviewAnswerRow {
 /** The live answer decisions for an application; superseded and skipped optional fields are left out. */
 export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<ReviewAnswerRow[]> {
   const res = await tx.execute<{
+    id: string;
     field_signature: string;
     intent_key: string | null;
     decision: ReviewAnswerRow['decision'];
@@ -105,7 +108,7 @@ export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<
     fact_ids: string[] | null;
     sensitive: boolean;
   }>(sql`
-    SELECT a.field_signature, a.intent_key, a.decision, a.status, a.answer_ref, a.value, a.fact_ids,
+    SELECT a.id, a.field_signature, a.intent_key, a.decision, a.status, a.answer_ref, a.value, a.fact_ids,
            CASE
              WHEN a.intent_key IS NULL THEN false
              WHEN NOT EXISTS (SELECT 1 FROM question_intents q WHERE q.key = a.intent_key) THEN true
@@ -116,6 +119,7 @@ export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<
        AND a.status <> 'superseded' AND a.decision <> 'skip_optional'
      ORDER BY a.created_at, a.id`);
   return res.rows.map((r) => ({
+    id: r.id,
     fieldSignature: r.field_signature,
     intentKey: r.intent_key,
     decision: r.decision,
@@ -125,6 +129,35 @@ export async function listReviewAnswers(tx: Tx, applicationId: string): Promise<
     factIds: r.fact_ids ?? [],
     sensitive: r.sensitive,
   }));
+}
+
+export interface CopySheetTarget {
+  readonly state: string;
+  readonly title: string;
+  readonly company: string;
+  readonly url: string | null;
+}
+
+/** What the Manual-lane copy sheet shows about the posting (T-732), or null when not visible. */
+export async function loadCopySheetTarget(
+  tx: Tx,
+  applicationId: string,
+): Promise<CopySheetTarget | null> {
+  const res = await tx.execute<{
+    state: string;
+    title: string | null;
+    company: string | null;
+    url: string | null;
+  }>(sql`
+    SELECT a.state, j.title, c.name AS company, j.canonical_url AS url
+      FROM applications a
+      LEFT JOIN jobs j ON j.id = a.job_id
+      LEFT JOIN companies c ON c.id = j.company_id
+     WHERE a.id = ${applicationId}`);
+  const r = res.rows[0];
+  return r === undefined
+    ? null
+    : { state: r.state, title: r.title ?? '', company: r.company ?? '', url: r.url };
 }
 
 /** The job and profile an application is for, or null when the application is not visible. */

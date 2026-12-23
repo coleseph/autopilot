@@ -1037,6 +1037,8 @@ describe('profiles (T-721)', () => {
     ...over,
   });
   let profiles: FakeProfile[] = [];
+  let prefs: Record<string, unknown> = {};
+  const overrides = new Set<string>();
 
   beforeAll(async () => {
     api = createHttpServer((req, res) => {
@@ -1071,6 +1073,57 @@ describe('profiles (T-721)', () => {
               url: 'https://example.com/cc',
             },
           ],
+        });
+      } else if (idOf !== null && idOf[2] === 'preferences') {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          if (req.method === 'PUT') {
+            const body = JSON.parse(raw) as Record<string, unknown>;
+            bodies.push(body);
+            if (typeof body.compFloor === 'number' && body.compFloor > 5_000_000) {
+              send(400, {
+                error: {
+                  code: 'invalid_request',
+                  message: 'x',
+                  traceId: 't',
+                  details: [{ path: 'body.compFloor', code: 'too_big' }],
+                },
+              });
+              return;
+            }
+            prefs = { ...prefs, ...body };
+          }
+          send(200, { profileId: idOf[1], ...prefs });
+        });
+      } else if (idOf !== null && idOf[2] === 'resolved') {
+        send(200, {
+          settings: { autonomy: 'manual', dailyCap: 10, weeklyCap: 50, fitThreshold: 70 },
+          allowance: { day: 10, week: 50 },
+          intents: [
+            {
+              key: 'notice_period',
+              rule: 'profile_overridable',
+              kind: overrides.has('notice_period') ? 'profile_override' : 'account',
+            },
+            { key: 'legal_name', rule: 'account_only', kind: 'account' },
+          ],
+          ignoredOverrides: [],
+        });
+      } else if (/\/overrides\//.test(url)) {
+        let raw = '';
+        req.on('data', (c: Buffer) => (raw += c.toString()));
+        req.on('end', () => {
+          const key = url.split('/overrides/')[1] ?? '';
+          if (req.method === 'PUT') {
+            bodies.push({ override: key, ...(JSON.parse(raw) as object) });
+            overrides.add(key);
+            send(200, { intentKey: key, confirmedAt: '2026-12-20T00:00:00.000Z' });
+          } else {
+            bodies.push({ cleared: key });
+            overrides.delete(key);
+            send(200, { deleted: true });
+          }
         });
       } else if (plain !== null && req.method === 'GET') {
         const p = profiles.find((x) => x.id === plain[1]);
@@ -1191,6 +1244,22 @@ describe('profiles (T-721)', () => {
   beforeEach(() => {
     bodies.length = 0;
     profiles = [mk(1)];
+    overrides.clear();
+    prefs = {
+      compFloor: null,
+      compTarget: null,
+      compCurrency: 'USD',
+      compBasis: 'base',
+      locations: [],
+      workModes: [],
+      relocationOk: null,
+      companySizes: [],
+      industries: [],
+      excludedCompanies: [],
+      unresolvedCompanyNames: [],
+      visaSponsorshipNeeded: null,
+      startDate: null,
+    };
   });
 
   const axe = async (page: Page) =>
@@ -1297,6 +1366,59 @@ describe('profiles (T-721)', () => {
     await page.getByRole('button', { name: 'Remove Platform Engineer' }).click();
     await page.getByText('Target title removed.').waitFor();
     expect(bodies.at(-1)).toEqual({ titles: [] });
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('saves job preferences with the error beside the field', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const id = profiles[0]?.id ?? '';
+    await page.goto(`${webBase}/profiles/${id}/preferences`);
+    await page.getByRole('heading', { level: 1, name: 'Job preferences' }).waitFor();
+    expect(await axe(page)).toEqual([]);
+
+    await page.locator('#compFloor').fill('9000000');
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await page.locator('#compFloor-err').waitFor();
+    expect(await page.locator('#compFloor').getAttribute('aria-invalid')).toBe('true');
+    expect(await axe(page)).toEqual([]);
+
+    await page.locator('#compFloor').fill('150000');
+    await page.locator('#locations').fill('Austin, TX | 25\nRemote');
+    await page.getByLabel('Remote', { exact: true }).check();
+    await page.locator('#relocationOk').selectOption('no');
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await page.getByText('Preferences saved.').waitFor();
+    expect(bodies.at(-1)).toMatchObject({
+      compFloor: 150000,
+      compCurrency: 'USD',
+      locations: [{ text: 'Austin, TX', radiusMiles: 25 }, { text: 'Remote' }],
+      workModes: ['remote'],
+      relocationOk: false,
+      visaSponsorshipNeeded: null,
+    });
+    expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('sets and clears a per-profile answer; account-only questions are not offered', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    const id = profiles[0]?.id ?? '';
+    await page.goto(`${webBase}/profiles/${id}/answers`);
+    await page.getByRole('heading', { level: 2, name: 'Notice period' }).waitFor();
+    expect(await page.getByText('Legal name').count()).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.locator('#ov-notice_period').fill('Four weeks');
+    await page.getByRole('button', { name: 'Save answer: Notice period' }).click();
+    await page.getByText('Answer saved for this profile.').waitFor();
+    expect(bodies.at(-1)).toEqual({ override: 'notice_period', value: 'Four weeks' });
+    // The saved value is never echoed back.
+    expect(await page.getByText('Four weeks').count()).toBe(0);
+    await page.getByRole('button', { name: 'Clear answer: Notice period' }).click();
+    await page.getByText('Answer cleared.').waitFor();
+    expect(bodies.at(-1)).toEqual({ cleared: 'notice_period' });
     expect(await axe(page)).toEqual([]);
     await context.close();
   });

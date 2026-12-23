@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
 import { createDatabase, createPool } from './client.js';
+import type { PoolAuth } from './pool-auth.js';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -56,8 +57,16 @@ async function appliedCount(pool: pg.Pool): Promise<number> {
  * drizzle silently skips a migration whose journal `when` is not later than the last applied one,
  * and a deploy must not go on as if that migration had run.
  */
-export async function migrateAndReport(connectionString: string): Promise<string[]> {
-  const pool = createPool({ connectionString, max: 1, applicationName: 'autopilot-migrator' });
+export async function migrateAndReport(
+  connectionString: string,
+  auth?: PoolAuth,
+): Promise<string[]> {
+  const pool = createPool({
+    connectionString,
+    max: 1,
+    applicationName: 'autopilot-migrator',
+    auth,
+  });
   try {
     const before = await appliedCount(pool);
     await runMigrations(pool);
