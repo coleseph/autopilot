@@ -12,6 +12,9 @@ export interface FileRow {
   scanStatus: 'pending' | 'clean' | 'quarantined';
   scanEngineVersion: string | null;
   dekEncrypted: boolean;
+  /** Set once `complete` queued the scan (T-716); the version it pinned. */
+  scanRequestedAt?: Date | null;
+  scanVersionId?: string | null;
 }
 
 /** Every method runs in its own short RLS-scoped transaction (T-102); no I/O happens inside them. */
@@ -24,6 +27,11 @@ export interface FilesRepo {
     patch: Partial<Omit<FileRow, 'id' | 'userId'>>,
   ): Promise<void>;
   remove(userId: string, fileId: string): Promise<void>;
+  /**
+   * Pins the scan to `versionId` and queues the `files.scan` outbox row in one transaction.
+   * False when a scan was already requested or the file is no longer pending (idempotent).
+   */
+  requestScan(userId: string, fileId: string, versionId: string): Promise<boolean>;
 }
 
 export interface PresignedPut {

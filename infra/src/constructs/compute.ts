@@ -9,6 +9,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
+import { clusterName, migrateExecutionRoleName, migrateLogGroupName } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
 import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX, USER_OBJECT_PREFIXES } from './storage.js';
@@ -22,6 +23,7 @@ export interface ComputeProps {
     readonly secrets: kms.IKey;
     readonly telemetry: kms.IKey;
     readonly credentials: kms.IKey;
+    readonly importKey: kms.IKey;
     readonly notify: kms.IKey;
   };
   readonly buckets: {
@@ -114,6 +116,12 @@ const gmailTokenContext = {
   Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:row_id': 'false' },
 };
 
+/** Resume import staging keys (ADR-0026 amendment): every call names its user and import. */
+const importKeyContext = {
+  StringEquals: { 'kms:EncryptionContext:purpose': 'resume_import' },
+  Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:import_id': 'false' },
+};
+
 /**
  * The context every push-secret call must carry (T-717 §13): the fixed purpose, plus the user and
  * subscription ids, so a ciphertext cannot be replayed onto another subscription.
@@ -192,6 +200,7 @@ export class Compute extends Construct {
       removalPolicy,
     });
     return new ecs.Cluster(this, 'Cluster', {
+      clusterName: clusterName(this.envName),
       vpc: props.vpc,
       // Service Connect: web reaches the API, and the API and workers reach clamd, by name inside the
       // cluster (T-702 decision 9). An HTTP namespace needs no DNS records and no hosted zone.
@@ -319,6 +328,17 @@ export class Compute extends Construct {
       }),
     );
 
+    // Staged resume text (ADR-0026 amendment): the API only opens it, to show it read-only during
+    // the 24-hour review. It can never mint a staging key or re-wrap the text under a user DEK.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
+      }),
+    );
+
     // Push subscription secrets (T-717): the API seals at subscribe and can never open one.
     api.addToPolicy(
       new iam.PolicyStatement({
@@ -357,6 +377,16 @@ export class Compute extends Construct {
         actions: ['kms:Decrypt'],
         resources: [keys.credentials.keyArn],
         conditions: gmailTokenContext,
+      }),
+    );
+
+    // Resume import (T-203): a fresh staging key per import, never a user DEK (ADR-0026 amendment).
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'ImportStagingKeys',
+        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: importKeyContext,
       }),
     );
 
@@ -664,11 +694,13 @@ export class Compute extends Construct {
   ): Compute['migrate'] {
     const { account, region } = Stack.of(this);
     const logGroup = new logs.LogGroup(this, 'MigrateLogs', {
+      logGroupName: migrateLogGroupName(this.envName),
       retention: logs.RetentionDays.THREE_MONTHS,
       encryptionKey: props.keys.telemetry,
       removalPolicy,
     });
     const executionRole = new iam.Role(this, 'MigrateExecutionRole', {
+      roleName: migrateExecutionRoleName(this.envName),
       assumedBy: ecsTasks,
       description: 'ECS task execution (migrate): image pull and logs only',
     });

@@ -1,5 +1,5 @@
 /** Test wiring for the resume import workflow: fake file store, fake sandbox and a scripted model. */
-import { UserKey } from '@autopilot/crypto';
+import { ImportKeyService, LocalKms } from '@autopilot/crypto';
 import type { DataAccess } from '@autopilot/db';
 import type { ParseResumeCase } from '@autopilot/evals';
 import {
@@ -11,11 +11,15 @@ import {
 import type { ResumeImportDeps } from '../workflow.js';
 import type { ExtractResult } from '../sandbox/result.js';
 
-/** A fixed DEK per user, so a recovering process can decrypt what a crashed one stored. */
-export function testKeys(): ResumeImportDeps['keys'] {
-  return {
-    get: (userId) => Promise.resolve(new UserKey(userId, 1, Buffer.alloc(32, 7))),
-  };
+/**
+ * Staging keys from one in-process KMS key shared by the whole test process, so a recovering
+ * process can open what a crashed one stored (same material, same encryption context).
+ */
+const KMS = new LocalKms();
+const IMPORT_KEY = KMS.deriveKey(Buffer.alloc(32, 7), 'import');
+export const testKms = KMS;
+export function testImportKeys(): ResumeImportDeps['importKeys'] {
+  return new ImportKeyService(KMS, IMPORT_KEY);
 }
 
 export interface Harness {
@@ -54,7 +58,7 @@ export function harness(
     requests,
     deps: {
       data,
-      keys: testKeys(),
+      importKeys: testImportKeys(),
       readFile: () => Promise.resolve(Buffer.from('%PDF-1.4 stand-in bytes')),
       extract: () =>
         Promise.resolve(

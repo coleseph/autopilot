@@ -65,11 +65,16 @@ export default async function ExperiencePage({ searchParams }: Props) {
       {source === null ? null : (
         <section aria-labelledby="source-heading">
           <h2 id="source-heading">Where this came from</h2>
-          {source.ok ? (
+          {source.ok && source.value.status === 'available' ? (
             <p>
               {source.value.before}
               <mark>{source.value.quote}</mark>
               {source.value.after}
+            </p>
+          ) : source.ok ? (
+            <p role="status">
+              The resume text is kept for 24 hours after an import, so it can no longer be shown.
+              This fact still records which import it came from.
             </p>
           ) : (
             <p role="alert">{experienceFailure(source.reason)}</p>

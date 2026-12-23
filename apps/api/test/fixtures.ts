@@ -14,6 +14,16 @@ export const fixtures: Record<string, RouteFixture> = {
       },
     },
   },
+  'notifications.getPrefs': {},
+  'notifications.setPrefs': {
+    body: {
+      kinds: [{ kind: 'needs_you', email: true, push: false }],
+      digestHour: 8,
+      quiet: { enabled: true, start: '22:00', end: '07:00' },
+      timezone: 'America/New_York',
+    },
+  },
+  'notifications.vapidKey': {},
   'notifications.unsubscribePush': {
     body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
   },
@@ -166,6 +176,7 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'files.complete': { params: { id: R1 } },
+  'files.get': { params: { id: R1 } },
   'files.download': { params: { id: R1 } },
 };
 

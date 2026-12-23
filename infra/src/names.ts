@@ -1,0 +1,12 @@
+/**
+ * Resource names the deploy pipeline needs to know without reading stack outputs, so the GitHub
+ * deploy role (ci-stack.ts, deployed before anything else) can be scoped to exactly these.
+ */
+export const clusterName = (env: string): string => `autopilot-${env}`;
+export const migrateFamily = (env: string): string => `autopilot-${env}-migrate`;
+export const migrateExecutionRoleName = (env: string): string => `autopilot-${env}-migrate-exec`;
+export const migrateLogGroupName = (env: string): string => `/autopilot/${env}/migrate`;
+export const platformStackName = (env: string): string => `Autopilot-${env}-platform`;
+export const servicesStackName = (env: string): string => `Autopilot-${env}-services`;
+/** SSM parameters the deploy writes (the last good digests); never holds a secret. */
+export const deployParameterPrefix = (env: string): string => `/autopilot/${env}/deploy`;

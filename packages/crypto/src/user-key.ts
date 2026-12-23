@@ -13,7 +13,7 @@ import {
   encodeHeader,
   HEADER_BYTES,
 } from './format.js';
-import type { Ciphertext, FieldRef } from './format.js';
+import type { AlgId, Ciphertext, FieldRef } from './format.js';
 
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -43,6 +43,11 @@ export class UserKey {
     return this.#key;
   }
 
+  /** The envelope algorithm this key writes and accepts (a staging key overrides it). */
+  protected get alg(): AlgId {
+    return Alg.AES_256_GCM_DEK;
+  }
+
   private checkRef(ref: FieldRef): void {
     if (ref.userId !== this.userId) throw new DecryptionError('field belongs to another user');
   }
@@ -50,7 +55,7 @@ export class UserKey {
   encrypt(ref: FieldRef, plaintext: Uint8Array | string): Ciphertext {
     this.checkRef(ref);
     const data = typeof plaintext === 'string' ? Buffer.from(plaintext, 'utf8') : plaintext;
-    const header = encodeHeader(Alg.AES_256_GCM_DEK, this.version);
+    const header = encodeHeader(this.alg, this.version);
     const iv = randomBytes(IV_BYTES);
     const cipher = createCipheriv('aes-256-gcm', this.material(), iv);
     cipher.setAAD(aadFor(header, ref));
@@ -61,7 +66,8 @@ export class UserKey {
   decrypt(ref: FieldRef, ciphertext: Uint8Array): Uint8Array {
     this.checkRef(ref);
     const header = decodeHeader(ciphertext);
-    if (header.alg !== Alg.AES_256_GCM_DEK) throw new CiphertextFormatError('not a DEK ciphertext');
+    if (header.alg !== this.alg)
+      throw new CiphertextFormatError('ciphertext is for another key kind');
     if (header.keyVersion !== this.version) {
       throw new DecryptionError(
         `ciphertext key version ${header.keyVersion} ≠ key version ${this.version}`,

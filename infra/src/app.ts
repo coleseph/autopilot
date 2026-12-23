@@ -4,20 +4,22 @@ import { loadConfig, type EnvName, type Lookup } from './config.js';
 import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
+import { MailStack } from './stacks/mail-stack.js';
 import { PlatformStack } from './stacks/platform-stack.js';
 import { ServicesStack } from './stacks/services-stack.js';
 
+export interface BuiltStacks {
+  readonly platform: PlatformStack;
+  readonly ci: CiStack;
+  /** Built only when the images, the domain and the certificates are all given (T-702 3b). */
+  readonly services: ServicesStack | undefined;
+  /** Notification email (T-717 part 5); only when the environment names a sending domain. */
+  readonly mail: MailStack | undefined;
+}
+
 export interface BuiltApp {
   readonly app: App;
-  readonly stacks: Record<
-    EnvName,
-    {
-      readonly platform: PlatformStack;
-      readonly ci: CiStack;
-      /** Built only when the images, the domain and the certificates are all given (3b). */
-      readonly services: ServicesStack | undefined;
-    }
-  >;
+  readonly stacks: Record<EnvName, BuiltStacks>;
 }
 
 /**
@@ -37,7 +39,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const rawImages = read('images');
   const images = rawImages === undefined ? undefined : parseImageDigests(rawImages);
 
-  const build = (name: EnvName): BuiltApp['stacks'][EnvName] => {
+  const build = (name: EnvName): BuiltStacks => {
     const config = loadConfig(name, read);
     const env = { account: config.account, region: config.region };
     const platform = new PlatformStack(app, `Autopilot-${name}-platform`, {
@@ -54,6 +56,17 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       description: `Autopilot ${name}: GitHub OIDC deploy role`,
       terminationProtection: true,
     });
+    const mail =
+      config.mailDomain === undefined
+        ? undefined
+        : new MailStack(app, `Autopilot-${name}-mail`, {
+            env,
+            config,
+            alarmTopic: platform.alarmTopic,
+            secretsKey: platform.keys.secrets,
+            description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
+            terminationProtection: name === 'prod',
+          });
     const { services: svc } = config;
     const ready =
       images !== undefined &&
@@ -69,15 +82,16 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
           config,
           platform,
           images,
+          ...(mail === undefined ? {} : { mail }),
           description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
         })
       : undefined;
-    for (const stack of services === undefined ? [platform, ci] : [platform, ci, services]) {
+    for (const stack of [platform, ci, ...(services ? [services] : []), ...(mail ? [mail] : [])]) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
       applySuppressions(stack, name);
     }
-    return { platform, ci, services };
+    return { platform, ci, services, mail };
   };
 
   const stacks = { dev: build('dev'), prod: build('prod') };
