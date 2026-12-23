@@ -213,4 +213,38 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
       ).toBe('42501');
     });
   });
+
+  it('cannot delete a report, so one user cannot report again and again to flag a posting', async () => {
+    const j = await job('Cycle');
+    await report(a, j);
+    await asRole(tdb.pool, 'autopilot_app', a, async (cl) => {
+      expect(
+        await sqlState(cl, 'DELETE FROM posting_reports WHERE user_id = $1 AND job_id = $2', [
+          a,
+          j,
+        ]),
+      ).toBe('42501');
+    });
+    // The attempted undo changed nothing, and a repeat report stays a no-op.
+    for (let i = 0; i < 4; i++) expect(await report(a, j)).toBe(false);
+    const row = await q<{ report_count: number; flagged_at: Date | null }>(
+      'SELECT report_count, flagged_at FROM posting_report_flags WHERE job_id = $1',
+      [j],
+    );
+    expect(row[0]?.report_count).toBe(1);
+    expect(row[0]?.flagged_at).toBeNull();
+  });
+
+  it('removes a deleted user reports through the cascade', async () => {
+    const gone = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      gone,
+      'wos_report_gone',
+      'gone@example.test',
+    ]);
+    const j = await job('Cascade');
+    await report(gone, j);
+    await tdb.pool.query('DELETE FROM users WHERE id = $1', [gone]);
+    expect(await q('SELECT 1 FROM posting_reports WHERE job_id = $1', [j])).toHaveLength(0);
+  });
 });

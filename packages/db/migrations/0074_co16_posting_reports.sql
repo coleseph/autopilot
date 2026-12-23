@@ -40,7 +40,9 @@ CREATE TRIGGER "posting_report_flags_set_updated_at" BEFORE UPDATE ON "posting_r
 ALTER TABLE "posting_reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "posting_reports" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "posting_reports_user_isolation" ON "posting_reports" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON "posting_reports" TO autopilot_app, autopilot_worker;--> statement-breakpoint
+-- No DELETE grant: the trigger only increments, so a user who could delete and re-report could
+-- raise the count alone. A user's deletion still removes their rows through the FK cascade.
+GRANT SELECT, INSERT ON "posting_reports" TO autopilot_app, autopilot_worker;--> statement-breakpoint
 -- posting_report_flags is global (a count and a timestamp, no user id): readable by both roles,
 -- written only by the trigger below, which runs as the migrator.
 GRANT SELECT ON "posting_report_flags" TO autopilot_app, autopilot_worker;--> statement-breakpoint
