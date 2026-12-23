@@ -21,7 +21,7 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import type { LambdaClient } from '@aws-sdk/client-lambda';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { SQSClient } from '@aws-sdk/client-sqs';
-import { isLocalEnv } from '@autopilot/config';
+import { isLocalEnv, withFixtureNetwork } from '@autopilot/config';
 import type { SesClientLike } from '../notify/ses.js';
 import type { SecretsClientLike } from '../notify/vapid.js';
 import type { WorkerRole } from '../workflows/roles.js';
@@ -91,8 +91,13 @@ export function workerContext(
     data,
     region: cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION },
     clients,
-    fetch: clients.fetch ?? ((url, init) => fetch(url, init)),
-    fallbacks: [],
+    fetch: withFixtureNetwork(
+      cfg.ENV,
+      cfg.FIXTURE_NETWORK_ORIGIN,
+      clients.fetch ?? ((url, init) => fetch(url, init)),
+    ),
+    // T-728: the fixture network is a dev/test stand-in like the others, so boot names it.
+    fallbacks: cfg.FIXTURE_NETWORK_ORIGIN === undefined ? [] : ['fixture-network'],
     disabled: [],
     closers: [],
   };
