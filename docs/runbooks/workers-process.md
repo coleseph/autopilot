@@ -56,7 +56,11 @@ configured` with what stays off):
   the worker signs in with an IAM token. A plain `redis://` store is for dev and test
   only. Board crawling (`discovery.crawl`, `discovery.registry_health`) runs only
   with this store and an https `WEB_ORIGIN` (the crawler's contact page). Without it
-  the boot warns `discovery.crawl`, because it never crawls on a per-process budget.
+  the boot warns `discovery.crawl` and the scheduler logs `scheduler.disabled`
+  (alarmed), because it never crawls on a per-process budget. If
+  `crawl.budget_unavailable` persists (alarm `crawl-budget-unavailable`), restart
+  the general workers service: a task whose first connection to the store failed
+  stays fail-closed until it restarts.
 
 ## Account deletion hooks (T-701 part 1e)
 

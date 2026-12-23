@@ -13,7 +13,7 @@ import {
 } from './boot-context.js';
 import { buildGeneral } from './boot-general.js';
 import { buildPrivacy } from './boot-privacy.js';
-import type { WorkerWiring } from './compose.js';
+import { disabledJobNames, type WorkerWiring } from './compose.js';
 import type { WorkerBootConfig } from './config.js';
 
 export interface ComposedWorker {
@@ -38,7 +38,7 @@ export function composeWorker(cfg: WorkerBootConfig, clients: WorkerClients = {}
       const wiring = role === 'privacy' ? buildPrivacy(ctx) : buildGeneral(ctx);
       for (const what of ctx.disabled)
         ctx.log.warn('worker integration not configured', { component: what, outcome: 'off' });
-      return wiring;
+      return { ...wiring, disabledJobs: disabledJobNames(ctx.disabled) };
     },
     ping: () => ctx.data.ping(),
     fallbacks: ctx.fallbacks,

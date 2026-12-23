@@ -81,7 +81,7 @@ function outreachUserAgent(ctx: WorkerCtx): string {
 function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'gmail')) {
-    ctx.disabled.push('gmail.*');
+    ctx.disabled.push('gmail.*', 'inbox.gmail_poll');
     return undefined;
   }
   const { kms, keyId } = kmsFor(
@@ -191,7 +191,7 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
   // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
   if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
-    ctx.disabled.push('discovery.crawl');
+    ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
     return undefined;
   }
   const crawl = deferredCrawlStore(connectCrawlStore(ctx));

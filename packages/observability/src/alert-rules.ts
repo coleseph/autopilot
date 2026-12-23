@@ -81,6 +81,8 @@ export const METRIC_EVENTS = {
   schedulerCheck: 'scheduler.check',
   /** A registered scheduled job has not succeeded in two periods (T-703 AC 2). */
   schedulerStale: 'scheduler.stale',
+  /** A deployed service turned one of its scheduled jobs off for missing config (T-703). */
+  schedulerDisabled: 'scheduler.disabled',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
@@ -96,6 +98,9 @@ export const METRIC_EVENTS = {
  * arrives for this many minutes, no scheduler is running anywhere (T-703 AC 2).
  */
 export const SCHEDULER_CHECK_MISSING_MINUTES = 15;
+
+/** Worker roles that run a scheduler; each has its own missing-check alarm (T-703). */
+export const SCHEDULER_ROLES = ['general', 'privacy'] as const;
 
 /** T-714 §6.4: alarm when a host class stays above this share of its hourly cap for 3 hours. */
 export const CRAWL_BUDGET_USED_ALARM_RATIO = 0.8;

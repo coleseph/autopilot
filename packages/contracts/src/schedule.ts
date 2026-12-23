@@ -118,11 +118,11 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 30 * MINUTE_MS,
     item: 'T-508',
   },
-  /** T-508 section 8: reports metered usage to Stripe. */
+  /** T-508 section 8: reports metered usage to Stripe every 10 minutes (meter.ts). */
   'billing.meter_report': {
     role: 'general',
-    everyMs: HOUR_MS,
-    timeoutMs: 15 * MINUTE_MS,
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 8 * MINUTE_MS,
     item: 'T-508',
   },
 } as const satisfies Record<string, ScheduledJobSpec>);

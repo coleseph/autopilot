@@ -4,7 +4,7 @@
  * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
-import type { OutboxTopic } from '@autopilot/contracts';
+import { SCHEDULED_JOBS, type OutboxTopic, type ScheduledJobName } from '@autopilot/contracts';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
@@ -76,6 +76,11 @@ type Def<I> = WorkflowDefinition<I>;
 /** What a worker process has. Anything left out leaves its topics unhandled in that process. */
 export interface WorkerWiring {
   readonly data: DataAccess;
+  /**
+   * The role's scheduled jobs this deployment turned off for missing config. The scheduler reports
+   * them (`scheduler.disabled`, alarmed) instead of letting them go quiet.
+   */
+  readonly disabledJobs?: readonly ScheduledJobName[];
   readonly workflows?: {
     readonly resumeImport?: Def<ResumeImportInput>;
     readonly matchProfile?: Def<MatchProfileInput>;
@@ -262,8 +267,8 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(enrich
       ? {
           'discovery.enrich': {
-            run: async () => {
-              await runEnrichPass(enrich);
+            run: async (signal) => {
+              await runEnrichPass(enrich, { signal });
             },
           },
         }
@@ -271,8 +276,8 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(embed
       ? {
           'discovery.embed_jobs': {
-            run: async () => {
-              await runEmbedJobsPass(embed);
+            run: async (signal) => {
+              await runEmbedJobsPass(embed, { signal });
             },
           },
         }
@@ -298,16 +303,21 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(billingJobs
       ? {
           'billing.reconcile': {
-            run: async () => {
-              await reconcileBilling(billingJobs.reconcile);
+            run: async (signal) => {
+              await reconcileBilling(billingJobs.reconcile, signal);
             },
           },
           'billing.meter_report': {
-            run: async () => {
-              await reportMeterUsage(billingJobs.meter);
+            run: async (signal) => {
+              await reportMeterUsage(billingJobs.meter, signal);
             },
           },
         }
       : {}),
   };
+}
+
+/** The scheduled job names among a composition's `disabled` tags. */
+export function disabledJobNames(tags: readonly string[]): ScheduledJobName[] {
+  return tags.filter((t): t is ScheduledJobName => Object.hasOwn(SCHEDULED_JOBS, t));
 }
