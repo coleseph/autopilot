@@ -1,6 +1,6 @@
 {
-  "id": "b4474a67-73f0-453b-845c-896859b7de76",
-  "prevId": "00000000-0000-0000-0000-000000000000",
+  "id": "6a9513fb-f6c1-4165-b75e-b1f1fc787b3b",
+  "prevId": "b4474a67-73f0-453b-845c-896859b7de76",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10494,6 +10494,12 @@
         "ip_hash": {
           "name": "ip_hash",
           "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -70,6 +70,8 @@ export const auditEvents = pgTable(
     reason: text('reason'), // S1 F
     traceId: text('trace_id'), // S1
     ipHash: hmac('ip_hash'), // S2 H
+    /** Provider session id of the web request that acted (CO-22); NULL for system actors. */
+    sessionId: text('session_id'), // S1
     ...timestamps(),
   },
   (t) => [index('audit_events_user_created_idx').on(t.userId, t.createdAt)],

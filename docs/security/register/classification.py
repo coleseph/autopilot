@@ -438,7 +438,8 @@ table("deletion_requests", "Platform", "system", "T-210", "3 years (proof of del
     ("scheduled_for", "S0"), ("completed_at", "S0"), ("status", "S0"), ("proof", "S1")))
 table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows deleted with the user except deletion proof", U(
     ("actor", "S1"), ("action", "S1"), ("target_type", "S1"), ("target_id", "S1"), ("reason", "S1", "F"),
-    ("trace_id", "S1"), ("ip_hash", "S2", "H")),
+    ("trace_id", "S1"), ("ip_hash", "S2", "H"),
+    ("session_id", "S1", "", "provider session id of the acting web request (CO-22); NULL for system actors")),
     note="Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason.")
 table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("route", "S1"), ("model", "S1"), ("effort", "S1"), ("input_tokens", "S1"), ("output_tokens", "S1"),
