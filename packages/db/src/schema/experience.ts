@@ -15,7 +15,7 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core';
-import { EMBEDDING_DIMENSIONS, TZ, ciphertext, pk, timestamps } from './columns.js';
+import { EMBEDDING_DIMENSIONS, TZ, ciphertext, pk, timestamps, wrappedKey } from './columns.js';
 import { users } from './identity.js';
 import { files } from './storage.js';
 
@@ -59,6 +59,10 @@ export const resumeImports = pgTable(
     extractorVersion: text('extractor_version'), // S1
     textSha256: text('text_sha256'), // S1
     encExtractedText: ciphertext('enc_extracted_text'), // S2 EFU
+    /** The per-import staging key wrapped by the import CMK while the text is staged (S2 K). */
+    wrappedKey: wrappedKey('wrapped_key'), // S2 K
+    /** When the text was staged; the workflow purges staged text 24 hours later. */
+    stagedAt: timestamp('staged_at', TZ), // S1
     textLength: integer('text_length'), // S1
     nameCheck: text('name_check'), // S1
     stats: jsonb('stats'), // S1
@@ -71,6 +75,10 @@ export const resumeImports = pgTable(
       .on(t.userId, t.fileId)
       .where(sql`${t.fileId} is not null`),
     index('resume_imports_user_text_idx').on(t.userId, t.textSha256),
+    check(
+      'resume_imports_staging_ck',
+      sql`(${t.wrappedKey} is null) = (${t.stagedAt} is null) and (${t.wrappedKey} is null or ${t.encExtractedText} is not null)`,
+    ),
     check('resume_imports_status_ck', sql`${t.status} in (${inList(RESUME_IMPORT_STATUSES)})`),
     check(
       'resume_imports_error_code_ck',

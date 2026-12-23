@@ -15,6 +15,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Where you are signed in, paired devices and confirming it is you.',
   },
   {
+    href: '/settings/billing',
+    label: 'Billing',
+    summary: 'Your plan, what it includes and your payment details.',
+  },
+  {
     href: '/settings/support',
     label: 'Support access',
     summary: 'Decide whether support can look at your account.',

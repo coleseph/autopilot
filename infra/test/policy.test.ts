@@ -214,7 +214,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(8); // the break-glass key, the cache key (T-709) and the notify key (T-717) included
+    expect(keys).toHaveLength(9); // break-glass, cache (T-709), notify (T-717) and import (T-203)
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -875,6 +875,56 @@ describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but neve
   });
 });
 
+describe('T-203: resume import staging keys (ADR-0026 amendment)', () => {
+  const platform = built.stacks.prod.platform;
+  const policies = [...resources(platform)]
+    .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
+    .map(([id, r]) => ({ id, statements: statementsOf(r.Properties ?? {}) }));
+  const keyIds = [...resources(platform)]
+    .filter(([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('KeysImport'))
+    .map(([id]) => id);
+  const onImportKey = policies.flatMap((p) =>
+    p.statements
+      .filter((s) => JSON.stringify(s).includes(keyIds[0] ?? '?'))
+      .map((s) => ({ policy: p.id, sid: (s as { Sid?: string }).Sid, statement: s })),
+  );
+
+  it('has its own key', () => {
+    expect(keyIds).toHaveLength(1);
+  });
+
+  it('only the general workers mint staging keys, the API only opens them, both with the context', () => {
+    expect(onImportKey.map((x) => x.sid).sort()).toEqual([
+      'ImportStagingKeys',
+      'ImportStagingOpen',
+    ]);
+    const workers = onImportKey.find((x) => x.sid === 'ImportStagingKeys');
+    expect(workers?.policy).toMatch(/Workers/);
+    expect(workers?.policy).not.toMatch(/PrivacyWorkers/);
+    expect(asArray(workers?.statement.Action).sort()).toEqual([
+      'kms:Decrypt',
+      'kms:GenerateDataKey',
+    ]);
+    const api = onImportKey.find((x) => x.sid === 'ImportStagingOpen');
+    expect(api?.policy).toMatch(/Api/);
+    expect(api?.statement.Action).toBe('kms:Decrypt');
+    for (const x of onImportKey) {
+      const text = JSON.stringify(x.statement);
+      expect(text).toContain('"kms:EncryptionContext:purpose":"resume_import"');
+      expect(text).toContain('kms:EncryptionContext:user_id');
+      expect(text).toContain('kms:EncryptionContext:import_id');
+    }
+  });
+
+  it('the general workers still hold nothing on the data key', () => {
+    const dataKey = [...resources(platform)]
+      .filter(([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('KeysData'))
+      .map(([id]) => id)[0];
+    const general = policies.filter((p) => /Workers/.test(p.id) && !/PrivacyWorkers/.test(p.id));
+    for (const p of general) expect(JSON.stringify(p.statements)).not.toContain(dataKey ?? '?');
+  });
+});
+
 describe('T-709: the shared Valkey store (ADR-0027)', () => {
   const t = Template.fromStack(built.stacks.prod.platform);
   type Props = Record<string, unknown>;
@@ -1073,6 +1123,25 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     expect(pattern).toContain('||');
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'autopilot-prod-NotifyKeyOtherCaller',
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
+  it('alarms on any use of the import key by a caller other than the workers or API role', () => {
+    const t = Template.fromStack(platform);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('ImportKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('Decrypt');
+    expect(pattern).toContain('GenerateDataKey');
+    // Both allowed roles are excluded, and identities with no session issuer still count.
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
+    expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    expect(pattern).toContain('||');
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-ImportKeyOtherCaller',
       AlarmActions: Match.anyValue(),
     });
   });

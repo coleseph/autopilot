@@ -1,6 +1,6 @@
 /** T-203 resume import and experience bank API against real Postgres 16 (RLS, outbox in the same transaction). Skipped when DATABASE_URL is unset. */
 import { randomUUID } from 'node:crypto';
-import { UserKey } from '@autopilot/crypto';
+import { ImportKeyService, LocalKms, UserKey } from '@autopilot/crypto';
 import { createDataAccess, encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
@@ -18,6 +18,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
   let app: FastifyInstance;
 
   const keyFor = (u: string) => new UserKey(u, 1, Buffer.alloc(32, u === A ? 1 : 2));
+  const kms = new LocalKms();
+  const importKeys = new ImportKeyService(kms, kms.createKey());
   const call = (
     user: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -60,7 +62,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
         db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
         experience: createExperienceService({
           db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
-          keys: { get: (u) => Promise.resolve(keyFor(u)) },
+          importKeys,
         }),
         principals: {
           resolve: (h) =>
@@ -204,24 +206,76 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
     expect(other.items.map((i) => i.id)).not.toContain(itemId);
   });
 
-  it('shows the decrypted source excerpt to the owner, audited, and 404s anyone else', async () => {
-    const { factId, importId } = await seedImport(A);
-    const res = await call(A, 'GET', `/v1/experience/facts/${factId}/source`);
-    expect(res.statusCode, res.body).toBe(200);
-    const src = res.json<{ importId: string; before: string; quote: string; after: string }>();
-    expect(src).toEqual({
-      importId,
-      before: RESUME.slice(0, RESUME.indexOf(QUOTE)),
-      quote: QUOTE,
-      after: '\n',
-    });
-    expect(
-      await count(
-        "SELECT count(*)::int AS n FROM audit_events WHERE action = 'resume.source_view' AND target_id = $1",
+  /** Like seedImport, but the text is staged under a per-import key, as the worker leaves it. */
+  async function seedStaged(user: string, stagedAgo = '1 minute') {
+    const seeded = await seedImport(user);
+    const { key, wrapped } = await importKeys.create(user, seeded.importId);
+    const enc = encryptField(key, resumeTextRef(user, seeded.importId), RESUME);
+    await tdb.pool.query(
+      `UPDATE resume_imports SET enc_extracted_text = $2, wrapped_key = $3, staged_at = now() - $4::interval WHERE id = $1`,
+      [seeded.importId, Buffer.from(enc), Buffer.from(wrapped), stagedAgo],
+    );
+    return seeded;
+  }
+  const staging = async (importId: string) =>
+    (
+      await tdb.pool.query<{ wrapped: Buffer | null; staged: Date | null }>(
+        'SELECT wrapped_key AS wrapped, staged_at AS staged FROM resume_imports WHERE id = $1',
         [importId],
-      ),
-    ).toBe(1);
-    expect((await call(B, 'GET', `/v1/experience/facts/${factId}/source`)).statusCode).toBe(404);
+      )
+    ).rows[0];
+  const views = (importId: string) =>
+    count(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'resume.source_view' AND target_id = $1",
+      [importId],
+    );
+  const source = (user: string, factId: string) =>
+    call(user, 'GET', `/v1/experience/facts/${factId}/source`);
+
+  it('shows staged text read-only to the owner, audits every view and 404s anyone else', async () => {
+    const { factId, importId } = await seedStaged(A);
+    expect((await source(B, factId)).statusCode).toBe(404);
+    const opens = () =>
+      kms.calls.filter((c) => c.op === 'decrypt' && c.context['import_id'] === importId).length;
+    for (const n of [1, 2]) {
+      const res = await source(A, factId);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toEqual({
+        status: 'available',
+        importId,
+        before: RESUME.slice(0, RESUME.indexOf(QUOTE)),
+        quote: QUOTE,
+        after: '\n',
+      });
+      expect(await views(importId)).toBe(n);
+      expect(opens()).toBe(n);
+    }
+    // Never re-wrapped under the user's DEK: the text stays staged until the purge.
+    expect((await staging(importId))?.wrapped).not.toBeNull();
+  });
+
+  it('answers expired, not 404, once the 24 hours are over or the text is purged', async () => {
+    const late = await seedStaged(A, '25 hours');
+    expect((await source(A, late.factId)).json()).toEqual({
+      status: 'expired',
+      importId: late.importId,
+    });
+    expect(await views(late.importId)).toBe(0);
+
+    const purged = await seedStaged(A);
+    await tdb.pool.query(
+      'UPDATE resume_imports SET enc_extracted_text = NULL, wrapped_key = NULL, staged_at = NULL WHERE id = $1',
+      [purged.importId],
+    );
+    const res = await source(A, purged.factId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ status: 'expired', importId: purged.importId });
+    expect((await source(B, purged.factId)).statusCode).toBe(404);
+  });
+
+  it('text under the user DEK (before the amendment) is never shown long-term', async () => {
+    const { factId, importId } = await seedImport(A);
+    expect((await source(A, factId)).json()).toEqual({ status: 'expired', importId });
   });
 
   it('edits a fact: text marks it user-edited, verify and never-use toggle; others get 404', async () => {

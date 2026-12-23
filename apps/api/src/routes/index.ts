@@ -16,6 +16,7 @@ import { registerExperienceRoutes } from '../experience/routes';
 import { registerApplicationRoutes } from '../applications/routes';
 import { registerCopySheetRoutes } from '../copy-sheet/routes';
 import { registerInterviewRoutes } from '../interviews/routes';
+import { registerInsightsRoutes } from '../insights/routes';
 import { registerNeedsYouRoutes } from '../needs-you/routes';
 import { registerAutoAttemptRoutes } from '../auto-attempt/routes';
 import { registerExtensionRoutes } from '../extension/routes';
@@ -56,4 +57,5 @@ export function registerRoutes(app: FastifyInstance): void {
   registerNotifyRoutes(app);
   registerPracticeRoutes(app);
   registerAgentRoutes(app);
+  registerInsightsRoutes(app);
 }
