@@ -113,6 +113,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 4 * MINUTE_MS,
     item: 'T-306',
   },
+  /**
+   * T-713 part 3b: collects finished enrichment batches, upgrades their jobs, and submits the next
+   * set of backlog jobs. Registered only when ENRICH_BATCH is on (off by default).
+   */
+  'discovery.enrich_batch': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-713',
+  },
   /** T-308: embeds enriched jobs that have no current embedding. */
   'discovery.embed_jobs': {
     role: 'general',

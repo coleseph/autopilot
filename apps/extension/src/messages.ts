@@ -78,6 +78,10 @@ export const PanelMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('pair.start') }),
   z.strictObject({ type: z.literal('pair.disconnect') }),
   z.strictObject({ type: z.literal('panel.setPrefs'), autoFillOnOpen: z.boolean() }),
+  /** The ready list (T-732 §5): names only, never a URL. */
+  z.strictObject({ type: z.literal('panel.ready') }),
+  /** Opens one ready job; the background looks up and checks its URL itself. */
+  z.strictObject({ type: z.literal('panel.openReady'), applicationId: z.uuid() }),
 ]);
 export type PanelMessage = z.infer<typeof PanelMessage>;
 
