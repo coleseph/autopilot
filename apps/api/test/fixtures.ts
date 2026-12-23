@@ -85,6 +85,23 @@ export const fixtures: Record<string, RouteFixture> = {
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },
+  'applications.reviewEdit': {
+    params: { applicationId: R1 },
+    body: {
+      clientKey: '11111111-1111-4111-8111-111111111111',
+      baseVersion: 1,
+      resume: { summary: null, sections: [], skills: [] },
+    },
+  },
+  'applications.reviewApproveCover': { params: { applicationId: R1 }, body: {} },
+  'applications.reviewApprove': {
+    params: { applicationId: R1 },
+    body: { clientKey: '11111111-1111-4111-8111-111111111111', draftVersion: 1 },
+  },
+  'applications.reviewSkip': {
+    params: { applicationId: R1 },
+    body: { clientKey: '11111111-1111-4111-8111-111111111111', reason: 'skip_other' },
+  },
   'applications.copySheet': { params: { applicationId: R1 } },
   'applications.copySheetField': { params: { applicationId: R1, fieldId: R1 } },
   'answers.list': {},
