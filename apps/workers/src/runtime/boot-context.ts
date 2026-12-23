@@ -7,12 +7,15 @@ import { AwsKms, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autopilot/db';
 import {
   createAnthropicTransport,
+  createDbBudget,
   createDbLedger,
+  createDbSharedCache,
   createEmbedder,
   createGateway,
   createReplayTransport,
   resolveMode,
   selectEmbeddingTransport,
+  type BatchGateway,
   type Embedder,
   type Gateway,
 } from '@autopilot/llm-gateway';
@@ -141,7 +144,10 @@ export function kmsFor(
  * explicit opt-in the config already checked. A missing replay fixture fails the call, so a dev
  * worker never reaches a provider by accident.
  */
-export function buildModels(ctx: WorkerCtx): { gateway: Gateway; embedder: Embedder } {
+export function buildModels(ctx: WorkerCtx): {
+  gateway: Gateway & BatchGateway;
+  embedder: Embedder;
+} {
   const { cfg } = ctx;
   const modeEnv = { LLM_MODE: cfg.LLM_MODE, LLM_ALLOW_LIVE: cfg.LLM_ALLOW_LIVE, CI: cfg.CI };
   const mode = resolveMode(modeEnv);
@@ -156,7 +162,15 @@ export function buildModels(ctx: WorkerCtx): { gateway: Gateway; embedder: Embed
       : createReplayTransport(cfg.LLM_REPLAY_DIR);
   const embedding = selectEmbeddingTransport({ ...modeEnv, VOYAGE_API_KEY: cfg.VOYAGE_API_KEY });
   return {
-    gateway: createGateway({ transport, ledger }),
+    gateway: createGateway({
+      transport,
+      ledger,
+      // The batch path (T-713 part 3b) needs holds that outlive a process and answers that survive
+      // between runs, so the database budget and the shared response cache are used with it.
+      ...(cfg.ENRICH_BATCH === '1'
+        ? { budget: createDbBudget(ctx.data), cache: createDbSharedCache(ctx.data) }
+        : {}),
+    }),
     embedder: createEmbedder({ transport: embedding.transport, ledger }),
   };
 }

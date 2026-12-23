@@ -85,3 +85,32 @@ export async function closeLlmBatch(
      WHERE id = ${id}::uuid AND state = 'submitted' RETURNING id`);
   return res.rows.length === 1;
 }
+
+export interface FinishedBatch {
+  readonly id: string;
+  /** True when any batch of its group expired: the group's results are incomplete. */
+  readonly lost: boolean;
+}
+
+/**
+ * Batches that are closed, whose whole group is closed (nothing of the group still submitted) and
+ * that still have jobs marked,
+ * newest first, at most `limit`. The workflow releases these batches' jobs: upgraded when the group
+ * was collected, simply unmarked when any of it expired. A batch stays in this list until its jobs
+ * are released, so a crash between closing and releasing loses nothing.
+ */
+export async function listFinishedBatches(
+  tx: Tx,
+  limit: number,
+): Promise<readonly FinishedBatch[]> {
+  const res = await tx.execute<{ id: string; lost: boolean }>(sql`
+    SELECT b.id,
+           EXISTS (SELECT 1 FROM llm_batches g WHERE g.group_id = b.group_id AND g.state = 'expired') AS lost
+      FROM llm_batches b
+     WHERE b.state <> 'submitted'
+       AND EXISTS (SELECT 1 FROM jobs j WHERE j.enrich_batch_id = b.id)
+       AND NOT EXISTS (SELECT 1 FROM llm_batches g WHERE g.group_id = b.group_id AND g.state = 'submitted')
+     ORDER BY b.created_at DESC, b.id
+     LIMIT ${Math.trunc(limit)}`);
+  return res.rows.map((r) => ({ id: r.id, lost: r.lost }));
+}

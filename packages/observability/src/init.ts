@@ -1,12 +1,18 @@
 /** Process-level OpenTelemetry start-up. Only `apps/*` call this (design section 3.1). */
-import { propagation } from '@opentelemetry/api';
+import { metrics, propagation } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
+import {
+  MeterProvider,
+  PeriodicExportingMetricReader,
+  type PushMetricExporter,
+} from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
 import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { EmfMetricExporter } from './emf.js';
 import { sanitizeSpanAttributes } from './tracing.js';
 
 export interface TracingOptions {
@@ -48,4 +54,46 @@ export function initTracing(options: TracingOptions): { shutdown(): Promise<void
   });
   sdk.start();
   return { shutdown: () => sdk.shutdown() };
+}
+
+export type MetricsExport = 'emf' | 'none';
+
+export interface MetricsOptions {
+  /** `emf` in deployed environments, `none` in tests (METRICS_EXPORT). */
+  readonly mode: MetricsExport;
+  readonly service: 'api' | 'workers' | 'admin';
+  /** Export interval; 60 s in deployed environments. */
+  readonly intervalMs?: number;
+  readonly exporter?: PushMetricExporter;
+}
+
+export interface MetricsHandle {
+  /** Exports what has been recorded so far (gracefulStop calls it before exit). */
+  forceFlush(): Promise<void>;
+  shutdown(): Promise<void>;
+}
+
+/**
+ * Installs the global MeterProvider (T-718 D1). With `none`, nothing is installed and the
+ * instruments in metrics.ts stay no-ops.
+ */
+export function initMetrics(options: MetricsOptions): MetricsHandle {
+  if (options.mode === 'none')
+    return { forceFlush: () => Promise.resolve(), shutdown: () => Promise.resolve() };
+  const provider = new MeterProvider({
+    readers: [
+      new PeriodicExportingMetricReader({
+        exporter: options.exporter ?? new EmfMetricExporter(),
+        exportIntervalMillis: options.intervalMs ?? 60_000,
+      }),
+    ],
+  });
+  metrics.setGlobalMeterProvider(provider);
+  return {
+    forceFlush: () => provider.forceFlush(),
+    shutdown: async () => {
+      await provider.shutdown();
+      metrics.disable();
+    },
+  };
 }
