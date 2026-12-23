@@ -26,6 +26,26 @@ describe('side panel view (T-408 §4)', () => {
     });
   });
 
+  it('CO-8: a build the API retired shows the update message, paired or not', () => {
+    const prefs = { autoFillOnOpen: true };
+    expect(viewOfState({ paired: true, prefs, outdated: true })).toMatchObject({
+      paired: true,
+      outdated: true,
+      status: MESSAGES.outdated,
+    });
+    expect(viewOfState({ paired: false, prefs, outdated: true })).toMatchObject({
+      paired: false,
+      outdated: true,
+      status: MESSAGES.outdated,
+    });
+    // Not outdated: no flag on the view at all.
+    expect(viewOfState({ paired: true, prefs, outdated: false })).not.toHaveProperty('outdated');
+  });
+
+  it('a fill start refused as outdated says so', () => {
+    expect(statusOfFill({ ok: false, reason: 'outdated' })).toBe(MESSAGES.outdated);
+  });
+
   it('T-726: every not-paired state has one sentence and one primary button', () => {
     const prefs = { autoFillOnOpen: false };
     const v = (state: string, paired = false) => viewOfState({ paired, prefs, pairing: { state } });

@@ -3,6 +3,7 @@ import { AwsSolutionsChecks } from 'cdk-nag';
 import { loadConfig, type EnvName, type Lookup } from './config.js';
 import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
+import { parseImageDigests } from './constructs/registry.js';
 import { PlatformStack } from './stacks/platform-stack.js';
 
 export interface BuiltApp {
@@ -24,12 +25,16 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
       return process.env[envKey];
     });
 
+  const rawImages = read('images');
+  const images = rawImages === undefined ? undefined : parseImageDigests(rawImages);
+
   const build = (name: EnvName): { platform: PlatformStack; ci: CiStack } => {
     const config = loadConfig(name, read);
     const env = { account: config.account, region: config.region };
     const platform = new PlatformStack(app, `Autopilot-${name}-platform`, {
       env,
       config,
+      images,
       description: `Autopilot ${name}: network, data, storage, compute, edge`,
       terminationProtection: name === 'prod',
     });

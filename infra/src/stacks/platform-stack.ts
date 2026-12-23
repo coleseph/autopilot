@@ -1,5 +1,6 @@
 import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as ecs from 'aws-cdk-lib/aws-ecs';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
@@ -10,7 +11,7 @@ import { BudgetAlarms } from '../constructs/budget.js';
 import { Bastion } from '../constructs/bastion.js';
 import { Breakglass } from '../constructs/breakglass.js';
 import { Cache } from '../constructs/cache.js';
-import { Compute } from '../constructs/compute.js';
+import { Compute, MIGRATOR_LOGIN } from '../constructs/compute.js';
 import { Database } from '../constructs/database.js';
 import { Edge } from '../constructs/edge.js';
 import {
@@ -19,6 +20,7 @@ import {
   KeyUseAlarm,
 } from '../constructs/key-use-alarm.js';
 import { Keys } from '../constructs/keys.js';
+import { Registry, type ImageDigests } from '../constructs/registry.js';
 import { Network } from '../constructs/network.js';
 import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
@@ -30,6 +32,11 @@ import { Storage } from '../constructs/storage.js';
 
 export interface PlatformStackProps extends StackProps {
   readonly config: EnvConfig;
+  /**
+   * Digests of the images to deploy (the `images` context). Without them the platform stack still
+   * synthesizes, but has no migrate task definition: a deploy always passes them.
+   */
+  readonly images?: ImageDigests | undefined;
 }
 
 /** Everything one environment needs: network, data, storage, compute, edge and cost alarms. */
@@ -40,6 +47,8 @@ export class PlatformStack extends Stack {
   public readonly database: Database;
   public readonly compute: Compute;
   public readonly edge: Edge;
+  public readonly registry: Registry;
+  public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
   private readonly fixedAzs: string[];
 
   constructor(scope: Construct, id: string, props: PlatformStackProps) {
@@ -101,9 +110,27 @@ export class PlatformStack extends Stack {
       this.compute.securityGroups.privacyWorkers,
       'Postgres from privacy workers',
     );
-    for (const sg of Object.values(this.compute.securityGroups)) {
+    this.database.allowFrom(this.compute.securityGroups.admin, 'Postgres from the admin console');
+    this.database.allowFrom(this.compute.migrate.securityGroup, 'Postgres from the migrate task');
+    // Only the services that use the database get a route to it: never web or the scanner.
+    const { securityGroups: sgs } = this.compute;
+    for (const sg of [
+      sgs.api,
+      sgs.workers,
+      sgs.privacyWorkers,
+      sgs.admin,
+      this.compute.migrate.securityGroup,
+    ]) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
     }
+
+    this.registry = new Registry(this, 'Registry', {
+      envName: config.name,
+      key: this.keys.objects,
+      retainData,
+    });
+    this.migrateTask =
+      props.images === undefined ? undefined : this.createMigrateTask(props.images, config.name);
 
     // Shared auth state and rate limits (T-709, ADR-0027) and the crawl budget (T-714). Each role
     // connects by IAM as its own cache user: the API on `ap:` keys, the workers on `crawl:` keys.
@@ -211,6 +238,17 @@ export class PlatformStack extends Stack {
     );
 
     new CfnOutput(this, 'ClusterName', { value: this.compute.cluster.clusterName });
+    new CfnOutput(this, 'RegistryUriPrefix', {
+      value: `${this.account}.dkr.ecr.${this.region}.${this.urlSuffix}/autopilot`,
+    });
+    new CfnOutput(this, 'MigrateSecurityGroupId', {
+      value: this.compute.migrate.securityGroup.securityGroupId,
+    });
+    new CfnOutput(this, 'PrivateSubnetIds', {
+      value: vpc
+        .selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS })
+        .subnetIds.join(','),
+    });
     new CfnOutput(this, 'KvEndpoint', { value: cache.cache.attrEndpointAddress });
     new CfnOutput(this, 'KvCacheName', { value: cache.cacheName });
     new CfnOutput(this, 'KvUser', { value: cache.userId });
@@ -220,6 +258,42 @@ export class PlatformStack extends Stack {
       value: this.database.instance.dbInstanceEndpointAddress,
     });
     new CfnOutput(this, 'BastionInstanceId', { value: bastion.instance.instanceId });
+  }
+
+  /**
+   * The migrate task (T-702 section 7): the api image's `migrate.js`, run by the deploy before any
+   * service changes. Exits non-zero on any failure, which stops the deploy (AC 3).
+   */
+  private createMigrateTask(images: ImageDigests, envName: string): ecs.FargateTaskDefinition {
+    const { migrate } = this.compute;
+    const task = new ecs.FargateTaskDefinition(this, 'MigrateTask', {
+      family: `autopilot-${envName}-migrate`,
+      cpu: 256,
+      memoryLimitMiB: 512,
+      runtimePlatform: {
+        cpuArchitecture: ecs.CpuArchitecture.ARM64,
+        operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
+      },
+      executionRole: migrate.executionRole,
+      taskRole: migrate.taskRole,
+    });
+    const linux = new ecs.LinuxParameters(this, 'MigrateLinux', { initProcessEnabled: true });
+    linux.dropCapabilities(ecs.Capability.ALL);
+    task.addContainer('migrate', {
+      linuxParameters: linux,
+      image: ecs.ContainerImage.fromRegistry(this.registry.imageRef('api', images.api)),
+      command: ['/app/migrate.js'],
+      readonlyRootFilesystem: true,
+      user: '65532:65532',
+      essential: true,
+      environment: {
+        DB_IAM_AUTH: '1',
+        AWS_REGION: this.region,
+        DATABASE_URL: `postgres://${MIGRATOR_LOGIN}@${this.database.instance.dbInstanceEndpointAddress}:5432/autopilot`,
+      },
+      logging: ecs.LogDrivers.awsLogs({ logGroup: migrate.logGroup, streamPrefix: 'migrate' }),
+    });
+    return task;
   }
 
   /** Use the configured AZs instead of a context lookup. */
