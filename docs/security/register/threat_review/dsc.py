@@ -13,15 +13,15 @@ REVIEW = {
             "address, mapped IPv6), 'refuses a host when any one answer is private (mixed DNS)', "
             "'connects to exactly the address it checked (pinned)', 'follows at most 3 redirects', "
             "'refuses a redirect hop that leaves the allowed hosts'",
-            "Not built: an egress proxy for the general workers (only the auto runner has an egress "
-            "guard, infra/src/constructs/runner-network.ts). Workers run on Fargate, which has no EC2 "
-            "instance metadata service, so the IMDSv2 hop-limit control does not apply; the task "
-            "metadata address is refused by the address policy above.",
+            "Noted residual (watchdog on #414): the control is the pinned-DNS address policy above. "
+            "Workers run on Fargate, which has no EC2 instance metadata service, and the task "
+            "metadata address 169.254.170.2 is refused. No egress proxy is built for the general "
+            "workers, by decision.",
         ],
     },
     "TM-DSC-02": {
         # Stays Medium: a real ATS board can still host a scam posting.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "Postings only from ATS boards and licensed sources with terms flags: "
             "connectors.har.test.ts 'serves the six ATSs with valid terms flags and licence notes'; "
@@ -30,9 +30,9 @@ REVIEW = {
             "Apply URLs: resolver.test.ts 'knows the ATS hosts apply URLs may point at (TM-DSC-02)'; "
             "#377 apps/api/src/applications/ready.test.ts 'returns the adapter’s canonical URL for a "
             "supported posting', 'denies everything without adapters (the default)'",
-            "Ghost heuristic: packages/core/src/scoring/scoring.test.ts 'halves freshness every 14 "
-            "days and penalizes likely ghosts'. Not built: a scam heuristic and the user report "
-            "button (no route or UI exists).",
+            "Ghost penalty: packages/core/src/scoring/scoring.test.ts 'halves freshness every 14 "
+            "days and penalizes likely ghosts'. The row claims only this and the apply-URL check; the "
+            "scam heuristic and user report button are follow-up CO-16, due before the public beta.",
         ],
     },
     "TM-DSC-03": {

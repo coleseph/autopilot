@@ -11,7 +11,7 @@ import { APPLICATION_STATES } from '@autopilot/contracts';
 import { FIXTURE_PIPELINE } from '../src/pipeline/fixture.js';
 import { PIPELINE_COLUMNS, STATE_LABEL } from '../src/pipeline/view.js';
 import { horizontalOverflow, PHONE_CONTEXT, tapTargetViolations } from './phone-checks.js';
-import { startDefaultServer } from './support/harness.js';
+import { settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
 let base = '';
@@ -32,7 +32,7 @@ afterAll(async () => {
 describe('applications pipeline (T-505)', () => {
   const axe = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
     (
-      await new AxeBuilder({ page })
+      await new AxeBuilder({ page: await settled(page) })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
     ).violations.map((v) => `${v.id}: ${v.help}`);

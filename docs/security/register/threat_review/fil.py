@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-FIL-01": {
         # Stays Medium: parsers of hostile documents remain the riskiest code we run.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#28/#335 scan before use: apps/api/test/files.test.ts 'the scan is pinned to the "
             "version HEAD saw, so a later PUT cannot swap the bytes', 'a stream that errors rejects: "

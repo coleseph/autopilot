@@ -24,7 +24,10 @@ REVIEW = {
             "Separate locked store: #12 CloudTrail to an Object Lock bucket ('S4: a multi-region, "
             "validated, encrypted trail writes to an Object Lock bucket'); pgaudit logs DDL and role "
             "changes (infra/src/constructs/database.ts), so dropping the trigger leaves a record.",
-            "Deviation: audit_events rows themselves are not shipped to the Object Lock store.",
+            "Accepted deviation (watchdog on #428): audit_events sit in Postgres only, so a DB "
+            "superuser could rewrite them; CloudTrail plus pgaudit DDL and role logging is the "
+            "tamper-evident record. Follow-up CO-20: ship audit_events to the Object Lock store before "
+            "the public beta.",
         ],
     },
     "TM-OBS-03": {

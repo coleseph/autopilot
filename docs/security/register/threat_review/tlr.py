@@ -33,7 +33,7 @@ REVIEW = {
     },
     "TM-TLR-03": {
         # Stays Medium: a confident but wrong mapping of a standard field can still pass to review.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#105 S3 and risky only on exact intent: packages/ats-core/src/plan/build.test.ts 'fills "
             "an S3 field from an exact intent match', 'keeps an S3 value out of a custom field "
