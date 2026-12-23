@@ -28,21 +28,27 @@ export function freePort(): Promise<number> {
 }
 
 export async function waitFor(url: string): Promise<void> {
+  const server = byPort.get(new URL(url).port);
   // Every web e2e file starts its own server at once on a shared runner, so allow a slow start.
   for (let i = 0; i < 500; i++) {
     try {
       await fetch(url);
       return;
     } catch {
+      if (server && server.exitCode !== null) {
+        throw new Error(
+          `server exited with ${String(server.exitCode)} before ${url}: ${stderrOf(server)}`,
+        );
+      }
       await new Promise((r) => setTimeout(r, 300));
     }
   }
-  throw new Error(`server did not start at ${url}`);
+  throw new Error(`server did not start at ${url}${server ? `: ${stderrOf(server)}` : ''}`);
 }
 
 /** `next start` on the shared production build, with the given environment. */
 export function startServer(port: number, env: Record<string, string>): ChildProcess {
-  return spawn('pnpm', ['exec', 'next', 'start', '-p', String(port), '-H', '127.0.0.1'], {
+  const child = spawn('pnpm', ['exec', 'next', 'start', '-p', String(port), '-H', '127.0.0.1'], {
     cwd: CWD,
     env: {
       ...process.env,
@@ -51,8 +57,21 @@ export function startServer(port: number, env: Record<string, string>): ChildPro
       NEXT_TELEMETRY_DISABLED: '1',
       NEXT_DIST_DIR: inject('webE2eDist'),
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
+  const chunks: string[] = [];
+  child.stderr.on('data', (d: Buffer) => chunks.push(d.toString()));
+  stderrs.set(child, chunks);
+  byPort.set(String(port), child);
+  return child;
+}
+
+const byPort = new Map<string, ChildProcess>();
+const stderrs = new WeakMap<ChildProcess, string[]>();
+
+/** What a server wrote to stderr, so a failed start says why. */
+function stderrOf(server: ChildProcess): string {
+  return (stderrs.get(server) ?? []).join('').slice(-1500);
 }
 
 /** The default test server: the fixture session source, as the shell tests always used. */

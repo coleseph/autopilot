@@ -21,7 +21,8 @@ declare module 'vitest' {
 
 /** True when the command line names test files and none of them is a web e2e file. */
 function filteredAwayFromWeb(argv: readonly string[]): boolean {
-  const filters = argv.slice(2).filter((a) => !a.startsWith('-') && a !== 'run');
+  // Only a path-like argument is a file filter; `--project e2e` also leaves a bare `e2e` word.
+  const filters = argv.slice(2).filter((a) => !a.startsWith('-') && /[/\\]|\.ts$/.test(a));
   return (
     filters.length > 0 && !filters.some((f) => f.includes('apps/web') || f.includes('web/e2e'))
   );
