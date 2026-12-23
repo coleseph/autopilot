@@ -24,6 +24,7 @@ export const DEFINER_GATES = [
   'app.llm_budget',
   'app.notify_lookup',
   'app.files_sweep',
+  'app.outbox_admin',
 ] as const;
 
 /**
