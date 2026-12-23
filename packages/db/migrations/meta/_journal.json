@@ -481,7 +481,14 @@
     {
       "idx": 68,
       "version": "7",
-      "when": 1798061291466,
+      "when": 1798059583803,
+      "tag": "0072_t718_ops_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798061747433,
       "tag": "0073_t510_known_devices",
       "breakpoints": true
     }
