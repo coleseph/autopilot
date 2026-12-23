@@ -82,6 +82,8 @@ export const PanelMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('panel.ready') }),
   /** Opens one ready job; the background looks up and checks its URL itself. */
   z.strictObject({ type: z.literal('panel.openReady'), applicationId: z.uuid() }),
+  /** Opens the web review page for the tab's refused plan (T-708 §11); the id stays in the background. */
+  z.strictObject({ type: z.literal('panel.openReview'), tabId }),
 ]);
 export type PanelMessage = z.infer<typeof PanelMessage>;
 
@@ -94,6 +96,14 @@ export const BackgroundMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('plan'), applicationId: z.uuid(), plan: FillPlanSchema }),
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessage>;
+
+/** Background → side panel: a plan in this tab waits for the user's approval on the web. */
+export const PanelNotice = z.strictObject({
+  type: z.literal('fill.notice'),
+  tabId,
+  notice: z.literal('awaiting_review'),
+});
+export type PanelNotice = z.infer<typeof PanelNotice>;
 
 /** Serialized size in UTF-16 code units (an upper bound on what Chrome structured-clones). */
 export function messageSize(raw: unknown): number {

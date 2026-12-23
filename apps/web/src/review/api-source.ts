@@ -10,6 +10,7 @@ import {
   applicationsReviewApproveCover,
   applicationsReviewEdit,
   applicationsReviewSkip,
+  applicationsResumeFile,
   callRoute,
   SkipReasonSchema,
 } from '@autopilot/contracts';
@@ -20,6 +21,7 @@ import {
   ReviewUnavailableError,
   type RefusedIssue,
   type ReviewOutcome,
+  type ResumeFileOutcome,
   type ReviewSource,
 } from './source-types.js';
 import type { ReviewData } from './view.js';
@@ -52,6 +54,21 @@ export function outcomeOf(err: unknown): ReviewOutcome {
   )
     return { ok: false, kind: first };
   return { ok: false, kind: 'state' };
+}
+
+/** Maps an API failure of the resume download to what the screen can say. */
+export function resumeOutcomeOf(err: unknown): ResumeFileOutcome {
+  if (!(err instanceof ApiError)) return { ok: false, kind: 'unavailable' };
+  switch (err.body.error.code) {
+    case 'conflict':
+      return { ok: false, kind: 'render_refused' };
+    case 'rate_limited':
+      return { ok: false, kind: 'busy' };
+    case 'not_found':
+      return { ok: false, kind: 'not_found' };
+    default:
+      return { ok: false, kind: 'unavailable' };
+  }
 }
 
 export function createApiReviewSource(): ReviewSource {
@@ -102,6 +119,21 @@ export function createApiReviewSource(): ReviewSource {
           opts,
         ),
       ),
+    async resumeFile(applicationId, format) {
+      const res = await call(await deps(), async (opts): Promise<ResumeFileOutcome> => {
+        try {
+          const file = await callRoute(
+            applicationsResumeFile,
+            { params: { applicationId }, query: { format } },
+            opts,
+          );
+          return { ok: true, file };
+        } catch (err) {
+          return resumeOutcomeOf(err);
+        }
+      });
+      return res.ok ? res.value : { ok: false, kind: 'unavailable' };
+    },
     skip: (applicationId, reason, clientKey) => {
       const parsed = SkipReasonSchema.safeParse(reason);
       return decide((opts) =>
