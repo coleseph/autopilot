@@ -23,6 +23,12 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
       presigned.push({ bucket, key, ...o });
       return Promise.resolve(`https://files.example.test/${key}`);
     },
+    head: (bucket, key) => {
+      const bytes = objects.get(`${bucket}/${key}`);
+      return Promise.resolve(
+        bytes === undefined ? null : { sizeBytes: bytes.length, versionId: 'v1' },
+      );
+    },
     get: (bucket, key) => Promise.resolve(objects.get(`${bucket}/${key}`) ?? null),
     put: (bucket, key, bytes) => {
       objects.set(`${bucket}/${key}`, bytes);

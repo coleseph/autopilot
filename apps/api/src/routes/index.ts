@@ -14,6 +14,7 @@ import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
 import { registerExperienceRoutes } from '../experience/routes';
 import { registerApplicationRoutes } from '../applications/routes';
+import { registerCopySheetRoutes } from '../copy-sheet/routes';
 import { registerInterviewRoutes } from '../interviews/routes';
 import { registerInsightsRoutes } from '../insights/routes';
 import { registerNeedsYouRoutes } from '../needs-you/routes';
@@ -24,6 +25,7 @@ import { registerBillingRoutes } from '../billing/routes';
 import { registerOutreachRoutes } from '../outreach/routes';
 import { registerPracticeRoutes } from '../practice/routes';
 import { registerAgentRoutes } from '../agents/routes';
+import { registerNotificationsRoutes } from '../notifications/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
 export function registerRoutes(app: FastifyInstance): void {
@@ -32,6 +34,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerFileRoutes(app);
   registerProfileRoutes(app);
   registerSupportRoutes(app);
+  registerNotificationsRoutes(app);
   registerAuthRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
@@ -42,6 +45,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAnswerRoutes(app);
   registerExperienceRoutes(app);
   registerApplicationRoutes(app);
+  registerCopySheetRoutes(app);
   registerNeedsYouRoutes(app);
   registerInterviewRoutes(app);
   registerAutoAttemptRoutes(app);

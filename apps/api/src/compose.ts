@@ -21,13 +21,15 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import { AwsKms, LocalKms, UserKeyring, type KeyManagementService } from '@autopilot/crypto';
-import { createDataAccess, createWrappedKeyStore } from '@autopilot/db';
+import { createDataAccess, createWrappedKeyStore, poolAuthFromEnv } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
 import { createApplicationsService } from './applications/service.js';
+import { createRevealBudget } from './answers/reveal-budget.js';
+import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
   buildAutoAttempt,
@@ -59,7 +61,7 @@ import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import type { ObjectStore } from './files/ports.js';
 import { createS3Store } from './files/s3-store.js';
-import { clamdScanner, createEicarScanner, type Scanner } from './files/scanner.js';
+import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
@@ -72,6 +74,7 @@ import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
+import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
 
@@ -138,6 +141,7 @@ function buildKeys(ctx: Ctx): Keys {
   let kms: KeyManagementService;
   let dataKeyId: string;
   let credentialsKeyId = cfg.KMS_CREDENTIALS_KEY_ID;
+  let notifyKeyId = cfg.KMS_NOTIFY_KEY_ID;
   if (cfg.KMS_DATA_KEY_ID !== undefined) {
     kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
     dataKeyId = cfg.KMS_DATA_KEY_ID;
@@ -150,13 +154,14 @@ function buildKeys(ctx: Ctx): Keys {
     dataKeyId = seed === undefined ? local.createKey() : local.deriveKey(seed, 'data');
     credentialsKeyId ??=
       seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
+    notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
   }
   const keyring = new UserKeyring({
     kms,
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
   });
-  return { kms, keyring, credentialsKeyId };
+  return { kms, keyring, credentialsKeyId, notifyKeyId };
 }
 
 /**
@@ -256,6 +261,14 @@ function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
+function dbAuthEnv(cfg: BootConfig): Record<string, string | undefined> {
+  return {
+    DB_IAM_AUTH: cfg.DB_IAM_AUTH,
+    DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,
+    AWS_REGION: cfg.AWS_REGION,
+  };
+}
+
 function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const obs = createLogger({
     service: 'api',
@@ -268,6 +281,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: 'autopilot-api',
+    auth: poolAuthFromEnv(dbAuthEnv(cfg)),
     onIdleError: (code) => {
       logger.warn({ code: code ?? 'unknown' }, 'db idle client error');
     },
@@ -298,7 +312,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // Kill switches never come from the in-memory flags: always the feature_flags rows (T-510).
   const switches = { agents: createTxKillSwitch(), autoKilled: autoKillReader };
   const gmail = buildGmail(ctx, keys, kv);
-  const answers = createAnswersService({ db, keys: keyring, logger: obs });
+  // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
+  const reveals = createRevealBudget(kv);
+  const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
 
   const deps: AppDeps = {
     config: httpConfig(cfg),
@@ -312,9 +328,11 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),
+    notifications: createNotificationsService({ db, kms: keys.kms, notifyKeyId: keys.notifyKeyId }),
     voice: createVoiceService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService(),
+    copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),

@@ -49,6 +49,9 @@ export const WorkerBootSchema = z.object({
   DATABASE_URL: z.url(),
   DBOS_DATABASE_URL: optional(z.url()),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(5),
+  /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
+  DB_IAM_AUTH: optional(z.literal('1')),
+  DB_SSL_CA_FILE: optional(z.string().min(1)),
 
   /** Liveness and readiness for the container health check; loopback by default. */
   HEALTH_HOST: z.string().default('127.0.0.1'),
@@ -179,6 +182,8 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     'DELETION_LEDGER_BUCKET',
     ...WORKER_GROUPS.breakglass,
   ];
+  if (cfg.DB_IAM_AUTH !== undefined && !hasValue(raw, 'AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   if (awsKeys.some((k) => hasValue(raw, k)) && !hasValue(raw, 'AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (

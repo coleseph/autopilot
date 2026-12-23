@@ -2,7 +2,9 @@ import { contentDispositionAttachment } from './content-disposition';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   NoSuchKey,
+  NotFound,
   PutObjectCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
@@ -66,6 +68,17 @@ export function createS3Store({ client, downloadClient, buckets }: S3StoreOption
         ResponseContentType: 'application/octet-stream',
       });
       return getSignedUrl(downloadClient, cmd, { expiresIn: guardTtl(ttlSeconds) });
+    },
+    async head(bucket, key) {
+      try {
+        const res = await client.send(new HeadObjectCommand({ Bucket: buckets[bucket], Key: key }));
+        // A bucket without versioning has no VersionId; the quarantine bucket is versioned (T-006).
+        if (res.VersionId === undefined) throw new Error('the object store returned no VersionId');
+        return { sizeBytes: res.ContentLength ?? 0, versionId: res.VersionId };
+      } catch (err) {
+        if (err instanceof NotFound || err instanceof NoSuchKey) return null;
+        throw err;
+      }
     },
     async get(bucket, key) {
       try {
