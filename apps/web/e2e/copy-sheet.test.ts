@@ -9,7 +9,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { horizontalOverflow, PHONE_CONTEXT, tapTargetViolations } from './phone-checks.js';
-import { freePort, startServer, waitFor } from './support/harness.js';
+import { freePort, settled, startServer, waitFor } from './support/harness.js';
 
 let browser: Browser;
 
@@ -104,10 +104,12 @@ describe('Manual-lane copy sheet (T-732 part 2)', () => {
       ...PHONE_CONTEXT,
       extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
     });
+  // A step-up or reveal can still be navigating when its heading is there: wait for the load
+  // and a title first, or axe's document-title rule runs on a page that has none yet.
   const axe = async (page: Page) =>
-    (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations.map(
-      (v) => `${v.id}: ${v.help}`,
-    );
+    (
+      await new AxeBuilder({ page: await settled(page) }).withTags(AXE_TAGS).analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
 
   it('shows answers as text, the posting in a new tab, and sensitive rows hidden, at 390 px', async () => {
     const context = await phone();
