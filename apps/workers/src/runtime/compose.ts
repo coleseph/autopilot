@@ -42,6 +42,8 @@ import {
 } from '../practice/index.js';
 import { resumeImportHandler, type ResumeImportInput } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
+import { runFilesSweep } from '../files/sweep.js';
+import type { QuarantineStore } from '../files/quarantine-store.js';
 import { DAY_MS, HOUR_MS, type ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
@@ -54,6 +56,8 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 
 /** The sweeper's interval (T-602 design section 3): audio is gone within 24 h of upload. */
 export const AUDIO_SWEEP_EVERY_MS = 15 * 60_000;
+/** T-716: abandoned uploads are removed within 24 h; the sweep runs hourly. */
+export const FILES_SWEEP_EVERY_MS = HOUR_MS;
 /** T-706: how often applications on closed jobs are moved to needs_you. */
 export const CLOSED_JOB_SWEEP_EVERY_MS = 15 * 60_000;
 
@@ -98,6 +102,11 @@ export interface WorkerWiring {
     readonly store: AudioStore;
     readonly organizations: OptOutCheckDeps['organizations'];
   };
+  /**
+   * Abandoned upload sweep (T-716, AC 4): hourly, removes pending files older than 24 h with every
+   * version of their quarantine object. Deletes user data, so only the privacy service sets it.
+   */
+  readonly filesSweep?: { readonly store: QuarantineStore };
   /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
   readonly breakglassReview?: {
     readonly broker: ReviewBroker;
@@ -154,6 +163,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const deletion = w.workflows?.accountDeletion;
   const audio = w.practiceAudio;
   const breakglass = w.breakglassReview;
+  const filesSweep = w.filesSweep;
   return {
     ...(deletion
       ? {
@@ -191,6 +201,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
             everyMs: DAY_MS,
             run: async () => {
               await runOptOutCheck({ data: w.data, organizations: audio.organizations });
+            },
+          },
+        }
+      : {}),
+    ...(filesSweep
+      ? {
+          'privacy.files_sweep': {
+            everyMs: FILES_SWEEP_EVERY_MS,
+            run: async () => {
+              await runFilesSweep({ data: w.data, store: filesSweep.store });
             },
           },
         }

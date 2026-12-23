@@ -149,3 +149,65 @@ export const applicationsDetail = defineContract({
   response: ApplicationDetailView,
   auth: applicationOwner,
 });
+
+/**
+ * The Manual-lane copy sheet (T-732 §3, §4): the posting link and the prepared answers as text,
+ * for a user who submits on the employer's site by hand. Only in `manual_prep`; anything else is
+ * a 409. S3 answers come back hidden, with no value: the only way to read one is
+ * `applications.copySheetField`, one field per request, behind step-up.
+ */
+const CopySheetRow = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('text'),
+    fieldId: Id,
+    label: z.string(),
+    value: z.string(),
+  }),
+  /** An S3 answer: label only. */
+  z.object({
+    kind: z.literal('hidden'),
+    fieldId: Id,
+    label: z.string(),
+    intentKey: z.string().nullable(),
+  }),
+  /** A resume or other file the user uploads on the site themselves. */
+  z.object({ kind: z.literal('file'), fieldId: Id, label: z.string(), name: z.string() }),
+  /** Still needs the user's answer before it can be copied. */
+  z.object({ kind: z.literal('needs_you'), fieldId: Id, label: z.string() }),
+]);
+
+export const CopySheetView = z.object({
+  applicationId: Id,
+  title: z.string(),
+  company: z.string(),
+  /** The employer's posting, opened in a new tab; null when the job has no link. */
+  postingUrl: z.url({ protocol: /^https?$/ }).nullable(),
+  rows: z.array(CopySheetRow),
+});
+export type CopySheetView = z.infer<typeof CopySheetView>;
+
+export const applicationsCopySheet = defineContract({
+  id: 'applications.copySheet',
+  method: 'GET',
+  path: '/v1/applications/:applicationId/copy-sheet',
+  params: strict({ applicationId: Id }),
+  response: CopySheetView,
+  auth: applicationOwner,
+});
+
+/**
+ * One S3 answer of the copy sheet, decrypted for its owner (T-732 §4). Web only, step-up, the
+ * fail-closed `auth` rate class and the shared hourly reveal budget; each read is audited
+ * `answers.s3.view` in the transaction that reads it. The value goes only into this response.
+ */
+export const applicationsCopySheetField = defineContract({
+  id: 'applications.copySheetField',
+  method: 'GET',
+  path: '/v1/applications/:applicationId/copy-sheet/:fieldId',
+  params: strict({ applicationId: Id, fieldId: Id }),
+  response: z.object({ fieldId: Id, value: z.string() }),
+  auth: applicationOwner,
+  stepUp: true,
+  externalIo: true,
+  rateLimit: 'auth',
+});
