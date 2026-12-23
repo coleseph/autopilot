@@ -1,4 +1,4 @@
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, NestedStack, Stack } from 'aws-cdk-lib';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
@@ -42,10 +42,17 @@ const NS = {
 export class Observability extends Construct {
   public readonly topic: sns.Topic;
   public readonly dashboard: cw.Dashboard;
+  /**
+   * Holds the log metric filters, one resource per filter per log group (about 120). CloudFormation
+   * caps a stack at 500 resources; these are the bulk of the platform stack's growth, and they depend
+   * on nothing but log group names.
+   */
+  public readonly filters: NestedStack;
 
   constructor(scope: Construct, id: string, props: ObservabilityProps) {
     super(scope, id);
     const { config } = props;
+    this.filters = new NestedStack(this, 'MetricFilters');
     this.topic = new sns.Topic(this, 'AlarmTopic', {
       displayName: `Autopilot ${config.name} alarms`,
       masterKey: props.key,
@@ -102,7 +109,7 @@ export class Observability extends Construct {
       extra: { metricValue?: string; dimensions?: Record<string, string> } = {},
     ): void => {
       props.logGroups.forEach((group, i) => {
-        new logs.CfnMetricFilter(this, `${name}${i}`, {
+        new logs.CfnMetricFilter(this.filters, `${name}${i}`, {
           logGroupName: group.logGroupName,
           filterPattern: pattern,
           metricTransformations: [

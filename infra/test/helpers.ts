@@ -1,4 +1,4 @@
-import type { Stack } from 'aws-cdk-lib';
+import { NestedStack, type Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { buildApp, type BuiltApp } from '../src/app.js';
 import { newApp } from '../src/flags.js';
@@ -63,3 +63,13 @@ export const SERVICES_CONTEXT: Record<string, string> = {
   devWorkosStaffOrgId: 'org_test',
   devStaffEmailDomain: 'example.test',
 };
+
+/** The nested stacks under a stack (resources CloudFormation counts separately). */
+export function nestedStacks(stack: Stack): NestedStack[] {
+  return stack.node.findAll().filter((n): n is NestedStack => n instanceof NestedStack);
+}
+
+/** Every resource of a stack and of its nested stacks, for assertions that do not care where it lives. */
+export function allResources(stack: Stack): [string, CfnResource][] {
+  return [stack, ...nestedStacks(stack)].flatMap((s) => resources(s));
+}

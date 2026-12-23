@@ -13,7 +13,7 @@ import { loadConfig as loadAdminConfig } from '../../apps/admin/src/config.js';
 import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
 import { loadConfig as loadEnvConfig } from '../src/config.js';
 /* eslint-enable no-restricted-imports */
-import { build, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
+import { allStacks, build, RUNNER_CONTEXT, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
 
 const built = build(SERVICES_CONTEXT);
 const services = built.stacks.dev.services;
@@ -235,5 +235,26 @@ describe('services stack', () => {
     it('admin', () => {
       expect(() => loadAdminConfig(envOf('admin'))).not.toThrow();
     });
+  });
+});
+
+describe('stack size', () => {
+  // CloudFormation refuses a stack over 500 resources. Warn at 450 so the split happens in a planned
+  // change, not when a deploy fails (the platform stack hit the cap in #327 and #337).
+  const WARN_AT = 450;
+  const contexts = {
+    plain: TEST_CONTEXT,
+    services: SERVICES_CONTEXT,
+    'runner and services': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT },
+  };
+  it.each(Object.entries(contexts))('%s: no stack is over 450 resources', (_name, context) => {
+    for (const stack of allStacks(build(context))) {
+      const count = Object.keys(
+        (Template.fromStack(stack).toJSON() as { Resources: Record<string, unknown> }).Resources,
+      ).length;
+      expect(count, `${stack.stackName} has ${String(count)} resources`).toBeLessThanOrEqual(
+        WARN_AT,
+      );
+    }
   });
 });
