@@ -28,10 +28,21 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkflowDefinition } from './define.js';
 import { NEEDS_YOU_TOPIC } from './steps.js';
-import { outboxDeliveries, outboxDeliveryDuration } from '../runtime/metrics.js';
+import { outboxDeadHooks, outboxDeliveries, outboxDeliveryDuration } from '../runtime/metrics.js';
 
 export type OutboxHandler<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
 export type OutboxHandlers = { [T in OutboxTopic]?: OutboxHandler<T> };
+
+/**
+ * T-810: runs once a parsed row of its topic goes dead (its last attempt failed), after the row is
+ * marked dead, inside the row's trace. It tells the user what the dead row meant (the draft never
+ * started) instead of leaving the application waiting forever. It must be idempotent: an admin can
+ * requeue a dead row, and it can die again. A hook that throws is logged and counted; the row
+ * stays dead either way. Rows that die at claim (bad payload, unknown topic) have no parsed
+ * message and run no hook.
+ */
+export type OutboxDeadHook<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
+export type OutboxDeadHooks = { [T in OutboxTopic]?: OutboxDeadHook<T> };
 
 /** Handler that starts `workflow` with the message's ids (trace stays in the envelope). */
 export function startsWorkflow<T extends OutboxTopic, I>(
@@ -80,6 +91,8 @@ export const OUTBOX_EVENTS = {
   dead: 'outbox.dead',
   /** This worker's claim ran out and another worker holds the row now; nothing was settled. */
   leaseLost: 'outbox.lease_lost',
+  /** A topic's dead hook threw: the row is dead (the outbox-dead alarm fires) and the user was not told. */
+  deadHookFailed: 'outbox.dead_hook_failed',
 } as const;
 
 /** The part of the observability logger the drainer uses: ids, topic, attempt and code only. */
@@ -121,6 +134,8 @@ export interface DispatcherOptions {
   readonly log?: DrainLog;
   /** Called whenever a handler's slot frees up, so the loop can claim again without waiting. */
   readonly onSlotFree?: () => void;
+  /** T-810: per-topic hooks for rows that go dead after their last attempt. */
+  readonly deadHooks?: OutboxDeadHooks;
 }
 
 export interface OutboxDispatcher {
@@ -186,6 +201,26 @@ export function createOutboxDispatcher(
     log.error('outbox row dead', { event: OUTBOX_EVENTS.dead, queue: topic, attempt, errorCode });
   };
 
+  const runDeadHook = async (message: OutboxMessage): Promise<void> => {
+    const hook = options.deadHooks?.[message.topic] as OutboxDeadHook<OutboxTopic> | undefined;
+    if (hook === undefined) return;
+    try {
+      await withExtractedContext(message.payload.trace, `outbox dead ${message.topic}`, () =>
+        hook(message),
+      );
+      outboxDeadHooks.add(1, { topic: message.topic, outcome: 'ok' });
+    } catch (err) {
+      outboxDeadHooks.add(1, { topic: message.topic, outcome: 'failed' });
+      log.error('outbox dead hook failed', {
+        event: OUTBOX_EVENTS.deadHookFailed,
+        queue: message.topic,
+        attempt: message.attempts,
+        errorCode: outboxErrorCode(err),
+        userId: message.userId,
+      });
+    }
+  };
+
   const logLeaseLost = (message: OutboxMessage) => {
     log.error('outbox lease lost', {
       event: OUTBOX_EVENTS.leaseLost,
@@ -215,8 +250,10 @@ export function createOutboxDispatcher(
     }
     if (outcome === 'delivered') delivered += 1;
     else failed += 1;
-    if (outcome === 'dead' && errorCode !== null)
+    if (outcome === 'dead' && errorCode !== null) {
       logDead(message.topic, message.attempts, errorCode);
+      await runDeadHook(message);
+    }
     return outcome === 'delivered' ? 'ok' : outcome === 'dead' ? 'dead' : 'failed';
   }
 

@@ -19,6 +19,21 @@ const REASONS: Record<string, string> = {
     'This needs AI, which is off. Turn it on in Settings, then it continues on its own.',
   captcha_or_login_wall:
     'The site asked for a check that only you can do. Open the application, finish that step, then mark it done.',
+  // Draft reasons (contracts DRAFT_ITEM_REASONS): marking the item done starts a new draft.
+  application_not_found:
+    'We could not find this application. Mark it done to try again, or withdraw it.',
+  no_job: 'This application has no job posting attached, so no draft could be written.',
+  job_not_found: 'The job posting is no longer available, so no draft could be written.',
+  no_citable_facts:
+    'Your experience bank has no verified facts yet. Verify a few facts, then mark this done to draft again.',
+  model_refused: 'Our writer declined this posting. Mark it done to try again, or withdraw it.',
+  over_budget:
+    'You have reached your drafting allowance for now. Mark this done later to draft again.',
+  model_failed: 'Our writer could not produce a draft this time. Mark it done to try again.',
+  delivery_failed:
+    'We could not start drafting this application. Nothing was sent. Mark it done to try again.',
+  ai_consent_required:
+    'Drafting sends your verified facts to an AI provider, and you have not agreed to that. Nothing was sent. Agree to it, then mark this done to draft again.',
 };
 
 export function reasonText(reason: string): string {

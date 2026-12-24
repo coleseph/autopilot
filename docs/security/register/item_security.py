@@ -133,4 +133,23 @@ SEC = {
 "T-607": [
     "No bulk approve: each send is approved individually; first approval per session needs step-up [AB-02, TM-AGT-01]",
     "Email-derived content can never create an agent_action without the user starting it [TM-INB-04]"],
+"T-910": [
+    "A refresh is refused without a valid DPoP proof from this phone's hardware key, and a reused refresh token revokes the pairing [TM-APP-04, AB-19]",
+    "Sign-in uses the system browser with PKCE and state from the platform random source; no WebView [TM-APP-05, TM-APP-15]"],
+"T-911": [
+    "The T-911 emulator test finds no S1, S2 or S3 value on disk, in a backup or in the app-switcher snapshot [TM-APP-02, TM-APP-03]",
+    "S3 values re-mask after 2 minutes and on background; capture is blocked or masked while one shows [TM-APP-01, AB-18]",
+    "A CI check reads the built prod manifest and Info.plist: no cleartext, system CAs only, allowBackup false [TM-APP-07]"],
+"T-914": [
+    "Raising mobile.min_version refuses older builds with a 426, and a call with no version is refused once a minimum is set [TM-APP-14, TM-MRL-02]"],
+"T-915": [
+    "A table test shows no link can trigger a write; ids are validated as UUIDs before navigation [TM-APP-06]"],
+"T-934": [
+    "Payload tests: only a loc-key, the kind and the notification id leave us; device tokens are sealed and looked up by keyed hash [TM-PSH-01, TM-PSH-02]",
+    "Every revoke path deletes the push row in the same transaction; the claim function is executable only by the register route's role [TM-PSH-03]"],
+"T-939": [
+    "zizmor and Checkov pass on mobile-release.yml; the build job holds no secret and the signing job runs no project code [TM-MRL-01]",
+    "A release needs a protected mobile-v* tag on green main and two separate approvals; store credentials are scoped as in T-939 section 8 [TM-MRL-02, TM-MRL-03, AB-20]"],
+"T-943": [
+    "Every MASVS control in docs/security/masvs-map.md has evidence from the built app, and every threat owned only by mobile items is re-reviewed [TM-MRL-03]"],
 }
