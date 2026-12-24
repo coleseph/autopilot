@@ -33,6 +33,7 @@ describe('ci-ok needs list', () => {
         'lint',
         'unit',
         'integration',
+        'coverage',
         'semgrep',
         'gitleaks',
         'deps',

@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// Coverage instrumentation slows the compiler-based tests several times over (T-808).
+const coverageRun = process.argv.includes('--coverage');
+
 // apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
 const exclude = [
   '**/node_modules/**',
@@ -10,12 +13,28 @@ const exclude = [
 
 export default defineConfig({
   test: {
+    // T-808: `pnpm test:coverage` and `pnpm test:integration:coverage` write coverage-final.json per
+    // project; tools/ci/coverage.ts merges them and enforces the floors in coverage-floors.json.
+    coverage: {
+      provider: 'v8',
+      reporter: ['json'],
+      include: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/test/**',
+        '**/test-support/**',
+        '**/fixtures/**',
+      ],
+    },
     projects: [
       {
         // The web app's tsconfig keeps JSX for Next; tests render it with the automatic runtime.
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'unit',
+          testTimeout: coverageRun ? 60_000 : 5_000,
           include: ['**/*.test.{ts,tsx}'],
           exclude: [
             ...exclude,

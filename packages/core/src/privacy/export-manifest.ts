@@ -82,6 +82,37 @@ export function omittedEntries(plan: readonly ExportTablePlan[]): OmittedEntry[]
   );
 }
 
+/**
+ * Values left out row by row, with the count (T-810 finding). The only kind: resume text the worker
+ * staged under a per-import key that only the API opens (ADR-0026). It is purged or promoted to the
+ * user's DEK within a day, and the resume it came from is in the archive as a file. Any other value
+ * that does not open still fails the export (design 4).
+ */
+export const WITHHELD = [
+  {
+    table: 'resume_imports',
+    column: 'enc_extracted_text',
+    reason: 'staged_import_text',
+    note: 'Text from a resume uploaded in the last 24 hours is still pending. The resume file itself is in this archive.',
+  },
+] as const;
+type Withheld = (typeof WITHHELD)[number];
+export type WithheldReason = Withheld['reason'];
+
+export interface WithheldEntry {
+  table: string;
+  column: string;
+  rows: number;
+  reason: WithheldReason;
+  /** What the user is told, in plain words. */
+  note: string;
+}
+
+/** The withheld kind for this column, or undefined when its values may never be withheld. */
+export function withheldFor(table: string, column: string): Withheld | undefined {
+  return WITHHELD.find((w) => w.table === table && w.column === column);
+}
+
 export interface ExportManifest {
   exportId: string;
   userId: string;
@@ -90,6 +121,8 @@ export interface ExportManifest {
   tables: Record<string, number>;
   files: number;
   omitted: OmittedEntry[];
+  /** Present only when a value was withheld. */
+  withheld?: WithheldEntry[];
 }
 
 export function buildManifest(args: {
@@ -99,6 +132,7 @@ export function buildManifest(args: {
   plan: readonly ExportTablePlan[];
   rowCounts: Readonly<Record<string, number>>;
   files: number;
+  withheld?: readonly WithheldEntry[];
 }): ExportManifest {
   const tables: Record<string, number> = {};
   for (const t of args.plan) if (!t.excluded) tables[t.table] = args.rowCounts[t.table] ?? 0;
@@ -110,5 +144,8 @@ export function buildManifest(args: {
     tables,
     files: args.files,
     omitted: omittedEntries(args.plan),
+    ...(args.withheld !== undefined && args.withheld.length > 0
+      ? { withheld: [...args.withheld] }
+      : {}),
   };
 }
