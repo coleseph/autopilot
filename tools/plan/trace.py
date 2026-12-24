@@ -354,7 +354,7 @@ def owner_items_vs(ref: str) -> frozenset[str]:
 def reasons_changed_vs(ref: str) -> bool:
     """Does this branch change docs/plan/trace-reasons.json compared with REF?"""
     done = subprocess.run(
-        ["git", "diff", "--quiet", ref, "--", str(REASONS.relative_to(ROOT))],
+        ["git", "diff", "--quiet", f"{ref}...HEAD", "--", str(REASONS.relative_to(ROOT))],
         cwd=ROOT, capture_output=True,
     )
     return done.returncode == 1
