@@ -31,6 +31,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-705 match refresh triggers (real 
   const preferences = createPreferencesService();
   const onboarding = createOnboardingService({
     answers: { selfIdComplete: () => Promise.resolve(true) },
+    aiConsent: {
+      status: () => Promise.resolve({ ask: false, answer: 'declined', version: 1, allowed: false }),
+    },
   });
   let experience: ReturnType<typeof createExperienceService>;
   let main = '';

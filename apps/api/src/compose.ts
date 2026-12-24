@@ -366,6 +366,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
   const reveals = createRevealBudget(kv);
   const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
+  const aiConsent = createAiConsentService();
   // One render service, so the web download and the extension fill share the in-flight cap.
   const documents = createDocumentsService({ db, keyring, store });
 
@@ -385,7 +386,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     }),
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
-    aiConsent: createAiConsentService(),
+    aiConsent,
     catalog: createCatalogService(),
     support: createSupportService(),
     notifications: createNotificationsService({
@@ -405,7 +406,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
-    onboarding: createOnboardingService({ answers }),
+    onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({
       data,
       exports: { keys: keyring, store },
