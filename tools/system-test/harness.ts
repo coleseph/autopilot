@@ -20,6 +20,7 @@ import {
   type TestDatabase,
 } from '../../packages/db/src/__tests__/db.js';
 import type { DataAccessHandle } from '../../packages/db/src/index.js';
+import { createDatabase, createPool, type Database } from '../../packages/db/src/client.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { openDevObjectDir } from '../../packages/files/src/index.js';
 import { startSystemFixtures, type SystemFixtures } from '../../fixtures/system/src/index.js';
@@ -52,6 +53,11 @@ export interface System {
    * stack has no fixture for (the billing sync's saveBillingState). Closed by finish().
    */
   dataAs(kind: LoginKind): Promise<DataAccessHandle>;
+  /**
+   * A Drizzle database on a deployed-shaped login, for a harness step that plays a caller with no
+   * process in the stack (the admin app's support functions, T-810 journey 6). Closed by finish().
+   */
+  databaseAs(kind: LoginKind): Promise<Database>;
   /** Signs in as `email` through the web app (the dev sign-in reads the user file). */
   signInAs(email: string): Promise<{ api: Api; jar: Map<string, string> }>;
   /** Prints the fixture misses and the processes' error lines; call from afterEach on failure. */
@@ -77,10 +83,12 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
   const userFile = join(scratch, 'dev-user');
   let cleaned: Promise<void> | undefined;
   const handles: DataAccessHandle[] = [];
+  const pools: pg.Pool[] = [];
   // Runs once: finish() and afterAll may both call it.
   const cleanup = () =>
     (cleaned ??= (async () => {
       for (const h of handles) await h.close();
+      for (const p of pools.splice(0)) await p.end();
       await stack?.stop();
       await fixtures?.close();
       await tdb?.drop();
@@ -142,6 +150,11 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
         const h = await loginDataAccess(db, kind, { max: 2 });
         handles.push(h);
         return h;
+      },
+      databaseAs: async (kind) => {
+        const p = createPool({ connectionString: await db.loginUrl(kind), max: 2 });
+        pools.push(p);
+        return createDatabase(p);
       },
       signInAs: (email) => signIn({ as: email, userFile }),
       dump: () => {
