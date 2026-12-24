@@ -7208,6 +7208,34 @@
         }
       }
     },
+    "/v1/csp-report": {
+      "post": {
+        "operationId": "csp.report",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
     "/v1/profiles/{profileId}/queue": {
       "get": {
         "operationId": "queue.list",
@@ -12197,6 +12225,158 @@
         },
         "security": [],
         "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/mobile/step-up/start": {
+      "post": {
+        "operationId": "auth.mobile_step_up_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codeChallenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                },
+                "required": ["codeChallenge"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": { "type": "string", "format": "uri" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["url", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
+    "/v1/auth/mobile/step-up/complete": {
+      "post": {
+        "operationId": "auth.mobile_step_up_complete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "redirectUri": { "type": "string", "maxLength": 200, "format": "uri" }
+                },
+                "required": ["ticket", "redirectUri"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["code", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/auth/mobile/step-up": {
+      "post": {
+        "operationId": "auth.mobile_step_up",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 }
+                },
+                "required": ["code", "codeVerifier"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grant": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["grant", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
       }
     },
     "/v1/auth/devices": {

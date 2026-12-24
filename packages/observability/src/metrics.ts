@@ -11,6 +11,7 @@
  */
 import {
   CLIENT_ASSERTION_REJECT_REASONS,
+  CSP_DIRECTIVES,
   ERROR_CODES,
   OUTBOX_TOPICS,
   routes,
@@ -61,6 +62,11 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   ]),
   /** T-802: why the API ignored a client assertion (a closed list, never the header or the address). */
   assertion_reason: oneOf(CLIENT_ASSERTION_REJECT_REASONS),
+  /** T-804: the CSP directive a browser reported as violated, with `_` for `-` (closed list, `other` for the rest). */
+  csp_directive: oneOf(
+    CSP_DIRECTIVES.map((d) => d.replaceAll('-', '_')),
+    'other',
+  ),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),
 } satisfies Record<string, Domain>);

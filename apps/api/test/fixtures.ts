@@ -205,6 +205,15 @@ export const fixtures: Record<string, RouteFixture> = {
     },
     passStatus: 400,
   },
+  'auth.mobile_step_up_start': { body: { codeChallenge: 'A'.repeat(43) } },
+  'auth.mobile_step_up_complete': {
+    body: { ticket: 'A'.repeat(43), redirectUri: 'https://app.autopilot.test/m/callback' },
+    passStatus: 400,
+  },
+  'auth.mobile_step_up': {
+    body: { code: 'A'.repeat(43), codeVerifier: 'v'.repeat(43) },
+    passStatus: 400,
+  },
   'auth.mobile_refresh': { body: { refreshToken: 'ap_mrt_' + 'y'.repeat(40) }, passStatus: 401 },
   'files.createUpload': {
     body: {

@@ -1,8 +1,9 @@
 /** The real PrincipalResolver (T-103 section 5, replaces T-108's test resolver). */
-import { AppError } from '@autopilot/contracts';
+import { AppError, MOBILE_STEP_UP_HEADER } from '@autopilot/contracts';
 import type { Principal, PrincipalResolver, ResolveContext } from '../deps';
 import { clearCookie, COOKIE, parseCookies, type SetCookie } from './cookies.js';
 import { verifyAccessToken } from './extension-tokens.js';
+import { readMobileStepUp } from './mobile-step-up.js';
 import { verifyMobileAccess } from './mobile-tokens.js';
 import type { AuthServices } from './services.js';
 import { clearSessionCookies, resolveWebSession } from './web-session.js';
@@ -65,11 +66,33 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
           throw new AppError('unauthenticated', 'Authentication required');
         }
         if (mobile.kind === 'ok') {
+          const { sub: userId, pid: pairingId, jti } = mobile.claims;
+          // The account itself is checked on every request, as for the extension (T-810).
+          const status = await liveAccount(s, userId);
+          // A step-up grant counts only for the pairing and user it was minted for (T-901 2.1).
+          const grantHeader = headers[MOBILE_STEP_UP_HEADER];
+          const stepUp = readMobileStepUp(
+            s,
+            Array.isArray(grantHeader) ? grantHeader[0] : grantHeader,
+            { userId, pairingId },
+          );
+          if (stepUp.kind === 'mismatch') {
+            await s.audit.record({
+              name: 'auth.mobile.step_up_mismatch',
+              userId,
+              traceId: ctx?.traceId ?? 'untraced',
+              subjectId: pairingId,
+              outcome: 'denied',
+              detail: 'grant',
+            });
+          }
           return {
-            userId: mobile.claims.sub,
+            userId,
             audience: 'mobile',
-            pairingId: mobile.claims.pid,
-            tokenId: mobile.claims.jti,
+            pairingId,
+            tokenId: jti,
+            ...(stepUp.kind === 'ok' ? { authTime: stepUp.authTime, stepUp: stepUp.stepUp } : {}),
+            ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
           };
         }
         // Checked before the token: an outdated build is told to update, not to re-pair.
