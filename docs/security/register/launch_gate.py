@@ -887,7 +887,8 @@ CARRYOVERS = [
                 "alarm from #438 is the compensating control until then)."},
     {"id": "CO-19", "sourcePr": 421, "status": "done", "fixPr": 459, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
-                "the authenticated subject."},
+                "the authenticated subject. Runtime binding in #459; site census and the attempt-token fix in "
+                "#461."},
     {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
     {"id": "CO-21", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",

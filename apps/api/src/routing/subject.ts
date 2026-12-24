@@ -65,39 +65,23 @@ export function subjectBoundKms(kms: KeyManagementService): KeyManagementService
 
 /** A keyring whose cache cannot hand a request another user's DEK (the cache skips KMS). */
 export class SubjectBoundKeyring extends UserKeyring {
-  override get(userId: string): Promise<UserKey> {
-    try {
-      assertSubject(userId, 'keyring.get');
-    } catch (err) {
-      return Promise.reject(err as Error);
-    }
-    return super.get(userId);
+  override async get(userId: string): Promise<UserKey> {
+    assertSubject(userId, 'keyring.get');
+    return await super.get(userId);
   }
 
-  override provision(userId: string): Promise<UserKey> {
-    try {
-      assertSubject(userId, 'keyring.provision');
-    } catch (err) {
-      return Promise.reject(err as Error);
-    }
-    return super.provision(userId);
+  override async provision(userId: string): Promise<UserKey> {
+    assertSubject(userId, 'keyring.provision');
+    return await super.provision(userId);
   }
 
-  override rewrap(userId: string, newWrappingKeyId: string): Promise<void> {
-    try {
-      assertSubject(userId, 'keyring.rewrap');
-    } catch (err) {
-      return Promise.reject(err as Error);
-    }
-    return super.rewrap(userId, newWrappingKeyId);
+  override async rewrap(userId: string, newWrappingKeyId: string): Promise<void> {
+    assertSubject(userId, 'keyring.rewrap');
+    await super.rewrap(userId, newWrappingKeyId);
   }
 
-  override shred(userId: string): Promise<void> {
-    try {
-      assertSubject(userId, 'keyring.shred');
-    } catch (err) {
-      return Promise.reject(err as Error);
-    }
-    return super.shred(userId);
+  override async shred(userId: string): Promise<void> {
+    assertSubject(userId, 'keyring.shred');
+    await super.shred(userId);
   }
 }

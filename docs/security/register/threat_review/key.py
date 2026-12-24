@@ -34,7 +34,13 @@ REVIEW = {
             "apps/api/test/subject-binding.test.ts 'refuses a KMS call whose context user_id is not "
             "the subject of the request', 'refuses the key of another user even when it is already "
             "in the keyring cache', 'a route handler that asks for another user key fails closed with 500 "
-            "and logs it'. The workers have no request subject and stay bound by RLS and IAM only.",
+            "and logs it', 'refuses a KMS call inside a request whose context has no user_id at all' "
+            "(#459). #461 adds a census of every KMS-reaching call site: apps/api/test/kms-subject.test.ts "
+            "'every call that reaches KMS or returns a user key is registered', 'a user id passed to a "
+            "KMS-reaching function is the principal, never the request body', and stops a forged attempt "
+            "token causing a key fetch: apps/api/src/auto-attempt/auto-attempt.int.test.ts 'never asks "
+            "KMS for a user key on the strength of an unverified token'. The workers have no request "
+            "subject and stay bound by RLS and IAM only (revisit with CO-18).",
         ],
     },
     "TM-KEY-03": {
