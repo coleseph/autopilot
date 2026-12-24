@@ -176,6 +176,37 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
     expect((await fanout()).enqueued).toBe(0); // pending now
   });
 
+  it('an edit waiting for the next bucket does not hold back this hour’s cycle for a new job (T-728)', async () => {
+    const { profile } = await seed({ requested: 'now()' });
+    expect((await fanout()).enqueued).toBe(1); // this hour's edit run
+    // Earlier in this hour: that run was enqueued and finished, then the user edited again
+    // (confirming imported facts). Times are in the past so the order is real.
+    await q(
+      `UPDATE profiles SET match_enqueued_at = now() - interval '10 minutes',
+                           last_matched_at = now() - interval '9 minutes',
+                           match_requested_at = now() - interval '8 minutes' WHERE id = $1`,
+      [profile],
+    );
+    expect((await fanout()).enqueued).toBe(0); // the edit waits, as designed
+    // A new job is enriched on the profile's title: the cycle allowance for this hour is unused.
+    await job("now() - interval '7 minutes'");
+    expect(await fanout()).toEqual({ enqueued: 1, skippedInactive: 0, skippedBudget: 0 });
+    const keys = (await rows(profile)).map((r) => r.idempotency_key);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toMatch(new RegExp(`^match_profile:${profile}:cycle:\\d{10}$`));
+    expect((await fanout()).enqueued).toBe(0); // and the cycle is now pending
+    // The cycle run records its start as last_matched_at (match-repo, T-705 D8), which is after
+    // the waiting edit's request, so the edit counts as served: the next hour runs nothing.
+    await q('UPDATE profiles SET last_matched_at = match_enqueued_at WHERE id = $1', [profile]);
+    const served = await q<{ ok: boolean }>(
+      'SELECT last_matched_at >= match_requested_at AS ok FROM profiles WHERE id = $1',
+      [profile],
+    );
+    expect(served[0]?.ok).toBe(true);
+    await q("DELETE FROM outbox WHERE topic = 'workflow.match_profile'"); // as if the hour moved on
+    expect((await fanout()).enqueued).toBe(0);
+  });
+
   it('a lost run stops counting as pending after 2 hours (watchdog condition 1)', async () => {
     const recent = await seed({
       requested: "now() - interval '90 minutes'",
