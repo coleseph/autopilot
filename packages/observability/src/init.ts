@@ -18,7 +18,7 @@ import { bindDbMetrics } from './db-metrics.js';
 
 export interface TracingOptions {
   service: 'api' | 'workers' | 'web' | 'extension';
-  version: string;
+  version?: string;
   exporter?: SpanExporter;
 }
 
