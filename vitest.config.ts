@@ -26,6 +26,8 @@ export default defineConfig({
         '**/test/**',
         '**/test-support/**',
         '**/fixtures/**',
+        // apps/mobile is measured by jest-expo, not Vitest, so it would read as 0% here (T-903).
+        'apps/mobile/**',
       ],
     },
     projects: [
