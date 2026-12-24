@@ -702,7 +702,7 @@ EVIDENCE = {
     ],
     "V1.3.11": [
         {"kind": "test", "path": "apps/workers/src/notify/notify.test.ts", "name": "rejects CR/LF and control characters in headers (ASVS V1.3.11)"},
-        {"kind": "test", "path": "apps/web/src/lib/agents-view.test.ts", "name": "accepts only a plain mailto link for the hand-off"},
+        {"kind": "test", "path": "packages/app-client/src/agents/view.test.ts", "name": "accepts only a plain mailto link for the hand-off"},
     ],
     "V1.4.2": [
         {"kind": "test", "path": "apps/api/src/profiles/profiles.int.test.ts", "name": "DB and API reject fit_threshold 40 and daily_cap 50"},
