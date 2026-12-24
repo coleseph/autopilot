@@ -198,4 +198,11 @@ export default defineConfig(
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },
+  {
+    // T-814: unit tests never sleep on the wall clock. Integration, system and browser tests talk to
+    // real processes and keep their waits; the allow-list below only shrinks.
+    files: ['**/*.test.ts', '**/*.test.tsx'],
+    ignores: ['**/*.int.test.ts', '**/*.system.test.ts', '**/*.e2e.test.ts', '**/e2e/**'],
+    rules: { 'autopilot/no-test-sleep': 'error' },
+  },
 );
