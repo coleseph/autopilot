@@ -48,6 +48,7 @@ export const MODULES: Readonly<Record<string, MutationModule>> = {
       'apps/api/test/behaviour.test.ts',
       'apps/api/test/authz-matrix.test.ts',
       'apps/api/test/pending-deletion-routes.test.ts',
+      'apps/api/test/csp-report.test.ts',
       'apps/api/test/subject-binding.test.ts',
     ],
   },

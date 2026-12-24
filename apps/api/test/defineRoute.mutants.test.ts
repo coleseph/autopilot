@@ -64,14 +64,21 @@ describe('registration refusals, exact (T-816 mutants)', () => {
     ).toBe('Route x.k cannot be registered: missing authz declaration');
   });
 
-  it('allows step-up only on web-only authenticated or owner routes', async () => {
+  it('allows step-up only on authenticated or owner routes for web, optionally with mobile', async () => {
     const step = (auth: unknown) =>
       one({ id: 'x.s', method: 'POST', path: '/v1/x/s', response: res, auth, stepUp: true });
-    const msg = 'Route x.s cannot be registered: stepUp routes must allow only the web audience';
+    const msg =
+      'Route x.s cannot be registered: stepUp routes must allow the web audience and otherwise only mobile';
     expect(await step({ kind: 'authenticated', audiences: ['mobile'] })).toBe(msg);
     expect(await step({ kind: 'authenticated', audiences: ['extension'] })).toBe(msg);
+    expect(await step({ kind: 'authenticated', audiences: ['web', 'extension'] })).toBe(msg);
+    expect(await step({ kind: 'authenticated', audiences: ['web', 'mobile', 'extension'] })).toBe(
+      msg,
+    );
     expect(await step({ kind: 'system', reason: 'r' })).toBe(msg);
     expect(await step({ kind: 'authenticated', audiences: ['web'] })).toBe('registered');
+    expect(await step({ kind: 'authenticated', audiences: ['web', 'mobile'] })).toBe('registered');
+    expect(await step({ kind: 'authenticated', audiences: ['mobile', 'web'] })).toBe('registered');
   });
 
   it('requires external bearer paths to be public', async () => {
