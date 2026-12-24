@@ -3,8 +3,13 @@
  * chains them by SHA-256, moves the cursor only after the PUT, refuses to run beside a second
  * writer, stays under the object cap, and reports a day with a missing row.
  */
-import { advanceAuditExport, createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { advanceAuditExport, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { AUDIT_EXPORT_LAG_ALARM_SECONDS } from '@autopilot/observability/alert-rules';
@@ -98,10 +103,7 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await q("INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_ae', 'ae@x.test')", [
       alice,
     ]);
