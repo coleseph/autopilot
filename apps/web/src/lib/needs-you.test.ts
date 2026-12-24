@@ -1,5 +1,5 @@
 /** T-410 Today queue: API calls carry the visitor's cookies and the exact body; words never show codes. */
-import type { NeedsYouItem } from '@autopilot/contracts';
+import { DRAFT_ITEM_REASONS, type NeedsYouItem } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { loadNeedsYou, resolveNeedsYou } from './needs-you-api.js';
 import { itemHeading, OUTCOME_TEXT, reasonText } from './needs-you-view.js';
@@ -86,6 +86,11 @@ describe('needs-you words', () => {
     expect(reasonText('captcha_or_login_wall')).toContain('only you can do');
     expect(reasonText('brand_new_code')).toBe('This needs your input.');
     expect(reasonText('constructor')).toBe('This needs your input.');
+  });
+
+  it.each(DRAFT_ITEM_REASONS)('explains the draft reason %s in words (T-810)', (reason) => {
+    expect(reasonText(reason)).not.toBe('This needs your input.');
+    expect(reasonText(reason)).not.toMatch(/_/);
   });
 
   it('names the job and company when known', () => {

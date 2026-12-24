@@ -46,7 +46,12 @@ import {
   type ScheduledJobs,
   type SchedulerLog,
 } from '../workflows/scheduled.js';
-import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
+import {
+  workerOutboxDeadHooks,
+  workerOutboxHandlers,
+  workerScheduledJobs,
+  type WorkerWiring,
+} from './compose.js';
 import {
   acquireSlot,
   dbSlotStore,
@@ -212,7 +217,10 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
           ...(opts.slots?.timers === undefined ? {} : { timers: opts.slots.timers }),
         });
   const wake = createWake();
-  const dispatcher = createOutboxDispatcher(wiring.data, handlers, { onSlotFree: wake.notify });
+  const dispatcher = createOutboxDispatcher(wiring.data, handlers, {
+    onSlotFree: wake.notify,
+    deadHooks: workerOutboxDeadHooks(wiring),
+  });
   // LISTEN on one pooled connection; without it (or while it reconnects) the loop polls.
   const listener =
     Object.keys(handlers).length === 0
