@@ -6,8 +6,8 @@ The tables in section 5 are generated from `register/threats.py`. Edit the regis
 
 ## 1. Scope and method
 
-- **Scope:** everything in doc 04: web app, extension, API, Postgres, workflow engine and workers, discovery, LLM gateway, tailoring, Auto runner, Gmail inbox, files, keys, auth, billing, agents, coach, support console, observability, CI/CD and generated portfolio sites.
-- **Method:** a data-flow view with eleven trust boundaries (section 3), then STRIDE applied per component at each boundary its data crosses. Every threat names a control and the roadmap item that owns it, plus a residual rating after the control (Low, Medium, High). LLM-specific threats are cross-checked against the OWASP Top 10 for LLM Applications 2025 (section 6). Product misuse is modelled separately as abuse cases.
+- **Scope:** everything in doc 04: web app, extension, API, Postgres, workflow engine and workers, discovery, LLM gateway, tailoring, Auto runner, Gmail inbox, files, keys, auth, billing, agents, coach, support console, observability, CI/CD and generated portfolio sites. Since T-940 it also covers the mobile app (docs/plan/mobile, T-901 to T-943): the app on the phone, native push, and the mobile build, signing and store release.
+- **Method:** a data-flow view with sixteen trust boundaries (section 3), then STRIDE applied per component at each boundary its data crosses. Every threat names a control and the roadmap item that owns it, plus a residual rating after the control (Low, Medium, High). LLM-specific threats are cross-checked against the OWASP Top 10 for LLM Applications 2025 (section 6). Product misuse is modelled separately as abuse cases.
 - **Out of scope here:** legal review of ATS and aggregator terms (T-510), Google's CASA evidence pack (T-513), the auth provider's and AWS's internal controls (evidence collected in T-510).
 - **Review cadence:** re-run when a table, route family, external service or agent capability is added; full review at T-510 and yearly.
 
@@ -27,6 +27,8 @@ Ranked by harm if lost.
 | A8  | Spend budget (LLM, speech, crawling)                                        | Cost exhaustion                                                                                                                 | Availability                 |
 | A9  | Our standing with ATS vendors, employers, Google and the Chrome Web Store   | Losing it ends the product                                                                                                      | Integrity of behaviour       |
 | A10 | Extension and build pipeline                                                | One compromise reaches every user                                                                                               | Integrity                    |
+| A11 | A paired phone: device-bound refresh token, device key, screens showing S2/S3 | A lost, shared or infected phone is a standing session into A1, A5 and A6                                                        | Confidentiality              |
+| A12 | Mobile signing keys and store accounts                                      | One compromise ships a malicious update to every phone                                                                          | Integrity                    |
 
 **Hard rules that are also security objectives** (brief): never submit from tests or non-prod; never touch a CAPTCHA, bot challenge, email code or login wall; never invent experience; no LinkedIn, Indeed or Glassdoor automation; never delete user email.
 
@@ -51,6 +53,16 @@ Ranked by harm if lost.
   TB8 webhooks in: Stripe, auth provider, Pub/Sub push → API        S3 (SSE-KMS) + KMS (per-user DEKs)
   TB9 GitHub Actions ──OIDC──► AWS deploy role                     TB10 staff → support console
   TB11 public visitors → portfolio sites (separate registrable domain)
+
+  Mobile (T-940):
+  ┌──────────────┐  TB12 bearer + DPoP refresh   ┌──────────────┐  TB15  ┌──────────────┐
+  │ Phone app    │──────────────────────────────►│ API          │        │ Workers      │──► APNs / FCM ──► phone
+  │ (Expo)       │◄───┐                          └──────▲───────┘        └──────────────┘    (id-only notices)
+  └──────┬───────┘    │ TB14 verified HTTPS link        │
+   TB13  │ OS, other  │ (code + state only)      ┌──────┴───────┐
+         ▼ apps, user └──────────────────────────│ System browser│ pairing, step-up, Gmail connect
+  clipboard, capture, backups, links             └──────────────┘
+  TB16 release jobs ──► App Store Connect / Google Play (signing keys, store accounts)
 ```
 
 Key properties the design relies on:
@@ -59,6 +71,7 @@ Key properties the design relies on:
 2. **Untrusted text never drives actions:** job text, form labels, emails and web pages (flag U in the register) reach models only through tool-less, schema-only routes (T-106). Side effects happen only through the state machine (T-107) or approved agent actions (T-607).
 3. **S3 data has one plaintext path:** decrypted only inside the fill-plan builder at fill time or in a user-requested export after step-up. It never goes to a model, a log, a trace or the support console.
 4. **Submission is gated three times:** lane policy (T-310), SubmitGate re-check at submit time (T-405), and the real-employer guard outside prod (T-008).
+5. **The phone is one more API client (ADR-0029):** it holds no rule and no secret beyond its own session, keeps server data in memory only (T-911), never fills or submits a form, and signs every refresh with a non-exportable hardware key (T-901). Rows owned only by mobile items are re-reviewed by the mobile launch gate (T-943), and the OWASP MASVS v2 map is [masvs-map.md](masvs-map.md).
 
 ## 4. External communication inventory
 
@@ -82,6 +95,9 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Malware scanning engine                                                                     | internal       | files             | S2 files                                            | IAM                                                    | T-109       |
 | AWS (S3, KMS, RDS, Secrets Manager, ECS, CloudWatch)                                        | internal       | all               | all classes, encrypted                              | IAM roles                                              | T-006       |
 | GitHub Actions → AWS                                                                        | in             | CI                | build artifacts                                     | OIDC                                                   | T-003/T-006 |
+| Apple Push Notification service (APNs)                                                      | out            | notify            | S2 device token; S0 kind, notification id, loc-key  | ES256 provider token from a .p8 key (Secrets Manager)  | T-934       |
+| Firebase Cloud Messaging (FCM HTTP v1)                                                      | out            | notify            | S2 device token; S0 kind, notification id, loc-key  | Workload Identity Federation, no stored key            | T-934       |
+| App Store Connect and Google Play                                                           | out            | release jobs      | signed builds, store metadata                       | App Manager API key; Play Workload Identity            | T-939       |
 
 ## 5. Threats by component
 
@@ -91,9 +107,9 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | Threats |
 |---|---|---|
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
-| TB2 | User's browser or extension -> API (all input untrusted) | 18 |
+| TB2 | User's browser or extension -> API (all input untrusted) | 16 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
-| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 14 |
+| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 16 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 11 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
@@ -101,6 +117,11 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB9 | GitHub Actions -> AWS (OIDC deploy role) | 4 |
 | TB10 | Staff -> support console -> user data | 1 |
 | TB11 | Public visitors -> generated portfolio sites | 2 |
+| TB12 | Phone app -> API (mobile-audience bearer token and device-bound refresh over TLS) | 6 |
+| TB13 | Other apps, the OS and people near the phone <-> our app (links, clipboard, keyboard, capture, app switcher, backups) | 8 |
+| TB14 | System browser <-> web hand-off pages and API (pairing, step-up, Gmail connect), back to the app by a verified HTTPS link | 3 |
+| TB15 | Workers -> Apple APNs and Google FCM (notices leave us) | 2 |
+| TB16 | Release jobs -> App Store Connect and Google Play (signing keys, store accounts) | 3 |
 
 ### WEB: Web app (Next.js) in the user's browser
 
@@ -224,8 +245,6 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-AUT-01 | TB2 | S | Account takeover via phishing, credential stuffing or magic-link interception. | Passkeys first; no passwords; provider bot protection (WorkOS tenant settings, unverified until auth-staging runs); rate limits; step-up for sensitive actions. Not built: new-device notice (T-510 follow-up). | T-103 | Medium |
 | TM-AUT-02 | TB2 | S | Account linking confusion: Google sign-in merges into another user's email account. | Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key. | T-103 | Low |
 | TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and an audit event for each such action; agent approvals and Auto grant and revoke events record the web session id. | T-103, T-105 | Low |
-| TM-AUT-04 | TB2 | S | A refresh token stolen from a phone (a backup, a malware dump) is used to mint access tokens elsewhere. | Device-bound refresh (ADR-0032): each refresh needs a proof signed by the phone's non-exportable P-256 key, with htm, htu, iat within 60 s and a single-use jti; rotation with reuse detection revokes the family; 30-day idle and 180-day absolute limits; revoke from the device list within 30 s; hardware-backed token storage on the phone (T-910). Residual: malware running on the unlocked phone can use the key in place; T-911 may add App Attest and Play Integrity. | T-901, T-910 | Low |
-| TM-AUT-05 | TB2 | S | A fresh web session (a borrowed or shoulder-surfed browser) is used to pair an attacker's phone. | Pairing needs a sign-in no older than 300 s and an exact allowlisted app link; every phone pairing sends the new-device notice in its own transaction; the phone shows in the device list with revoke; sensitive routes still need a fresh in-browser step-up through a grant bound to that pairing (ADR-0032). | T-901, T-902 | Low |
 
 ### BIL: Billing (Stripe webhooks, entitlements)
 
@@ -261,6 +280,8 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-OBS-01 | TB4 | I | PII or secrets written to logs, traces or error reports. | Classification-driven redaction in the logger; test that S3 values never appear in log output. Sentry is not integrated yet. | T-105, T-112 | Low |
 | TM-OBS-02 | TB4 | R | Audit trail tampered with to hide misuse. | Append-only table (triggers stop every role, the owner included); audit_events live in Postgres only, so a DB superuser could rewrite them; CloudTrail (Object Lock) and pgaudit DDL and role logging are the tamper-evident record. Shipping audit_events to Object Lock is a T-510 follow-up. | T-105, T-112 | Low |
 | TM-OBS-03 | TB4 | T | Log injection forges entries. | Structured JSON logging; values encoded; no string-concatenated messages. | T-105 | Low |
+| TM-OBS-04 | TB12 | I | Client telemetry from the phone carries user data. | Closed event schema with no free strings, checked by a schema-walker test; no user link (T-936 D2); no message or name in stacks (D4). | T-936 | Low |
+| TM-OBS-05 | TB12 | T,D | The client events route is used to poison health metrics. | Mobile audience only, per-user rate class, bounded batches and attributes, the minimum-session guard on alarms; traceparent format-checked and used for correlation only (T-936). | T-936 | Low |
 
 ### SUP: Source, CI/CD and supply chain
 
@@ -276,6 +297,43 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-SIT-01 | TB11 | T,E | Generated sites host phishing or script that reaches the app origin. | Fixed themes from structured fields only; no user HTML/JS; separate registrable domain (not verifiable until the T-605b publisher is built); CSP; link scanning; takedown runbook. | T-605, T-006 | Low |
 | TM-SIT-02 | TB11 | I | Private facts published by mistake. | Only facts marked is_public; preview before publish; unpublish anytime. | T-605 | Low |
+
+### APP: Mobile app (React Native, Expo) on the user's phone: session, secure store, device key, screens
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-APP-01 | TB13 | I | A lost, stolen or shared unlocked phone shows S2 or S3 data, or keeps a live session. | Optional app lock that clears the in-memory cache (T-911 R10); S3 masked by default and re-masked after 2 minutes or on background (R6); step-up for reveal, export, approve and Auto (T-913); revoke this or any device from web or the phone (T-931); refresh 30 days idle, 180 absolute. | T-911, T-913, T-931, T-901 | Low |
+| TM-APP-02 | TB13 | I | A backup or forensic image of a locked phone yields server data or tokens. | Server data in memory only, NSURLCache disk capacity 0 (R1); secrets in the secure store, WHEN_UNLOCKED_THIS_DEVICE_ONLY, never in a backup (R2); allowBackup false and Application Support excluded (R8). | T-911, T-910 | Low |
+| TM-APP-03 | TB13 | I | Another app, or someone looking on, gets our data through the clipboard, screen capture, the app-switcher snapshot or keyboard learning. | Cover the app switcher (R4); FLAG_SECURE and capture masking for S2 answer-bank and S3 values (R5); opt-in, expiring, local-only clipboard with no preview (R7); SensitiveInput turns off autocorrect and autofill (R11); lint bans direct clipboard and storage access. | T-911, T-923 | Low |
+| TM-APP-04 | TB12 | S | A refresh token copied from a phone (backup, malware dump) is replayed from another device. | Refresh needs a DPoP proof from the non-exportable hardware key (T-901 T2b, T-911 R3); rotation with reuse detection that revokes the pairing; 30/180-day limits; device-list revoke and the new-device notice. | T-901, T-910, T-911 | Low |
+| TM-APP-05 | TB14 | S,I | Link hijacking: another app claims our return link and receives a pairing code, a step-up result or a Gmail return. | Claimed HTTPS App Links and Universal Links only, no custom schemes; per-environment association files (T-902); exact redirect allowlist; PKCE verifier and state made on the device, so an intercepted code cannot be exchanged; the return carries only the code and state. | T-901, T-902, T-910 | Low |
+| TM-APP-06 | TB13 | T,E | A crafted link from an email, a web page or another app makes the app write data or open an attacker-chosen view. | Links only open screens, never write (T-915 AC); ids validated as UUIDs; unknown paths open Today; unsubscribe and opt-out links stay in the browser. | T-915 | Low |
+| TM-APP-07 | TB12 | I | TLS interception on a phone by a CA in the system store (compromised, coerced or enterprise-installed). | System CAs only, user CAs ignored, no cleartext, ATS defaults (R9); HSTS on the API; device-bound refresh, so a captured token alone is useless. No pinning at launch (MD-11). | T-911 | Low |
+| TM-APP-08 | TB13 | E,I | Malware with root or jailbreak on an unlocked phone reads app memory or uses the device key in place. | Memory-only data (R1); non-exportable key (R3); 15-minute access tokens; device-list revoke. Cannot be closed without attestation, which is later hardening (T-911 section 3). | T-911, T-901 | Low |
+| TM-APP-09 | TB12 | T,E | A tampered or repackaged app, or a script posing as the app, calls the API outside the app's rules. | The API is the authority: every rule, cap and approval is enforced server side and the app holds no secret (ADR-0029 point 6); routes opt in to the mobile audience one by one (T-906); minimum-version switch (T-914); store signing (T-939). No attestation at launch (MD-11). | T-906, T-914, T-939 | Low |
+| TM-APP-10 | TB13 | I | Logs or crash output on the phone carry tokens or user data. | log.ts takes ids, enums and error class names only, scrubbed by scrubString; console stripped from release builds and no-console lint; no crash SDK (R12, MD-09); T-910's test scans logs, navigation state and storage for tokens. | T-911, T-910 | Low |
+| TM-APP-11 | TB13 | I | Practice audio is left on the phone. | One owner and one directory; deletion on every exit path, consent withdrawal and sign-out stop the recorder first; a sweep at launch; complete file protection on iOS; excluded from backup; no background recording (T-928 D6). A forensic image taken during the seconds a file exists could hold one answer. | T-928 | Low |
+| TM-APP-12 | TB14 | S | A fresh web session on a shared or hijacked browser pairs an attacker's phone. | Pairing needs a sign-in no older than 300 s; new-device notice; step-up still required on sensitive routes; device-list revoke (T-901). | T-901, T-902 | Low |
+| TM-APP-13 | TB14 | S,E | A Gmail connection started on one phone is completed with another person's consent (CSRF in either direction). | __Host- flow cookie bound to the state by hash; stash bound to the pairing and a verifier; single-use, short-lived state; mobile-audience ticket stored as an HMAC and redeemed atomically; the AB-06 mailbox-owner check (T-926 D1 to D3). | T-926 | Low |
+| TM-APP-14 | TB12 | E | An old build with a known flaw keeps running after a fix. | mobile.min_version per platform, read through a short cache and failing closed, with a 426 update page (T-914); no over-the-air updates (MD-07). | T-914 | Low |
+| TM-APP-15 | TB13 | I,E | An in-app web view loads an employer or sign-in page, exposing cookies or letting page script reach the app. | No WebView anywhere (lint rule); sign-in and step-up in ASWebAuthenticationSession or Custom Tabs; employer pages open in the system browser. | T-903, T-910, T-920 | Low |
+
+### PSH: Native push: device tokens and the APNs and FCM senders
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-PSH-01 | TB4 | I | Device tokens leak from the database. | Tokens sealed under the notify key with a keyed hash for lookup; a token alone sends only a text-free notice to that phone; providers can rotate it; workers-only secrets (T-934). | T-934 | Low |
+| TM-PSH-02 | TB15 | I | Notification content leaks to Apple or Google, or onto a locked screen. | Payloads carry a loc-key, the kind and the notification id only; the app fetches details with its token (T-934 D4, T-911 R13); the app registers native tokens only and never uses Expo's push service (MD-09). | T-934, T-935 | Low |
+| TM-PSH-03 | TB4 | S,T | A phone handed to another account keeps a push token on the old user's pairing, so one user's notices reach another person. | Definer app_push_claim_native_token moves the token by hash behind a pinned gate, EXECUTE granted to the register route's role only; pairing_id ON DELETE CASCADE and every revoke path deletes the push row in the same transaction; the loader joins the live pairing (T-934 section 4). | T-934 | Low |
+| TM-PSH-04 | TB15 | S,E | The APNs or FCM sending credential leaks and lets an attacker push to our users. | FCM through Workload Identity Federation from the workers' role, with no stored Google key; the APNs .p8 in Secrets Manager readable by the workers only, with an other-caller alarm; a forged notice carries only a fixed loc-key and opens a screen through the API. | T-934 | Low |
+
+### MRL: Mobile build, signing and store release (GitHub Actions, App Store Connect, Google Play)
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-MRL-01 | TB16 | E,I | A compromised dependency steals signing keys during the build. | Unsigned build with no secrets (T-939 D4); signing in a job that runs no project code (D5); locked native dependencies (D13); harden-runner egress block on Ubuntu jobs; keychain and key files in RUNNER_TEMP, mode 600, removed in always(). | T-939 | Low |
+| TM-MRL-02 | TB16 | T | A malicious or mistaken build is promoted to the stores. | Protected mobile-v* tags (D1); a green-main check that fetches origin/main itself (D2); two separate human approvals; promote by reference with a hash check (D10); the minimum-version switch as recall (T-914). | T-939, T-914 | Low |
+| TM-MRL-03 | TB16 | S,E | A store account or store API key is taken over and used to ship a malicious update or pull the app. | Company store accounts (MD-03) with hardware security keys on every member, a cole-only step listed by the mobile launch gate; the Apple API key holds App Manager at most; the Play principal is Workload Identity scoped to the two release environments on refs/tags/mobile-v*, with no stored key (T-939). Medium until the accounts exist and the 2FA step is recorded. | T-939, T-943 | Medium |
 
 ### STRIDE coverage
 
@@ -293,14 +351,17 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | INB | 1 | 2 | · | 2 | · | 1 |
 | FIL | · | 2 | · | 1 | · | 1 |
 | KEY | · | · | · | 2 | · | 1 |
-| AUT | 4 | · | 1 | · | · | · |
+| AUT | 2 | · | 1 | · | · | · |
 | BIL | · | 1 | · | · | · | 1 |
 | AGT | · | · | · | 1 | · | 1 |
 | COA | · | 1 | · | 1 | · | · |
 | ADM | · | · | · | 1 | · | 1 |
-| OBS | · | 1 | 1 | 1 | · | · |
+| OBS | · | 2 | 1 | 2 | 1 | · |
 | SUP | · | 1 | · | · | · | 2 |
 | SIT | · | 1 | · | 1 | · | 1 |
+| APP | 4 | 2 | · | 9 | · | 6 |
+| PSH | 2 | 1 | · | 2 | · | 1 |
+| MRL | 1 | 1 | · | 1 | · | 2 |
 <!-- END GENERATED: threats -->
 
 ## 6. LLM-specific threats (OWASP Top 10 for LLM Applications 2025)
@@ -337,11 +398,11 @@ ASVS V2.1.3 and V15.1.3. Numbers are starting values; T-311 and T-508 own them a
 
 ## 8. Highest residual risks
 
-Threats still rated **Medium** after their controls, where review effort should go first: TM-EXT-01 and TM-EXT-02 (hostile ATS pages talking to the extension and field injection), TM-EXT-04 (extension supply chain), TM-API-03 (DoS), TM-DB-04 (worker system scope), TM-DSC-02 (scam postings), TM-LLM-01 (prompt injection), TM-LLM-06 (poisoning shared mappings), TM-TLR-03 (wrong field mapping), TM-RUN-02 (browser escape in the runner), TM-INB-01 (Gmail token theft), TM-INB-03 (missed interview email), TM-FIL-01 (malicious uploads), TM-KEY-02 (over-broad KMS), TM-AUT-01 (account takeover), TM-ADM-01 (insider), TM-SUP-02 (dependency compromise). None is rated High.
+Threats still rated **Medium** after their controls, where review effort should go first: TM-EXT-01 and TM-EXT-02 (hostile ATS pages talking to the extension and field injection), TM-EXT-04 (extension supply chain), TM-API-03 (DoS), TM-DB-04 (worker system scope), TM-DSC-02 (scam postings), TM-LLM-01 (prompt injection), TM-LLM-06 (poisoning shared mappings), TM-TLR-03 (wrong field mapping), TM-RUN-02 (browser escape in the runner), TM-INB-01 (Gmail token theft), TM-INB-03 (missed interview email), TM-FIL-01 (malicious uploads), TM-KEY-02 (over-broad KMS), TM-AUT-01 (account takeover), TM-ADM-01 (insider), TM-SUP-02 (dependency compromise), TM-MRL-03 (store account takeover, Medium until the store accounts exist with hardware-key sign-in). None is rated High.
 
 ## 9. Assumptions
 
 1. The managed auth provider, AWS, Anthropic, Voyage, Stripe, Google and the speech provider meet their published security and data terms (verified as subprocessors in T-001 and T-510).
-2. The user's own device and browser are not compromised; we limit what a compromised browser can do (short-lived extension tokens, step-up for sensitive actions) but cannot prevent it.
+2. The user's own device, browser and phone are not compromised (root or jailbreak malware on an unlocked phone is TM-APP-08, accepted at Low); we limit what a compromised browser can do (short-lived extension tokens, step-up for sensitive actions) but cannot prevent it.
 3. ATS forms are public pages; filling them in the user's own browser on their instruction is the user's action.
 4. Users are the source of truth for their own facts; we guarantee only that we add nothing beyond them.

@@ -48,10 +48,7 @@ Option 2. Option 1 blocks every sensitive action on the phone indefinitely. Opti
 
 - Sensitive actions on the phone cost one browser round trip, and use the same step-up UI and factors as the web.
 - The grant is a third signed token kind. It can't be used as an access token, which is tested in `apps/api/test/auth/mobile-step-up.test.ts`.
-- The threat register gains two mobile rows under AUT:
-  - TM-AUT-04: a stolen refresh token from a phone.
-  - TM-AUT-05: a fresh web session used to pair an attacker's phone.
-    Both residuals are Low.
+- The threat register's mobile rows TM-APP-04 (a refresh token copied from a phone) and TM-APP-12 (a fresh web session used to pair an attacker's phone) rest on these controls. Both residuals are Low.
 - `MOBILE_REDIRECT_URIS` must be set, and required in prod, before the app ships (T-902 and T-906). Until then mobile pairing is off.
 - If WorkOS later documents a native passkey verification API, a new ADR can replace point 1. The grant header and rule 8 stay the same.
 

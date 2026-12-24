@@ -88,6 +88,11 @@ export const AUDIT_ACTIONS = [
   'notify.push_unsubscribed',
   'notify.prefs_changed',
   'support.outbox.requeue',
+  /**
+   * T-810: a dead `workflow.draft` delivery moved its application to needs_you. Ids and codes only:
+   * target is the application, never the payload.
+   */
+  'outbox.dead.raised',
   /** T-708: the user edited the tailored resume or cover letter on the review screen. */
   'application.review.edit',
   'application.cover_template.approve',
@@ -181,6 +186,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'notify.push_unsubscribed': 'T-717',
   'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
+  'outbox.dead.raised': 'T-810',
   'application.review.edit': 'T-708',
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
