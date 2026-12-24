@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PrepStageSchema } from '../applications';
 import { Id, Page, PageQuery, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Interview action queue (T-506). Items come from interview-request emails (T-504): a verified
@@ -39,7 +39,7 @@ export const interviewsList = defineContract({
   path: '/v1/interviews',
   query: PageQuery,
   response: Page(InterviewItem),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const interviewsSchedule = defineContract({
@@ -49,7 +49,7 @@ export const interviewsSchedule = defineContract({
   params: Params,
   body: strict({ scheduledAt: z.iso.datetime() }),
   response: Done,
-  auth: OWNER,
+  auth: withMobile(OWNER),
 });
 
 export const interviewsThankYou = defineContract({
@@ -58,7 +58,7 @@ export const interviewsThankYou = defineContract({
   path: '/v1/interviews/:itemId/thank-you',
   params: Params,
   response: Done,
-  auth: OWNER,
+  auth: withMobile(OWNER),
 });
 
 export const interviewsDismiss = defineContract({
@@ -67,7 +67,7 @@ export const interviewsDismiss = defineContract({
   path: '/v1/interviews/:itemId/dismiss',
   params: Params,
   response: Done,
-  auth: OWNER,
+  auth: withMobile(OWNER),
 });
 
 /*
@@ -154,7 +154,7 @@ export const interviewsPrepPack = defineContract({
   path: '/v1/interviews/:itemId/prep-pack',
   params: Params,
   response: PrepPack,
-  auth: OWNER,
+  auth: withMobile(OWNER),
 });
 
 /** Rebuilds the pack for a stage (3 per item per day). Stories the user edited are kept. */
@@ -165,7 +165,7 @@ export const interviewsPrepPackRegenerate = defineContract({
   params: Params,
   body: strict({ stage: PrepStageSchema }),
   response: z.object({ itemId: Id, status: z.literal('building') }),
-  auth: OWNER,
+  auth: withMobile(OWNER),
 });
 
 const StoryParams = strict({ storyId: Id });
@@ -184,7 +184,7 @@ export const storiesEdit = defineContract({
     result: StoryText.nullable().optional(),
   }).refine((b) => Object.keys(b).length > 0, { error: 'nothing to change' }),
   response: PrepStory,
-  auth: STORY_OWNER,
+  auth: withMobile(STORY_OWNER),
 });
 
 export const storiesHide = defineContract({
@@ -193,5 +193,5 @@ export const storiesHide = defineContract({
   path: '/v1/stories/:storyId/hide',
   params: StoryParams,
   response: z.object({ storyId: Id, hidden: z.literal(true) }),
-  auth: STORY_OWNER,
+  auth: withMobile(STORY_OWNER),
 });

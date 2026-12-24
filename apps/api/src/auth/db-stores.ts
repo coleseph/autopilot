@@ -15,6 +15,7 @@ import {
   revokePairing,
   rotateRefreshToken,
   readAccountStatus,
+  readProviderUserId,
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
@@ -51,6 +52,7 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
     setLinkPending: (userId, pending) =>
       access.withUserTx(userId, (tx) => setAuthLinkPending(tx, userId, pending)),
     accountStatus: (userId) => access.withUserTx(userId, (tx) => readAccountStatus(tx, userId)),
+    providerUserIdOf: (userId) => access.withUserTx(userId, (tx) => readProviderUserId(tx, userId)),
   };
 }
 
