@@ -72,6 +72,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('admin-imports-only-support-db');
   });
 
+  it('fails when apps/mobile imports a workspace package other than contracts, core and app-client (T-903)', () => {
+    expect(cruise('bad').out).toContain('mobile-imports-only-contracts-core-app-client');
+  });
+
   it('fails when the copy-sheet service reaches the model gateway, even through another module (T-732)', () => {
     expect(cruise('bad').out).toContain('copy-sheet-never-reaches-a-model');
   });
