@@ -7,6 +7,7 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { fetchSession, type Session } from './api-session.js';
+export { SessionUnavailableError } from './api-session.js';
 import { serverDeps } from './server-api.js';
 
 export type { Session };
@@ -20,7 +21,11 @@ export function registerSessionSource(source: SessionSource): void {
   (globalThis as Holder)[KEY] = source;
 }
 
-/** Memoised per request (React `cache`): layout, page and actions share one lookup. Fail closed. */
+/**
+ * Memoised per request (React `cache`): layout, page and actions share one lookup. Fail closed: null
+ * is "no session". A rate limit or an outage throws SessionUnavailableError instead (T-801), which
+ * the app's error boundary shows as a retry state; it is never turned into a sign-out.
+ */
 export const getSession = cache(async (): Promise<Session | null> => {
   const source = (globalThis as Holder)[KEY];
   if (source) return source();

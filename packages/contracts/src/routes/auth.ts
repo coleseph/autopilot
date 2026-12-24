@@ -63,7 +63,8 @@ export const authMe = defineContract({
     aiAllowed: z.boolean(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
-  rateLimit: 'auth',
+  // Its own class (T-801): the web server looks the session up on every page render and action.
+  rateLimit: 'session',
 });
 
 export const authSignOut = defineContract({

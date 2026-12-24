@@ -85,6 +85,7 @@ import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
+import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
@@ -335,7 +336,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   };
 }
 
-/** Builds every API service. TODO(T-702): privacy revokeSessions needs a user to WorkOS id lookup. */
+/** Builds every API service. */
 export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedApi {
   const ctx = context(cfg, clients);
   const { data, logger, obs } = ctx;
@@ -404,7 +405,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     onboarding: createOnboardingService({ answers }),
-    privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
+    privacy: createPrivacyService({
+      data,
+      exports: { keys: keyring, store },
+      // T-803: a deletion request ends every other session and extension token at once.
+      revokeSessions: createSessionRevoker({ data, auth }),
+    }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     notify: createNotifyService({ data, keys: buildNotifyKeys(ctx) }),
     agents: createAgentsApiService({
