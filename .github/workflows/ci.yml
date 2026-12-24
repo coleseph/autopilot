@@ -402,6 +402,8 @@ jobs:
         run: bash tools/ci/mobile-changed.sh "$BASE" >> "$GITHUB_OUTPUT"
   mobile-test:
     needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
     if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -423,6 +425,8 @@ jobs:
         run: pnpm --filter @autopilot/mobile export:check
   mobile-android:
     needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
     if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -455,6 +459,8 @@ jobs:
           retention-days: 14
   mobile-ios:
     needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
     if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
     # harden-runner cannot block egress on macOS runners, so this job holds no secrets and only
     # read access, and it builds unsigned for the simulator.
@@ -512,15 +518,14 @@ jobs:
     steps:
       - name: Every required job succeeded
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}
           MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
-          MOBILE_RESULTS: ${{ needs.mobile-test.result }} ${{ needs.mobile-android.result }} ${{ needs.mobile-ios.result }}
         run: |
-          echo "$RESULTS"
-          # The mobile jobs are skipped on purpose when the path filter says mobile is untouched;
-          # when it says changed they must have succeeded like every other job (T-903).
-          if [ "$MOBILE_CHANGED" != "true" ]; then
-            if echo "$MOBILE_RESULTS" | grep -qE '(failure|cancelled|success)'; then exit 1; fi
-            RESULTS="${RESULTS//\"skipped\"/\"success\"}"
-          fi
-          if echo "$RESULTS" | grep -qE '"(failure|cancelled|skipped)"'; then exit 1; fi
+          echo "$NEEDS" | jq -c 'map_values(.result)'
+          # Every job but the three mobile build jobs must have succeeded: a skipped one fails.
+          if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android", ."mobile-ios") | .[].result' | grep -qvx success; then exit 1; fi
+          # Mobile jobs are skipped on purpose when the path filter says mobile is untouched, and
+          # must all succeed when it says changed (T-903).
+          want=skipped
+          if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
+          if echo "$NEEDS" | jq -r '[."mobile-test", ."mobile-android", ."mobile-ios"][].result' | grep -qvx "$want"; then exit 1; fi
