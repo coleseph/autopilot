@@ -8,7 +8,7 @@ OPEN_FROM_EARLIER = ["T-409"]
 # the simulated lists so existing assignments do not reshuffle; the watchdog assigns them (see below).
 ADDED_LATE = ["T-730", "T-731", "T-732", "T-733"]
 NO, NS = (str(int(sys.argv[1])), str(int(sys.argv[2]))) if len(sys.argv) > 2 else ("3", "5")
-done = ",".join(i['id'] for i in I if (i['wave'] < 7 and i['id'] not in OPEN_FROM_EARLIER) or i['id'] in ADDED_LATE)
+done = ",".join(i['id'] for i in I if (i['wave'] != 7 and i['id'] not in OPEN_FROM_EARLIER) or i['id'] in ADDED_LATE)
 # lanes.py is a script that reads sys.argv; run it in this process and capture what it prints.
 _buf, _argv = io.StringIO(), sys.argv
 sys.argv = ['lanes.py', NO, NS, done, '--json']

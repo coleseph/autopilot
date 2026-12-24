@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGmailApi, createGoogleOAuth, GoogleHttpError, type Fetch } from './google-http.js';
 import { applyChange, CATEGORY_LABELS, planLabelChange, undoChange } from './labels.js';
-import { htmlToText, toEmailMessage } from './mime.js';
+import { decodePart, htmlToText, MAX_ENCODED, MAX_PARTS, toEmailMessage } from './mime.js';
 import { PushRejected, verifyPush } from './push.js';
 import {
   GrantRevokedError,
@@ -149,6 +149,21 @@ describe('MIME', () => {
     const start = Date.now();
     htmlToText('<'.repeat(200_000) + '<a'.repeat(100_000));
     expect(Date.now() - start).toBeLessThan(1_000);
+  });
+  it('CO-18: decodes only a bounded prefix of a huge body part, in pure JS', () => {
+    const huge = b64('x'.repeat(3 * MAX_ENCODED));
+    const out = decodePart(huge);
+    expect(out.length).toBeLessThanOrEqual((MAX_ENCODED / 4) * 3);
+    expect(out.length).toBeGreaterThan(0);
+    expect(decodePart(undefined)).toBe('');
+  });
+  it('CO-18: walks at most MAX_PARTS parts, so a message with endless parts stays cheap', () => {
+    const parts = Array.from({ length: MAX_PARTS + 50 }, (_, i) => ({
+      mimeType: i === MAX_PARTS + 10 ? 'text/plain' : 'application/octet-stream',
+      body: { data: b64(i === MAX_PARTS + 10 ? 'too late' : 'bin') },
+    }));
+    const m = toEmailMessage({ id: 'p', threadId: 'p', labelIds: [], payload: { parts } });
+    expect(m.text).toBe('');
   });
 });
 

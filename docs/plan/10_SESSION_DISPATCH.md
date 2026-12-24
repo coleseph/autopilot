@@ -10,8 +10,8 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733 | 7 | 2 | 7 | D-21, D-23, D-24 |
-| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730 | 5 | 6 | 9 | — |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819 | 7 | 5 | 20 | D-21, D-23, D-24 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817 | 6 | 6 | 11 | — |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718 | 1 | 5 | 3 | — |
 | 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732 | 4 | 3 | 2 | — |
 | 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607 | 3 | 3 | 5 | — |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 2 with 20 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 1 with 32 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -50,6 +50,22 @@ Peak parallelism is round 2 with 20 items. Sizing the runner pool at 6–8 concu
 | T-726 | Extension: embedded application forms and pairing that survives a restart | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `apps/extension` | D-24 |
 | T-727 | Schema and repo tooling debt | Sonnet 5.5 (Opus review) | M | — | `packages/db/migrations/meta` | — |
 | T-733 | ADR: native app client contract (docs only) | Opus 5.5 | S | — | `docs/adr` | — |
+| T-801 | Session lookup no longer signs an active user out | Sonnet 5.5 (Opus review) | S | — | `apps/api/src/routing` | — |
+| T-802 | The API sees the visitor's address, not the web server's | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `apps/web/src/lib` | — |
+| T-803 | Deletion request revokes sessions; optional hooks cannot go unwired silently | Sonnet 5.5 (Opus review) | M | — | `apps/api/src/compose` | — |
+| T-804 | Web sends HSTS and reports CSP violations | Sonnet 5.5 (Opus review) | S | — | `apps/web/lib/csp` | — |
+| T-805 | Trace ids from the click to the worker to the model call | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/db/src/outbox` | — |
+| T-806 | Database: foreign-key indexes, pool wait limit and a column grant | Sonnet 5.5 (Opus review) | M | — | `packages/db/migrations` | — |
+| T-807 | One query at a time on a transaction | Sonnet 5.5 (Opus review) | S | — | `tools/eslint` | — |
+| T-808 | Coverage is measured and cannot fall | Sonnet 5.5 | M | — | `.github/workflows` | — |
+| T-809 | Browser and system tests are part of the merge gate; nightly failures reach someone | Sonnet 5.5 (Opus review) | S | — | `.github/workflows` | — |
+| T-811 | Web server actions tested against the real API | Sonnet 5.5 | M | — | `apps/web/src/app` | — |
+| T-812 | Every acceptance criterion points at a test | Sonnet 5.5 | M | — | `tools/plan` | — |
+| T-813 | Web performance budgets | Sonnet 5.5 | S | — | `apps/web/e2e` | — |
+| T-814 | Test suite speed and flake control | Sonnet 5.5 | M | — | `vitest.config` | — |
+| T-815 | Previous release runs on the new schema | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `tools/deploy` | — |
+| T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | — | `eslint.config` | — |
+| T-819 | Documentation and tooling drift | Sonnet 5.5 | S | — | `docs/plan` | — |
 
 ### Round 2
 
@@ -75,6 +91,9 @@ Peak parallelism is round 2 with 20 items. Sizing the runner pool at 6–8 concu
 | T-725 | Web data loading: parallel fetches, streaming and one API helper | Sonnet 5.5 | M | T-707 | `apps/web/lib` | — |
 | T-729 | Load and capacity baseline | Sonnet 5.5 | M | T-701, T-715 | `tools/load` | — |
 | T-730 | Phone viewport e2e for the core screens | Sonnet 5.5 | S | T-719 | `apps/web/e2e` | — |
+| T-810 | System regression pack: the journeys after the first one | Opus 5.5 | L | T-801, T-802 | `tools/system-test` | — |
+| T-816 | Mutation testing on the invariant carriers | Sonnet 5.5 (Opus review) | M | T-808 | `tools/ci` | — |
+| T-817 | The web tier logs, traces and alarms | Sonnet 5.5 (Opus review) | M | T-805 | `apps/web/src/instrumentation` | — |
 
 ### Round 3
 
@@ -214,7 +233,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 
 | Hot area | Items |
 |---|---|
-| `.github/workflows` | T-003 |
+| `.github/workflows` | T-003, T-808, T-809 |
 | `apps/*/src/main` | T-701 |
 | `apps/admin` | T-512 |
 | `apps/api/applications` | T-411, T-707 |
@@ -229,6 +248,8 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/api/profiles` | T-202 |
 | `apps/api/queue` | T-311 |
 | `apps/api/server` | T-710 |
+| `apps/api/src/compose` | T-803 |
+| `apps/api/src/routing` | T-801 |
 | `apps/api/voice` | T-209 |
 | `apps/apps-script` | T-503 |
 | `apps/extension` | T-408, T-726 |
@@ -241,14 +262,17 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/web/app/settings` | T-723 |
 | `apps/web/applications` | T-505 |
 | `apps/web/coach` | T-602 |
-| `apps/web/e2e` | T-730 |
+| `apps/web/e2e` | T-730, T-813 |
 | `apps/web/interviews` | T-506 |
 | `apps/web/jobs` | T-312 |
 | `apps/web/layout` | T-110 |
 | `apps/web/lib` | T-725 |
-| `apps/web/lib/csp` | T-731 |
+| `apps/web/lib/csp` | T-731, T-804 |
 | `apps/web/onboarding` | T-208 |
 | `apps/web/review` | T-412 |
+| `apps/web/src/app` | T-811 |
+| `apps/web/src/instrumentation` | T-817 |
+| `apps/web/src/lib` | T-802 |
 | `apps/web/today` | T-410, T-511 |
 | `apps/workers/auto-runner` | T-409 |
 | `apps/workers/coach` | T-601 |
@@ -264,8 +288,10 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/workers/workflows/dispatcher` | T-711 |
 | `apps/workers/workflows/scheduled` | T-703 |
 | `docs/adr` | T-001, T-733 |
+| `docs/plan` | T-819 |
 | `docs/security` | T-005, T-510 |
 | `docs/security/casa` | T-513 |
+| `eslint.config` | T-818 |
 | `evals` | T-113 |
 | `fixtures/ats` | T-007 |
 | `infra` | T-006 |
@@ -290,9 +316,11 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/db/discovery` | T-706 |
 | `packages/db/indexes` | T-715 |
 | `packages/db/match-repo` | T-705 |
+| `packages/db/migrations` | T-806 |
 | `packages/db/migrations/meta` | T-727 |
 | `packages/db/schema` | T-101 |
 | `packages/db/seed/titles` | T-201 |
+| `packages/db/src/outbox` | T-805 |
 | `packages/db/tx` | T-102 |
 | `packages/db/vector` | T-308 |
 | `packages/inbox/classifier` | T-502 |
@@ -308,8 +336,13 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/ui` | T-719 |
 | `root config` | T-002 |
 | `scripts/setup` | T-004 |
+| `tools/ci` | T-816 |
+| `tools/deploy` | T-815 |
+| `tools/eslint` | T-807 |
 | `tools/load` | T-729 |
-| `tools/system-test` | T-728 |
+| `tools/plan` | T-812 |
+| `tools/system-test` | T-728, T-810 |
+| `vitest.config` | T-814 |
 
 Shared-schema rule: every item that adds tables does so in its own schema module file and its own migration; migrations are timestamped; a session rebases and regenerates its migration if another landed first. Any item touching `packages/db` announces its migration in the PR title.
 

@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **29** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **29** items
-- Pure Sonnet 5.5: **50** items
-- Sonnet work that gets an Opus 5.5 review before merge: **37** items
-- Sonnet writes the code for **79 of 108** items; Opus designs or owns **58**.
+- Pure Opus 5.5: **30** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **32** items
+- Pure Sonnet 5.5: **65** items
+- Sonnet work that gets an Opus 5.5 review before merge: **48** items
+- Sonnet writes the code for **97 of 127** items; Opus designs or owns **62**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 73 Opus 5.5 sessions, 92 Sonnet 5.5 sessions, and 37 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 78 Opus 5.5 sessions, 110 Sonnet 5.5 sessions, and 48 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -186,3 +186,27 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-731 | Installable web app and service-worker CSP for push | Sonnet 5.5 (Opus review) | S | HIGH | Small, specified change; Sonnet builds, Opus reviews because the CSP is a security control. |
 | T-732 | Phone-to-desktop handoff for applying | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs the state and S3 handling; Sonnet builds. |
 | T-733 | ADR: native app client contract (docs only) | Opus 5.5 | S | MEDIUM | Security-relevant architecture decision; Opus writes it, no build. |
+
+### W8 — Audit 2 remediation: prove it, trace it, keep it fast
+
+| ID | Title | Model | Size | Priority | Why |
+|---|---|---|---|---|---|
+| T-801 | Session lookup no longer signs an active user out | Sonnet 5.5 (Opus review) | S | CRITICAL | Small and specified; Opus review because it changes an auth limit. |
+| T-802 | The API sees the visitor's address, not the web server's | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus designs who may assert a client address (a spoofable address defeats lockouts and audit); Sonnet builds. |
+| T-803 | Deletion request revokes sessions; optional hooks cannot go unwired silently | Sonnet 5.5 (Opus review) | M | HIGH | Specified by an existing design; Opus review because it touches session revocation. |
+| T-804 | Web sends HSTS and reports CSP violations | Sonnet 5.5 (Opus review) | S | MEDIUM | Small, specified; Opus review because the CSP and the public allow-list are security controls. |
+| T-805 | Trace ids from the click to the worker to the model call | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Touches the state machine and outbox signatures (invariant carriers); Opus fixes the rule, Sonnet does the mechanical sweep. |
+| T-806 | Database: foreign-key indexes, pool wait limit and a column grant | Sonnet 5.5 (Opus review) | M | HIGH | Mechanical once listed; Opus review because packages/db is an invariant carrier. |
+| T-807 | One query at a time on a transaction | Sonnet 5.5 (Opus review) | S | MEDIUM | Mechanical; Opus review of the rule because it guards the transaction helper. |
+| T-808 | Coverage is measured and cannot fall | Sonnet 5.5 | M | HIGH | Tooling with a measurable result. |
+| T-809 | Browser and system tests are part of the merge gate; nightly failures reach someone | Sonnet 5.5 (Opus review) | S | HIGH | Small workflow change; Opus review because CI gates are a security control (T-003). |
+| T-810 | System regression pack: the journeys after the first one | Opus 5.5 | L | HIGH | Needs judgement about what to assert across every boundary; same reason T-728 was Opus. |
+| T-811 | Web server actions tested against the real API | Sonnet 5.5 | M | MEDIUM | Repetitive tests over typed routes; Sonnet. |
+| T-812 | Every acceptance criterion points at a test | Sonnet 5.5 | M | HIGH | Scripted and checkable. |
+| T-813 | Web performance budgets | Sonnet 5.5 | S | MEDIUM | Mechanical measurement. |
+| T-814 | Test suite speed and flake control | Sonnet 5.5 | M | MEDIUM | Mechanical with measurable targets. |
+| T-815 | Previous release runs on the new schema | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | Opus designs the version and contract rules (a wrong rule gives false safety on the database); Sonnet builds. |
+| T-816 | Mutation testing on the invariant carriers | Sonnet 5.5 (Opus review) | M | MEDIUM | Tool setup plus targeted tests; Opus review because the new tests define the invariants. |
+| T-817 | The web tier logs, traces and alarms | Sonnet 5.5 (Opus review) | M | HIGH | Bounded; Opus review because unredacted logs are an S3 risk. |
+| T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | MEDIUM | Mechanical refactor with tests already in place. |
+| T-819 | Documentation and tooling drift | Sonnet 5.5 | S | MEDIUM | Small cleanups with checks. |

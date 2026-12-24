@@ -4,6 +4,7 @@
  * the outbox row and the audit row commit together. The checks run in the order the design fixes,
  * and every refusal carries a stable detail code and never a label or a value.
  */
+import { assertPostingNotFlagged } from './posting-flagged';
 import {
   AppError,
   type FieldIssue,
@@ -216,6 +217,8 @@ export async function reviewApprove(
   const meta = await loadDraftMeta(tx, applicationId);
   if (meta?.lastClientKey === input.clientKey) throw keyReused();
 
+  // CO-16: nothing the scam score hides can be approved; a replayed key above still answers.
+  await assertPostingNotFlagged(tx, applicationId);
   // The design's order (section 5.3): state, draft version, open needs-you, cover template.
   if (target.state !== 'awaiting_review') throw stateRefusal(target.state);
   if (meta === null) throw new AppError('not_found', 'no draft for this application yet');

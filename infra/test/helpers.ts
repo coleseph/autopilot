@@ -22,6 +22,16 @@ export const TEST_CONTEXT: Record<string, string> = {
     'arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000',
 };
 
+/** Gmail settings for both environments (CO-18: the gmail workers' resources exist only with them). */
+export const GMAIL_CONTEXT: Record<string, string> = Object.fromEntries(
+  (['dev', 'prod'] as const).flatMap((env) => [
+    [`${env}GmailClientId`, 'client-123456.apps.googleusercontent.com'],
+    [`${env}GmailPushServiceAccount`, 'push@autopilot-gmail.iam.gserviceaccount.com'],
+    [`${env}GmailPushTopic`, 'projects/autopilot-gmail/topics/gmail-changes'],
+    [`${env}GmailPushSubscription`, 'projects/autopilot-gmail/subscriptions/gmail-push'],
+  ]),
+);
+
 export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp {
   return buildApp(newApp(), (key) => context[key]);
 }

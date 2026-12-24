@@ -93,6 +93,20 @@ module.exports = {
       to: { path: `${PKG}llm-gateway/`, reachable: true },
     },
     {
+      name: 'gmail-role-imports-no-hostile-web-parsers',
+      comment:
+        'CO-18 (TM-INB-01): the gmail role opens refresh tokens and parses only email. Nothing its composition imports, directly or through other modules, may reach the crawler, ATS, resume or sources code, so a parser bug there cannot run next to the tokens.',
+      severity: 'error',
+      from: { path: '(^|/)apps/workers/src/runtime/boot-gmail\\.ts$' },
+      to: {
+        path: [
+          `${PKG}(sources|ats-core|ats-adapters|intents|files|speech|agents|documents)/`,
+          '(^|/)apps/workers/src/(resume|discovery|registry|enrich|files|auto-runner|agents|match|draft|answers)/',
+        ],
+        reachable: true,
+      },
+    },
+    {
       name: 'admin-imports-only-support-db',
       comment:
         'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',

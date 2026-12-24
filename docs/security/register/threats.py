@@ -133,7 +133,7 @@ THREATS = [
  "Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet.", ["T-405", "T-109"], "Low"),
 # --- Inbox
 ("TM-INB-01", "INB", "TB7", "I", "Gmail refresh tokens stolen from the DB or logs give full mailbox access.",
- "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened by the workers and privacy workers roles under the token context; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect. A Gmail-only decrypt role is a T-510 follow-up.", ["T-504", "T-104"], "Medium"),
+ "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened only by the Gmail-only workers role (sync, undo, disconnect) and the privacy workers (revoke on deletion), under the token context (CO-18); the general workers that crawl, fill ATS forms and parse resumes hold no statement on the key; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect.", ["T-504", "T-104"], "Low"),
 ("TM-INB-02", "INB", "TB7", "I", "Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports).",
  "Process in memory; store hashes and categories only; test asserts no body text in any sink. Sentry is not integrated yet.", ["T-504", "T-105"], "Low"),
 ("TM-INB-03", "INB", "TB7", "T", "An interview or assessment email is archived or mislabelled and the user misses it.",

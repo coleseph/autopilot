@@ -163,7 +163,7 @@ export interface WorkerWiring {
   readonly notify?: NotifyDeps;
   /** T-717: drains SES bounces and complaints into the suppression list. General service only. */
   readonly notifyEvents?: { readonly deps: EventDeps; readonly queue: QueueLike };
-  /** Mailbox sync handlers, and the polling fallback and watch renewal (`inbox.gmail_poll`). */
+  /** Mailbox sync handlers and the poll (`inbox.gmail_poll`). Only the gmail role sets it (CO-18). */
   readonly gmail?: GmailWorker;
   /**
    * Board discovery (T-301, T-714): the crawl tick and the board health pass. The runtime must carry
@@ -345,7 +345,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   };
 }
 
-/** The general role's periodic work (T-703 part 2): discovery, enrichment, inbox, billing. */
+/** Periodic work outside privacy (T-703 part 2): discovery, enrichment, billing, the Gmail poll. */
 function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const { discovery, enrich, enrichBatch, embed, gmail, billingJobs } = w;
   return {
