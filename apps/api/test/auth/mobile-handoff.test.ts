@@ -78,4 +78,31 @@ describe('T-902 hand-off sessions (T-901 section 2.3)', () => {
     expect((await me(stack, browser)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.flow_session_ended')).toHaveLength(1);
   });
+
+  it('a provider failure ending the hand-off session still gives the app its code, clears the cookies and is audited', async () => {
+    const stack = await makeStack();
+    const web = new Jar();
+    await signIn(stack, web, person(), 'passkey', { flow: 'mobile' });
+    stack.auth.provider.revokeSession = () => Promise.reject(new Error('provider down'));
+    const res = await startCode(stack, web, b64u(randomBytes(32)));
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ code: string }>().code).toEqual(expect.any(String));
+    // No cookie is left in the browser, even though the provider still holds the session.
+    expect((await me(stack, web)).statusCode).toBe(401);
+    const failed = audits(stack, 'auth.mobile.flow_session_end_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.outcome).toBe('error');
+    expect(audits(stack, 'auth.mobile.flow_session_ended')).toHaveLength(0);
+  });
+
+  it('a provider failure ending the session a step-up replaced does not fail the re-auth and is audited', async () => {
+    const stack = await makeStack();
+    const who = person();
+    const browser = new Jar();
+    await signIn(stack, browser, who, 'passkey', { flow: 'mobile' });
+    stack.auth.provider.revokeSession = () => Promise.reject(new Error('provider down'));
+    const step = await signIn(stack, browser, who, 'passkey', { stepUp: true });
+    expect(step.json<{ status: string }>().status).toBe('step_up_complete');
+    expect(audits(stack, 'auth.mobile.flow_session_end_failed')).toHaveLength(1);
+  });
 });

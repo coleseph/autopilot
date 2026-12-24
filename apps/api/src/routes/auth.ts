@@ -35,6 +35,7 @@ import {
   presentedDeviceId,
 } from '../auth/devices.js';
 import { decideLink } from '../auth/linking.js';
+import { endReplacedHandoffSession } from '../auth/mobile-handoff.js';
 import type { AuthServices } from '../auth/services.js';
 import {
   mintGrantCookie,
@@ -251,7 +252,11 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       ctx.setCookie(c.name, c.value, c.options);
       // The hand-off session this re-auth replaced has no cookie left; end it at the provider too.
       if (state.ms !== undefined && state.ms !== sid)
-        await svc.provider.revokeSession(state.ms).catch(() => undefined);
+        await endReplacedHandoffSession(svc, {
+          userId,
+          replacedSid: state.ms,
+          traceId: ctx.traceId,
+        });
       const csrf = csrfCookie(svc, sid);
       ctx.setCookie(csrf.name, csrf.value, csrf.options);
       await svc.audit.record({

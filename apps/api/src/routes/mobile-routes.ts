@@ -15,9 +15,9 @@ import {
   startMobileStepUp,
 } from '../auth/mobile-step-up.js';
 import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
+import { endHandoffSession } from '../auth/mobile-handoff.js';
 import type { AuthServices } from '../auth/services.js';
 import type { StepUpActor } from '../auth/step-up.js';
-import { clearSessionCookies } from '../auth/web-session.js';
 import type { Principal } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
 
@@ -32,40 +32,13 @@ export function registerMobileRoutes(
   s: () => AuthServices,
   webActor: (principal: Principal | null) => StepUpActor,
 ): void {
-  /**
-   * T-901 section 2.3 (built in T-902): once a hand-off code is issued, a web session that the
-   * hand-off itself created is signed out and its cookies cleared, so nothing is left in an Android
-   * Custom Tab. A session the user already had is kept. Both are audited.
-   */
-  const endHandoffSession = async (
-    ctx: {
-      principal: Principal | null;
-      traceId: string;
-      setCookie: (n: string, v: string, o?: { maxAgeSeconds?: number }) => void;
-    },
-    actor: StepUpActor,
-  ): Promise<void> => {
-    const ended = ctx.principal?.mobileFlow === true;
-    if (ended) {
-      await s().provider.revokeSession(actor.sid);
-      for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
-    }
-    await s().audit.record({
-      name: ended ? 'auth.mobile.flow_session_ended' : 'auth.mobile.flow_session_kept',
-      userId: actor.userId,
-      traceId: ctx.traceId,
-      subjectId: actor.sid,
-      outcome: 'ok',
-    });
-  };
-
   // Pairing: pair/start is a web route; token and refresh are public, like the extension's: the
   // code, the PKCE verifier and the device-key proof are the credentials.
   defineRoute(app, authMobilePairStart, {
     handler: async (ctx) => {
       const actor = webActor(ctx.principal);
       const out = await startMobilePairing(s(), actor, ctx.body);
-      await endHandoffSession(ctx, actor);
+      await endHandoffSession(s(), ctx, actor);
       return out;
     },
   });
@@ -88,7 +61,7 @@ export function registerMobileRoutes(
         ctx.body,
         ctx.traceId,
       );
-      await endHandoffSession(ctx, actor);
+      await endHandoffSession(s(), ctx, actor);
       return out;
     },
   });
