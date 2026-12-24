@@ -532,6 +532,8 @@ jobs:
     uses: ./.github/workflows/mutation.yml
     permissions:
       contents: read
+      # The select job reads the PR's labels for the floor ratchet's override.
+      pull-requests: read
       # The report job needs issues: write for the nightly run; it is skipped on PRs.
       issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work

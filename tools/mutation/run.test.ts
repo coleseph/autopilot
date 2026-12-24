@@ -3,6 +3,7 @@ import { MODULES } from './modules.ts';
 import {
   changedModules,
   check,
+  checkRatchet,
   globToRegExp,
   parseArgs,
   score,
@@ -127,16 +128,78 @@ describe('mutation run checks (T-816)', () => {
 });
 
 describe('parseArgs', () => {
-  it('keeps the first module name and drops only the --changed base', () => {
-    expect(parseArgs(['api-authz'])).toEqual({ base: undefined, named: ['api-authz'] });
+  it('keeps the first module name and drops only flag values', () => {
+    const none = { base: undefined, ratchet: undefined };
+    expect(parseArgs(['api-authz'])).toEqual({ ...none, named: ['api-authz'] });
     expect(parseArgs(['--changed', 'origin/main', '--list'])).toEqual({
+      ...none,
       base: 'origin/main',
       named: [],
     });
     expect(parseArgs(['crypto', '--changed', 'abc', 'policy'])).toEqual({
+      ...none,
       base: 'abc',
       named: ['crypto', 'policy'],
     });
-    expect(parseArgs(['--check-only'])).toEqual({ base: undefined, named: [] });
+    expect(parseArgs(['--ratchet', 'origin/main'])).toEqual({
+      ...none,
+      ratchet: 'origin/main',
+      named: [],
+    });
+    expect(parseArgs(['--check-only'])).toEqual({ ...none, named: [] });
+  });
+});
+
+describe('floors only ratchet (T-816 review of #591)', () => {
+  const modules = {
+    m: { mutate: ['packages/x/src/**/*.ts'], tests: ['packages/x/src/**/*.test.ts'] },
+    n: { mutate: ['packages/y/src/**/*.ts'], tests: ['packages/y/src/**/*.test.ts'] },
+  };
+  const entry = (original: string) => ({
+    file: 'packages/x/src/a.ts',
+    mutator: 'StringLiteral',
+    original,
+    replacement: '""',
+    reason,
+  });
+  const base = { floors: { m: 90, n: 80 }, survivors: { m: [entry("'a'")] } };
+
+  it('fails a lowered or removed floor unless the override label is on', () => {
+    const lowered = { floors: { m: 89.5 }, survivors: base.survivors };
+    expect(checkRatchet(base, lowered, [], false, modules)).toEqual([
+      'm: floor lowered 90% -> 89.5% (needs the mutation-floor-override label)',
+      'n: floor removed (needs the mutation-floor-override label)',
+    ]);
+    expect(checkRatchet(base, lowered, [], true, modules)).toEqual([]);
+    // Raising a floor, adding a module and an unchanged file all pass.
+    expect(
+      checkRatchet(
+        base,
+        { floors: { m: 95, n: 80, o: 70 }, survivors: base.survivors },
+        [],
+        false,
+        modules,
+      ),
+    ).toEqual([]);
+    // Before the tooling existed there is nothing to compare with.
+    expect(checkRatchet(null, lowered, [], false, modules)).toEqual([]);
+  });
+
+  it('fails a new survivor when the module source did not change', () => {
+    const head = { floors: base.floors, survivors: { m: [entry("'a'"), entry("'b'")] } };
+    const errs = checkRatchet(base, head, ['packages/y/src/b.ts', 'README.md'], false, modules);
+    expect(errs).toHaveLength(1);
+    expect(errs[0]).toContain("m: survivors.json adds packages/x/src/a.ts StringLiteral `'b'`");
+    expect(errs[0]).toContain('A new survivor is only legitimate when the code changed');
+    expect(errs[0]).toContain('(needs the mutation-floor-override label)');
+    // A test-only change does not count as a code change.
+    expect(checkRatchet(base, head, ['packages/x/src/a.test.ts'], false, modules)).toHaveLength(1);
+    // A change to the module's source makes the new entry legitimate.
+    expect(checkRatchet(base, head, ['packages/x/src/a.ts'], false, modules)).toEqual([]);
+    expect(checkRatchet(base, head, [], true, modules)).toEqual([]);
+    // Removing or keeping an entry never needs the label.
+    expect(checkRatchet(base, { floors: base.floors, survivors: {} }, [], false, modules)).toEqual(
+      [],
+    );
   });
 });

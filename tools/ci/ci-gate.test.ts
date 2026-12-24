@@ -84,6 +84,20 @@ describe('ci-ok needs list', () => {
     expect(gate).toContain('test "$RESULT" = success || test "$RESULT" = skipped');
   });
 
+  it('runs the mutation floor ratchet on PRs, with the override label read live (T-816)', () => {
+    const mutation = read('.github/workflows/mutation.yml');
+    const select = mutation.slice(
+      mutation.indexOf('\n  select:\n'),
+      mutation.indexOf('\n  module:\n'),
+    );
+    expect(select).toContain('pull-requests: read');
+    expect(select).toContain("if: ${{ github.event_name == 'pull_request' }}");
+    expect(select).toContain("grep -qx 'mutation-floor-override'");
+    expect(select).toContain('tools/mutation/run.ts --ratchet "$BASE"');
+    const caller = ci.slice(ci.indexOf('\n  mutation:\n'), ci.indexOf('\n  # T-809'));
+    expect(caller).toContain('pull-requests: read');
+  });
+
   it('always runs the infra job and skips only its steps when nothing under infra changed', () => {
     expect(existsInfraWorkflow()).toBe(false);
     const infra = ci.slice(ci.indexOf('\n  infra:\n'), ci.indexOf('\n  ci-ok:\n'));

@@ -7,6 +7,10 @@ name: mutation
 # whose source or guarding tests changed run, one matrix job each (AC 3: under 10 minutes); a PR that
 # touches no carrier finishes in seconds. The nightly run measures every module, and a failure opens or
 # updates one issue (tools/ci/scheduled-issue.sh).
+#
+# Floors only ratchet: on a PR, `select` fails when floors.json lowers or drops a floor, or when survivors.json
+# gains an entry for a module whose mutated source did not change. The `mutation-floor-override` label, read
+# from the API so a re-run sees it, waives both.
 on:
   workflow_call:
   schedule:
@@ -25,6 +29,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       modules: ${{ steps.pick.outputs.modules }}
     steps:
@@ -38,6 +43,18 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Floors only ratchet
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx 'mutation-floor-override'; then
+            export MUTATION_FLOOR_OVERRIDE=1
+          fi
+          node --experimental-strip-types tools/mutation/run.ts --ratchet "$BASE"
       - name: Which carrier modules changed?
         id: pick
         env:

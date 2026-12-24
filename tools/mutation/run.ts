@@ -8,6 +8,11 @@
 //   tsx tools/mutation/run.ts --check-only          re-check the last reports without running Stryker
 //   tsx tools/mutation/run.ts --record              raise floors to the measured scores (never lowers)
 //   tsx tools/mutation/run.ts --changed <base> --list   print the selected modules as a JSON array (CI matrix)
+//   tsx tools/mutation/run.ts --ratchet <base>      fail if floors.json or survivors.json loosened since <base>
+//
+// The ratchet (watchdog review of #591): a PR may not lower or drop a floor, and may not add a survivor
+// unless the module's own source changed. MUTATION_FLOOR_OVERRIDE=1, set in CI from the live
+// `mutation-floor-override` PR label, lets a reviewed PR do either.
 //
 // Reports land in reports/mutation/<module>/mutation.json. GITHUB_STEP_SUMMARY receives the table.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -167,25 +172,122 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-/** Module names and the --changed base from the command line; the base is not a module name. */
-export function parseArgs(argv: readonly string[]): { base: string | undefined; named: string[] } {
-  const changedAt = argv.indexOf('--changed');
-  const base = changedAt >= 0 ? argv[changedAt + 1] : undefined;
-  const named = argv.filter(
-    (a, i) => !a.startsWith('--') && !(changedAt >= 0 && i === changedAt + 1),
-  );
-  return { base, named };
+export const OVERRIDE_LABEL = 'mutation-floor-override';
+
+export interface Recorded {
+  readonly floors: z.infer<typeof Floors>;
+  readonly survivors: z.infer<typeof Survivors>;
 }
 
-function main(argv: string[]): number {
-  const { base, named } = parseArgs(argv);
-  for (const n of named) if (!(n in MODULES)) throw new Error(`unknown module ${n}`);
-  let selected = named.length > 0 ? named : Object.keys(MODULES);
-  if (base) {
-    const diff = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], {
+/** True when a changed path is part of what the module mutates (its source, not its tests). */
+function sourceChanged(module: string, paths: readonly string[], modules = MODULES): boolean {
+  const m = modules[module];
+  if (!m) return false;
+  const matches = (globs: readonly string[], p: string) =>
+    globs.some((g) => globToRegExp(g).test(p));
+  return paths.some((p) => matches(m.mutate, p) && !matches(m.tests, p) && !p.endsWith('.test.ts'));
+}
+
+/**
+ * The floors only ratchet up. Against the recorded files at the PR's base: a lowered or removed floor
+ * fails, and so does a survivor entry added to a module whose mutated source did not change, since a
+ * new survivor is only legitimate when the code changed. The override label waives both.
+ */
+export function checkRatchet(
+  base: Recorded | null,
+  head: Recorded,
+  changedPaths: readonly string[],
+  override: boolean,
+  modules = MODULES,
+): string[] {
+  if (!base || override) return [];
+  const errors: string[] = [];
+  const label = `(needs the ${OVERRIDE_LABEL} label)`;
+  for (const [module, b] of Object.entries(base.floors)) {
+    const h = head.floors[module];
+    if (h === undefined) errors.push(`${module}: floor removed ${label}`);
+    else if (h < b) errors.push(`${module}: floor lowered ${b}% -> ${h}% ${label}`);
+  }
+  for (const [module, entries] of Object.entries(head.survivors)) {
+    if (sourceChanged(module, changedPaths, modules)) continue;
+    const before = new Set((base.survivors[module] ?? []).map(keyOf));
+    for (const e of entries)
+      if (!before.has(keyOf(e)))
+        errors.push(
+          `${module}: survivors.json adds ${e.file} ${e.mutator} \`${squash(e.original)}\` -> \`${squash(e.replacement)}\`, but none of the module's source (${(modules[module]?.mutate ?? []).join(', ')}) changed. A new survivor is only legitimate when the code changed: write a killing test instead ${label}`,
+        );
+  }
+  return errors;
+}
+
+const VALUE_FLAGS = ['--changed', '--ratchet'];
+
+/** Module names and flag values from the command line; a flag's value is not a module name. */
+export function parseArgs(argv: readonly string[]): {
+  base: string | undefined;
+  ratchet: string | undefined;
+  named: string[];
+} {
+  const valueAt = (flag: string) => {
+    const i = argv.indexOf(flag);
+    return i >= 0 ? i + 1 : -1;
+  };
+  const values = new Set(VALUE_FLAGS.map(valueAt).filter((i) => i >= 0));
+  const at = (flag: string) => {
+    const i = valueAt(flag);
+    return i >= 0 ? argv[i] : undefined;
+  };
+  const named = argv.filter((a, i) => !a.startsWith('--') && !values.has(i));
+  return { base: at('--changed'), ratchet: at('--ratchet'), named };
+}
+
+function git(args: string[]): string {
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+}
+
+/** floors.json and survivors.json as recorded at a commit, or null where the tooling did not exist yet. */
+function recordedAt(rev: string): Recorded | null {
+  const show = (f: string) => {
+    const r = spawnSync('git', ['show', `${rev}:tools/mutation/${f}`], {
       cwd: ROOT,
       encoding: 'utf8',
     });
+    return r.status === 0 ? r.stdout : null;
+  };
+  const floors = show('floors.json');
+  const survivors = show('survivors.json');
+  if (floors === null || survivors === null) return null;
+  return {
+    floors: Floors.parse(JSON.parse(floors)),
+    survivors: Survivors.parse(JSON.parse(survivors)),
+  };
+}
+
+function ratchet(baseRef: string): number {
+  const mergeBase = git(['merge-base', baseRef, 'HEAD']).trim();
+  const head: Recorded = {
+    floors: Floors.parse(JSON.parse(readFileSync(join(HERE, 'floors.json'), 'utf8'))),
+    survivors: Survivors.parse(JSON.parse(readFileSync(join(HERE, 'survivors.json'), 'utf8'))),
+  };
+  const changed = git(['diff', '--name-only', `${mergeBase}...HEAD`])
+    .split('\n')
+    .filter(Boolean);
+  const override = process.env.MUTATION_FLOOR_OVERRIDE === '1';
+  const errors = checkRatchet(recordedAt(mergeBase), head, changed, override);
+  if (override) console.log(`mutation ratchet: waived by the ${OVERRIDE_LABEL} label`);
+  for (const e of errors) console.error(`FAIL ${e}`);
+  if (errors.length === 0)
+    console.log('mutation ratchet: no floor lowered, no unexplained new survivor');
+  return errors.length === 0 ? 0 : 1;
+}
+
+function main(argv: string[]): number {
+  const { base, ratchet: ratchetBase, named } = parseArgs(argv);
+  if (ratchetBase) return ratchet(ratchetBase);
+  for (const n of named) if (!(n in MODULES)) throw new Error(`unknown module ${n}`);
+  let selected = named.length > 0 ? named : Object.keys(MODULES);
+  if (base) {
+    const diff = git(['diff', '--name-only', `${base}...HEAD`]);
     selected = changedModules(diff.split('\n').filter(Boolean)).filter((m) => selected.includes(m));
   }
   if (argv.includes('--list')) {
