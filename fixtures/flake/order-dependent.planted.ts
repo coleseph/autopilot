@@ -1,6 +1,7 @@
 /**
  * T-814 AC 4: a planted order-dependent pair, run only by tools/flake/report.test.ts through
- * planted/vitest.config.ts. It is not a `*.test.ts` file, so no suite of the repository runs it.
+ * fixtures/flake/vitest.config.ts. It is not a `*.test.ts` file, so no suite of the repository
+ * runs it (the reporter's self-test checks every project's file list).
  *
  * "reads the shared list" passes only when "leaves an item in the shared list" has not run
  * before it in the same file, so a shuffled order fails it under some seeds and not others.

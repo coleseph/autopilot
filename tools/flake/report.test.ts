@@ -8,12 +8,18 @@ import { findFlakes, issueBody, type Run, type VitestJson } from './report.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = fileURLToPath(new URL('./report.ts', import.meta.url));
-const PLANTED_CONFIG = fileURLToPath(new URL('./planted/vitest.config.ts', import.meta.url));
-const PLANTED = 'tools/flake/planted/order-dependent.planted.ts';
+const PLANTED_CONFIG = join(ROOT, 'fixtures/flake/vitest.config.ts');
+const PLANTED = 'fixtures/flake/order-dependent.planted.ts';
 const dir = mkdtempSync(join(tmpdir(), 'flake-'));
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
+
+/** The child vitest must not see the parent's VITEST_* variables, or it acts as a worker of it. */
+const CHILD_ENV = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST'))),
+  CI: 'true',
+};
 
 function report(file: string, tests: Record<string, string>): VitestJson {
   return {
@@ -93,7 +99,7 @@ describe('flake reporter', () => {
           '--reporter=json',
           `--outputFile=${out}`,
         ],
-        { cwd: ROOT, encoding: 'utf8', env: { ...process.env, CI: 'true' } },
+        { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV },
       );
       const run: Run = { seed, report: JSON.parse(readFileSync(out, 'utf8')) as VitestJson };
       writeFileSync(out, JSON.stringify(run));
@@ -128,6 +134,21 @@ describe('flake reporter', () => {
     );
     expect(readFileSync(md, 'utf8')).toContain('planted order dependence reads the shared list');
   }, 120_000);
+
+  it('no suite of the repository runs the planted file: unit, integration, system, e2e or app-client', () => {
+    // The planted pair fails under some orders on purpose. If a normal glob picked it up, the real
+    // suite would turn flaky, so every project's file list is checked (coverage reads only
+    // apps/*/src and packages/*/src, and the repository has no mutation config).
+    const listed = execFileSync(
+      process.execPath,
+      [join(ROOT, 'node_modules/vitest/vitest.mjs'), 'list', '--filesOnly'],
+      { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV },
+    );
+    const projects = new Set([...listed.matchAll(/^\[([a-z0-9-]+)\] /gm)].map((m) => m[1]));
+    expect(projects).toEqual(new Set(['unit', 'app-client', 'e2e', 'system', 'integration']));
+    expect(listed).toContain('tools/flake/report.test.ts');
+    expect(listed).not.toContain('planted');
+  }, 60_000);
 
   it('the CLI exits 0 for runs where everything passed, and 2 with no runs', () => {
     const run = join(dir, 'clean.json');
