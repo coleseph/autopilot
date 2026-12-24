@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 17 | 2 | 55 |
-| all | 395 | 41 | 2 | 352 |
+| 8 | 74 | 18 | 2 | 54 |
+| all | 395 | 42 | 2 | 351 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -972,7 +972,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-810 AC 1 | Each journey passes from a clean database and fails when its link is broken (one mutation per journey recorded in the PR) | **untraced** |
-| T-810 AC 2 | Journeys run in at most four shards and the system gate stays under 10 minutes | **untraced** |
+| T-810 AC 2 | Journeys run in at most four shards and the system gate stays under 10 minutes | `tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > fails a file that ran nowhere, twice, or is not…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > lists the journey files in the repository, the…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > passes when each file ran in exactly one shard…<br>and 2 more |
 | T-810 AC 3 | No journey reaches a real host (egress guard) | **untraced** |
 | T-810 AC 4 | Journey 2 fails on the code as of audit 2 and passes after T-801 and T-802 | **untraced** |
 
