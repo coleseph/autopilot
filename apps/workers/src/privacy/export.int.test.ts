@@ -6,12 +6,13 @@
  */
 import { buildExportPlan, exportTempKey, fileObjectRef } from '@autopilot/core';
 import { KeyUnavailableError, UserKey } from '@autopilot/crypto';
-import { createDataAccess, encryptField, type DataAccess } from '@autopilot/db';
+import { encryptField, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
@@ -88,10 +89,7 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'privacy', { max: 4 });
     for (const id of [a, b])
       await q(
         `INSERT INTO users (id, workos_user_id, email, wrapped_dek) VALUES ($1,$2,$3, decode('aa','hex'))`,

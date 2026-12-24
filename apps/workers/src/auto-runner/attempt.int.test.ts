@@ -9,7 +9,6 @@ import {
   applyTransition,
   beginSubmitIntent,
   claimBundle,
-  createDataAccess,
   parseAttemptToken,
   settleWithToken,
   type DataAccess,
@@ -19,6 +18,7 @@ import {
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -133,10 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL ?? '').href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       U,
       'w_u',
@@ -279,6 +276,35 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
     const b = await newApp();
     expect(await run(b)).toBe('demoted');
     expect(launches).toBe(0);
+  });
+
+  it('CO-17: a target host on no vendor exact list gets no token or task, is audited and demoted', async () => {
+    reset();
+    const saved = jobId;
+    jobId =
+      (
+        await q<{ id: string }>(
+          `INSERT INTO jobs (title, company_id, board_id, external_id, canonical_url, terms_flags)
+             SELECT title, company_id, board_id, 'evil-1', 'https://evilboards.greenhouse.io/acme/jobs/1', terms_flags
+               FROM jobs WHERE id = $1 RETURNING id`,
+          [saved],
+        )
+      )[0]?.id ?? '';
+    try {
+      const id = await newApp();
+      expect(await run(id)).toBe('demoted');
+      expect(launches).toBe(0);
+      expect(await laneOf(id)).toBe('one_tap');
+      const attempts = await q('SELECT id FROM auto_attempts WHERE application_id = $1', [id]);
+      expect(attempts).toEqual([]);
+      const audit = await q<{ action: string; target_id: string; reason: string }>(
+        "SELECT action, target_id, reason FROM audit_events WHERE action = 'auto.launch_refused' AND target_id = $1",
+        [id],
+      );
+      expect(audit).toEqual([{ action: 'auto.launch_refused', target_id: id, reason: 'guard' }]);
+    } finally {
+      jobId = saved;
+    }
   });
 
   it('a launch failure counts as a failed attempt and demotes after the retry', async () => {

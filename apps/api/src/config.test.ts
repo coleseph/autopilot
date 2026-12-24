@@ -41,6 +41,7 @@ const STAGING_ENV: Record<string, string> = {
   S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents',
   CONTACT_KEYS: CONTACT,
   NOTIFY_KEYS: CONTACT,
+  EMAIL_FINGERPRINT_KEYS: CONTACT,
 };
 
 /** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */

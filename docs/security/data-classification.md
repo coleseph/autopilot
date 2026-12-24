@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-105 tables, 1150 columns: 5 S3, 74 S2, 650 S1, 421 S0.
+106 tables, 1158 columns: 5 S3, 75 S2, 656 S1, 422 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -115,6 +115,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`dbos_workflow_state`](#dbos_workflow_state) | Platform | system | no | S1 | T-107 | 30 days after completion |
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
+| [`email_fingerprints`](#email_fingerprints) | Platform | user | yes | S2 | T-510 | with the user; a contact row with its profile |
 | [`notification_unsubscribe_tokens`](#notification_unsubscribe_tokens) | Platform | system | yes | S2 | T-717 | with the user (deleted with the account) |
 | [`email_suppressions`](#email_suppressions) | Platform | system | yes | S2 | T-717 | kept indefinitely (delivery proof) |
 | [`email_soft_bounces`](#email_soft_bounces) | Platform | system | yes | S2 | T-717 | 7 days (pruned on write) |
@@ -1939,6 +1940,23 @@ Owner **user** · RLS **yes** · item T-509 · retention: until revoked or expir
 | `endpoint` | S2 |  |  |
 | `p256dh` | S2 |  |  |
 | `enc_auth_secret` | S2 | K |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### email_fingerprints
+
+Owner **user** · RLS **yes** · item T-510 · retention: with the user; a contact row with its profile
+
+CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_elsewhere().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | account \| contact |
+| `source_id` | S1 |  | profile id for a contact row; null for the account email |
+| `canon_hmac` | S2 | H | HMAC-SHA-256 under K_email_fp of the canonical email; the address is never stored |
+| `key_version` | S0 |  | K_email_fp version; rows are compared only within one version |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

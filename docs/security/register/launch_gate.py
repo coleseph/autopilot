@@ -624,7 +624,7 @@ EVIDENCE = {
     "V13.1.1": [
         {"kind": "doc", "path": "docs/legal/subprocessors.md", "heading": "Subprocessors"},
         {"kind": "doc", "path": "docs/design/T-702.md", "heading": "5.5 Security groups"},
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
     ],
     "V13.2.2": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
@@ -636,7 +636,7 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "only IAM users get in: default is off"},
     ],
     "V13.2.4": [
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
         {"kind": "test", "path": "apps/api/src/main.int.test.ts", "name": "installs the egress guard before composing: employer hosts are refused"},
         {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
     ],
@@ -879,9 +879,10 @@ CARRYOVERS = [
     # (a DUE_MILESTONES value or an ISO date).
     {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings."},
-    {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
+    {"id": "CO-17", "sourcePr": 418, "status": "done", "fixPr": 476, "owner": "O3", "dueOn": "auto-lane-on",
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
-                "the target ATS host (SNI). The Auto lane stays off until both are done."},
+                "the target ATS host (SNI). The Auto lane stays off until both are done. Image in #475; the SNI "
+                "pin is per vendor (exact hosts per vendor subnet) in #476."},
     {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
@@ -899,7 +900,7 @@ CARRYOVERS = [
     {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",
      "summary": "TM-SUP-02: provenance attestations on the service images, verified before staging and prod "
                 "promotion. TM-SUP-02 stays Medium until the first live deploy run."},
-    {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
+    {"id": "CO-24", "sourcePr": 435, "status": "done", "fixPr": 468, "owner": "S2", "dueOn": "public-beta",
      "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
     {"id": "CO-25", "sourcePr": 443, "status": "done", "fixPr": 467, "owner": "O2", "dueOn": "public-beta",
      "summary": "Derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF "
@@ -908,4 +909,7 @@ CARRYOVERS = [
     {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
                 "definition as the k >= 5 promotion rule."},
+    {"id": "CO-27", "sourcePr": 468, "status": "open", "fixPr": None, "owner": "S2", "dueOn": "public-beta",
+     "summary": "AB-06: act on the abuse.email_reuse signal (hold or cap an account that shares a mailbox); "
+                "CO-24 only flags."},
 ]

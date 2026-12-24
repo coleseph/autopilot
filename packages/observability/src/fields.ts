@@ -41,6 +41,13 @@ export const SAFE_KEYS = [
   // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
   'level',
   'forecastMicros',
+  // CO-17: auto.launch_refused. vendor is an AutoVendor or 'none'; hostHash is 16 hex characters
+  // of SHA-256 over the normalized host (never the host itself).
+  'vendor',
+  'hostHash',
+  // CO-24: email.reuse, a pair of kinds and a count bucket.
+  'pair',
+  'bucket',
   // CO-20: audit.export.* events carry the stream (audit | staff).
   'stream',
 ] as const;

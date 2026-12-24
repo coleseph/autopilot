@@ -5,18 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { FakeStripe } from '@autopilot/billing/testing';
-import {
-  applyTransition,
-  createDataAccess,
-  recordUsage,
-  type DataAccess,
-  type UsageMeter,
-} from '@autopilot/db';
+import { applyTransition, recordUsage, type DataAccess, type UsageMeter } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   insertTestSnapshot,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -66,7 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({ connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href });
+    data = await loginDataAccess(tdb, 'worker');
   }, 60_000);
   afterAll(async () => {
     await data.close();
@@ -192,12 +187,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
 
   it('the app role cannot list other users’ usage or call the meter function', async () => {
     const u = await addUser(null);
-    const err = await data
+    // The API connects as the app login; the worker facade's user transactions run as the worker.
+    const appData = await loginDataAccess(tdb, 'app', { max: 1 });
+    const err = await appData
       .withUserTx(u, (tx) => tx.execute(sql`SELECT * FROM app_billing_meter_users(10)`))
       .then(
         () => 'no error',
         (e: unknown) => String((e as { cause?: unknown }).cause ?? e),
       );
+    await appData.close();
     expect(err).toMatch(/permission denied/);
   });
 });

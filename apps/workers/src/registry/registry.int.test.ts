@@ -1,6 +1,11 @@
 /** T-304: workers adapter against real Postgres: seed, probe, retire (HAR-style fake transport). */
-import { createDataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import type { createDataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { createDiscoveryRuntime, seedFromDirectory } from '@autopilot/sources';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Readable } from 'node:stream';
@@ -21,10 +26,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
   let data: ReturnType<typeof createDataAccess>;
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
   });
   afterAll(async () => {
     await data.close();

@@ -2,8 +2,13 @@
  * T-716 `complete` against the real database: the scan request and its outbox row commit together,
  * once per file, and a file that already left `pending` queues nothing.
  */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDrizzleFilesRepo } from './drizzle-repo.js';
@@ -25,10 +30,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files.complete (database)', (
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       'wos_fcomplete',

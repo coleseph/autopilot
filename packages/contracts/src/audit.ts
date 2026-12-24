@@ -7,6 +7,8 @@ export const AUDIT_ACTIONS = [
   'auth.session.revoke',
   'auth.factor.change',
   'auth.email.change',
+  /** CO-24 (AB-06): another account holds the same mailbox. Kinds and a count bucket only. */
+  'abuse.email_reuse',
   'extension.pair',
   'extension.revoke',
   'authz.denied',
@@ -21,6 +23,8 @@ export const AUDIT_ACTIONS = [
   'data.delete',
   'auto.enable',
   'auto.disable',
+  /** CO-17: an Auto attempt's target host is not one of its vendor's exact targets; no task ran. */
+  'auto.launch_refused',
   'lane_policy.change',
   'application.submit.auto',
   /** T-704: an Auto application whose first cover letter is unapproved goes to the user's review. */
@@ -97,6 +101,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'auth.session.revoke': 'T-103',
   'auth.factor.change': 'T-103',
   'auth.email.change': 'T-103',
+  'abuse.email_reuse': 'T-510',
   'extension.pair': 'T-103',
   'extension.revoke': 'T-103',
   'authz.denied': 'T-108',
@@ -111,6 +116,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'data.delete': 'T-210',
   'auto.enable': 'T-310',
   'auto.disable': 'T-310',
+  'auto.launch_refused': 'T-409',
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
   'application.lane_demoted': 'T-704',
@@ -189,6 +195,8 @@ export const AUDIT_TARGET_TYPES = [
   'contact',
   'recommendation',
   'push_subscription',
+  /** CO-24: `<own kind>~<other kind>:<bucket>`, never a hash or an address. */
+  'email_reuse',
   'outbox',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];

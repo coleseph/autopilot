@@ -11,6 +11,7 @@ export const TEST_IMAGES = {
   web: digest('c'),
   admin: digest('d'),
   clamav: digest('e'),
+  runner: digest('f'),
 };
 
 export const TEST_CONTEXT: Record<string, string> = {

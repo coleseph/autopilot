@@ -5,8 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CredentialCipher, LocalKms, type FieldRef } from '@autopilot/crypto';
-import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { createWrappedKeyStore, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { GoogleHttpError, refreshTokenRef } from '@autopilot/inbox';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAccountDeletion, type DeletionDeps } from '../deletion.js';
@@ -107,7 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion hooks (T-701 1e)',
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({ connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href });
+    data = await loginDataAccess(tdb, 'privacy');
   }, 60_000);
   afterAll(async () => {
     await data.close();

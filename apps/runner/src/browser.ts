@@ -11,14 +11,24 @@ import {
   type Deployment,
   type GuardLogger,
 } from '@autopilot/ats-core';
-import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
+import {
+  AUTO_ASSET_DOMAINS,
+  AUTO_EGRESS_DOMAINS,
+  AUTO_VENDOR_EGRESS,
+  normalizeHost,
+  vendorForTarget,
+} from '@autopilot/contracts/auto-egress';
 import { chromium, type Browser } from 'playwright';
 import type { OpenedPage } from './run.js';
 
 /** Vendor and asset hosts a form page may load from (one source with the runner network allowlist). */
 export const ASSET_SUFFIXES: readonly string[] = AUTO_EGRESS_DOMAINS;
 
-/** True when a prod request may go ahead: https to the target host or a vendor asset host. */
+/**
+ * True when a prod request may go ahead: https to the target host, one of the target vendor's
+ * exact hosts, or a shared asset domain. The same sets as the runner network's per-vendor pin
+ * (CO-17), so the browser never asks for what the firewall would drop.
+ */
 export function prodRequestAllowed(rawUrl: string, targetHost: string): boolean {
   let url: URL;
   try {
@@ -29,9 +39,12 @@ export function prodRequestAllowed(rawUrl: string, targetHost: string): boolean 
   if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:')
     return true;
   if (url.protocol !== 'https:') return false;
-  const host = url.hostname.toLowerCase();
-  if (host === targetHost.toLowerCase().split(':')[0]) return true;
-  return ASSET_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
+  const host = normalizeHost(url.hostname);
+  if (host === undefined) return false;
+  const vendor = vendorForTarget(targetHost);
+  if (vendor === undefined) return false;
+  if (AUTO_VENDOR_EGRESS[vendor].hosts.includes(host)) return true;
+  return AUTO_ASSET_DOMAINS.some((s) => host === s || host.endsWith(`.${s}`));
 }
 
 export interface BrowserOpts {
@@ -49,6 +62,10 @@ export interface BrowserOpts {
 export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
   return chromium.launch({
     headless: true,
+    // CO-17: Fargate gives no unprivileged user namespaces, so Chromium's own sandbox cannot start.
+    // The container is the boundary: read-only root, every capability dropped, uid 65532, no AWS
+    // credentials, its own VPC (deploy/images/runner.Dockerfile, infra auto-runner.ts).
+    chromiumSandbox: false,
     ...(opts.executablePath ? { executablePath: opts.executablePath } : {}),
   });
 }

@@ -15,7 +15,9 @@
  * launcher is called outside any database transaction. State changes go through
  * `applyTransition`, so `core/state-machine` still decides what is legal.
  */
+import { createHash } from 'node:crypto';
 import type { ApplicationEvent, TransitionReason } from '@autopilot/contracts';
+import { normalizeHost, vendorForTarget } from '@autopilot/contracts/auto-egress';
 import { InvalidTransitionError } from '@autopilot/core';
 import {
   activeAttemptOf,
@@ -31,6 +33,7 @@ import {
   recordTask,
   type DataAccess,
 } from '@autopilot/db';
+import { writeAudit, type Logger } from '@autopilot/observability';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -55,6 +58,8 @@ export interface AutoRunnerDeps {
   /** Reads the global `auto.kill` switch; a read error counts as on. */
   readonly autoKilled?: () => Promise<boolean>;
   readonly now?: () => Date;
+  /** Gets one `auto.launch_refused` line per refused target (vendor and a host hash only). */
+  readonly logger?: Pick<Logger, 'warn'>;
 }
 
 /** Durable-execution hooks: the workflow passes DBOS steps and sleeps, tests pass plain calls. */
@@ -143,6 +148,14 @@ async function move(
   );
 }
 
+/** 16 hex characters of SHA-256 over the normalized host: joins log lines without the host. */
+export function hostHash(host: string): string {
+  return createHash('sha256')
+    .update(normalizeHost(host) ?? host.toLowerCase())
+    .digest('hex')
+    .slice(0, 16);
+}
+
 async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
   try {
     if (deps.autoKilled) return await deps.autoKilled();
@@ -178,6 +191,25 @@ async function launchAttempt(
   if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
   if (!state.allowed) {
     await move(deps, ctl, input, `demote_policy_${String(n)}`, 'demote_lane', 'lane_policy');
+    return { kind: 'skip', why: 'demoted' };
+  }
+  // CO-17: the task runs in its vendor's subnets, which reach only that vendor's exact hosts. A
+  // host on no vendor's exact target list never gets a token or a task: audit it and demote.
+  if (vendorForTarget(state.host) === undefined) {
+    await move(deps, ctl, input, `pin_refused_${String(n)}`, 'demote_lane', 'lane_policy', (tx) =>
+      writeAudit(tx, {
+        userId: input.userId,
+        actor: 'system:auto_runner',
+        action: 'auto.launch_refused',
+        target: { type: 'application', id: input.applicationId },
+        reason: 'guard',
+      }),
+    );
+    deps.logger?.warn('auto.launch_refused', {
+      applicationId: input.applicationId,
+      vendor: 'none',
+      hostHash: hostHash(state.host),
+    });
     return { kind: 'skip', why: 'demoted' };
   }
   // One step: issue the token, start the task, remember it. The token stays inside this step.

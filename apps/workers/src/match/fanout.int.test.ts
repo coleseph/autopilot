@@ -3,8 +3,13 @@
  * batches of 500, one statement per batch, never one transaction per profile or per job. A second
  * run in the same hour adds nothing.
  */
-import { createDataAccess, type DataAccess, type Tx } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess, type Tx } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMatchFanout } from './fanout.js';
 
@@ -52,10 +57,7 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out at scale (T-705 AC 3)
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 2 });
     await tdb.pool.query(
       `INSERT INTO users (workos_user_id, email, last_active_at)
        SELECT 'w_scale_' || g, 'scale' || g || '@x.test', now() FROM generate_series(1, 10000) g`,

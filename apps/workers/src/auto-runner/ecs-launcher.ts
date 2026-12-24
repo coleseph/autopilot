@@ -6,6 +6,11 @@
  * `environmentFiles`; the task execution role reads it once at start. Release stops the task and
  * deletes EVERY version of the file (the bucket is versioned). Tasks are tagged at RunTask, which
  * is what lets the launcher's IAM stop only runner tasks (never an API or worker task).
+ *
+ * CO-17: an attempt runs only in its vendor's runner subnets, which the Network Firewall lets reach
+ * only that vendor's exact hosts. The vendor comes from the target host by exact membership in the
+ * vendor's target list (lowercased, trailing dot stripped, never a suffix match); any other host is
+ * refused before anything is written or started.
  */
 import {
   DescribeTasksCommand,
@@ -19,9 +24,20 @@ import {
   PutObjectCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
+import { vendorForTarget, type AutoVendor } from '@autopilot/contracts/auto-egress';
 import type { RunnerLauncher } from './attempt.js';
 
 export const RUNNER_TAG = { key: 'autopilot:role', value: 'auto-runner' } as const;
+/** Second tag: which vendor's subnets the task ran in (audit and the flow-log join). */
+export const VENDOR_TAG_KEY = 'autopilot:vendor';
+
+/** The target host is not one of any vendor's exact targets: nothing was written or started. */
+export class LaunchRefusedError extends Error {
+  constructor() {
+    super('the target host is not an Auto vendor target');
+    this.name = 'LaunchRefusedError';
+  }
+}
 export const HANDOFF_PREFIX = 'attempts/';
 const CONTAINER = 'runner';
 
@@ -29,7 +45,8 @@ export interface EcsLauncherConfig {
   readonly cluster: string;
   /** The task definition family (the latest active revision runs). */
   readonly taskDefinition: string;
-  readonly subnets: readonly string[];
+  /** Each vendor's runner subnet ids (infra RunnerNetwork.vendorSubnets). */
+  readonly subnetsByVendor: Readonly<Record<AutoVendor, readonly string[]>>;
   readonly securityGroups: readonly string[];
   readonly bucket: string;
   /** KMS key the hand-off bucket encrypts with (S3 SSE-KMS). */
@@ -67,6 +84,9 @@ export function createEcsLauncher(deps: EcsLauncherDeps): RunnerLauncher {
   const { config } = deps;
   return {
     async launch(req) {
+      const vendor = vendorForTarget(req.targetHost);
+      const subnets = vendor === undefined ? [] : config.subnetsByVendor[vendor];
+      if (vendor === undefined || subnets.length === 0) throw new LaunchRefusedError();
       const key = keyFor(req.attemptId);
       await deps.s3.send(
         new PutObjectCommand({
@@ -89,10 +109,13 @@ export function createEcsLauncher(deps: EcsLauncherDeps): RunnerLauncher {
             count: 1,
             // An attempt id (a UUID) fits ECS's 36-character limit and ties the task to its file.
             startedBy: req.attemptId,
-            tags: [{ key: RUNNER_TAG.key, value: RUNNER_TAG.value }],
+            tags: [
+              { key: RUNNER_TAG.key, value: RUNNER_TAG.value },
+              { key: VENDOR_TAG_KEY, value: vendor },
+            ],
             networkConfiguration: {
               awsvpcConfiguration: {
-                subnets: [...config.subnets],
+                subnets: [...subnets],
                 securityGroups: [...config.securityGroups],
                 assignPublicIp: 'DISABLED',
               },

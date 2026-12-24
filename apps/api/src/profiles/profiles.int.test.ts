@@ -8,13 +8,14 @@ import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createFilesService } from '../files/service';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
-import { applications, createDataAccess, type DataAccess } from '@autopilot/db';
+import { applications, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
   TEST_TERMS_FLAGS,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -84,7 +85,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href, max: 8 });
+    data = await loginDataAccess(tdb, 'app', { max: 8 });
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],

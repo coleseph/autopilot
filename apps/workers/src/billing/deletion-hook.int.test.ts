@@ -5,8 +5,13 @@
 import { randomUUID } from 'node:crypto';
 import type { StripeSubscriptionSnapshot } from '@autopilot/billing';
 import { FakeStripe } from '@autopilot/billing/testing';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stripeDeletionHook } from './deletion-hook.js';
 
@@ -41,7 +46,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 Stripe deletion hook', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({ connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href });
+    data = await loginDataAccess(tdb, 'worker');
   }, 60_000);
   afterAll(async () => {
     await data.close();

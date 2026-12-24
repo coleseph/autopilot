@@ -409,6 +409,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       VOYAGE_API_KEY: 'pa-' + 'a'.repeat(24),
       SESSION_SECRET: b64,
       NOTIFY_KEYS: `1:${b64}`,
+      EMAIL_FINGERPRINT_KEYS: `1:${b64}`,
       GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
     };
     const gmail = {

@@ -2,8 +2,13 @@
  * T-707 on real Postgres: keyset pagination (50 a page, stable across rows that share a timestamp),
  * filters, isolation between users, and the detail view's timeline, emails and strength parts.
  */
-import { InvalidCursorError, createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { InvalidCursorError, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApplicationsService } from './service';
@@ -20,10 +25,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-707 applications list and detail'
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
