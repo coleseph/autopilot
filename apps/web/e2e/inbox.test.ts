@@ -54,7 +54,14 @@ describe('inbox (T-723)', () => {
         const body = raw === '' ? undefined : (JSON.parse(raw) as unknown);
         if (body !== undefined) bodies.push(body);
         if (url === '/v1/auth/me') {
-          send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+          send(200, {
+            userId: USER,
+            audience: 'web',
+            stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: { ask: false, answer: 'declined', version: 1 },
+            linkPending: false,
+          });
         } else if (url === '/v1/inbox/gmail' && req.method === 'GET') {
           send(200, view());
         } else if (url === '/v1/inbox/gmail/connect' && req.method === 'POST') {

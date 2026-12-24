@@ -176,6 +176,7 @@ Give the app the same look as web without copying values. Generate a typed token
 - [ ] Token check fails when CSS changes and the native file does not
 - [ ] Each component has light, dark and 200% text screenshots
 - [ ] Every control exposes a role, a label and a state to screen readers
+- [ ] The `mobile-ios` workflow (split out of ci.yml by T-903 because of macOS runner capacity) has been green for ten consecutive nightly runs, and is then added back to `ci-ok`'s needs in ci.yml (with its skip rule in the ci-ok step and tools/ci/ci-gate.test.ts)
 
 **Tests:** React Native Testing Library; Screenshot tests through react-native-web in Playwright; Contrast test reused from tokens.test.ts.
 

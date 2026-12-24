@@ -1,6 +1,8 @@
 /** Replays scripted transcripts (design section 4). Records calls so tests can assert cleanup. */
 import {
   assertStartable,
+  requireSttConsent,
+  type SttConsentPort,
   type SpeechToText,
   type SttFailure,
   type SttPoll,
@@ -18,6 +20,8 @@ export interface FakeSttOptions {
   readonly runningPolls?: number;
   /** What a job returns; defaults to a short fluent answer. */
   readonly transcript?: (job: SttStart) => FakeTranscript | SttFailure;
+  /** When set, `start` enforces consent exactly as the real adapter does. */
+  readonly consent?: SttConsentPort;
 }
 
 const word = (text: string, startMs: number): SttWord => ({
@@ -41,11 +45,11 @@ export class FakeSpeechToText implements SpeechToText {
 
   constructor(private readonly opts: FakeSttOptions = {}) {}
 
-  start(job: SttStart): Promise<void> {
+  async start(job: SttStart): Promise<void> {
     assertStartable(job);
+    if (this.opts.consent !== undefined) await requireSttConsent(this.opts.consent, job.object.key);
     this.started.push(job);
     this.jobs.set(job.jobId, { job, polls: 0 });
-    return Promise.resolve();
   }
 
   poll(jobId: string): Promise<SttPoll> {

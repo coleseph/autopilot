@@ -12,6 +12,8 @@ export {
   type RouteSpendCounter,
 } from './budget.js';
 export { createMemoryCache, type ResponseCache } from './cache.js';
+export { requireConsent, type ConsentPort } from './consent.js';
+export { createDbConsent, type DbConsentOptions } from './db-consent.js';
 export {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,

@@ -34,6 +34,8 @@ async function main(): Promise<void> {
     s3,
     outputBucket: bucket,
     kmsKeyId,
+    // Polly-made audio of a script and a random test user id: no real person's data is sent.
+    consent: { isGranted: () => Promise.resolve(true) },
   });
   const testUser = randomUUID();
   const keys: string[] = [];

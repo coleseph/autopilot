@@ -2,14 +2,7 @@
  * T-901 part 1: mobile pairing, tokens and the device-bound refresh (docs/design/T-901.md T1-T7).
  * Mirrors extension.test.ts, plus the refresh proof (T2b) and audience separation (T4).
  */
-import {
-  createHash,
-  generateKeyPairSync,
-  randomBytes,
-  randomUUID,
-  sign,
-  type KeyObject,
-} from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { MOBILE_ACCESS_TTL_S } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { signJwt } from '../../src/auth/jwt';
@@ -18,100 +11,23 @@ import { revokePairedDevice } from '../../src/auth/pairing-tokens';
 import { NO_FLOORS, type Floors } from '../../src/auth/not-before';
 import { EXTENSION_AUDIENCE, MOBILE_AUDIENCE } from '../../src/auth/services';
 import { MOBILE_REDIRECT_URI } from '../auth-helpers';
+import { errorCode, Jar, makeStack, person, request, signIn, signInWithStepUp } from './flow';
 import {
-  errorCode,
-  Jar,
-  makeStack,
-  person,
-  request,
-  signIn,
-  signInWithStepUp,
-  type Stack,
-} from './flow';
-
-const b64u = (b: Buffer) => b.toString('base64url');
-const enc = (o: unknown) => b64u(Buffer.from(JSON.stringify(o)));
-const challengeOf = (verifier: string) => b64u(createHash('sha256').update(verifier).digest());
-const HTU = 'https://api.autopilot.test/v1/auth/mobile/refresh';
-const ISSUER = 'https://api.autopilot.test';
-
-interface Tokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
-}
-
-interface Device {
-  readonly privateKey: KeyObject;
-  readonly jwk: { kty: 'EC'; crv: 'P-256'; x: string; y: string };
-}
-
-/** A phone's hardware key, simulated: a P-256 pair whose private half never leaves the test. */
-function newDevice(): Device {
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  const { x, y } = publicKey.export({ format: 'jwk' });
-  return { privateKey, jwk: { kty: 'EC', crv: 'P-256', x: x ?? '', y: y ?? '' } };
-}
-
-function proofWith(
-  key: KeyObject,
-  claims: Record<string, unknown>,
-  header: Record<string, unknown> = { typ: 'dpop+jwt', alg: 'ES256' },
-): string {
-  const h = enc(header);
-  const b = enc(claims);
-  const sig = sign('sha256', Buffer.from(`${h}.${b}`), { key, dsaEncoding: 'ieee-p1363' });
-  return `${h}.${b}.${b64u(sig)}`;
-}
-
-const claimsAt = (stack: Stack, over: Record<string, unknown> = {}) => ({
-  jti: b64u(randomBytes(16)),
-  htm: 'POST',
-  htu: HTU,
-  iat: Math.floor(stack.auth.now() / 1000),
-  ...over,
-});
-
-const proof = (stack: Stack, device: Device, over: Record<string, unknown> = {}) =>
-  proofWith(device.privateKey, claimsAt(stack, over));
-
-const refresh = (stack: Stack, token: string, dpop?: string) =>
-  request(stack, new Jar(), 'POST', '/v1/auth/mobile/refresh', {
-    body: { refreshToken: token },
-    ...(dpop === undefined ? {} : { headers: { dpop } }),
-  });
-
-async function startCode(stack: Stack, web: Jar, verifier: string) {
-  return request(stack, web, 'POST', '/v1/auth/mobile/pair/start', {
-    body: {
-      codeChallenge: challengeOf(verifier),
-      redirectUri: MOBILE_REDIRECT_URI,
-      deviceLabel: 'iPhone',
-    },
-  });
-}
-
-/** Pair a phone through the full flow: a fresh web sign-in approves, the app exchanges. */
-async function pairPhone(stack: Stack, who = person(), installationId = randomUUID()) {
-  const web = new Jar();
-  await signIn(stack, web, who, 'passkey');
-  const verifier = b64u(randomBytes(32));
-  const start = await startCode(stack, web, verifier);
-  expect(start.statusCode).toBe(200);
-  const { code } = start.json<{ code: string }>();
-  const device = newDevice();
-  const ex = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/token', {
-    body: { code, codeVerifier: verifier, installationId, devicePublicJwk: device.jwk },
-  });
-  expect(ex.statusCode).toBe(200);
-  return { tokens: ex.json<Tokens>(), device, code, verifier, web, installationId };
-}
-
-const me = (stack: Stack, bearer: string) =>
-  request(stack, new Jar(), 'GET', '/v1/auth/me', { bearer });
-
-const audits = (stack: Stack, name: string) =>
-  stack.auth.audit.events.filter((e) => e.name === name);
+  b64u,
+  challengeOf,
+  HTU,
+  ISSUER,
+  newDevice,
+  proofWith,
+  claimsAt,
+  proof,
+  refresh,
+  startCode,
+  pairPhone,
+  me,
+  audits,
+  type Tokens,
+} from './mobile-flow';
 
 describe('T-901 mobile pairing (PKCE, single use, fresh sign-in)', () => {
   it('pairs with a fresh sign-in and the token resolves to the mobile audience', async () => {

@@ -200,6 +200,24 @@ for gap in secdocs.vendor_gaps((secdocs.REPO / "pnpm-lock.yaml").read_text(encod
     err(f"S5: {gap}")
 pending = [r["name"] for r in subs if r.get("adr") is None]
 
+# S7: the AI consent disclosure and its version (T-924, docs/design/T-924.md D2)
+_aic = d["aic"]
+if not isinstance(_aic.AI_CONSENT_VERSION, int) or _aic.AI_CONSENT_VERSION < 1:
+    err("S7: AI_CONSENT_VERSION must be a positive integer")
+elif _aic.AI_CONSENT_VERSION not in _aic.AI_CONSENT_DIGESTS:
+    err(f"S7: AI_CONSENT_DIGESTS has no entry for version {_aic.AI_CONSENT_VERSION}")
+elif _aic.AI_CONSENT_DIGESTS[_aic.AI_CONSENT_VERSION] != secdocs.ai_disclosure_digest(d):
+    err("S7: the AI consent disclosure changed but AI_CONSENT_VERSION did not; bump the version and add its "
+        f"digest {secdocs.ai_disclosure_digest(d)} to AI_CONSENT_DIGESTS (or, for a wording-only change, replace the "
+        "current version's digest)")
+if sorted(_aic.AI_CONSENT_DIGESTS) != list(range(1, max(_aic.AI_CONSENT_DIGESTS, default=0) + 1)):
+    err("S7: AI_CONSENT_DIGESTS must hold every version from 1 to the current one")
+if not any(r.get("ai") for r in subs):
+    err("S7: no subprocessor row is flagged ai")
+for r in subs:
+    if r.get("ai") and set(r["ai"]) != {"provider", "does"}:
+        err(f"S7: {r['name']}: ai must be exactly provider and does")
+
 # S6: counsel review record shape (G4)
 rv_path = secdocs.REPO / "docs/legal/review.json"
 try:

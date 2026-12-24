@@ -100,6 +100,10 @@ export const AUDIT_ACTIONS = [
   'application.skip',
   /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
   'application.email_outcome',
+  /** T-924: the user's answer to the AI disclosure. Target is the disclosure version, the reason names the client. */
+  'ai_consent.grant',
+  'ai_consent.decline',
+  'ai_consent.withdraw',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -188,6 +192,9 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.approve': 'T-708',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
+  'ai_consent.grant': 'T-924',
+  'ai_consent.decline': 'T-924',
+  'ai_consent.withdraw': 'T-924',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -215,6 +222,8 @@ export const AUDIT_TARGET_TYPES = [
   'outbox',
   /** T-728 email outcomes: our own email_events uuid, never Gmail's message id. */
   'email_event',
+  /** T-924: `v<disclosure version>`; never the disclosure text. */
+  'ai_consent',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
@@ -233,6 +242,10 @@ export const AUDIT_REASONS = [
   'guard',
   /** The extension read a file to fill a form (T-704 §8): tells extension reads from web ones. */
   'extension_fill',
+  /** T-924: which client showed the AI disclosure. */
+  'client_web',
+  'client_ios',
+  'client_android',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

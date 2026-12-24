@@ -3,6 +3,7 @@
  * recall, hard filters, knockouts, idempotent upserts, the profile ownership check, and DBOS
  * checkpoints that hold no user data (TM-DB-06). Part 3: the rerank step over a scripted model.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import {
   enqueueMatchRefresh,
@@ -66,6 +67,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let lanes: ReturnType<typeof registerMatchProfile>;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
+    consent: allowAllConsent(),
     transport: createReplayEmbeddingTransport(),
     ledger: createMemoryLedger(),
   });
@@ -196,6 +198,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: scriptedRerank(modelRequests),
       ledger: createMemoryLedger(),
     });
