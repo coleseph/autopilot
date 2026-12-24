@@ -17,7 +17,7 @@ import { sanitizeSpanAttributes } from './tracing.js';
 import { bindDbMetrics } from './db-metrics.js';
 
 export interface TracingOptions {
-  service: 'api' | 'workers' | 'web' | 'extension';
+  service: 'api' | 'workers' | 'web' | 'extension' | 'ops' | 'admin';
   version?: string;
   exporter?: SpanExporter;
 }

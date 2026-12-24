@@ -6,10 +6,10 @@
  * scope `discovery`, like the dedupe pass. Only signal codes are stored, logged and counted.
  */
 import { applyAutoFlag, listScamCandidates, markScamScored, type DataAccess } from '@autopilot/db';
-import { currentTraceId, defineCounter } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { defineCounter } from '@autopilot/observability';
 import { scamScore } from './scam.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const postingAutoFlags = defineCounter({
   name: 'posting.auto_flags',
   description: 'Automatic scam flags by result',
@@ -45,7 +45,7 @@ export async function runScamPass(
       {
         scope: 'discovery',
         reason: 'score postings for scam signals',
-        traceId: currentTraceId() ?? randomUUID(),
+        trace: currentOrigin(),
       },
       async (tx) => {
         const jobs = await listScamCandidates(tx, batch);

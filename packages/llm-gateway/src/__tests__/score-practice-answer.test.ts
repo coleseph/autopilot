@@ -5,7 +5,7 @@
  */
 import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import {
@@ -16,6 +16,9 @@ import {
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 interface InjectionCase {
   name: string;
   input: Record<string, unknown>;

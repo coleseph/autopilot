@@ -103,6 +103,7 @@ export interface AuthEvent {
   readonly name: AuthEventName;
   /** Our user id; null when the account is unknown. */
   readonly userId: string | null;
+  /** Not written by the DB sink: its trace id comes from the origin in scope (T-805). */
   readonly traceId: string;
   /** Session id or pairing id; never a token. */
   readonly subjectId?: string;

@@ -8,9 +8,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runDedupePass } from './pass.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const TEXT = (n: number) =>
   Array.from(
     { length: 30 },

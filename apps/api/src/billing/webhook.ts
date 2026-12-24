@@ -4,7 +4,7 @@
  * never used as state: the sync re-fetches the customer from Stripe, so a replayed or reordered
  * event cannot grant anything.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   eventCustomerId,
   StripeEventEnvelope,
@@ -86,17 +86,24 @@ export function createStripeWebhook(opts: StripeWebhookOptions) {
       stripeCreated: new Date(e.created * 1000),
       customerId,
     };
-    const traceId = `stripe:${randomUUID()}`;
     const userId =
       customerId === null
         ? null
         : await opts.data.withSystemTx(
-            { scope: 'billing_customer_lookup', reason: 'route a Stripe webhook', traceId },
+            {
+              scope: 'billing_customer_lookup',
+              reason: 'route a Stripe webhook',
+              trace: currentOrigin(),
+            },
             (tx) => lookupBillingCustomer(tx, customerId),
           );
     if (userId === null || !SYNC_EVENT_TYPES.has(e.type)) {
       const fresh = await opts.data.withSystemTx(
-        { scope: 'billing_customer_lookup', reason: 'store a Stripe webhook', traceId },
+        {
+          scope: 'billing_customer_lookup',
+          reason: 'store a Stripe webhook',
+          trace: currentOrigin(),
+        },
         (tx) => recordStripeEvent(tx, record),
       );
       if (fresh && userId === null && customerId !== null)
@@ -109,7 +116,7 @@ export function createStripeWebhook(opts: StripeWebhookOptions) {
     // Store and queue together for the user. The outbox key is the event id: a replay is a no-op,
     // and every later event queues its own sync (never collapsed into one that already ran).
     return opts.data.withSystemTx(
-      { scope: 'billing_sync', userId, reason: 'queue a billing sync', traceId },
+      { scope: 'billing_sync', userId, reason: 'queue a billing sync', trace: currentOrigin() },
       async (tx) => {
         const fresh = await recordStripeEvent(tx, record);
         await enqueueOutbox(tx, {

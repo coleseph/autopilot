@@ -54,7 +54,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { isLlmError, parseResume, type Gateway } from '@autopilot/llm-gateway';
-import { currentOrigin, currentTraceId, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
@@ -129,7 +129,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
         scope: 'workflow_step',
         userId: input.userId,
         reason: `workflow ${DBOS.workflowID ?? ''} resume_import.${name}`.trim(),
-        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+        trace: currentOrigin(),
       },
       fn,
     );
@@ -352,7 +352,7 @@ export function registerResumeImportPurge(
             scope: 'workflow_step',
             userId,
             reason: `workflow ${DBOS.workflowID ?? ''} resume_import.purge`.trim(),
-            traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+            trace: currentOrigin(),
           },
           (tx) => purgeStagedImportText(tx, importId),
         ),

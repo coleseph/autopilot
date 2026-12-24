@@ -4,7 +4,7 @@
  * checkpoints that hold no user data (TM-DB-06). Part 3: the rerank step over a scripted model.
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { originIt } from '@autopilot/observability/testing';
+import { originHook, originIt } from '@autopilot/observability/testing';
 import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import {
@@ -130,94 +130,97 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   const rows = (profileId: string, userId = A) =>
     data.withUserTx(userId, (tx) => listMatches(tx, userId, profileId));
 
-  beforeAll(async () => {
-    tdb = await createTestDatabase();
-    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = await loginDataAccess(tdb, 'worker', { max: 4 });
-    for (const [id, n] of [
-      [A, 'a'],
-      [B, 'b'],
-    ] as const)
-      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
-        id,
-        `w_${n}${id.slice(0, 6)}`,
-        `${n}@x.test`,
-      ]);
-    const fam = await one(
-      "INSERT INTO title_families (name, track) VALUES ('T-309 family', 'tech') RETURNING id",
-    );
-    titleBackend = await one(
-      "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Backend Engineer', 'backend engineer', $1) RETURNING id",
-      [fam],
-    );
-    titleOther = await one(
-      "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Platform Engineer', 'platform engineer', $1) RETURNING id",
-      [fam],
-    );
-    const senior = await one(
-      "INSERT INTO seniority_levels (key, label, rank) VALUES ('senior', 'Senior', 3) ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label RETURNING id",
-    );
-    profileA = await one(
-      "INSERT INTO profiles (user_id, name, is_default) VALUES ($1, 'Backend', true) RETURNING id",
-      [A],
-    );
-    await q(
-      'INSERT INTO profile_titles (user_id, profile_id, title_id, seniority_level_id) VALUES ($1, $2, $3, $4)',
-      [A, profileA, titleBackend, senior],
-    );
-    await q(
-      `INSERT INTO profile_preferences (user_id, profile_id, comp_floor, comp_target, comp_currency,
+  beforeAll(
+    originHook(async () => {
+      tdb = await createTestDatabase();
+      const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
+      data = await loginDataAccess(tdb, 'worker', { max: 4 });
+      for (const [id, n] of [
+        [A, 'a'],
+        [B, 'b'],
+      ] as const)
+        await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+          id,
+          `w_${n}${id.slice(0, 6)}`,
+          `${n}@x.test`,
+        ]);
+      const fam = await one(
+        "INSERT INTO title_families (name, track) VALUES ('T-309 family', 'tech') RETURNING id",
+      );
+      titleBackend = await one(
+        "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Backend Engineer', 'backend engineer', $1) RETURNING id",
+        [fam],
+      );
+      titleOther = await one(
+        "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Platform Engineer', 'platform engineer', $1) RETURNING id",
+        [fam],
+      );
+      const senior = await one(
+        "INSERT INTO seniority_levels (key, label, rank) VALUES ('senior', 'Senior', 3) ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label RETURNING id",
+      );
+      profileA = await one(
+        "INSERT INTO profiles (user_id, name, is_default) VALUES ($1, 'Backend', true) RETURNING id",
+        [A],
+      );
+      await q(
+        'INSERT INTO profile_titles (user_id, profile_id, title_id, seniority_level_id) VALUES ($1, $2, $3, $4)',
+        [A, profileA, titleBackend, senior],
+      );
+      await q(
+        `INSERT INTO profile_preferences (user_id, profile_id, comp_floor, comp_target, comp_currency,
          locations, work_modes, relocation_ok, visa_sponsorship_needed)
        VALUES ($1, $2, 150000, 190000, 'USD', '[]'::jsonb, ARRAY['remote','hybrid'], false, true)`,
-      [A, profileA],
-    );
-    for (const s of ['Python', 'PostgreSQL', 'Kubernetes', SKILL_MARKER])
-      await q('INSERT INTO skills (user_id, name) VALUES ($1, $2)', [A, s]);
+        [A, profileA],
+      );
+      for (const s of ['Python', 'PostgreSQL', 'Kubernetes', SKILL_MARKER])
+        await q('INSERT INTO skills (user_id, name) VALUES ($1, $2)', [A, s]);
 
-    await addJob('good', { titleId: titleBackend });
-    await addJob('knockout', { titleId: titleBackend, knockout: 'no_sponsorship' });
-    await addJob('lowpay', { titleId: titleBackend, compMax: 120_000 });
-    await addJob('closed', { titleId: titleBackend, closed: true });
-    await addJob('unrelated', { titleId: titleOther, reqs: ['Swift'] });
-    // A job under another title whose vector equals the profile's query vector: vector recall only.
-    const vecJob = await addJob('vector', { titleId: titleOther });
-    const [vec] = (
-      await embedder.embed(
-        'userQuery',
-        { userId: A },
-        [
-          profileQueryText(
-            ['Backend Engineer'],
-            ['Kubernetes', 'PostgreSQL', 'Python', SKILL_MARKER],
-          ),
-        ],
-        'query',
-      )
-    ).vectors;
-    await q(
-      'INSERT INTO job_embeddings (job_id, model, vector, content_hash) VALUES ($1, $2, $3::vector, $4)',
-      [vecJob, EMBEDDING_MODEL, `[${(vec ?? []).join(',')}]`, 'h'],
-    );
+      await addJob('good', { titleId: titleBackend });
+      await addJob('knockout', { titleId: titleBackend, knockout: 'no_sponsorship' });
+      await addJob('lowpay', { titleId: titleBackend, compMax: 120_000 });
+      await addJob('closed', { titleId: titleBackend, closed: true });
+      await addJob('unrelated', { titleId: titleOther, reqs: ['Swift'] });
+      // A job under another title whose vector equals the profile's query vector: vector recall only.
+      const vecJob = await addJob('vector', { titleId: titleOther });
+      const [vec] = (
+        await embedder.embed(
+          'userQuery',
+          { userId: A },
+          [
+            profileQueryText(
+              ['Backend Engineer'],
+              ['Kubernetes', 'PostgreSQL', 'Python', SKILL_MARKER],
+            ),
+          ],
+          'query',
+        )
+      ).vectors;
+      await q(
+        'INSERT INTO job_embeddings (job_id, model, vector, content_hash) VALUES ($1, $2, $3::vector, $4)',
+        [vecJob, EMBEDDING_MODEL, `[${(vec ?? []).join(',')}]`, 'h'],
+      );
 
-    configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
-    workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
-    const gateway = createGateway({
-      consent: allowAllConsent(),
-      transport: scriptedRerank(modelRequests),
-      ledger: createMemoryLedger(),
-    });
-    reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
-    lanes = registerMatchProfile(
-      {
-        data,
-        embedder,
-        now: () => NOW,
-        lane: { autoAvailable: true, readyAdapters: new Set(['greenhouse']) },
-      },
-      'lanes',
-    );
-    await launchEngine();
-  }, 60_000);
+      configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
+      workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
+      const gateway = createGateway({
+        consent: allowAllConsent(),
+        transport: scriptedRerank(modelRequests),
+        ledger: createMemoryLedger(),
+      });
+      reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+      lanes = registerMatchProfile(
+        {
+          data,
+          embedder,
+          now: () => NOW,
+          lane: { autoAvailable: true, readyAdapters: new Set(['greenhouse']) },
+        },
+        'lanes',
+      );
+      await launchEngine();
+    }),
+    60_000,
+  );
   afterAll(async () => {
     await shutdownEngine();
     await data.close();

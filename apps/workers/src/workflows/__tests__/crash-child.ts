@@ -16,6 +16,7 @@ import { defineWorkflow } from '../define.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../engine.js';
 import { effectKey, step, transitionStep } from '../steps.js';
 
+import { currentOrigin } from '@autopilot/observability';
 const env = z
   .object({
     DATABASE_URL: z.string(),
@@ -49,7 +50,7 @@ const workflow = defineWorkflow('test.crash_resume', Input, async (input) => {
           scope: 'workflow_step',
           userId: input.userId,
           reason: 'crash test effect',
-          traceId: 'crash-test',
+          trace: currentOrigin(),
         },
         (tx) =>
           enqueueOutbox(tx, {

@@ -14,12 +14,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { createPushGone, createPushTargetLoader, createWebPushSender } from './push.js';
 import { MemoryEmailSender } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const EP = (n: number) => `https://fcm.googleapis.com/fcm/send/device-${String(n)}`;
 
 describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', () => {

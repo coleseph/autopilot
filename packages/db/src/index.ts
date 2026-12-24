@@ -293,3 +293,4 @@ export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } fro
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
 export * from './email-outcomes.js';
+export type { TraceOrigin } from '@autopilot/contracts';

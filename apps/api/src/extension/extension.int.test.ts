@@ -198,7 +198,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         )
       )[0]?.id ?? '';
     await worker.withSystemTx(
-      { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
+      { scope: 'application_runner', userId: A, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         recordFormSchema(tx, {
           jobId: job,

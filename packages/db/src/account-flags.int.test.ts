@@ -22,6 +22,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
   let tdb: TestDatabase;
   let data: DataAccessHandle;
@@ -125,7 +126,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
   });
 
   it('a flagged account does not count toward the k>=5 promotion', async () => {
-    const sys = { scope: 'intent_catalog', reason: 'policy', traceId: 't-co27' } as const;
+    const sys = { scope: 'intent_catalog', reason: 'policy', trace: testTraceOrigin() } as const;
     await dataW.withSystemTx(sys, (tx) =>
       insertIntentVersion(tx, {
         key: 'why_flag',
@@ -169,7 +170,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
     const staff = randomUUID();
     const grant = randomUUID();
     const clear = (user: string, grantId: string, ticket: string, who = staff) =>
-      withSupportTx(db(), { staffId: who, traceId: 'trace-co27' }, (tx) =>
+      withSupportTx(db(), { staffId: who, traceId: testTraceOrigin().traceId }, (tx) =>
         tx.clearAccountFlag(user, grantId, ticket),
       );
     beforeAll(async () => {
@@ -235,7 +236,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
       targets.push({ user, grant });
     }
     const clearAs = (who: string, t: { user: string; grant: string }) =>
-      withSupportTx(db(), { staffId: who, traceId: 'trace-co27-rl' }, (tx) =>
+      withSupportTx(db(), { staffId: who, traceId: testTraceOrigin().traceId }, (tx) =>
         tx.clearAccountFlag(t.user, t.grant, 'SUP-RL'),
       );
     for (const t of targets.slice(0, 20)) await expect(clearAs(busy, t)).resolves.toBe(true);

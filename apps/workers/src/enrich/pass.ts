@@ -41,9 +41,8 @@ import {
   type Gateway,
   type LlmErrorCode,
 } from '@autopilot/llm-gateway';
-import { currentTraceId, type Logger } from '@autopilot/observability';
+import { type Logger } from '@autopilot/observability';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
-import { randomUUID } from 'node:crypto';
 import {
   demandShare,
   pacedClaimLimit,
@@ -51,6 +50,7 @@ import {
   worstCasePerJobMicros,
 } from './pacing.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface EnrichDeps {
   readonly data: DataAccess;
   readonly gateway: Gateway;
@@ -111,10 +111,7 @@ const pacedRoutes = (combined: boolean): readonly string[] =>
   combined ? ['extractJobFacts'] : [ROUTE_NAMES.requirements, ROUTE_NAMES.knockouts];
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx(
-    { scope: 'discovery', reason, traceId: currentTraceId() ?? randomUUID() },
-    fn,
-  );
+  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
 class BudgetStop extends Error {}
@@ -203,10 +200,7 @@ function routeLimitMicros(limits: BudgetLimits, route: string): number {
 }
 
 function shared<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx(
-    { scope: 'llm_ledger_shared', reason, traceId: currentTraceId() ?? randomUUID() },
-    fn,
-  );
+  return data.withSystemTx({ scope: 'llm_ledger_shared', reason, trace: currentOrigin() }, fn);
 }
 
 const worstPerJob = (combined: boolean): number =>

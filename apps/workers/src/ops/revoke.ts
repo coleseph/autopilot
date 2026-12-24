@@ -11,7 +11,8 @@
  * `incident`) commit together. API tasks pick the change up within 15 s.
  * See docs/runbooks/incident-response.md.
  */
-import { randomUUID } from 'node:crypto';
+import type { TraceOrigin } from '@autopilot/contracts';
+import { initTracing, withSystemTrace } from '@autopilot/observability';
 import {
   createOpsDataAccess,
   getNotBeforeFloors,
@@ -65,15 +66,15 @@ export function parseRevokeArgs(argv: readonly string[], now: Date = new Date())
 export async function runRevokeCommand(
   data: OpsDataAccess,
   cmd: RevokeCommand,
+  trace: TraceOrigin,
 ): Promise<NotBeforeFloors> {
-  const traceId = `ops-revoke:${randomUUID()}`;
-  return data.withOpsTx({ reason: 'incident bulk revocation floor', traceId }, async (tx) => {
+  return data.withOpsTx({ reason: 'incident bulk revocation floor', trace }, async (tx) => {
     if (cmd.kind === 'set')
       await setNotBefore(tx, {
         key: cmd.key,
         at: cmd.at,
         actor: `support:${cmd.staffId}`,
-        traceId,
+        traceId: trace.traceId,
       });
     return getNotBeforeFloors(tx);
   });
@@ -83,13 +84,15 @@ async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
   if (url === undefined || url === '') throw new Error('DATABASE_URL is required');
   const cmd = parseRevokeArgs(process.argv.slice(2));
+  const tracing = initTracing({ service: 'ops' });
   const data = createOpsDataAccess({ connectionString: url, max: 1 });
   try {
-    const f = await runRevokeCommand(data, cmd);
+    const f = await withSystemTrace('ops_script', (trace) => runRevokeCommand(data, cmd, trace));
     process.stdout.write(`sessions.not_before\t${f.sessions?.toISOString() ?? 'none'}\n`);
     process.stdout.write(`pairings.not_before\t${f.pairings?.toISOString() ?? 'none'}\n`);
   } finally {
     await data.close();
+    await tracing.shutdown().catch(() => undefined);
   }
 }
 

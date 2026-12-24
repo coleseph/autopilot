@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('CO-16 automatic posting flag', () => {
   let tdb: TestDatabase;
   const user = randomUUID();
@@ -33,7 +34,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 automatic posting flag', () =
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
   const discovery = <T>(fn: Parameters<typeof data.withSystemTx<T>>[1]) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
   /** Only the table owner may run the clear (no role is granted it yet); the test plays that owner. */
   const clearAsOwner = async (jobId: string): Promise<boolean> => {
     const c = await tdb.pool.connect();
