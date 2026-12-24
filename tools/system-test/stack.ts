@@ -39,6 +39,24 @@ export interface SystemStack {
   stop(): Promise<void>;
 }
 
+/** Fixture-only Gmail settings: no real Google project, client or Pub/Sub topic exists. */
+export const GMAIL_ENV = {
+  api: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_AUDIENCE: 'http://localhost:8080/v1/inbox/gmail/push',
+    GMAIL_PUSH_SERVICE_ACCOUNT: 'gmail-push@fixture-project.iam.gserviceaccount.com',
+    GMAIL_PUSH_SUBSCRIPTION: 'projects/fixture-project/subscriptions/gmail-push',
+  },
+  general: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_TOPIC: 'projects/fixture-project/topics/gmail-push',
+  },
+} as const;
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const { secrets } = mergeSecrets('');
@@ -60,6 +78,8 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
       if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
+      // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
+      if (spec.name === 'api' || spec.name === 'general') Object.assign(env, GMAIL_ENV[spec.name]);
       if (spec.name === 'general') {
         env.RESUME_EXTRACT_LOCAL = '1';
         // D12': deterministic responders instead of replay (fixtures/llm-script).

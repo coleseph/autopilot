@@ -5,21 +5,20 @@
  */
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Database } from './client.js';
+import type { DataAccessHandle } from './access.js';
 import {
   deleteContactFingerprints,
   emailReuseElsewhere,
   upsertEmailFingerprint,
   type VersionedHmac,
 } from './email-fingerprints.js';
-import { withUserTx } from './tx.js';
 import {
   asRole,
   createTestDatabase,
   DATABASE_URL,
   sqlState,
+  loginDataAccess,
   type TestDatabase,
-  loginDatabase,
 } from './__tests__/db.js';
 
 const fp = (email: string, version = 1): VersionedHmac => ({
@@ -31,14 +30,13 @@ const fp = (email: string, version = 1): VersionedHmac => ({
 
 describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
   let tdb: TestDatabase;
+  let data: DataAccessHandle;
   const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()] as const;
   const profile = new Map<string, string>();
-  let appDb: Database;
-  const db = () => appDb;
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
   const account = (u: string, email: string, version = 1) =>
-    withUserTx(db(), u, (tx) =>
+    data.withUserTx(u, (tx) =>
       upsertEmailFingerprint(tx, {
         userId: u,
         kind: 'account',
@@ -47,7 +45,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
       }),
     );
   const contact = (u: string, email: string, version = 1) =>
-    withUserTx(db(), u, (tx) =>
+    data.withUserTx(u, (tx) =>
       upsertEmailFingerprint(tx, {
         userId: u,
         kind: 'contact',
@@ -56,7 +54,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
       }),
     );
   const elsewhere = (u: string, email: string, versions = [1]) =>
-    withUserTx(db(), u, (tx) =>
+    data.withUserTx(u, (tx) =>
       emailReuseElsewhere(
         tx,
         u,
@@ -66,7 +64,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    appDb = await loginDatabase(tdb, 'app');
+    data = await loginDataAccess(tdb, 'app');
     for (const [i, id] of [a, b, c].entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -81,6 +79,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
     }
   });
   afterAll(async () => {
+    await data.close();
     await tdb.drop();
   });
 
@@ -133,7 +132,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
     await contact(b, 'gone@example.com');
     await contact(a, 'gone@example.com');
     expect(await elsewhere(a, 'gone@example.com')).toEqual([{ otherKind: 'contact', others: 1 }]);
-    await withUserTx(db(), b, (tx) => deleteContactFingerprints(tx, profile.get(b) as string));
+    await data.withUserTx(b, (tx) => deleteContactFingerprints(tx, profile.get(b) as string));
     expect(await elsewhere(a, 'gone@example.com')).toEqual([]);
   });
 

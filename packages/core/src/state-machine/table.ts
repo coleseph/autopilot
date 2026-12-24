@@ -28,7 +28,10 @@ export const REVIEW_STATES = [
   'manual_prep',
 ] as const satisfies readonly ApplicationState[];
 
-/** No event leaves these states. */
+/**
+ * No event leaves these states, except that the user may undo a rejection an employer email made
+ * (`undo_email_outcome`, T-728 email outcomes E7): nothing the product does itself leaves them.
+ */
 export const TERMINAL_STATES = [
   'skipped',
   'failed_final',
@@ -46,9 +49,10 @@ export const LANE_TARGET: Record<Lane, ApplicationState> = {
 
 /**
  * Edge targets: a fixed state, `lane` (resolved from the application's lane),
- * or `resume` (back to the state that raised needs_you).
+ * `resume` (back to the state that raised needs_you), `undo` (back before an observed submit), or
+ * `revert` (back before a move an employer email made, T-728 email outcomes E7).
  */
-export type Target = ApplicationState | 'lane' | 'resume' | 'undo';
+export type Target = ApplicationState | 'lane' | 'resume' | 'undo' | 'revert';
 
 export interface Edge {
   readonly from: readonly ApplicationState[];
@@ -80,6 +84,10 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   // T-408: back to where an extension-observed submit came from. The database half only offers
   // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
   undo_observed_submit: { from: ['submitted'], to: 'undo' },
+  undo_email_outcome: {
+    from: ['acknowledged', 'assessment', 'interview_requested', 'rejected'],
+    to: 'revert',
+  },
   raise_needs_you: { from: PRE_SUBMIT_STATES, to: 'needs_you' },
   // T-409: Auto stops before the click (preflight, challenge, refusal, retries spent). The
   // database half also sets the lane to one_tap, so the application is never Auto again.
