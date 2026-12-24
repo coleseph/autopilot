@@ -58,6 +58,8 @@ describe('worker composition (T-701 AC 2)', () => {
 
   it('each role runs its scheduled jobs; board crawling waits for the crawl budget store', () => {
     expect([...general.jobs].sort()).toEqual([
+      'audit.export',
+      'audit.export_reconcile',
       'billing.meter_report',
       'billing.reconcile',
       'discovery.closed_job_sweep',
@@ -102,8 +104,6 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
     expect([...general.composed.disabled].sort()).toEqual([
-      'audit.export',
-      'audit.export_reconcile',
       'discovery.crawl',
       'discovery.enrich_batch',
       'discovery.registry_health',

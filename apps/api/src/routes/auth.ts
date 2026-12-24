@@ -188,6 +188,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         providerUserId: result.user.id,
         email: result.user.email,
       });
+      // CO-24: the verified email may have changed at the provider; keep its fingerprint current.
+      await svc.emailReuse?.account(userId, result.user.email);
       const sid = result.session.sid;
       // T-510 CO-21: every check has passed; record the browser before any session cookie is set.
       await recordDevice(svc, ctx, { userId, signUp, sid });

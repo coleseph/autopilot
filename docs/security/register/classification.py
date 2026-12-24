@@ -267,7 +267,8 @@ table("posting_reports", "Matching", "user", "T-301", "with the job", U(
     analytics=False, note="CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.")
 table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
     ("job_id", "S0"), ("report_count", "S0", "", "distinct users who reported it, kept by a trigger"),
-    ("flagged_at", "S0", "", "set when the third distinct user reports; queues human review, never deletes")),
+    ("established_count", "S0", "", "how many of those reporters were established accounts (CO-26), kept by the same trigger"),
+    ("flagged_at", "S0", "", "set when the third ESTABLISHED account reports; queues human review, never deletes")),
     analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying
@@ -451,7 +452,8 @@ table("deletion_requests", "Platform", "system", "T-210", "3 years (proof of del
     ("scheduled_for", "S0"), ("completed_at", "S0"), ("status", "S0"), ("proof", "S1")))
 table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows deleted with the user except deletion proof", U(
     ("actor", "S1"), ("action", "S1"), ("target_type", "S1"), ("target_id", "S1"), ("reason", "S1", "F"),
-    ("trace_id", "S1"), ("ip_hash", "S2", "H")),
+    ("trace_id", "S1"), ("ip_hash", "S2", "H"),
+    ("session_id", "S1", "", "provider session id of the acting web request (CO-22); NULL for system actors")),
     note="Append-only; users can read their own rows (T-512 transparency); no S2/S3 values in reason.")
 table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("route", "S1"), ("model", "S1"), ("effort", "S1"), ("input_tokens", "S1"), ("output_tokens", "S1"),
@@ -540,6 +542,12 @@ table("notifications", "Platform", "user", "T-509", "90 days", U(
     ("dedupe_key", "S1"), ("sent_at", "S1")))
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
+table("email_fingerprints", "Platform", "user", "T-510", "with the user; a contact row with its profile", U(
+    ("kind", "S1", "", "account | contact"),
+    ("source_id", "S1", "", "profile id for a contact row; null for the account email"),
+    ("canon_hmac", "S2", "H", "HMAC-SHA-256 under K_email_fp of the canonical email; the address is never stored"),
+    ("key_version", "S0", "", "K_email_fp version; rows are compared only within one version")),
+    analytics=False, note="CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_elsewhere().")
 table("notification_unsubscribe_tokens", "Platform", "system", "T-717", "with the user (deleted with the account)", [
     ("id", "S0", "", "uuid v7"), ("user_id", "S1", "", "FK; reached only through the notify_* definer functions"),
     ("token_hash", "S2", "H", "HMAC-SHA-256 under K_notify of the derived token; the token is never stored"),

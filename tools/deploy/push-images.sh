@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the four service images (arm64 runner), mirrors the pinned ClamAV image, pushes each to this
+# Builds the four service images and the Auto runner image (arm64 runner), mirrors the pinned ClamAV image, pushes each to this
 # environment's ECR under an immutable git-sha tag, waits for the registry scan and refuses CRITICAL
 # findings, and prints the digests as JSON on stdout (T-702 section 8, steps 1 to 3).
 #
@@ -26,7 +26,7 @@ push() { # repository local-image
 }
 
 declare -A DIGESTS
-for app in api workers web admin; do
+for app in api workers web admin runner; do
   if [ -z "$(digest_of "$app" "$GIT_SHA")" ]; then
     docker build --build-arg "GIT_SHA=$GIT_SHA" -f "deploy/images/$app.Dockerfile" -t "autopilot-$app:deploy" . >&2
     tools/build/image-check.sh "autopilot-$app:deploy" "$app" >&2
@@ -42,5 +42,5 @@ fi
 DIGESTS[clamav]=$(push clamav "$ref")
 
 jq -n --arg api "${DIGESTS[api]}" --arg workers "${DIGESTS[workers]}" --arg web "${DIGESTS[web]}" \
-  --arg admin "${DIGESTS[admin]}" --arg clamav "${DIGESTS[clamav]}" \
-  '{api:$api, workers:$workers, web:$web, admin:$admin, clamav:$clamav}'
+  --arg admin "${DIGESTS[admin]}" --arg clamav "${DIGESTS[clamav]}" --arg runner "${DIGESTS[runner]}" \
+  '{api:$api, workers:$workers, web:$web, admin:$admin, clamav:$clamav, runner:$runner}'

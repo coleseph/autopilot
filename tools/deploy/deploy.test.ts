@@ -11,12 +11,33 @@ import {
 } from './deploy.ts';
 
 const d = (c: string): string => `sha256:${c.repeat(64)}`;
-const NEW: Images = { api: d('a'), workers: d('b'), web: d('c'), admin: d('d'), clamav: d('e') };
-const OLD: Images = { api: d('1'), workers: d('2'), web: d('3'), admin: d('4'), clamav: d('5') };
+const NEW: Images = {
+  api: d('a'),
+  workers: d('b'),
+  web: d('c'),
+  admin: d('d'),
+  clamav: d('e'),
+  runner: d('f'),
+};
+const OLD: Images = {
+  api: d('1'),
+  workers: d('2'),
+  web: d('3'),
+  admin: d('4'),
+  clamav: d('5'),
+  runner: d('6'),
+};
+const PRE_RUNNER: Omit<Images, 'runner'> = {
+  api: OLD.api,
+  workers: OLD.workers,
+  web: OLD.web,
+  admin: OLD.admin,
+  clamav: OLD.clamav,
+};
 const TASK = 'arn:aws:ecs:us-east-1:111111111111:task/autopilot-dev/0123456789abcdef';
 
 interface Script {
-  lastGood?: Images | 'error';
+  lastGood?: Images | Omit<Images, 'runner'> | 'error';
   migrateExit?: number;
   servicesFail?: boolean;
 }
@@ -130,6 +151,16 @@ describe('deploy', () => {
     expect(deploys[1]).toContain(OLD.api);
     expect(deploys[1]).not.toContain(NEW.api);
     expect(idx(f.calls, 'ssm put-parameter')).toBe(-1);
+  });
+
+  it('CO-17: rolls back from a record written before the runner image, keeping this runner digest', async () => {
+    const f = fake({ lastGood: PRE_RUNNER });
+    await expect(
+      deploy(input(f, { smokeFn: () => Promise.resolve({ ok: false, attempts: 3, checks: [] }) })),
+    ).rejects.toThrow(/rolled back to abcdef1/);
+    const back = f.calls.filter((c) => c.includes('cdk deploy Autopilot-dev-services'))[1] ?? '';
+    expect(back).toContain(OLD.api);
+    expect(back).toContain(NEW.runner);
   });
 
   it('fails clearly when smoke fails on a first deploy with nothing to roll back to', async () => {

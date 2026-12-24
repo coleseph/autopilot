@@ -186,7 +186,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
 | TM-RUN-01 | TB5 | T,R | Submission to a real employer from dev, test or staging. | Real-employer guard: non-prod egress allowlist, Playwright route interception, SubmitGate refuses unless ENV=prod, guard not disableable by env var alone. | T-008, T-409 | Low |
-| TM-RUN-02 | TB5 | E | Hostile page exploits the browser to escape the runner and reach other users' data. | One container per attempt, no AWS credentials, a scoped one-time token, read-only FS, its own VPC with an SNI and DNS firewall on the shared ATS domain list, no host network. Not built: the runner image (so no patched-Chromium pipeline) and per-attempt egress pinning to the target host (T-510 follow-up); Auto stays off until both exist. | T-409, T-006 | Medium |
+| TM-RUN-02 | TB5 | E | Hostile page exploits the browser to escape the runner and reach other users' data. | One container per attempt, no AWS credentials, a scoped one-time token, read-only FS, its own VPC with an SNI and DNS firewall on the shared ATS domain list, no host network. The runner image (deploy/images/runner.Dockerfile, CO-17) ships the Chromium Playwright pins (a bump is the patch path), Trivy-gated at PR time and ECR-scan-gated at deploy, with no shell or package tools. Chromium runs without its own sandbox because Fargate has no unprivileged user namespaces, so the container is the boundary (read-only root, all capabilities dropped, uid 65532). Not built: per-attempt egress pinning to the target host (CO-17 part 2); Auto stays off until it exists. | T-409, T-006 | Medium |
 | TM-RUN-03 | TB5 | T | Runner interacts with a CAPTCHA, bot challenge, email code or login wall. | Challenge detectors abort to needs-you; no solvers, stealth plugins or fingerprint spoofing; real User-Agent. | T-405, T-409 | Low |
 | TM-RUN-04 | TB5 | I | Traces and screenshots capture self-ID answers in clear. | Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet. | T-405, T-109 | Low |
 
@@ -223,7 +223,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-AUT-01 | TB2 | S | Account takeover via phishing, credential stuffing or magic-link interception. | Passkeys first; no passwords; provider bot protection (WorkOS tenant settings, unverified until auth-staging runs); rate limits; step-up for sensitive actions. Not built: new-device notice (T-510 follow-up). | T-103 | Medium |
 | TM-AUT-02 | TB2 | S | Account linking confusion: Google sign-in merges into another user's email account. | Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key. | T-103 | Low |
-| TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and an audit event for each such action; agent approvals record the session id on the action row. Not built: a session id on the autonomy audit event (T-510 follow-up). | T-103, T-105 | Low |
+| TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and an audit event for each such action; agent approvals and Auto grant and revoke events record the web session id. | T-103, T-105 | Low |
 
 ### BIL: Billing (Stripe webhooks, entitlements)
 

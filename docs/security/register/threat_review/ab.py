@@ -50,7 +50,7 @@ REVIEW = {
         "invented claim pass'); facts are rendered as delimited data (untrusted.test.ts); "
         "tailor-resume golden set 'keeps an instruction-shaped fact out of the model input'.",
     ]),
-    # Medium (O2's #435): no plus-address or contact-email reuse detection across accounts yet (CO-24).
+    # Medium: a shared mailbox is detected and flagged (CO-24) but nothing acts on it yet (CO-27).
     "AB-06": row("Medium", [
         "#169 apps/api/src/billing/billing.int.test.ts 'S1: one active subscription per card "
         "fingerprint, across users'; sync.int.test.ts 'a card that already pays for another account "
@@ -58,8 +58,12 @@ REVIEW = {
         "one account per mailbox (S3, AB-06)'",
         "profiles.int.test.ts 'contact email override must be a plus-address of the account email "
         "(S2)'; identity from WorkOS verified email; the auth rate class fails closed (#251).",
-        "Not built: plus-address and contact-email reuse detection across accounts (CO-24, O2).",
-    ], owner="O2", due="public-beta"),
+        "CO-24 apps/api/src/abuse/email-reuse.int.test.ts 'raises one signal at the account that "
+        "arrives second, and not again on later sign-ins' and 'puts no address, canonical form or "
+        "hash in any log line or audit row'; packages/db email-fingerprints.int.test.ts 'refuses to "
+        "answer for a user other than the caller'.",
+        "Not built: holding or capping an account that shares a mailbox; the signal only flags (CO-27, S2).",
+    ], owner="S2", due="public-beta"),
     "AB-07": row("Low", [
         "profiles.int.test.ts 'profile schemas expose no legal name, phone or address (S2)' "
         "(identity comes from the account); resume import checks the name against the account "

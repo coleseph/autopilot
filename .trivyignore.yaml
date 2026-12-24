@@ -1,0 +1,46 @@
+# Findings the Trivy gate in .github/workflows/images.yml accepts for now (T-702, watchdog review on #473).
+# Used by the gate run only, so code scanning still shows every finding. Every entry needs a statement
+# and an expired_at no more than 14 days out (2027-01-07 at most); once a date passes, the finding fails
+# the gate again by itself. tools/ci/trivy-ignore.test.ts checks the shape. Empty this file before the
+# first prod deploy (docs/runbooks/deploy.md launch checklist).
+vulnerabilities:
+  - id: CVE-2026-136270
+    purls:
+      - pkg:deb/debian/libc6
+    statement: 'distroless base not yet rebuilt; fixed in Debian 2.36-9+deb12u15'
+    expired_at: 2027-01-07
+  - id: CVE-2026-31789
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.19-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-28387
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.19-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-28388
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.19-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-28389
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.19-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-28390
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.19-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-45447
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.20-1~deb12u2'
+    expired_at: 2027-01-07
+  - id: CVE-2026-84782
+    purls:
+      - pkg:deb/debian/libssl3
+    statement: 'distroless base not yet rebuilt; fixed in Debian 3.0.22-1~deb12u2'
+    expired_at: 2027-01-07

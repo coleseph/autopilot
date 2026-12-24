@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { TZ, ciphertext, hmac, pk, saltBytes, timestamps } from './columns.js';
 import { users } from './identity.js';
+import { profiles } from './profiles.js';
 import { files } from './storage.js';
 
 /** export_jobs (user, T-210). Retention: archive 7 days, row 1 year. */
@@ -71,6 +72,8 @@ export const auditEvents = pgTable(
     reason: text('reason'), // S1 F
     traceId: text('trace_id'), // S1
     ipHash: hmac('ip_hash'), // S2 H
+    /** Provider session id of the web request that acted (CO-22); NULL for system actors. */
+    sessionId: text('session_id'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -344,6 +347,44 @@ export const paymentFingerprints = pgTable(
       .on(t.fingerprintHmac)
       .where(sql`${t.active}`),
     index('payment_fingerprints_user_idx').on(t.userId),
+  ],
+);
+
+/**
+ * email_fingerprints (user, CO-24 AB-06). Retention: with the user, or with the profile for a
+ * contact row. A keyed HMAC of the canonical form of an account email or a profile's contact email,
+ * so two accounts that use the same mailbox can be told apart from two that do not without any
+ * account reading another's address. Reached across users only through
+ * app_email_fingerprint_elsewhere(), which returns counts and no ids. Rows carry the key version
+ * and are compared only within one version.
+ */
+export const emailFingerprints = pgTable(
+  'email_fingerprints',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    kind: text('kind').notNull(), // S1
+    sourceId: uuid('source_id').references(() => profiles.id, { onDelete: 'cascade' }), // S1
+    canonHmac: hmac('canon_hmac').notNull(), // S2 H
+    keyVersion: integer('key_version').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('email_fingerprints_account_key')
+      .on(t.userId, t.keyVersion)
+      .where(sql`${t.kind} = 'account'`),
+    uniqueIndex('email_fingerprints_contact_key')
+      .on(t.sourceId, t.keyVersion)
+      .where(sql`${t.kind} = 'contact'`),
+    index('email_fingerprints_lookup_idx').on(t.canonHmac, t.keyVersion),
+    index('email_fingerprints_user_idx').on(t.userId),
+    check('email_fingerprints_kind_ck', sql`${t.kind} in ('account', 'contact')`),
+    check(
+      'email_fingerprints_source_ck',
+      sql`(${t.kind} = 'contact') = (${t.sourceId} is not null)`,
+    ),
   ],
 );
 

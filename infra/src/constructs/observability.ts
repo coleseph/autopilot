@@ -10,6 +10,8 @@ import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
   CRAWL_BUDGET_USED_ALARM_RATIO,
+  EMAIL_REUSE_ALARM_PER_HOUR,
+  AUDIT_EXPORT_LAG_ALARM_SECONDS,
   SPEND_FORECAST_ALARM_RATIO,
   ERROR_RATE_THRESHOLD,
   LLM_BUDGET_SHARE,
@@ -308,6 +310,40 @@ export class Observability extends Construct {
       'SpendForecastRatio',
       { metricValue: '$.ratio', dimensions: { Route: '$.route' }, workersOnly: true },
     );
+    // CO-24 (AB-06): one line per mailbox shared between accounts; a total for the alarm and a
+    // per-pair series for the dashboard.
+    filter('EmailReuse', metricFilterPattern(METRIC_EVENTS.emailReuse), NS.app, 'EmailReuse');
+    filter(
+      'EmailReusePair',
+      metricFilterPattern(METRIC_EVENTS.emailReuse),
+      NS.app,
+      'EmailReusePair',
+      { dimensions: { Pair: '$.pair' } },
+    );
+    // CO-20: the audit export job logs its lag on every run (0 when idle), a failure, and the
+    // daily reconciliation result, per stream.
+    const streamDimension = { Stream: '$.stream' };
+    filter(
+      'AuditExportLag',
+      metricFilterPattern(METRIC_EVENTS.auditExportLag),
+      NS.workers,
+      'AuditExportLagSeconds',
+      { metricValue: '$.ageSeconds', dimensions: streamDimension, workersOnly: true },
+    );
+    filter(
+      'AuditExportFailed',
+      metricFilterPattern(METRIC_EVENTS.auditExportFailed),
+      NS.workers,
+      'AuditExportFailed',
+      { dimensions: streamDimension, workersOnly: true },
+    );
+    filter(
+      'AuditExportGap',
+      metricFilterPattern(METRIC_EVENTS.auditExportGap),
+      NS.workers,
+      'AuditExportGapDays',
+      { metricValue: '$.count', dimensions: streamDimension, workersOnly: true },
+    );
     filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
@@ -390,6 +426,71 @@ export class Observability extends Construct {
       );
     }
 
+    // CO-24: more than five shared-mailbox hits in an hour. The audit events are the review signal.
+    alarm(
+      'email-reuse',
+      new cw.Metric({
+        namespace: NS.app,
+        metricName: 'EmailReuse',
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      }),
+      {
+        threshold: EMAIL_REUSE_ALARM_PER_HOUR,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description: 'More than 5 accounts an hour share a mailbox with another account (AB-06)',
+      },
+    );
+
+    // CO-20 (TM-OBS-02): the locked copy of the audit trail must keep up. Lag counts seconds past
+    // the 15 minute window; a missing report means the job is not running, which also pages.
+    for (const stream of ['audit', 'staff']) {
+      const dims = { Stream: stream };
+      alarm(
+        `audit-export-lag-${stream}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'AuditExportLagSeconds',
+          dimensionsMap: dims,
+          statistic: 'Maximum',
+          period: Duration.minutes(5),
+        }),
+        {
+          threshold: AUDIT_EXPORT_LAG_ALARM_SECONDS,
+          periods: 3,
+          missing: cw.TreatMissingData.BREACHING,
+          description: `The ${stream} audit export is more than 15 minutes behind, or not running (CO-20)`,
+        },
+      );
+      alarm(
+        `audit-export-gap-${stream}`,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName: 'AuditExportGapDays',
+          dimensionsMap: dims,
+          statistic: 'Maximum',
+          period: Duration.days(1),
+        }),
+        {
+          threshold: 1,
+          description: `Some ${stream} audit rows were never exported: the daily reconciliation found a day with more rows than exported (CO-20)`,
+        },
+      );
+    }
+    alarm(
+      'audit-export-failed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'AuditExportFailed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description: 'An audit export run failed to write an object or to move its cursor (CO-20)',
+      },
+    );
+
     // T-712: a model budget hold was not settled; once it expires the day under-counts spend.
     alarm(
       'llm-budget-settle-failed',
@@ -411,16 +512,19 @@ export class Observability extends Construct {
     });
     alarm('alb-5xx', alb5xx, { threshold: 10, description: 'Load balancer is returning 5xx' });
 
-    const queueAge = new cw.Metric({
-      namespace: NS.workers,
-      metricName: 'OldestAgeSeconds',
+    // The oldest due outbox row, from ops.metrics_snapshot (EMF). The log-filter metric this alarm used
+    // to watch (queue.depth) is published by nothing, so it never fired. The snapshot always reports a
+    // value, so missing data means the job stopped and counts as breaching.
+    const queueAge = emfMetric('outbox.oldest_pending_seconds', {
       statistic: 'Maximum',
-      period: Duration.minutes(5),
+      minutes: 5,
     });
     alarm('queue-stuck', queueAge, {
       threshold: QUEUE_STUCK_SECONDS,
       periods: 2,
-      description: 'The oldest queued job has waited too long (queue stuck)',
+      missing: cw.TreatMissingData.BREACHING,
+      description:
+        'The oldest due outbox row has waited too long, or the snapshot stopped reporting (queue stuck)',
     });
 
     const outboxDead = new cw.Metric({

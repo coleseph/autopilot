@@ -1,5 +1,8 @@
 /** Static checks on what the deploy workflow is allowed to be (T-702 section 8; ADR-0001 OIDC only). */
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -60,7 +63,7 @@ describe('deploy workflow', () => {
     expect(attest).not.toMatch(
       /environment:|role-to-assume|configure-aws-credentials|actions\/checkout|pnpm|run:/u,
     );
-    expect(attest).toContain('app: [api, workers, web, admin]');
+    expect(attest).toContain('app: [api, workers, web, admin, runner]');
     expect(attest).not.toContain('clamav');
     expect(attest).toContain('actions/attest-build-provenance@');
     expect(attest).toContain(
@@ -170,5 +173,74 @@ describe('verify-commit.sh', () => {
     expect(script).toContain('git merge-base --is-ancestor "$COMMIT" origin/main');
     expect(script).toContain('select(.name == "ci-ok")');
     expect(script).toContain('!= "success"');
+  });
+
+  describe('against a real checkout (no remote, so no fetch can happen)', () => {
+    const git = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const setup = (conclusion: string): { dir: string; main: string; side: string } => {
+      const dir = mkdtempSync(join(tmpdir(), 'verify-commit-'));
+      git(dir, 'init', '-q', '-b', 'main');
+      git(dir, 'config', 'user.email', 't@example.test');
+      git(dir, 'config', 'user.name', 't');
+      git(dir, 'commit', '-q', '--allow-empty', '-m', 'main');
+      const main = git(dir, 'rev-parse', 'HEAD');
+      git(dir, 'checkout', '-q', '-b', 'side');
+      git(dir, 'commit', '-q', '--allow-empty', '-m', 'side');
+      const side = git(dir, 'rev-parse', 'HEAD');
+      git(dir, 'update-ref', 'refs/remotes/origin/main', main);
+      // A stand-in for gh that answers the check-runs query with the given conclusion.
+      writeFileSync(join(dir, 'gh'), `#!/bin/sh\necho '${conclusion}'\n`);
+      chmodSync(join(dir, 'gh'), 0o755);
+      return { dir, main, side };
+    };
+    const run = (dir: string, commit: string): { status: number | null; err: string } => {
+      const r = spawnSync('bash', [root('tools/deploy/verify-commit.sh')], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { PATH: `${dir}:/usr/bin:/bin`, COMMIT: commit, REPOSITORY: 'o/r', GH_TOKEN: 'x' },
+      });
+      return { status: r.status, err: r.stderr };
+    };
+
+    it('accepts a commit on main with ci-ok success', () => {
+      const { dir, main } = setup('success');
+      try {
+        expect(run(dir, main).status).toBe(0);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('refuses a commit that is not on main, and a ci-ok that is not success', () => {
+      const ok = setup('success');
+      try {
+        const r = run(ok.dir, ok.side);
+        expect(r.status).toBe(1);
+        expect(r.err).toContain('not on main');
+      } finally {
+        rmSync(ok.dir, { recursive: true, force: true });
+      }
+      const red = setup('failure');
+      try {
+        const r = run(red.dir, red.main);
+        expect(r.status).toBe(1);
+        expect(r.err).toContain("'failure'");
+      } finally {
+        rmSync(red.dir, { recursive: true, force: true });
+      }
+    });
+
+    it('fails closed when the checkout has no origin/main', () => {
+      const { dir, main } = setup('success');
+      try {
+        git(dir, 'update-ref', '-d', 'refs/remotes/origin/main');
+        const r = run(dir, main);
+        expect(r.status).toBe(1);
+        expect(r.err).toContain('origin/main is not in this checkout');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 });

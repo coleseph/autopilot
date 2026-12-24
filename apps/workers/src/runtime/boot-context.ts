@@ -82,6 +82,8 @@ export function workerContext(
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: `autopilot-workers-${role}`,
+    // The worker logins cannot SET ROLE autopilot_app (T-702 follow-up).
+    userRole: 'autopilot_worker',
     auth: poolAuthFromEnv({
       DB_IAM_AUTH: cfg.DB_IAM_AUTH,
       DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,

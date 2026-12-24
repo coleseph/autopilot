@@ -7,7 +7,7 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 - Require a pull request before merging.
   - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it).
   - Require review from Code Owners (see `.github/CODEOWNERS`; the security-sensitive paths are listed there).
-- Require status checks to pass: **`ci-ok`** and **`CodeQL`**. Require branches to be up to date (strict).
+- Require status checks to pass: **`ci-ok`**, **`CodeQL`** and **`system`** (shown as "system / system"; T-728's full-stack run is its own workflow, so it is not under `ci-ok`). Require branches to be up to date (strict).
 - Require linear history (squash merges only).
 - Do not allow force pushes or deletions. Include administrators.
 - Secret scanning and push protection stay on (already enabled).
@@ -18,7 +18,7 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ```bash
 gh api -X PUT repos/coleseph/autopilot/branches/main/protection --input - <<'JSON'
 {
-  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL"] },
+  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL", "system"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": true },
   "restrictions": null,
@@ -34,6 +34,7 @@ JSON
 | Check            | Fails the PR when                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
 | `ci-ok`          | any job below is not successful                                                                         |
+| `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)            |
 | `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
 | `typecheck`      | `pnpm typecheck` fails                                                                                  |
 | `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |

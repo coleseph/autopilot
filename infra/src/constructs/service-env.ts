@@ -48,6 +48,9 @@ export interface EnvInputs {
   readonly quarantineBucket: string;
   readonly tracesBucket: string;
   readonly deletionLedgerBucket: string;
+  /** The Object Lock audit export bucket and its key (CO-20); the general workers write to it. */
+  readonly auditExportBucket: string;
+  readonly auditExportKeyArn: string;
   readonly breakerFunction: string;
   readonly reviewerFunction: string;
   readonly dbAuditLogGroup: string;
@@ -124,8 +127,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...common,
         ...dbCommon(DB_LOGIN_BY_SERVICE.workers),
         WORKER_ROLE: 'general',
-        // Executor slots (T-702): twice the desired count, so a rolling deploy can start a task first.
-        WORKER_MAX_SLOTS: '4',
+        // Executor slots (T-702): twice the maximum of four tasks, so a rolling deploy can start tasks first.
+        WORKER_MAX_SLOTS: '8',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
@@ -135,6 +138,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,
+        AUDIT_EXPORT_BUCKET: i.auditExportBucket,
+        KMS_AUDIT_EXPORT_KEY_ID: i.auditExportKeyArn,
         // T-716: only the workers scan uploads, so only they know where clamd is.
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),
@@ -243,6 +248,7 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('contact-keys', 'CONTACT_KEYS'),
     // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
     field('notify-hmac-key', 'NOTIFY_KEYS'),
+    field('email-fingerprint-key', 'EMAIL_FINGERPRINT_KEYS'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],

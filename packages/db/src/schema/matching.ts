@@ -81,7 +81,8 @@ export const postingReports = pgTable(
 
 /**
  * posting_report_flags (global, CO-16). Retention: with the job. How many distinct users have
- * reported a posting, kept by a trigger on posting_reports so nobody reads across users. A row
+ * reported a posting, kept by a trigger on posting_reports so nobody reads across users, and how many
+ * of them were established accounts (CO-26): only those count toward the flag. A row
  * with `flagged_at` set is queued for human review; the posting is never deleted automatically.
  * It holds a count and a timestamp, no user id.
  */
@@ -93,11 +94,16 @@ export const postingReportFlags = pgTable(
       .notNull()
       .references(() => jobs.id, { onDelete: 'cascade' }), // S0
     reportCount: integer('report_count').notNull(), // S0
+    establishedCount: integer('established_count').notNull().default(0), // S0
     flaggedAt: timestamp('flagged_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('posting_report_flags_job_key').on(t.jobId),
     check('posting_report_flags_count_ck', sql`${t.reportCount} >= 1`),
+    check(
+      'posting_report_flags_established_ck',
+      sql`${t.establishedCount} >= 0 and ${t.establishedCount} <= ${t.reportCount}`,
+    ),
   ],
 );

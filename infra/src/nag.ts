@@ -136,6 +136,9 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       res(`${c.arnOf('Storage/Quarantine')}/users/*`),
       res(`${c.arnOf('Storage/Quarantine')}/review/*`),
       res(`${c.arnOf('Storage/Documents')}/users/*`),
+      // CO-20: put-only into the audit export bucket, two prefixes.
+      res(`${c.arnOf('Storage/AuditExport')}/audit/*`),
+      res(`${c.arnOf('Storage/AuditExport')}/staff-audit/*`),
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -213,6 +216,11 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
         `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,
       ),
     ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Storage/AuditVerifierRole',
+    ids: (c) => [res(`${c.arnOf('Storage/AuditExport')}/*`)], // CO-20: read the export objects
     reason: RESOURCE_SCOPED,
   },
   {

@@ -112,6 +112,11 @@ export const RETENTION = {
    * most 35 days), so a restore can never predate a ledger entry that has already expired.
    */
   deletionLedgerDays: 40,
+  /**
+   * Audit export lock (CO-20): as long as audit_events is kept in the database (3 years), so the
+   * locked copy is never shorter than the table it protects.
+   */
+  auditExportDays: 1095,
 } as const;
 
 const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2']);

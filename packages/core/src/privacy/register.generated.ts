@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0f87e08b67322427225bd90036c2684cc7d38e520b74644be9c4e9f0554ed0c9';
+export const REGISTER_HASH = '8fe5708dc8a087f4248ce55f8e0af4057985072077a1f49e13c74633b6c79491';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2698,6 +2698,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'established_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'flagged_at',
         cls: 'S0',
         flags: '',
@@ -4909,6 +4914,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'H',
       },
       {
+        name: 'session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -5982,6 +5992,53 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'enc_auth_secret',
         cls: 'S2',
         flags: 'K',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'email_fingerprints',
+    owner: 'user',
+    retention: 'with the user; a contact row with its profile',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'canon_hmac',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
         name: 'created_at',

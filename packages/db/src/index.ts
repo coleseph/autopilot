@@ -2,6 +2,7 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
   type DataAccessHandle,
@@ -99,6 +100,8 @@ export {
   currentDbScope,
   TenantScopeError,
   POLLING_SCOPES,
+  USER_TX_ROLES,
+  type UserTxRole,
   type DbScope,
   type PollingScope,
   type PollingTxRequest,
@@ -215,6 +218,7 @@ export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
 export * from './billing.js';
+export * from './email-fingerprints.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';

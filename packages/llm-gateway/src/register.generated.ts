@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'f86b8aff3d8715e14a8cd0fd425071d726136d6767e8ec5824e1f346f6fd8c67';
+export const REGISTER_HASH = 'e5c038bf0b228d9be04a64f708daab31bae1280986a2a0c4a1069b4831e97078';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -138,6 +138,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.id': { cls: 'S1', flags: '' },
   'audit_events.ip_hash': { cls: 'S2', flags: 'H' },
   'audit_events.reason': { cls: 'S1', flags: 'F' },
+  'audit_events.session_id': { cls: 'S1', flags: '' },
   'audit_events.target_id': { cls: 'S1', flags: '' },
   'audit_events.target_type': { cls: 'S1', flags: '' },
   'audit_events.trace_id': { cls: 'S1', flags: '' },
@@ -277,6 +278,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_events.subject_hash': { cls: 'S2', flags: 'H' },
   'email_events.updated_at': { cls: 'S1', flags: '' },
   'email_events.user_id': { cls: 'S1', flags: '' },
+  'email_fingerprints.canon_hmac': { cls: 'S2', flags: 'H' },
+  'email_fingerprints.created_at': { cls: 'S1', flags: '' },
+  'email_fingerprints.id': { cls: 'S1', flags: '' },
+  'email_fingerprints.key_version': { cls: 'S0', flags: '' },
+  'email_fingerprints.kind': { cls: 'S1', flags: '' },
+  'email_fingerprints.source_id': { cls: 'S1', flags: '' },
+  'email_fingerprints.updated_at': { cls: 'S1', flags: '' },
+  'email_fingerprints.user_id': { cls: 'S1', flags: '' },
   'email_rules.action': { cls: 'S1', flags: '' },
   'email_rules.created_at': { cls: 'S1', flags: '' },
   'email_rules.id': { cls: 'S1', flags: '' },
@@ -772,6 +781,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
   'posting_report_flags.created_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.established_count': { cls: 'S0', flags: '' },
   'posting_report_flags.flagged_at': { cls: 'S0', flags: '' },
   'posting_report_flags.id': { cls: 'S0', flags: '' },
   'posting_report_flags.job_id': { cls: 'S0', flags: '' },
