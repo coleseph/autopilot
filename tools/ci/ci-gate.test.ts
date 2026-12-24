@@ -70,7 +70,7 @@ describe('ci-ok needs list', () => {
     expect(system).not.toMatch(/\n {2}pull_request:/u);
   });
 
-  it('calls mutation testing as a reusable workflow whose gate job passes when no module changed', () => {
+  it('calls mutation testing as a reusable workflow whose gate job passes when no module changed (T-816 AC 3)', () => {
     expect(ci).toMatch(/\n {2}mutation:\n {4}uses: \.\/\.github\/workflows\/mutation\.yml/u);
     const mutation = read('.github/workflows/mutation.yml');
     expect(mutation).toMatch(/\non:\n {2}workflow_call:/u);
@@ -82,6 +82,9 @@ describe('ci-ok needs list', () => {
     expect(gate).toContain('if: ${{ always() }}');
     expect(gate).toContain('test "$SELECT" = success');
     expect(gate).toContain('test "$RESULT" = success || test "$RESULT" = skipped');
+    // Each changed module runs as its own matrix job with a 10-minute budget.
+    expect(mutation).toContain('run.ts --changed "$BASE" --list');
+    expect(mutation).toMatch(/budget 10 minutes\)\n {8}timeout-minutes: 10\n/u);
   });
 
   it('runs the mutation floor ratchet on PRs, with the override label read live (T-816)', () => {

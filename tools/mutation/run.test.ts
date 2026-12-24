@@ -40,7 +40,7 @@ describe('mutation run checks (T-816)', () => {
     expect(score(report()).score).toBe(100);
   });
 
-  it('fails a score under the floor and a missing floor', () => {
+  it('fails a score under the floor and a missing floor (T-816 AC 1)', () => {
     expect(
       check('m', report(killed, survived), 60, [
         {
@@ -57,7 +57,7 @@ describe('mutation run checks (T-816)', () => {
     ]);
   });
 
-  it('fails an unexplained survivor and accepts an explained one', () => {
+  it('fails an unexplained survivor and accepts an explained one (T-816 AC 2)', () => {
     const p = check('m', report(killed, survived), 50, []).problems;
     expect(p).toHaveLength(1);
     expect(p[0]).toContain('survivor packages/x/src/a.ts:1 StringLiteral `\'a\'` -> `""`');
@@ -74,7 +74,7 @@ describe('mutation run checks (T-816)', () => {
     ).toEqual([]);
   });
 
-  it('fails a stale explanation once the mutant is killed', () => {
+  it('fails a stale explanation once the mutant is killed (T-816 AC 2)', () => {
     const p = check('m', report(killed), 50, [
       {
         file: 'packages/x/src/a.ts',
@@ -104,7 +104,7 @@ describe('mutation run checks (T-816)', () => {
     ).toBe(false);
   });
 
-  it('selects only modules whose source or guarding tests changed', () => {
+  it('selects only modules whose source or guarding tests changed (T-816 AC 3)', () => {
     expect(changedModules(['packages/core/src/policy/lane.ts', 'README.md'])).toEqual(['policy']);
     expect(changedModules(['apps/api/test/authz-matrix.test.ts'])).toEqual(['api-routing']);
     expect(changedModules(['apps/web/src/page.tsx'])).toEqual([]);
@@ -150,7 +150,7 @@ describe('parseArgs', () => {
   });
 });
 
-describe('floors only ratchet (T-816 review of #591)', () => {
+describe('floors only ratchet (T-816 AC 1, 2)', () => {
   const modules = {
     m: { mutate: ['packages/x/src/**/*.ts'], tests: ['packages/x/src/**/*.test.ts'] },
     n: { mutate: ['packages/y/src/**/*.ts'], tests: ['packages/y/src/**/*.test.ts'] },
