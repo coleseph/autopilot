@@ -62,6 +62,10 @@ export interface BrowserOpts {
 export async function launchBrowser(opts: BrowserOpts): Promise<Browser> {
   return chromium.launch({
     headless: true,
+    // CO-17: Fargate gives no unprivileged user namespaces, so Chromium's own sandbox cannot start.
+    // The container is the boundary: read-only root, every capability dropped, uid 65532, no AWS
+    // credentials, its own VPC (deploy/images/runner.Dockerfile, infra auto-runner.ts).
+    chromiumSandbox: false,
     ...(opts.executablePath ? { executablePath: opts.executablePath } : {}),
   });
 }

@@ -14,6 +14,7 @@ import {
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
+  type UserTxRole,
 } from './tx.js';
 
 export interface DataAccess {
@@ -56,11 +57,21 @@ export interface DataAccessHandle extends DataAccess {
   ping(): Promise<void>;
 }
 
-export function createDataAccess(options: PoolOptions): DataAccessHandle {
+export interface DataAccessOptions extends PoolOptions {
+  /**
+   * The role user transactions run as. Workers connect as members of `autopilot_worker` and
+   * cannot become `autopilot_app`, so their composition roots pass `autopilot_worker`. Default:
+   * `autopilot_app` (the API).
+   */
+  readonly userRole?: UserTxRole;
+}
+
+export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
   const pool = createPool(options);
   const db = createDatabase(pool);
+  const userRole = options.userRole ?? 'autopilot_app';
   return {
-    withUserTx: (userId, fn) => withUserTx(db, userId, fn),
+    withUserTx: (userId, fn) => withUserTx(db, userId, fn, userRole),
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
     withSystemTxIfAny: (request, fn, count) => withSystemTxIfAny(db, request, fn, count),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn),

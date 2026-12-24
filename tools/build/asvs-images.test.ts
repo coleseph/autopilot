@@ -12,15 +12,27 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DIR = `${ROOT}deploy/images/`;
 const dockerfiles = readdirSync(DIR).filter((f) => f.endsWith('.Dockerfile'));
 
-/** The instructions after the last FROM (the runtime stage), continuation lines joined. */
+/**
+ * The instructions after the last FROM (the runtime stage), continuation lines joined. A final
+ * `FROM scratch` that only flattens a named stage (`COPY --from=<stage> / /`, the runner image)
+ * is checked through that stage, which is where the files come from.
+ */
 function runtimeStage(file: string): string[] {
   const lines = readFileSync(`${DIR}${file}`, 'utf8')
     .replaceAll('\\\n', ' ')
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l !== '' && !l.startsWith('#'));
-  const last = lines.map((l) => l.startsWith('FROM ')).lastIndexOf(true);
-  return lines.slice(last + 1);
+  const froms = lines.flatMap((l, i) => (l.startsWith('FROM ') ? [i] : []));
+  const stage = (n: number): string[] => lines.slice((froms[n] ?? 0) + 1, froms[n + 1]);
+  const last = stage(froms.length - 1);
+  const flatten = /^COPY --from=(\w+) --chown=0:0 \/ \/$/u;
+  const copies = last.filter((l) => l.startsWith('COPY '));
+  const only = copies.length === 1 ? flatten.exec(copies[0] ?? '') : null;
+  if (lines[froms.at(-1) ?? 0] !== 'FROM scratch' || only === null) return last;
+  const named = froms.findIndex((i) => (lines[i] ?? '').endsWith(` AS ${only[1] ?? ''}`));
+  expect(named, `${file}: flattened stage ${only[1] ?? ''}`).toBeGreaterThanOrEqual(0);
+  return stage(named);
 }
 
 const ALLOWED_COPY_SOURCES = [
@@ -30,6 +42,9 @@ const ALLOWED_COPY_SOURCES = [
   /^\/src\/apps\/web\/\.next\/static$/u,
   /^deploy\/certs\/rds-global-bundle\.pem$/u,
   /^tools\/build\/healthcheck\.mjs$/u,
+  // The runner (CO-17): the node binary of the pinned build image, and the bundle plus Playwright.
+  /^\/usr\/local\/bin\/node$/u,
+  /^\/out\/app\/$/u,
 ];
 
 describe('T-510 ASVS image contents', () => {

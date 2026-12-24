@@ -2,7 +2,8 @@
  * Request-scoped tenant isolation (T-102).
  *
  * The only ways application code touches the database:
- * - `withUserTx(db, userId, fn)`: one transaction as `autopilot_app` with
+ * - `withUserTx(db, userId, fn, role?)`: one transaction as `autopilot_app` (or `autopilot_worker`
+ *   for the workers, see USER_TX_ROLES) with
  *   `app.user_id` set transaction-locally (SET LOCAL semantics), so RLS limits
  *   every statement to that user's rows.
  * - `withSystemTx(db, request, fn)`: one transaction as `autopilot_worker` for a
@@ -122,19 +123,31 @@ export function assertNotInDbTx(operation: string): void {
   }
 }
 
+/**
+ * The roles a user transaction may run as, a closed list. The API connects as a member of
+ * `autopilot_app`. The worker logins are members of `autopilot_worker` only (migration 0057) and
+ * cannot SET ROLE `autopilot_app`, so workers run user transactions as `autopilot_worker`, whose
+ * policies key on `app_current_user_id()` exactly as the app role's do.
+ */
+export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker'] as const;
+export type UserTxRole = (typeof USER_TX_ROLES)[number];
+
 export async function withUserTx<T>(
   db: Database,
   userId: string,
   fn: (tx: Tx) => Promise<T>,
+  role: UserTxRole = 'autopilot_app',
 ): Promise<T> {
   assertUuid(userId, 'userId');
+  if (!(USER_TX_ROLES as readonly string[]).includes(role))
+    throw new TenantScopeError(`${role} is not a user transaction role`);
   assertNotNested();
   return committed(() =>
     storage.run({ kind: 'user', userId }, () =>
       db.transaction(async (tx) => {
         // One round trip (T-715): the role and the tenant id are both transaction-local.
         await tx.execute(
-          sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.user_id', ${userId}, true)`,
+          sql`SELECT set_config('role', ${role}, true), set_config('app.user_id', ${userId}, true)`,
         );
         return fn(tx);
       }),

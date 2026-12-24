@@ -7,6 +7,7 @@ import { advanceAuditExport, createDataAccess, type DataAccess } from '@autopilo
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
+import { AUDIT_EXPORT_LAG_ALARM_SECONDS } from '@autopilot/observability/alert-rules';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MAX_BODY_BYTES,
@@ -200,5 +201,29 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
     expect(gap.at(-2)).toMatchObject({ stream: 'audit', count: 1 });
     expect(gap.at(-1)).toMatchObject({ stream: 'staff', count: 0 });
     expect(r.gaps.staff).toEqual([]);
+  });
+  it('reports about zero lag for a row that just became eligible, and a large one for a stuck export', async () => {
+    const lag = async (): Promise<number> => {
+      events.length = 0;
+      await runAuditExport({ data, sink, log });
+      const e = events.find((x) => x.event === 'audit.export.lag' && x.stream === 'audit');
+      return Number(e?.ageSeconds);
+    };
+    // A row left unexported for two hours is what the alarm exists for.
+    await q(
+      `INSERT INTO audit_events (user_id, actor, action, target_type, target_id, created_at)
+       VALUES ($1::uuid, $2, 'test.stuck', 'user', $1::text, now() - interval '2 hours')`,
+      [alice, `user:${alice}`],
+    );
+    expect(await lag()).toBeGreaterThan(AUDIT_EXPORT_LAG_ALARM_SECONDS);
+    // One minute past the 15 minute window: the healthy case. It must stay far under the alarm.
+    await q(
+      `INSERT INTO audit_events (user_id, actor, action, target_type, target_id, created_at)
+       VALUES ($1::uuid, $2, 'test.healthy', 'user', $1::text, now() - interval '16 minutes')`,
+      [alice, `user:${alice}`],
+    );
+    const healthy = await lag();
+    expect(healthy).toBeGreaterThanOrEqual(0);
+    expect(healthy).toBeLessThan(AUDIT_EXPORT_LAG_ALARM_SECONDS / 2);
   });
 });

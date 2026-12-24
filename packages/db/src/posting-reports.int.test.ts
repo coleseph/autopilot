@@ -21,8 +21,16 @@ import {
 
 describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
   let tdb: TestDatabase;
-  const users = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
-  const [a, b, c, d] = users;
+  const users = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ] as const;
+  // a..d are established accounts (CO-26); e and f are new.
+  const [a, b, c, d, e, f] = users;
   const profiles = new Map<string, string>();
   const db = () => createDatabase(tdb.pool);
 
@@ -66,6 +74,15 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
         [id],
       );
       profiles.set(id, p[0]?.id as string);
+    }
+    for (const id of [a, b, c, d]) {
+      // Established = first observation older than 14 days and at least 10 observations.
+      await tdb.pool.query(
+        `INSERT INTO question_observations (user_id, ats, method, created_at)
+         SELECT $1, 'greenhouse', 'lexicon', now() - interval '30 days' + n * interval '1 hour'
+         FROM generate_series(1, 10) n`,
+        [id],
+      );
     }
   });
   afterAll(async () => {
@@ -115,6 +132,65 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
     expect(four[0]?.flagged_at).toEqual(at);
     // Flagging never deletes the posting.
     expect(await q('SELECT 1 FROM jobs WHERE id = $1', [j])).toHaveLength(1);
+  });
+
+  it('two new accounts and one established account do not flag; three established accounts do', async () => {
+    const j = await job('Sybil');
+    await report(e, j);
+    await report(f, j);
+    await report(a, j);
+    const row = () =>
+      q<{ report_count: number; established_count: number; flagged_at: Date | null }>(
+        'SELECT report_count, established_count, flagged_at FROM posting_report_flags WHERE job_id = $1',
+        [j],
+      );
+    expect((await row())[0]).toMatchObject({
+      report_count: 3,
+      established_count: 1,
+      flagged_at: null,
+    });
+    await report(b, j);
+    expect((await row())[0]).toMatchObject({
+      report_count: 4,
+      established_count: 2,
+      flagged_at: null,
+    });
+    await report(c, j);
+    const done = (await row())[0];
+    expect(done).toMatchObject({ report_count: 5, established_count: 3 });
+    expect(done?.flagged_at).not.toBeNull();
+  });
+
+  it('still hides the posting for a new account whose report does not count toward the flag', async () => {
+    const j = await job('New account');
+    const m = await match(e, j);
+    await report(e, j);
+    const status = await q<{ status: string }>('SELECT status FROM matches WHERE id = $1', [m]);
+    expect(status[0]?.status).toBe('skipped');
+    const flags = await q<{ established_count: number }>(
+      'SELECT established_count FROM posting_report_flags WHERE job_id = $1',
+      [j],
+    );
+    expect(flags[0]?.established_count).toBe(0);
+  });
+
+  it('lets the definer read only the caller own observations, and none when no user is set', async () => {
+    const client = await tdb.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE autopilot_migrator');
+      const none = await client.query('SELECT user_id FROM question_observations');
+      expect(none.rows).toHaveLength(0);
+      await client.query("SELECT set_config('app.user_id', $1, true)", [a]);
+      const own = await client.query<{ user_id: string }>(
+        'SELECT user_id FROM question_observations',
+      );
+      expect(own.rows).toHaveLength(10);
+      expect(new Set(own.rows.map((r) => r.user_id))).toEqual(new Set([a]));
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
   });
 
   it('hides the posting from the reporter only', async () => {

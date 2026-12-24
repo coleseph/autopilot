@@ -5,8 +5,11 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import { Stack } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 
-/** The app images (built from this repo) and the mirrored ClamAV image the `scanner` service runs. */
-export const IMAGE_NAMES = ['api', 'workers', 'web', 'admin', 'clamav'] as const;
+/**
+ * The app images (built from this repo), the mirrored ClamAV image the `scanner` service runs, and
+ * the Auto runner (CO-17), which the platform stack's one-attempt task definition runs.
+ */
+export const IMAGE_NAMES = ['api', 'workers', 'web', 'admin', 'clamav', 'runner'] as const;
 export type ImageName = (typeof IMAGE_NAMES)[number];
 
 /** Digest of one image, `sha256:<64 hex>`: tasks never reference a tag (T-702 section 4). */
