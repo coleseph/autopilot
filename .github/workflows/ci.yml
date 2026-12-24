@@ -528,6 +528,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Select the newest installed Xcode (Expo SDK 58 needs Swift tools 6.2)
+        run: |
+          xc=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          if [ -z "$xc" ]; then echo "no Xcode 26 on this runner image" >&2; exit 1; fi
+          sudo xcode-select -s "$xc"
+          xcodebuild -version
       - name: Generate the native project (dev variant, never committed)
         working-directory: apps/mobile
         env:
