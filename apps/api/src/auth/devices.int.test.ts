@@ -13,7 +13,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
-import { createDbDeviceStore } from './db-stores.js';
+import { createDbDeviceStore, createDbPairingStore } from './db-stores.js';
 import { deviceHash, newDeviceId } from './devices.js';
 import { deriveCounterSubkeys } from './subkeys.js';
 
@@ -74,6 +74,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 DeviceStore on Postgres
     const rows = await outbox();
     expect(rows.map((r) => r.topic)).toEqual(['notify.new_sign_in']);
     expect(rows[0]?.payload).toMatchObject({ browser: 'firefox', os: 'linux', others: 0 });
+  });
+
+  it('T-805: the notify.new_phone outbox row of a phone pairing carries the request origin', async () => {
+    const jwk = { kty: 'EC', crv: 'P-256', x: 'x'.repeat(43), y: 'y'.repeat(43) } as const;
+    const made = await createDbPairingStore(data, () => T0.getTime()).create({
+      audience: 'mobile',
+      deviceKey: { jwk, thumbprint: 'thumb-805' },
+      userId: user,
+      deviceLabel: 'Pixel',
+      tokenHash: new Uint8Array(32).fill(7),
+    });
+    const rows = (
+      await tdb.pool.query<{ topic: string; payload: { trace?: { traceparent?: string } } }>(
+        'SELECT topic, payload FROM outbox WHERE user_id = $1',
+        [user],
+      )
+    ).rows;
+    expect(rows.map((r) => r.topic)).toEqual(['notify.new_phone']);
+    expect(rows[0]?.payload.trace?.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/u);
+    expect(made.pairingId).toBeTruthy();
   });
 
   it('queues one delayed summary per window for held devices', async () => {
