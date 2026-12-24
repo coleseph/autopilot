@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineContract } from '../route';
+import { defineContract, withMobile } from '../route';
 
 /**
  * Billing (T-508, docs/design/T-508.md section 7). The plan and its limits are read from the
@@ -34,7 +34,7 @@ export const billingGet = defineContract({
   method: 'GET',
   path: '/v1/billing',
   response: BillingView,
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });
 
 /**
@@ -76,6 +76,7 @@ export const billingCheckout = defineContract({
   path: '/v1/billing/checkout',
   body: z.object({ product: BillingProductSchema }).strict(),
   response: BillingRedirect,
+  // Web only until T-933's storefront switch (purchase_links_off) gates the app.
   auth: { kind: 'authenticated', audiences: ['web'] },
   externalIo: true,
 });
@@ -89,6 +90,7 @@ export const billingPortal = defineContract({
   method: 'POST',
   path: '/v1/billing/portal',
   response: BillingRedirect,
+  // Web only until T-933's storefront switch (purchase_links_off) gates the app.
   auth: { kind: 'authenticated', audiences: ['web'] },
   stepUp: true,
   externalIo: true,

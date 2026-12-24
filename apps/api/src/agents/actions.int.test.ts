@@ -92,15 +92,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 agent actions API (real Postg
         principals: {
           resolve: (h) =>
             Promise.resolve(
-              typeof h['x-test-user'] === 'string'
+              typeof h['x-test-user'] === 'string' && typeof h['x-test-pairing'] === 'string'
                 ? {
+                    // A phone (T-906): authTime is set only while it holds a step-up grant.
                     userId: h['x-test-user'],
-                    audience: 'web' as const,
-                    csrfToken: 'csrf-1',
-                    ...(h['x-no-sid'] ? {} : { sid: 'sess-web-1' }),
+                    audience: 'mobile' as const,
+                    pairingId: h['x-test-pairing'],
                     authTime: Math.floor(Date.now() / 1000) - Number(h['x-auth-age'] ?? 30),
                   }
-                : null,
+                : typeof h['x-test-user'] === 'string'
+                  ? {
+                      userId: h['x-test-user'],
+                      audience: 'web' as const,
+                      csrfToken: 'csrf-1',
+                      ...(h['x-no-sid'] ? {} : { sid: 'sess-web-1' }),
+                      authTime: Math.floor(Date.now() / 1000) - Number(h['x-auth-age'] ?? 30),
+                    }
+                  : null,
             ),
         },
       }),
@@ -164,6 +172,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 agent actions API (real Postg
     expect(res.json<{ error: { details?: { code: string }[] } }>().error.details?.[0]?.code).toBe(
       'step_up_required',
     );
+  });
+
+  it('T-906: from a phone the first-approval step-up is bound to its pairing, so pairing A does not vouch for B', async () => {
+    const [pairA, pairB] = [randomUUID(), randomUUID()];
+    const fromPhone = (pairing: string, id: string, authAgeSec: number) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/agents/actions/${id}/approve`,
+        headers: { 'x-test-user': A, 'x-test-pairing': pairing, 'x-auth-age': String(authAgeSec) },
+      });
+    const first = await seed(A, 'jo@zeta.test');
+    const second = await seed(A, 'max@eta.test');
+    // Pairing A, with a fresh grant, approves its first action.
+    expect((await fromPhone(pairA, first, 30)).statusCode).toBe(200);
+    // Pairing B has no fresh grant: A's approval does not count for it.
+    const b = await fromPhone(pairB, second, 3600);
+    expect(b.statusCode).toBe(403);
+    expect(b.json<{ error: { details?: { code: string }[] } }>().error.details?.[0]?.code).toBe(
+      'step_up_required',
+    );
+    // Pairing A already approved in its own session, so a later approval needs no new grant.
+    expect((await fromPhone(pairA, second, 3600)).statusCode).toBe(200);
+    const bound = await tdb.pool.query<{ s: string }>(
+      'SELECT approved_session_id AS s FROM agent_actions WHERE id = ANY($1::uuid[])',
+      [[first, second]],
+    );
+    expect(bound.rows.map((r) => r.s)).toEqual([`pair:${pairA}`, `pair:${pairA}`]);
   });
 
   it('reject works once, and another user gets 404 on every id route', async () => {

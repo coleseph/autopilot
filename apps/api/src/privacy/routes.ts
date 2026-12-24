@@ -20,7 +20,12 @@ function uid(c: { principal: { userId: string } | null }): string {
 export function registerPrivacyRoutes(app: FastifyInstance): void {
   const svc = app.autopilot.privacy;
   defineRoute(app, privacyDeletionRequest, {
-    handler: (c) => svc.requestDeletion(uid(c), c.principal?.sid ?? null),
+    // Keep the sign-in the request came from: the web session, or the phone's pairing (T-906).
+    handler: (c) =>
+      svc.requestDeletion(uid(c), {
+        sessionId: c.principal?.sid ?? null,
+        pairingId: c.principal?.audience === 'mobile' ? (c.principal.pairingId ?? null) : null,
+      }),
   });
   defineRoute(app, privacyDeletionCancel, { handler: (c) => svc.cancelDeletion(uid(c)) });
   defineRoute(app, privacyDeletionStatus, { handler: (c) => svc.deletionStatus(uid(c)) });

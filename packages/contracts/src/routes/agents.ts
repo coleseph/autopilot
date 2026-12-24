@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, Page, PageQuery, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Agent actions (T-604 part 9c, T-607, docs/design/T-604.md section 9). Agents only draft: every
@@ -60,7 +60,7 @@ export const agentsActionsList = defineContract({
   path: '/v1/agents/actions',
   query: PageQuery,
   response: Page(AgentActionView),
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });
 
 const Params = strict({ actionId: Id });
@@ -72,7 +72,7 @@ export const agentsActionApprove = defineContract({
   path: '/v1/agents/actions/:actionId/approve',
   params: Params,
   response: z.object({ id: Id, status: z.literal('approved') }),
-  auth: owner,
+  auth: withMobile(owner),
   externalIo: true,
 });
 
@@ -82,7 +82,7 @@ export const agentsActionReject = defineContract({
   path: '/v1/agents/actions/:actionId/reject',
   params: Params,
   response: z.object({ id: Id, status: z.literal('rejected') }),
-  auth: owner,
+  auth: withMobile(owner),
   externalIo: true,
 });
 
@@ -98,6 +98,6 @@ export const agentsActionExecute = defineContract({
       z.object({ channel: z.literal('copy'), text: z.string() }),
     ]),
   }),
-  auth: owner,
+  auth: withMobile(owner),
   externalIo: true,
 });

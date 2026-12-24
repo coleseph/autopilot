@@ -1,4 +1,4 @@
-import { defineContract } from '../route';
+import { defineContract, withMobile } from '../route';
 import {
   NotificationPrefsView,
   SetNotificationPrefsBody,
@@ -37,7 +37,7 @@ export const notificationsGetPrefs = defineContract({
   method: 'GET',
   path: '/v1/notifications/prefs',
   response: NotificationPrefsView,
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });
 
 export const notificationsSetPrefs = defineContract({
@@ -46,7 +46,7 @@ export const notificationsSetPrefs = defineContract({
   path: '/v1/notifications/prefs',
   body: SetNotificationPrefsBody,
   response: NotificationPrefsView,
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });
 
 export const notificationsVapidKey = defineContract({
