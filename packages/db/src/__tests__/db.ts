@@ -1,15 +1,55 @@
 /** Throwaway databases for integration tests (real Postgres 16 + pgvector). */
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { createPool } from '../client.js';
+import { createDataAccess, type DataAccessHandle } from '../access.js';
+import { createPool, type PoolOptions } from '../client.js';
 import { runMigrations } from '../migrate.js';
 
 export const DATABASE_URL = process.env['DATABASE_URL'];
 
+/**
+ * The deployed logins (migration 0057): `app` is autopilot_app_login (a member of autopilot_app),
+ * `worker` is autopilot_worker_login and `privacy` is autopilot_privacy_login (both members of
+ * autopilot_worker). CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
+ * RLS, so a suite that only uses it cannot see a role or policy bug that RDS would hit (T-702).
+ */
+export type LoginKind = 'app' | 'worker' | 'privacy';
+
+const LOGIN_GROUP: Record<LoginKind, 'autopilot_app' | 'autopilot_worker'> = {
+  app: 'autopilot_app',
+  worker: 'autopilot_worker',
+  privacy: 'autopilot_worker',
+};
+
 export interface TestDatabase {
+  /** The admin connection (superuser): for seeding and assertions, not for the code under test. */
   readonly pool: pg.Pool;
   readonly name: string;
+  /**
+   * A connection string for a throwaway login with the shape of a deployed one: NOSUPERUSER,
+   * NOBYPASSRLS, a member of the same group role only. The role is created on first use, named
+   * uniquely for this database, and dropped by `drop()`.
+   */
+  loginUrl(kind: LoginKind): Promise<string>;
   drop(): Promise<void>;
+}
+
+/**
+ * The data facade for code that runs under a deployed login: connects as a throwaway login of the
+ * given kind, and workers and the privacy fleet run user transactions as autopilot_worker (the
+ * composition roots pass the same userRole). Use this instead of `createDataAccess` with the
+ * superuser URL.
+ */
+export async function loginDataAccess(
+  tdb: TestDatabase,
+  kind: LoginKind,
+  options: Omit<PoolOptions, 'connectionString'> = {},
+): Promise<DataAccessHandle> {
+  return createDataAccess({
+    ...options,
+    connectionString: await tdb.loginUrl(kind),
+    ...(LOGIN_GROUP[kind] === 'autopilot_worker' ? { userRole: 'autopilot_worker' as const } : {}),
+  });
 }
 
 function withDatabase(url: string, name: string): string {
@@ -29,14 +69,31 @@ export async function createTestDatabase(
   await admin.end();
   const pool = createPool({ connectionString: withDatabase(DATABASE_URL, name), max: 4 });
   if (options.migrate !== false) await runMigrations(pool);
+  const password = `pw_${randomUUID().replaceAll('-', '')}`;
+  const logins = new Map<LoginKind, string>();
+  const roleFor = (kind: LoginKind) => `t_${kind}_${name.slice(-12)}`;
   return {
     pool,
     name,
+    loginUrl: async (kind) => {
+      const role = roleFor(kind);
+      if (!logins.has(kind)) {
+        await pool.query(
+          `CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE ${LOGIN_GROUP[kind]} PASSWORD '${password}'`,
+        );
+        logins.set(kind, role);
+      }
+      const u = new URL(withDatabase(DATABASE_URL, name));
+      u.username = role;
+      u.password = password;
+      return u.href;
+    },
     drop: async () => {
       await pool.end();
       const c = new pg.Client({ connectionString: DATABASE_URL });
       await c.connect();
       await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      for (const role of logins.values()) await c.query(`DROP ROLE IF EXISTS ${role}`);
       await c.end();
     },
   };
