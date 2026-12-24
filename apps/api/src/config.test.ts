@@ -39,7 +39,6 @@ const STAGING_ENV: Record<string, string> = {
   KMS_DATA_KEY_ID: 'alias/autopilot/prod/data',
   S3_QUARANTINE_BUCKET: 'autopilot-prod-quarantine',
   S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents',
-  FILES_ENDPOINT: 'https://files.example.com',
   CONTACT_KEYS: CONTACT,
   NOTIFY_KEYS: CONTACT,
   EMAIL_FINGERPRINT_KEYS: CONTACT,

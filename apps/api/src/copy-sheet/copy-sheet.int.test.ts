@@ -1,13 +1,13 @@
 /** T-732 copy sheet on real Postgres: manual lane only, S3 hidden on the sheet, one audited reveal per request, one shared hourly budget. */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
+import { applyTransition, saveApplicationDraft, type DataAccess } from '@autopilot/db';
 import {
-  applyTransition,
-  createDataAccess,
-  saveApplicationDraft,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { KvUnavailableError, MemoryKv } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -103,10 +103,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
