@@ -3,6 +3,7 @@
  * classed S3 or flagged N is tried as an input field of every route in the routing table, and
  * as an undeclared key at call time.
  */
+import { allowAllConsent } from '../testing.js';
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod/v4';
 import { isLlmError } from '../errors.js';
@@ -54,7 +55,11 @@ describe('never_llm guard', () => {
     'route %s rejects an S3 / N column passed as an undeclared key',
     async (_, route) => {
       const transport = fakeTransport(() => reply({}));
-      const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+      const gateway = createGateway({
+        consent: allowAllConsent(),
+        transport,
+        ledger: createMemoryLedger(),
+      });
       const bases = new Map<LlmRoute<unknown>, Record<string, unknown>>([
         [extractRequirements, { title: 't', description: 'd' }],
         [classifyIntent, { question: 'q', candidates: 'email: Email' }],

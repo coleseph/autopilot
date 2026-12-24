@@ -33,6 +33,9 @@ import {
   authExtensionToken,
   authMobilePairStart,
   authMobileRefresh,
+  authMobileStepUp,
+  authMobileStepUpComplete,
+  authMobileStepUpStart,
   authMobileToken,
   authLinkConfirm,
   authLinkDecline,
@@ -140,6 +143,7 @@ import { catalogTitlesSearch } from './catalog';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
+import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import {
   notificationsGetPrefs,
   notificationsSetPrefs,
@@ -242,6 +246,9 @@ export const routes = {
   'notifications.getPrefs': notificationsGetPrefs,
   'notifications.setPrefs': notificationsSetPrefs,
   'notifications.vapidKey': notificationsVapidKey,
+  'aiConsent.get': aiConsentGet,
+  'aiConsent.put': aiConsentPut,
+  'aiConsent.withdraw': aiConsentWithdraw,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
@@ -290,6 +297,9 @@ export const routes = {
   'auth.mobile_pair_start': authMobilePairStart,
   'auth.mobile_token': authMobileToken,
   'auth.mobile_refresh': authMobileRefresh,
+  'auth.mobile_step_up_start': authMobileStepUpStart,
+  'auth.mobile_step_up_complete': authMobileStepUpComplete,
+  'auth.mobile_step_up': authMobileStepUp,
   'auth.devices_list': authDevicesList,
   'auth.devices_revoke': authDevicesRevoke,
   'support.grants_create': supportGrantsCreate,

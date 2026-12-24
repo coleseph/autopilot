@@ -3,6 +3,7 @@
  * (S1), dry-run and live triage (TM-INB-03, TM-INB-05), undo, disconnect with revoke and purge
  * (AC 3), and the no-body test across every sink (AC 2, S2, TM-INB-02).
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import { CredentialCipher, LocalKms } from '@autopilot/crypto';
 import {
@@ -195,7 +196,11 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
         `${String(i)}@x.test`,
       ]);
     svc = connectWith();
-    const gateway = createGateway({ transport, ledger: createDbLedger(workerData) });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createDbLedger(workerData),
+    });
     worker = createGmailWorker({
       data: workerData,
       oauth: google.oauth(),

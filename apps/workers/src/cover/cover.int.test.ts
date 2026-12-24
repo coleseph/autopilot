@@ -3,7 +3,9 @@
  * needs approval (AC 1), unsupported claims are rejected (AC 2), a retry carries codes only,
  * unverified facts never reach the model, and another user's profile is never used.
  */
-import { type DataAccess } from '@autopilot/db';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
+import { AI_CONSENT_VERSION } from '@autopilot/contracts';
+import { writeAiConsent, type DataAccess } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
@@ -12,6 +14,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import {
+  createDbConsent,
   createGateway,
   createMemoryLedger,
   type ModelTransport,
@@ -111,7 +114,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-403 composeCoverLetterForJob', ()
   });
 
   const gatewayWith = (t: ModelTransport) =>
-    createGateway({ transport: t, ledger: createMemoryLedger() });
+    createGateway({ consent: allowAllConsent(), transport: t, ledger: createMemoryLedger() });
   const req = (over: Record<string, unknown> = {}) => ({
     userId: user,
     jobId,
@@ -224,5 +227,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-403 composeCoverLetterForJob', ()
     const out = await composeCoverLetterForJob({ data, gateway: gatewayWith(declining) }, req());
     expect(out).toMatchObject({ kind: 'needs_you', reason: 'compose_failed', failure: 'declined' });
     expect(declining.requests).toHaveLength(1);
+  });
+
+  it('is needs-you ai_consent_required, with no model call, without a grant at the current version (T-924)', async () => {
+    const t = scripted([good()]);
+    const gateway = createGateway({
+      consent: createDbConsent(data, { version: AI_CONSENT_VERSION }),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
+    const out = await composeCoverLetterForJob({ data, gateway }, req());
+    expect(out).toEqual({ kind: 'needs_you', reason: 'ai_consent_required' });
+    expect(t.requests).toHaveLength(0);
+    await data.withUserTx(user, (tx) => writeAiConsent(tx, user, 'granted', AI_CONSENT_VERSION));
+    expect((await composeCoverLetterForJob({ data, gateway }, req())).kind).not.toBe('needs_you');
+    expect(t.requests).toHaveLength(1);
   });
 });
