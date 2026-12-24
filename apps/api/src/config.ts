@@ -103,6 +103,8 @@ export const BootSchema = ConfigSchema.extend({
   /** T-728 D4: the dev/test object directory shared with the workers (absolute path). */
   DEV_OBJECT_DIR: optional(z.string().regex(/^\/[^\0]*$/)),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Longest a request waits for a pooled connection before it gets a 503 (T-806). */
+  DB_ACQUIRE_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
   /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
   DB_IAM_AUTH: optional(z.literal('1')),
   DB_SSL_CA_FILE: optional(z.string().min(1)),

@@ -10,6 +10,7 @@ import {
 import { LlmGatewayError } from '../errors.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
+import { createLimiter } from '../resilience.js';
 import { fakeTransport, publicRoute, reply, USAGE, userRoute, USER_A } from './support.js';
 
 const job = { description: 'Must be authorized to work in the US.' };
@@ -144,6 +145,39 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
     });
     expect(budget.released).toHaveLength(1);
     expect(budget.settled).toEqual([]);
+  });
+
+  it('releases the hold of a call that times out in the concurrency queue', async () => {
+    // The hold is taken before the limiter, so a call that never gets a slot must give its hold
+    // back; otherwise a busy process would keep shared budget reserved for nothing.
+    const budget = spy(memoryBudget());
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: fakeTransport(async () => {
+        await gate;
+        return ok;
+      }),
+      ledger: createMemoryLedger(),
+      budget,
+      limits: noLimits,
+      limiter: createLimiter({ maxConcurrent: 1, maxQueueMs: 1 }),
+      retry: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, maxRetryAfterMs: 0 },
+    });
+    const first = gateway.run(publicRoute, { userId: null }, job);
+    // The second call holds budget, then waits behind the first for a slot and times out.
+    await expect(
+      gateway.run(publicRoute, { userId: null }, { description: 'Must hold a US visa.' }),
+    ).rejects.toMatchObject({ code: 'transient' });
+    expect(budget.reserves).toHaveLength(2);
+    expect(budget.released).toHaveLength(1);
+    expect(budget.settled).toEqual([]);
+    open();
+    await first;
+    expect(budget.settled).toHaveLength(1);
   });
 
   it('settles a call whose reply is rejected with the tokens it spent', async () => {

@@ -353,7 +353,9 @@ describe('T-901 audience separation and revoke (T4, T5)', () => {
       ) as { pid: string }
     ).pid;
     const userId = (await me(stack, tokens.accessToken)).json<{ userId: string }>().userId;
-    expect(await revokePairedDevice(stack.auth.services, MOBILE_KIND, userId, pid, 't')).toBe(true);
+    expect(await revokePairedDevice(stack.auth.services, [MOBILE_KIND], userId, pid, 't')).toBe(
+      true,
+    );
     stack.auth.advance(1_000);
     expect((await me(stack, tokens.accessToken)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.revoked')).toHaveLength(1);

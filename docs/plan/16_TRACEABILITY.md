@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 20 | 4 | 50 |
-| all | 395 | 44 | 4 | 347 |
+| 8 | 74 | 28 | 4 | 42 |
+| all | 395 | 52 | 4 | 339 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -692,7 +692,7 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 5 more |
+| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 6 more |
 | T-712 AC 2 | Route spend and shared cache survive a restart and are shared by two processes | **untraced** |
 | T-712 AC 3 | A 400 is not retried; a 429 is retried after Retry-After; five consecutive 529s open the breaker | **untraced** |
 | T-712 AC 4 | No S2/S3 value is written to the cache table (classification test) | **untraced** |
@@ -935,11 +935,11 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | **untraced** |
-| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | **untraced** |
-| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | **untraced** |
-| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | **untraced** |
-| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | **untraced** |
+| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 1: every foreign key has a covering index or an allow-list reason |
+| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | `packages/db/src/fk-index-plans.int.test.ts` T-806 AC 2: per-job lookups and the foreign-key check on matches use matches_job_id_idx |
+| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | `apps/api/src/plugins/error-handler.test.ts` pool exhaustion at the API (T-806) > T-806 AC 3: answers 503 with the unavailable code and no database detail<br>`packages/db/src/pool-wait.int.test.ts` T-806 AC 3: fails fast with an unavailable error and records the timeout |
+| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 4: autopilot_app cannot read companies.added_by_user_id but reads the other columns |
+| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 5: the migration only adds (indexes, role settings, a grant) and the new indexes are in the schema t… |
 
 ## T-807 One query at a time on a transaction (wave 8)
 
@@ -997,9 +997,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | **untraced** |
-| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | **untraced** |
-| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | **untraced** |
+| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | `apps/web/e2e/budget.test.ts` JavaScript per route group (production build) > T-813 AC 1: a planted import over the budget fails the check… |
+| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | `apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: %s: limits are within 10% of the baseline or say why<br>`apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: refuses a raised limit without a reason (self-test) |
+| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | `apps/web/e2e/budget.test.ts` API calls per server render > T-813 AC 3: %s renders within its API call budget |
 
 ## T-814 Test suite speed and flake control (wave 8)
 

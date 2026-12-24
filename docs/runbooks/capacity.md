@@ -28,7 +28,7 @@ The database-only benchmark (`pnpm --filter @autopilot/db bench`, docs/runbooks/
 ## What the numbers say
 
 - One API process held 80 requests a second across four routes with the heaviest p95 at 73 ms while sharing four cores with its own database and load generator. This run did not push to saturation (that is a different test: raise `LOAD_ACTIVE` until a p95 breaks), so it gives no users-per-task figure yet. Do not size production from it; run the saturation sweep on a dedicated box first.
-- Postgres connections: one API process used the default `DB_POOL_MAX` of 10 and its pool did not visibly queue at this rate (not instrumented: add a pool wait metric before relying on this). Keep `tasks x DB_POOL_MAX` well under the instance's `max_connections` and check the real figure on the deployed instance before setting task counts.
+- Postgres connections: one API process used the default `DB_POOL_MAX` of 10 and its pool did not visibly queue at this rate (the `db.pool.wait` histogram now measures this: check its p95 and its `timeout` count before relying on it). Keep `tasks x DB_POOL_MAX` well under the instance's `max_connections` and check the real figure on the deployed instance before setting task counts.
 - Outbox claim is not the bottleneck: 6,500 rows a second per connection is orders of magnitude over the expected send and workflow volume. Add a second drainer only when `outbox.pending_age` alarms, not for throughput.
 
 ## Not yet measured (follow-ups)
