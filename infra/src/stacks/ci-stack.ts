@@ -13,6 +13,7 @@ import {
 } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
 import { IMAGE_NAMES } from '../constructs/registry.js';
+import { ServiceConnectTls } from '../constructs/service-connect-tls.js';
 
 export interface CiStackProps extends StackProps {
   readonly config: EnvConfig;
@@ -80,6 +81,9 @@ export class CiStack extends Stack {
         ],
       }),
     );
+    // V12.3.3: the deploy role never reads the Service Connect TLS key secrets (the same deny every
+    // platform role carries; ECS's infrastructure role is the only reader).
+    ServiceConnectTls.denySecretRead(this, 'DenyServiceConnectTlsKeys', this.deployRole);
     this.grantPipeline(config.name);
     if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
   }

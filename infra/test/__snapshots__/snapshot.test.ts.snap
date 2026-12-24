@@ -11,6 +11,29 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
     },
   },
   "Resources": {
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "GithubDeployRoleB0CF66A5",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "GithubDeployRoleB0CF66A5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -6802,6 +6825,89 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "ComputeApiTaskRole2622619E",
+          },
+          {
+            "Ref": "ComputeWorkersTaskRoleB74E1683",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+          {
+            "Ref": "ComputeWebTaskRoleB8355806",
+          },
+          {
+            "Ref": "ComputeAdminTaskRoleAED34AB7",
+          },
+          {
+            "Ref": "ComputeScannerTaskRole678A0E67",
+          },
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
+          },
+          {
+            "Ref": "ComputeWebExecutionRole42B77D11",
+          },
+          {
+            "Ref": "ComputeAdminExecutionRoleFA5D97CE",
+          },
+          {
+            "Ref": "ComputeScannerExecutionRole40A3B841",
+          },
+          {
+            "Ref": "ComputeMigrateExecutionRole74CA64E5",
+          },
+          {
+            "Ref": "ComputeMigrateTaskRole7B754524",
+          },
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+          {
+            "Ref": "BreakglassReviewerRole6FB6DED2",
+          },
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "EdgeAlb09518372": {
       "DependsOn": [
         "NetworkVpcpublicSubnet1DefaultRoute19622567",
@@ -11870,6 +11976,43 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "ServiceConnectTlsStackNestedStackServiceConnectTlsStackNestedStackResource6F912B3F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Parameters": {
+          "referencetoAutopilotdevplatformAuditTrailLogsA233680BRef": {
+            "Ref": "AuditTrailLogs712385C4",
+          },
+          "referencetoAutopilotdevplatformObservabilityAlarmTopic70CEBE68Ref": {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/58013038b4ddf33857aba9a0731af159add23b287fbd88be82d2d40194ed9428.json",
+            ],
+          ],
+        },
+      },
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
+    },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -14407,6 +14550,29 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
     },
   },
   "Resources": {
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "GithubDeployRoleB0CF66A5",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "GithubDeployRoleB0CF66A5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -21224,6 +21390,89 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
     },
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "ComputeApiTaskRole2622619E",
+          },
+          {
+            "Ref": "ComputeWorkersTaskRoleB74E1683",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+          {
+            "Ref": "ComputeWebTaskRoleB8355806",
+          },
+          {
+            "Ref": "ComputeAdminTaskRoleAED34AB7",
+          },
+          {
+            "Ref": "ComputeScannerTaskRole678A0E67",
+          },
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
+          },
+          {
+            "Ref": "ComputeWebExecutionRole42B77D11",
+          },
+          {
+            "Ref": "ComputeAdminExecutionRoleFA5D97CE",
+          },
+          {
+            "Ref": "ComputeScannerExecutionRole40A3B841",
+          },
+          {
+            "Ref": "ComputeMigrateExecutionRole74CA64E5",
+          },
+          {
+            "Ref": "ComputeMigrateTaskRole7B754524",
+          },
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+          {
+            "Ref": "BreakglassReviewerRole6FB6DED2",
+          },
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "EdgeAlb09518372": {
       "DependsOn": [
         "NetworkVpcpublicSubnet1DefaultRoute19622567",
@@ -26591,6 +26840,43 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Retain",
+    },
+    "ServiceConnectTlsStackNestedStackServiceConnectTlsStackNestedStackResource6F912B3F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Parameters": {
+          "referencetoAutopilotprodplatformAuditTrailLogsDEC02AD3Ref": {
+            "Ref": "AuditTrailLogs712385C4",
+          },
+          "referencetoAutopilotprodplatformObservabilityAlarmTopic34B4DCA8Ref": {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/39bb719ae88cba5f0164ee915c8c8f82c6469af972cdb4c2a6fd5cb6f26c7951.json",
+            ],
+          ],
+        },
+      },
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
     },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Retain",

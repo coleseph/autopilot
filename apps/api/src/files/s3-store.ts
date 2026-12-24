@@ -13,9 +13,8 @@ import { MAX_SIGNED_URL_SECONDS } from '@autopilot/crypto';
 import type { Bucket, ObjectStore } from './ports';
 
 export interface S3StoreOptions {
+  /** Virtual-hosted style (the default), so a download URL's host is `<bucket>.s3.<region>.amazonaws.com`. */
   client: S3Client;
-  /** Separate client whose endpoint is the files hostname (downloads only). */
-  downloadClient: S3Client;
   buckets: Record<Bucket, string>;
 }
 
@@ -30,8 +29,8 @@ const guardTtl = (s: number): number => {
   return s;
 };
 
-/** S3 adapter. Uploads go to the quarantine bucket; downloads are attachments from the files hostname (TM-FIL-03). */
-export function createS3Store({ client, downloadClient, buckets }: S3StoreOptions): ObjectStore {
+/** S3 adapter. Uploads go to the quarantine bucket; downloads are attachments from the bucket's own regional host (TM-FIL-03, docs/design/T-702.md section 15). */
+export function createS3Store({ client, buckets }: S3StoreOptions): ObjectStore {
   return {
     async presignPut(bucket, key, { contentType, sizeBytes, ttlSeconds, tags }) {
       const tagHeader = tags && Object.keys(tags).length > 0 ? tagging(tags) : null;
@@ -67,7 +66,7 @@ export function createS3Store({ client, downloadClient, buckets }: S3StoreOption
         ResponseContentDisposition: contentDispositionAttachment(filename),
         ResponseContentType: 'application/octet-stream',
       });
-      return getSignedUrl(downloadClient, cmd, { expiresIn: guardTtl(ttlSeconds) });
+      return getSignedUrl(client, cmd, { expiresIn: guardTtl(ttlSeconds) });
     },
     async head(bucket, key) {
       try {
