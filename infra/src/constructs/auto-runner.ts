@@ -34,7 +34,8 @@ export interface AutoRunnerProps {
 }
 
 /** The hand-off object prefix; the launcher writes one `<attemptId>.env` per attempt. */
-export const HANDOFF_PREFIX = 'attempts/';
+export const HANDOFF_LOG_PREFIX = 'runner-handoff/';
+const HANDOFF_PREFIX = 'attempts/';
 
 /** Tag every runner task carries; the launcher may only stop tasks that have it. */
 export const RUNNER_TAG = { key: 'autopilot:role', value: 'auto-runner' } as const;
@@ -86,8 +87,12 @@ export class AutoRunner extends Construct {
       encryption: s3.BucketEncryption.KMS,
       encryptionKey: props.secretsKey,
       bucketKeyEnabled: true,
-      serverAccessLogsBucket: props.accessLogs,
-      serverAccessLogsPrefix: 'runner-handoff/',
+      // In the same stack as the log bucket CDK scopes the log delivery grant to this bucket. Across a
+      // stack boundary it drops the scoping (no source ARN, no source account), so there the logging
+      // is set below and the platform stack adds the scoped grant itself (`allowLogDelivery`).
+      ...(this.logBucketIsLocal(props.accessLogs)
+        ? { serverAccessLogsBucket: props.accessLogs, serverAccessLogsPrefix: HANDOFF_LOG_PREFIX }
+        : {}),
       removalPolicy,
       autoDeleteObjects: !props.config.retainData,
       lifecycleRules: [
@@ -100,6 +105,13 @@ export class AutoRunner extends Construct {
         { id: 'abort-incomplete-uploads', abortIncompleteMultipartUploadAfter: Duration.days(1) },
       ],
     });
+
+    if (!this.logBucketIsLocal(props.accessLogs)) {
+      (this.handoff.node.defaultChild as s3.CfnBucket).loggingConfiguration = {
+        destinationBucketName: props.accessLogs.bucketName,
+        logFilePrefix: HANDOFF_LOG_PREFIX,
+      };
+    }
 
     if (props.securityGroup === undefined) {
       this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
@@ -230,6 +242,31 @@ export class AutoRunner extends Construct {
    * stop its tasks, hand off one env file per attempt and delete it, and pass only the execution
    * role. It cannot read the env files back.
    */
+  private logBucketIsLocal(accessLogs: s3.IBucket): boolean {
+    return Stack.of(accessLogs) === Stack.of(this);
+  }
+
+  /**
+   * Lets S3 write this bucket's access logs into `accessLogs` when that bucket is in another stack,
+   * with the same two conditions CDK adds in one stack: only this bucket, only this account. Call it
+   * from the stack that owns `accessLogs`; it adds nothing when the bucket is in this stack.
+   */
+  allowLogDelivery(accessLogs: s3.Bucket): void {
+    if (this.logBucketIsLocal(accessLogs)) return;
+    accessLogs.addToResourcePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        principals: [new iam.ServicePrincipal('logging.s3.amazonaws.com')],
+        actions: ['s3:PutObject'],
+        resources: [accessLogs.arnForObjects(`${HANDOFF_LOG_PREFIX}*`)],
+        conditions: {
+          ArnLike: { 'aws:SourceArn': this.handoff.bucketArn },
+          StringEquals: { 'aws:SourceAccount': this.handoff.env.account },
+        },
+      }),
+    );
+  }
+
   grantLauncher(grantee: iam.IGrantable, cluster: ecs.ICluster, secretsKey: kms.IKey): void {
     const { account, region } = Stack.of(this);
     const principal = grantee.grantPrincipal;
