@@ -43,7 +43,7 @@ export function publish(number: number, sha: string, dir: string): string {
   if (!github.fromThisRepo(pull) || ref === 'main' || ref === 'merge-train')
     throw new Error(`#${number} has no branch that may be pushed to`);
   if (pull.head.sha !== sha) return `#${number} was pushed to in the meantime`;
-  if (existsSync(`${dir}/${RESULT.unchanged}`)) return `#${number} already holds main`;
+  if (existsSync(`${dir}/${RESULT.unchanged}`)) return `#${number} merges into main as it is`;
   if (existsSync(`${dir}/${RESULT.stopped}`)) {
     github.comment(
       number,
@@ -64,6 +64,8 @@ export function publish(number: number, sha: string, dir: string): string {
     throw new Error('the merge App is not set up, and a push with the workflow token starts no CI');
   git(['fetch', '-q', 'origin', sha]);
   git(['fetch', '-q', bundle, `+refs/heads/${PREPARED}:refs/merge-prep/new`]);
+  // The branch's code made this, so nothing here trusts what it holds: the queue compares every change
+  // but the rebuilt migration and trace files with what was approved (`ownWork` in queue.ts).
   // Throws unless the result only adds to what was there. The push is not forced either.
   git(['merge-base', '--is-ancestor', sha, 'refs/merge-prep/new']);
   execFileSync(

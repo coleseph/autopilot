@@ -19,7 +19,7 @@ import { Journal, planMigrations, renameTags } from './renumber.ts';
 const MIGRATIONS = 'packages/db/migrations';
 const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
-const LOCKFILE = 'pnpm-lock.yaml';
+export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
 
 const isSnapshot = (p: string): boolean =>

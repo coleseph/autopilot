@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { changesBetween, fingerprint, git } from './diff.ts';
 import * as github from './github.ts';
-import { isGenerated } from './prep.ts';
+import { isGenerated, LOCKFILE } from './prep.ts';
 import { prepStopped } from './publish.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
@@ -182,8 +182,15 @@ const names = (base: string, head: string): string[] =>
 const changedBy = (sha: string): string[] =>
   names(git(['merge-base', 'origin/main', sha]).trim(), sha);
 
+/**
+ * What the reviewers approved. `merge:prep` rebuilds the migration journal, the snapshot and the trace
+ * matrix, and the tests check them against their sources. Nothing in CI can tell a wrong package in the
+ * lockfile, so its lines count as part of the change. They stay the same when prep takes main.
+ */
 const ownWork = (sha: string): string =>
-  fingerprint(changesBetween('origin/main', sha).filter((c) => !isGenerated(c.path)));
+  fingerprint(
+    changesBetween('origin/main', sha).filter((c) => c.path === LOCKFILE || !isGenerated(c.path)),
+  );
 
 /** Whether merging `sha` into main needs a person or `merge:prep`. */
 function conflictsWithMain(sha: string): boolean {

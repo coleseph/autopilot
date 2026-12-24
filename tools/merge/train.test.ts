@@ -365,6 +365,32 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     expect(read().runs).toHaveLength(1);
   });
 
+  it('voids an approval when only the lockfile changed after it, and not when main did', () => {
+    git('checkout', '-q', 'main');
+    put('pnpm-lock.yaml', 'a\nb\nc\nd\ne\n');
+    save();
+    git('push', '-q', 'origin', 'main');
+    open(2, 'pnpm-lock.yaml', 'a\nb\nc\nd\ne\nintegrity: mine\n');
+    change(2, { comments: [approval(2)], labels: false });
+
+    // Main changes the lockfile too, and prep takes that in.
+    put('pnpm-lock.yaml', 'theirs\nb\nc\nd\ne\n');
+    save();
+    git('push', '-q', 'origin', 'main');
+    git('checkout', '-q', 'pr2');
+    git('merge', '-q', 'main', '-m', 'take main');
+    const taken = git('rev-parse', 'HEAD');
+    put('pnpm-lock.yaml', 'theirs\nb\nc\nd\ne\nintegrity: other\n');
+    save();
+    git('push', '-q', 'origin', 'pr2');
+    git('checkout', '-q', 'main');
+    expect(next(APP)).toContain('merge queue: 0 landed');
+    expect(read().pulls[0]?.labels).toBe(false);
+
+    git('push', '-q', '-f', 'origin', `${taken}:refs/heads/pr2`);
+    expect(next(APP)).toContain('#2 approved, so it joins the queue');
+  });
+
   it('queues an approved pull request, but not one whose label was taken off', () => {
     for (const n of [2, 4, 6]) open(n, `apps/web/n${n}.ts`);
     change(2, { labels: false });
