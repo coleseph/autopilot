@@ -6,6 +6,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { initTracing } from '@autopilot/observability';
 import { z } from 'zod';
 import { configureEngine, launchEngine, shutdownEngine } from '../../workflows/engine.js';
 import { registerDraftWorkflow } from '../workflow.js';
@@ -28,6 +29,8 @@ const hang = (): Promise<never> => {
   return new Promise(() => undefined); // committed, never checkpointed
 };
 
+// Every process has real spans before workflow code runs (T-805), as the worker's main does.
+initTracing({ service: 'workers', version: 'test' });
 const inner = createDataAccess({ connectionString: env.DATABASE_URL, max: 2 });
 let userTxs = 0;
 const data: DataAccess = {

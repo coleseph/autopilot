@@ -4,15 +4,8 @@
  * the card shows an error state when the API is down, never invented numbers. The "sample too small" state stays visible
  * (watchdog review of T-507): hiding it would make the card look like it has nothing to say.
  */
-export type InsightCard =
-  | {
-      readonly status: 'ready';
-      readonly id: string;
-      readonly headline: string;
-      readonly detail: string;
-      readonly sampleSize: number;
-    }
-  | { readonly status: 'too_small'; readonly sampleSize: number; readonly needed: number };
+export type { InsightCard } from '@autopilot/app-client/insights';
+import type { InsightCard } from '@autopilot/app-client/insights';
 
 export interface InsightSource {
   top(): Promise<InsightCard | null>;
