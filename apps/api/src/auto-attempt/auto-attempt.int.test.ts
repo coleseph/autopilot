@@ -3,6 +3,7 @@
  * bundle is served once, and the click gate re-checks the kill switch, the lane and the preflight
  * before it moves the application to `submitting`. Skipped when DATABASE_URL is unset.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { greenhouse } from '@autopilot/ats-adapters';
 import { FillPlanSchema, type FormSchema } from '@autopilot/ats-core';
@@ -87,10 +88,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
           applicationId: appId,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
       }
       await saveApplicationAnswer(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         applicationId: appId,
         fieldSignature: 'gh:email',
@@ -351,7 +353,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         applicationId: appId,
         event: 'withdraw',
         actor: `user:${A}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     const res = await post('submit-intent', token);

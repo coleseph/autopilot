@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./auto-egress": "./src/auto-egress.ts"
+    "./auto-egress": "./src/auto-egress.ts",
+    "./testing": "./src/trace-testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -3,6 +3,7 @@
  * stores references in the fill-session grammar, applies the S3 rule, raises needs-you items and
  * never touches another user's application. Skipped when DATABASE_URL is unset.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import type { FormField, FormSchema } from '@autopilot/ats-core';
 import {
@@ -112,7 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
           applicationId: id,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
       }
     });
@@ -209,7 +210,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     const id = await newApp(A, 'one_tap');
     const out = await prepareApplicationAnswers(
       { data, gateway, matcher },
-      { userId: A, applicationId: id, traceId: 't2' },
+      { userId: A, applicationId: id, trace: testTraceOrigin() },
     );
     expect(out).toMatchObject({ status: 'prepared', fields: 5 });
     const rows = await q<{
@@ -241,7 +242,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     // A second run replaces rows and refreshes the same open items.
     await prepareApplicationAnswers(
       { data, gateway, matcher },
-      { userId: A, applicationId: id, traceId: 't3' },
+      { userId: A, applicationId: id, trace: testTraceOrigin() },
     );
     expect(
       await q('SELECT 1 FROM application_answers WHERE application_id = $1', [id]),
@@ -258,14 +259,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     expect(
       await prepareApplicationAnswers(
         { data, gateway, matcher },
-        { userId: B, applicationId: id, traceId: 't4' },
+        { userId: B, applicationId: id, trace: testTraceOrigin() },
       ),
     ).toEqual({ status: 'skipped', reason: 'not_found' });
     const auto = await newApp(A, 'auto');
     expect(
       await prepareApplicationAnswers(
         { data, gateway, matcher },
-        { userId: A, applicationId: auto, traceId: 't5' },
+        { userId: A, applicationId: auto, trace: testTraceOrigin() },
       ),
     ).toEqual({ status: 'skipped', reason: 'not_ready' });
     expect(await q('SELECT 1 FROM application_answers WHERE user_id = $1', [B])).toHaveLength(0);
@@ -274,7 +275,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
   it('a repeated request with nothing changed queues nothing', async () => {
     const id = await newApp(A, 'one_tap');
     const ask = (user: string, app: string) =>
-      data.withUserTx(user, (tx) => requestAnswerPrep(tx, user, app));
+      data.withUserTx(user, (tx) => requestAnswerPrep(tx, user, app, testTraceOrigin()));
     expect(await ask(A, id)).toBe('queued');
     expect(await ask(A, id)).toBe('unchanged');
     await q("UPDATE answers SET updated_at = now() + interval '1 second' WHERE user_id = $1", [A]);

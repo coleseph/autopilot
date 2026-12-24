@@ -33,7 +33,7 @@ import {
   recordTask,
   type DataAccess,
 } from '@autopilot/db';
-import { writeAudit, type Logger } from '@autopilot/observability';
+import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -136,7 +136,7 @@ async function move(
           event,
           actor: 'worker:auto_runner',
           reason,
-          trace: { traceId: `auto:${input.applicationId}` },
+          trace: currentOrigin(),
         });
       } catch (err) {
         if (err instanceof InvalidTransitionError) return 'not_applicable';

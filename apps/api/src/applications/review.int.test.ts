@@ -1,4 +1,5 @@
 /** T-412 review data on real Postgres: what the route returns, who may see it, and what never leaves. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { saveApplicationDraft, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -72,6 +73,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     );
     await data.withUserTx(a, async (tx) => {
       await saveApplicationDraft(tx, {
+        trace: testTraceOrigin(),
         userId: a,
         applicationId: app,
         citedFactIds: [],
@@ -173,7 +175,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
   it('refuses to save a draft for an application the user does not own', async () => {
     await expect(
       data.withUserTx(b, (tx) =>
-        saveApplicationDraft(tx, { userId: b, applicationId: app, resume: {}, citedFactIds: [] }),
+        saveApplicationDraft(tx, {
+          userId: b,
+          applicationId: app,
+          resume: {},
+          citedFactIds: [],
+          trace: testTraceOrigin(),
+        }),
       ),
     ).rejects.toThrow('application not found');
   });

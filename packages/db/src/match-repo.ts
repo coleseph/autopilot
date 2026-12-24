@@ -17,6 +17,7 @@ import type {
   SeniorityKey,
   WorkMode,
 } from '@autopilot/core';
+import type { TraceOrigin } from '@autopilot/contracts';
 import { SENIORITY_KEYS, type LaneDecision } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { InvalidReferenceError } from './experience.js';
@@ -435,11 +436,13 @@ export async function enqueueMatchRefresh(
   userId: string,
   profileId: string,
   bucket: string,
+  trace: TraceOrigin,
 ): Promise<boolean> {
   return enqueueOutbox(tx, {
     userId,
     topic: 'workflow.match_profile',
     payload: { userId, profileId },
+    trace,
     idempotencyKey: `match_profile:${profileId}:${bucket}`,
   });
 }
@@ -474,12 +477,16 @@ export async function requestMatchRefresh(
  * `onboarding` (so once per profile ever), and `match_enqueued_at` stamped so the fan-out adds no
  * second run that hour. Returns how many profiles were enqueued.
  */
-export async function enqueueOnboardingMatches(tx: Tx, userId: string): Promise<number> {
+export async function enqueueOnboardingMatches(
+  tx: Tx,
+  userId: string,
+  trace: TraceOrigin,
+): Promise<number> {
   const profiles = await tx.execute<{ id: string }>(sql`
     SELECT id FROM profiles WHERE user_id = ${userId} AND archived_at IS NULL ORDER BY id`);
   const enqueued: string[] = [];
   for (const p of profiles.rows)
-    if (await enqueueMatchRefresh(tx, userId, p.id, 'onboarding')) enqueued.push(p.id);
+    if (await enqueueMatchRefresh(tx, userId, p.id, 'onboarding', trace)) enqueued.push(p.id);
   if (enqueued.length > 0)
     await tx.execute(sql`
       UPDATE profiles SET match_enqueued_at = now()
