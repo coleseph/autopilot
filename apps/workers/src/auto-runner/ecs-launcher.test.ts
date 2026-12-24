@@ -5,12 +5,16 @@ import {
   type PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { createEcsLauncher, type EcsLauncherConfig } from './ecs-launcher.js';
+import { createEcsLauncher, LaunchRefusedError, type EcsLauncherConfig } from './ecs-launcher.js';
 
 const config: EcsLauncherConfig = {
   cluster: 'cluster-1',
   taskDefinition: 'autopilot-dev-auto-runner',
-  subnets: ['subnet-a'],
+  subnetsByVendor: {
+    greenhouse: ['subnet-gh-a', 'subnet-gh-b'],
+    lever: ['subnet-lv-a', 'subnet-lv-b'],
+    ashby: ['subnet-as-a', 'subnet-as-b'],
+  },
   securityGroups: ['sg-1'],
   bucket: 'handoff-bucket',
   kmsKeyId: 'arn:aws:kms:us-east-1:111111111111:key/abc',
@@ -52,12 +56,12 @@ function fakes(opts: { runFails?: boolean; versions?: string[] } = {}) {
   return { ecs, s3, ecsCalls, s3Calls };
 }
 
-const launch = (l: ReturnType<typeof createEcsLauncher>) =>
+const launch = (l: ReturnType<typeof createEcsLauncher>, targetHost = 'boards.greenhouse.io') =>
   l.launch({
     attemptId: ATTEMPT,
     userId: 'u',
     applicationId: 'a',
-    targetHost: 'boards.greenhouse.io',
+    targetHost,
     token: TOKEN,
   });
 
@@ -83,9 +87,51 @@ describe('ecs launcher', () => {
         { type: 's3', value: `arn:aws:s3:::handoff-bucket/attempts/${ATTEMPT}.env` },
       ],
     });
-    expect(run.input.tags).toEqual([{ key: 'autopilot:role', value: 'auto-runner' }]);
+    expect(run.input.tags).toEqual([
+      { key: 'autopilot:role', value: 'auto-runner' },
+      { key: 'autopilot:vendor', value: 'greenhouse' },
+    ]);
     expect(run.input.startedBy).toBe(ATTEMPT);
     expect(run.input.networkConfiguration?.awsvpcConfiguration?.assignPublicIp).toBe('DISABLED');
+  });
+
+  it.each([
+    ['boards.greenhouse.io', 'greenhouse', ['subnet-gh-a', 'subnet-gh-b']],
+    ['BOARDS.GreenHouse.io.', 'greenhouse', ['subnet-gh-a', 'subnet-gh-b']],
+    ['jobs.lever.co', 'lever', ['subnet-lv-a', 'subnet-lv-b']],
+    ['jobs.ashbyhq.com', 'ashby', ['subnet-as-a', 'subnet-as-b']],
+  ])('CO-17: starts a %s attempt only in the %s subnets', async (host, vendor, subnets) => {
+    const f = fakes();
+    await launch(createEcsLauncher({ ...f, config }), host);
+    const run = f.ecsCalls[0] as RunTaskCommand;
+    expect(run.input.networkConfiguration?.awsvpcConfiguration?.subnets).toEqual(subnets);
+    expect(run.input.tags).toContainEqual({ key: 'autopilot:vendor', value: vendor });
+  });
+
+  it.each([
+    'evilboards.greenhouse.io',
+    'boards.greenhouse.io.evil.com',
+    'greenhouse.io',
+    'boards-api.greenhouse.io',
+    'jobs.lever.co:443',
+    'evil.example',
+    '',
+  ])('CO-17: refuses %j before writing or starting anything', async (host) => {
+    const f = fakes();
+    await expect(launch(createEcsLauncher({ ...f, config }), host)).rejects.toBeInstanceOf(
+      LaunchRefusedError,
+    );
+    expect(f.s3Calls).toEqual([]);
+    expect(f.ecsCalls).toEqual([]);
+  });
+
+  it('CO-17: refuses a vendor with no configured subnets (fail closed)', async () => {
+    const f = fakes();
+    const bare = { ...config, subnetsByVendor: { ...config.subnetsByVendor, lever: [] } };
+    await expect(
+      launch(createEcsLauncher({ ...f, config: bare }), 'jobs.lever.co'),
+    ).rejects.toBeInstanceOf(LaunchRefusedError);
+    expect(f.s3Calls).toEqual([]);
   });
 
   it('deletes the env file when the task does not start', async () => {

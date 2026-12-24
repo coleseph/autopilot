@@ -4,14 +4,19 @@
  * byte-identical answer (AC 2), no cache across users, the too_long guard, and a model failure
  * leaving the code dimensions standing as `score_unavailable`.
  */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   acceptPracticeAnswer,
   createPracticeSession,
   getPracticeSession,
   getScheduleBox,
 } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import {
   createGateway,
   createMemoryLedger,
@@ -71,10 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 scorePracticeSession', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],

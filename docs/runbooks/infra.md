@@ -162,7 +162,15 @@ Before the runner is opened to anyone, with the runner VPC deployed in dev:
 1. Run one real attempt-API call from a runner task in dev and confirm it succeeds end to end. The NLB security group admits only the runner VPC CIDR on 443; with `EnforceSecurityGroupInboundRulesOnPrivateLinkTraffic` on (the default) confirm the source address the group evaluates matches that rule. If it does not, adjust the NLB SG rule. Never turn enforcement off.
 2. Confirm each runner route's firewall endpoint is in the same AZ as its subnet (the endpoint ids come from a `DescribeFirewall` custom resource per AZ).
 3. From a runner task, confirm UDP, ICMP and TCP to a port other than 443 are dropped, and that a non-allowlisted host name does not resolve (DNS Firewall NODATA).
-4. Record the date and result here.
+4. CO-17 per-vendor pin: from a task in a `runner-greenhouse` subnet, confirm `boards.greenhouse.io` connects and `jobs.lever.co`, `evilboards.greenhouse.io` and a TLS connection with no SNI are dropped (each drop shows in the alert log); repeat from `runner-lever` and `runner-ashby` with their own hosts.
+5. Record the date and result here.
+
+### Per-vendor egress pin and capacity (CO-17)
+
+- Each Auto vendor has its own runner subnet group (`runner-greenhouse`, `runner-lever`, `runner-ashby`, one /27 per AZ). The launcher starts an attempt only in its vendor's subnets, chosen by exact membership of the target host in that vendor's target list (`AUTO_VENDOR_EGRESS` in `packages/contracts/src/auto-egress.ts`); any other host is refused before a token or task exists, audited as `auto.launch_refused`, and the application is demoted to One-tap.
+- The Network Firewall's `vendor-pin` rule group lets each vendor's subnets open TLS only to that vendor's exact hosts (SNI anchored at both ends, case-insensitive) and the shared asset domains (`gstatic.com`, `recaptcha.net` and their subdomains). Adding a host means adding it to `AUTO_VENDOR_EGRESS` in review; never widen a rule to silence the drop alarm.
+- **Capacity cap: 25 concurrent attempts per vendor** (`AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR`). A /27 holds 27 task addresses per AZ (AWS keeps 5), and a test keeps the subnet at or above the cap. Past it, RunTask fails for lack of addresses and the attempt fails closed (no task; the hand-off file is deleted). To raise the cap, widen the runner VPC and the vendor subnets first.
+- Interface endpoints (logs, ECR, KMS, the attempt API) are in the `endpoints` subnets, reached on the VPC-local route, never through the firewall.
 
 ## Images, database logins and the migrate task (T-702 part 3a)
 

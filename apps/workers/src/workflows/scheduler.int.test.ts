@@ -6,8 +6,13 @@
  * cover registered jobs only, and idle polls write no audit rows.
  */
 import { AppError, SCHEDULED_JOB_NAMES, SCHEDULED_JOBS } from '@autopilot/contracts';
-import { claimDueJobs, createDataAccess, finishJobRun, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { claimDueJobs, finishJobRun, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createScheduler, type SchedulerLog, type ScheduledJobs } from './scheduled.js';
 
@@ -65,10 +70,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 6,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
   });
   afterAll(async () => {
     await data.close();

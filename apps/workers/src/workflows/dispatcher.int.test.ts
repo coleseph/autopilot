@@ -4,8 +4,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@autopilot/contracts';
-import { createDataAccess, OUTBOX_MAX_ATTEMPTS, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { OUTBOX_MAX_ATTEMPTS, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { createLogger } from '@autopilot/observability';
 import { captureLogs, installTestTracer } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -64,10 +69,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
   beforeAll(async () => {
     installTestTracer();
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_o', 'o@x.test')",
       [user],

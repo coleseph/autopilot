@@ -6,8 +6,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { SCHEDULED_JOB_NAMES, SCHEDULED_JOBS } from '@autopilot/contracts';
-import { createDataAccess, OUTBOX_MAX_ATTEMPTS, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { OUTBOX_MAX_ATTEMPTS, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import {
   createLogger,
   EmfMetricExporter,
@@ -58,10 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-718 worker metrics', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_m', 'm@x.test')",
       [user],

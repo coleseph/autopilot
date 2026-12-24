@@ -4,13 +4,13 @@
  * summary reports the devices the hourly cap held back, once.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { enqueueOutbox, recordSignInDevice, type DataAccess } from '@autopilot/db';
 import {
-  createDataAccess,
-  enqueueOutbox,
-  recordSignInDevice,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
@@ -32,10 +32,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice deliv
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
   });
   afterAll(async () => {
     await data.close();

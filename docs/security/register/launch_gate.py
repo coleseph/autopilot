@@ -626,7 +626,7 @@ EVIDENCE = {
     "V13.1.1": [
         {"kind": "doc", "path": "docs/legal/subprocessors.md", "heading": "Subprocessors"},
         {"kind": "doc", "path": "docs/design/T-702.md", "heading": "5.5 Security groups"},
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
     ],
     "V13.2.2": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
@@ -638,7 +638,7 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "only IAM users get in: default is off"},
     ],
     "V13.2.4": [
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
         {"kind": "test", "path": "apps/api/src/main.int.test.ts", "name": "installs the egress guard before composing: employer hosts are refused"},
         {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
     ],
@@ -881,9 +881,10 @@ CARRYOVERS = [
     # (a DUE_MILESTONES value or an ISO date).
     {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings."},
-    {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
+    {"id": "CO-17", "sourcePr": 418, "status": "done", "fixPr": 476, "owner": "O3", "dueOn": "auto-lane-on",
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
-                "the target ATS host (SNI). The Auto lane stays off until both are done."},
+                "the target ATS host (SNI). The Auto lane stays off until both are done. Image in #475; the SNI "
+                "pin is per vendor (exact hosts per vendor subnet) in #476."},
     {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
