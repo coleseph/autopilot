@@ -79,10 +79,10 @@ def test_a_criterion_resolves_to_a_test_a_reason_or_nothing():
     assert res[("T-902", 1)][0] == "none"
 
 
-def _problems(tests, states, baseline, reasons=None, today=None, reasons_changed=False):
+def _problems(tests, states, baseline, reasons=None, today=None, reasons_changed=False, owners=frozenset()):
     reasons = reasons or {}
     res = _resolved(tests, reasons)
-    return tr.problems(ITEMS, tests, res, states, baseline, reasons, today, reasons_changed)
+    return tr.problems(ITEMS, tests, res, states, baseline, reasons, today, reasons_changed, owners)
 
 
 FULL = [_test("T-901", 1), _test("T-901", 2), _test("T-902", 1), _test("T-902", 2), _test("T-902", 3)]
@@ -177,6 +177,20 @@ def test_an_expired_later_part_reason_is_a_note_elsewhere_so_one_lane_cannot_red
     errors, notes = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY)
     assert errors == []
     assert any("expired on 2026-12-23" in n for n in notes)
+
+
+def test_an_expired_later_part_reason_fails_the_owning_items_own_pr_only():
+    states = {"T-901": "merged", "T-902": "merged"}
+    owned, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY, owners=frozenset({"T-901"}))
+    assert any("expired on 2026-12-23" in e for e in owned)
+    other, notes = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY, owners=frozenset({"T-902"}))
+    assert other == [] and any("expired" in n for n in notes)
+
+
+def test_the_daily_check_fails_on_any_expiry(monkeypatch, capsys):
+    monkeypatch.setattr(tr.datetime, "date", type("D", (datetime.date,), {"today": classmethod(lambda c: datetime.date(2027, 1, 5))}))
+    assert tr.main(["--check", "--fail-on-expiry"]) in (1, 3)  # the T-818 entries have expired by then
+    monkeypatch.undo()
 
 
 def test_a_later_part_reason_two_days_from_its_date_warns():

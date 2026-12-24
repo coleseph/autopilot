@@ -26,8 +26,10 @@ docs/plan/16_TRACEABILITY.md is a hand-written description of the rules.
 
 Check mode fails when:
   1. a `later-part` reason has no `until` date or one more than 7 days out; or its date has passed
-     and the PR changes docs/plan/trace-reasons.json (anywhere else an expired entry is a loud note,
-     so one lane's lapse does not turn every PR red; a note also appears 2 days before the date);
+     and either the PR changes docs/plan/trace-reasons.json or the PR has a commit for that item
+     (subject `T-xxx: ...`), or `--fail-on-expiry` is given (the daily trace-expiry workflow);
+     anywhere else an expired entry is a loud note, so one lane's lapse does not turn every PR or
+     main red; a note also appears 2 days before the date;
   2. a test names a criterion that does not exist (a typo or a stale number);
   3. an item of wave 8 or later that has merged has a criterion with no test and no reason, unless
      the criterion is grandfathered in tools/plan/trace-baseline.json;
@@ -245,6 +247,7 @@ def problems(
     reasons: dict[str, dict[str, str]],
     today: datetime.date | None = None,
     reasons_changed: bool = False,
+    owners: frozenset[str] = frozenset(),
 ) -> tuple[list[str], list[str]]:
     """(errors, notes)."""
     errors: list[str] = []
@@ -268,7 +271,8 @@ def problems(
         if r.get("kind") == "later-part":
             bad, expired, soon = later_part_findings(key, r, today)
             errors += bad
-            (errors if reasons_changed else notes).extend(expired)
+            fails = reasons_changed or key.split(" AC ")[0] in owners
+            (errors if fails else notes).extend(expired)
             notes.extend(soon)
     grandfathered = {k: set(v) for k, v in baseline.get("grandfathered", {}).items()}
     for k, v in baseline.get("grandfatheredMobile", {}).items():
@@ -339,6 +343,14 @@ def baseline_regressions(base: dict, head: dict) -> list[str]:
     return out
 
 
+def owner_items_vs(ref: str) -> frozenset[str]:
+    """Items that have a commit on this branch since REF (subject `T-xxx: ...`)."""
+    done = subprocess.run(
+        ["git", "log", "--format=%s", f"{ref}..HEAD"], cwd=ROOT, capture_output=True, text=True
+    )
+    return frozenset(re.findall(r"^(T-\d+):", done.stdout, re.M)) if done.returncode == 0 else frozenset()
+
+
 def reasons_changed_vs(ref: str) -> bool:
     """Does this branch change docs/plan/trace-reasons.json compared with REF?"""
     done = subprocess.run(
@@ -380,8 +392,12 @@ def main(argv: list[str]) -> int:
     ids = [i["id"] for i in items]
     states = {i: str(v["state"]) for i, v in status.classify(status.git_subjects(), ids).items()}
     baseline = load_json(BASELINE, {})
-    changed = reasons_changed_vs(argv[argv.index("--base") + 1]) if "--base" in argv else False
-    errors, notes = problems(items, tests, resolved, states, baseline, reasons, reasons_changed=changed)
+    base = argv[argv.index("--base") + 1] if "--base" in argv else None
+    errors, notes = problems(
+        items, tests, resolved, states, baseline, reasons,
+        reasons_changed="--fail-on-expiry" in argv or (base is not None and reasons_changed_vs(base)),
+        owners=owner_items_vs(base) if base else frozenset(),
+    )
     if "--base" in argv:
         ref = argv[argv.index("--base") + 1]
         shown = subprocess.run(
