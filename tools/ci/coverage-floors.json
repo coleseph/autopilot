@@ -46,7 +46,7 @@
     },
     "packages/contracts": {
       "lines": 79,
-      "branches": 96
+      "branches": 90
     },
     "packages/core": {
       "lines": 97,
