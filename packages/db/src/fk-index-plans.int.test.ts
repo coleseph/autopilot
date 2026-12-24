@@ -40,7 +40,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 foreign-key index plans', () 
     expect(Number(r.rows[0]?.n)).toBeGreaterThanOrEqual(50_000);
   });
 
-  it('per-job lookups and the foreign-key check on matches use matches_job_id_idx', async () => {
+  it('T-806 AC 2: per-job lookups and the foreign-key check on matches use matches_job_id_idx', async () => {
     for (const q of [
       'SELECT 1 FROM matches WHERE job_id = $1',
       // The shape of the check Postgres runs when a job row is deleted or its key updated.

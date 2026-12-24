@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 13 | 2 | 59 |
-| all | 395 | 37 | 2 | 356 |
+| 8 | 74 | 18 | 2 | 54 |
+| all | 395 | 42 | 2 | 351 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -935,11 +935,11 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | **untraced** |
-| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | **untraced** |
-| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | **untraced** |
-| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | **untraced** |
-| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | **untraced** |
+| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 1: every foreign key has a covering index or an allow-list reason |
+| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | `packages/db/src/fk-index-plans.int.test.ts` T-806 AC 2: per-job lookups and the foreign-key check on matches use matches_job_id_idx |
+| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | `apps/api/src/plugins/error-handler.test.ts` pool exhaustion at the API (T-806) > T-806 AC 3: answers 503 with the unavailable code and no database detail<br>`packages/db/src/pool-wait.int.test.ts` T-806 AC 3: fails fast with an unavailable error and records the timeout |
+| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 4: autopilot_app cannot read companies.added_by_user_id but reads the other columns |
+| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 5: the migration only adds (indexes, role settings, a grant) and the new indexes are in the schema t… |
 
 ## T-807 One query at a time on a transaction (wave 8)
 

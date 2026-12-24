@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { registerErrorHandling } from './error-handler.js';
 
 describe('pool exhaustion at the API (T-806)', () => {
-  it('answers 503 with the unavailable code and no database detail', async () => {
+  it('T-806 AC 3: answers 503 with the unavailable code and no database detail', async () => {
     const app = Fastify();
     registerErrorHandling(app);
     // A bare Fastify route: this checks the error handler, not a contract route.

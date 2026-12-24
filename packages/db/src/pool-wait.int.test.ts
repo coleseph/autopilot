@@ -21,7 +21,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 pool acquire timeout', () => 
     observePoolWait(null);
   });
 
-  it('fails fast with an unavailable error and records the timeout', async () => {
+  it('T-806 AC 3: fails fast with an unavailable error and records the timeout', async () => {
     const seen: { outcome: PoolWaitOutcome; waitMs: number }[] = [];
     observePoolWait((outcome, waitMs) => seen.push({ outcome, waitMs }));
     const pool = createPool({

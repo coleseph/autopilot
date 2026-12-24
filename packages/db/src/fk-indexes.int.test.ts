@@ -3,8 +3,11 @@
  * columns, unless it is listed here with a reason; the worker and privacy logins carry a statement
  * timeout; the app role cannot read companies.added_by_user_id.
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import * as schema from './schema/index.js';
+import { findSchemaDrift } from './schema-drift.js';
 
 /**
  * Foreign keys left without their own index on purpose. The parent is a reference table the
@@ -36,7 +39,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 database catalog checks', () 
     await tdb.drop();
   });
 
-  it('every foreign key has a covering index or an allow-list reason', async () => {
+  it('T-806 AC 1: every foreign key has a covering index or an allow-list reason', async () => {
     const r = await tdb.pool.query<{ fk: string }>(`
       SELECT c.conrelid::regclass::text || '.' || string_agg(a.attname, ',' ORDER BY k.ord) AS fk
         FROM pg_constraint c
@@ -63,6 +66,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 database catalog checks', () 
       expect(reason.length).toBeGreaterThan(10);
   });
 
+  it('T-806 AC 5: the migration only adds (indexes, role settings, a grant) and the new indexes are in the schema the drift test reads', async () => {
+    const dir = new URL('../migrations/', import.meta.url);
+    const file = readdirSync(dir).find((f) => f.endsWith('_t806_fk_indexes_grants.sql'));
+    expect(file).toBeDefined();
+    const sql = readFileSync(new URL(file ?? '', dir), 'utf8')
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('--'))
+      .join('\n');
+    expect(sql).not.toMatch(/\bDROP\s+(TABLE|COLUMN|INDEX|CONSTRAINT)\b/iu);
+    expect(sql).not.toMatch(/\bALTER\s+TABLE\b/iu);
+    expect(sql.match(/CREATE INDEX IF NOT EXISTS/gu)?.length ?? 0).toBeGreaterThanOrEqual(40);
+    expect(await findSchemaDrift(tdb.pool, schema)).toEqual([]);
+  });
+
   it('the partial-index exemption holds: its predicate is exactly "column is not null"', async () => {
     const r = await tdb.pool.query<{ def: string }>(
       `SELECT pg_get_expr(i.indpred, i.indrelid) AS def FROM pg_index i
@@ -87,7 +104,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 database catalog checks', () 
     expect(timeout('autopilot_app_login')).toBe('30s');
   });
 
-  it('autopilot_app cannot read companies.added_by_user_id but reads the other columns', async () => {
+  it('T-806 AC 4: autopilot_app cannot read companies.added_by_user_id but reads the other columns', async () => {
     const app = await tdb.loginUrl('app');
     const { default: pg } = await import('pg');
     const pool = new pg.Pool({ connectionString: app, max: 1 });
