@@ -133,6 +133,8 @@ REVIEW = {
         "display name, with the target in the subject, as no match', 'changes nothing with two "
         "submitted applications at one company'.",
         "packages/db/src/email-outcomes.int.test.ts 'undo restores the state the email moved from, "
-        "and its ghost reminder'; the notice with undo is part 2 of the design.",
+        "and its ghost reminder'; packages/inbox/src/gmail/gmail.int.test.ts 'an authenticated "
+        "rejection moves its one application, links, audits and announces it with undo', 'undo "
+        "from Inbox restores the application and the labels'.",
     ]},
 }
