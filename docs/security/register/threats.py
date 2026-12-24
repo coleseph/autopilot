@@ -159,7 +159,7 @@ THREATS = [
  "Passkeys first; no passwords; provider bot protection (WorkOS tenant settings, unverified until auth-staging runs); rate limits; step-up for sensitive actions. Not built: new-device notice (T-510 follow-up).", ["T-103"], "Medium"),
 ("TM-AUT-02", "AUT", "TB2", "S", "Account linking confusion: Google sign-in merges into another user's email account.",
  "Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key.", ["T-103"], "Low"),
-("TM-AUT-03", "AUT", "TB2", "R", "User disputes enabling Auto or approving an agent send.", "Step-up MFA and an audit event for each such action; agent approvals record the session id on the action row. Not built: a session id on the autonomy audit event (T-510 follow-up).", ["T-103", "T-105"], "Low"),
+("TM-AUT-03", "AUT", "TB2", "R", "User disputes enabling Auto or approving an agent send.", "Step-up MFA and an audit event for each such action; agent approvals and Auto grant and revoke events record the web session id.", ["T-103", "T-105"], "Low"),
 # --- Billing
 ("TM-BIL-01", "BIL", "TB8", "T", "Replayed or out-of-order Stripe events grant a plan or caps for free.",
  "Signature verification, event id idempotency table, entitlement recomputed from Stripe state.", ["T-508"], "Low"),

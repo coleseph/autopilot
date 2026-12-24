@@ -267,6 +267,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
     ).toBe(200);
   });
 
+  it('CO-22: granting and revoking Auto audit the web session id, so both correlate per session', async () => {
+    const p = await mk(B, 'Autonomy session');
+    expect(
+      (await call(B, 'PATCH', `/v1/profiles/${p.id}`, { autonomy: 'auto' }, 10)).statusCode,
+    ).toBe(200);
+    expect(
+      (await call(B, 'PATCH', `/v1/profiles/${p.id}`, { autonomy: 'one_tap' })).statusCode,
+    ).toBe(200);
+    const rows = await tdb.pool.query<{ session_id: string | null }>(
+      "SELECT session_id FROM audit_events WHERE target_id = $1 AND action = 'profile.autonomy_changed' ORDER BY created_at",
+      [p.id],
+    );
+    expect(rows.rows).toEqual([{ session_id: 'sid-1' }, { session_id: 'sid-1' }]);
+  });
+
   it('override on an account_only intent is rejected; on an overridable one it resolves to the override', async () => {
     const p = await mk(B, 'Overrides');
     const bad = await call(B, 'PUT', `/v1/profiles/${p.id}/overrides/legal_name`, {

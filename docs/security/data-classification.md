@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-105 tables, 1148 columns: 5 S3, 74 S2, 649 S1, 420 S0.
+105 tables, 1149 columns: 5 S3, 74 S2, 650 S1, 420 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1588,6 +1588,7 @@ Append-only; users can read their own rows (T-512 transparency); no S2/S3 values
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `ip_hash` | S2 | H |  |
+| `session_id` | S1 |  | provider session id of the acting web request (CO-22); NULL for system actors |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
