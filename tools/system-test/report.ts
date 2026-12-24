@@ -47,8 +47,9 @@ export interface RunReport {
 const TIMING = /^\[system\] (.+): (\d+) ms$/;
 export const CORE_JOURNEY = 'tools/system-test/journey.system.test.ts';
 // vitest's per-file result line: ` ✓ |system| tools/system-test/x.system.test.ts (6 tests) 54383ms`.
+// With colour on (CI), the project is a badge instead: ` ✓  system  tools/...` once ANSI is gone.
 const FILE_LINE =
-  /^[✓×❯↓]\s+(?:\|system\|\s+)?(tools\/system-test\/[a-z0-9-]+\.system\.test\.ts)\b/;
+  /^[✓×❯↓]\s+(?:(?:\|system\||system)\s+)?(tools\/system-test\/[a-z0-9-]+\.system\.test\.ts)\b/;
 // The stack pads `[name]` to 10 columns; a long name is followed by no space at all.
 const PROCESS_LINE = /^\[([a-z][a-z0-9-]{0,30})\]\s*(.*)$/;
 const NOT_PROCESSES = new Set(['system', 'egress-guard']);

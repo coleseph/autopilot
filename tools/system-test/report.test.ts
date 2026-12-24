@@ -167,11 +167,14 @@ describe('every journey file runs once across the shards (T-810 AC 2)', () => {
         [
           ' \u001b[32m✓\u001b[39m |system| tools/system-test/sessions.system.test.ts (7 tests) 32515ms',
           ' × |system| tools/system-test/caps.system.test.ts (4 tests | 1 failed) 1ms',
+          // With colour (CI), vitest draws the project as a badge, not `|system|`: copied from a CI log.
+          ' \u001b[32m✓\u001b[39m \u001b[30m\u001b[43m system \u001b[49m\u001b[39m tools/system-test/browse.system.test.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 37576\u001b[2mms\u001b[22m\u001b[39m',
           '   ✓ 1. a user onboards 13004ms',
           'stdout | tools/system-test/privacy.system.test.ts > journey 4',
         ].join('\n'),
       ),
     ).toEqual([
+      'tools/system-test/browse.system.test.ts',
       'tools/system-test/caps.system.test.ts',
       'tools/system-test/sessions.system.test.ts',
     ]);
