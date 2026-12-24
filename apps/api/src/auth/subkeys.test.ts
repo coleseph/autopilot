@@ -48,6 +48,22 @@ describe('T-510 CO-25 counter subkeys', () => {
     );
   });
 
+  it('matches known-answer vectors, so the IKM encoding, salt and length cannot drift', () => {
+    // RFC 5869 HKDF-SHA256, empty salt, 32 bytes, IKM the UTF-8 of the string below. Computed
+    // independently (Python hmac, not node:crypto) when CO-25 landed. The device vector is the
+    // pre-CO-25 deviceKey() output, so stored known_devices.device_hash values stay valid.
+    const k = deriveCounterSubkeys('system-test-counter-key');
+    expect(Buffer.from(k.device).toString('hex')).toBe(
+      'fa5db5d2f12f8bd47070e7cc98d0363e4e60a2bd1a251f65635505ae24fa8517',
+    );
+    expect(Buffer.from(k.lockout).toString('hex')).toBe(
+      'ca16b8bdc918cfdbc43dccebabd6b375f76d20b876e4cb5c86b346a1396005c5',
+    );
+    expect(Buffer.from(k.auditIp).toString('hex')).toBe(
+      '471f51433068f5a8625c0f6a64e5875e78372680bcc5470e5f3813eed9afbb24',
+    );
+  });
+
   it('T-510: test for CO-25 reads AUTH_COUNTER_KEY raw only in config, compose and subkeys', () => {
     const offenders = sources(SRC)
       .map((path) => relative(SRC, path).split('\\').join('/'))
