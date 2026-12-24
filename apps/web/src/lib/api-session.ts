@@ -6,6 +6,7 @@
  * not a statement about the session: it throws `SessionUnavailableError`, so the page shows a retry
  * state and neither redirects a signed-in person to sign-in (T-801) nor grants access.
  */
+import { newTraceparent } from '@autopilot/app-client';
 import { ApiError, authMe, callRoute } from '@autopilot/contracts';
 
 /** The lookup could not be answered (rate limited, API down): retry, do not sign the person out. */
@@ -34,6 +35,8 @@ export interface ApiSessionDeps {
   readonly cookieHeader: string;
   readonly fetch?: typeof fetch;
   readonly sign?: (method: string, path: string) => Record<string, string>;
+  /** T-805: the render's trace id, so this lookup joins the render's trace. */
+  readonly traceId?: () => string | undefined;
 }
 
 /** Only the app's own cookies are forwarded, not whatever else the browser sent. */
@@ -59,7 +62,13 @@ export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null
   try {
     const me = await callRoute(authMe, undefined, {
       baseUrl: deps.apiOrigin,
-      getAuth: () => ({ cookie }),
+      getAuth: () => ({
+        cookie,
+        traceparent: newTraceparent(
+          (n) => crypto.getRandomValues(new Uint8Array(n)),
+          deps.traceId?.(),
+        ),
+      }),
       ...(deps.sign ? { signRequest: deps.sign } : {}),
       validateResponses: true,
       fetch: tracked,

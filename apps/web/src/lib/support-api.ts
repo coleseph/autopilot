@@ -28,6 +28,8 @@ export interface SupportApiDeps {
   readonly fetch?: typeof fetch;
   /** T-802: signs the visitor's address for the API; set by `serverDeps()`. */
   readonly sign?: (method: string, path: string) => Record<string, string>;
+  /** T-805: the render's trace id, so every call in one render shares a trace; set by `serverDeps()`. */
+  readonly traceId?: () => string | undefined;
 }
 
 export type { FailureReason, Outcome };
@@ -40,7 +42,7 @@ export async function call<T>(
   fn: (opts: Parameters<typeof callRoute>[2]) => Promise<T>,
   extraCookies = '',
 ): Promise<Outcome<T>> {
-  const transport = webTransport(deps);
+  const transport = webTransport(deps, deps.traceId ? { traceId: deps.traceId } : {});
   return run(transport, fn, extraCookies === '' ? undefined : transport.grant(extraCookies));
 }
 

@@ -1,4 +1,5 @@
 import { signerFor } from '../../../../lib/client-assertion.js';
+import { renderTraceOf } from '../../../../lib/render-trace.js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { kindFromQuery, sendUnsubscribe, TOKEN_PATTERN } from '../../../../lib/notify-api.js';
 
@@ -25,6 +26,7 @@ export async function POST(
     kind,
     undefined,
     signerFor(request.headers),
+    renderTraceOf(request.headers),
   );
   return new NextResponse(null, { status: res === 'ok' ? 200 : res === 'invalid' ? 400 : 503 });
 }

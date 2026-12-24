@@ -3,6 +3,7 @@
  * the call carries no cookies and the answer is always "ok" for a well-formed token: the page
  * cannot be used to learn which tokens exist.
  */
+import { newTraceparent } from '@autopilot/app-client';
 import { ApiError, callRoute, notifyUnsubscribe, UNSUBSCRIBE_KINDS } from '@autopilot/contracts';
 
 import type { SignRequest } from './client-assertion.js';
@@ -33,6 +34,8 @@ export async function sendUnsubscribe(
   kind: UnsubscribeKind,
   fetchImpl?: typeof fetch,
   sign?: SignRequest,
+  /** T-805: the render's trace id (`renderTraceOf(headers)`), so this call joins the render's trace. */
+  traceId?: string,
 ): Promise<'ok' | 'invalid' | 'unavailable'> {
   if (apiOrigin === undefined) return 'unavailable';
   if (!TOKEN_PATTERN.test(token)) return 'invalid';
@@ -42,7 +45,9 @@ export async function sendUnsubscribe(
       { body: { token, kind } },
       {
         baseUrl: apiOrigin,
-        getAuth: () => ({}),
+        getAuth: () => ({
+          traceparent: newTraceparent((n) => crypto.getRandomValues(new Uint8Array(n)), traceId),
+        }),
         ...(sign ? { signRequest: sign } : {}),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       },

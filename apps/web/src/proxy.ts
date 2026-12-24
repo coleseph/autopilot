@@ -5,6 +5,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
+import { withRenderTrace } from './lib/render-trace.js';
 
 const HANDOFF_PAGES = /^\/m(\/|$)/;
 const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
@@ -16,7 +17,8 @@ export function proxy(request: NextRequest): NextResponse {
     dev: process.env.NODE_ENV !== 'production',
     apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
   });
-  const headers = new Headers(request.headers);
+  // T-805: one trace id per render; a visitor-supplied copy is dropped first.
+  const headers = withRenderTrace(request.headers);
   headers.set('x-nonce', nonce);
   headers.set('content-security-policy', csp);
   const response = NextResponse.next({ request: { headers } });

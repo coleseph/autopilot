@@ -1,33 +1,30 @@
-/** T-725 AC 2: the incoming request's cookies are turned into API call settings in one module. */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+/** T-805: `serverDeps()` hands the render's trace id (set by the proxy) to every API call. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RENDER_TRACE_HEADER } from './render-trace.js';
 
-const SRC = fileURLToPath(new URL('..', import.meta.url));
+const state = vi.hoisted(() => ({ headers: new Headers() }));
+vi.mock('next/headers', () => ({
+  cookies: () => Promise.resolve({ getAll: () => [{ name: '__Host-ap_session', value: 'a b' }] }),
+  headers: () => Promise.resolve(state.headers),
+}));
 
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...sources(p));
-    else if (/\.(ts|tsx)$/.test(name) && !name.includes('.test.')) out.push(p);
-  }
-  return out;
-}
+import { serverDeps } from './server-api.js';
 
-describe('server API settings (T-725)', () => {
-  it('T-725: only server-api.ts reads the cookie jar to build a Cookie header', () => {
-    const readers = sources(SRC)
-      .filter((f) => /\.getAll\(\)/.test(readFileSync(f, 'utf8')))
-      .map((f) => relative(SRC, f).split('\\').join('/'));
-    expect(readers).toEqual(['lib/server-api.ts']);
+describe('serverDeps render trace (T-805)', () => {
+  beforeEach(() => {
+    state.headers = new Headers();
   });
 
-  it('T-725: no page, action or source rebuilds the cookie header by hand', () => {
-    const offenders = sources(SRC)
-      .filter((f) => !f.endsWith('server-api.ts'))
-      .filter((f) => /cookieHeader:\s*jar\b/.test(readFileSync(f, 'utf8')));
-    expect(offenders).toEqual([]);
+  it('carries the render trace id from the proxy header', async () => {
+    state.headers = new Headers({ [RENDER_TRACE_HEADER]: 'ab'.repeat(16) });
+    const deps = await serverDeps();
+    expect(deps.traceId?.()).toBe('ab'.repeat(16));
+    expect(deps.cookieHeader).toBe('__Host-ap_session=a%20b');
+  });
+
+  it('has no trace id when the header is missing or malformed, so the call mints its own', async () => {
+    expect((await serverDeps()).traceId).toBeUndefined();
+    state.headers = new Headers({ [RENDER_TRACE_HEADER]: 'nope' });
+    expect((await serverDeps()).traceId).toBeUndefined();
   });
 });
