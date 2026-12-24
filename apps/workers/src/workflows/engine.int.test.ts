@@ -14,7 +14,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from './define.js';
 import { drainOutboxOnce, forwardNeedsYouResolution, startsWorkflow } from './dispatcher.js';
@@ -22,6 +22,9 @@ import { configureEngine, launchEngine, shutdownEngine } from './engine.js';
 import { registerGhostTimer } from './ghost.js';
 import { NEEDS_YOU_TOPIC, transitionStep, waitForUser } from './steps.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

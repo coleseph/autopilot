@@ -112,7 +112,7 @@ function sys(deps: AutoRunnerDeps, input: AutoInput, name: string) {
     scope: 'workflow_step' as const,
     userId: input.userId,
     reason: `auto.attempt ${name}`,
-    traceId: `auto:${input.applicationId}`,
+    trace: currentOrigin(),
   };
 }
 

@@ -17,10 +17,14 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { createWake, runDrainLoop } from '../runtime/start.js';
 import { createOutboxDispatcher, type DrainLog, type OutboxHandlers } from './dispatcher.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const quiet: DrainLog = { error: () => undefined };
 const sleep = (ms: number) =>
   new Promise<void>((r) => {
@@ -216,7 +220,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox dispatcher concurrency
   });
 
   it('every lease operation is fenced on the claim, and release delay is bounded', async () => {
-    const req = { scope: 'outbox_drain' as const, reason: 'test', traceId: 'outbox' };
+    const req = { scope: 'outbox_drain' as const, reason: 'test', trace: testTraceOrigin() };
     const key = await ghost(alice);
     const claim = (lease: number) =>
       data.withSystemTx(

@@ -11,7 +11,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createMemoryBudget } from '../budget.js';
 import { createDbBudget, createDbSharedCache } from '../db-budget.js';
 import { createMemoryCache } from '../cache.js';
@@ -21,6 +21,9 @@ import { createLimiter } from '../resilience.js';
 import { createMemoryLedger } from '../ledger.js';
 import { fakeTransport, publicRoute, reply, userRoute, USER_A } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ok = reply({ knockouts: ['US work authorization'] });
 
 describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared cache', () => {

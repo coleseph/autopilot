@@ -7,7 +7,7 @@
  * that name a user therefore run one at a time; what the users do afterwards can run at once.
  */
 import { writeFileSync } from 'node:fs';
-import { createClient } from '../../packages/contracts/src/index.js';
+import { AI_CONSENT_VERSION, createClient } from '../../packages/contracts/src/index.js';
 import { absorb, cookieHeader, PORTS, signInThroughWeb } from '../dev/dev-stack.js';
 
 export const API = `http://localhost:${String(PORTS.api)}`;
@@ -21,6 +21,20 @@ export interface SignInOptions {
   readonly userFile?: string;
   /** The API origin the client calls (T-810 journey 7 has two API tasks). */
   readonly apiOrigin?: string;
+  /**
+   * T-924: the user answers the AI disclosure with "Allow AI" right after signing in, as onboarding
+   * does at its consent step. Every journey needs it, because the workers refuse a model call for
+   * a user who has not granted (needs-you `ai_consent_required`). Pass false to play a user who has
+   * not answered, as the core journey's step 1 does so it can grant on its own.
+   */
+  readonly grantAi?: boolean;
+}
+
+/** The user's own "Allow AI" at the current disclosure version, through the real route. */
+export async function grantAi(api: Api): Promise<void> {
+  await api.aiConsent.put({
+    body: { answer: 'granted', version: AI_CONSENT_VERSION, client: 'web' },
+  });
 }
 
 let signingIn: Promise<unknown> = Promise.resolve();
@@ -61,5 +75,7 @@ export async function signIn(
   });
   signingIn = run.catch(() => undefined);
   const jar = await run;
-  return { api: clientFor(jar, opts.apiOrigin), jar };
+  const api = clientFor(jar, opts.apiOrigin);
+  if (opts.grantAi !== false) await grantAi(api);
+  return { api, jar };
 }

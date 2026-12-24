@@ -21,7 +21,7 @@ describe('onboarding stepper (T-208)', () => {
     expect(v.complete).toBe(false);
     expect(v.steps.map((s) => s.status)).toEqual([
       'current',
-      ...Array.from({ length: 10 }, () => 'upcoming'),
+      ...Array.from({ length: 11 }, () => 'upcoming'),
     ]);
   });
 
@@ -29,12 +29,14 @@ describe('onboarding stepper (T-208)', () => {
     const outcomes = new Map([
       ['titles', 'done'],
       ['profile', 'done'],
+      ['ai_consent', 'done'],
       ['resume', 'done'],
     ] as const);
     expect(buildView(outcomes).currentStep).toBe('fact_review');
-    expect(buildView({ titles: 'done', profile: 'done', resume: 'done' }).currentStep).toBe(
-      'fact_review',
-    );
+    expect(
+      buildView({ titles: 'done', profile: 'done', ai_consent: 'done', resume: 'done' })
+        .currentStep,
+    ).toBe('fact_review');
   });
 
   it('is complete only when every step has an outcome and required steps are done', () => {
@@ -61,6 +63,7 @@ describe('onboarding stepper (T-208)', () => {
     const upToQuestions = {
       titles: 'done',
       profile: 'done',
+      ai_consent: 'done',
       resume: 'done',
       fact_review: 'done',
       standard_questions: 'done',

@@ -16,7 +16,9 @@ import { registerInsightSource } from './today/insight.js';
 import { createFixtureInsightSource } from './today/insight-fixture.js';
 
 export function registerE2eSources(): void {
-  registerSessionSource(() => Promise.resolve({ userId: 'e2e-user', linkPending: false }));
+  registerSessionSource(() =>
+    Promise.resolve({ userId: 'e2e-user', linkPending: false, aiAsk: false, aiAllowed: true }),
+  );
   registerReviewSource(createFixtureReviewSource());
   registerPipelineSource(createFixturePipelineSource());
   registerInterviewSource(createFixtureInterviewSource());

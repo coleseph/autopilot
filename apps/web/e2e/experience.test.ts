@@ -76,8 +76,8 @@ describe('experience bank (T-721)', () => {
             userId: USER,
             audience: 'web',
             stepUpFresh: false,
-            aiAllowed: false,
-            aiConsent: { ask: false, answer: 'declined', version: 1 },
+            aiAllowed: true,
+            aiConsent: { ask: false, answer: 'granted', version: 1 },
             linkPending: false,
           });
         } else if (url === '/v1/experience' && req.method === 'GET') {

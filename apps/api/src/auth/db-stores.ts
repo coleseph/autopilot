@@ -1,5 +1,6 @@
 /** Postgres-backed stores for the auth module (T-103), over @autopilot/db's tenant-scoped transactions. */
 import { randomUUID } from 'node:crypto';
+import { AppError } from '@autopilot/contracts';
 import { uuidv7 } from '@autopilot/crypto';
 import {
   auditEvents,
@@ -24,7 +25,7 @@ import {
   type Hmac,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin } from '@autopilot/observability';
+import { auditOrigin, currentOrigin } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
 import { REFRESH_LIMITS_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
@@ -34,12 +35,34 @@ import { createExtensionVersionGate, type ExtensionVersionGate } from './extensi
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
+/** Postgres aborted the transaction to break a deadlock (40P01) or a serialisation conflict (40001). */
+const LOCK_CONFLICTS = new Set(['40P01', '40001']);
+
+/**
+ * T-910: two concurrent late retries in one family can deadlock (each holds its own row, then
+ * wants the family). Postgres rolls one back, so nothing was rotated: answer 503 `unavailable`,
+ * which the phone treats as transient and retries, never a 500 or a sign-out.
+ */
+export function lockConflictIsTransient(err: unknown): never {
+  const code = (e: unknown): unknown =>
+    e !== null && typeof e === 'object' && 'code' in e ? e.code : undefined;
+  const cause = err !== null && typeof err === 'object' && 'cause' in err ? err.cause : undefined;
+  const found = [code(err), code(cause)].find(
+    (c) => typeof c === 'string' && LOCK_CONFLICTS.has(c),
+  );
+  if (found !== undefined) throw new AppError('unavailable', 'Try again shortly');
+  throw err;
+}
+
 export function createDbIdentityStore(access: DataAccess): IdentityStore {
-  const trace = () => `auth:${randomUUID()}`;
   return {
     findUserId: (providerUserId) =>
       access.withSystemTx(
-        { scope: 'auth_identity', reason: 'resolve provider identity to user', traceId: trace() },
+        {
+          scope: 'auth_identity',
+          reason: 'resolve provider identity to user',
+          trace: currentOrigin(),
+        },
         (tx) => findUserIdByWorkosId(tx, providerUserId),
       ),
     async createUser({ providerUserId, email }) {
@@ -88,16 +111,19 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
     },
     rotate: (input) => {
       const audience = input.audience ?? 'extension';
-      return access.withUserTx(input.userId, (tx) =>
-        rotateRefreshToken(tx, {
-          audience,
-          presentedHash: asHmac(input.presentedHash),
-          nextHash: asHmac(input.nextHash),
-          now: new Date(now()),
-          ...REFRESH_LIMITS_MS[audience],
-          notBefore: input.notBefore ?? null,
-        }),
-      );
+      return access
+        .withUserTx(input.userId, (tx) =>
+          rotateRefreshToken(tx, {
+            audience,
+            presentedHash: asHmac(input.presentedHash),
+            nextHash: asHmac(input.nextHash),
+            now: new Date(now()),
+            ...REFRESH_LIMITS_MS[audience],
+            notBefore: input.notBefore ?? null,
+            ...(input.lateRetry ? { lateRetry: input.lateRetry } : {}),
+          }),
+        )
+        .catch(lockConflictIsTransient);
     },
     deviceKey: (input) =>
       access.withUserTx(input.userId, (tx) =>
@@ -124,29 +150,35 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
 
 /** Writes audit_events rows: in the user's scope when the account is known, else under audit_auth_anon. */
 export function createDbAuditSink(access: DataAccess, pepper: Uint8Array | string): AuditSink {
-  const row = (e: AuthEvent) => ({
-    userId: e.userId,
-    actor: e.userId ? 'user' : 'anonymous',
-    action: e.name,
-    targetType: e.subjectId ? 'auth_subject' : null,
-    targetId: e.subjectId ?? null,
-    reason: [e.outcome, e.detail].filter(Boolean).join(':'),
-    traceId: e.traceId,
-    /** `e.ip` is already a coarse prefix (S2); only its keyed hash is stored. */
-    ipHash: e.ip && e.ip !== 'unknown' ? keyedHash(pepper, e.ip) : null,
-  });
+  const row = (e: AuthEvent) => {
+    const o = auditOrigin(e.name);
+    return {
+      userId: e.userId,
+      actor: e.userId ? 'user' : 'anonymous',
+      action: e.name,
+      targetType: e.subjectId ? 'auth_subject' : null,
+      targetId: e.subjectId ?? null,
+      reason: [e.outcome, e.detail].filter(Boolean).join(':'),
+      traceId: o.traceId,
+      sessionId: o.sessionId,
+      /** `e.ip` is already a coarse prefix (S2); only its keyed hash is stored. */
+      ipHash: e.ip && e.ip !== 'unknown' ? keyedHash(pepper, e.ip) : null,
+    };
+  };
   return {
     async record(event) {
+      // Resolved first, so a missing origin or session writes nothing at all.
+      const values = row(event);
       if (event.userId) {
         await access.withUserTx(event.userId, async (tx) => {
-          await tx.insert(auditEvents).values(row(event));
+          await tx.insert(auditEvents).values(values);
         });
         return;
       }
       await access.withSystemTx(
-        { scope: 'audit_auth_anon', reason: event.name, traceId: event.traceId },
+        { scope: 'audit_auth_anon', reason: event.name, trace: currentOrigin() },
         async (tx) => {
-          await tx.insert(auditEvents).values(row(event));
+          await tx.insert(auditEvents).values(values);
         },
       );
     },

@@ -14,7 +14,7 @@ import {
   readApplicationHead,
   type DataAccess,
 } from '@autopilot/db';
-import { currentOrigin, currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 
 /** Default retry policy: 5 attempts, 2 s doubling, capped at 5 min. */
@@ -82,7 +82,7 @@ export function transitionStep(
           scope: 'workflow_step',
           userId: input.userId,
           reason: `workflow ${DBOS.workflowID ?? ''} ${name}`.trim(),
-          traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+          trace: currentOrigin(),
         },
         async (tx): Promise<TransitionOutcome> => {
           const row = await readApplicationHead(tx, input.applicationId);
@@ -141,7 +141,7 @@ export async function waitForUser(
         scope: 'workflow_step',
         userId: input.userId,
         reason: `workflow ${DBOS.workflowID ?? ''} raise_needs_you_item`.trim(),
-        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+        trace: currentOrigin(),
       },
       (tx) =>
         raiseApplicationNeedsYou(tx, {

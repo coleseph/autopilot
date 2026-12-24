@@ -1,5 +1,4 @@
 /** T-304 integration tests (real Postgres 16): seeding, idempotence, quota counts, retirement. */
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
 import {
@@ -18,6 +17,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const board = (n: number, over: Partial<BoardUpsert> = {}): BoardUpsert => ({
   company: `Company ${String(n)}`,
   normalizedName: `company ${String(n)}`,
@@ -31,7 +31,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
   let tdb: TestDatabase;
   let db: Database;
   const sys = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-    withSystemTx(db, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(db, { scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();

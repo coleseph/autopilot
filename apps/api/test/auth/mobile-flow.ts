@@ -55,8 +55,24 @@ export const claimsAt = (stack: Stack, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export const proof = (stack: Stack, device: Device, over: Record<string, unknown> = {}) =>
-  proofWith(device.privateKey, claimsAt(stack, over));
+/** The proof's `ath` (T-910): base64url SHA-256 of the refresh token it is sent with. */
+export const athOf = (token: string) => b64u(createHash('sha256').update(token).digest());
+
+/** A valid proof for refreshing `token`; `over` replaces claims, and `ath: undefined` drops it. */
+export const proof = (
+  stack: Stack,
+  device: Device,
+  token: string,
+  over: Record<string, unknown> = {},
+) => {
+  const claims: Record<string, unknown> = claimsAt(stack, { ath: athOf(token), ...over });
+  if (claims['ath'] === undefined) delete claims['ath'];
+  return proofWith(device.privateKey, claims);
+};
+
+/** A refresh with a fresh, valid proof from `device` for `token`. */
+export const refreshWith = (stack: Stack, device: Device, token: string) =>
+  refresh(stack, token, proof(stack, device, token));
 
 export const refresh = (stack: Stack, token: string, dpop?: string) =>
   request(stack, new Jar(), 'POST', '/v1/auth/mobile/refresh', {
@@ -107,7 +123,9 @@ export const startTicket = async (stack: Stack, tokens: Tokens, verifier: string
   expect(expiresIn).toBe(120);
   const u = new URL(url);
   expect(u.pathname).toBe('/m/step-up');
-  return u.searchParams.get('t') ?? '';
+  // T-902: only in the fragment, never the query the web server would log.
+  expect(u.search).toBe('');
+  return new URLSearchParams(u.hash.slice(1)).get('t') ?? '';
 };
 
 /** The browser part: step up on the web, then trade the ticket for a code. */

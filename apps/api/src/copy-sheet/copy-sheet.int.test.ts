@@ -11,7 +11,7 @@ import {
 } from '@autopilot/db/testing';
 import { KvUnavailableError, MemoryKv } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { createRevealBudget, REVEALS_PER_HOUR } from '../answers/reveal-budget';
 import { createAnswersService } from '../answers/service';
@@ -21,6 +21,9 @@ import type { Database } from '../deps';
 import type { AnswersService } from '../answers/types';
 import { createCopySheetService, type CopySheetService } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const TERMS = JSON.stringify({
   v: 1,
   source: 'test',
@@ -157,6 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
                         ? ('extension' as const)
                         : ('web' as const),
                     csrfToken: 'csrf-1',
+                    sid: 'sid-copy',
                     authTime: now,
                     ...(h['x-test-stepup']
                       ? { stepUp: { method: 'passkey' as const, at: now } }

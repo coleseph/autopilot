@@ -25,6 +25,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Your plan, what it includes and your payment details.',
   },
   {
+    href: '/settings/privacy',
+    label: 'Privacy and AI',
+    summary: 'Whether AI may use your profile text, and what it covers.',
+  },
+  {
     href: '/settings/data',
     label: 'Your data',
     summary: 'Export what we hold about you, or delete your account.',
