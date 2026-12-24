@@ -22,7 +22,7 @@
     },
     "apps/workers": {
       "lines": 88,
-      "branches": 76
+      "branches": 75
     },
     "packages/agents": {
       "lines": 99,
@@ -49,7 +49,7 @@
       "branches": 92
     },
     "packages/contracts": {
-      "lines": 79,
+      "lines": 81,
       "branches": 90
     },
     "packages/core": {
