@@ -13,6 +13,7 @@ import {
   ownsActivePairing,
   revokePairing,
   rotateRefreshToken,
+  readAccountStatus,
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
@@ -48,6 +49,7 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
     },
     setLinkPending: (userId, pending) =>
       access.withUserTx(userId, (tx) => setAuthLinkPending(tx, userId, pending)),
+    accountStatus: (userId) => access.withUserTx(userId, (tx) => readAccountStatus(tx, userId)),
   };
 }
 

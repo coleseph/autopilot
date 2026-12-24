@@ -8,6 +8,7 @@ import {
 } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { completeSignIn } from './auth-flow.js';
+import { clientAssertionBootProblem } from './client-assertion-keys.js';
 import {
   parseAssertionKeys,
   signClientAssertion,
@@ -105,5 +106,38 @@ describe('a browser-supplied X-AP-Client is never forwarded', () => {
     expect(value).not.toContain('forged');
     expect(decode(value).payload).toMatchObject({ ip: '203.0.113.9', p: authCallback.path });
     expect(seen[0]?.get('x-forwarded-for')).toBeNull();
+  });
+});
+
+describe('boot refusal (T-802 watchdog condition)', () => {
+  const key = Buffer.alloc(32, 5).toString('base64');
+  it('a deployed web process needs every entry to parse', () => {
+    for (const env of ['dev', 'staging', 'prod']) {
+      expect(
+        clientAssertionBootProblem({ AUTOPILOT_ENV: env, CLIENT_ASSERTION_KEYS: `1:${key}` }),
+      ).toBeNull();
+      expect(
+        clientAssertionBootProblem({
+          AUTOPILOT_ENV: env,
+          CLIENT_ASSERTION_KEYS: `2:${key},1:${key}`,
+        }),
+      ).toBeNull();
+      for (const bad of [
+        undefined,
+        '',
+        '1:c2hvcnQ=',
+        `x:${key}`,
+        `10000:${key}`,
+        `1:${key},1:c2hvcnQ=`,
+      ])
+        expect(
+          clientAssertionBootProblem({ AUTOPILOT_ENV: env, CLIENT_ASSERTION_KEYS: bad }),
+        ).toContain('CLIENT_ASSERTION_KEYS');
+    }
+  });
+  it('local and test runs may go without a key', () => {
+    expect(clientAssertionBootProblem({ AUTOPILOT_ENV: 'test' })).toBeNull();
+    expect(clientAssertionBootProblem({ AUTOPILOT_ENV: 'local' })).toBeNull();
+    expect(clientAssertionBootProblem({})).toBeNull();
   });
 });

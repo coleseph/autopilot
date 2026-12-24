@@ -1,3 +1,4 @@
+import { clientAssertionBootProblem } from './lib/client-assertion-keys.js';
 import { exportHostBootProblem } from './lib/privacy-view.js';
 import { e2eSessionAllowed } from './lib/e2e-session.js';
 
@@ -10,6 +11,9 @@ export async function register(): Promise<void> {
   // to start instead of failing later (ASVS V3.7.2).
   const exportHost = exportHostBootProblem(process.env);
   if (exportHost !== null) throw new Error(exportHost);
+  // Without its signing key every visitor would share one rate and lockout bucket at the API (T-802).
+  const assertion = clientAssertionBootProblem(process.env);
+  if (assertion !== null) throw new Error(assertion);
   // AUTOPILOT_E2E_BUILD is inlined at build time (next.config.ts), so in a normal build this
   // branch and the fixture modules it imports are removed from the bundle entirely.
   // Node only: the fixture sources reach server code that signs with the Node crypto module (not in the edge build).

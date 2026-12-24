@@ -1,0 +1,139 @@
+{
+  "packages": {
+    "apps/admin": {
+      "lines": 93,
+      "branches": 76
+    },
+    "apps/api": {
+      "lines": 92,
+      "branches": 74
+    },
+    "apps/extension": {
+      "lines": 69,
+      "branches": 69
+    },
+    "apps/runner": {
+      "lines": 0,
+      "branches": 0
+    },
+    "apps/web": {
+      "lines": 31,
+      "branches": 29
+    },
+    "apps/workers": {
+      "lines": 88,
+      "branches": 76
+    },
+    "packages/agents": {
+      "lines": 99,
+      "branches": 90
+    },
+    "packages/app-client": {
+      "lines": 95,
+      "branches": 75
+    },
+    "packages/ats-adapters": {
+      "lines": 28,
+      "branches": 22
+    },
+    "packages/ats-core": {
+      "lines": 67,
+      "branches": 60
+    },
+    "packages/billing": {
+      "lines": 67,
+      "branches": 54
+    },
+    "packages/config": {
+      "lines": 97,
+      "branches": 92
+    },
+    "packages/contracts": {
+      "lines": 79,
+      "branches": 90
+    },
+    "packages/core": {
+      "lines": 97,
+      "branches": 85
+    },
+    "packages/crypto": {
+      "lines": 98,
+      "branches": 86
+    },
+    "packages/db": {
+      "lines": 89,
+      "branches": 75
+    },
+    "packages/documents": {
+      "lines": 100,
+      "branches": 86
+    },
+    "packages/evals": {
+      "lines": 88,
+      "branches": 76
+    },
+    "packages/files": {
+      "lines": 94,
+      "branches": 75
+    },
+    "packages/inbox": {
+      "lines": 94,
+      "branches": 81
+    },
+    "packages/intents": {
+      "lines": 97,
+      "branches": 86
+    },
+    "packages/kv": {
+      "lines": 80,
+      "branches": 60
+    },
+    "packages/llm-gateway": {
+      "lines": 94,
+      "branches": 88
+    },
+    "packages/observability": {
+      "lines": 96,
+      "branches": 83
+    },
+    "packages/sources": {
+      "lines": 97,
+      "branches": 84
+    },
+    "packages/speech": {
+      "lines": 94,
+      "branches": 78
+    },
+    "packages/ui": {
+      "lines": 42,
+      "branches": 52
+    }
+  },
+  "carriers": [
+    "packages/db",
+    "packages/crypto",
+    "packages/llm-gateway",
+    "packages/core/src/state-machine",
+    "packages/core/src/policy",
+    "packages/core/src/provenance",
+    "packages/ats-core",
+    "apps/extension/src/background",
+    "packages/app-client/src/files.ts",
+    "packages/app-client/src/outcome.ts",
+    "packages/app-client/src/run.ts",
+    "packages/app-client/src/step-up.ts",
+    "packages/app-client/src/trace.ts"
+  ],
+  "carrierExceptions": [
+    {
+      "path": "packages/db",
+      "until": "2027-02-28",
+      "reason": "89.5% lines and 75.2% branches at T-808; raise with T-806 and T-816 (mutation testing on the carriers)"
+    },
+    {
+      "path": "packages/ats-core",
+      "until": "2027-02-28",
+      "reason": "67.9% lines and 60% branches at T-808: dom/snapshot.ts and driver/dom.ts are covered only by browser tests; brought under the merge gate by T-809"
+    }
+  ]
+}

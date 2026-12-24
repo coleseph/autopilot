@@ -86,6 +86,8 @@ export const BootSchema = ConfigSchema.extend({
   AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
   /** Dev and test only, with AUTH_PROVIDER=fake: sign in as this user with no hosted page (dev:stack). */
   AUTH_DEV_EMAIL: optional(z.email()),
+  /** Local only, with AUTH_DEV_EMAIL: a file holding the email to sign in as next (system test, T-810). */
+  AUTH_DEV_USER_FILE: optional(z.string().min(1).max(4096)),
   WORKOS_API_KEY: optional(secret(16)),
   WORKOS_CLIENT_ID: optional(z.string().min(8)),
   WORKOS_COOKIE_PASSWORD: optional(secret(32)),
@@ -178,6 +180,8 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'CONTACT_KEYS',
   'NOTIFY_KEYS',
   'EMAIL_FINGERPRINT_KEYS',
+  // T-802: without it every visitor shares the web task's address (one rate and lockout bucket).
+  'CLIENT_ASSERTION_KEYS',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';
@@ -190,9 +194,11 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, GROUPS),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
-    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL']),
+    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL', 'AUTH_DEV_USER_FILE']),
   ];
   const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
+  if (has('AUTH_DEV_USER_FILE') && !has('AUTH_DEV_EMAIL'))
+    issues.push({ path: 'AUTH_DEV_USER_FILE', message: 'needs AUTH_DEV_EMAIL' });
   if (has('DEV_OBJECT_DIR') && !has('FIXTURE_NETWORK_ORIGIN'))
     issues.push({ path: 'FIXTURE_NETWORK_ORIGIN', message: 'is required with DEV_OBJECT_DIR' });
   if (!isLocal(cfg.ENV)) {

@@ -9,6 +9,7 @@
  * allowlist, and a test pins that.
  */
 import { createHmac } from 'node:crypto';
+import { parseAssertionKeys, type AssertionKey } from './client-assertion-keys.js';
 import {
   CLIENT_ASSERTION_HEADER,
   CLIENT_ASSERTION_MAX_UA_BYTES,
@@ -16,26 +17,6 @@ import {
   normalizeClientAddress,
   type ClientAssertionPayload,
 } from '@autopilot/contracts';
-
-export interface AssertionKey {
-  readonly version: number;
-  readonly key: Buffer;
-}
-
-/** `1:<base64 of 32 bytes>,2:...`; the first key signs. Malformed or short keys are dropped. */
-export function parseAssertionKeys(raw: string | undefined): AssertionKey[] {
-  if (raw === undefined || raw === '') return [];
-  const keys: AssertionKey[] = [];
-  for (const part of raw.split(',')) {
-    const [v, b64, extra] = part.trim().split(':');
-    const version = Number(v);
-    const key = Buffer.from(b64 ?? '', 'base64');
-    if (extra !== undefined || !Number.isInteger(version) || version < 0 || version > 9999)
-      continue;
-    if (key.length === 32) keys.push({ version, key });
-  }
-  return keys;
-}
 
 /** The visitor's address from the proxy chain: `hops` entries from the right, validated. */
 export function visitorAddress(headers: Headers, hops = 1): string | null {
@@ -73,6 +54,8 @@ export function signClientAssertion(input: {
     .digest('base64url');
   return `v1.${body}.${mac}`;
 }
+
+export { parseAssertionKeys, type AssertionKey } from './client-assertion-keys.js';
 
 export type SignRequest = (method: string, path: string) => Record<string, string>;
 
