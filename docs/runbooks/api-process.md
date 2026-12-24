@@ -37,14 +37,14 @@ EMF lines on stdout, flushed on shutdown).
 
 Required in staging and prod (dev and test fall back to in-process stand-ins):
 
-| Variable                                                        | Dev/test fallback when unset                   |
-| --------------------------------------------------------------- | ---------------------------------------------- |
-| `AUTOPILOT_ENV` (must equal `ENV`)                              | treated as `ENV`                               |
-| `AWS_REGION`, `KMS_DATA_KEY_ID`                                 | local KMS emulator (keys lost on restart)      |
-| `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`  | `AUTH_PROVIDER=fake`                           |
-| `AUTH_SIGNING_KEY_PEM` (PKCS#8 P-256)                           | ephemeral key; extension tokens die on restart |
-| `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `FILES_ENDPOINT` | in-memory object store                         |
-| `CONTACT_KEYS` (`1:<base64 32 bytes>,2:...`)                    | ephemeral contact key                          |
+| Variable                                                       | Dev/test fallback when unset                   |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| `AUTOPILOT_ENV` (must equal `ENV`)                             | treated as `ENV`                               |
+| `AWS_REGION`, `KMS_DATA_KEY_ID`                                | local KMS emulator (keys lost on restart)      |
+| `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` | `AUTH_PROVIDER=fake`                           |
+| `AUTH_SIGNING_KEY_PEM` (PKCS#8 P-256)                          | ephemeral key; extension tokens die on restart |
+| `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`                  | in-memory object store                         |
+| `CONTACT_KEYS` (`1:<base64 32 bytes>,2:...`)                   | ephemeral contact key                          |
 
 Optional everywhere, all-or-nothing groups (a partly set group fails naming the rest):
 

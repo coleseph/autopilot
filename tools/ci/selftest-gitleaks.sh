@@ -28,4 +28,16 @@ printf 'ANTHROPIC_API_KEY=%s%s\n' "$ANTHROPIC_PREFIX" "$ANTHROPIC_SUFFIX" > mode
 git add model.env && git commit -q -m anthropic
 if run --log-opts "-1" >/dev/null 2>&1; then echo "gitleaks did NOT flag the fake Anthropic key" >&2; exit 1; fi
 grep -q '"anthropic-api-key"' "$tmp/r.json" || { echo "expected rule anthropic-api-key" >&2; exit 1; }
+
+# PR #482: the scoped allowlist for the CA key algorithm must silence only that exact line. In a file at
+# an allowlisted path, the key algorithm line is quiet and a real-looking key beside it still fires.
+mkdir -p infra/src/constructs
+prop="key""Algorithm"; alg="EC_prime""256v1" # split so this script does not itself contain the allowlisted line
+printf "  %s: '%s',\n" "$prop" "$alg" > infra/src/constructs/service-connect-tls.ts
+git add infra && git commit -q -m algorithm
+run --log-opts "-1" >/dev/null 2>&1 || { echo "gitleaks flagged the allowlisted KeyAlgorithm line" >&2; exit 1; }
+printf "  %s: '%s',\n  const apiKey = '%s';\n" "$prop" "$alg" "wJalrXUtnFEMI/K7MDENG/bPxRfiCYzR8vQ2sT5u" > infra/src/constructs/service-connect-tls.ts
+git add infra && git commit -q -m beside
+if run --log-opts "-1" >/dev/null 2>&1; then echo "gitleaks did NOT flag a key beside the allowlisted line" >&2; exit 1; fi
+grep -q '"generic-api-key"' "$tmp/r.json" || { echo "expected rule generic-api-key" >&2; exit 1; }
 echo "gitleaks selftest ok"

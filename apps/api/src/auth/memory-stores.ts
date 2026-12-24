@@ -127,6 +127,10 @@ export class MemoryPairings implements PairingStore {
     return Promise.resolve({ kind: 'ok', ...ref });
   }
 
+  async ownsInTx(_tx: object, userId: string, pairingId: string): Promise<boolean> {
+    return (await this.list(userId)).some((d) => d.pairingId === pairingId);
+  }
+
   list(userId: string): Promise<DeviceSummary[]> {
     const t = this.now();
     const byPairing = new Map<string, Row[]>();
