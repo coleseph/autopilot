@@ -9,6 +9,7 @@ import { EmfMetricExporter } from './emf.js';
 import type { MetricsHandle, MetricsExport } from './init.js';
 
 export { createLogger, type Logger } from './logger.js';
+export type { Counter, Histogram } from './metrics.js';
 export { defineCounter, setMetricsStrict } from './metrics.js';
 
 /** The web server's `initMetrics`: `emf` installs the provider, `none` leaves the instruments no-ops. */

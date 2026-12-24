@@ -8,6 +8,7 @@ import {
   createLogger,
   defineCounter,
   initWebMetrics,
+  type Counter,
   setMetricsStrict,
   type Logger,
 } from '@autopilot/observability/web';
@@ -20,7 +21,7 @@ import {
   type RequestErrorSink,
 } from './request-error.js';
 
-export const webRequests = defineCounter({
+export const webRequests: Counter<never, never> = defineCounter({
   name: 'web.requests',
   description: 'Requests the web server received (pages, actions and routes, not static files)',
   unit: '1',
@@ -28,7 +29,7 @@ export const webRequests = defineCounter({
   rollups: [],
 });
 
-export const webRequestErrors = defineCounter({
+export const webRequestErrors: Counter<'web_kind', never> = defineCounter({
   name: 'web.request.errors',
   description: 'Requests that threw in the web server, by what it was doing',
   unit: '1',
