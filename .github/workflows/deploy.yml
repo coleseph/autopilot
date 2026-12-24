@@ -1,5 +1,5 @@
 # Deploys main to dev after `ci` passes (T-702 section 8; docs/runbooks/deploy.md).
-# One path for infrastructure and images, so they never race: infra.yml only checks, this deploys.
+# One path for infrastructure and images, so they never race: the infra job in ci.yml only checks, this deploys.
 # AWS access is GitHub OIDC only (ADR-0001), as the protected `dev` environment on refs/heads/main.
 # Staging and prod promote the same digests, never rebuild: each copies from the previous environment's
 # registry (tools/deploy/promote-images.sh), redeploys with its own config and smoke-tests, so a failure
