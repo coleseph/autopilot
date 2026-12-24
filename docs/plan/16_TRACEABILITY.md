@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 32 | 7 | 35 |
-| all | 395 | 56 | 7 | 332 |
+| 8 | 74 | 33 | 6 | 35 |
+| all | 395 | 57 | 6 | 332 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1040,7 +1040,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
-| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | later-part: Part 3 splits apps/admin/src/app.ts; the check is the line count and the unchanged admin suites |
+| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | `apps/admin/src/app-size.unit.test.ts` admin app size (T-818 AC 2) > keeps app.ts under 400 lines, with the routes in their own modules |
 | T-818 AC 3 | The warning total drops by at least 60 in this item | later-part: Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it |
 | T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 

@@ -46,6 +46,8 @@ export type RotateOutcome =
       readonly userId: string;
       readonly pairingId: string;
       readonly familyId: string;
+      /** A T-910 late retry: ms since the presented token was first used. */
+      readonly lateRetryGapMs?: number;
     }
   | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
   | { readonly kind: 'invalid' };
@@ -79,6 +81,8 @@ export interface PairingStore {
     nextHash: Uint8Array;
     /** Bulk revocation floor: a pairing created before it cannot refresh (T-510 CO-8). */
     notBefore?: Date | null;
+    /** T-910 section 5.3: device-bound tokens only, after the proof passed. */
+    lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome>;
   /**
    * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so

@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p fixtures/flake && tsc -p tools/mutation",
+    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p tools/merge && tsc -p fixtures/flake && tsc -p tools/mutation",
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -30,6 +30,9 @@
     "ci:todos": "python3 tools/plan/check_todos.py",
     "ci:trace": "python3 tools/plan/trace.py --check",
     "gen:trace": "python3 tools/plan/trace.py",
+    "merge:prep": "node --experimental-strip-types --no-warnings tools/merge/prep.ts",
+    "merge:next": "node --experimental-strip-types --no-warnings tools/merge/queue.ts",
+    "merge:lock": "node --experimental-strip-types --no-warnings tools/merge/test-lock.ts",
     "ci:dead-factories": "node --experimental-strip-types tools/ci/dead-factories.ts",
     "test:e2e": "vitest run --project e2e",
     "test:system": "vitest run --project system",
