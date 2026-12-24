@@ -92,7 +92,6 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
 - CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
 - CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
-- CO-19: TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals the authenticated subject.
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
