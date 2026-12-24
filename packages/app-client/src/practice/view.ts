@@ -1,6 +1,6 @@
 /** Pure helpers for the practice screens (T-602 part 4). */
 import { PRACTICE_TEXT_MAX, PRACTICE_TEXT_MIN_WORDS } from '@autopilot/contracts';
-import type { FailureReason } from './support-api.js';
+import type { FailureReason } from '../outcome.js';
 
 export { PRACTICE_TEXT_MAX, PRACTICE_TEXT_MIN_WORDS };
 
