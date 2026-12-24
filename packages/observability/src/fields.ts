@@ -36,6 +36,8 @@ export const SAFE_KEYS = [
   'enqueued',
   'skippedInactive',
   'skippedBudget',
+  // T-702: the worker slot number (a small integer) on worker.slot.* lines.
+  'slot',
   // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
   'level',
   'forecastMicros',

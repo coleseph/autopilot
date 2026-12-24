@@ -57,6 +57,7 @@ import {
   createDbExtensionVersionGate,
   createDbFloorGate,
   createDbIdentityStore,
+  createDbDeviceStore,
   createDbPairingStore,
 } from './auth/db-stores.js';
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
@@ -216,6 +217,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     audit: createDbAuditSink(ctx.data, cfg.AUTH_COUNTER_KEY),
     identities: provisioningIdentities(createDbIdentityStore(ctx.data), keyring),
     pairings: createDbPairingStore(ctx.data),
+    devices: createDbDeviceStore(ctx.data),
     // Bulk revocation floors and the minimum extension version (T-510 CO-8): every deployment
     // reads them, fail closed.
     floors: createDbFloorGate(ctx.data),

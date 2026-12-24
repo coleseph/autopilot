@@ -532,6 +532,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one scheduler lease row per job name; no user data' },
   },
   {
+    table: 'worker_slots',
+    register: 'kept (a handful of rows per worker role)',
+    rule: {
+      kind: 'keep',
+      reason: 'one executor slot lease row per worker role and slot; no user data',
+    },
+  },
+  {
     table: 'feature_flag_overrides',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

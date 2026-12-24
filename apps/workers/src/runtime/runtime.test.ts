@@ -28,6 +28,7 @@ import {
   type WorkerWiring,
 } from './compose.js';
 import { createWake, roleHandlers, roleJobs, runDrainLoop, startWorker } from './start.js';
+import type { SlotStore } from './slots.js';
 import { z } from 'zod';
 
 const def = <I>(name: string): WorkflowDefinition<I> => ({
@@ -200,6 +201,144 @@ describe('startWorker (ADR-0026)', () => {
     expect(() => defineWorkflow('privacy.export', z.object({}), () => Promise.resolve())).toThrow(
       WorkflowNotAllowedError,
     );
+  });
+
+  describe('worker slots (T-702)', () => {
+    const lease = { role: 'general', slot: 2, leaseId: 'lease-2' };
+    const slotStore = (over: Partial<SlotStore> = {}): SlotStore & { calls: string[] } => {
+      const calls: string[] = [];
+      return {
+        calls,
+        acquire: () => Promise.resolve(lease),
+        renew: () => Promise.resolve(true),
+        release: () => {
+          calls.push('release');
+          return Promise.resolve(true);
+        },
+        claimOrphan: () => Promise.resolve(undefined),
+        finishSweep: () => Promise.resolve(true),
+        ...over,
+      };
+    };
+
+    it('runs DBOS under the slot executor id and gives the slot back only after the engine stops', async () => {
+      const store = slotStore();
+      const e = engine();
+      e.shutdown.mockImplementation(() => {
+        store.calls.push('engine-shutdown');
+        return Promise.resolve();
+      });
+      const w = await startWorker({
+        env: { ...ENV, WORKER_ROLE: 'general', WORKER_MAX_SLOTS: '4' },
+        build: () => full,
+        engine: e,
+        slots: { store, sweepEveryMs: 3_600_000 },
+      });
+      expect(e.configure).toHaveBeenCalledWith({
+        systemDatabaseUrl: 'postgres://x/y',
+        executorId: 'autopilot-workers-general-2',
+      });
+      await w.stop();
+      expect(store.calls).toEqual(['engine-shutdown', 'release']);
+    });
+
+    it('slot 0 keeps the role-wide executor id, so workflows already pending under it are recovered', async () => {
+      const e = engine();
+      const w = await startWorker({
+        env: { ...ENV, WORKER_ROLE: 'privacy', WORKER_MAX_SLOTS: '2' },
+        build: () => full,
+        engine: e,
+        slots: {
+          store: slotStore({ acquire: () => Promise.resolve({ ...lease, slot: 0 }) }),
+          sweepEveryMs: 3_600_000,
+        },
+      });
+      expect(e.configure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ executorId: 'autopilot-workers-privacy' }),
+      );
+      await w.stop();
+    });
+
+    it('a task that cannot get a slot fails to start, before DBOS is configured or launched', async () => {
+      const e = engine();
+      await expect(
+        startWorker({
+          env: { ...ENV, WORKER_ROLE: 'general', WORKER_MAX_SLOTS: '1' },
+          build: () => full,
+          engine: e,
+          slots: { store: slotStore({ acquire: () => Promise.resolve(undefined) }), waitMs: 0 },
+        }),
+      ).rejects.toThrow(/no worker slot/);
+      expect(e.configure).not.toHaveBeenCalled();
+      expect(e.launch).not.toHaveBeenCalled();
+    });
+
+    it('without WORKER_MAX_SLOTS there is no lease at all (dev and tests)', async () => {
+      const store = slotStore({
+        acquire: () => Promise.reject(new Error('must not be called')),
+      });
+      const w = await startWorker({
+        env: { ...ENV, WORKER_ROLE: 'general' },
+        build: () => full,
+        engine: engine(),
+        slots: { store },
+      });
+      await w.stop();
+      expect(store.calls).toEqual([]);
+    });
+
+    it('a lost lease stops the engine and the process', async () => {
+      const store = slotStore({ renew: () => Promise.resolve(false) });
+      const e = engine();
+      const exit = vi.fn();
+      vi.useFakeTimers();
+      try {
+        await startWorker({
+          env: { ...ENV, WORKER_ROLE: 'general', WORKER_MAX_SLOTS: '4' },
+          build: () => full,
+          engine: e,
+          slots: { store, exit, sweepEveryMs: 3_600_000 },
+        });
+        await vi.advanceTimersByTimeAsync(11_000);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(e.shutdown).toHaveBeenCalled();
+      expect(exit).toHaveBeenCalledWith(1);
+    });
+
+    it('the sweep recovers an orphaned slot under that slot executor id', async () => {
+      const recovered: string[][] = [];
+      const e = {
+        ...engine(),
+        recover: vi.fn((ids: string[]) => {
+          recovered.push(ids);
+          return Promise.resolve(3);
+        }),
+      };
+      let claimed = false;
+      const store = slotStore({
+        claimOrphan: () => {
+          if (claimed) return Promise.resolve(undefined);
+          claimed = true;
+          return Promise.resolve({ role: 'general', slot: 3, leaseId: 'sweep' });
+        },
+      });
+      vi.useFakeTimers();
+      try {
+        const w = await startWorker({
+          env: { ...ENV, WORKER_ROLE: 'general', WORKER_MAX_SLOTS: '4' },
+          build: () => full,
+          engine: e,
+          slots: { store, sweepEveryMs: 1_000 },
+        });
+        await vi.advanceTimersByTimeAsync(2_000);
+        await w.stop();
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(recovered).toEqual([['autopilot-workers-general-3']]);
+    });
   });
 
   it('privacy: only export topics, and general workflows refused at registration', async () => {

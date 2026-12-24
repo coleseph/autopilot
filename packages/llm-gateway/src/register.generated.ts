@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3656cc05d3f3fbaaf9457ebc4cd2ef09a79628930416fe1f4077a7cb4fdb8d49';
+export const REGISTER_HASH = 'f86b8aff3d8715e14a8cd0fd425071d726136d6767e8ec5824e1f346f6fd8c67';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -1150,4 +1150,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'voice_profile.style_features': { cls: 'S1', flags: 'F' },
   'voice_profile.updated_at': { cls: 'S1', flags: '' },
   'voice_profile.user_id': { cls: 'S1', flags: '' },
+  'worker_slots.created_at': { cls: 'S0', flags: '' },
+  'worker_slots.holder': { cls: 'S0', flags: '' },
+  'worker_slots.last_seen_at': { cls: 'S0', flags: '' },
+  'worker_slots.lease_id': { cls: 'S0', flags: '' },
+  'worker_slots.lease_until': { cls: 'S0', flags: '' },
+  'worker_slots.role': { cls: 'S0', flags: '' },
+  'worker_slots.slot': { cls: 'S0', flags: '' },
+  'worker_slots.swept_at': { cls: 'S0', flags: '' },
+  'worker_slots.updated_at': { cls: 'S0', flags: '' },
 };

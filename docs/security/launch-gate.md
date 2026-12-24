@@ -94,7 +94,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
 - CO-19: TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals the authenticated subject.
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
-- CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
+- CO-25: Derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF labels. The new-device hash already uses HKDF info autopilot/device/v1 (apps/api/src/auth/devices.ts).
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.

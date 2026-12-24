@@ -6,7 +6,14 @@
  * no free text to leak. Bodies point at the app (`/applications/<id>`) instead of
  * naming the company, role or any answer. T-005 S1.
  */
-import type { ApplicationState, TransitionReason } from '@autopilot/contracts';
+import {
+  DEVICE_BROWSER_NAMES,
+  DEVICE_OS_NAMES,
+  type ApplicationState,
+  type DeviceBrowser,
+  type DeviceOs,
+  type TransitionReason,
+} from '@autopilot/contracts';
 
 export const CHANNELS = ['email', 'push'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -19,6 +26,7 @@ export const KINDS = [
   'export_ready',
   'billing_blocked',
   'ready_on_computer',
+  'new_sign_in',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -26,10 +34,14 @@ export type Kind = (typeof KINDS)[number];
  * Account notices (a data export the user asked for, a billing block). They are not in the user's
  * preferences: email always goes to the verified account address, push never.
  */
-export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['export_ready', 'billing_blocked']);
+export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
+  'export_ready',
+  'billing_blocked',
+  'new_sign_in',
+]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
-export const URGENT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['interview']);
+export const URGENT_KINDS: ReadonlySet<Kind> = new Set<Kind>(['interview', 'new_sign_in']);
 
 export const INTERVIEW_STATES: ReadonlySet<ApplicationState> = new Set<ApplicationState>([
   'interview_requested',
@@ -146,6 +158,41 @@ export function exportReadyContent(): NotificationContent {
     title: 'Your Autopilot data export is ready',
     body: 'The data export you requested is ready. Sign in to Autopilot and open Privacy settings to download it. If you did not request it, change your password and contact support.',
     link: '/settings/privacy',
+  };
+}
+
+const SIGN_IN_ADVICE =
+  'If this was you, there is nothing to do. If not, open Security settings to sign out that session and turn on a passkey. Autopilot will never ask for your password or a code by email.';
+
+const othersPhrase = (others: number): string =>
+  others === 0 ? '' : ` (and ${String(others)} other new ${others === 1 ? 'sign-in' : 'sign-ins'})`;
+
+/**
+ * T-510 CO-21 (docs/design/T-510-new-device.md D4): a sign-in from a browser this account has not
+ * used before. Enums and a count only: no IP, location, session id or token, so a forwarded email
+ * gives nothing away. The link is app-relative; the sender prefixes the configured web origin.
+ */
+export function newSignInContent(
+  browser: DeviceBrowser,
+  os: DeviceOs,
+  others: number,
+): NotificationContent {
+  return {
+    kind: 'new_sign_in',
+    title: 'New sign-in to your Autopilot account',
+    body: `New sign-in to your Autopilot account. Someone signed in on ${DEVICE_BROWSER_NAMES[browser]} on ${DEVICE_OS_NAMES[os]}${othersPhrase(others)}. ${SIGN_IN_ADVICE}`,
+    link: '/settings/security',
+  };
+}
+
+/** D6: the notices the hourly cap held back, reported together when the window ends. */
+export function newSignInSummaryContent(count: number): NotificationContent {
+  const what = count === 1 ? 'a new browser' : `${String(count)} new browsers`;
+  return {
+    kind: 'new_sign_in',
+    title: 'New sign-ins to your Autopilot account',
+    body: `New sign-ins to your Autopilot account. Someone signed in from ${what} in the last hour. ${SIGN_IN_ADVICE}`,
+    link: '/settings/security',
   };
 }
 

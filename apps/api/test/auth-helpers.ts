@@ -2,7 +2,7 @@ import { LocalEs256Signer } from '../src/auth/jwt';
 import { MemoryAudit } from '../src/auth/audit';
 import { FakeProvider } from '../src/auth/fake-provider';
 import { MemoryKv } from '@autopilot/kv';
-import { MemoryIdentities, MemoryPairings } from '../src/auth/memory-stores';
+import { MemoryDevices, MemoryIdentities, MemoryPairings } from '../src/auth/memory-stores';
 import { createPrincipalResolver } from '../src/auth/principal';
 import { EXTENSION_AUDIENCE, type AuthServices } from '../src/auth/services';
 
@@ -18,6 +18,7 @@ export interface TestAuth {
   readonly kv: MemoryKv;
   readonly identities: MemoryIdentities;
   readonly pairings: MemoryPairings;
+  readonly devices: MemoryDevices;
   readonly signer: LocalEs256Signer;
   /** Advance the shared clock. */
   advance(ms: number): void;
@@ -33,6 +34,7 @@ export function createTestAuth(start = Date.now()): TestAuth {
   const kv = new MemoryKv(now);
   const identities = new MemoryIdentities();
   const pairings = new MemoryPairings(now);
+  const devices = new MemoryDevices();
   const signer = new LocalEs256Signer('test-key-1');
   const services: AuthServices = {
     provider,
@@ -40,6 +42,7 @@ export function createTestAuth(start = Date.now()): TestAuth {
     audit,
     identities,
     pairings,
+    devices,
     signer,
     verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },
     secrets: {
@@ -60,6 +63,7 @@ export function createTestAuth(start = Date.now()): TestAuth {
     kv,
     identities,
     pairings,
+    devices,
     signer,
     advance: (ms) => void (t += ms),
     now,
