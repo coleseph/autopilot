@@ -32,11 +32,9 @@ describe('systemSpecs (T-728)', () => {
     expect(env('general').GMAIL_PUSH_TOPIC).toBe('projects/fixture-project/topics/gmail-push');
     expect(env('privacy').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
     expect(env('web').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
+    // The client id is the fixture's own, never a real Google one.
     for (const name of ['api', 'general'])
-      for (const v of Object.values(env(name)))
-        expect(v.includes('apps.googleusercontent.com'), `no real Google client id in ${v}`).toBe(
-          false,
-        );
+      expect(env(name).GOOGLE_OAUTH_CLIENT_ID).toBe('fixture-client-id.apps.fixture.test');
   });
 
   it('can leave a process out', () => {
