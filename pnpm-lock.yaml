@@ -213,6 +213,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@autopilot/app-client':
+        specifier: workspace:*
+        version: link:../../packages/app-client
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
