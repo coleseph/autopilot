@@ -28,11 +28,15 @@ const bucket = process.env['DELETION_LEDGER_BUCKET'];
 if (!noLedger && (bucket === undefined || bucket === ''))
   fail('DELETION_LEDGER_BUCKET is required (the ledger is the primary source)');
 
-const data = createDataAccess({ connectionString: url as string, max: 2 });
+const data = createDataAccess({
+  connectionString: url as string,
+  max: 2,
+  userRole: 'autopilot_worker',
+});
 const sourceData: DataAccess | undefined =
   sourceUrl === undefined || sourceUrl === ''
     ? undefined
-    : createDataAccess({ connectionString: sourceUrl, max: 1 });
+    : createDataAccess({ connectionString: sourceUrl, max: 1, userRole: 'autopilot_worker' });
 const store = createWrappedKeyStore(data);
 try {
   const out = await reapplyCompletedDeletions({

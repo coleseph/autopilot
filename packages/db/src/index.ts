@@ -2,6 +2,7 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
   type DataAccessHandle,
@@ -99,6 +100,8 @@ export {
   currentDbScope,
   TenantScopeError,
   POLLING_SCOPES,
+  USER_TX_ROLES,
+  type UserTxRole,
   type DbScope,
   type PollingScope,
   type PollingTxRequest,
