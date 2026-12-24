@@ -154,6 +154,28 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
   return edge.to;
 }
 
+/**
+ * The transitions that write `workflow.draft`, the only place this is decided: entering `queued`
+ * by any event, and (T-704) `resolve_needs_you` back to `drafting`, since the draft workflow ends
+ * when it raises needs-you and the user's fix starts a new run. packages/db derives its "current
+ * draft attempt" query from this (T-810), so a new draft path changes both at once.
+ */
+export const DRAFT_START: {
+  readonly anyEventTo: readonly ApplicationState[];
+  readonly eventTo: readonly { readonly event: ApplicationEvent; readonly to: ApplicationState }[];
+} = Object.freeze({
+  anyEventTo: Object.freeze(['queued'] as const),
+  eventTo: Object.freeze([Object.freeze({ event: 'resolve_needs_you', to: 'drafting' } as const)]),
+});
+
+/** Whether a transition by `event` into `to` writes `workflow.draft` (see DRAFT_START). */
+export function startsDraft(event: ApplicationEvent, to: ApplicationState): boolean {
+  return (
+    DRAFT_START.anyEventTo.includes(to) ||
+    DRAFT_START.eventTo.some((e) => e.event === event && e.to === to)
+  );
+}
+
 /** Lane targets whose answers are prepared for the user (T-408 part 3a-2). */
 const PREPARE_ON: ReadonlySet<ApplicationState> = new Set(['awaiting_review', 'manual_prep']);
 
@@ -166,10 +188,7 @@ function effectsFor(
 ): Effect[] {
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
-  if (to === 'queued') effects.push({ topic: 'workflow.draft', payload: ids });
-  // T-704: the draft workflow ends when it raises needs-you; the user's fix starts a new run.
-  if (event === 'resolve_needs_you' && to === 'drafting')
-    effects.push({ topic: 'workflow.draft', payload: ids });
+  if (startsDraft(event, to)) effects.push({ topic: 'workflow.draft', payload: ids });
   if (event === 'approve') effects.push({ topic: 'application.approved', payload: ids });
   // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers.
   if (event === 'route_to_lane' && PREPARE_ON.has(to))

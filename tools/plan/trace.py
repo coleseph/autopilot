@@ -52,9 +52,10 @@ REASON_KINDS = ("manual", "provider", "design-only", "later-part")
 REF = re.compile(r"\b(T-\d+)\s+AC\s?(\d+(?:\s*(?:,|&|and|-|–)\s*\d+)*)")
 NUMBER_RANGE = re.compile(r"(\d+)(?:\s*[-–]\s*(\d+))?")
 TS_CALL = re.compile(
-    r"^(?P<indent>\s*)(?P<kind>describe|it|test|tester\.run)(?:\.(?:each|skip|only|todo|concurrent|sequential)"
-    r"(?:\([^)]*\))?)*\(\s*(?:(?P<q>['\"`])(?P<title>.*?)(?P=q)|$)"
+    r"^(?P<indent>\s*)(?P<kind>describe|it|test|tester\.run|xdescribe|xit|xtest)"
+    r"(?P<mods>(?:\.(?:each|skip|only|todo|concurrent|sequential)(?:\([^)]*\))?)*)\(\s*(?:(?P<q>['\"`])(?P<title>.*?)(?P=q)|$)"
 )
+PY_SKIP = re.compile(r"^\s*@(?:pytest\.mark\.(?:skip|xfail)\b|unittest\.skip)")
 PY_TEST = re.compile(r"def (test_\w+)\([^)]*\):\s*\n\s*(?:\"\"\"|''')(.*?)(?:\"\"\"|''')", re.S)
 
 
@@ -81,7 +82,8 @@ def refs_in(text: str) -> list[tuple[str, int]]:
 def scan_ts(text: str, file: str) -> list[Test]:
     """Titles from describe/it/test calls, each test carrying the titles of the blocks around it."""
     tests: list[Test] = []
-    stack: list[tuple[int, str]] = []  # (indent, title) of the describe blocks that are open
+    # (indent, title, skipped) of the describe blocks that are open
+    stack: list[tuple[int, str, bool]] = []
     lines = text.splitlines()
     for n, line in enumerate(lines):
         m = TS_CALL.match(line)
@@ -96,9 +98,18 @@ def scan_ts(text: str, file: str) -> list[Test]:
         indent = len(m.group("indent").expandtabs(2))
         while stack and stack[-1][0] >= indent:
             stack.pop()
-        path = [t for _, t in stack] + [title]
-        if m.group("kind") == "describe":
-            stack.append((indent, title))
+        path = [t for _, t, _ in stack] + [title]
+        # A skipped or todo test, or one inside a skipped describe, proves nothing: it never runs.
+        skipped = (
+            m.group("kind").startswith("x")
+            or ".skip" in m.group("mods")
+            or ".todo" in m.group("mods")
+            or any(sk for _, _, sk in stack)
+        )
+        if m.group("kind") in ("describe", "xdescribe"):
+            stack.append((indent, title, skipped))
+            continue
+        if skipped:
             continue
         refs = refs_in(" ".join(path))
         if refs:
@@ -109,6 +120,9 @@ def scan_ts(text: str, file: str) -> list[Test]:
 def scan_py(text: str, file: str) -> list[Test]:
     tests = []
     for m in PY_TEST.finditer(text):
+        before = text[: m.start()].splitlines()
+        if before and PY_SKIP.match(before[-1]):  # a skipped test never runs
+            continue
         first = m.group(2).strip().splitlines()[0] if m.group(2).strip() else ""
         refs = refs_in(first)
         if refs:
