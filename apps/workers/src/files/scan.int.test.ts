@@ -2,8 +2,13 @@
  * T-716 upload scan: clean files are promoted from the pinned version, EICAR goes to review, bad
  * content is discarded, and every failure leaves the file pending with nothing in documents.
  */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
 import { EmfMetricExporter, initMetrics } from '@autopilot/observability';
 import { createHash, randomUUID } from 'node:crypto';
@@ -95,10 +100,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 runFilesScan', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       'wos_fscan',

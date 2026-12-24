@@ -9,7 +9,6 @@ import {
   applyTransition,
   beginSubmitIntent,
   claimBundle,
-  createDataAccess,
   parseAttemptToken,
   settleWithToken,
   type DataAccess,
@@ -19,6 +18,7 @@ import {
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -133,10 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL ?? '').href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       U,
       'w_u',

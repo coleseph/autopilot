@@ -7,17 +7,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { AtsAdapter } from '@autopilot/ats-core';
-import {
-  applyTransition,
-  approvalIsCurrent,
-  createDataAccess,
-  type DataAccess,
-} from '@autopilot/db';
+import { applyTransition, approvalIsCurrent, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   insertTestSnapshot,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApplicationsService } from './service';
@@ -111,10 +107,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready list', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const [id, k] of [
       [A, 'a'],
       [B, 'b'],

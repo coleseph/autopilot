@@ -4,8 +4,13 @@
  * The real ordering (the snapshot predates the completion, so the restored database still says
  * `scheduled`) is caught only through the deletion ledger, which lives outside the database.
  */
-import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { createWrappedKeyStore, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAccountDeletion } from './deletion.js';
@@ -35,10 +40,7 @@ describe.skipIf(DATABASE_URL === undefined)('post-restore deletion re-apply (T-2
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'privacy', { max: 4 });
     for (const id of [a, b, c, d, e]) await seedUser(id);
   });
   afterAll(async () => {

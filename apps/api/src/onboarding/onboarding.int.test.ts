@@ -1,6 +1,11 @@
 /** T-208 onboarding progress on real Postgres: ordering, preconditions, resume and isolation. */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOnboardingService } from './service';
@@ -24,10 +29,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const id of [a, b])
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,

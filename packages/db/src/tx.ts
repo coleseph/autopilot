@@ -246,13 +246,23 @@ async function runSystemTx<T>(
   );
 }
 
-/** Read-only, user-less app transaction for global tables (T-510 CO-8 floors and switches). */
-export async function withGlobalReadTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+/**
+ * Read-only, user-less transaction for global tables (T-510 CO-8 floors and switches). Runs as
+ * `autopilot_app` unless the data facade was built with a worker `userRole`: a worker login cannot
+ * become `autopilot_app` (T-702), so it reads the same global tables as `autopilot_worker`.
+ */
+export async function withGlobalReadTx<T>(
+  db: Database,
+  fn: (tx: Tx) => Promise<T>,
+  role: UserTxRole = 'autopilot_app',
+): Promise<T> {
+  if (!(USER_TX_ROLES as readonly string[]).includes(role))
+    throw new TenantScopeError(`${role} is not a user transaction role`);
   assertNotNested();
   return committed(() =>
     storage.run({ kind: 'global_read' }, () =>
       db.transaction(async (tx) => {
-        await tx.execute(sql`SET LOCAL ROLE autopilot_app`);
+        await tx.execute(sql`SELECT set_config('role', ${role}, true)`);
         await tx.execute(sql`SET TRANSACTION READ ONLY`);
         return fn(tx);
       }),

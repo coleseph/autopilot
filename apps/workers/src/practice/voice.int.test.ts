@@ -3,8 +3,13 @@
  * recording audio store: the transcript and numbers are kept, the audio goes from both buckets
  * whatever the outcome, job names carry no ids, and the usage meter counts spoken seconds.
  */
-import { createDataAccess, getPracticeSession, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { getPracticeSession, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { createGateway, createMemoryLedger, type ModelTransport } from '@autopilot/llm-gateway';
 import { FakeSpeechToText, type FakeTranscript } from '@autopilot/speech/testing';
 import { randomUUID } from 'node:crypto';
@@ -64,10 +69,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       'wos_v',

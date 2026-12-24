@@ -6,8 +6,13 @@
 import { Readable } from 'node:stream';
 import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapters';
 import type { FormSchema } from '@autopilot/ats-core';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import {
   ConnectorRegistry,
   createDiscoveryRuntime,
@@ -79,10 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('fixture', 'acme')");
   });
   afterAll(async () => {

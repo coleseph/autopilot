@@ -6,7 +6,6 @@
  */
 import {
   activeDemandTitleIds,
-  createDataAccess,
   ensureJobSources,
   importTitleCatalog,
   titleCandidates,
@@ -20,6 +19,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -109,10 +109,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 6,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
     await importTitleCatalog(tdb.pool, []);
     const fam = await one(
       "INSERT INTO title_families (name, track) VALUES ('T-713', 'tech') RETURNING id",

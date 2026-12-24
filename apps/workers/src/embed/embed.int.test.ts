@@ -3,7 +3,6 @@
  * vectors. The embedder is the offline replay one behind the real gateway ledger and budget.
  */
 import {
-  createDataAccess,
   ensureJobSources,
   nearestFacts,
   recallJobs,
@@ -17,6 +16,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   EMBEDDING_MODEL,
@@ -84,10 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 6,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
     const ids = await data.withSystemTx(
       { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
       (tx) =>
