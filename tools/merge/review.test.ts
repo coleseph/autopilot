@@ -69,6 +69,8 @@ describe('testChangesReason', () => {
       testChangesReason('## Test changes\n<!-- say why each test changed -->\n## Tests\n'),
     ).toBeUndefined();
     expect(testChangesReason('## Test changes\nn/a\n')).toBeUndefined();
+    expect(testChangesReason(`## Test changes\n<!-- ${why}`)).toBeUndefined();
+    expect(testChangesReason(`## Test changes\n<!-- a -->${why}<!-- b -->`)).toBe(why);
     expect(testChangesReason('no section')).toBeUndefined();
   });
 });

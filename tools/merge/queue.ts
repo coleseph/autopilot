@@ -20,7 +20,15 @@ import { lockBetween } from './test-lock.ts';
 export const QUEUE_LABEL = 'merge-queue';
 /** Lets the pull request that repairs a red main through. */
 export const REPAIR_LABEL = 'fixes-main';
-export const REQUIRED_CHECKS = ['ci-ok', 'CodeQL'] as const;
+/**
+ * Two checks are called CodeQL: the job, which passes when the analysis ran, and the code-scanning
+ * result, which fails on a new alert. Both must pass.
+ */
+export const REQUIRED_CHECKS = [
+  { label: 'ci-ok', name: 'ci-ok', app: 'github-actions' },
+  { label: 'CodeQL', name: 'CodeQL', app: 'github-actions' },
+  { label: 'CodeQL alerts', name: 'CodeQL', app: 'github-advanced-security' },
+] as const;
 
 /** Doc 09 section 3: a change here needs the watchdog's review whatever the item's size. */
 const CARRIERS =
@@ -166,7 +174,9 @@ function factsOf(p: github.Pull, deps: Deps, mainResult: string): Facts {
     labels: p.labels,
     draft: p.draft,
     fromThisRepo: true,
-    checks: Object.fromEntries(REQUIRED_CHECKS.map((c) => [c, github.checkResult(sha, c)])),
+    checks: Object.fromEntries(
+      REQUIRED_CHECKS.map((c) => [c.label, github.checkResult(sha, c.name, c.app)]),
+    ),
     mainResult,
     overlap: overlap(ours, names(base, 'origin/main'), deps),
     review,

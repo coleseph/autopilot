@@ -70,11 +70,25 @@ export function approvalFor(
   return { ok: false, why: 'the change was edited after the watchdog approved it' };
 }
 
+/** `text` without HTML comments. A comment that never closes hides the rest, as it does on GitHub. */
+function visible(text: string): string {
+  const [first = '', ...rest] = text.split('<!--');
+  return (
+    first +
+    rest
+      .map((part) => {
+        const end = part.indexOf('-->');
+        return end < 0 ? '' : part.slice(end + 3);
+      })
+      .join('')
+  );
+}
+
 /** The text under "## Test changes", or undefined when it is missing or only the template's hint. */
 export function testChangesReason(body: string): string | undefined {
   const m = /^## Test changes[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/imu.exec(
     body.replace(/\r/gu, ''),
   );
-  const text = (m?.[1] ?? '').replace(/<!--[\s\S]*?-->/gu, '').trim();
+  const text = visible(m?.[1] ?? '').trim();
   return text.length >= 20 ? text : undefined;
 }

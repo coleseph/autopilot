@@ -82,27 +82,33 @@ const Runs = z.object({
   ),
 });
 
-function newest(sha: string, name: string): z.infer<typeof Runs>['check_runs'][number] | undefined {
+function newest(
+  sha: string,
+  name: string,
+  app: string,
+): z.infer<typeof Runs>['check_runs'][number] | undefined {
   const { check_runs } = api(
     Runs,
     `commits/${sha}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest&per_page=100`,
   );
   return check_runs
-    .filter((r) => r.app?.slug === 'github-actions')
+    .filter((r) => r.app?.slug === app)
     .sort((a, b) => a.id - b.id)
     .at(-1);
 }
 
 /** The newest result of a check on a commit: its conclusion, `pending`, or `missing`. */
-export function checkResult(sha: string, name: string): string {
-  const last = newest(sha, name);
+export function checkResult(sha: string, name: string, app = 'github-actions'): string {
+  const last = newest(sha, name, app);
   if (last === undefined) return 'missing';
   return last.status === 'completed' ? (last.conclusion ?? 'missing') : 'pending';
 }
 
 /** Runs the failed jobs of a check's workflow run again, at most three times. False when it did not. */
 export function rerunFailed(sha: string, name: string): boolean {
-  const id = /\/actions\/runs\/(\d+)/u.exec(newest(sha, name)?.details_url ?? '')?.[1];
+  const id = /\/actions\/runs\/(\d+)/u.exec(
+    newest(sha, name, 'github-actions')?.details_url ?? '',
+  )?.[1];
   if (id === undefined) return false;
   const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
   if (run.run_attempt > 3) return false;

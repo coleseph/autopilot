@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decide, type Facts, isCarrier, overlap, workspaceDeps } from './queue.ts';
+import { decide, type Facts, isCarrier, overlap, REQUIRED_CHECKS, workspaceDeps } from './queue.ts';
 
 const good: Facts = {
   labels: ['merge-queue'],
@@ -32,6 +32,14 @@ describe('decide', () => {
     expect(outcome({ overlap: 'packages/db' })).toBe('tell');
     for (const r of ['failure', 'cancelled', 'skipped', 'neutral', 'timed_out'])
       expect(outcome({ checks: { 'ci-ok': r, CodeQL: 'success' } })).toBe('tell');
+  });
+  it('needs the code-scanning result as well as the CodeQL job', () => {
+    expect(REQUIRED_CHECKS.filter((c) => c.name === 'CodeQL').map((c) => c.app)).toEqual([
+      'github-actions',
+      'github-advanced-security',
+    ]);
+    const checks = { 'ci-ok': 'success', CodeQL: 'success', 'CodeQL alerts': 'failure' };
+    expect(outcome({ checks })).toBe('tell');
   });
   it('lands only the repair while main is red', () => {
     expect(outcome({ mainResult: 'failure' })).toBe('wait');

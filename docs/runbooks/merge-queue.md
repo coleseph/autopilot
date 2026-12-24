@@ -20,7 +20,7 @@ Do not merge with the GitHub button or `pulls/N/merge`.
 
 A labelled pull request from this repository lands when:
 
-- `ci-ok` and `CodeQL` passed on its head commit;
+- `ci-ok`, the `CodeQL` job and the code-scanning result (also named `CodeQL`) passed on its head commit;
 - nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other. Otherwise it needs step 1 and a fresh run;
 - the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main or renumbering a migration keeps the approval; any other edit voids it;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
