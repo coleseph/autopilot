@@ -21,7 +21,7 @@ import {
   exportObjectKey,
   exportTempKey,
   fileObjectRef,
-  withheldReason,
+  withheldFor,
   type ExportManifest,
   type ExportTablePlan,
   type WithheldEntry,
@@ -140,7 +140,7 @@ async function collectTable(
       const clean: ExportRow = {};
       for (const c of kept) {
         const v = row[c.name];
-        const held = withheldReason(t.table, c.name);
+        const held = withheldFor(t.table, c.name);
         if (
           c.treatment === 'decrypt' &&
           held !== undefined &&
@@ -149,11 +149,12 @@ async function collectTable(
         ) {
           clean[c.name] = null;
           const k = `${t.table}.${c.name}`;
-          const entry = withheld.get(k) ?? {
-            table: t.table,
-            column: c.name,
+          const entry: WithheldEntry = withheld.get(k) ?? {
+            table: held.table,
+            column: held.column,
             rows: 0,
-            reason: held,
+            reason: held.reason,
+            note: held.note,
           };
           withheld.set(k, { ...entry, rows: entry.rows + 1 });
         } else if (c.treatment === 'decrypt') {

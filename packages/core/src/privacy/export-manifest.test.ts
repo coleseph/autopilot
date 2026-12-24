@@ -7,7 +7,7 @@ import {
   omittedEntries,
   userOwnedTables,
   WITHHELD,
-  withheldReason,
+  withheldFor,
 } from './export-manifest.js';
 import { REGISTER, REGISTER_HASH } from './register.generated.js';
 
@@ -84,9 +84,13 @@ describe('export plan', () => {
   });
 
   it('withholds only staged resume text, and only lists withheld values when there are any (T-810)', () => {
-    expect(withheldReason('resume_imports', 'enc_extracted_text')).toBe('staged_import_text');
-    expect(withheldReason('answers', 'enc_value')).toBeUndefined();
-    expect(withheldReason('resume_imports', 'stats')).toBeUndefined();
+    expect(withheldFor('resume_imports', 'enc_extracted_text')?.reason).toBe('staged_import_text');
+    expect(withheldFor('resume_imports', 'enc_extracted_text')?.note).toMatch(
+      /^Text from a resume uploaded in the last 24 hours is still pending\./u,
+    );
+    expect(withheldFor('answers', 'enc_value')).toBeUndefined();
+    expect(withheldFor('resume_imports', 'stats')).toBeUndefined();
+    expect(WITHHELD).toHaveLength(1);
     // Every withheld column is one the plan decrypts, so a renamed column cannot slip through.
     for (const w of WITHHELD)
       expect(
@@ -100,6 +104,7 @@ describe('export plan', () => {
       column: 'enc_extracted_text',
       rows: 1,
       reason: 'staged_import_text',
+      note: 'pending',
     } as const;
     expect(buildManifest({ ...base, withheld: [entry] }).withheld).toEqual([entry]);
   });

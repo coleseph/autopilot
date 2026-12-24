@@ -253,6 +253,7 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
           column: 'enc_extracted_text',
           rows: 1,
           reason: 'staged_import_text',
+          note: 'Text from a resume uploaded in the last 24 hours is still pending. The resume file itself is in this archive.',
         },
       ]);
     } finally {

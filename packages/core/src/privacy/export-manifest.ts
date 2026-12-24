@@ -89,20 +89,28 @@ export function omittedEntries(plan: readonly ExportTablePlan[]): OmittedEntry[]
  * that does not open still fails the export (design 4).
  */
 export const WITHHELD = [
-  { table: 'resume_imports', column: 'enc_extracted_text', reason: 'staged_import_text' },
+  {
+    table: 'resume_imports',
+    column: 'enc_extracted_text',
+    reason: 'staged_import_text',
+    note: 'Text from a resume uploaded in the last 24 hours is still pending. The resume file itself is in this archive.',
+  },
 ] as const;
-export type WithheldReason = (typeof WITHHELD)[number]['reason'];
+type Withheld = (typeof WITHHELD)[number];
+export type WithheldReason = Withheld['reason'];
 
 export interface WithheldEntry {
   table: string;
   column: string;
   rows: number;
   reason: WithheldReason;
+  /** What the user is told, in plain words. */
+  note: string;
 }
 
-/** The reason a value of this column may be withheld, or undefined when it never may be. */
-export function withheldReason(table: string, column: string): WithheldReason | undefined {
-  return WITHHELD.find((w) => w.table === table && w.column === column)?.reason;
+/** The withheld kind for this column, or undefined when its values may never be withheld. */
+export function withheldFor(table: string, column: string): Withheld | undefined {
+  return WITHHELD.find((w) => w.table === table && w.column === column);
 }
 
 export interface ExportManifest {
