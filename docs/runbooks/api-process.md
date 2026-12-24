@@ -31,7 +31,7 @@ must not join across that deploy. Old hashes are not migrated (there was no prod
 
 With defaults: `ENV` (dev), `HOST` (127.0.0.1), `PORT` (8080), `TRUST_PROXY_HOPS`
 (0; 1 behind the ALB), `WEB_ORIGIN`, `EXTENSION_ORIGIN`, `LOG_LEVEL` (info),
-`SERVICE_VERSION`, `DB_POOL_MAX` (10), `DB_ACQUIRE_TIMEOUT_MS` (3000: how long a request waits for a pooled connection before it gets a 503 `unavailable`; the `db.pool.wait` histogram records every wait, with `outcome=timeout` for the ones that failed), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`,
+`SERVICE_VERSION`, `DB_POOL_MAX` (10), `DB_ACQUIRE_TIMEOUT_MS` (3000: how long a request waits for a pooled connection before it gets a 503 `unavailable`; the `db.pool.wait` histogram records every wait, with `outcome=timeout` for the ones that failed. The limit also covers opening a new connection, including the IAM token fetch and the TLS handshake, so a slow database endpoint can trip it with the pool not full), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`,
 `METRICS_EXPORT` (`emf` in staging and prod, `none` elsewhere: T-718 per-route metrics as CloudWatch
 EMF lines on stdout, flushed on shutdown).
 
