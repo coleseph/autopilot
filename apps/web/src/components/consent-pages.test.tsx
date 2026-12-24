@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  consent: null as unknown,
-  session: null as unknown,
+  consent: null,
+  session: null,
 }));
 
 vi.mock('../lib/ai-consent-api.js', () => ({
