@@ -45,6 +45,8 @@ export const SAFE_KEYS = [
   // of SHA-256 over the normalized host (never the host itself).
   'vendor',
   'hostHash',
+  // CO-20: audit.export.* events carry the stream (audit | staff).
+  'stream',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

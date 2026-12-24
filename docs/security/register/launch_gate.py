@@ -624,7 +624,7 @@ EVIDENCE = {
     "V13.1.1": [
         {"kind": "doc", "path": "docs/legal/subprocessors.md", "heading": "Subprocessors"},
         {"kind": "doc", "path": "docs/design/T-702.md", "heading": "5.5 Security groups"},
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
     ],
     "V13.2.2": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
@@ -636,7 +636,7 @@ EVIDENCE = {
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "only IAM users get in: default is off"},
     ],
     "V13.2.4": [
-        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "allows exactly the shared domain list on SNI, default drop and alert"},
+        {"kind": "test", "path": "infra/test/runner-network.test.ts", "name": "CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert"},
         {"kind": "test", "path": "apps/api/src/main.int.test.ts", "name": "installs the egress guard before composing: employer hosts are refused"},
         {"kind": "test", "path": "packages/sources/src/core/__tests__/ssrf.test.ts", "name": "refuses a redirect hop that leaves the allowed hosts, and connects to nothing there"},
     ],
@@ -885,14 +885,15 @@ CARRYOVERS = [
     {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
-    {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-19", "sourcePr": 421, "status": "done", "fixPr": 459, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
-                "the authenticated subject."},
+                "the authenticated subject. Runtime binding in #459; site census and the attempt-token fix in "
+                "#461."},
     {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
     {"id": "CO-21", "sourcePr": 422, "status": "done", "fixPr": 452, "owner": "O2", "dueOn": "public-beta",
      "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
-    {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-22", "sourcePr": 422, "status": "done", "fixPr": 464, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
     {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",
