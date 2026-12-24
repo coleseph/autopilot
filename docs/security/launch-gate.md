@@ -57,7 +57,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G8 Threat model and abuse cases re-reviewed
 
-- Residuals: 0 High, 22 Medium, 67 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
+- Residuals: 0 High, 22 Medium, 68 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
 
 ### G9 ATS and aggregator terms reviewed
 

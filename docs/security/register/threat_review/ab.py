@@ -130,4 +130,14 @@ REVIEW = {
         "per-user answers never change global mappings (packages/intents/src/review.ts).",
         "k is pinned: review.test.ts asserts PROMOTION_K is 5 before testing the k-1 refusal.",
     ]),
+    # T-728 email outcomes (2026-12-24): added with the linker, condition 1 of the design approval.
+    "AB-17": {"reviewedOn": "2026-12-24", "reviewer": "O2 (signed by the watchdog on the PR)",
+              "residual": "Low", "evidence": [
+        "packages/inbox/src/outcomes/match.test.ts 'refuses lookalike sender domains', "
+        "'refuses unauthenticated mail from a real ATS domain', 'treats another company in the "
+        "display name, with the target in the subject, as no match', 'changes nothing with two "
+        "submitted applications at one company'.",
+        "packages/db/src/email-outcomes.int.test.ts 'undo restores the state the email moved from, "
+        "and its ghost reminder'; the notice with undo is part 2 of the design.",
+    ]},
 }

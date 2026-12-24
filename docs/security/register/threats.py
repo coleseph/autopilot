@@ -271,4 +271,9 @@ ABUSE = [
  "Answers needs-you items with crafted mappings from many accounts.",
  "Per-user answers never change global mappings directly; global promotion needs review or k >= 5 distinct established accounts; risky intents never auto-promoted.",
  ["T-205", "T-405"], "Mapping proposals that contradict the lexicon."),
+("AB-17", "Moving someone's application with a same-vendor email",
+ "An attacker who can send authenticated mail from a real ATS vendor domain (their own Greenhouse, Lever or Ashby account) names the user's company to fake a rejection or an interview.",
+ "Sends a rejection from a trial ATS tenant with the target company in the display name.",
+ "Only one exact post-submit match moves anything (docs/design/T-728-email-outcomes.md); a company conflict between display name and subject is no match; every move notifies the user with a 30-day undo; nothing outward ever happens.",
+ ["T-728"], "Email-outcome moves the user undoes."),
 ]

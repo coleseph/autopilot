@@ -93,6 +93,8 @@ export const AUDIT_ACTIONS = [
   'application.cover_template.approve',
   'application.approve',
   'application.skip',
+  /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
+  'application.email_outcome',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -179,6 +181,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
   'application.skip': 'T-708',
+  'application.email_outcome': 'T-728',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -204,6 +207,8 @@ export const AUDIT_TARGET_TYPES = [
   /** CO-24: `<own kind>~<other kind>:<bucket>`, never a hash or an address. */
   'email_reuse',
   'outbox',
+  /** T-728 email outcomes: our own email_events uuid, never Gmail's message id. */
+  'email_event',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

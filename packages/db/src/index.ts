@@ -267,3 +267,4 @@ export {
 export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
+export * from './email-outcomes.js';
