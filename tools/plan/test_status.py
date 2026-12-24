@@ -1,3 +1,4 @@
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,3 +35,46 @@ def test_mobile_items_are_reported(capsys):
     assert status.main(["T-901", "T-727"]) == 0
     out = capsys.readouterr().out
     assert "T-901" in out and "T-727" in out
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+def _repo_with_history(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    _git(src, "init", "-q", "-b", "main")
+    _git(src, "config", "user.email", "t@example.test")
+    _git(src, "config", "user.name", "t")
+    for i, subject in enumerate(["T-001: first", "T-002: second", "T-003: third"]):
+        (src / f"f{i}").write_text(str(i))
+        _git(src, "add", ".")
+        _git(src, "commit", "-q", "-m", subject)
+    return src
+
+
+def test_a_shallow_clone_is_refused_not_reported_as_not_started(tmp_path, monkeypatch, capsys):
+    src = _repo_with_history(tmp_path)
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", "--depth", "1", f"file://{src}", str(clone))
+    assert status.is_shallow(clone)
+    monkeypatch.setattr(status, "ROOT", clone)
+    assert status.main([]) == 3
+    err = capsys.readouterr().err
+    assert "shallow clone" in err and "--unshallow" in err
+
+
+def test_fetch_flag_deepens_the_clone_and_answers(tmp_path, monkeypatch, capsys):
+    src = _repo_with_history(tmp_path)
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", "--depth", "1", f"file://{src}", str(clone))
+    monkeypatch.setattr(status, "ROOT", clone)
+    monkeypatch.setattr(status, "unshallow", lambda root=clone: _git(clone, "fetch", "--unshallow", "-q"))
+    # the roadmap lives in the real repo; classify the cloned history against known ids
+    monkeypatch.setattr(status, "roadmap_items", lambda text: [("T-001", "a"), ("T-002", "b")])
+    monkeypatch.setattr(status, "git_subjects", lambda ref="HEAD": subprocess.run(
+        ["git", "log", "--format=%s", ref], cwd=clone, check=True, capture_output=True, text=True).stdout.splitlines())
+    assert status.main(["--fetch"]) == 0
+    out = capsys.readouterr().out
+    assert "T-001   merged" in out and "T-002   merged" in out
