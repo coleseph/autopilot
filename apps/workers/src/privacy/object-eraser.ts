@@ -31,6 +31,9 @@ const USER_PREFIX = new RegExp(
 /** S3 DeleteObjects takes at most 1000 keys per call. */
 const BATCH = 1000;
 
+/** Whether `prefix` is one of the user object prefixes with a concrete user id. */
+export const isUserObjectPrefix = (prefix: string): boolean => USER_PREFIX.test(prefix);
+
 export class UnsafePrefixError extends Error {
   constructor() {
     super('object prefix is not a user object prefix');
@@ -86,7 +89,7 @@ async function eraseIn(
 export function createS3ObjectEraser({ client, buckets }: S3ObjectEraserOptions): ObjectEraser {
   return {
     async deleteByPrefix(prefix) {
-      if (!USER_PREFIX.test(prefix)) throw new UnsafePrefixError();
+      if (!isUserObjectPrefix(prefix)) throw new UnsafePrefixError();
       let total = 0;
       for (const bucket of buckets) total += await eraseIn(client, bucket, prefix);
       return total;

@@ -13,7 +13,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type pg from 'pg';
 import { runMigrate } from '../../apps/api/src/migrate-main.js';
-import { createTestDatabase, type TestDatabase } from '../../packages/db/src/__tests__/db.js';
+import {
+  createTestDatabase,
+  loginDataAccess,
+  type LoginKind,
+  type TestDatabase,
+} from '../../packages/db/src/__tests__/db.js';
+import type { DataAccessHandle } from '../../packages/db/src/index.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { openDevObjectDir } from '../../packages/files/src/index.js';
 import { startSystemFixtures, type SystemFixtures } from '../../fixtures/system/src/index.js';
@@ -39,6 +45,13 @@ export interface System {
   readonly databaseUrl: string;
   readonly fixtures: SystemFixtures;
   readonly stack: SystemStack;
+  /** The dev object directory the API and workers share (DEV_OBJECT_DIR). */
+  readonly objectDir: string;
+  /**
+   * A data-access handle on a deployed-shaped login, for a harness step that plays a writer the
+   * stack has no fixture for (the billing sync's saveBillingState). Closed by finish().
+   */
+  dataAs(kind: LoginKind): Promise<DataAccessHandle>;
   /** Signs in as `email` through the web app (the dev sign-in reads the user file). */
   signInAs(email: string): Promise<{ api: Api; jar: Map<string, string> }>;
   /** Prints the fixture misses and the processes' error lines; call from afterEach on failure. */
@@ -63,9 +76,11 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
   const scratch = mkdtempSync(join(tmpdir(), 'system-journey-'));
   const userFile = join(scratch, 'dev-user');
   let cleaned: Promise<void> | undefined;
+  const handles: DataAccessHandle[] = [];
   // Runs once: finish() and afterAll may both call it.
   const cleanup = () =>
     (cleaned ??= (async () => {
+      for (const h of handles) await h.close();
       await stack?.stop();
       await fixtures?.close();
       await tdb?.drop();
@@ -116,11 +131,18 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
     });
     const fx = fixtures;
     const st = stack;
+    const db = tdb;
     return {
       pool,
       databaseUrl,
       fixtures: fx,
       stack: st,
+      objectDir: dir,
+      dataAs: async (kind) => {
+        const h = await loginDataAccess(db, kind, { max: 2 });
+        handles.push(h);
+        return h;
+      },
       signInAs: (email) => signIn({ as: email, userFile }),
       dump: () => {
         process.stdout.write(`[fixtures] misses ${JSON.stringify(fx.misses)}\n`);
