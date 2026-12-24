@@ -1,5 +1,6 @@
 import {
   AppError,
+  clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
   EXTERNAL_BEARER_PATHS,
@@ -184,11 +185,11 @@ export function defineRoute<const C extends RouteContract>(
       query: parse(contract.query, req.query),
       body: parse(contract.body, contract.body ? (req.body ?? undefined) : undefined),
       principal,
-      ip: req.ip,
+      ip: req.client.ip ?? '',
       traceId: req.id,
       setStatus: (code: number) => void reply.status(code),
       cookies: parseCookies(req.headers.cookie),
-      userAgent: req.headers['user-agent'] ?? '',
+      userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
       authorization: externalBearer ? req.headers.authorization : undefined,
       rawBody: rawHeader !== null && Buffer.isBuffer(req.body) ? req.body : undefined,
@@ -307,5 +308,5 @@ function singleHeader(v: string | string[] | undefined): string | undefined {
 }
 
 function rateKey(req: FastifyRequest): string {
-  return req.principal ? `u:${req.principal.userId}` : `ip:${req.ip}`;
+  return req.principal ? `u:${req.principal.userId}` : clientBucket(req.client.ip);
 }

@@ -1,5 +1,8 @@
 name: system
 # T-728 D11: the full-stack system test (tools/system-test) on every PR to main and nightly.
+# T-809: PRs reach it as a reusable-workflow job of ci.yml, so `ci-ok` waits for it; this file no
+# longer triggers on pull_request itself. A failed nightly run opens or updates one issue, and the
+# next green run closes it (tools/ci/scheduled-issue.sh).
 # The real API, both worker roles and the web app boot from source against fresh Postgres and
 # Valkey services; the journey runs through the fake ATS fixtures with the scripted LLM. Nothing
 # leaves the runner: the egress guard is preloaded into every process, and the test step points
@@ -7,8 +10,7 @@ name: system
 # The run must finish in 10 minutes (AC 4); tools/system-test/report.ts asserts it and writes
 # the step timings to the job summary and a JSON artifact.
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
@@ -122,3 +124,27 @@ jobs:
         run: |
           echo "shards: $RESULT"
           test "$RESULT" = success
+
+  # T-809: failed runs open or update one issue; the next green run closes it.
+  report:
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    needs: system
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.system.result }}
+        run: bash tools/ci/scheduled-issue.sh "nightly system test" "$RESULT"

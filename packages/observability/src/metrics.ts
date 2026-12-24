@@ -9,7 +9,13 @@
  * Without a MeterProvider (tests, `METRICS_EXPORT=none`) the API is a no-op; `initMetrics` in
  * init.ts installs one. Instruments bind lazily, so a module-level `define*` before init works.
  */
-import { ERROR_CODES, OUTBOX_TOPICS, routes, SCHEDULED_JOBS } from '@autopilot/contracts';
+import {
+  CLIENT_ASSERTION_REJECT_REASONS,
+  ERROR_CODES,
+  OUTBOX_TOPICS,
+  routes,
+  SCHEDULED_JOBS,
+} from '@autopilot/contracts';
 import { metrics, type Attributes, type Meter } from '@opentelemetry/api';
 
 type Domain =
@@ -53,6 +59,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
     'pay_above_band',
     'free_mail_contact',
   ]),
+  /** T-802: why the API ignored a client assertion (a closed list, never the header or the address). */
+  assertion_reason: oneOf(CLIENT_ASSERTION_REJECT_REASONS),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),
 } satisfies Record<string, Domain>);

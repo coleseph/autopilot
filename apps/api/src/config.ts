@@ -20,6 +20,11 @@ export const ConfigSchema = z.object({
   /** Number of proxy hops to trust: 1 behind the ALB, 0 in dev. Never "true" (T-108 S4). */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  /**
+   * T-802: the web task's client-assertion keys (`1:<base64 32 bytes>,2:...`, the first signs, all verify).
+   * Without them every assertion is ignored and the visitor is whoever the load balancer saw.
+   */
+  CLIENT_ASSERTION_KEYS: VersionedKeys.optional(),
   EXTENSION_ORIGIN: z
     .string()
     .regex(/^chrome-extension:\/\/[a-p]{32}$/)
