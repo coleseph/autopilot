@@ -6,7 +6,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DataAccessHandle } from './access.js';
-import { createDatabase } from './client.js';
 import {
   deleteContactFingerprints,
   emailReuseElsewhere,
@@ -34,7 +33,6 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
   let data: DataAccessHandle;
   const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()] as const;
   const profile = new Map<string, string>();
-  const db = () => createDatabase(tdb.pool);
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
   const account = (u: string, email: string, version = 1) =>
