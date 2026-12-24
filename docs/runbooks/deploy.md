@@ -1,0 +1,78 @@
+# Deploying (T-702)
+
+How a commit on `main` becomes running services, how to roll back, and what to do when it stops.
+Design: `docs/design/T-702.md` section 8. Setting up an account first: `docs/runbooks/infra.md`.
+
+## What a deploy does
+
+`.github/workflows/deploy.yml` runs after `ci` succeeds on a push to `main` (it checks out main's tip, so a newer commit whose own CI is still running or red is refused until its own run triggers a deploy) (or by hand: Actions, deploy, Run workflow, optional commit). One at a time per environment, never cancelled midway. Skipped while `AWS_DEV_ACCOUNT_ID` is unset. Before any AWS credential is requested, `tools/deploy/verify-commit.sh` requires the commit to be a full sha, an ancestor of `origin/main`, with `ci-ok` green on it, so a manual run cannot deploy a PR head or fork commit.
+
+1. **Build** the four service images and the Auto runner image (CO-17, `deploy/images/runner.Dockerfile`) on an arm64 runner (`tools/deploy/push-images.sh`), run `tools/build/image-check.sh` on each (non-root, no shell, read-only root), mirror the pinned ClamAV image (`deploy/clamav.ref`, amd64 only), push each under the immutable tag `<git sha>`, wait for the registry scan and stop on any CRITICAL finding. HIGH findings are logged and do not block: the registry's basic scan does not say whether a fix exists, so blocking on HIGH would stop deploys for issues nobody can fix; review the logged counts and tighten to blocking HIGH when the scan moves to a scanner that reports fixed versions. Re-running the same commit reuses the existing digests (tags are immutable). The tag also keeps the ECR lifecycle rules from ever expiring a live image.
+2. **Platform stack** (`cdk deploy Autopilot-<env>-platform`), which updates infrastructure and the migrate task definition.
+3. **Migrate task**: runs once as `autopilot_migrator_login`; the deploy needs exit code 0 and prints its log lines (names of applied migrations). On any other result **the services are not touched**.
+
+   Seeding is not part of it. The Question Intent Library (`question_intents`, `intent_lexicon`) is filled by the general workers' scheduled job `intents.seed_catalog` (T-728 gap): the migrator login has no write grant on the catalog, and the job runs under the worker-only `intent_catalog` scope. It runs hourly (one `system_scope.use` audit row per run, nothing per intent), starts on the first scheduler tick after the workers boot (so a fresh database has the catalog within about a minute), is a no-op once the catalog is current, and writes a new version when the taxonomy version is bumped. Until it has run, every field is an `unknown_question` needs-you item; check `select count(*) from question_intents` (expected: the taxonomy size) after a first deploy and the `scheduler.stale` alarm if it stays empty.
+
+4. **Services stack** (`cdk deploy Autopilot-<env>-services`): waits for steady state; ECS's circuit breaker rolls a service whose tasks fail health checks back, and the step fails.
+5. **Smoke test** (`tools/deploy/smoke.ts`, up to 2 minutes): `api /readyz` is 200; `app /login` is 200 with a CSP header and the sign-in link; `app /readyz` is 200 (web reaches the API). It only GETs; it never signs in and never follows a redirect.
+6. **Last good**: on success the digests and commit are written to SSM `/autopilot/<env>/deploy/last-good`.
+
+## When it fails
+
+| Step          | What happened                                 | What to do                                                                                                                                                                                                          |
+| ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build or scan | A Dockerfile, image check or CRITICAL finding | Fix the cause (or the dependency) and merge; nothing deployed                                                                                                                                                       |
+| Platform      | CloudFormation rolled back                    | Read the stack events; services still run the previous release                                                                                                                                                      |
+| Migrate       | Non-zero exit                                 | The log lines are in the job output and in the `/autopilot/<env>/migrate` log group. Drizzle runs each migration in a transaction, so the schema is unchanged. Fix forward; services still run the previous release |
+| Services      | Circuit breaker rolled back                   | Read the service events (`aws ecs describe-services`) and the task logs; CloudFormation already restored the previous task definitions                                                                              |
+| Smoke         | A check failed for 2 minutes                  | The workflow redeploys the services with the last good digests and fails. If there is no last good (first deploy) it fails and leaves the services as they are: look at the failing check in the log                |
+
+The schema is never rolled back. Migrations are expand/contract, so the previous release runs on the migrated schema; a contract migration ships only after the release that stopped using the old shape is live everywhere.
+
+## Rolling back by hand
+
+Re-run the workflow for an older commit (Actions, deploy, Run workflow, enter its sha). The images for it still exist as long as they are among the last 30 per repository (the lifecycle rule); an older digest is gone and the commit has to be rebuilt. If the platform stack itself is broken, an admin can `cdk deploy Autopilot-<env>-services -c images=<json of the last-good parameter>`.
+
+## Configuration
+
+Environment `dev` variables (all plain, none secret): `AWS_DEV_ACCOUNT_ID`, `AWS_DEV_DOMAIN`, `AWS_DEV_CERTIFICATE_ARN` (public ALB), `AWS_DEV_ADMIN_CERTIFICATE_ARN` (internal admin ALB), `AWS_DEV_WORKOS_CLIENT_ID`, `AWS_DEV_WORKOS_STAFF_ORG_ID`, `AWS_DEV_STAFF_EMAIL_DOMAIN`; optional `AWS_DEV_ALERT_EMAIL`, `AWS_DEV_HARDWARE_KEY_AAGUIDS`, `AWS_DEV_BREAKGLASS_REVIEW` (`live` once CO-15 is closed), `AWS_DEV_EXTENSION_REDIRECT_URIS`. Gmail is optional and all or nothing: `AWS_<ENV>_GMAIL_CLIENT_ID`, `AWS_<ENV>_GMAIL_PUSH_SERVICE_ACCOUNT`, `AWS_<ENV>_GMAIL_PUSH_TOPIC` (`projects/<p>/topics/<t>`) and `AWS_<ENV>_GMAIL_PUSH_SUBSCRIPTION` (`projects/<p>/subscriptions/<s>`); with all four the api and workers get the Gmail group (redirect URI `https://api.<domain>/v1/inbox/gmail/callback`, push audience `https://api.<domain>/v1/webhooks/gmail`) and the client secret from `google-oauth-client` (JSON `{GOOGLE_OAUTH_CLIENT_SECRET}`, set before the deploy). With none, Gmail stays off; a partial set fails synth. The services stack is built only when the domain, both certificates and the three WorkOS values are all set; without them the deploy updates the platform stack and the migrate task but has no services to roll out, and the services step fails.
+
+Secrets are never workflow variables: they are Secrets Manager entries set once per account (docs/runbooks/infra.md, "Set secret values"; JSON formats under "Services").
+
+## Common changes
+
+- **Add a required environment variable to a service**: add it to the process's boot schema and to `infra/src/constructs/service-env.ts` (plain value or a field of a secret). `infra/test/services.test.ts` feeds each task's environment to that process's own boot validation, so a missing or renamed variable fails a test instead of a deploy. Set a new secret field before the deploy that needs it.
+- **Update ClamAV**: change the digest in `deploy/clamav.ref`, review the diff, merge. The scanner is the one x86_64 task.
+- **First deploy to an account**: bootstrap, deploy the CI stack, set the variables and secrets (infra.md), run `pnpm ops:db-bootstrap` (docs/runbooks/db-iam.md), then dispatch the workflow. The first run has no last good release, so a failed smoke test cannot roll back; expect to read logs.
+
+## Promotion to staging and prod
+
+After `dev` succeeds, the `staging` job runs, and after `staging` the `prod` job. Neither builds anything. Each one:
+
+1. checks out the commit the previous job deployed and runs `verify-commit.sh` (on main, ci green) before it asks for AWS credentials;
+2. assumes its own account's `autopilot-<env>-github-deploy` role (OIDC subject `environment:<env>`);
+3. runs `tools/deploy/promote-images.sh`: first `gh attestation verify` of the five images this repository built (api, workers, web, admin, runner) against the source registry, requiring provenance signed by this repository's `deploy.yml` on `main` for this workflow run's own sha (`ATTEST_RUN_SHA`: it is main's tip at dispatch, not the older commit when you redeploy one, so a rollback still verifies; the commit itself is tied to main with ci green by `verify-commit.sh`) (the `attest` job signs them after dev pushes; any failure, or a missing `gh`, stops the promotion before anything is copied; clamav is a pinned third-party mirror and has none); then `skopeo copy --all --preserve-digests` of each of the six images, by the digest the previous job reported, from the previous account's registry into its own, tagged with the commit sha; it refuses if the copy's digest differs from the source digest or the tag already holds another digest, then runs this registry's own scan gate (CRITICAL stops it);
+4. deploys exactly as dev does (platform, migrate, services, smoke, rollback to its own last good release).
+
+A job is skipped until `AWS_<ENV>_ACCOUNT_ID` is set. A failed smoke test rolls that environment back and fails the job, so the next environment never starts. Set the same variables as for dev under `AWS_STAGING_*` and `AWS_PROD_*`. Every job also passes all three account ids to `cdk`, and the app refuses to synthesize once staging or prod has an account unless dev and prod have one too.
+
+Set up once, in GitHub: the `prod` environment needs required reviewers (the approval gate before anything reaches production) and `staging` and `prod` need the deployment branch rule `main`. In AWS, deploy the platform and CI stacks of the earlier environment with the next account configured first: that is what adds the registry's pull policy for the next deploy role and gives that role read access to the earlier registry. Deploy order for a new account is therefore: previous environment's platform stack (with `CDK_<NEXT>_ACCOUNT` set), then the new account's CI stack, then run the workflow.
+
+Launch checklist before the first staging or prod run (both jobs skip while their account variable is empty, so neither blocks a merge):
+
+- [ ] GitHub environment `prod` has required reviewers and deploys only from `main`. The workflow relies on this gate and cannot enforce it: a `GITHUB_TOKEN` is not guaranteed to read an environment's protection rules, so a check that fails when it cannot would block every prod deploy. Set it in Settings, Environments, prod.
+- [ ] `staging` deploys only from `main`.
+- [ ] The earlier environment's platform stack was deployed with `CDK_<NEXT>_ACCOUNT` set (this adds the repository pull policy and the key grant `PromotionDecryptViaEcr`, which lets the next deploy role decrypt only through ECR in this region).
+- [ ] After the first real dev run: take the endpoint list from the harden-runner report of `deploy.yml` and `images.yml` and switch both from `egress-policy: audit` to `block` with `allowed-endpoints` (Docker Hub, ECR in each account, STS, CloudFormation, SSM, npm, GitHub).
+- [ ] On the first real deploy, confirm in the logs that `gh attestation verify` passes for all five images (api, workers, web, admin, runner) in the staging promote step, and again in prod. The `attest` job runs in the dev run, and promotion verifies against the source registry before copying (CO-23, TM-SUP-02). Until a real run proves it, the verification is tested only against a stub `gh`.
+- [ ] On the first real staging deploy, confirm the audit export works end to end (CO-20, TM-OBS-02): `audit.export` logs `audit.export.lag` every five minutes, objects appear under `audit/` and `staff-audit/` in the audit export bucket (list them with the MFA `AuditVerifierRole`), and the `audit-export-*` alarms are OK. Prod's bucket is in compliance mode (1095 days): a compliance lock cannot be shortened, so anything written to prod, test data included, stays three years.
+- [ ] On the first real staging deploy, confirm a real clamd scan works over Service Connect TLS (V12.3.3, docs/design/V12.3.3.md): upload a file, see it `clean`, and observe one certificate rotation (the `ecs-sc!*` secret has a new version and `RotationFailed` did not fire; the KMS deny must not have blocked it), and capture a TLS handshake on the workers-to-scanner link (`openssl s_client -connect scanner.autopilot.internal:3310` from a workers task, which must show a certificate issued by the `autopilot-<env>-service-connect` CA, or a packet capture). AWS does not document TLS for a port with no `appProtocol`, so this is unproven until then. If it fails, cole signs `docs/security/exceptions/V12.3.3.md` and the `tls` block is removed.
+- [ ] On the first real dev deploy, confirm the intent catalog seeded (T-728 gap): `question_intents` has one row per taxonomy intent and `intents.seed_catalog` shows a success in `job_runs`. The O*NET title import (T-201) is a separate one-time step that is not scheduled.
+- [ ] Prod needs the KMS token signer (T-701 note; docs/design/T-702.md section on what is not part of T-702). Staging may use the PEM signer the API config allows; prod must not. The KMS signer is not built yet (a follow-up), so the first prod deploy waits for it.
+- [ ] Decide who reviews HIGH ECR scan findings and how soon. The deploy only logs HIGH (`scan_gate`), and stops on CRITICAL. Pick an owner and a window (for example, review within 7 days, fix or accept with a note within 30) and write it here. Empty `.trivyignore.yaml` before the first prod deploy: it lists the base-image findings the PR-time Trivy gate in `images.yml` accepts until the pinned distroless base ships the Debian fixes, each expiring within 14 days.
+
+Not verified against AWS: the cross-account pull from the KMS-encrypted repositories (both the repository policy and the key grant are tested for shape only) and the runner's `skopeo` (preinstalled on the GitHub-hosted Ubuntu images; the script fails at its first call if absent).
+
+## Not done here
+
+`harden-runner` stays in audit mode in `deploy.yml` and `images.yml`: the block list needs the endpoint list from a first real run (Docker Hub, ECR in each account, STS, CloudFormation, npm). Once a run has produced it, switch `egress-policy: block` with `allowed-endpoints`. Until then the permissions, the commit check and the OIDC subject are the controls.

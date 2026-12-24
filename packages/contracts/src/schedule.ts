@@ -98,7 +98,7 @@ export const SCHEDULED_JOBS = Object.freeze({
    */
   'intents.seed_catalog': {
     role: 'general',
-    everyMs: 15 * MINUTE_MS,
+    everyMs: HOUR_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-728',
   },
