@@ -114,6 +114,12 @@ export class ServicesStack extends Stack {
       reviewerFunction: reviewer.functionName,
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
       notifyKeyArn: platform.keys.notify.keyArn,
+      kv: {
+        endpoint: `${platform.cache.cache.attrEndpointAddress}:${platform.cache.cache.attrEndpointPort}`,
+        cacheName: platform.cache.cacheName,
+        apiUser: platform.cache.userId,
+        workersUser: platform.cache.workersUserId,
+      },
       ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
       ...(config.services.gmail === undefined ? {} : { gmail: config.services.gmail }),
       ...(config.services.vapidPublicKey === undefined

@@ -1,5 +1,5 @@
 {
-  "id": "ce3ddab6-0d1b-4e38-a42a-5e374230a642",
+  "id": "e1f30067-3f99-4369-8fcb-a9e9b1dd9648",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -196,6 +196,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "device_public_jwk": {
+          "name": "device_public_jwk",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_key_thumbprint": {
+          "name": "device_key_thumbprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -297,7 +309,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "extension_pairings_mobile_key_ck": {
+          "name": "extension_pairings_mobile_key_ck",
+          "value": "(\"extension_pairings\".\"audience\" = 'mobile') = (\"extension_pairings\".\"device_public_jwk\" IS NOT NULL AND \"extension_pairings\".\"device_key_thumbprint\" IS NOT NULL)"
+        },
+        "extension_pairings_public_jwk_ck": {
+          "name": "extension_pairings_public_jwk_ck",
+          "value": "\"extension_pairings\".\"device_public_jwk\" IS NULL OR NOT (\"extension_pairings\".\"device_public_jwk\" ? 'd')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.known_devices": {

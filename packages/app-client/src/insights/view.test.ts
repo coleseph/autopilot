@@ -1,6 +1,6 @@
 import type { InsightView, InsightsResponse } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
-import { actionSentence, evidenceLine, headline, progressLine, topCard } from './insights-view.js';
+import { actionSentence, evidenceLine, headline, progressLine, topCard } from './view.js';
 
 const g = (label: string, n: number, k: number) => ({
   label,

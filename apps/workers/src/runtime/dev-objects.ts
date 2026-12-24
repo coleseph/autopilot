@@ -10,8 +10,13 @@ import { join } from 'node:path';
 import { isOwnObjectKey } from '@autopilot/crypto';
 import { openDevObjectDir, type DevObjectDir } from '@autopilot/files';
 import { UPLOAD_KEY, type ScanStore } from '../files/scan-store.js';
+import type { ObjectEraser } from '../privacy/deletion.js';
+import { isExportObjectKey } from '../privacy/export-store.js';
+import type { ExportStore } from '../privacy/export.js';
+import { isUserObjectPrefix, UnsafePrefixError } from '../privacy/object-eraser.js';
 import { ResumeFileRefused } from '../resume/errors.js';
 import { runLocalSandbox } from '../resume/sandbox/run-local.js';
+import { localOnly, type WorkerCtx } from './boot-context.js';
 import { EXTRACT_LIMITS } from '../resume/sandbox/result.js';
 import type { ResumeImportDeps } from '../resume/workflow.js';
 
@@ -83,6 +88,35 @@ export function createDevResumeReader(
 }
 
 /**
+ * createS3ExportStore over the dev directory (T-810): the user's files and the sealed archive live
+ * in the clean bucket, where the API's download route reads them; deletes only export objects.
+ */
+export function createDevExportStore(dir: () => Promise<DevObjectDir>): ExportStore {
+  return {
+    get: async (objectKey) => (await dir()).get('clean', objectKey),
+    async put(objectKey, body) {
+      await (await dir()).put('clean', objectKey, body);
+    },
+    async delete(objectKey) {
+      if (!isExportObjectKey(objectKey))
+        throw new Error('export store may only delete export objects');
+      await (await dir()).delete('clean', objectKey);
+    },
+  };
+}
+
+/** createS3ObjectEraser over the dev directory (T-810): same prefix check, both buckets. */
+export function createDevObjectEraser(dir: () => Promise<DevObjectDir>): ObjectEraser {
+  return {
+    async deleteByPrefix(prefix) {
+      if (!isUserObjectPrefix(prefix)) throw new UnsafePrefixError();
+      const d = await dir();
+      return (await d.deletePrefix('quarantine', prefix)) + (await d.deletePrefix('clean', prefix));
+    },
+  };
+}
+
+/**
  * The sandbox Lambda's code run in the locked local child (run-local.ts: empty env, read access to
  * the bundle only, heap and wall-clock caps). The bundle is built once, on first use.
  */
@@ -101,4 +135,19 @@ export function createLocalExtractor(): ResumeImportDeps['extract'] {
     bundle ??= buildBundle();
     return runLocalSandbox(Buffer.from(bytes), kind, { bundle: await bundle });
   };
+}
+
+const devDirs = new WeakMap<WorkerCtx, ReturnType<typeof lazyDevObjectDir>>();
+
+/** T-728 D4: the dev/test object directory, opened once per process; undefined when not set. */
+export function devObjects(ctx: WorkerCtx): ReturnType<typeof lazyDevObjectDir> | undefined {
+  const { DEV_OBJECT_DIR: root, FIXTURE_NETWORK_ORIGIN: origin } = ctx.cfg;
+  if (root === undefined || origin === undefined) return undefined;
+  localOnly(ctx, 'the dev object directory', 'dev-object-dir');
+  let dir = devDirs.get(ctx);
+  if (dir === undefined) {
+    dir = lazyDevObjectDir(root, origin);
+    devDirs.set(ctx, dir);
+  }
+  return dir;
 }

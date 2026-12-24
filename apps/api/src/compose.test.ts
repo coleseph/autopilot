@@ -44,6 +44,7 @@ describe('composeApi guards (T-701)', () => {
     const composed = composeApi(LOCAL);
     expect(composed.fallbacks).toEqual([
       'local-kms',
+      'memory-kv',
       'fake-auth',
       'ephemeral-signing-key',
       'ephemeral-email-fingerprint-key',

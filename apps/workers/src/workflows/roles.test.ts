@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { OUTBOX_TOPICS, SCHEDULED_JOB_NAMES } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import type { OutboxHandlers } from './dispatcher.js';
@@ -20,6 +21,23 @@ const owners = (allowed: (role: WorkerRole) => boolean): WorkerRole[] => ROLES.f
 const noop = async (): Promise<void> => {};
 
 describe('worker roles (T-510 G11, ADR-0026)', () => {
+  it("the autopilot_gmail outbox policy names exactly the gmail role's topics (CO-28)", () => {
+    const sql = readFileSync(
+      new URL('../../../../packages/db/migrations/0089_co28_gmail_group.sql', import.meta.url),
+      'utf8',
+    );
+    const policy = /CREATE POLICY "outbox_drain_gmail"[\s\S]*?;\n/.exec(sql)?.[0] ?? '';
+    const lists = [...policy.matchAll(/topic IN \(([^)]*)\)/g)].map((m) =>
+      [...(m[1] ?? '').matchAll(/'([^']+)'/g)].map((t) => t[1]).sort(),
+    );
+    // USING and WITH CHECK both carry the list.
+    expect(lists).toHaveLength(2);
+    const handlers: OutboxHandlers = Object.fromEntries(GMAIL_TOPICS.map((t) => [t, noop]));
+    const served = Object.keys(handlersForRole('gmail', handlers)).sort();
+    for (const l of lists) expect(l).toEqual(served);
+    expect(served).toEqual([...GMAIL_TOPICS].sort());
+  });
+
   it('requires WORKER_ROLE; no default', () => {
     expect(() => workerRoleFromEnv({})).toThrow(WorkerRoleError);
     expect(() => workerRoleFromEnv({ WORKER_ROLE: 'admin' })).toThrow(WorkerRoleError);
