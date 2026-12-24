@@ -108,6 +108,7 @@ const GENERAL_JOBS = [
   'discovery.enrich_batch',
   'discovery.embed_jobs',
   'discovery.dedupe',
+  'discovery.scam_score',
   'match.fanout',
   'ops.metrics_snapshot',
   'audit.export',

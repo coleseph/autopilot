@@ -554,6 +554,13 @@
       "when": 1798078880661,
       "tag": "0082_co24_email_fingerprints",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798078935174,
+      "tag": "0083_co16_auto_flag",
+      "breakpoints": true
     }
   ]
 }

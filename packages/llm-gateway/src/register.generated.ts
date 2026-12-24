@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e5c038bf0b228d9be04a64f708daab31bae1280986a2a0c4a1069b4831e97078';
+export const REGISTER_HASH = 'ff019985150e7e958e96c4f8013cbb93f2fc79f6aa4937970cf3450213a7d823';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -594,6 +594,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
   'jobs.repost_count': { cls: 'S0', flags: '' },
+  'jobs.scam_scored_hash': { cls: 'S0', flags: '' },
   'jobs.seniority': { cls: 'S0', flags: '' },
   'jobs.seniority_source': { cls: 'S0', flags: '' },
   'jobs.source_id': { cls: 'S0', flags: '' },
@@ -780,6 +781,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.theme': { cls: 'S1', flags: '' },
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
+  'posting_report_flags.auto_cleared_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.auto_content_hash': { cls: 'S0', flags: '' },
+  'posting_report_flags.auto_flagged_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.auto_signals': { cls: 'S0', flags: '' },
   'posting_report_flags.created_at': { cls: 'S0', flags: '' },
   'posting_report_flags.established_count': { cls: 'S0', flags: '' },
   'posting_report_flags.flagged_at': { cls: 'S0', flags: '' },
