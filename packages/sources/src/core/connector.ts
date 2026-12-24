@@ -78,6 +78,18 @@ export interface SourceConnector {
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
   /** Pure: the application form, for ATSs whose API returns it (Greenhouse `questions=true`). */
   formSchema?(posting: RawPosting): FormSchema | null;
+  /**
+   * Pure: the vendor's own application-form JSON, unconverted, for the ATS adapter to turn into the
+   * fill engine's schema (the workers store it in `form_schemas`; T-408 §5). Null when the posting
+   * carries none.
+   */
+  formDetail?(posting: RawPosting): FormDetail | null;
+}
+
+/** A vendor form payload as the vendor API returned it (S0: public question text, no answers). */
+export interface FormDetail {
+  readonly ats: string;
+  readonly json: unknown;
 }
 
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);
@@ -108,6 +120,8 @@ export interface JobRecord extends NormalizedJob {
   readonly termsFlags: TermsFlags;
   /** T-714 §4: hash of the list entry this record was built from. */
   readonly listingHash?: string;
+  /** The vendor form payload, when the connector has one for this posting. */
+  readonly formDetail?: FormDetail;
 }
 
 /** Validates a connector's output and stamps the source's terms flags on it. */
@@ -118,12 +132,14 @@ export function toJobRecord(
   listingHash?: string,
 ): JobRecord {
   const job = NormalizedJobSchema.parse(connector.normalize(posting, board));
+  const formDetail = connector.formDetail?.(posting) ?? null;
   return {
     ...job,
     sourceKey: connector.source.key,
     boardId: board.id,
     termsFlags: connector.source.terms,
     ...(listingHash === undefined ? {} : { listingHash }),
+    ...(formDetail === null ? {} : { formDetail }),
   };
 }
 
