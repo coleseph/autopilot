@@ -40,6 +40,8 @@ export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> 
         KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
         KMS_IMPORT_KEY_ID: 'alias/autopilot/staging/import',
         RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract',
+        AUDIT_EXPORT_BUCKET: 'autopilot-staging-audit-export',
+        KMS_AUDIT_EXPORT_KEY_ID: 'alias/autopilot/staging/auditexport',
         STRIPE_SECRET_KEY: fakeStripeKey('test'),
         STRIPE_BILLING_HMAC_KEYS: key32(9),
         GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',

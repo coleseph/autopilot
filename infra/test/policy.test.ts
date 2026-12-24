@@ -108,7 +108,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(9);
+    expect(Object.keys(buckets)).toHaveLength(10);
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -120,7 +120,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(9);
+    expect(policies).toHaveLength(10);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -128,7 +128,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(7);
+    expect(kms).toHaveLength(8);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {
@@ -214,7 +214,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(9); // break-glass, cache (T-709), notify (T-717) and import (T-203)
+    expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -255,6 +255,7 @@ describe('T-005 security acceptance', () => {
       .filter(
         ([id, b]) =>
           !id.startsWith('StorageDeletionLedger') &&
+          !id.startsWith('StorageAuditExport') &&
           (b as { Properties: { ObjectLockEnabled?: boolean } }).Properties.ObjectLockEnabled ===
             true,
       )
@@ -272,6 +273,130 @@ describe('T-005 security acceptance', () => {
     dev.hasResourceProperties('AWS::S3::Bucket', {
       ObjectLockConfiguration: { Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } } },
     });
+  });
+
+  it('CO-20: the audit export is locked as long as the table, put-only for workers, verified by an MFA role', () => {
+    const buckets = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
+      id.startsWith('StorageAuditExport'),
+    );
+    expect(buckets).toHaveLength(1);
+    const props = (buckets[0]?.[1] as { Properties: Record<string, unknown> }).Properties;
+    // Compliance in prod, governance elsewhere; the lock is the length of audit_events retention.
+    expect(props['ObjectLockConfiguration']).toEqual({
+      ObjectLockEnabled: 'Enabled',
+      Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: RETENTION.auditExportDays } },
+    });
+    expect(RETENTION.auditExportDays).toBeGreaterThanOrEqual(3 * 365);
+    dev.hasResourceProperties('AWS::S3::Bucket', {
+      ObjectLockConfiguration: {
+        Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: RETENTION.auditExportDays } },
+      },
+    });
+    // Its own key, not the shared objects key.
+    const encryption = JSON.stringify(props['BucketEncryption']);
+    expect(encryption).toContain('KeysAuditExport');
+    expect(encryption).not.toContain('KeysObjects');
+
+    // The bucket policy denies retention changes to everyone, writes outside the two prefixes,
+    // and writes that are not SSE-KMS under the audit key.
+    const policy = Object.entries(prod.findResources('AWS::S3::BucketPolicy')).find(([id]) =>
+      id.startsWith('StorageAuditExportPolicy'),
+    );
+    const statements = (
+      policy?.[1] as { Properties: { PolicyDocument: Doc } }
+    ).Properties.PolicyDocument.Statement.filter((st) => st.Effect === 'Deny');
+    const deny = (sid: string) => statements.find((st) => st.Sid === sid);
+    expect(asArray(deny('DenyBypassRetention')?.Action).sort()).toEqual([
+      's3:BypassGovernanceRetention',
+      's3:PutObjectLegalHold',
+      's3:PutObjectRetention',
+    ]);
+    expect(deny('DenyBypassRetention')?.Principal).toEqual({ AWS: '*' });
+    const outside = JSON.stringify(deny('DenyWritesOutsideExportPrefixes'));
+    expect(outside).toContain('NotResource');
+    expect(outside).toContain('/audit/*');
+    expect(outside).toContain('/staff-audit/*');
+    expect(JSON.stringify(deny('DenyPutWithoutAuditKey'))).toContain('aws:kms');
+    expect(JSON.stringify(deny('DenyPutWithOtherKey'))).toContain('KeysAuditExport');
+
+    // Workers: put under two prefixes, generate data keys through S3 only; nothing else on the
+    // bucket or the key (no get, list, delete, retention, Decrypt).
+    const workers = policyOf(prod, 'Workers').filter((st) =>
+      /AuditExport/.test(JSON.stringify(st)),
+    );
+    const byAction: Record<string, string[]> = Object.fromEntries(
+      workers.map((st): [string, string[]] => [String(st.Sid), asArray(st.Action).sort()]),
+    );
+    expect(byAction).toEqual({
+      AuditExportPut: ['s3:PutObject'],
+      AuditExportKeyUse: ['kms:Encrypt', 'kms:GenerateDataKey'],
+    });
+    const key = workers.find((st) => st.Sid === 'AuditExportKeyUse');
+    expect(key?.Condition?.['StringEquals']).toEqual({
+      'kms:ViaService': 's3.us-east-1.amazonaws.com',
+    });
+    for (const role of ['Api', 'PrivacyWorkers'])
+      expect(
+        policyOf(prod, role).some((st) => /AuditExport/.test(JSON.stringify(st))),
+        role,
+      ).toBe(false);
+
+    // The verifier: MFA, list, read and decrypt through S3 for this bucket only; never write.
+    const verifier = Object.entries(prod.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('StorageAuditVerifierRoleDefaultPolicy'),
+    );
+    expect(verifier).toHaveLength(1);
+    const verActions = (
+      verifier[0]?.[1] as { Properties: { PolicyDocument: Doc } }
+    ).Properties.PolicyDocument.Statement.flatMap((st) => asArray(st.Action)).sort();
+    expect(verActions).toEqual([
+      'kms:Decrypt',
+      's3:GetObject',
+      's3:GetObjectVersion',
+      's3:ListBucket',
+      's3:ListBucketVersions',
+    ]);
+    prod.hasResourceProperties('AWS::IAM::Role', {
+      Description: Match.stringLikeRegexp('Audit export verification'),
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({ Condition: { Bool: { 'aws:MultiFactorAuthPresent': 'true' } } }),
+        ],
+      },
+    });
+  });
+
+  it('CO-20: the audit key pages on a worker Decrypt and on a verifier write', () => {
+    const filterOf = (name: string): string => {
+      const hits = Object.values(prod.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+        JSON.stringify(f).includes(name),
+      );
+      expect(hits).toHaveLength(1);
+      return JSON.stringify(hits[0]);
+    };
+    const writer = filterOf('AuditExportKeyOtherWriter');
+    const reader = filterOf('AuditExportKeyOtherReader');
+    // Writes: only GenerateDataKey and Encrypt count, and only the workers are excused.
+    expect(writer).toContain('GenerateDataKey');
+    expect(writer).toContain('Encrypt');
+    expect(writer).not.toContain('Decrypt');
+    expect(writer).toContain('Workers');
+    expect(writer).not.toContain('AuditVerifier');
+    // Reads: only Decrypt counts, and only the verifier is excused (the workers are not).
+    expect(reader).toContain('Decrypt');
+    expect(reader).not.toContain('GenerateDataKey');
+    expect(reader).toContain('AuditVerifier');
+    expect(reader).not.toContain('Workers');
+    for (const f of [writer, reader]) {
+      expect(f.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+      // Identities with no session issuer (IAM users, root) still count.
+      expect(f).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
+    }
+    for (const name of ['AuditExportKeyOtherWriter', 'AuditExportKeyOtherReader'])
+      prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-${name}`,
+        AlarmActions: Match.anyValue(),
+      });
   });
 
   it('T-210: the deletion ledger is locked past any backup; workers put, the operator reads', () => {
@@ -1138,6 +1263,36 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
         AlarmActions: Match.anyValue(),
       });
     }
+  });
+
+  it('CO-20: alarms on export lag (missing data breaches), failure and a day with missing rows', () => {
+    for (const stream of ['audit', 'staff']) {
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-audit-export-lag-${stream}`,
+        MetricName: 'AuditExportLagSeconds',
+        Dimensions: [{ Name: 'Stream', Value: stream }],
+        Threshold: 900,
+        EvaluationPeriods: 3,
+        TreatMissingData: 'breaching',
+      });
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-audit-export-gap-${stream}`,
+        MetricName: 'AuditExportGapDays',
+        Threshold: 1,
+        Period: 86400,
+      });
+    }
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-audit-export-failed',
+      MetricName: 'AuditExportFailed',
+    });
+    const filters = JSON.stringify(
+      nestedStacks(built.stacks.prod.platform).map((n) =>
+        Template.fromStack(n).findResources('AWS::Logs::MetricFilter'),
+      ),
+    );
+    for (const e of ['audit.export.lag', 'audit.export.failed', 'audit.export.gap'])
+      expect(filters).toContain(e);
   });
 
   it('the KV key secret is injected into the API only', () => {
