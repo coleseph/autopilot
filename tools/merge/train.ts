@@ -32,13 +32,13 @@ export interface Train {
 export const carMessage = (c: Car): string => `merge-train: #${c.number} at ${c.sha}`;
 
 /**
- * The cars on the branch, oldest first, from lines of `<second parent> <subject>`. A commit counts only
- * when it merges the very commit it names; the first other one is returned as `stray`.
+ * The cars on the branch, oldest first, from lines of `<parents>, a tab, <subject>`. A commit counts only
+ * when it is a merge of the very commit it names; the first other one is returned as `stray`.
  */
 export function readCars(lines: readonly string[]): { cars: Car[]; stray?: string } {
   const cars: Car[] = [];
   for (const line of lines) {
-    const m = /^([0-9a-f]{40}) merge-train: #(\d+) at \1$/u.exec(line);
+    const m = /^[0-9a-f]{40} ([0-9a-f]{40})\tmerge-train: #(\d+) at \1$/u.exec(line);
     if (m === null) return { cars: [], stray: line };
     cars.push({ number: Number(m[2]), sha: m[1] ?? '' });
   }
@@ -57,12 +57,7 @@ export function currentTrain(): Train | undefined {
     '--format=%P%x09%s',
     `origin/main..${REF}`,
   ]);
-  const { cars, stray } = readCars(
-    log
-      .split('\n')
-      .filter((l) => l !== '')
-      .map((l) => l.replace(/^[^\t]*?([0-9a-f]*)\t/u, '$1 ')),
-  );
+  const { cars, stray } = readCars(log.split('\n').filter((l) => l !== ''));
   return {
     head: git(['rev-parse', REF]).trim(),
     base: git(['rev-parse', `${REF}~${cars.length}`]).trim(),

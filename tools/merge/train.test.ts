@@ -77,11 +77,12 @@ describe('nextStep', () => {
 describe('the train branch', () => {
   it('reads back the cars it wrote, and no other commit', () => {
     const car = { number: 2, sha: A };
-    expect(readCars([`${A} ${carMessage(car)}`])).toEqual({ cars: [car] });
-    const stray = `${B} fix`;
-    expect(readCars([`${A} ${carMessage(car)}`, stray])).toEqual({ cars: [], stray });
-    // A merge of another commit than the one it names.
-    expect(readCars([`${B} ${carMessage(car)}`]).cars).toEqual([]);
+    expect(readCars([`${C} ${A}\t${carMessage(car)}`])).toEqual({ cars: [car] });
+    const stray = `${C} ${B}\tfix`;
+    expect(readCars([`${C} ${A}\t${carMessage(car)}`, stray])).toEqual({ cars: [], stray });
+    // A merge of another commit than the one it names, and a commit that merges nothing.
+    expect(readCars([`${C} ${B}\t${carMessage(car)}`]).cars).toEqual([]);
+    expect(readCars([`${A}\t${carMessage(car)}`]).cars).toEqual([]);
   });
   it('passes only when every workflow passed', () => {
     expect(combine(['success', 'success'])).toBe('success');
