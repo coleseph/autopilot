@@ -254,17 +254,28 @@ export class ServiceConnectTls extends Construct {
     };
   }
 
-  /** Denies reading the TLS private-key secrets to a role: only ECS's infrastructure role may. */
-  public static denySecretRead(...roles: iam.IRole[]): void {
-    for (const role of roles)
-      role.addToPrincipalPolicy(
+  /**
+   * Denies reading the TLS private-key secrets to these roles: only ECS's infrastructure role may. One
+   * managed policy attached to all of them (not a policy per role, which would add a resource for each
+   * and push the platform stack toward the 450-resource planning limit).
+   */
+  public static denySecretRead(
+    scope: Construct,
+    id: string,
+    ...roles: iam.IRole[]
+  ): iam.ManagedPolicy {
+    return new iam.ManagedPolicy(scope, id, {
+      description: 'Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)',
+      roles,
+      statements: [
         new iam.PolicyStatement({
           sid: 'DenyServiceConnectTlsKeys',
           effect: iam.Effect.DENY,
           actions: ['secretsmanager:GetSecretValue'],
           resources: [SC_SECRET_ARN_PATTERN],
         }),
-      );
+      ],
+    });
   }
 }
 

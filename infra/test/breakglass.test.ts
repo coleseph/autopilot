@@ -38,9 +38,7 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s break-glass',
           r.Type === 'AWS::IAM::Policy' &&
           JSON.stringify(r.Properties?.['Roles']).includes(`"${roleId}"`),
       )
-      .flatMap(([, r]) => statementsOf(r))
-      // The deny every role carries (V12.3.3); a Deny can only narrow what these tests pin.
-      .filter((s) => s.Sid !== 'DenyServiceConnectTlsKeys');
+      .flatMap(([, r]) => statementsOf(r));
 
   it('keeps requests in an encrypted, point-in-time-recoverable table that expires old items', () => {
     const table = byPath('BreakglassRequests', 'AWS::DynamoDB::Table')[0]?.[1].Properties ?? {};

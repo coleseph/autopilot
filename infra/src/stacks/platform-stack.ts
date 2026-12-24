@@ -1,4 +1,4 @@
-import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, NestedStack, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import type * as iam from 'aws-cdk-lib/aws-iam';
@@ -57,6 +57,7 @@ export class PlatformStack extends Stack {
   public readonly breakglass: Breakglass;
   /** Service Connect TLS for the workers to clamd link (ASVS V12.3.3). */
   public readonly serviceConnectTls: ServiceConnectTls;
+  public readonly serviceConnectTlsStack: NestedStack;
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
@@ -267,13 +268,21 @@ export class PlatformStack extends Stack {
     });
     this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
     // V12.3.3: TLS between the workers and clamd. No role but ECS's own may read the proxies' private keys.
-    this.serviceConnectTls = new ServiceConnectTls(this, 'ServiceConnectTls', {
-      envName: config.name,
-      retainData,
-      trailLogGroup: audit.trailLogGroup,
-      topic: observability.topic,
-    });
+    // A nested stack keeps the CA, role, key and alarm out of this stack's resource count (the 450 limit).
+    this.serviceConnectTlsStack = new NestedStack(this, 'ServiceConnectTlsStack');
+    this.serviceConnectTls = new ServiceConnectTls(
+      this.serviceConnectTlsStack,
+      'ServiceConnectTls',
+      {
+        envName: config.name,
+        retainData,
+        trailLogGroup: audit.trailLogGroup,
+        topic: observability.topic,
+      },
+    );
     ServiceConnectTls.denySecretRead(
+      this,
+      'DenyServiceConnectTlsKeys',
       ...Object.values(this.compute.taskRoles),
       ...Object.values(this.compute.executionRoles),
       this.compute.migrate.executionRole,

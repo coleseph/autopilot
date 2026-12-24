@@ -83,7 +83,7 @@ export class CiStack extends Stack {
     );
     // V12.3.3: the deploy role never reads the Service Connect TLS key secrets (the same deny every
     // platform role carries; ECS's infrastructure role is the only reader).
-    ServiceConnectTls.denySecretRead(this.deployRole);
+    ServiceConnectTls.denySecretRead(this, 'DenyServiceConnectTlsKeys', this.deployRole);
     this.grantPipeline(config.name);
     if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
   }

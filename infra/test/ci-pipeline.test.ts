@@ -42,10 +42,17 @@ describe.each(['dev', 'prod'] as const)('%s deploy role', { timeout: 60_000 }, (
   });
 
   it('never reads the Service Connect TLS key secrets (V12.3.3)', () => {
-    const deny = bySid(env, 'DenyServiceConnectTlsKeys');
-    expect(deny.Effect).toBe('Deny');
-    expect(actions(deny)).toEqual(['secretsmanager:GetSecretValue']);
-    expect(resources(deny)).toEqual(['"arn:aws:secretsmanager:*:*:secret:ecs-sc!*"']);
+    const [policy] = Object.values(
+      Template.fromStack(built.stacks[env].ci).findResources('AWS::IAM::ManagedPolicy'),
+    );
+    const doc = (policy as { Properties: { PolicyDocument: { Statement: Statement[] } } })
+      .Properties.PolicyDocument.Statement;
+    expect(doc).toHaveLength(1);
+    expect(doc[0]?.Effect).toBe('Deny');
+    expect(actions(doc[0] as Statement)).toEqual(['secretsmanager:GetSecretValue']);
+    expect(resources(doc[0] as Statement)).toEqual([
+      '"arn:aws:secretsmanager:*:*:secret:ecs-sc!*"',
+    ]);
   });
 
   it('pushes only to the six autopilot repositories of its own account', () => {

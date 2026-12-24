@@ -11,6 +11,29 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
     },
   },
   "Resources": {
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "GithubDeployRoleB0CF66A5",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "GithubDeployRoleB0CF66A5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -61,12 +84,6 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Effect": "Allow",
               "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-*-role-111111111111-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
             {
               "Action": "ecr:GetAuthorizationToken",
@@ -895,12 +912,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Resource": "*",
               "Sid": "SsmAgentChannel",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -1038,12 +1049,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Effect": "Deny",
               "Resource": "*",
               "Sid": "NoKeyUse",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
             {
               "Action": "ssm:StartSession",
@@ -1360,12 +1365,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Sid": "AssumeAccessRole",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -1425,12 +1424,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "InvokeBreakglassBroker",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -1840,12 +1833,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -2341,12 +2328,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -2611,12 +2592,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -2754,12 +2729,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -3283,12 +3252,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "KvConnect",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -3471,12 +3434,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 },
               ],
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -3707,12 +3664,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -3832,12 +3783,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -4603,12 +4548,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "DenyLogTampering",
             },
             {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
-            {
               "Action": "lambda:InvokeFunction",
               "Effect": "Allow",
               "Resource": {
@@ -4725,12 +4664,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -4940,12 +4873,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -5032,12 +4959,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -5268,12 +5189,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -5408,12 +5323,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -6131,12 +6040,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "InvokeResumeExtractor",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -6921,6 +6824,89 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "ComputeApiTaskRole2622619E",
+          },
+          {
+            "Ref": "ComputeWorkersTaskRoleB74E1683",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+          {
+            "Ref": "ComputeWebTaskRoleB8355806",
+          },
+          {
+            "Ref": "ComputeAdminTaskRoleAED34AB7",
+          },
+          {
+            "Ref": "ComputeScannerTaskRole678A0E67",
+          },
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
+          },
+          {
+            "Ref": "ComputeWebExecutionRole42B77D11",
+          },
+          {
+            "Ref": "ComputeAdminExecutionRoleFA5D97CE",
+          },
+          {
+            "Ref": "ComputeScannerExecutionRole40A3B841",
+          },
+          {
+            "Ref": "ComputeMigrateExecutionRole74CA64E5",
+          },
+          {
+            "Ref": "ComputeMigrateTaskRole7B754524",
+          },
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+          {
+            "Ref": "BreakglassReviewerRole6FB6DED2",
+          },
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
     },
     "EdgeAlb09518372": {
       "DependsOn": [
@@ -11990,330 +11976,17 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
-    "ServiceConnectTlsActivation4397A4C6": {
-      "Properties": {
-        "Certificate": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsRootCertificate6DB2FA9C",
-            "Certificate",
-          ],
-        },
-        "CertificateAuthorityArn": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "Arn",
-          ],
-        },
-        "Status": "ACTIVE",
-      },
-      "Type": "AWS::ACMPCA::CertificateAuthorityActivation",
-    },
-    "ServiceConnectTlsAuthority27403DCA": {
+    "ServiceConnectTlsStackNestedStackServiceConnectTlsStackNestedStackResource6F912B3F": {
       "DeletionPolicy": "Delete",
       "Properties": {
-        "KeyAlgorithm": "EC_prime256v1",
-        "SigningAlgorithm": "SHA256WITHECDSA",
-        "Subject": {
-          "CommonName": "autopilot-dev-service-connect",
-          "Organization": "Autopilot",
-        },
-        "Tags": [
-          {
-            "Key": "AmazonECSManaged",
-            "Value": "true",
+        "Parameters": {
+          "referencetoAutopilotdevplatformAuditTrailLogsA233680BRef": {
+            "Ref": "AuditTrailLogs712385C4",
           },
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-        "Type": "ROOT",
-        "UsageMode": "SHORT_LIVED_CERTIFICATE",
-      },
-      "Type": "AWS::ACMPCA::CertificateAuthority",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "ServiceConnectTlsInfrastructureRole6CD3E65E": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Condition": {
-                "StringEquals": {
-                  "aws:SourceAccount": "111111111111",
-                },
-              },
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "ecs.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "Description": "ECS infrastructure role for Service Connect TLS: issues certificates, keeps their keys",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
-    "ServiceConnectTlsInfrastructureRoleDefaultPolicy067C12ED": {
-      "Properties": {
-        "PolicyDocument": {
-          "Statement": [
-            {
-              "Action": [
-                "secretsmanager:CreateSecret",
-                "secretsmanager:TagResource",
-              ],
-              "Condition": {
-                "ArnLike": {
-                  "aws:RequestTag/AmazonECSCreated": [
-                    "arn:aws:ecs:*:*:service/*/*",
-                    "arn:aws:ecs:*:*:task-set/*/*",
-                  ],
-                },
-                "StringEquals": {
-                  "aws:RequestTag/AmazonECSManaged": "true",
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "CreateSecret",
-            },
-            {
-              "Action": [
-                "secretsmanager:DeleteSecret",
-                "secretsmanager:GetSecretValue",
-                "secretsmanager:PutSecretValue",
-                "secretsmanager:RotateSecret",
-                "secretsmanager:UpdateSecret",
-                "secretsmanager:UpdateSecretVersionStage",
-              ],
-              "Condition": {
-                "StringEquals": {
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                  "secretsmanager:ResourceTag/aws:secretsmanager:owningService": "ecs-sc",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "RotateTLSCertificateSecret",
-            },
-            {
-              "Action": "secretsmanager:DescribeSecret",
-              "Condition": {
-                "StringEquals": {
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DescribeTLSCertificateSecret",
-            },
-            {
-              "Action": [
-                "acm-pca:DescribeCertificateAuthority",
-                "acm-pca:GetCertificate",
-                "acm-pca:GetCertificateAuthorityCertificate",
-              ],
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "ServiceConnectTlsAuthority27403DCA",
-                  "Arn",
-                ],
-              },
-              "Sid": "ReadOurCa",
-            },
-            {
-              "Action": "acm-pca:IssueCertificate",
-              "Condition": {
-                "StringEquals": {
-                  "acm-pca:TemplateArn": "arn:aws:acm-pca:::template/EndEntityCertificate/V1",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "ServiceConnectTlsAuthority27403DCA",
-                  "Arn",
-                ],
-              },
-              "Sid": "IssueEndEntityCertificatesFromOurCa",
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "PolicyName": "ServiceConnectTlsInfrastructureRoleDefaultPolicy067C12ED",
-        "Roles": [
-          {
-            "Ref": "ServiceConnectTlsInfrastructureRole6CD3E65E",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Policy",
-    },
-    "ServiceConnectTlsKey7983A4F2": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "Description": "Autopilot dev: Service Connect TLS private-key secrets",
-        "EnableKeyRotation": true,
-        "KeyPolicy": {
-          "Statement": [
-            {
-              "Action": "kms:*",
-              "Effect": "Allow",
-              "Principal": {
-                "AWS": {
-                  "Fn::Join": [
-                    "",
-                    [
-                      "arn:",
-                      {
-                        "Ref": "AWS::Partition",
-                      },
-                      ":iam::111111111111:root",
-                    ],
-                  ],
-                },
-              },
-              "Resource": "*",
-            },
-            {
-              "Action": [
-                "kms:Decrypt",
-                "kms:DescribeKey",
-                "kms:Encrypt",
-                "kms:GenerateDataKey",
-                "kms:GenerateDataKeyPair",
-              ],
-              "Effect": "Allow",
-              "Principal": {
-                "AWS": {
-                  "Fn::GetAtt": [
-                    "ServiceConnectTlsInfrastructureRole6CD3E65E",
-                    "Arn",
-                  ],
-                },
-              },
-              "Resource": "*",
-              "Sid": "AllowServiceConnectTlsRole",
-            },
-            {
-              "Action": [
-                "kms:Decrypt",
-                "kms:Encrypt",
-                "kms:GenerateDataKey",
-                "kms:GenerateDataKeyPair",
-                "kms:GenerateDataKeyPairWithoutPlaintext",
-                "kms:GenerateDataKeyWithoutPlaintext",
-                "kms:ReEncryptFrom",
-                "kms:ReEncryptTo",
-              ],
-              "Condition": {
-                "BoolIfExists": {
-                  "aws:PrincipalIsAWSService": "false",
-                },
-                "StringNotEquals": {
-                  "aws:PrincipalArn": {
-                    "Fn::GetAtt": [
-                      "ServiceConnectTlsInfrastructureRole6CD3E65E",
-                      "Arn",
-                    ],
-                  },
-                },
-              },
-              "Effect": "Deny",
-              "Principal": {
-                "AWS": "*",
-              },
-              "Resource": "*",
-              "Sid": "DenyUseExceptServiceConnectTlsRole",
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "PendingWindowInDays": 30,
-        "RotationPeriodInDays": 365,
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "dev",
-          },
-        ],
-      },
-      "Type": "AWS::KMS::Key",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "ServiceConnectTlsKeyAlias7175FCDB": {
-      "Properties": {
-        "AliasName": "alias/autopilot/dev/serviceconnecttls",
-        "TargetKeyId": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsKey7983A4F2",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "AWS::KMS::Alias",
-    },
-    "ServiceConnectTlsRootCertificate6DB2FA9C": {
-      "Properties": {
-        "CertificateAuthorityArn": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "Arn",
-          ],
-        },
-        "CertificateSigningRequest": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "CertificateSigningRequest",
-          ],
-        },
-        "SigningAlgorithm": "SHA256WITHECDSA",
-        "TemplateArn": "arn:aws:acm-pca:::template/RootCACertificate/V1",
-        "Validity": {
-          "Type": "YEARS",
-          "Value": 10,
-        },
-      },
-      "Type": "AWS::ACMPCA::Certificate",
-    },
-    "ServiceConnectTlsRotationFailedAlarm619A0763": {
-      "Properties": {
-        "AlarmActions": [
-          {
+          "referencetoAutopilotdevplatformObservabilityAlarmTopic70CEBE68Ref": {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
-        ],
-        "AlarmDescription": "A Service Connect TLS certificate failed to rotate. Certificates live at most 7 days: fix before the workers lose the scanner (docs/runbooks/infra.md, Service Connect TLS).",
-        "AlarmName": "autopilot-dev-ServiceConnectTlsRotationFailed",
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "EvaluationPeriods": 1,
-        "MetricName": "ServiceConnectTlsRotationFailed",
-        "Namespace": "Autopilot/Security",
-        "Period": 3600,
-        "Statistic": "Sum",
+        },
         "Tags": [
           {
             "Key": "app",
@@ -12324,26 +11997,21 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Value": "dev",
           },
         ],
-        "Threshold": 1,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "ServiceConnectTlsRotationFailedFilter032C91D1": {
-      "Properties": {
-        "FilterPattern": "{ ($.eventSource = "secretsmanager.amazonaws.com") && ($.eventName = "RotationFailed") }",
-        "LogGroupName": {
-          "Ref": "AuditTrailLogs712385C4",
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/58013038b4ddf33857aba9a0731af159add23b287fbd88be82d2d40194ed9428.json",
+            ],
+          ],
         },
-        "MetricTransformations": [
-          {
-            "MetricName": "ServiceConnectTlsRotationFailed",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-          },
-        ],
       },
-      "Type": "AWS::Logs::MetricFilter",
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
     },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Delete",
@@ -13416,12 +13084,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "AuditExportDecrypt",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -14606,12 +14268,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Sid": "DeletionLedgerDecrypt",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -14894,6 +14550,29 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
     },
   },
   "Resources": {
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "GithubDeployRoleB0CF66A5",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
     "GithubDeployRoleB0CF66A5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -14944,12 +14623,6 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Effect": "Allow",
               "Resource": "arn:aws:iam::222222222222:role/cdk-hnb659fds-*-role-222222222222-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
             {
               "Action": "ecr:GetAuthorizationToken",
@@ -15782,12 +15455,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Resource": "*",
               "Sid": "SsmAgentChannel",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -15925,12 +15592,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Effect": "Deny",
               "Resource": "*",
               "Sid": "NoKeyUse",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
             {
               "Action": "ssm:StartSession",
@@ -16247,12 +15908,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
               "Sid": "AssumeAccessRole",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -16312,12 +15967,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "InvokeBreakglassBroker",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -16737,12 +16386,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -17241,12 +16884,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -17511,12 +17148,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -17654,12 +17285,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -18183,12 +17808,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
               "Sid": "KvConnect",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -18371,12 +17990,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 },
               ],
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -18607,12 +18220,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -18732,12 +18339,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -19503,12 +19104,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "DenyLogTampering",
             },
             {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
-            {
               "Action": "lambda:InvokeFunction",
               "Effect": "Allow",
               "Resource": {
@@ -19625,12 +19220,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -19840,12 +19429,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -19932,12 +19515,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -20168,12 +19745,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
               "Sid": "DenyLogTampering",
             },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -20308,12 +19879,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -21031,12 +20596,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "InvokeResumeExtractor",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -21830,6 +21389,89 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DenyServiceConnectTlsKeys0ED5D23A": {
+      "Properties": {
+        "Description": "Denies GetSecretValue on the Service Connect TLS key secrets (V12.3.3)",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Roles": [
+          {
+            "Ref": "ComputeApiTaskRole2622619E",
+          },
+          {
+            "Ref": "ComputeWorkersTaskRoleB74E1683",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+          {
+            "Ref": "ComputeWebTaskRoleB8355806",
+          },
+          {
+            "Ref": "ComputeAdminTaskRoleAED34AB7",
+          },
+          {
+            "Ref": "ComputeScannerTaskRole678A0E67",
+          },
+          {
+            "Ref": "ComputeApiExecutionRole0F7091E4",
+          },
+          {
+            "Ref": "ComputeWorkersExecutionRole4EA4A6FC",
+          },
+          {
+            "Ref": "ComputePrivacyWorkersExecutionRole012A5C0C",
+          },
+          {
+            "Ref": "ComputeWebExecutionRole42B77D11",
+          },
+          {
+            "Ref": "ComputeAdminExecutionRoleFA5D97CE",
+          },
+          {
+            "Ref": "ComputeScannerExecutionRole40A3B841",
+          },
+          {
+            "Ref": "ComputeMigrateExecutionRole74CA64E5",
+          },
+          {
+            "Ref": "ComputeMigrateTaskRole7B754524",
+          },
+          {
+            "Ref": "BreakglassAccessRole94136F1E",
+          },
+          {
+            "Ref": "BreakglassConsoleRoleC4E1D787",
+          },
+          {
+            "Ref": "BreakglassReviewerRole6FB6DED2",
+          },
+          {
+            "Ref": "BreakglassBrokerRole0CAC5706",
+          },
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+          {
+            "Ref": "StorageRestoreOperatorRoleC1A27DF0",
+          },
+          {
+            "Ref": "BastionInstanceRole74940209",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
     },
     "EdgeAlb09518372": {
       "DependsOn": [
@@ -27199,330 +26841,17 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Retain",
     },
-    "ServiceConnectTlsActivation4397A4C6": {
+    "ServiceConnectTlsStackNestedStackServiceConnectTlsStackNestedStackResource6F912B3F": {
+      "DeletionPolicy": "Delete",
       "Properties": {
-        "Certificate": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsRootCertificate6DB2FA9C",
-            "Certificate",
-          ],
-        },
-        "CertificateAuthorityArn": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "Arn",
-          ],
-        },
-        "Status": "ACTIVE",
-      },
-      "Type": "AWS::ACMPCA::CertificateAuthorityActivation",
-    },
-    "ServiceConnectTlsAuthority27403DCA": {
-      "DeletionPolicy": "Retain",
-      "Properties": {
-        "KeyAlgorithm": "EC_prime256v1",
-        "SigningAlgorithm": "SHA256WITHECDSA",
-        "Subject": {
-          "CommonName": "autopilot-prod-service-connect",
-          "Organization": "Autopilot",
-        },
-        "Tags": [
-          {
-            "Key": "AmazonECSManaged",
-            "Value": "true",
+        "Parameters": {
+          "referencetoAutopilotprodplatformAuditTrailLogsDEC02AD3Ref": {
+            "Ref": "AuditTrailLogs712385C4",
           },
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-        "Type": "ROOT",
-        "UsageMode": "SHORT_LIVED_CERTIFICATE",
-      },
-      "Type": "AWS::ACMPCA::CertificateAuthority",
-      "UpdateReplacePolicy": "Retain",
-    },
-    "ServiceConnectTlsInfrastructureRole6CD3E65E": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Condition": {
-                "StringEquals": {
-                  "aws:SourceAccount": "222222222222",
-                },
-              },
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "ecs.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "Description": "ECS infrastructure role for Service Connect TLS: issues certificates, keeps their keys",
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
-    "ServiceConnectTlsInfrastructureRoleDefaultPolicy067C12ED": {
-      "Properties": {
-        "PolicyDocument": {
-          "Statement": [
-            {
-              "Action": [
-                "secretsmanager:CreateSecret",
-                "secretsmanager:TagResource",
-              ],
-              "Condition": {
-                "ArnLike": {
-                  "aws:RequestTag/AmazonECSCreated": [
-                    "arn:aws:ecs:*:*:service/*/*",
-                    "arn:aws:ecs:*:*:task-set/*/*",
-                  ],
-                },
-                "StringEquals": {
-                  "aws:RequestTag/AmazonECSManaged": "true",
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "CreateSecret",
-            },
-            {
-              "Action": [
-                "secretsmanager:DeleteSecret",
-                "secretsmanager:GetSecretValue",
-                "secretsmanager:PutSecretValue",
-                "secretsmanager:RotateSecret",
-                "secretsmanager:UpdateSecret",
-                "secretsmanager:UpdateSecretVersionStage",
-              ],
-              "Condition": {
-                "StringEquals": {
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                  "secretsmanager:ResourceTag/aws:secretsmanager:owningService": "ecs-sc",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "RotateTLSCertificateSecret",
-            },
-            {
-              "Action": "secretsmanager:DescribeSecret",
-              "Condition": {
-                "StringEquals": {
-                  "aws:ResourceAccount": "\${aws:PrincipalAccount}",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DescribeTLSCertificateSecret",
-            },
-            {
-              "Action": [
-                "acm-pca:DescribeCertificateAuthority",
-                "acm-pca:GetCertificate",
-                "acm-pca:GetCertificateAuthorityCertificate",
-              ],
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "ServiceConnectTlsAuthority27403DCA",
-                  "Arn",
-                ],
-              },
-              "Sid": "ReadOurCa",
-            },
-            {
-              "Action": "acm-pca:IssueCertificate",
-              "Condition": {
-                "StringEquals": {
-                  "acm-pca:TemplateArn": "arn:aws:acm-pca:::template/EndEntityCertificate/V1",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "ServiceConnectTlsAuthority27403DCA",
-                  "Arn",
-                ],
-              },
-              "Sid": "IssueEndEntityCertificatesFromOurCa",
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "PolicyName": "ServiceConnectTlsInfrastructureRoleDefaultPolicy067C12ED",
-        "Roles": [
-          {
-            "Ref": "ServiceConnectTlsInfrastructureRole6CD3E65E",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Policy",
-    },
-    "ServiceConnectTlsKey7983A4F2": {
-      "DeletionPolicy": "Retain",
-      "Properties": {
-        "Description": "Autopilot prod: Service Connect TLS private-key secrets",
-        "EnableKeyRotation": true,
-        "KeyPolicy": {
-          "Statement": [
-            {
-              "Action": "kms:*",
-              "Effect": "Allow",
-              "Principal": {
-                "AWS": {
-                  "Fn::Join": [
-                    "",
-                    [
-                      "arn:",
-                      {
-                        "Ref": "AWS::Partition",
-                      },
-                      ":iam::222222222222:root",
-                    ],
-                  ],
-                },
-              },
-              "Resource": "*",
-            },
-            {
-              "Action": [
-                "kms:Decrypt",
-                "kms:DescribeKey",
-                "kms:Encrypt",
-                "kms:GenerateDataKey",
-                "kms:GenerateDataKeyPair",
-              ],
-              "Effect": "Allow",
-              "Principal": {
-                "AWS": {
-                  "Fn::GetAtt": [
-                    "ServiceConnectTlsInfrastructureRole6CD3E65E",
-                    "Arn",
-                  ],
-                },
-              },
-              "Resource": "*",
-              "Sid": "AllowServiceConnectTlsRole",
-            },
-            {
-              "Action": [
-                "kms:Decrypt",
-                "kms:Encrypt",
-                "kms:GenerateDataKey",
-                "kms:GenerateDataKeyPair",
-                "kms:GenerateDataKeyPairWithoutPlaintext",
-                "kms:GenerateDataKeyWithoutPlaintext",
-                "kms:ReEncryptFrom",
-                "kms:ReEncryptTo",
-              ],
-              "Condition": {
-                "BoolIfExists": {
-                  "aws:PrincipalIsAWSService": "false",
-                },
-                "StringNotEquals": {
-                  "aws:PrincipalArn": {
-                    "Fn::GetAtt": [
-                      "ServiceConnectTlsInfrastructureRole6CD3E65E",
-                      "Arn",
-                    ],
-                  },
-                },
-              },
-              "Effect": "Deny",
-              "Principal": {
-                "AWS": "*",
-              },
-              "Resource": "*",
-              "Sid": "DenyUseExceptServiceConnectTlsRole",
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "PendingWindowInDays": 30,
-        "RotationPeriodInDays": 365,
-        "Tags": [
-          {
-            "Key": "app",
-            "Value": "autopilot",
-          },
-          {
-            "Key": "env",
-            "Value": "prod",
-          },
-        ],
-      },
-      "Type": "AWS::KMS::Key",
-      "UpdateReplacePolicy": "Retain",
-    },
-    "ServiceConnectTlsKeyAlias7175FCDB": {
-      "Properties": {
-        "AliasName": "alias/autopilot/prod/serviceconnecttls",
-        "TargetKeyId": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsKey7983A4F2",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "AWS::KMS::Alias",
-    },
-    "ServiceConnectTlsRootCertificate6DB2FA9C": {
-      "Properties": {
-        "CertificateAuthorityArn": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "Arn",
-          ],
-        },
-        "CertificateSigningRequest": {
-          "Fn::GetAtt": [
-            "ServiceConnectTlsAuthority27403DCA",
-            "CertificateSigningRequest",
-          ],
-        },
-        "SigningAlgorithm": "SHA256WITHECDSA",
-        "TemplateArn": "arn:aws:acm-pca:::template/RootCACertificate/V1",
-        "Validity": {
-          "Type": "YEARS",
-          "Value": 10,
-        },
-      },
-      "Type": "AWS::ACMPCA::Certificate",
-    },
-    "ServiceConnectTlsRotationFailedAlarm619A0763": {
-      "Properties": {
-        "AlarmActions": [
-          {
+          "referencetoAutopilotprodplatformObservabilityAlarmTopic34B4DCA8Ref": {
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
-        ],
-        "AlarmDescription": "A Service Connect TLS certificate failed to rotate. Certificates live at most 7 days: fix before the workers lose the scanner (docs/runbooks/infra.md, Service Connect TLS).",
-        "AlarmName": "autopilot-prod-ServiceConnectTlsRotationFailed",
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "EvaluationPeriods": 1,
-        "MetricName": "ServiceConnectTlsRotationFailed",
-        "Namespace": "Autopilot/Security",
-        "Period": 3600,
-        "Statistic": "Sum",
+        },
         "Tags": [
           {
             "Key": "app",
@@ -27533,26 +26862,21 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Value": "prod",
           },
         ],
-        "Threshold": 1,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "ServiceConnectTlsRotationFailedFilter032C91D1": {
-      "Properties": {
-        "FilterPattern": "{ ($.eventSource = "secretsmanager.amazonaws.com") && ($.eventName = "RotationFailed") }",
-        "LogGroupName": {
-          "Ref": "AuditTrailLogs712385C4",
+        "TemplateURL": {
+          "Fn::Join": [
+            "",
+            [
+              "https://s3.us-east-1.",
+              {
+                "Ref": "AWS::URLSuffix",
+              },
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/39bb719ae88cba5f0164ee915c8c8f82c6469af972cdb4c2a6fd5cb6f26c7951.json",
+            ],
+          ],
         },
-        "MetricTransformations": [
-          {
-            "MetricName": "ServiceConnectTlsRotationFailed",
-            "MetricNamespace": "Autopilot/Security",
-            "MetricValue": "1",
-          },
-        ],
       },
-      "Type": "AWS::Logs::MetricFilter",
+      "Type": "AWS::CloudFormation::Stack",
+      "UpdateReplacePolicy": "Delete",
     },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Retain",
@@ -28625,12 +27949,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "AuditExportDecrypt",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",
@@ -29814,12 +29132,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "DeletionLedgerDecrypt",
-            },
-            {
-              "Action": "secretsmanager:GetSecretValue",
-              "Effect": "Deny",
-              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
-              "Sid": "DenyServiceConnectTlsKeys",
             },
           ],
           "Version": "2012-10-17",

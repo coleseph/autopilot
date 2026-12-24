@@ -38,7 +38,7 @@ const RESOURCE_SCOPED =
  */
 export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   {
-    path: 'ServiceConnectTls/InfrastructureRole',
+    path: 'ServiceConnectTlsStack/ServiceConnectTls/InfrastructureRole',
     ids: () => [res('arn:aws:secretsmanager:*:*:secret:ecs-sc!*')],
     reason:
       'ECS names the Service Connect TLS key secrets itself (ecs-sc!<generated>), so the prefix is the narrowest ' +

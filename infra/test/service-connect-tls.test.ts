@@ -11,7 +11,10 @@ const built = build(SERVICES_CONTEXT);
 const servicesStack = built.stacks.dev.services;
 if (servicesStack === undefined) throw new Error('services stack not built');
 const services = Template.fromStack(servicesStack);
-const platform = Template.fromStack(built.stacks.dev.platform);
+const platformStack = built.stacks.dev.platform;
+const platform = Template.fromStack(platformStack);
+// The CA, role, key and alarm live in a nested stack (the platform stack is near its resource limit).
+const tls = Template.fromStack(platformStack.serviceConnectTlsStack);
 
 type Json = Record<string, unknown>;
 const all = (t: Template, type: string): Json[] =>
@@ -53,7 +56,7 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
   });
 
   it('the CA is a short-lived root, tagged for ECS, with an activated certificate', () => {
-    const ca = named(platform, 'AWS::ACMPCA::CertificateAuthority', 'ServiceConnectTlsAuthority');
+    const ca = named(tls, 'AWS::ACMPCA::CertificateAuthority', 'ServiceConnectTlsAuthority');
     expect(ca).toMatchObject({
       Type: 'ROOT',
       UsageMode: 'SHORT_LIVED_CERTIFICATE',
@@ -61,16 +64,16 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
       SigningAlgorithm: 'SHA256WITHECDSA',
     });
     expect(ca.Tags).toEqual(expect.arrayContaining([{ Key: 'AmazonECSManaged', Value: 'true' }]));
-    platform.resourceCountIs('AWS::ACMPCA::CertificateAuthorityActivation', 1);
+    tls.resourceCountIs('AWS::ACMPCA::CertificateAuthorityActivation', 1);
     expect(
-      named(platform, 'AWS::ACMPCA::CertificateAuthorityActivation', 'ServiceConnectTls'),
+      named(tls, 'AWS::ACMPCA::CertificateAuthorityActivation', 'ServiceConnectTls'),
     ).toMatchObject({
       Status: 'ACTIVE',
     });
   });
 
   it('the infrastructure role is assumable only by ECS in this account and issues only from our CA', () => {
-    const role = named(platform, 'AWS::IAM::Role', 'ServiceConnectTlsInfrastructureRole');
+    const role = named(tls, 'AWS::IAM::Role', 'ServiceConnectTlsInfrastructureRole');
     const trust = statements(role.AssumeRolePolicyDocument);
     expect(trust).toHaveLength(1);
     expect(trust[0]).toMatchObject({
@@ -81,14 +84,14 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
     });
     expect(role.ManagedPolicyArns).toBeUndefined();
     const policy = named(
-      platform,
+      tls,
       'AWS::IAM::Policy',
       'ServiceConnectTlsInfrastructureRoleDefaultPolicy',
     );
     const stmts = statements(policy.PolicyDocument);
     const caArn = JSON.stringify({
       'Fn::GetAtt': [
-        idOf(platform, 'AWS::ACMPCA::CertificateAuthority', 'ServiceConnectTlsAuthority'),
+        idOf(tls, 'AWS::ACMPCA::CertificateAuthority', 'ServiceConnectTlsAuthority'),
         'Arn',
       ],
     });
@@ -109,7 +112,7 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
   });
 
   it('only the infrastructure role may use the KMS key', () => {
-    const key = named(platform, 'AWS::KMS::Key', 'ServiceConnectTlsKey');
+    const key = named(tls, 'AWS::KMS::Key', 'ServiceConnectTlsKey');
     expect(key.EnableKeyRotation).toBe(true);
     const stmts = statements((key as { KeyPolicy: unknown }).KeyPolicy);
     const allow = stmts.find((s) => s.Sid === 'AllowServiceConnectTlsRole');
@@ -136,7 +139,7 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
 
   it('denies reading the TLS key secrets to every task, execution and human role', () => {
     const denied = new Set<string>();
-    for (const p of all(platform, 'AWS::IAM::Policy')) {
+    for (const p of all(platform, 'AWS::IAM::ManagedPolicy')) {
       const hit = statements(p.PolicyDocument).find(
         (s) =>
           s.Effect === 'Deny' &&
@@ -184,20 +187,15 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
         'NetworkVpcFlowLogIAMRole',
         'AuditTrailLogsRole',
         'ResumeSandboxRole',
-        'ServiceConnectTlsInfrastructureRole',
       ].sort(),
     );
   });
 
   it('pages when a certificate rotation fails', () => {
-    const filter = named(
-      platform,
-      'AWS::Logs::MetricFilter',
-      'ServiceConnectTlsRotationFailedFilter',
-    );
+    const filter = named(tls, 'AWS::Logs::MetricFilter', 'ServiceConnectTlsRotationFailedFilter');
     expect(filter.FilterPattern).toContain('secretsmanager.amazonaws.com');
     expect(filter.FilterPattern).toContain('RotationFailed');
-    platform.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    tls.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'autopilot-dev-ServiceConnectTlsRotationFailed',
       Threshold: 1,
       TreatMissingData: 'notBreaching',
