@@ -1,5 +1,5 @@
 {
-  "id": "35617b72-6f41-4194-b85e-bec213afe803",
+  "id": "1c03e185-8100-4d51-9030-328339e59dc7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -312,7 +312,11 @@
       "checkConstraints": {
         "extension_pairings_mobile_key_ck": {
           "name": "extension_pairings_mobile_key_ck",
-          "value": "\"extension_pairings\".\"audience\" <> 'mobile' OR (\"extension_pairings\".\"device_public_jwk\" IS NOT NULL AND \"extension_pairings\".\"device_key_thumbprint\" IS NOT NULL)"
+          "value": "(\"extension_pairings\".\"audience\" = 'mobile') = (\"extension_pairings\".\"device_public_jwk\" IS NOT NULL AND \"extension_pairings\".\"device_key_thumbprint\" IS NOT NULL)"
+        },
+        "extension_pairings_public_jwk_ck": {
+          "name": "extension_pairings_public_jwk_ck",
+          "value": "\"extension_pairings\".\"device_public_jwk\" IS NULL OR NOT (\"extension_pairings\".\"device_public_jwk\" ? 'd')"
         }
       },
       "isRLSEnabled": false

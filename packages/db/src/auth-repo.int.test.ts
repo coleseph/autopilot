@@ -218,6 +218,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
         )
         .catch((e: unknown) => e);
       expect(err).toMatchObject({ code: '23514', constraint: 'extension_pairings_mobile_key_ck' });
+      // Two-way: an extension row cannot carry a key, and no row can hold a private `d`.
+      const insert = (audience: string, jwk: object, tag: string) =>
+        tdb.pool
+          .query(
+            "INSERT INTO extension_pairings (user_id, token_hash, audience, expires_at, device_public_jwk, device_key_thumbprint) VALUES ($1, $2, $3, now(), $4, 't')",
+            [a, h(tag), audience, JSON.stringify(jwk)],
+          )
+          .catch((e: unknown) => e);
+      expect(await insert('extension', jwk, 'k4')).toMatchObject({
+        code: '23514',
+        constraint: 'extension_pairings_mobile_key_ck',
+      });
+      expect(await insert('mobile', { ...jwk, d: 'private' }, 'k5')).toMatchObject({
+        code: '23514',
+        constraint: 'extension_pairings_public_jwk_ck',
+      });
       const base = { userId: a, deviceLabel: 'x', now: t0, absoluteMs: lim.absoluteMs };
       await expect(
         withUserTx(db, a, (tx) =>
