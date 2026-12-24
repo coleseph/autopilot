@@ -16,6 +16,19 @@ Always required: `DATABASE_URL`, `API_ORIGIN` (the public API origin; the `iss` 
 extension tokens), and five distinct 32+ character secrets `AUTH_GRANT_KEY`,
 `AUTH_CSRF_KEY`, `AUTH_CONTEXT_KEY`, `AUTH_REFRESH_PEPPER`, `AUTH_COUNTER_KEY`.
 
+`AUTH_COUNTER_KEY` is never used raw (T-510 CO-25). The API derives one HKDF-SHA256 subkey per use
+(`apps/api/src/auth/subkeys.ts`): `autopilot/lockout/v1` for lockout counter keys in the KV,
+`autopilot/audit-ip/v1` for `audit_events.ip_hash`, and `autopilot/device/v1` for
+`known_devices.device_hash`. Rotating the key re-keys all three at once: lockout counters start
+fresh (they expire within 4 hours anyway), every browser counts as new once (one new-device
+notice per user on the next sign-in), and `ip_hash` values before and after the rotation no longer
+match for the same IP prefix.
+
+**Known one-time break (CO-25 deploy).** The deploy that introduced these subkeys changed how
+`audit_events.ip_hash` is keyed. Rows written before it were keyed with the raw `AUTH_COUNTER_KEY`,
+rows after it with the `audit-ip` subkey, so an investigation that groups audit rows by `ip_hash`
+must not join across that deploy. Old hashes are not migrated (there was no production data).
+
 With defaults: `ENV` (dev), `HOST` (127.0.0.1), `PORT` (8080), `TRUST_PROXY_HOPS`
 (0; 1 behind the ALB), `WEB_ORIGIN`, `EXTENSION_ORIGIN`, `LOG_LEVEL` (info),
 `SERVICE_VERSION`, `DB_POOL_MAX` (10), `AUTH_PROVIDER` (workos), `AUTH_SIGNING_KID`,

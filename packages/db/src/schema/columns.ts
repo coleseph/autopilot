@@ -46,6 +46,11 @@ export function wrappedKey(name: 'wrapped_dek' | 'wrapped_key') {
   return bytea<WrappedKey>()(name);
 }
 
+/** A random secret kept as bytes (user_audit_salts.salt): never a ciphertext or a hash of something else. */
+export function saltBytes(name: 'salt') {
+  return bytea<Uint8Array>()(name);
+}
+
 /** A keyed-hash column (flag H). */
 export function hmac(name: string) {
   return bytea<Hmac>()(name);

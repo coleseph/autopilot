@@ -161,6 +161,16 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Read aggregate operations gauges for the dashboard',
   },
+  /**
+   * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
+   * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
+   * functions (gate app.audit_export); the worker never sees a user id (the functions return
+   * pseudonyms) and has no DML on any table involved.
+   */
+  audit_export: {
+    subject: 'none',
+    description: 'Export the audit trail, with pseudonymised user ids, to the Object Lock store',
+  },
   /** Outbox delivery across users (T-107). Policy: outbox_drain. */
   outbox_drain: { subject: 'none', description: 'Deliver pending outbox messages' },
   /**
@@ -168,6 +178,13 @@ export const SYSTEM_SCOPES = {
    * job_runs_scheduler. The table holds job names and timings only, no user data.
    */
   job_scheduler: { subject: 'none', description: 'Claim and record scheduled job runs' },
+  /**
+   * Worker slots (T-702): a worker task leases a slot number and runs DBOS under that slot's executor
+   * id; a sweep recovers slots nobody holds. Only the app_worker_slot_* SECURITY DEFINER functions
+   * (migration 0077) touch worker_slots; the worker role has no privilege on it. Names, numbers and
+   * timings only.
+   */
+  worker_slots: { subject: 'none', description: 'Lease worker slots and recover orphaned ones' },
   /**
    * Seed and version the global question intent catalog, and read the exemplar review queue
    * (T-205). Cross-user access is only the aggregate function app_intent_exemplar_candidates

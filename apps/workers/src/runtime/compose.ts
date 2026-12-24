@@ -32,6 +32,7 @@ import {
 } from '../breakglass/index.js';
 import { runDedupePass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
+import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -188,6 +189,8 @@ export interface WorkerWiring {
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
   readonly opsSnapshot?: OpsSnapshotDeps;
+  /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
+  readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
   readonly billingJobs?: {
     readonly reconcile: ReconcileDeps;
@@ -400,6 +403,20 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'ops.metrics_snapshot': {
             run: async () => {
               await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.auditExport
+      ? {
+          'audit.export': {
+            run: async () => {
+              await runAuditExport(w.auditExport as AuditExportDeps);
+            },
+          },
+          'audit.export_reconcile': {
+            run: async () => {
+              await runAuditExportReconcile(w.auditExport as AuditExportDeps);
             },
           },
         }

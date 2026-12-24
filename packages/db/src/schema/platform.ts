@@ -9,12 +9,13 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
+import { TZ, ciphertext, hmac, pk, saltBytes, timestamps } from './columns.js';
 import { users } from './identity.js';
 import { files } from './storage.js';
 
@@ -74,7 +75,10 @@ export const auditEvents = pgTable(
     sessionId: text('session_id'), // S1
     ...timestamps(),
   },
-  (t) => [index('audit_events_user_created_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('audit_events_user_created_idx').on(t.userId, t.createdAt),
+    index('audit_events_export_idx').on(t.createdAt, t.id),
+  ],
 );
 
 /** llm_calls (user, T-106). Retention: 18 months. No prompt or completion text in prod. user_id NULL for shared job-enrichment calls. */
@@ -614,7 +618,47 @@ export const staffAuditEvents = pgTable(
     traceId: text('trace_id'), // S0
     ...timestamps(),
   },
-  (t) => [index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt)],
+  (t) => [
+    index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt),
+    index('staff_audit_events_export_idx').on(t.createdAt, t.id),
+  ],
+);
+
+/** user_audit_salts (system, CO-20). One random pseudonym salt per user for the audit export; no role but the export definer functions can read it. Deleted with the user. */
+export const userAuditSalts = pgTable('user_audit_salts', {
+  id: pk(),
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }), // S1
+  salt: saltBytes('salt')
+    .notNull()
+    .default(sql`sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()))`), // S2 N
+  ...timestamps(),
+});
+
+/** audit_export_cursor (system, CO-20). Where the audit export stopped, per stream; moved only by app_audit_export_advance. Kept. */
+export const auditExportCursor = pgTable('audit_export_cursor', {
+  id: pk(),
+  stream: text('stream').notNull().unique(), // S0
+  seq: bigint('seq', { mode: 'number' }).default(0).notNull(), // S0
+  afterCreatedAt: timestamp('after_created_at', TZ), // S0
+  afterId: uuid('after_id'), // S0
+  lastSha256: text('last_sha256'), // S0
+  ...timestamps(),
+});
+
+/** audit_export_days (system, CO-20). Exported row counts per stream and UTC day, for the daily reconciliation. Kept. */
+export const auditExportDays = pgTable(
+  'audit_export_days',
+  {
+    id: pk(),
+    stream: text('stream').notNull(), // S0
+    day: date('day', { mode: 'string' }).notNull(), // S0
+    rowCount: bigint('row_count', { mode: 'number' }).default(0).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('audit_export_days_key').on(t.stream, t.day)],
 );
 
 /** support_access_grants (user, T-512). Retention: 3 years. */
@@ -667,6 +711,36 @@ export const jobRuns = pgTable(
     check(
       'job_runs_locked_by_token',
       sql`${t.lockedBy} IS NULL OR ${t.lockedBy} ~ '^[A-Za-z0-9_.:-]{1,128}$'`,
+    ),
+  ],
+);
+
+/**
+ * worker_slots (system, T-702 executor identity). One row per (worker role, slot number): which task
+ * holds the slot's lease and until when. A task runs DBOS under its slot's executor id; a slot nobody
+ * takes again is recovered by a sweep. No RLS and no privilege for the worker role: only the
+ * `app_worker_slot_*` SECURITY DEFINER functions (system scope `worker_slots`) touch it. Names,
+ * numbers, task tokens and timings only. Retention: kept (a handful of rows per role).
+ */
+export const workerSlots = pgTable(
+  'worker_slots',
+  {
+    role: text('role').notNull(), // S0: general | privacy
+    slot: integer('slot').notNull(), // S0
+    holder: text('holder'), // S0: worker task id holding the lease; null when free
+    leaseId: uuid('lease_id'), // S0: fencing token of the current lease
+    leaseUntil: timestamp('lease_until', TZ).notNull(), // S0
+    lastSeenAt: timestamp('last_seen_at', TZ).defaultNow().notNull(), // S0
+    sweptAt: timestamp('swept_at', TZ), // S0: when a sweep last recovered this slot's workflows
+    ...timestamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.role, t.slot], name: 'worker_slots_pk' }),
+    check('worker_slots_role_token', sql`${t.role} ~ '^[a-z]{1,16}$'`),
+    check('worker_slots_slot_range', sql`${t.slot} BETWEEN 0 AND 63`),
+    check(
+      'worker_slots_holder_token',
+      sql`${t.holder} IS NULL OR ${t.holder} ~ '^[A-Za-z0-9_.:-]{1,128}$'`,
     ),
   ],
 );
