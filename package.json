@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions",
+    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake",
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
