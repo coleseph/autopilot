@@ -1,0 +1,97 @@
+/** Shared helpers for the T-901 mobile tests: a simulated phone, its pairing and refresh proofs. */
+import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  type KeyObject,
+} from 'node:crypto';
+import { expect } from 'vitest';
+import { MOBILE_REDIRECT_URI } from '../auth-helpers';
+import { Jar, person, request, signIn, type Stack } from './flow';
+
+export const b64u = (b: Buffer) => b.toString('base64url');
+export const enc = (o: unknown) => b64u(Buffer.from(JSON.stringify(o)));
+export const challengeOf = (verifier: string) =>
+  b64u(createHash('sha256').update(verifier).digest());
+export const HTU = 'https://api.autopilot.test/v1/auth/mobile/refresh';
+export const ISSUER = 'https://api.autopilot.test';
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+export interface Device {
+  readonly privateKey: KeyObject;
+  readonly jwk: { kty: 'EC'; crv: 'P-256'; x: string; y: string };
+}
+
+/** A phone's hardware key, simulated: a P-256 pair whose private half never leaves the test. */
+export function newDevice(): Device {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const { x, y } = publicKey.export({ format: 'jwk' });
+  return { privateKey, jwk: { kty: 'EC', crv: 'P-256', x: x ?? '', y: y ?? '' } };
+}
+
+export function proofWith(
+  key: KeyObject,
+  claims: Record<string, unknown>,
+  header: Record<string, unknown> = { typ: 'dpop+jwt', alg: 'ES256' },
+): string {
+  const h = enc(header);
+  const b = enc(claims);
+  const sig = sign('sha256', Buffer.from(`${h}.${b}`), { key, dsaEncoding: 'ieee-p1363' });
+  return `${h}.${b}.${b64u(sig)}`;
+}
+
+export const claimsAt = (stack: Stack, over: Record<string, unknown> = {}) => ({
+  jti: b64u(randomBytes(16)),
+  htm: 'POST',
+  htu: HTU,
+  iat: Math.floor(stack.auth.now() / 1000),
+  ...over,
+});
+
+export const proof = (stack: Stack, device: Device, over: Record<string, unknown> = {}) =>
+  proofWith(device.privateKey, claimsAt(stack, over));
+
+export const refresh = (stack: Stack, token: string, dpop?: string) =>
+  request(stack, new Jar(), 'POST', '/v1/auth/mobile/refresh', {
+    body: { refreshToken: token },
+    ...(dpop === undefined ? {} : { headers: { dpop } }),
+  });
+
+export async function startCode(stack: Stack, web: Jar, verifier: string) {
+  return request(stack, web, 'POST', '/v1/auth/mobile/pair/start', {
+    body: {
+      codeChallenge: challengeOf(verifier),
+      redirectUri: MOBILE_REDIRECT_URI,
+      deviceLabel: 'iPhone',
+    },
+  });
+}
+
+/** Pair a phone through the full flow: a fresh web sign-in approves, the app exchanges. */
+export async function pairPhone(stack: Stack, who = person(), installationId = randomUUID()) {
+  const web = new Jar();
+  await signIn(stack, web, who, 'passkey');
+  const verifier = b64u(randomBytes(32));
+  const start = await startCode(stack, web, verifier);
+  expect(start.statusCode).toBe(200);
+  const { code } = start.json<{ code: string }>();
+  const device = newDevice();
+  const ex = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/token', {
+    body: { code, codeVerifier: verifier, installationId, devicePublicJwk: device.jwk },
+  });
+  expect(ex.statusCode).toBe(200);
+  return { tokens: ex.json<Tokens>(), device, code, verifier, web, installationId };
+}
+
+export const me = (stack: Stack, bearer: string) =>
+  request(stack, new Jar(), 'GET', '/v1/auth/me', { bearer });
+
+export const audits = (stack: Stack, name: string) =>
+  stack.auth.audit.events.filter((e) => e.name === name);

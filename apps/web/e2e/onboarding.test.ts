@@ -57,6 +57,8 @@ describe('onboarding stepper (T-720)', () => {
           userId: '0190f000-0000-7000-8000-0000000000a1',
           audience: 'web',
           stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: { ask: false, answer: 'declined', version: 1 },
           linkPending: false,
         });
       } else if (url === '/v1/onboarding') {

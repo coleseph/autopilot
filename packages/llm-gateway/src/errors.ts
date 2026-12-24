@@ -5,6 +5,10 @@ export type LlmErrorCode =
   | 'never_llm_field'
   | 'over_budget'
   | 'budget_unavailable'
+  /** T-924: the user has not allowed AI use at the current disclosure version. Never retried. */
+  | 'consent_required'
+  /** T-924: the consent answer could not be read, so the call is refused (fail closed). Retryable. */
+  | 'consent_unavailable'
   | 'refused'
   | 'truncated'
   | 'schema_invalid'
@@ -57,7 +61,8 @@ export class LlmGatewayError extends Error {
       this.code === 'rate_limited' ||
       this.code === 'overloaded' ||
       this.code === 'transient' ||
-      this.code === 'budget_unavailable'
+      this.code === 'budget_unavailable' ||
+      this.code === 'consent_unavailable'
     );
   }
 }

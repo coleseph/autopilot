@@ -1,0 +1,5 @@
+# The pinned actionlint predates the macos-26 hosted runner label (T-903 builds iOS there), so it
+# would reject the label as unknown. Drop this when tools/ci/versions.env moves actionlint forward.
+self-hosted-runner:
+  labels:
+    - macos-26
