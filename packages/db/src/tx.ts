@@ -171,7 +171,7 @@ export async function withSystemTx<T>(
  * a reviewed edit here. Every scope on it must only claim rows, so a poll that claims none has
  * touched nothing.
  */
-export const POLLING_SCOPES = ['outbox_drain', 'job_scheduler'] as const;
+export const POLLING_SCOPES = ['outbox_drain', 'job_scheduler', 'worker_slots'] as const;
 export type PollingScope = (typeof POLLING_SCOPES)[number];
 export type PollingTxRequest = SystemTxRequest & { readonly scope: PollingScope };
 

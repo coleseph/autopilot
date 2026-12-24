@@ -12,6 +12,7 @@ import {
   serviceHosts,
 } from '../src/constructs/service-env.js';
 import { DB_LOGIN_BY_SERVICE, SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { GMAIL_WORKERS_MIN_TASKS } from '../src/stacks/services-stack.js';
 // Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
 // validation (dependency-cruiser scans only apps/ and packages/).
 /* eslint-disable no-restricted-imports */
@@ -343,6 +344,16 @@ describe('services stack', { timeout: 60_000 }, () => {
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('each worker role leases twice its desired task count in executor slots (T-702, CO-18)', () => {
+      expect(envOf('workers').WORKER_MAX_SLOTS).toBe('4');
+      expect(envOf('privacyWorkers').WORKER_MAX_SLOTS).toBe('2');
+      expect(envOf('gmailWorkers', false, true).WORKER_MAX_SLOTS).toBe(
+        String(2 * GMAIL_WORKERS_MIN_TASKS),
+      );
+      for (const svc of ['workers', 'privacyWorkers'] as const)
+        expect(() => loadWorkerConfig(envOf(svc))).not.toThrow();
+      expect(() => loadWorkerConfig(envOf('gmailWorkers', false, true))).not.toThrow();
     });
     it('each process connects as exactly its own database login (CO-18)', () => {
       const user = (env: Record<string, string>): string =>

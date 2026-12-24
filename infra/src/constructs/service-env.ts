@@ -124,6 +124,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...common,
         ...dbCommon(DB_LOGIN_BY_SERVICE.workers),
         WORKER_ROLE: 'general',
+        // Executor slots (T-702): twice the desired count, so a rolling deploy can start a task first.
+        WORKER_MAX_SLOTS: '4',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
@@ -150,6 +152,7 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...common,
         ...dbCommon(DB_LOGIN_BY_SERVICE.privacyWorkers),
         WORKER_ROLE: 'privacy',
+        WORKER_MAX_SLOTS: '2',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         KMS_DATA_KEY_ID: i.dataKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
@@ -168,6 +171,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...common,
         ...dbCommon(DB_LOGIN_BY_SERVICE.gmailWorkers),
         WORKER_ROLE: 'gmail',
+        // Executor slots (T-702): twice the desired count (GMAIL_WORKERS_MIN_TASKS, 1).
+        WORKER_MAX_SLOTS: '2',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',

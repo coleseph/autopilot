@@ -1,5 +1,6 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
 import type { DeviceSummary } from '@autopilot/contracts';
+import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
@@ -15,8 +16,12 @@ export interface AuthSecrets {
   readonly contextKey: string;
   /** HMAC pepper for refresh-token hashes (flag H). */
   readonly refreshPepper: string;
-  /** HMAC key for per-account counters, so raw emails and ids never sit in the store. */
-  readonly counterKey: string;
+  /**
+   * HKDF subkeys of the counter key (T-510 CO-25, ./subkeys.ts). `lockout` keys the per-subject counters, so
+   * raw emails and ids never sit in the store; `device` keys `known_devices.device_hash`.
+   */
+  readonly lockoutKey: Uint8Array;
+  readonly deviceKey: Uint8Array;
 }
 
 export interface IdentityStore {
@@ -63,6 +68,8 @@ export interface AuthServices {
   readonly audit: AuditSink;
   readonly identities: IdentityStore;
   readonly pairings: PairingStore;
+  /** Known browsers and the new-device sign-in notice (T-510 CO-21). */
+  readonly devices: DeviceStore;
   readonly secrets: AuthSecrets;
   readonly signer: TokenSigner;
   readonly verifierKeys: TokenVerifierKeys;
