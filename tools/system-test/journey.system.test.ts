@@ -102,8 +102,8 @@ run('core journey (T-728)', () => {
   let pool: pg.Pool | undefined;
   let tdb: TestDatabase | undefined;
   let api: Api;
-  let objectDir: string;
-  let extDir: string;
+  let objectDir: string | undefined;
+  let extDir: string | undefined;
   const ctx: {
     profileId?: string;
     importId?: string;
@@ -111,6 +111,7 @@ run('core journey (T-728)', () => {
     applicationId?: string;
     draftVersion?: number;
     coverPending?: boolean;
+    approved?: boolean;
   } = {};
 
   beforeAll(async () => {
@@ -178,9 +179,9 @@ run('core journey (T-728)', () => {
     await stack?.stop();
     await fixtures?.close();
     await ats?.close();
-    rmSync(extDir, { recursive: true, force: true });
+    if (extDir !== undefined) rmSync(extDir, { recursive: true, force: true });
     await tdb?.drop();
-    rmSync(objectDir, { recursive: true, force: true });
+    if (objectDir !== undefined) rmSync(objectDir, { recursive: true, force: true });
     for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
   }, 60_000);
 
@@ -302,7 +303,8 @@ run('core journey (T-728)', () => {
     });
     await waitFor('posting queued for the profile', {
       pool: db,
-      timeoutMs: 180_000,
+      // Under the 180 s test timeout, so a stuck link fails with its StuckError (AC 3).
+      timeoutMs: 150_000,
       probe: async () => {
         const q = await api.queue.list({ params: { profileId }, query: {} });
         return { done: q.items.length > 0, seen: `queue ${String(q.items.length)}` };
@@ -323,7 +325,8 @@ run('core journey (T-728)', () => {
     ctx.applicationId = applicationId;
     await waitFor('draft ready for review', {
       pool: db,
-      timeoutMs: 180_000,
+      // Under the 180 s test timeout, so a stuck link fails with its StuckError (AC 3).
+      timeoutMs: 150_000,
       probe: async () => {
         const r = await db.query<{ state: string }>(
           'SELECT state FROM applications WHERE id = $1',
@@ -369,19 +372,27 @@ run('core journey (T-728)', () => {
       [applicationId],
     );
     expect(audit.rows.map((r) => r.action)).toContain('application.approve');
+    ctx.approved = true;
   });
 
   it('6. the extension fills the approved application; the user submits and it is recorded', async () => {
-    if (pool === undefined || ats === undefined || ctx.applicationId === undefined)
+    if (
+      pool === undefined ||
+      ats === undefined ||
+      extDir === undefined ||
+      ctx.applicationId === undefined ||
+      ctx.approved !== true
+    )
       throw new Error('earlier steps did not run');
     const db = pool;
+    const dir = extDir;
     const applicationId = ctx.applicationId;
     const tokens = await step('pair the extension', () => pairExtension(api, API, randomUUID()));
     browser = await step('load the extension', () =>
-      launchExtension(extDir, { api: API, app: WEB, files: fixtures?.origin ?? '' }),
+      launchExtension(dir, { api: API, app: WEB, files: fixtures?.origin ?? '' }),
     );
     expect(browser.id, 'the API was booted with this extension origin').toBe(
-      unpackedExtensionId(extDir),
+      unpackedExtensionId(dir),
     );
     await signInExtension(browser.sw, tokens);
     const page = await step('extension fills the form', () =>
