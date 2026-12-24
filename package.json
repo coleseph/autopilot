@@ -11,7 +11,7 @@
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --project unit --passWithNoTests",
+    "test": "vitest run --project unit --project app-client --passWithNoTests",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:e2e && pnpm boundaries && pnpm gen:api:check && pnpm gen:privacy:check && pnpm gen:capacity:check && pnpm evals",
     "test:integration": "vitest run --project integration --passWithNoTests",
