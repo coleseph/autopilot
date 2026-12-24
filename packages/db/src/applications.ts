@@ -14,8 +14,13 @@ import {
   type ApplicationState,
   type TransitionReason,
 } from '@autopilot/contracts';
-import { EMAIL_OUTCOME_ACTOR, transition, type TransitionResult } from '@autopilot/core';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import {
+  DRAFT_START,
+  EMAIL_OUTCOME_ACTOR,
+  transition,
+  type TransitionResult,
+} from '@autopilot/core';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
@@ -363,10 +368,9 @@ export interface ApplicationHead {
   readonly lastEvent: { readonly event: string; readonly actor: string } | null;
 }
 
-/** Current state and latest event of one application (idempotent workflow steps use this). */
 /**
  * T-810: the event behind the application's current draft attempt, the latest event that wrote a
- * `workflow.draft` row (core: entering `queued`, or `resolve_needs_you` back to `drafting`). A
+ * `workflow.draft` row, derived from core's DRAFT_START (the rule effectsFor applies). A
  * draft run started for any older event is stale: the user or a later move superseded it, so it
  * must not draft. Null when no such event exists.
  */
@@ -381,10 +385,9 @@ export async function latestDraftStartEventId(
       and(
         eq(applicationEvents.applicationId, applicationId),
         or(
-          eq(applicationEvents.toState, 'queued'),
-          and(
-            eq(applicationEvents.event, 'resolve_needs_you'),
-            eq(applicationEvents.toState, 'drafting'),
+          inArray(applicationEvents.toState, [...DRAFT_START.anyEventTo]),
+          ...DRAFT_START.eventTo.map((e) =>
+            and(eq(applicationEvents.event, e.event), eq(applicationEvents.toState, e.to)),
           ),
         ),
       ),
@@ -394,6 +397,7 @@ export async function latestDraftStartEventId(
   return row?.id ?? null;
 }
 
+/** Current state and latest event of one application (idempotent workflow steps use this). */
 export async function readApplicationHead(
   tx: Tx,
   applicationId: string,
