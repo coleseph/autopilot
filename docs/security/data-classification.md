@@ -17,13 +17,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-100 tables, 1113 columns: 5 S3, 73 S2, 640 S1, 395 S0.
+101 tables, 1121 columns: 5 S3, 73 S2, 648 S1, 395 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`onboarding_steps`](#onboarding_steps) | Identity | user | yes | S1 | T-208 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`known_devices`](#known_devices) | Identity | user | yes | S1 | T-510 | 400 days after last seen |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -178,6 +179,23 @@ Owner **user** · RLS **yes** · item T-208 · retention: until the user deletes
 | `step` | S1 |  | closed enum of onboarding steps |
 | `outcome` | S1 |  | done \| skipped |
 | `completed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### known_devices
+
+Owner **user** · RLS **yes** · item T-510 · retention: 400 days after last seen
+
+CO-21 new-device sign-in notice (TM-AUT-01, AB-15). No device label, IP or user agent.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `device_hash` | S1 | H | HMAC of the user id and the __Host-ap_device cookie id; never the id itself |
+| `first_seen_at` | S1 |  |  |
+| `last_seen_at` | S1 |  |  |
+| `notified_at` | S1 |  | NULL while a new-device notice is held back by the hourly cap |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
