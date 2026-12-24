@@ -1,6 +1,11 @@
 /** T-412 review data on real Postgres: what the route returns, who may see it, and what never leaves. */
-import { createDataAccess, saveApplicationDraft, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { saveApplicationDraft, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApplicationsService } from './service';
@@ -28,10 +33,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
