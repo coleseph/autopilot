@@ -1,4 +1,5 @@
 /** T-712 part 2: budget holds are taken before the call and settled or released after it. */
+import { allowAllConsent } from '../testing.js';
 import { describe, expect, it } from 'vitest';
 import {
   createMemoryBudget,
@@ -49,6 +50,7 @@ const noLimits = { userDailyMicros: 1e12, routeDailyMicros: {}, defaultRouteDail
 async function worstOf(input: { description: string } = job): Promise<number> {
   const budget = spy(memoryBudget());
   const gateway = createGateway({
+    consent: allowAllConsent(),
     transport: fakeTransport(() => ok),
     ledger: createMemoryLedger(),
     budget,
@@ -74,6 +76,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
     });
     const ledger = createMemoryLedger();
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport,
       ledger,
       budget: memoryBudget(),
@@ -103,6 +106,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
   it('settles a successful call with its real cost', async () => {
     const budget = spy(memoryBudget());
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => ok),
       ledger: createMemoryLedger(),
       budget,
@@ -117,6 +121,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
   it('releases the hold when the provider fails without spending', async () => {
     const budget = spy(memoryBudget());
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => {
         throw new LlmGatewayError('permanent', 'bad request', 'extractKnockouts');
       }),
@@ -135,6 +140,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
     const budget = spy(memoryBudget());
     const ledger = createMemoryLedger();
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({ wrong: true })),
       ledger,
       budget,
@@ -156,7 +162,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
       settle: () => Promise.resolve(),
       release: () => Promise.resolve(),
     };
-    const gateway = createGateway({ transport, ledger, budget: down });
+    const gateway = createGateway({ consent: allowAllConsent(), transport, ledger, budget: down });
     await expect(
       gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] }),
     ).rejects.toMatchObject({ code: 'budget_unavailable' });
@@ -173,6 +179,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
     };
     const ledger = createMemoryLedger();
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({ answer: 'a' }, { usage: USAGE })),
       ledger,
       budget: flaky,
@@ -207,6 +214,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
       wake = r;
     });
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({ answer: 'a' }, { usage: USAGE })),
       ledger: createMemoryLedger(),
       budget: flaky,
@@ -228,6 +236,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
   it('passes the user, route and limits to the store', async () => {
     const budget = spy(memoryBudget());
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({ answer: 'a' })),
       ledger: createMemoryLedger(),
       budget,

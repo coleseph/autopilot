@@ -4,6 +4,7 @@
  * byte-identical answer (AC 2), no cache across users, the too_long guard, and a model failure
  * leaving the code dimensions standing as `score_unavailable`.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { type DataAccess } from '@autopilot/db';
 import {
   acceptPracticeAnswer,
@@ -93,7 +94,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 scorePracticeSession', () => 
   });
 
   const gatewayWith = (t: ModelTransport) =>
-    createGateway({ transport: t, ledger: createMemoryLedger() });
+    createGateway({ consent: allowAllConsent(), transport: t, ledger: createMemoryLedger() });
 
   const answered = (user: string, text: string) =>
     data.withUserTx(user, async (tx) => {

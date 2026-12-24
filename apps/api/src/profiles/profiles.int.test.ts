@@ -46,6 +46,7 @@ import {
 import { createProfilesService } from './service';
 import { createSupportService } from '../support/service';
 import { createVoiceService } from '../voice/service';
+import { createAiConsentService } from '../ai-consent/service';
 import { createPreferencesService } from '../preferences/service';
 import { assertCompanyCooldown } from './usage';
 import { INHERITANCE_SEED } from '@autopilot/core';
@@ -145,6 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         }),
         voice: createVoiceService(),
         preferences: createPreferencesService(),
+        aiConsent: createAiConsentService(),
         catalog: createCatalogService(),
         gmail: fakeGmail,
         answers: fakeAnswers,
