@@ -350,6 +350,21 @@ describe('T-901 device-bound refresh (T2b)', () => {
     ).toBe(true);
   });
 
+  it('a KV failure while recording the jti fails closed and leaves the token as it was', async () => {
+    const stack = await makeStack();
+    const { tokens, device } = await pairPhone(stack);
+    const s = stack.auth.services;
+    const real = stack.auth.kv.setNx.bind(stack.auth.kv);
+    stack.auth.kv.setNx = (key, value, ttl) =>
+      key.startsWith('dpop:') ? Promise.reject(new Error('kv down')) : real(key, value, ttl);
+    await expect(refreshMobile(s, tokens.refreshToken, proof(stack, device), 't')).rejects.toThrow(
+      'kv down',
+    );
+    expect(audits(stack, 'auth.mobile_refresh')).toEqual([]);
+    stack.auth.kv.setNx = real;
+    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(200);
+  });
+
   it('audits by reason only: no token, proof or key reaches an audit event', async () => {
     const stack = await makeStack();
     const { tokens, device } = await pairPhone(stack);
