@@ -107,6 +107,9 @@ BEGIN
   END IF;
   IF position('support.flag_clear' IN c) = 0 THEN
     c := replace(c, '''support.billing.allow_card''::text', '''support.billing.allow_card''::text, ''support.flag_clear''::text');
+    IF position('support.flag_clear' IN c) = 0 THEN
+      RAISE EXCEPTION 'audit_events_support_insert: the allow-list could not be extended (unexpected deparse)';
+    END IF;
     EXECUTE format('ALTER POLICY "audit_events_support_insert" ON "audit_events" WITH CHECK (%s)', c);
   END IF;
 END $$;
@@ -132,7 +135,14 @@ BEGIN
     RAISE EXCEPTION 'a support ticket reference is required' USING ERRCODE = 'check_violation';
   END IF;
   PERFORM app_support_authorize(p_user, p_grant, 'account');
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  -- Serialize one staff member's clears so parallel calls cannot each pass the limit.
+  PERFORM pg_advisory_xact_lock(hashtextextended('support_clear_account_flag:' || v_staff::text, 0));
   PERFORM set_config('app.account_flags', 'on', true);
+  -- The count uses cleared_by on the rows still cleared; a flag raised again drops out of it, which
+  -- only happens on a fresh signal.
   SELECT count(*) INTO v_recent FROM "account_flags" f
    WHERE f."cleared_by" = v_staff AND f."cleared_at" > now() - interval '1 hour';
   IF v_recent >= 20 THEN

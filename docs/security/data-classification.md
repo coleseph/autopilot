@@ -1965,7 +1965,7 @@ CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_else
 
 Owner **system** · RLS **no** · item T-510 · retention: with the user
 
-CO-27 (AB-06): reachable only through definer functions behind the app.account_flags gate; a user never reads their own flag.
+CO-27 (AB-06): reachable only through definer functions behind the app.account_flags gate; a user never reads their own flag. owner=system keeps it out of the user's data export on purpose: an export would reveal that another account shares the mailbox.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|

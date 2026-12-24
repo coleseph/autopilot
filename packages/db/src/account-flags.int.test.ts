@@ -201,6 +201,43 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
     });
   });
 
+  it('limits one staff member to 20 clears an hour without limiting another', async () => {
+    const pgCode = (err: unknown) => (err as { cause?: { code?: string } }).cause?.code;
+    const busy = randomUUID();
+    const other = randomUUID();
+    for (const [i, id] of [busy, other].entries()) {
+      await q(
+        "INSERT INTO staff_users (id, auth_subject, email, role) VALUES ($1, $2, $3, 'support')",
+        [id, `co27-rl-${String(i)}`, `rl${String(i)}@corp.test`],
+      );
+    }
+    const targets: { user: string; grant: string }[] = [];
+    for (let i = 0; i < 21; i++) {
+      const user = randomUUID();
+      const grant = randomUUID();
+      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        user,
+        `wos_rl_${String(i)}`,
+        `rl-user${String(i)}@example.test`,
+      ]);
+      await q(
+        "INSERT INTO support_access_grants (id, user_id, scopes, expires_at) VALUES ($1, $2, '{account}', now() + interval '1 hour')",
+        [grant, user],
+      );
+      await flag(user);
+      targets.push({ user, grant });
+    }
+    const clearAs = (who: string, t: { user: string; grant: string }) =>
+      withSupportTx(db(), { staffId: who, traceId: 'trace-co27-rl' }, (tx) =>
+        tx.clearAccountFlag(t.user, t.grant, 'SUP-RL'),
+      );
+    for (const t of targets.slice(0, 20)) await expect(clearAs(busy, t)).resolves.toBe(true);
+    const last = targets[20] as { user: string; grant: string };
+    await expect(clearAs(busy, last)).rejects.toSatisfy((e) => pgCode(e) === '42501');
+    expect(await isFlagged(last.user)).toBe(true);
+    await expect(clearAs(other, last)).resolves.toBe(true);
+  });
+
   it('is removed with the account', async () => {
     await flag(h);
     await q('DELETE FROM users WHERE id = $1', [h]);
