@@ -272,6 +272,10 @@ run('core journey (T-728)', () => {
     expect(triaged).toMatchObject({ category: 'auto_ack', senderDomain: 'greenhouse.io' });
     // Active mode labels it (the sender is not DMARC-authenticated here, so it is never archived).
     expect(triaged.actionTaken).toBe('label');
-    // TODO(T-728 step 7): wait for `acknowledged` once an email-to-application linker exists.
   });
+
+  // Nothing links an email to its application yet (gap found by this test); built per the design.
+  it.todo(
+    '7b. the confirmation email moves the application to acknowledged (docs/design/T-728-email-outcomes.md)',
+  );
 });
