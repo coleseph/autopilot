@@ -18,6 +18,7 @@ import {
   getNotBeforeFloors,
   type DataAccess,
   type Hmac,
+  type Tx,
 } from '@autopilot/db';
 import { injectCarrier } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
@@ -82,6 +83,9 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         lastRefreshAt: r.lastRefreshAt.toISOString(),
       }));
     },
+    // RLS scopes listDevices to the transaction's user.
+    ownsInTx: async (tx, _userId, pairingId) =>
+      (await listDevices(tx as Tx, new Date(now()))).some((r) => r.pairingId === pairingId),
     revoke: (userId, pairingId) =>
       access.withUserTx(userId, (tx) => revokePairing(tx, userId, pairingId, new Date(now()))),
     isActive: (userId, pairingId) =>
