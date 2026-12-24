@@ -30,7 +30,14 @@ def load():
         acc=_load(REG / "item_security.py", "sec_item_security"),
         sub=_load(REG / "subprocessors.py", "sec_subprocessors"),
         aic=_load(REG / "ai_consent.py", "sec_ai_consent"),
-        items={i["id"]: i for i in _load(REPO / "docs/plan/tools/items.py", "plan_items").I},
+        # Plan items plus the mobile plan's (W9, T-9xx), so register rows can name mobile items.
+        items={
+            i["id"]: i
+            for i in [
+                *_load(REPO / "docs/plan/tools/items.py", "plan_items").I,
+                *_load(REPO / "docs/plan/mobile/tools/items_mobile.py", "plan_items_mobile").I,
+            ]
+        },
     )
 
 

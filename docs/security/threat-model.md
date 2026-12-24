@@ -91,7 +91,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | Threats |
 |---|---|---|
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
-| TB2 | User's browser or extension -> API (all input untrusted) | 16 |
+| TB2 | User's browser or extension -> API (all input untrusted) | 18 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
 | TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 14 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 11 |
@@ -224,6 +224,8 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-AUT-01 | TB2 | S | Account takeover via phishing, credential stuffing or magic-link interception. | Passkeys first; no passwords; provider bot protection (WorkOS tenant settings, unverified until auth-staging runs); rate limits; step-up for sensitive actions. Not built: new-device notice (T-510 follow-up). | T-103 | Medium |
 | TM-AUT-02 | TB2 | S | Account linking confusion: Google sign-in merges into another user's email account. | Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key. | T-103 | Low |
 | TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and an audit event for each such action; agent approvals and Auto grant and revoke events record the web session id. | T-103, T-105 | Low |
+| TM-AUT-04 | TB2 | S | A refresh token stolen from a phone (a backup, a malware dump) is used to mint access tokens elsewhere. | Device-bound refresh (ADR-0032): each refresh needs a proof signed by the phone's non-exportable P-256 key, with htm, htu, iat within 60 s and a single-use jti; rotation with reuse detection revokes the family; 30-day idle and 180-day absolute limits; revoke from the device list within 30 s; hardware-backed token storage on the phone (T-910). Residual: malware running on the unlocked phone can use the key in place; T-911 may add App Attest and Play Integrity. | T-901, T-910 | Low |
+| TM-AUT-05 | TB2 | S | A fresh web session (a borrowed or shoulder-surfed browser) is used to pair an attacker's phone. | Pairing needs a sign-in no older than 300 s and an exact allowlisted app link; every phone pairing sends the new-device notice in its own transaction; the phone shows in the device list with revoke; sensitive routes still need a fresh in-browser step-up through a grant bound to that pairing (ADR-0032). | T-901, T-902 | Low |
 
 ### BIL: Billing (Stripe webhooks, entitlements)
 
@@ -291,7 +293,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | INB | 1 | 2 | · | 2 | · | 1 |
 | FIL | · | 2 | · | 1 | · | 1 |
 | KEY | · | · | · | 2 | · | 1 |
-| AUT | 2 | · | 1 | · | · | · |
+| AUT | 4 | · | 1 | · | · | · |
 | BIL | · | 1 | · | · | · | 1 |
 | AGT | · | · | · | 1 | · | 1 |
 | COA | · | 1 | · | 1 | · | · |

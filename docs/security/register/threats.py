@@ -160,6 +160,10 @@ THREATS = [
 ("TM-AUT-02", "AUT", "TB2", "S", "Account linking confusion: Google sign-in merges into another user's email account.",
  "Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key.", ["T-103"], "Low"),
 ("TM-AUT-03", "AUT", "TB2", "R", "User disputes enabling Auto or approving an agent send.", "Step-up MFA and an audit event for each such action; agent approvals and Auto grant and revoke events record the web session id.", ["T-103", "T-105"], "Low"),
+("TM-AUT-04", "AUT", "TB2", "S", "A refresh token stolen from a phone (a backup, a malware dump) is used to mint access tokens elsewhere.",
+ "Device-bound refresh (ADR-0032): each refresh needs a proof signed by the phone's non-exportable P-256 key, with htm, htu, iat within 60 s and a single-use jti; rotation with reuse detection revokes the family; 30-day idle and 180-day absolute limits; revoke from the device list within 30 s; hardware-backed token storage on the phone (T-910). Residual: malware running on the unlocked phone can use the key in place; T-911 may add App Attest and Play Integrity.", ["T-901", "T-910"], "Low"),
+("TM-AUT-05", "AUT", "TB2", "S", "A fresh web session (a borrowed or shoulder-surfed browser) is used to pair an attacker's phone.",
+ "Pairing needs a sign-in no older than 300 s and an exact allowlisted app link; every phone pairing sends the new-device notice in its own transaction; the phone shows in the device list with revoke; sensitive routes still need a fresh in-browser step-up through a grant bound to that pairing (ADR-0032).", ["T-901", "T-902"], "Low"),
 # --- Billing
 ("TM-BIL-01", "BIL", "TB8", "T", "Replayed or out-of-order Stripe events grant a plan or caps for free.",
  "Signature verification, event id idempotency table, entitlement recomputed from Stripe state.", ["T-508"], "Low"),

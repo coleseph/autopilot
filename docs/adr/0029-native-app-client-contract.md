@@ -4,6 +4,7 @@
 - **Date:** 2026-12-20
 - **Deciders:** lane O3 (T-733), from the mobile readiness review that cole approved (PR #286); no build now
 - **Source:** T-733 (mobile readiness review, 2026-12-20)
+- **Amended:** points 2 and 4 by [ADR-0032](0032-mobile-step-up-pairing-session.md) (T-901, 2026-12-24): step-up runs through the system browser and ends in a pairing-bound grant, and pairing needs a fresh sign-in, not step-up.
 
 ## Context
 
