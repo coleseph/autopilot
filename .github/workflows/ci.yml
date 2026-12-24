@@ -477,7 +477,9 @@ jobs:
         working-directory: apps/mobile
         env:
           APP_VARIANT: dev
-        run: pnpm exec expo prebuild --platform ios --no-install
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          (cd ios && pod install)
       - name: Unsigned simulator build
         working-directory: apps/mobile/ios
         run: |
