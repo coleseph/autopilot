@@ -143,12 +143,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
   it('lists and revokes only the caller’s devices; RLS hides other users', async () => {
     const ref = await pair(b, 'b1');
     const mine = await withUserTx(db, b, (tx) => listDevices(tx, at(1000)));
-    expect(mine.map((d) => d.pairingId)).toEqual([ref.pairingId]);
+    expect(mine.map((d) => [d.pairingId, d.audience])).toEqual([[ref.pairingId, 'extension']]);
     expect(await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)))).toBe(
-      false,
+      null,
     );
     expect(await withUserTx(db, b, (tx) => revokePairing(tx, b, ref.pairingId, at(2000)))).toBe(
-      true,
+      'extension',
     );
     expect(await withUserTx(db, b, (tx) => listDevices(tx, at(3000)))).toEqual([]);
     expect((await rotate(b, 'b1', 'b2', at(4000))).kind).toBe('invalid');
@@ -185,6 +185,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
       // A used row still answers: rotation, after the proof, decides that it is reuse.
       expect(await keyOf('m1', 'mobile')).toEqual({ pairingId: ref.pairingId, ...deviceKey });
       await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)));
+    });
+
+    it('lists a phone as a mobile device, and revoking it reports the mobile audience', async () => {
+      const ref = await pairMobile(a, 'l1');
+      const listed = await withUserTx(db, a, (tx) => listDevices(tx, at(1000)));
+      expect(listed.find((d) => d.pairingId === ref.pairingId)?.audience).toBe('mobile');
+      expect(await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)))).toBe(
+        'mobile',
+      );
+      expect(await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)))).toBe(
+        null,
+      );
     });
 
     it('a token only refreshes at its own audience', async () => {

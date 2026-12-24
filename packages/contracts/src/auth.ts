@@ -75,8 +75,13 @@ export const SessionSummary = z.object({
 });
 export type SessionSummary = z.infer<typeof SessionSummary>;
 
+/** What a paired device is: the browser extension or a phone running the app (T-901 part 3). */
+export const DeviceKind = z.enum(['extension', 'phone']);
+export type DeviceKind = z.infer<typeof DeviceKind>;
+
 export const DeviceSummary = z.object({
   pairingId: z.uuid(),
+  kind: DeviceKind,
   deviceLabel: z.string(),
   pairedAt: z.iso.datetime(),
   lastRefreshAt: z.iso.datetime(),

@@ -1,0 +1,112 @@
+{
+  "note": "Budgets are today's measured values plus 10% (T-813). Raise a limit only by adding a `raises` entry with the reason; e2e/budget.test.ts refuses a limit above baseline +10% without one. JavaScript sizes are gzip bytes of the production build; serverApiCalls counts API requests during one server render.",
+  "groups": {
+    "today": {
+      "pages": ["/(app)/page"],
+      "url": "/",
+      "baseline": {
+        "firstLoadJsBytes": 192246,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 4
+      },
+      "limits": {
+        "firstLoadJsBytes": 211471,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 5
+      }
+    },
+    "applications": {
+      "pages": ["/(app)/applications/page"],
+      "url": "/applications",
+      "baseline": {
+        "firstLoadJsBytes": 192246,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 3
+      },
+      "limits": {
+        "firstLoadJsBytes": 211471,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 4
+      }
+    },
+    "review": {
+      "pages": ["/(app)/review/[applicationId]/page"],
+      "url": "/review/{applicationId}",
+      "baseline": {
+        "firstLoadJsBytes": 193955,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 2
+      },
+      "limits": {
+        "firstLoadJsBytes": 213351,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 3
+      }
+    },
+    "answers": {
+      "pages": ["/(app)/answers/page"],
+      "url": "/answers",
+      "baseline": {
+        "firstLoadJsBytes": 192425,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 2
+      },
+      "limits": {
+        "firstLoadJsBytes": 211668,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 3
+      }
+    },
+    "inbox": {
+      "pages": ["/(app)/inbox/page"],
+      "url": "/inbox",
+      "baseline": {
+        "firstLoadJsBytes": 193955,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 2
+      },
+      "limits": {
+        "firstLoadJsBytes": 213351,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 3
+      }
+    },
+    "interviews": {
+      "pages": ["/(app)/interviews/page"],
+      "url": "/interviews",
+      "baseline": {
+        "firstLoadJsBytes": 192246,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 2
+      },
+      "limits": {
+        "firstLoadJsBytes": 211471,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 3
+      }
+    },
+    "settings": {
+      "pages": ["/(app)/settings/page"],
+      "url": "/settings",
+      "baseline": {
+        "firstLoadJsBytes": 192413,
+        "largestChunkBytes": 68038,
+        "serverApiCalls": 1
+      },
+      "limits": {
+        "firstLoadJsBytes": 211655,
+        "largestChunkBytes": 74842,
+        "serverApiCalls": 2
+      }
+    }
+  },
+  "timing": {
+    "profile": "phone 390x844, slow 4G (1.6 Mbit/s, 150 ms), CPU 4x slower, median of three loads of the fixture build",
+    "pages": {
+      "today": 3000,
+      "review": 3000,
+      "applications": 3000
+    },
+    "reason": "Measured medians were 1.5 s (Today), 1.5 s (Review) and 1.4 s (Applications) on the build machine; the budget is twice that, because CI runners differ and a flaky budget gets ignored."
+  }
+}

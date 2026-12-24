@@ -35,6 +35,7 @@ import {
   billingBlockedContent,
   exportReadyContent,
   needsYouContent,
+  newPhoneContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -461,6 +462,8 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         newSignInContent(p.browser, p.os, p.others),
       );
     },
+    'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
+      deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {
       await sendNewSignInSummary(deps, message.payload.userId, message.idempotencyKey);
     },

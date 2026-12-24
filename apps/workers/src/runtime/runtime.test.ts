@@ -436,7 +436,11 @@ describe('startWorker (ADR-0026)', () => {
     const stop = new AbortController();
     const drainOnce = vi.fn(() => Promise.resolve({ delivered: 0, failed: 0 }));
     const done = runDrainLoop({ drainOnce }, stop.signal, 60_000);
-    await new Promise((r) => setTimeout(r, 20));
+    // The first pass found nothing, so the loop is in its 60 s pause (T-814: no clock needed).
+    await vi.waitFor(() => {
+      expect(drainOnce).toHaveBeenCalledTimes(1);
+    });
+    await new Promise<void>((r) => setImmediate(r));
     stop.abort();
     await done;
     expect(drainOnce).toHaveBeenCalledTimes(1);
@@ -456,9 +460,16 @@ describe('startWorker (ADR-0026)', () => {
       stop.signal,
       60_000,
     );
-    await new Promise((r) => setTimeout(r, 20));
+    // Each notify lands while the loop is paused after a pass (T-814: wait for the pass, not a clock).
+    await vi.waitFor(() => {
+      expect(drainOnce).toHaveBeenCalledTimes(1);
+    });
+    await new Promise<void>((r) => setImmediate(r));
     wake.notify();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => {
+      expect(drainOnce).toHaveBeenCalledTimes(2);
+    });
+    await new Promise<void>((r) => setImmediate(r));
     wake.notify();
     await done;
     expect(drainOnce).toHaveBeenCalledTimes(3);
@@ -466,22 +477,24 @@ describe('startWorker (ADR-0026)', () => {
   });
 
   it('a wake that arrives during a pass is kept: the next pause returns at once', async () => {
-    const wake = createWake();
-    const never = new AbortController();
-    wake.notify();
-    const t0 = Date.now();
-    await wake.wait(60_000, never.signal);
-    expect(Date.now() - t0).toBeLessThan(1000);
-    // Consumed: the next wait sleeps its full time.
-    const timed = await Promise.race([
-      wake.wait(50, never.signal).then(() => 'slept'),
-      new Promise((r) => {
-        setTimeout(() => {
-          r('late');
-        }, 1000);
-      }),
-    ]);
-    expect(timed).toBe('slept');
+    vi.useFakeTimers();
+    try {
+      const wake = createWake();
+      const never = new AbortController();
+      wake.notify();
+      // Kept: this pause returns at once, with no time passing.
+      await wake.wait(60_000, never.signal);
+      // Consumed: the next wait sleeps its full time, and not a millisecond less.
+      let slept = false;
+      const next = wake.wait(50, never.signal).then(() => (slept = true));
+      await vi.advanceTimersByTimeAsync(49);
+      expect(slept).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await next;
+      expect(slept).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
