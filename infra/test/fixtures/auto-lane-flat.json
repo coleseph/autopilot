@@ -6370,6 +6370,7 @@
     "Secrets/email-fingerprint-key/Resource": "AWS::SecretsManager::Secret d3e046a4c7ca2439",
     "Secrets/google-oauth-client/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 52542ebaabeb83ed",
     "Secrets/google-oauth-client/Resource": "AWS::SecretsManager::Secret 94d6669b6c61af2a",
+    "Secrets/kv-key-secret/Policy/Resource": "AWS::SecretsManager::ResourcePolicy c189c56effe64646",
     "Secrets/kv-key-secret/Resource": "AWS::SecretsManager::Secret c62d5d6d0d373885",
     "Secrets/notify-hmac-key/Policy/Resource": "AWS::SecretsManager::ResourcePolicy b0e51fb6640ad076",
     "Secrets/notify-hmac-key/Resource": "AWS::SecretsManager::Secret 2ce1df8f4395a1d7",

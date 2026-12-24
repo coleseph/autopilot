@@ -8,8 +8,19 @@ import {
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 
+let installed: InMemorySpanExporter | undefined;
+
+/**
+ * Installs one in-memory tracer per test file and returns its exporter. The global provider can be
+ * set only once, so a later call (a test after tools/test/otel-setup.ts) clears and reuses it.
+ */
 export function installTestTracer(): InMemorySpanExporter {
+  if (installed !== undefined) {
+    installed.reset();
+    return installed;
+  }
   const exporter = new InMemorySpanExporter();
+  installed = exporter;
   const provider = new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
   trace.setGlobalTracerProvider(provider);
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());

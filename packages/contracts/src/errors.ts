@@ -97,3 +97,16 @@ export function compareExtensionVersions(a: string, b: string): number {
   }
   return 0;
 }
+
+/**
+ * Every `code` a warn-level security event may log (T-805 follow-up): the API error codes plus the
+ * denials that never reach a client as their own code. A closed set, so the logger can keep the
+ * field without trusting free text.
+ */
+export const SECURITY_EVENT_CODES = [
+  ...ERROR_CODES,
+  'ownership_denied',
+  'subject_mismatch',
+  'client_assertion_rejected',
+] as const;
+export type SecurityEventCode = (typeof SECURITY_EVENT_CODES)[number];
