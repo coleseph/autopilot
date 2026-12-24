@@ -1,6 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { lintTargets } from './lint.js';
+import {
+  addCounts,
+  budgetRegressions,
+  compareToBudget,
+  countWarnings,
+  lintTargets,
+  parseBudget,
+} from './lint.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -18,5 +25,54 @@ describe('split lint targets', () => {
     ]);
     const dirs = t.slice(0, -1).map((x) => x[0]);
     expect(new Set(dirs).size).toBe(dirs.length);
+  });
+});
+
+const report = (...ruleIds: (string | null)[]) => [
+  { messages: ruleIds.map((ruleId) => ({ ruleId, severity: 1 })) },
+  { messages: [{ ruleId: 'no-var', severity: 2 }] },
+];
+
+describe('lint warning budget (T-818 AC 1)', () => {
+  it('counts warnings per rule and ignores errors', () => {
+    expect(countWarnings(report('max-lines', 'max-lines', 'complexity', null))).toEqual({
+      'max-lines': 2,
+      complexity: 1,
+      '(none)': 1,
+    });
+    expect(addCounts({ a: 1 }, { a: 2, b: 1 })).toEqual({ a: 3, b: 1 });
+  });
+
+  it('fails when the count of any tracked rule rises', () => {
+    const budget = { warnings: { 'max-lines': 2, complexity: 1 } };
+    expect(compareToBudget({ 'max-lines': 2, complexity: 1 }, budget).errors).toEqual([]);
+    expect(compareToBudget({ 'max-lines': 3, complexity: 1 }, budget).errors).toHaveLength(1);
+  });
+
+  it('fails on a warning from a rule that has no budget', () => {
+    const out = compareToBudget({ 'no-console': 1 }, { warnings: {} });
+    expect(out.errors[0]).toContain('no-console: 1 warnings, the budget is 0');
+  });
+
+  it('notes a fall so the budget can be lowered', () => {
+    const out = compareToBudget({ 'max-lines': 1 }, { warnings: { 'max-lines': 2 } });
+    expect(out.errors).toEqual([]);
+    expect(out.notes[0]).toContain('down to 1 from 2');
+  });
+
+  it('lets a PR lower a budget and not raise it or add a rule', () => {
+    const base = { warnings: { 'max-lines': 2 } };
+    expect(budgetRegressions(base, { warnings: { 'max-lines': 1 } })).toEqual([]);
+    expect(budgetRegressions(base, { warnings: { 'max-lines': 3 } })[0]).toContain(
+      'raises max-lines from 2 to 3',
+    );
+    expect(budgetRegressions(base, { warnings: { 'max-lines': 2, other: 1 } })[0]).toContain(
+      'other from 0 to 1',
+    );
+  });
+
+  it('rejects a malformed budget file', () => {
+    expect(() => parseBudget('{"warnings":{"x":-1}}')).toThrow();
+    expect(parseBudget('{"warnings":{"x":1}}')).toEqual({ warnings: { x: 1 } });
   });
 });
