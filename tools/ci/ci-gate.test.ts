@@ -48,7 +48,6 @@ describe('ci-ok needs list', () => {
         'mobile-changes',
         'mobile-test',
         'mobile-android',
-        'mobile-ios',
       ].sort(),
     );
   });
