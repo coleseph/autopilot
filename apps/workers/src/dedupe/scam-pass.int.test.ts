@@ -3,7 +3,7 @@
  * scores each content once, scores an edited posting again, never flags again content a reviewer
  * cleared, and takes a flag back when an edit scores clean.
  */
-import { clearAutoFlag, type DataAccess } from '@autopilot/db';
+import type { DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -104,11 +104,9 @@ describe.skipIf(DATABASE_URL === undefined)('scam pass (CO-16 part 2)', () => {
   it('does not flag again content a reviewer cleared, but does flag an edit', async () => {
     const id = await job(SCAM, 'r1');
     await runScamPass(data);
-    const cleared = await data.withSystemTx(
-      { scope: 'posting_review', reason: 'test', traceId: randomUUID() },
-      (tx) => clearAutoFlag(tx, id),
-    );
-    expect(cleared).toBe(true);
+    // No role may run the clear function yet (see posting-auto-flag.int.test.ts); the table owner
+    // stands in for the future support action.
+    await q('UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1', [id]);
     // Force a rescore of the same content (as a scorer change would).
     await q('UPDATE jobs SET scam_scored_hash = NULL WHERE id = $1', [id]);
     await runScamPass(data);

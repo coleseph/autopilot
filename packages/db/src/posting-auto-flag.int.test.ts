@@ -8,7 +8,6 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applyAutoFlag,
-  clearAutoFlag,
   listScamCandidates,
   markScamScored,
   type AutoFlagSignal,
@@ -35,8 +34,19 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 automatic posting flag', () =
     (await tdb.pool.query<T>(text, values)).rows;
   const discovery = <T>(fn: Parameters<typeof data.withSystemTx<T>>[1]) =>
     data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
-  const review = <T>(fn: Parameters<typeof data.withSystemTx<T>>[1]) =>
-    data.withSystemTx({ scope: 'posting_review', reason: 'test', traceId: randomUUID() }, fn);
+  /** Only the table owner may run the clear (no role is granted it yet); the test plays that owner. */
+  const clearAsOwner = async (jobId: string): Promise<boolean> => {
+    const c = await tdb.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SELECT set_config('app.system_scope', 'posting_review', true)");
+      const r = await c.query('SELECT app_posting_auto_clear($1) AS r', [jobId]);
+      await c.query('COMMIT');
+      return (r.rows[0] as { r: boolean }).r;
+    } finally {
+      c.release();
+    }
+  };
   const flag = (jobId: string, hash: string, signals: readonly AutoFlagSignal[]) =>
     discovery((tx) => applyAutoFlag(tx, jobId, hash, signals));
   const row = async (jobId: string) =>
@@ -142,8 +152,8 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 automatic posting flag', () =
     await flag(j, 'h1', ['payment_request']);
     expect(await queueFor()).not.toContain(j);
 
-    expect(await review((tx) => clearAutoFlag(tx, j))).toBe(true);
-    expect(await review((tx) => clearAutoFlag(tx, j))).toBe(false);
+    expect(await clearAsOwner(j)).toBe(true);
+    expect(await clearAsOwner(j)).toBe(false);
     expect((await row(j))?.auto_cleared_at).not.toBeNull();
     expect(await queueFor()).toContain(j);
 
@@ -193,6 +203,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 automatic posting flag', () =
     for (const [scope, call, userId] of [
       ['posting_review', FLAG, null],
       ['discovery', CLEAR, null],
+      ['posting_review', CLEAR, null],
       ['discovery', FLAG, user],
       ['matching', FLAG, user],
     ] as const) {

@@ -110,7 +110,9 @@ BEGIN
   RETURN hit > 0;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app_posting_auto_clear(uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app_posting_auto_clear(uuid) TO autopilot_worker;--> statement-breakpoint
+-- Deliberately no GRANT: the system scope is caller-settable, so a worker path must never be able to
+-- clear a scam flag. Only the owner can run it until the ops CLI (staff id, ticket, audit row, per-staff
+-- limit, like support_clear_account_flag) grants it to a support-only role.--> statement-breakpoint
 COMMENT ON COLUMN "posting_report_flags"."auto_signals" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "posting_report_flags"."auto_flagged_at" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "posting_report_flags"."auto_cleared_at" IS 'class=S0 flags=';--> statement-breakpoint

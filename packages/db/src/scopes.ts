@@ -222,7 +222,9 @@ export const SYSTEM_SCOPES = {
   /**
    * Clearing an automatic scam flag on a posting (CO-16 part 2): a reviewer who decides a flagged
    * posting is fine. Calls only app_posting_auto_clear() (a SECURITY DEFINER function); the scope
-   * reads and writes no table rows. The automatic flag itself is set under `discovery`.
+   * reads and writes no table rows. No role can execute that function yet: the scope GUC is
+   * caller-settable, so it waits for a support-only staff action (staff id, ticket, audit row,
+   * per-staff limit). The automatic flag itself is set under `discovery`.
    */
   posting_review: {
     subject: 'none',
