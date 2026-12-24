@@ -1,0 +1,210 @@
+/** The GitHub REST calls the merge tools make, through `gh api`, each answer validated (T-809). */
+import { execFileSync } from 'node:child_process';
+import { z } from 'zod';
+import { verdictsIn, type Verdict } from './review.ts';
+
+const REPO = process.env['GITHUB_REPOSITORY'] ?? 'coleseph/autopilot';
+
+export function api<T>(schema: z.ZodType<T>, path: string, extra: readonly string[] = []): T {
+  const out = execFileSync('gh', ['api', `repos/${REPO}/${path}`, ...extra], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  return schema.parse(out.trim() === '' ? null : JSON.parse(out));
+}
+
+/** Every page of a list. */
+function all<T>(item: z.ZodType<T>, path: string): T[] {
+  const out: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const sep = path.includes('?') ? '&' : '?';
+    const rows = api(z.array(item), `${path}${sep}per_page=100&page=${page}`);
+    out.push(...rows);
+    if (rows.length < 100) return out;
+  }
+}
+
+const Pull = z.object({
+  number: z.number(),
+  title: z.string(),
+  body: z
+    .string()
+    .nullable()
+    .transform((b) => b ?? ''),
+  draft: z.boolean(),
+  base: z.object({ ref: z.string() }),
+  head: z.object({ sha: z.string(), repo: z.object({ full_name: z.string() }).nullable() }),
+  labels: z.array(z.object({ name: z.string() })).transform((l) => l.map((x) => x.name)),
+});
+export type Pull = z.infer<typeof Pull>;
+
+export const pullRequest = (n: number): Pull => api(Pull, `pulls/${n}`);
+export const openPulls = (): Pull[] => all(Pull, 'pulls?state=open&base=main');
+export const fromThisRepo = (p: Pull): boolean => p.head.repo?.full_name === REPO;
+
+const Issue = z.object({
+  body: z.string().nullable(),
+  created_at: z.string(),
+  author_association: z.string(),
+});
+const Review = z.object({
+  body: z.string().nullable(),
+  submitted_at: z.string().optional(),
+  author_association: z.string(),
+});
+
+export function verdicts(n: number): Verdict[] {
+  return verdictsIn([
+    ...all(Issue, `issues/${n}/comments`).map((c) => ({
+      body: c.body ?? '',
+      at: c.created_at,
+      association: c.author_association,
+    })),
+    ...all(Review, `pulls/${n}/reviews`).map((c) => ({
+      body: c.body ?? '',
+      at: c.submitted_at ?? '',
+      association: c.author_association,
+    })),
+  ]);
+}
+
+const Runs = z.object({
+  check_runs: z.array(
+    z.object({
+      id: z.number(),
+      name: z.string(),
+      status: z.string(),
+      conclusion: z.string().nullable(),
+      app: z.object({ slug: z.string() }).nullable(),
+      details_url: z.string().nullable(),
+    }),
+  ),
+});
+
+function newest(
+  sha: string,
+  name: string,
+  app: string,
+): z.infer<typeof Runs>['check_runs'][number] | undefined {
+  const { check_runs } = api(
+    Runs,
+    `commits/${sha}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest&per_page=100`,
+  );
+  return check_runs
+    .filter((r) => r.app?.slug === app)
+    .sort((a, b) => a.id - b.id)
+    .at(-1);
+}
+
+/** The newest result of a check on a commit: its conclusion, `pending`, or `missing`. */
+export function checkResult(sha: string, name: string, app = 'github-actions'): string {
+  const last = newest(sha, name, app);
+  if (last === undefined) return 'missing';
+  return last.status === 'completed' ? (last.conclusion ?? 'missing') : 'pending';
+}
+
+/** Runs the failed jobs of a check's workflow run again, at most three times. False when it did not. */
+export function rerunFailed(sha: string, name: string): boolean {
+  const id = /\/actions\/runs\/(\d+)/u.exec(
+    newest(sha, name, 'github-actions')?.details_url ?? '',
+  )?.[1];
+  if (id === undefined) return false;
+  const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
+  if (run.run_attempt > 3) return false;
+  api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
+  return true;
+}
+
+const Workflow = z.object({
+  workflow_runs: z.array(z.object({ conclusion: z.string().nullable() })),
+});
+
+/** The conclusion of the last finished `ci` run on main (cancelled runs say nothing). */
+export function mainResult(): string {
+  const { workflow_runs } = api(
+    Workflow,
+    'actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20',
+  );
+  return workflow_runs.find((r) => r.conclusion !== 'cancelled')?.conclusion ?? 'missing';
+}
+
+export function squashMerge(p: Pull): void {
+  // Right after another merge GitHub answers "Base branch was modified" for a few seconds.
+  for (let tries = 1; ; tries += 1) {
+    try {
+      api(z.object({ merged: z.literal(true) }), `pulls/${p.number}/merge`, [
+        '-X',
+        'PUT',
+        '-f',
+        'merge_method=squash',
+        '-f',
+        `sha=${p.head.sha}`,
+        '-f',
+        `commit_title=${p.title} (#${p.number})`,
+      ]);
+      return;
+    } catch (e) {
+      if (tries === 3) throw e;
+      execFileSync('sleep', [process.env['MERGE_RETRY_SECONDS'] ?? '5']);
+    }
+  }
+}
+
+export function dispatch(workflow: string, ref = 'main'): void {
+  api(z.null(), `actions/workflows/${workflow}/dispatches`, ['-X', 'POST', '-f', `ref=${ref}`]);
+}
+
+const Run = z.object({ id: z.number(), status: z.string(), conclusion: z.string().nullable() });
+export type Run = z.infer<typeof Run>;
+
+/** The newest run of a workflow on a commit. */
+export function runOf(workflow: string, sha: string): Run | undefined {
+  const { workflow_runs } = api(
+    z.object({ workflow_runs: z.array(Run) }),
+    `actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`,
+  );
+  return workflow_runs.sort((a, b) => a.id - b.id).at(-1);
+}
+
+export function cancelRun(id: number): void {
+  try {
+    api(z.unknown(), `actions/runs/${id}/cancel`, ['-X', 'POST']);
+  } catch {
+    // It finished in the meantime.
+  }
+}
+
+export function createBranch(name: string, sha: string): void {
+  api(z.unknown(), 'git/refs', ['-X', 'POST', '-f', `ref=refs/heads/${name}`, '-f', `sha=${sha}`]);
+}
+
+export function deleteBranch(name: string): void {
+  api(z.unknown(), `git/refs/heads/${name}`, ['-X', 'DELETE']);
+}
+
+/** Merges a commit into a branch on GitHub's side. The new commit, or undefined when it conflicts. */
+export function mergeInto(branch: string, sha: string, message: string): string | undefined {
+  try {
+    return api(z.object({ sha: z.string() }), 'merges', [
+      '-X',
+      'POST',
+      '-f',
+      `base=${branch}`,
+      '-f',
+      `head=${sha}`,
+      '-f',
+      `commit_message=${message}`,
+    ]).sha;
+  } catch {
+    return undefined;
+  }
+}
+
+export function comments(n: number): string[] {
+  return all(Issue, `issues/${n}/comments`).map((c) => c.body ?? '');
+}
+
+export function comment(n: number, body: string): void {
+  api(z.object({ id: z.number() }), `issues/${n}/comments`, ['-X', 'POST', '-f', `body=${body}`]);
+}
