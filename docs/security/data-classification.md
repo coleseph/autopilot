@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-102 tables, 1129 columns: 5 S3, 73 S2, 648 S1, 403 S0.
+105 tables, 1148 columns: 5 S3, 74 S2, 649 S1, 420 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -122,6 +122,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
+| [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
+| [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
+| [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
 
 ## 3. Columns by table
@@ -2036,6 +2039,52 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 | `action` | S0 |  |  |
 | `detail` | S1 |  | closed-list reasons and hashed identifiers only |
 | `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### user_audit_salts
+
+Owner **system** · RLS **no** · item T-112 · retention: deleted with the user (cascade)
+
+Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator role inside app_audit_export_*; erased with the account so the locked copy cannot be linked back.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table |
+| `salt` | S2 | N | random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### audit_export_cursor
+
+Owner **system** · RLS **no** · item T-112 · retention: kept
+
+Position of the audit export per stream (CO-20). No user data; the worker moves it only through app_audit_export_advance.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stream` | S0 |  | audit \| staff |
+| `seq` | S0 |  | fence: advance succeeds only from the expected value |
+| `after_created_at` | S0 |  |  |
+| `after_id` | S0 |  |  |
+| `last_sha256` | S0 |  | hash of the last exported object (the prev_sha256 chain) |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### audit_export_days
+
+Owner **system** · RLS **no** · item T-112 · retention: kept
+
+Exported row counts per day for the daily reconciliation (CO-20).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stream` | S0 |  |  |
+| `day` | S0 |  | UTC day |
+| `row_count` | S0 |  | rows exported for the day |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

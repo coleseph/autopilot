@@ -24,6 +24,8 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runDedupePass: 'discovery.dedupe',
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
+  runAuditExport: 'audit.export',
+  runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',
   reconcileBilling: 'billing.reconcile',
   reportMeterUsage: 'billing.meter_report',

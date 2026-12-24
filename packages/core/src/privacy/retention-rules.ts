@@ -462,6 +462,21 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'user_audit_salts',
+    register: 'deleted with the user (cascade)',
+    rule: { kind: 'with_parent', parent: 'users' },
+  },
+  {
+    table: 'audit_export_cursor',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row per export stream; holds no user data' },
+  },
+  {
+    table: 'audit_export_days',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'per-day exported counts for the reconciliation; no user data' },
+  },
+  {
     table: 'llm_batches',
     register: '30 days',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
