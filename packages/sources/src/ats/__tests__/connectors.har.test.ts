@@ -141,7 +141,7 @@ describe('Greenhouse', () => {
     const d = full && greenhouseConnector.formDetail?.(full);
     expect(d?.ats).toBe('greenhouse');
     // Unparsed, so the adapter sees compliance and demographic questions the summary drops.
-    expect(d?.json).toMatchObject({ questions: expect.any(Array) });
+    expect(Array.isArray((d?.json as { questions?: unknown }).questions)).toBe(true);
     expect(Object.keys(d?.json as object)).toEqual(
       expect.arrayContaining(['demographic_questions']),
     );
