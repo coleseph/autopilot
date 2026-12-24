@@ -271,7 +271,7 @@ export function loadBootConfig(env: RawEnv = process.env): BootConfig {
 
 /** The HTTP subset buildApp needs. */
 export function httpConfig(cfg: BootConfig): Config {
-  return ConfigSchema.parse({
+  const http = ConfigSchema.parse({
     ENV: cfg.ENV,
     HOST: cfg.HOST,
     PORT: String(cfg.PORT),
@@ -279,4 +279,9 @@ export function httpConfig(cfg: BootConfig): Config {
     WEB_ORIGIN: cfg.WEB_ORIGIN,
     EXTENSION_ORIGIN: cfg.EXTENSION_ORIGIN,
   });
+  // Already parsed by the boot schema (the same VersionedKeys), so it is passed on as is. Without
+  // it the API ignores every web assertion and all visitors share one address (T-802, T-810).
+  return cfg.CLIENT_ASSERTION_KEYS === undefined
+    ? http
+    : { ...http, CLIENT_ASSERTION_KEYS: cfg.CLIENT_ASSERTION_KEYS };
 }

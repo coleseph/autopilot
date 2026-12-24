@@ -73,6 +73,14 @@ describe('loadBootConfig (T-701)', () => {
     expect(httpConfig(staging)).toMatchObject({ ENV: 'staging', PORT: 8080 });
   });
 
+  it('T-810: hands the client-assertion keys to the HTTP layer, which verifies the web assertion', () => {
+    // Found by T-810 journey 2: httpConfig dropped them, so a deployed API ignored every assertion
+    // (reason no_keys) and all visitors shared the web task's rate and lockout bucket (F-27).
+    const http = httpConfig(loadBootConfig(STAGING_ENV));
+    expect(http.CLIENT_ASSERTION_KEYS?.map((k) => k.version)).toEqual([1]);
+    expect(http.CLIENT_ASSERTION_KEYS?.[0]?.key).toHaveLength(32);
+  });
+
   it('refuses prod until the shared KV store and the KMS signer exist, and never takes a PEM', () => {
     expect(issues(PROD_ENV)).toEqual([
       { path: 'ENV', message: 'prod needs the shared KV store (T-709)' },
