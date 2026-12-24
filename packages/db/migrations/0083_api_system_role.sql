@@ -42,23 +42,17 @@ CREATE POLICY deletion_requests_api_account_deletion ON deletion_requests
   USING (app_current_system_scope() = 'account_deletion' AND user_id = app_current_user_id())
   WITH CHECK (app_current_system_scope() = 'account_deletion' AND user_id = app_current_user_id());
 
--- billing_sync: Stripe-driven plan and card state for one user.
-GRANT SELECT, INSERT, UPDATE, DELETE ON billing_customers TO autopilot_api_system;
+-- billing_sync: the API links a user's Stripe customer id and reads it back (linkBillingCustomer,
+-- loadBillingCustomerId). Plan, subscription and card state stay worker-written (TM-BIL-02).
+GRANT SELECT, INSERT ON billing_customers TO autopilot_api_system;
 CREATE POLICY billing_customers_api_sync ON billing_customers
   FOR ALL TO autopilot_api_system
   USING (app_current_system_scope() = 'billing_sync' AND user_id = app_current_user_id())
   WITH CHECK (app_current_system_scope() = 'billing_sync' AND user_id = app_current_user_id());
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON payment_fingerprints TO autopilot_api_system;
-CREATE POLICY payment_fingerprints_api_sync_write ON payment_fingerprints
-  FOR ALL TO autopilot_api_system
-  USING (app_current_system_scope() = 'billing_sync' AND user_id = app_current_user_id())
-  WITH CHECK (app_current_system_scope() = 'billing_sync' AND user_id = app_current_user_id());
-
-GRANT SELECT ON billing_card_exceptions TO autopilot_api_system;
-CREATE POLICY billing_card_exceptions_api_sync_read ON billing_card_exceptions
-  FOR SELECT TO autopilot_api_system
-  USING (app_current_system_scope() = 'billing_sync' AND user_id = app_current_user_id());
+-- The webhook records each Stripe event once (recordStripeEvent, ON CONFLICT DO NOTHING). The table
+-- is global and has no RLS; it holds only an event id, type, payload hash and customer id.
+GRANT SELECT, INSERT ON stripe_webhook_events TO autopilot_api_system;
 
 -- Subjectless scopes write their `system_scope.use` row (and auth events) with no user.
 CREATE POLICY audit_events_api_system_insert ON audit_events
@@ -75,6 +69,4 @@ CREATE POLICY audit_events_api_system_insert ON audit_events
 -- role already holds (app_contact_*, app_gmail_mailbox_owner) are inherited.
 GRANT EXECUTE ON FUNCTION app_auth_user_id(text) TO autopilot_api_system;
 GRANT EXECUTE ON FUNCTION app_billing_customer_user(text) TO autopilot_api_system;
-GRANT EXECUTE ON FUNCTION app_card_active_elsewhere(bytea, uuid) TO autopilot_api_system;
-GRANT EXECUTE ON FUNCTION app_card_active_elsewhere(bytea[], uuid) TO autopilot_api_system;
 GRANT EXECUTE ON FUNCTION notify_unsubscribe(bytea, text) TO autopilot_api_system;

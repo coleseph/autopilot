@@ -8,15 +8,16 @@ import { randomUUID } from 'node:crypto';
 import { entitlementsFor, FREE_ENTITLEMENTS } from '@autopilot/core';
 import {
   cardActiveElsewhere,
-  createDataAccess,
   saveBillingState,
   type DataAccess,
+  type DataAccessHandle,
 } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -49,6 +50,8 @@ async function pgError(p: Promise<unknown>): Promise<string> {
 describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real Postgres)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  // Plan, subscription and card state are written by the workers (TM-BIL-02), never the API login.
+  let worker: DataAccessHandle;
   let app: FastifyInstance;
   const q = <T extends object = Record<string, unknown>>(text: string, args: unknown[] = []) =>
     tdb.pool.query<T>(text, args);
@@ -80,7 +83,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
   };
 
   const syncPro = (user: string, status = 'active') =>
-    data.withSystemTx(
+    worker.withSystemTx(
       { scope: 'billing_sync', userId: user, reason: 'test sync', traceId: TRACE },
       (tx) => {
         const now = new Date();
@@ -107,7 +110,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href, max: 6 });
+    data = await loginDataAccess(tdb, 'app', { max: 6 });
+    worker = await loginDataAccess(tdb, 'worker');
     for (const [id, n] of [
       [U, 'u'],
       [V, 'v'],
@@ -156,6 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
   afterAll(async () => {
     await app.close();
     await data.close();
+    await worker.close();
     await tdb.drop();
   });
 
@@ -227,7 +232,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
   it('S1: one active subscription per card fingerprint, across users', async () => {
     const hmac = Buffer.from('f'.repeat(64), 'hex');
     const put = (user: string, sub: string) =>
-      data.withSystemTx(
+      worker.withSystemTx(
         { scope: 'billing_sync', userId: user, reason: 'test fingerprint', traceId: TRACE },
         (tx) =>
           tx.execute(sql`
@@ -238,7 +243,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
     expect(await pgError(put(V, 'sub_fp_v'))).toMatch(/payment_fingerprints_active_key/);
     // Another user's session sees no foreign rows; it gets only a yes/no from the definer function.
     const asV = <T>(fn: Parameters<DataAccess['withSystemTx']>[1]) =>
-      data.withSystemTx(
+      worker.withSystemTx(
         { scope: 'billing_sync', userId: V, reason: 'test fingerprint', traceId: TRACE },
         fn,
       ) as Promise<T>;
