@@ -6,7 +6,7 @@ import { createTestAuth } from './auth-helpers';
 import { demoTable, R1, testApp, USER_A, USER_B } from './helpers';
 
 describe('authorization matrix', () => {
-  it('every route x {owner, other, anonymous, extension} (real route table)', async () => {
+  it('every route x {owner, other, anonymous, extension, mobile} (real route table)', async () => {
     // Resources the fixtures point at belong to USER_A: a provider session and a paired device.
     const auth = createTestAuth();
     auth.provider.sessions.set(R1, {
