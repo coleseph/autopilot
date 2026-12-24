@@ -1,8 +1,13 @@
 /** T-210 part 6: export request, status and download on real Postgres (design 2.1). */
 import { exportArchiveRef, exportObjectKey } from '@autopilot/core';
 import { UserKey } from '@autopilot/crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Bucket, ObjectStore } from '../files/ports';
@@ -49,10 +54,7 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'privacy', { max: 4 });
     for (const id of [a, b])
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,

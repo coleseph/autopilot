@@ -1,7 +1,12 @@
 /** T-209 voice profile API against real Postgres 16 (RLS, one row per user). Skipped when DATABASE_URL is unset. */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
@@ -32,7 +37,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-209 voice profile (real Postgres)
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
