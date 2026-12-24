@@ -44,8 +44,8 @@ describe('cancelling a deletion after every session was revoked', () => {
     const seen: (string | null | undefined)[] = [];
     const privacy: PrivacyService = {
       ...fakePrivacy,
-      requestDeletion: (_userId, keepSessionId) => {
-        seen.push(keepSessionId);
+      requestDeletion: (_userId, keep) => {
+        seen.push(keep?.sessionId);
         return Promise.resolve({ status: 'scheduled', requestedAt: null, scheduledFor: null });
       },
     };
