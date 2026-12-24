@@ -542,6 +542,12 @@ table("notifications", "Platform", "user", "T-509", "90 days", U(
     ("dedupe_key", "S1"), ("sent_at", "S1")))
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
     ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
+table("email_fingerprints", "Platform", "user", "T-510", "with the user; a contact row with its profile", U(
+    ("kind", "S1", "", "account | contact"),
+    ("source_id", "S1", "", "profile id for a contact row; null for the account email"),
+    ("canon_hmac", "S2", "H", "HMAC-SHA-256 under K_email_fp of the canonical email; the address is never stored"),
+    ("key_version", "S0", "", "K_email_fp version; rows are compared only within one version")),
+    analytics=False, note="CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_elsewhere().")
 table("notification_unsubscribe_tokens", "Platform", "system", "T-717", "with the user (deleted with the account)", [
     ("id", "S0", "", "uuid v7"), ("user_id", "S1", "", "FK; reached only through the notify_* definer functions"),
     ("token_hash", "S2", "H", "HMAC-SHA-256 under K_notify of the derived token; the token is never stored"),

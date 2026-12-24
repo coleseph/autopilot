@@ -43,6 +43,7 @@ describe('composeApi guards (T-701)', () => {
       'local-kms',
       'fake-auth',
       'ephemeral-signing-key',
+      'ephemeral-email-fingerprint-key',
       'memory-object-store',
       'ephemeral-contact-key',
       'ephemeral-notify-key',

@@ -45,6 +45,9 @@ export const SAFE_KEYS = [
   // of SHA-256 over the normalized host (never the host itself).
   'vendor',
   'hostHash',
+  // CO-24: email.reuse, a pair of kinds and a count bucket.
+  'pair',
+  'bucket',
   // CO-20: audit.export.* events carry the stream (audit | staff).
   'stream',
 ] as const;

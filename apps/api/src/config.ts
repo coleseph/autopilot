@@ -139,6 +139,8 @@ export const BootSchema = ConfigSchema.extend({
   CONTACT_KEYS: optional(ContactKeys),
   /** K_notify (T-717): unsubscribe tokens and email suppression hashes, every retained version. */
   NOTIFY_KEYS: optional(VersionedKeys),
+  /** K_email_fp (CO-24): fingerprints of account and contact emails, every retained version. */
+  EMAIL_FINGERPRINT_KEYS: optional(VersionedKeys),
 });
 export type BootConfig = Readonly<z.output<typeof BootSchema>>;
 
@@ -170,6 +172,7 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'AUTH_SIGNING_KEY_PEM',
   'CONTACT_KEYS',
   'NOTIFY_KEYS',
+  'EMAIL_FINGERPRINT_KEYS',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';
