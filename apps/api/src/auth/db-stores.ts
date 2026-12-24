@@ -4,6 +4,8 @@ import { uuidv7 } from '@autopilot/crypto';
 import {
   auditEvents,
   createPairing,
+  enqueueOutbox,
+  recordSignInDevice,
   insertUser,
   isPairingActive,
   keyedHash,
@@ -17,6 +19,8 @@ import {
   type DataAccess,
   type Hmac,
 } from '@autopilot/db';
+import { injectCarrier } from '@autopilot/observability';
+import type { DeviceStore } from './devices.js';
 import { REFRESH_IDLE_MS, REFRESH_ABSOLUTE_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
@@ -132,4 +136,48 @@ export function createDbExtensionVersionGate(access: DataAccess): ExtensionVersi
   return createExtensionVersionGate(() =>
     access.withGlobalReadTx((tx) => getExtensionMinVersion(tx)),
   );
+}
+
+/**
+ * Known devices and their notice (T-510 CO-21 D3, D6). The device row and the outbox message share
+ * one user transaction: if the outbox write fails, the sign-in fails, so no notice is skipped.
+ */
+export function createDbDeviceStore(access: DataAccess): DeviceStore {
+  return {
+    recordSignIn(input) {
+      return access.withUserTx(input.userId, async (tx) => {
+        const outcome = await recordSignInDevice(tx, {
+          userId: input.userId,
+          deviceHash: input.deviceHash,
+          signUp: input.signUp,
+          now: input.now,
+        });
+        const trace = injectCarrier();
+        if (outcome.kind === 'notify')
+          await enqueueOutbox(tx, {
+            userId: input.userId,
+            topic: 'notify.new_sign_in',
+            payload: {
+              userId: input.userId,
+              browser: input.browser,
+              os: input.os,
+              signedInAtMs: input.now.getTime(),
+              others: outcome.others,
+              ...(trace ? { trace } : {}),
+            },
+            idempotencyKey: `new_sign_in:${input.userId}:${randomUUID()}`,
+          });
+        if (outcome.kind === 'held')
+          // One summary per window end: every device held in the same window shares the key.
+          await enqueueOutbox(tx, {
+            userId: input.userId,
+            topic: 'notify.new_sign_in_summary',
+            payload: { userId: input.userId, ...(trace ? { trace } : {}) },
+            idempotencyKey: `new_sign_in:summary:${input.userId}:${String(outcome.windowEndsAt.getTime())}`,
+            availableAt: outcome.windowEndsAt,
+          });
+        return outcome.kind;
+      });
+    },
+  };
 }

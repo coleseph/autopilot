@@ -28,6 +28,7 @@ export { createPool, type PoolOptions } from './client.js';
 export {
   flushHeldDevices,
   KNOWN_DEVICES_CAP,
+  countHeldDevices,
   listKnownDevices,
   NEW_DEVICE_NOTICES_PER_HOUR,
   NEW_DEVICE_WINDOW_MS,
