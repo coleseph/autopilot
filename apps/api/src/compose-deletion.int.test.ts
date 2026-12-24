@@ -6,12 +6,15 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { composeApi, type ComposedApi } from './compose';
 import { loadBootConfig } from './config';
 import { FakeProvider } from './auth/fake-provider';
 import { completePairing, refresh, startPairing, verifyAccessToken } from './auth/extension-tokens';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const k = (name: string) => `${name}-`.padEnd(40, 'k');
 const IDP = 'user_t803';
 

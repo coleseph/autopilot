@@ -10,12 +10,15 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { DeletionDeps } from './deletion.js';
 import { createMemoryDeletionLedger } from './ledger.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { registerAccountDeletion, scheduleDueDeletions, deletionWorkflowId } from './workflow.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('account deletion workflow (T-210)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

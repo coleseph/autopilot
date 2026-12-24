@@ -7,9 +7,9 @@
  */
 import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
 import { readOpsSnapshot, type DataAccess, type OpsSnapshot } from '@autopilot/db';
-import { currentTraceId, defineGauge } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { defineGauge } from '@autopilot/observability';
 
+import { currentOrigin } from '@autopilot/observability';
 /**
  * The job runs on whichever general task holds its lease, so a value is reported for 90 s (one
  * period and a half) and then dropped: a task that lost the lease stops reporting its old numbers,
@@ -83,7 +83,7 @@ export async function runOpsSnapshot(deps: OpsSnapshotDeps): Promise<OpsSnapshot
     {
       scope: 'ops_metrics',
       reason: 'read operations gauges',
-      traceId: currentTraceId() ?? randomUUID(),
+      trace: currentOrigin(),
     },
     (tx) => readOpsSnapshot(tx),
   );

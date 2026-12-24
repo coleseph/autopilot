@@ -1,6 +1,9 @@
 import type { OnboardingView } from '@autopilot/contracts';
 import { ActionForm, Badge, Card, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import { ConsentNotice } from '../../../components/consent-notice.js';
+import { ConsentChoice, Disclosure } from '../../../components/ai-consent.js';
+import { loadAiConsent } from '../../../lib/ai-consent-api.js';
 import { loadOnboarding } from '../../../lib/onboarding-api.js';
 import {
   FAILURE_TEXT,
@@ -40,6 +43,19 @@ function Outcome({
   );
 }
 
+/** The consent step: the disclosure and two equal choices. Either one finishes the step (D5). */
+async function ConsentStep() {
+  const res = await loadAiConsent(await serverDeps());
+  if (!res.ok) return <p role="alert">{FAILURE_TEXT[res.reason]}</p>;
+  return (
+    <>
+      <p>{STEP_COPY.ai_consent.what}</p>
+      <Disclosure view={res.value} />
+      <ConsentChoice view={res.value} returnTo="/onboarding" />
+    </>
+  );
+}
+
 function StepCard({ s }: { s: Step }) {
   const copy = STEP_COPY[s.id];
   const current = s.status === 'current';
@@ -49,7 +65,9 @@ function StepCard({ s }: { s: Step }) {
         <h2>
           {s.label} <Badge>{STATUS_LABEL[s.status]}</Badge>
         </h2>
-        {current ? (
+        {current && s.id === 'ai_consent' ? (
+          <ConsentStep />
+        ) : current ? (
           <>
             <p>{copy.what}</p>
             <p>
@@ -67,7 +85,12 @@ function StepCard({ s }: { s: Step }) {
   );
 }
 
-export default async function OnboardingPage() {
+interface Props {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function OnboardingPage({ searchParams }: Props) {
+  const q = await searchParams;
   const res = await loadOnboarding(await serverDeps());
   if (!res.ok) {
     return (
@@ -85,6 +108,7 @@ export default async function OnboardingPage() {
       />
       {/* The step that was just recorded stops being current and its form goes away, so the
           result is announced here, where the page re-renders in place. */}
+      <ConsentNotice code={q.consent} />
       <p role="status">{progressText(res.value)}.</p>
       <ol aria-label="Steps">
         {res.value.steps.map((s) => (

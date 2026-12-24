@@ -48,13 +48,13 @@ import {
   type Embedder,
   type Gateway,
 } from '@autopilot/llm-gateway';
-import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { upgradeForProfile } from '../enrich/upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
+import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
 export const TITLE_RECALL = 300;
 export const VECTOR_RECALL = 200;
@@ -177,7 +177,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         scope: 'workflow_step',
         userId: input.userId,
         reason: `workflow ${DBOS.workflowID ?? ''} match_profile.${name}`.trim(),
-        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+        trace: currentOrigin(),
       },
       fn,
     );

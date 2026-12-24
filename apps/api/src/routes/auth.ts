@@ -32,6 +32,7 @@ import {
   presentedDeviceId,
 } from '../auth/devices.js';
 import { decideLink } from '../auth/linking.js';
+import { endReplacedHandoffSession } from '../auth/mobile-handoff.js';
 import type { AuthServices } from '../auth/services.js';
 import {
   mintGrantCookie,
@@ -51,6 +52,10 @@ interface SignInState {
   readonly n: string;
   /** Present for a step-up re-authentication: the user who must come back. */
   readonly su?: string;
+  /** The session this sign-in creates belongs to a phone hand-off and ends after it (T-902). */
+  readonly mf?: true;
+  /** A hand-off session this step-up re-auth replaces; revoked once the new one is set (T-902). */
+  readonly ms?: string;
   readonly exp: number;
 }
 
@@ -127,6 +132,15 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       const state: SignInState = {
         n: randomBytes(18).toString('base64url'),
         ...(ctx.query.stepUp && ctx.principal ? { su: ctx.principal.userId } : {}),
+        // Only a hand-off that found no session marks the new one, and a step-up re-auth inside such
+        // a session keeps the mark. A session the user already had is never ended (T-901 2.3).
+        ...((ctx.query.flow === 'mobile' && !ctx.principal) ||
+        (ctx.query.stepUp && ctx.principal?.mobileFlow)
+          ? { mf: true as const }
+          : {}),
+        ...(ctx.query.stepUp && ctx.principal?.mobileFlow && ctx.principal.sid
+          ? { ms: ctx.principal.sid }
+          : {}),
         exp: Math.floor(svc.now() / 1000) + STATE_TTL_S,
       };
       ctx.setCookie(COOKIE.state, signPayload(svc.secrets.contextKey, state), {
@@ -206,9 +220,17 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         seen: nowS,
         ca: nowS,
         ...(linkPending ? { lp: true as const } : {}),
+        ...(state.mf ? { mf: true as const } : {}),
       };
       const c = contextCookie(svc, webCtx);
       ctx.setCookie(c.name, c.value, c.options);
+      // The hand-off session this re-auth replaced has no cookie left; end it at the provider too.
+      if (state.ms !== undefined && state.ms !== sid)
+        await endReplacedHandoffSession(svc, {
+          userId,
+          replacedSid: state.ms,
+          traceId: ctx.traceId,
+        });
       const csrf = csrfCookie(svc, sid);
       ctx.setCookie(csrf.name, csrf.value, csrf.options);
       await svc.audit.record({
@@ -317,6 +339,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         wu: actor.idpUserId,
         seen: Math.floor(s().now() / 1000),
         ca: ctx.principal?.authTime ?? Math.floor(s().now() / 1000),
+        ...(ctx.principal?.mobileFlow ? { mf: true as const } : {}),
       });
       ctx.setCookie(c.name, c.value, c.options);
       await s().audit.record({

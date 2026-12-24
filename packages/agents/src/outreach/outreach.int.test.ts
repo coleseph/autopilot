@@ -17,12 +17,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runAgent, type AgentStep } from '../runner.js';
 import { approveAction, createDbRunStore } from '../service.js';
 import { createOutreachRecorder } from './audit.js';
 import { createContactSuppression, markContactSuppressed, recordOptOut } from './suppression.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const KEY1 = { version: 1, key: Buffer.from('a'.repeat(32)) };
 const KEY2 = { version: 2, key: Buffer.from('b'.repeat(32)) };
 const FACT = '00000000-0000-4000-8000-0000000000aa';

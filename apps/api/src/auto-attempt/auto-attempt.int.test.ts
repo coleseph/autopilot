@@ -108,7 +108,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     });
     const token = newAttemptToken(user);
     await worker.withSystemTx(
-      { scope: 'workflow_step', userId: user, reason: 'test', traceId: 't1' },
+      { scope: 'workflow_step', userId: user, reason: 'test', trace: testTraceOrigin() },
       (tx) => issueAttempt(tx, { userId: user, applicationId: appId, targetHost: HOST, token }),
     );
     return { appId, token: token.token, attemptId: token.attemptId };
@@ -172,7 +172,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         )
       )[0]?.id ?? '';
     await worker.withSystemTx(
-      { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
+      { scope: 'application_runner', userId: A, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         recordFormSchema(tx, {
           jobId,

@@ -90,9 +90,8 @@ describe('Today streams and loads in parallel (T-725)', () => {
       // before any data call starts, and each section is its own Suspense boundary.
       expect(calls + pipelineCalls + insightCalls).toBe(0);
       const boundaries = flatten(page).filter((n) => n.type === Suspense);
-      expect(boundaries).toHaveLength(3);
-      for (const b of boundaries) expect(b.props.fallback).toBeTruthy();
-
+      expect(boundaries).toHaveLength(4); // three data sections and the consent sheet (T-924)
+      expect(boundaries.filter((b) => !b.props.fallback)).toHaveLength(1); // only the sheet has none
       const stream = await renderToReadableStream(page);
       let ready = false;
       void stream.allReady.then(() => (ready = true));

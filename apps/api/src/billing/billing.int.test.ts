@@ -30,9 +30,9 @@ import { signPayload } from '@autopilot/billing';
 import { createBillingService } from './service';
 import { createStripeWebhook } from './webhook';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const U = randomUUID();
 const V = randomUUID();
-const TRACE = 'a'.repeat(32);
 const SECRET = 'whsec_test_t508';
 const logs: Record<string, unknown>[] = [];
 
@@ -84,7 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
 
   const syncPro = (user: string, status = 'active') =>
     worker.withSystemTx(
-      { scope: 'billing_sync', userId: user, reason: 'test sync', traceId: TRACE },
+      { scope: 'billing_sync', userId: user, reason: 'test sync', trace: testTraceOrigin() },
       (tx) => {
         const now = new Date();
         const subs = [
@@ -233,7 +233,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
     const hmac = Buffer.from('f'.repeat(64), 'hex');
     const put = (user: string, sub: string) =>
       worker.withSystemTx(
-        { scope: 'billing_sync', userId: user, reason: 'test fingerprint', traceId: TRACE },
+        {
+          scope: 'billing_sync',
+          userId: user,
+          reason: 'test fingerprint',
+          trace: testTraceOrigin(),
+        },
         (tx) =>
           tx.execute(sql`
             INSERT INTO payment_fingerprints (user_id, stripe_subscription_id, fingerprint_hmac, active)
@@ -244,7 +249,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
     // Another user's session sees no foreign rows; it gets only a yes/no from the definer function.
     const asV = <T>(fn: Parameters<DataAccess['withSystemTx']>[1]) =>
       worker.withSystemTx(
-        { scope: 'billing_sync', userId: V, reason: 'test fingerprint', traceId: TRACE },
+        { scope: 'billing_sync', userId: V, reason: 'test fingerprint', trace: testTraceOrigin() },
         fn,
       ) as Promise<T>;
     const seen = await asV<{ rows: unknown[] }>((tx) =>
@@ -396,14 +401,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 plans and entitlements (real 
       'cus_T508U',
     ]);
     const own = await data.withSystemTx(
-      { scope: 'billing_sync', userId: V, reason: 'test customer', traceId: TRACE },
+      { scope: 'billing_sync', userId: V, reason: 'test customer', trace: testTraceOrigin() },
       (tx) => tx.execute<{ user_id: string }>(sql`SELECT user_id FROM billing_customers`),
     );
     expect(own.rows.every((r) => r.user_id === V)).toBe(true);
     expect(own.rows.map((r) => r.user_id)).not.toContain(U);
     const lookup = (customer: string) =>
       data.withSystemTx(
-        { scope: 'billing_customer_lookup', reason: 'test lookup', traceId: TRACE },
+        { scope: 'billing_customer_lookup', reason: 'test lookup', trace: testTraceOrigin() },
         async (tx) => {
           const direct = await tx.execute(sql`SELECT user_id FROM billing_customers`);
           expect(direct.rows).toEqual([]);

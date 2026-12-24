@@ -6,9 +6,9 @@
  */
 import { PURGE_SKIPPED, RETENTION_RULES, purgeSpecs, purgeStatement } from '@autopilot/core';
 import { runPurgeStatement, type DataAccess } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { writeAudit } from '@autopilot/observability';
 
+import { currentOrigin } from '@autopilot/observability';
 export const PURGE_BATCH_SIZE = 5000;
 /** Stops one run from monopolising a worker; the next run continues. */
 export const MAX_BATCHES_PER_TABLE = 200;
@@ -31,8 +31,8 @@ export async function runRetentionPurge(
 ): Promise<PurgeSummary> {
   const batchSize = options.batchSize ?? PURGE_BATCH_SIZE;
   const maxBatches = options.maxBatches ?? MAX_BATCHES_PER_TABLE;
-  const traceId = currentTraceId() ?? randomUUID();
-  const request = { scope: 'retention_purge' as const, traceId };
+  const trace = currentOrigin();
+  const request = { scope: 'retention_purge' as const, trace };
   const purged: TablePurgeResult[] = [];
 
   for (const spec of purgeSpecs(RETENTION_RULES)) {

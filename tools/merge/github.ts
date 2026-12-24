@@ -130,20 +130,75 @@ export function mainResult(): string {
 }
 
 export function squashMerge(p: Pull): void {
-  api(z.object({ merged: z.literal(true) }), `pulls/${p.number}/merge`, [
-    '-X',
-    'PUT',
-    '-f',
-    'merge_method=squash',
-    '-f',
-    `sha=${p.head.sha}`,
-    '-f',
-    `commit_title=${p.title} (#${p.number})`,
-  ]);
+  // Right after another merge GitHub answers "Base branch was modified" for a few seconds.
+  for (let tries = 1; ; tries += 1) {
+    try {
+      api(z.object({ merged: z.literal(true) }), `pulls/${p.number}/merge`, [
+        '-X',
+        'PUT',
+        '-f',
+        'merge_method=squash',
+        '-f',
+        `sha=${p.head.sha}`,
+        '-f',
+        `commit_title=${p.title} (#${p.number})`,
+      ]);
+      return;
+    } catch (e) {
+      if (tries === 3) throw e;
+      execFileSync('sleep', [process.env['MERGE_RETRY_SECONDS'] ?? '5']);
+    }
+  }
 }
 
-export function dispatch(workflow: string): void {
-  api(z.null(), `actions/workflows/${workflow}/dispatches`, ['-X', 'POST', '-f', 'ref=main']);
+export function dispatch(workflow: string, ref = 'main'): void {
+  api(z.null(), `actions/workflows/${workflow}/dispatches`, ['-X', 'POST', '-f', `ref=${ref}`]);
+}
+
+const Run = z.object({ id: z.number(), status: z.string(), conclusion: z.string().nullable() });
+export type Run = z.infer<typeof Run>;
+
+/** The newest run of a workflow on a commit. */
+export function runOf(workflow: string, sha: string): Run | undefined {
+  const { workflow_runs } = api(
+    z.object({ workflow_runs: z.array(Run) }),
+    `actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`,
+  );
+  return workflow_runs.sort((a, b) => a.id - b.id).at(-1);
+}
+
+export function cancelRun(id: number): void {
+  try {
+    api(z.unknown(), `actions/runs/${id}/cancel`, ['-X', 'POST']);
+  } catch {
+    // It finished in the meantime.
+  }
+}
+
+export function createBranch(name: string, sha: string): void {
+  api(z.unknown(), 'git/refs', ['-X', 'POST', '-f', `ref=refs/heads/${name}`, '-f', `sha=${sha}`]);
+}
+
+export function deleteBranch(name: string): void {
+  api(z.unknown(), `git/refs/heads/${name}`, ['-X', 'DELETE']);
+}
+
+/** Merges a commit into a branch on GitHub's side. The new commit, or undefined when it conflicts. */
+export function mergeInto(branch: string, sha: string, message: string): string | undefined {
+  try {
+    return api(z.object({ sha: z.string() }), 'merges', [
+      '-X',
+      'POST',
+      '-f',
+      `base=${branch}`,
+      '-f',
+      `head=${sha}`,
+      '-f',
+      `commit_message=${message}`,
+    ]).sha;
+  } catch {
+    return undefined;
+  }
 }
 
 export function comments(n: number): string[] {

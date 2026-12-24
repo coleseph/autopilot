@@ -6,10 +6,9 @@
  * `enrich_level = 'full'` only.
  */
 import { UPGRADE_SYNC_CAP, markBasicForUpgrade } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 import { runEnrichPass, type EnrichDeps } from './pass.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface UpgradeSummary {
   /** Basic jobs put back to pending for this profile. */
   readonly marked: number;
@@ -28,7 +27,7 @@ export async function upgradeForProfile(
     {
       scope: 'discovery',
       reason: 'mark basic jobs for profile upgrade',
-      traceId: currentTraceId() ?? randomUUID(),
+      trace: currentOrigin(),
     },
     (tx) => markBasicForUpgrade(tx, titleIds, cap),
   );

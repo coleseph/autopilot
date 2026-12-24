@@ -8,6 +8,7 @@ const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 export const OnboardingStepId = z.enum([
   'titles',
   'profile',
+  'ai_consent',
   'resume',
   'fact_review',
   'standard_questions',

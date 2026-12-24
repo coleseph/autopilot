@@ -9,6 +9,7 @@
  * Cache reads and writes are short system transactions; the matcher runs outside them
  * (no third-party I/O inside a database transaction).
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import {
   mappingTrust,
   normalizeLabel,
@@ -55,12 +56,12 @@ export interface FieldIntentStore {
 
 export function createFieldIntentStore(
   data: DataAccess,
-  request: { readonly userId: string; readonly traceId: string },
+  request: { readonly userId: string; readonly trace: TraceOrigin },
 ): FieldIntentStore {
   const req = {
     scope: 'application_runner' as const,
     userId: request.userId,
-    traceId: request.traceId,
+    trace: request.trace,
   };
   return {
     lookup: (signatures) =>

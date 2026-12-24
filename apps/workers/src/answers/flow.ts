@@ -111,7 +111,7 @@ async function run(
   if ('skip' in loaded) return { status: 'skipped', reason: loaded.skip };
   const store = createFieldIntentStore(deps.data, {
     userId: req.userId,
-    traceId: req.trace.traceId,
+    trace: req.trace,
   });
   const intents = await resolveFieldIntents({ store, matcher: deps.matcher }, loaded.schema);
   const fields = prepFields(loaded.schema, intents, loaded.resolver);

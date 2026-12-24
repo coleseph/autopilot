@@ -1,6 +1,6 @@
 /** T-809: reading the watchdog's verdict and the PR's reason. */
 import { describe, expect, it } from 'vitest';
-import { approvalFor, parseVerdict, testChangesReason, verdictsIn } from './review.ts';
+import { approvalFor, parseVerdict, reviewsFor, testChangesReason, verdictsIn } from './review.ts';
 
 const OK = 'Watchdog Opus review: APPROVED (T-809, at 92f5169e)\n\nTest changes: approved';
 const at = (body: string, n: number, association = 'OWNER') => ({
@@ -11,8 +11,14 @@ const at = (body: string, n: number, association = 'OWNER') => ({
 
 describe('parseVerdict', () => {
   it('reads the forms the watchdog writes', () => {
-    expect(parseVerdict(OK)).toEqual({ approved: true, sha: '92f5169e', testChanges: true });
+    expect(parseVerdict(OK)).toEqual({
+      by: 'watchdog',
+      approved: true,
+      sha: '92f5169e',
+      testChanges: true,
+    });
     expect(parseVerdict('**Watchdog Opus carrier review: APPROVED at 92f5169e**')).toEqual({
+      by: 'watchdog',
       approved: true,
       sha: '92f5169e',
       testChanges: false,
@@ -30,6 +36,16 @@ describe('parseVerdict', () => {
     expect(
       parseVerdict('**Watchdog Opus re-review: changes requested** at a1f28e80.')?.approved,
     ).toBe(false);
+  });
+  it('reads the second reviewer and a scope in brackets', () => {
+    expect(parseVerdict('**Second Opus re-review: APPROVED at 92f5169e**')).toMatchObject({
+      by: 'second',
+      approved: true,
+      sha: '92f5169e',
+    });
+    expect(
+      parseVerdict('**Watchdog Opus carrier review (contracts): CHANGES REQUESTED** at 92f5169e'),
+    ).toMatchObject({ by: 'watchdog', approved: false });
   });
   it('takes a qualified approval as not approved', () => {
     for (const v of [
@@ -75,6 +91,36 @@ describe('approvalFor', () => {
   });
   it('counts only the owner', () => {
     expect(verdictsIn([at(OK, 1, 'NONE'), at(OK, 2, 'CONTRIBUTOR')])).toEqual([]);
+  });
+});
+
+describe('reviewsFor', () => {
+  const all = (...bodies: string[]) => verdictsIn(bodies.map((b, i) => at(b, i)));
+  const same = (): boolean => true;
+  const second = 'Second Opus review: APPROVED at 92f5169e';
+  const secondNo = 'Second Opus review: changes requested at 92f5169e';
+  const odd = { number: 601, needsWatchdog: true, testChanges: true };
+  const even = { ...odd, number: 602 };
+  const free = { needsWatchdog: false, testChanges: false };
+
+  it('needs both reviewers on an odd number and the watchdog on an even one', () => {
+    expect(reviewsFor(odd, all(OK), same)?.ok).toBe(false);
+    expect(reviewsFor(odd, all(second), same)?.ok).toBe(false);
+    expect(reviewsFor(odd, all(OK, second), same)).toEqual({ ok: true });
+    expect(reviewsFor(even, all(OK), same)).toEqual({ ok: true });
+    expect(reviewsFor({ ...free, number: 601 }, all(second), same)).toEqual({ ok: true });
+    expect(reviewsFor({ ...free, number: 601 }, [], same)?.ok).toBe(false);
+    expect(reviewsFor({ ...free, number: 602 }, [], same)).toBeUndefined();
+  });
+  it("never lets one reviewer lift the other's request for changes", () => {
+    expect(reviewsFor(odd, all(secondNo, OK), same)?.ok).toBe(false);
+    expect(reviewsFor(even, all(OK, secondNo), same)?.ok).toBe(false);
+    const no = 'Watchdog Opus review: changes requested at 92f5169e';
+    expect(reviewsFor({ ...free, number: 602 }, all(no), same)?.ok).toBe(false);
+    expect(reviewsFor({ ...free, number: 601 }, all(no, second), same)?.ok).toBe(false);
+  });
+  it('voids the second approval when the change is edited', () => {
+    expect(reviewsFor({ ...free, number: 601 }, all(second), () => false)?.ok).toBe(false);
   });
 });
 

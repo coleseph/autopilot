@@ -15,9 +15,12 @@ import {
 } from '@autopilot/db/testing';
 import { createLogger } from '@autopilot/observability';
 import { captureLogs } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runWorkerProcess } from './main.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const s = createServer();

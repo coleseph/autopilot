@@ -6,10 +6,15 @@
 import { authCallback, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { forwardedCookies } from './api-session.js';
 import { signerFor } from './client-assertion.js';
+import { consumePending, PENDING_COOKIE, pendingCookie, resumeLocation } from './mobile-pair.js';
+import { mobileRedirectAllowlist } from './mobile-redirects.js';
+import { cookieValue } from './web-transport.js';
 
 export interface AuthFlowDeps {
   readonly apiOrigin: string | undefined;
   readonly fetch?: typeof fetch;
+  /** `MOBILE_REDIRECT_URIS`: a phone hand-off's pending request is checked against it (T-902). */
+  readonly mobileRedirectUris?: string | undefined;
 }
 
 /** Where each completed sign-in goes. The app shell's guard then handles a pending link. */
@@ -52,11 +57,16 @@ function allowedTarget(target: URL, self: URL): boolean {
 
 export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise<Response> {
   if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
-  const stepUp = new URL(request.url).searchParams.get('stepUp') === 'true';
+  const params = new URL(request.url).searchParams;
+  // Closed values only: a phone hand-off sign-in (T-902) and a step-up re-auth.
+  const query = new URLSearchParams({
+    ...(params.get('stepUp') === 'true' ? { stepUp: 'true' } : {}),
+    ...(params.get('flow') === 'mobile' ? { flow: 'mobile' } : {}),
+  }).toString();
   const doFetch = deps.fetch ?? fetch;
   try {
     const res = await doFetch(
-      `${deps.apiOrigin}${authSignIn.path}${stepUp ? '?stepUp=true' : ''}`,
+      `${deps.apiOrigin}${authSignIn.path}${query === '' ? '' : `?${query}`}`,
       {
         headers: {
           cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
@@ -104,9 +114,19 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
       redirect: 'manual',
     });
     const cookies = res.headers.getSetCookie();
+    // T-902: a phone hand-off's pending request is single use, cleared on every outcome.
+    const raw = cookieValue(request.headers.get('cookie') ?? '', PENDING_COOKIE);
+    const handoff =
+      raw === undefined
+        ? null
+        : consumePending(raw, mobileRedirectAllowlist(deps.mobileRedirectUris));
+    if (raw !== undefined) cookies.push(pendingCookie(null));
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = authCallback.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'failed', cookies);
+    // Back to the hand-off page, unless the account link must be confirmed first.
+    if (handoff !== null && parsed.data.status !== 'link_pending')
+      return redirect(resumeLocation(handoff), request, cookies);
     return redirect(DESTINATIONS[parsed.data.status], request, cookies);
   } catch {
     return failed(request, 'unavailable');

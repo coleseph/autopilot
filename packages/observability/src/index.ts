@@ -1,4 +1,11 @@
-export { writeAudit, writeAuditDetached, type AuditEvent } from './audit.js';
+export {
+  AuditSessionMissingError,
+  PRE_SESSION_AUDIT_ACTIONS,
+  auditOrigin,
+  writeAudit,
+  writeAuditDetached,
+  type AuditEvent,
+} from './audit.js';
 export { serializeError, type SerializedError } from './errors.js';
 export { col, SAFE_KEYS, type LogFields, type SafeKey } from './fields.js';
 export {
@@ -44,6 +51,7 @@ export { redactFields, scrubString, unknownKeyCount } from './redact.js';
 export {
   bindRequestPrincipal,
   currentOrigin,
+  newTraceId,
   NoActiveSpanError,
   startRequestTrace,
   withSystemTrace,

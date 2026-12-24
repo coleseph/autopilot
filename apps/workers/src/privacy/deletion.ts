@@ -11,13 +11,12 @@
  * (crypto-shred), so even a failed cascade leaves no readable S3-class data.
  */
 import { consents, deletionRequests, users, auditEvents, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import type { UserKeyring } from '@autopilot/crypto';
-import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { ExternalDeletionHook } from './hooks.js';
 import type { DeletionLedger } from './ledger.js';
 
+import { currentOrigin } from '@autopilot/observability';
 /** Object prefixes that hold a user's data (design 3.2 step 3). `{id}` is the user id. */
 export const USER_OBJECT_PREFIXES = [
   'users/{id}/',
@@ -69,7 +68,7 @@ const scope = (reason: string, userId: string) => ({
   scope: 'account_deletion' as const,
   userId,
   reason,
-  traceId: currentTraceId() ?? randomUUID(),
+  trace: currentOrigin(),
 });
 
 /**
@@ -124,7 +123,7 @@ export async function runHooks(
         targetType: 'user',
         targetId: userId,
         reason: 'user_request',
-        traceId: currentTraceId() ?? null,
+        traceId: currentOrigin().traceId,
       }),
     );
     done.push({ name: hook.name, completedAt: (deps.now?.() ?? new Date()).toISOString() });
@@ -193,7 +192,7 @@ export async function finishDeletion(
       targetType: 'user',
       targetId: userId,
       reason: 'user_request',
-      traceId: currentTraceId() ?? null,
+      traceId: currentOrigin().traceId,
     });
     await tx.delete(users).where(eq(users.id, userId));
   });

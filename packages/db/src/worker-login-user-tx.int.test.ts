@@ -15,6 +15,7 @@ import { createDatabase, createPool } from './client.js';
 import { withGlobalReadTx, withSystemTx, withUserTx } from './tx.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 /** The deployed worker logins (migration 0057); each is a member of autopilot_worker only. */
 const REAL_LOGINS = ['autopilot_worker_login', 'autopilot_privacy_login'] as const;
 
@@ -123,7 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           try {
             const rows = await withSystemTx(
               createDatabase(pool),
-              { scope: 'job_scheduler', reason: 'login role test', traceId: 'trace-login' },
+              { scope: 'job_scheduler', reason: 'login role test', trace: testTraceOrigin() },
               async (tx) => (await tx.execute(sql`SELECT 1 AS one`)).rows,
             );
             expect(rows).toHaveLength(1);

@@ -1,5 +1,5 @@
 {
-  "id": "1f03337f-2f2e-4b4e-8f30-0a7a8643fdda",
+  "id": "31bdac27-5546-4a91-94fc-ba77248f960a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11718,7 +11718,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "audit_events_trace_id_w3c": {
+          "name": "audit_events_trace_id_w3c",
+          "value": "\"audit_events\".\"trace_id\" IS NULL OR \"audit_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.audit_export_cursor": {
@@ -13328,7 +13333,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "llm_calls_trace_id_w3c": {
+          "name": "llm_calls_trace_id_w3c",
+          "value": "\"llm_calls\".\"trace_id\" IS NULL OR \"llm_calls\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.llm_reservations": {

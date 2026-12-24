@@ -6,6 +6,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
 
+const HANDOFF_PAGES = /^\/m(\/|$)/;
 const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
 
 export function proxy(request: NextRequest): NextResponse {
@@ -25,6 +26,11 @@ export function proxy(request: NextRequest): NextResponse {
   // restored from the back/forward cache.
   if (NO_STORE_PAGES.test(request.nextUrl.pathname))
     response.headers.set('cache-control', 'no-store');
+  // The phone hand-off pages (T-902): never stored, and no Referer leaves them for any link.
+  if (HANDOFF_PAGES.test(request.nextUrl.pathname)) {
+    response.headers.set('cache-control', 'no-store');
+    response.headers.set('referrer-policy', 'no-referrer');
+  }
   return response;
 }
 

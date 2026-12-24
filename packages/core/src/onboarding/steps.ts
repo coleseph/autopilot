@@ -8,6 +8,7 @@
 export const ONBOARDING_STEPS = [
   'titles',
   'profile',
+  'ai_consent',
   'resume',
   'fact_review',
   'standard_questions',
@@ -34,6 +35,9 @@ export interface StepSpec {
 export const STEP_SPECS: readonly StepSpec[] = [
   { id: 'titles', label: 'Pick your titles', specStep: 1, skippable: false },
   { id: 'profile', label: 'Create your first profile', specStep: 2, skippable: false },
+  // Never stored in onboarding_steps: the answer lives on users (T-924), and the API reports this
+  // step as done once the user has answered, Allow or Not now alike (D5).
+  { id: 'ai_consent', label: 'Choose how AI is used', specStep: 2, skippable: false },
   { id: 'resume', label: 'Upload your resume', specStep: 3, skippable: false },
   { id: 'fact_review', label: 'Review your experience', specStep: 3, skippable: false },
   {
