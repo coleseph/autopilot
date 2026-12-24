@@ -3,6 +3,7 @@
  * through the real gateway so the route's output schema and the ledger apply, and the output of the
  * generating routes goes through the same provenance checks as a model's.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   assembleCoverLetter,
   assembleTailoredResume,
@@ -73,7 +74,11 @@ const DESCRIPTION = [
 
 function run<O>(route: LlmRoute<O>, input: unknown): Promise<{ output: O }> {
   const ledger = createMemoryLedger();
-  const gateway = createGateway({ transport: createSystemTestTransport(), ledger });
+  const gateway = createGateway({
+    consent: allowAllConsent(),
+    transport: createSystemTestTransport(),
+    ledger,
+  });
   return gateway.run(route, { userId: USER }, input).then((res) => {
     expect(ledger.rows[0]).toMatchObject({ transport: 'scripted', costUsdMicros: 0 });
     return res;

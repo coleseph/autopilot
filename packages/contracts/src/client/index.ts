@@ -17,6 +17,12 @@ export function createClient(opts: ClientOptions) {
       rejectAction: (...a: ArgsTuple<R['agents.rejectAction']>) =>
         callRoute(routes['agents.rejectAction'], a[0], opts),
     },
+    aiConsent: {
+      get: (...a: ArgsTuple<R['aiConsent.get']>) => callRoute(routes['aiConsent.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['aiConsent.put']>) => callRoute(routes['aiConsent.put'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['aiConsent.withdraw']>) =>
+        callRoute(routes['aiConsent.withdraw'], a[0], opts),
+    },
     answers: {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
