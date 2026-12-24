@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '53ee51154e6cb55a096bffcbea3633c40cb221c4e58b4fa26e53935a270ab740';
+export const REGISTER_HASH = '51a8fe5408c2d054aa906d9210a27fbecaaf6e59c54d82d6b774373fd5b74d91';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1156,6 +1156,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_settings.timezone': { cls: 'S1', flags: '' },
   'user_settings.updated_at': { cls: 'S1', flags: '' },
   'user_settings.user_id': { cls: 'S1', flags: '' },
+  'users.ai_consent': { cls: 'S1', flags: '' },
+  'users.ai_consent_at': { cls: 'S1', flags: '' },
+  'users.ai_consent_version': { cls: 'S1', flags: '' },
   'users.auth_link_pending': { cls: 'S1', flags: '' },
   'users.created_at': { cls: 'S1', flags: '' },
   'users.dek_version': { cls: 'S1', flags: '' },

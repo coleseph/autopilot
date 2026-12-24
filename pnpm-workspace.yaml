@@ -16,3 +16,8 @@ trustPolicy: no-downgrade
 # optimisation. The app uses no next/image (apps/web sets images.unoptimized), so drop it (T-110).
 overrides:
   sharp: '-'
+  # expo-router and expo-modules-core list these as optional peers and auto-install-peers pulls
+  # them in. The app uses neither, and with worklets present Expo compiles a C++ module that needs
+  # native build settings we do not set (T-903). Add them back deliberately if a feature needs them.
+  react-native-worklets: '-'
+  react-native-reanimated: '-'

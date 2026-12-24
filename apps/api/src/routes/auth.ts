@@ -1,6 +1,7 @@
 /** /v1/auth/* routes (T-103). Handlers are thin: they call the auth services and set cookies. */
 import { randomBytes } from 'node:crypto';
 import {
+  AI_CONSENT_VERSION,
   authCallback,
   clientBucket,
   authDevicesList,
@@ -11,6 +12,9 @@ import {
   authExtensionToken,
   authMobilePairStart,
   authMobileRefresh,
+  authMobileStepUp,
+  authMobileStepUpComplete,
+  authMobileStepUpStart,
   authMobileToken,
   authLinkConfirm,
   authLinkDecline,
@@ -31,6 +35,11 @@ import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
 import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
+import {
+  completeMobileStepUp,
+  exchangeMobileStepUp,
+  startMobileStepUp,
+} from '../auth/mobile-step-up.js';
 import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
@@ -241,17 +250,27 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   defineRoute(app, authMe, {
-    handler: (ctx) => {
+    handler: async (ctx) => {
       const p = ctx.principal;
       const fresh = (t: number | undefined) =>
         t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
-      return Promise.resolve({
+      // AI consent (T-924 D6): one indexed read of the user's own row, in its own short transaction
+      // (the route is externalIo, so no request transaction is open and nothing nests).
+      const consent =
+        p === null
+          ? { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }
+          : await app.autopilot.db.withUserTx(p.userId, (tx) =>
+              app.autopilot.aiConsent.status(tx, p.userId),
+            );
+      return {
         userId: p?.userId ?? '',
         audience: p?.audience ?? 'web',
         stepUpFresh: fresh(p?.authTime) && fresh(p?.stepUp?.at),
         linkPending: p?.linkPending === true,
         ...(p?.displayName === undefined ? {} : { displayName: p.displayName }),
-      });
+        aiConsent: { ask: consent.ask, answer: consent.answer, version: consent.version },
+        aiAllowed: consent.allowed,
+      };
     },
   });
 
@@ -421,6 +440,30 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, authMobileRefresh, {
     handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
+  });
+
+  // Mobile step-up through the system browser (T-901 section 2.1).
+  const mobileActor = (principal: Principal | null) => {
+    if (principal?.audience !== 'mobile' || !principal.pairingId)
+      throw new AppError('unauthenticated', 'Authentication required');
+    return { userId: principal.userId, pairingId: principal.pairingId };
+  };
+  defineRoute(app, authMobileStepUpStart, {
+    handler: (ctx) => startMobileStepUp(s(), mobileActor(ctx.principal), ctx.body.codeChallenge),
+  });
+  defineRoute(app, authMobileStepUpComplete, {
+    handler: (ctx) => {
+      const actor = webActor(ctx.principal);
+      return completeMobileStepUp(
+        s(),
+        { userId: actor.userId, authTime: actor.authTime, stepUp: ctx.principal?.stepUp },
+        ctx.body,
+        ctx.traceId,
+      );
+    },
+  });
+  defineRoute(app, authMobileStepUp, {
+    handler: (ctx) => exchangeMobileStepUp(s(), mobileActor(ctx.principal), ctx.body, ctx.traceId),
   });
 
   defineRoute(app, authDevicesList, {

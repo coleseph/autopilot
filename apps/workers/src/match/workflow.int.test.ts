@@ -5,6 +5,7 @@
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import {
   enqueueMatchRefresh,
@@ -70,6 +71,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let lanes: ReturnType<typeof registerMatchProfile>;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
+    consent: allowAllConsent(),
     transport: createReplayEmbeddingTransport(),
     ledger: createMemoryLedger(),
   });
@@ -200,6 +202,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: scriptedRerank(modelRequests),
       ledger: createMemoryLedger(),
     });
