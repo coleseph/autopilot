@@ -23,6 +23,20 @@ export type AuthPolicy =
   | { kind: 'owner'; audiences: Audience[]; resource: ResourceKind; idParam: string }
   | { kind: 'system'; reason: string };
 
+/**
+ * Opens one route to the phone app (T-906): the route's own web policy plus `mobile`. Used route by
+ * route, so each opened route says so on its own `auth:` line; the set must equal the routes the
+ * parity file marks for mobile (apps/api/test/mobile-routes.test.ts). Refuses a policy that does
+ * not already allow web, or already allows mobile, so it can only ever add mobile beside web.
+ */
+export function withMobile(policy: AuthPolicy): AuthPolicy {
+  if (policy.kind !== 'authenticated' && policy.kind !== 'owner')
+    throw new Error('withMobile: only signed-in policies can add mobile');
+  if (!policy.audiences.includes('web') || policy.audiences.includes('mobile'))
+    throw new Error('withMobile: the policy must allow web and not yet mobile');
+  return { ...policy, audiences: [...policy.audiences, 'mobile'] };
+}
+
 export interface RouteContract {
   id: string;
   method: HttpMethod;

@@ -46,7 +46,8 @@ export type DevicePublicJwk = z.infer<typeof DevicePublicJwk>;
 
 /**
  * Route contract ids that require fresh MFA (T-103 S3, AB-15). The contract test
- * fails if any listed id lacks `stepUp: true` or allows a non-web audience. Items that
+ * fails if any listed id lacks `stepUp: true` or allows an audience other than web, or web and
+ * mobile (T-906; the app proves step-up with a T-901 grant, the extension never can). Items that
  * add a sensitive route append its id here in the same PR.
  */
 export const STEP_UP_ROUTE_IDS = [

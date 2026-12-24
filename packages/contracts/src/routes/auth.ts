@@ -7,7 +7,7 @@ import {
   StepUpMethod,
 } from '../auth';
 import { Id, strict } from '../common';
-import { defineContract, type Audience } from '../route';
+import { defineContract, withMobile, type Audience } from '../route';
 
 const WEB = ['web'] as Audience[];
 // Every signed-in auth route is `externalIo`: its handler calls the identity provider and writes
@@ -91,7 +91,7 @@ export const authSessionsList = defineContract({
   method: 'GET',
   path: '/v1/auth/sessions',
   response: z.object({ items: z.array(SessionSummary) }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
 });
 
@@ -101,7 +101,7 @@ export const authSessionsRevoke = defineContract({
   path: '/v1/auth/sessions/:sessionId',
   params: strict({ sessionId: z.string().min(1).max(128) }),
   response: ok,
-  auth: { kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' },
+  auth: withMobile({ kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' }),
   externalIo: true,
   rateLimit: 'auth',
 });
@@ -111,7 +111,7 @@ export const authSessionsRevokeOthers = defineContract({
   method: 'POST',
   path: '/v1/auth/sessions/revoke-others',
   response: z.object({ revoked: z.number().int() }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
   stepUp: true,
   rateLimit: 'auth',
@@ -304,7 +304,7 @@ export const authDevicesList = defineContract({
   method: 'GET',
   path: '/v1/auth/devices',
   response: z.object({ items: z.array(DeviceSummary) }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
 });
 

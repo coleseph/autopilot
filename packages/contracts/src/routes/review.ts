@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ApplicationStateSchema, SkipReasonSchema } from '../applications';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Review and approve screen data (T-412, docs/plan/07_UX_SPEC.md section 3). Mirrors the core
@@ -108,7 +108,7 @@ export const applicationsReview = defineContract({
   path: '/v1/applications/:applicationId/review',
   params: strict({ applicationId: Id }),
   response: ApplicationReview,
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 /**
@@ -142,7 +142,7 @@ export const applicationsReviewEdit = defineContract({
       .optional(),
   }),
   response: ReviewDraftSaved,
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 export const applicationsReviewApproveCover = defineContract({
@@ -152,7 +152,7 @@ export const applicationsReviewApproveCover = defineContract({
   params: strict({ applicationId: Id }),
   body: strict({}),
   response: z.object({ firstApprovalPending: z.literal(false) }),
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 export const applicationsReviewApprove = defineContract({
@@ -162,7 +162,7 @@ export const applicationsReviewApprove = defineContract({
   params: strict({ applicationId: Id }),
   body: strict({ clientKey: ClientKey, draftVersion: z.number().int().positive() }),
   response: z.object({ state: z.literal('approved'), approvedAt: z.iso.datetime() }),
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 export const applicationsReviewSkip = defineContract({
@@ -172,7 +172,7 @@ export const applicationsReviewSkip = defineContract({
   params: strict({ applicationId: Id }),
   body: strict({ clientKey: ClientKey, reason: SkipReasonSchema }),
   response: z.object({ state: z.literal('skipped') }),
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 /** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */
@@ -200,7 +200,7 @@ export const applicationsResumeFile = defineContract({
     size: z.number().int().positive().max(MAX_RENDERED_RESUME_BYTES),
     contentBase64: z.base64(),
   }),
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
   externalIo: true,
   rateLimit: 'render',
 });
