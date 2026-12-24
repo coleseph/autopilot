@@ -15,9 +15,13 @@
  * this shard but printed no step timing. A T-810 shard may hold no core journey at all.
  *
  *   node --experimental-strip-types tools/system-test/report.ts <run.log> <out-dir> <elapsed-ms>
+ *
+ * T-810: `report.ts --check-shards <timings-dir>` then runs once over every shard's timings.json
+ * and fails unless each journey file on disk ran in exactly one shard and the core journey printed
+ * its step timings (see checkShards).
  */
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const BUDGET_MS = 10 * 60_000;
@@ -33,12 +37,18 @@ export interface RunReport {
   readonly tests: { readonly passed: number; readonly skipped: number };
   /** The core journey's file ran here; only it prints step timings. */
   readonly coreJourney: boolean;
+  /** T-810: the journey files vitest reported in this shard (repo-relative, sorted). */
+  readonly files: readonly string[];
   readonly elapsedMs: number;
   readonly budgetMs: number;
   readonly withinBudget: boolean;
 }
 
 const TIMING = /^\[system\] (.+): (\d+) ms$/;
+export const CORE_JOURNEY = 'tools/system-test/journey.system.test.ts';
+// vitest's per-file result line: ` ✓ |system| tools/system-test/x.system.test.ts (6 tests) 54383ms`.
+const FILE_LINE =
+  /^[✓×❯↓]\s+(?:\|system\|\s+)?(tools\/system-test\/[a-z0-9-]+\.system\.test\.ts)\b/;
 // The stack pads `[name]` to 10 columns; a long name is followed by no space at all.
 const PROCESS_LINE = /^\[([a-z][a-z0-9-]{0,30})\]\s*(.*)$/;
 const NOT_PROCESSES = new Set(['system', 'egress-guard']);
@@ -83,11 +93,22 @@ export function parseTestCounts(text: string): { passed: number; skipped: number
   return { passed: 0, skipped: 0 };
 }
 
+/** The journey files vitest reported a result for, from its per-file lines. */
+export function parseFiles(text: string): string[] {
+  const out = new Set<string>();
+  for (const raw of text.split('\n')) {
+    const m = FILE_LINE.exec(plain(raw).trim());
+    if (m?.[1] !== undefined) out.add(m[1]);
+  }
+  return [...out].sort();
+}
+
 export function buildReport(text: string, elapsedMs: number, budgetMs = BUDGET_MS): RunReport {
   return {
     steps: parseTimings(text),
     tests: parseTestCounts(text),
-    coreJourney: text.includes('tools/system-test/journey.system.test.ts'),
+    coreJourney: text.includes(CORE_JOURNEY),
+    files: parseFiles(text),
     elapsedMs,
     budgetMs,
     withinBudget: elapsedMs <= budgetMs,
@@ -138,7 +159,67 @@ export function writeArtifacts(text: string, outDir: string, elapsedMs: number):
   return report;
 }
 
+/**
+ * T-810 AC 2: across every shard's report, each journey file on disk ran exactly once and the core
+ * journey ran with its step timings. A shard's own check passes on any non-empty set of files, so
+ * without this a file vitest left out (a rename, a shard that ran nothing) would go unseen.
+ * Returns the problems; none means the gate may pass.
+ */
+export function checkShards(
+  reports: readonly Pick<RunReport, 'files' | 'steps' | 'coreJourney'>[],
+  journeyFiles: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  if (reports.length === 0) problems.push('no shard report found');
+  const seen = new Map<string, number>();
+  for (const r of reports) for (const f of r.files) seen.set(f, (seen.get(f) ?? 0) + 1);
+  for (const f of journeyFiles) {
+    const n = seen.get(f) ?? 0;
+    if (n === 0) problems.push(`${f} ran in no shard`);
+    if (n > 1) problems.push(`${f} ran in ${String(n)} shards`);
+  }
+  for (const f of seen.keys())
+    if (!journeyFiles.includes(f)) problems.push(`${f} is not a journey file on disk`);
+  if (!journeyFiles.includes(CORE_JOURNEY)) problems.push(`${CORE_JOURNEY} is missing`);
+  if (!reports.some((r) => r.coreJourney && r.steps.length > 0))
+    problems.push('the core journey printed no step timings in any shard');
+  return problems;
+}
+
+/** Every `*.system.test.ts` under tools/system-test, repo-relative and sorted. */
+export function journeyFilesIn(repoRoot: string): string[] {
+  const dir = join(repoRoot, 'tools', 'system-test');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.system.test.ts'))
+    .map((f) => relative(repoRoot, join(dir, f)).split('\\').join('/'))
+    .sort();
+}
+
+/** Every timings.json below `dir` (one per downloaded shard artifact). */
+function readShardReports(dir: string): RunReport[] {
+  const out: RunReport[] = [];
+  for (const entry of readdirSync(dir, { recursive: true, encoding: 'utf8' }))
+    if (entry.endsWith('timings.json'))
+      out.push(JSON.parse(readFileSync(join(dir, entry), 'utf8')) as RunReport);
+  return out;
+}
+
+function checkShardsMain(argv: readonly string[]): number {
+  const [dir, repoRoot = '.'] = argv;
+  if (dir === undefined) {
+    process.stderr.write('usage: report.ts --check-shards <timings-dir> [repo-root]\n');
+    return 2;
+  }
+  const reports = readShardReports(dir);
+  const problems = checkShards(reports, journeyFilesIn(repoRoot));
+  for (const p of problems) process.stderr.write(`${p}\n`);
+  if (problems.length === 0)
+    process.stdout.write(`every journey file ran once across ${String(reports.length)} shards\n`);
+  return problems.length === 0 ? 0 : 1;
+}
+
 function main(argv: readonly string[]): number {
+  if (argv[0] === '--check-shards') return checkShardsMain(argv.slice(1));
   const [logPath, outDir, elapsed] = argv;
   const elapsedMs = Number(elapsed);
   if (logPath === undefined || outDir === undefined || !Number.isFinite(elapsedMs)) {

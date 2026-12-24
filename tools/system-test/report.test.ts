@@ -1,10 +1,19 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildReport, parseTimings, splitProcessLogs, summaryMarkdown } from './report.js';
+import {
+  buildReport,
+  checkShards,
+  CORE_JOURNEY,
+  journeyFilesIn,
+  parseFiles,
+  parseTimings,
+  splitProcessLogs,
+  summaryMarkdown,
+} from './report.js';
 
 const SCRIPT = fileURLToPath(new URL('./report.ts', import.meta.url));
 
@@ -143,5 +152,91 @@ describe('system test report (T-728 D11)', () => {
     );
     expect(core.status).toBe(1);
     expect(core.stderr).toContain('no journey step ran');
+  });
+});
+
+describe('every journey file runs once across the shards (T-810 AC 2)', () => {
+  const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+  const JOURNEYS = ['tools/system-test/a.system.test.ts', CORE_JOURNEY];
+  const core = { files: [CORE_JOURNEY], coreJourney: true, steps: [{ step: 'sign in', ms: 1 }] };
+  const other = { files: ['tools/system-test/a.system.test.ts'], coreJourney: false, steps: [] };
+
+  it('reads which files a shard ran from vitest per-file lines, coloured or not', () => {
+    expect(
+      parseFiles(
+        [
+          ' \u001b[32m✓\u001b[39m |system| tools/system-test/sessions.system.test.ts (7 tests) 32515ms',
+          ' × |system| tools/system-test/caps.system.test.ts (4 tests | 1 failed) 1ms',
+          '   ✓ 1. a user onboards 13004ms',
+          'stdout | tools/system-test/privacy.system.test.ts > journey 4',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      'tools/system-test/caps.system.test.ts',
+      'tools/system-test/sessions.system.test.ts',
+    ]);
+    expect(buildReport(RUN, 1).files).toEqual([CORE_JOURNEY]);
+  });
+
+  it('passes when each file ran in exactly one shard and the core journey timed its steps', () => {
+    expect(checkShards([core, other], JOURNEYS)).toEqual([]);
+  });
+
+  it('fails a file that ran nowhere, twice, or is not on disk, and a core journey without timings', () => {
+    expect(checkShards([core], JOURNEYS)).toEqual([
+      'tools/system-test/a.system.test.ts ran in no shard',
+    ]);
+    expect(checkShards([core, other, other], JOURNEYS)).toEqual([
+      'tools/system-test/a.system.test.ts ran in 2 shards',
+    ]);
+    expect(
+      checkShards(
+        [core, other, { ...other, files: ['tools/system-test/gone.system.test.ts'] }],
+        JOURNEYS,
+      ),
+    ).toEqual(['tools/system-test/gone.system.test.ts is not a journey file on disk']);
+    expect(checkShards([{ ...core, steps: [] }, other], JOURNEYS)).toEqual([
+      'the core journey printed no step timings in any shard',
+    ]);
+    expect(checkShards([], JOURNEYS)).toContain('no shard report found');
+  });
+
+  it('lists the journey files in the repository, the core one included', () => {
+    const files = journeyFilesIn(ROOT);
+    expect(files).toContain(CORE_JOURNEY);
+    expect(files.length).toBeGreaterThanOrEqual(9);
+    for (const f of files) expect(f).toMatch(/^tools\/system-test\/[a-z0-9-]+\.system\.test\.ts$/);
+  });
+
+  it('the CLI reads every shard artifact and fails on a missing file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'system-shards-'));
+    try {
+      const write = (name: string, r: object) => {
+        mkdirSync(join(dir, name), { recursive: true });
+        writeFileSync(join(dir, name, 'timings.json'), JSON.stringify(r));
+      };
+      const all = journeyFilesIn(ROOT);
+      write('system-timings-1-1', { ...core, files: all.slice(0, 1).concat(CORE_JOURNEY) });
+      const run = () =>
+        spawnSync(
+          process.execPath,
+          ['--experimental-strip-types', SCRIPT, '--check-shards', dir, ROOT],
+          {
+            encoding: 'utf8',
+          },
+        );
+      const missing = run();
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain('ran in no shard');
+      write('system-timings-1-2', {
+        ...other,
+        files: all.filter((f) => f !== CORE_JOURNEY && f !== all[0]),
+      });
+      const ok = run();
+      expect(ok.stderr).toBe('');
+      expect(ok.status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
