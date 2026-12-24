@@ -9,18 +9,19 @@ import { FillPlanSchema, type FormSchema } from '@autopilot/ats-core';
 import { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
-  createDataAccess,
   issueAttempt,
   newAttemptToken,
   recordFormSchema,
   saveApplicationAnswer,
   type DataAccess,
+  type DataAccessHandle,
 } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,6 +58,8 @@ const SCHEMA: FormSchema = {
 describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  // The form-schema write is the application runner's (a worker scope), never the API login's.
+  let worker: DataAccessHandle;
   let app: FastifyInstance;
   let jobId = '';
   let profileId = '';
@@ -102,7 +105,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       });
     });
     const token = newAttemptToken(user);
-    await data.withSystemTx(
+    await worker.withSystemTx(
       { scope: 'workflow_step', userId: user, reason: 'test', traceId: 't1' },
       (tx) => issueAttempt(tx, { userId: user, applicationId: appId, targetHost: HOST, token }),
     );
@@ -133,7 +136,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
+    worker = await loginDataAccess(tdb, 'worker');
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
@@ -165,7 +169,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
           [company, board, JOB_URL, JSON.stringify(TEST_TERMS_FLAGS)],
         )
       )[0]?.id ?? '';
-    await data.withSystemTx(
+    await worker.withSystemTx(
       { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
       (tx) =>
         recordFormSchema(tx, {
@@ -215,6 +219,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
   afterAll(async () => {
     await app.close();
     await data.close();
+    await worker.close();
     await tdb.drop();
   });
 

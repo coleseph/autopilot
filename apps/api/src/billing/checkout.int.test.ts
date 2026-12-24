@@ -6,8 +6,13 @@
 import { randomUUID } from 'node:crypto';
 import { FakeStripe } from '@autopilot/billing/testing';
 import { entitlementsFor } from '@autopilot/core';
-import { createDataAccess, saveBillingState, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { saveBillingState, type DataAccess, type DataAccessHandle } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
@@ -22,6 +27,8 @@ const T0 = new Date('2026-12-19T12:00:30Z');
 describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Postgres)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  // The workers write plans (TM-BIL-02); the API login cannot.
+  let worker: DataAccessHandle;
   let app: FastifyInstance;
   const stripe = new FakeStripe();
   const logs: Record<string, unknown>[] = [];
@@ -59,7 +66,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Pos
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({ connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href });
+    data = await loginDataAccess(tdb, 'app');
+    worker = await loginDataAccess(tdb, 'worker');
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),
@@ -104,6 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Pos
   afterAll(async () => {
     await app.close();
     await data.close();
+    await worker.close();
     await tdb.drop();
   });
 
@@ -147,7 +156,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Pos
 
   it('refuses checkout for an account that already has a paid plan (409)', async () => {
     const u = await addUser();
-    await data.withSystemTx(
+    await worker.withSystemTx(
       { scope: 'billing_sync', userId: u, reason: 'test sync', traceId: TRACE },
       (tx) => {
         const subs = [
