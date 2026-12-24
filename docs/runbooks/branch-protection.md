@@ -5,9 +5,10 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ## Settings (Settings > Branches > Branch protection rule for `main`)
 
 - Require a pull request before merging.
-  - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it).
-  - Require review from Code Owners (see `.github/CODEOWNERS`; the security-sensitive paths are listed there).
-- Require status checks to pass: **`ci-ok`** and **`CodeQL`** (CodeQL is its own workflow, so it cannot sit under `ci-ok`). Require branches to be up to date (strict). `ci-ok` is the only gate of `ci.yml`: since T-809 it waits for `fixtures-e2e`, the T-728 system test (`system`, a reusable-workflow job) and `infra` (which does its work only when `infra/`, the lockfile or `ci.yml` changed and reports success otherwise). A test in `tools/ci/ci-gate.test.ts` fails if any job in `ci.yml` is missing from its `needs`.
+  - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it), once a second GitHub account does the reviewing.
+  - Require review from Code Owners: **off for now**. Every pull request is opened from the `coleseph` account, which is also the only code owner, and GitHub does not let an author approve their own pull request. Turned on today, it would stop every merge. The `test-lock` check and the merge queue enforce the watchdog's review instead.
+- Require status checks to pass: **`ci-ok`** and **`CodeQL`** (CodeQL is its own workflow, so it cannot sit under `ci-ok`). `ci-ok` is the only gate of `ci.yml`: since T-809 it waits for `fixtures-e2e`, the T-728 system test (`system`, a reusable-workflow job) and `infra` (which does its work only when `infra/`, the lockfile or `ci.yml` changed and reports success otherwise). A test in `tools/ci/ci-gate.test.ts` fails if any job in `ci.yml` is missing from its `needs`.
+- Require branches to be up to date (strict): **off**. A `ci` run takes 20 to 60 minutes, so strict mode would let through only one pull request per run. The merge queue asks for a fresh run when what landed can affect the branch ([merge-queue.md](./merge-queue.md)).
 - Require linear history (squash merges only).
 - Do not allow force pushes or deletions. Include administrators.
 - Secret scanning and push protection stay on (already enabled).
@@ -18,9 +19,9 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ```bash
 gh api -X PUT repos/coleseph/autopilot/branches/main/protection --input - <<'JSON'
 {
-  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL"] },
+  "required_status_checks": { "strict": false, "contexts": ["ci-ok", "CodeQL"] },
   "enforce_admins": true,
-  "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": true },
+  "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": false },
   "restrictions": null,
   "required_linear_history": true,
   "allow_force_pushes": false,
@@ -40,6 +41,7 @@ JSON
 | `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
 | `typecheck`      | `pnpm typecheck` fails                                                                                  |
 | `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
+| `test-lock`      | an existing test, limit or gate changed without a reason in the PR body and the watchdog's approval     |
 | `unit`           | Vitest unit project fails                                                                               |
 | `integration`    | tests fail against Postgres 16 + pgvector (the service is pinned by digest), or an outbound call works  |
 | `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                 |

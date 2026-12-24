@@ -6,6 +6,7 @@ on:
     paths: ['scripts/**', 'package.json', 'pnpm-lock.yaml', '.github/workflows/setup-cloud.yml']
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
