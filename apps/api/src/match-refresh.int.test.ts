@@ -19,6 +19,7 @@ import { createOnboardingService } from './onboarding/service';
 import { createPreferencesService } from './preferences/service';
 import { createProfilesService } from './profiles/service';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const it = originIt(vitestIt);
 
 const A = randomUUID();
@@ -37,7 +38,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-705 match refresh triggers (real 
   let second = '';
   let title1 = '';
   let title2 = '';
-  const ctx = { userId: A, traceId: 't-705' };
+  const ctx = { userId: A, traceId: testTraceOrigin().traceId };
 
   const q = <T extends Record<string, unknown>>(text: string, args: unknown[] = []) =>
     tdb.pool.query<T>(text, args);
@@ -162,7 +163,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-705 match refresh triggers (real 
 
   it("another user's edits never stamp this user's profiles", async () => {
     await data.withUserTx(B, (tx) =>
-      profiles.create(tx, { userId: B, traceId: 't' }, { name: 'B' }),
+      profiles.create(tx, { userId: B, traceId: testTraceOrigin().traceId }, { name: 'B' }),
     );
     await data.withUserTx(B, (tx) => experience.createItem(tx, B, { title: 'Other' }));
     expect(await requested(main)).toBeNull();

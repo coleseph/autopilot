@@ -13,11 +13,14 @@ import {
 import { createGateway, createMemoryLedger, type ModelTransport } from '@autopilot/llm-gateway';
 import { FakeSpeechToText, type FakeTranscript } from '@autopilot/speech/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { AudioStore } from './audio-store.js';
 import { scorePracticeSession } from './score.js';
 import { runVoicePath, type VoiceControl, type VoiceDeps } from './voice.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ctl: VoiceControl = { step: (_n, fn) => fn(), sleep: () => Promise.resolve() };
 
 const spoken = (n: number, text = 'word', stepMs = 400): FakeTranscript => {

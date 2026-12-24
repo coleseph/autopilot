@@ -21,7 +21,12 @@ import {
   type StaffTx,
   type SupportDatabase,
 } from '@autopilot/db/support';
-import { currentTraceId } from '@autopilot/observability';
+import {
+  currentOrigin,
+  newTraceId,
+  startRequestTrace,
+  type RequestTrace,
+} from '@autopilot/observability';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -125,7 +130,27 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   await app.register(formbody);
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
   const staffTx = <T>(fn: (tx: StaffTx) => Promise<T>) =>
-    withStaffTx(deps.db, { traceId: currentTraceId() ?? randomBytes(8).toString('hex') }, fn);
+    withStaffTx(deps.db, { traceId: currentOrigin().traceId }, fn);
+
+  // T-805: every admin request runs inside its own span, so a staff audit row always has a real
+  // trace id (the admin has no inbound trace to adopt).
+  const traces = new WeakMap<object, RequestTrace>();
+  app.addHook('onRequest', (req, _reply, done) => {
+    const t = startRequestTrace({
+      traceId: newTraceId(),
+      name: 'admin request',
+    });
+    traces.set(req.raw, t);
+    t.enter(done);
+  });
+  app.addHook('onResponse', (req, reply, done) => {
+    traces.get(req.raw)?.end(reply.statusCode >= 500);
+    done();
+  });
+  app.addHook('onRequestAbort', (req, done) => {
+    traces.get(req.raw)?.end(true);
+    done();
+  });
 
   app.addHook('onSend', (_req, reply, payload, done) => {
     reply.header('cache-control', 'no-store');
@@ -458,11 +483,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
 
   // ---- support: consented access grants and scoped views ----
   const supportTx = <T>(ctx: Ctx, fn: Parameters<typeof withSupportTx<T>>[2]) =>
-    withSupportTx(
-      deps.db,
-      { staffId: ctx.staff.staffId, traceId: currentTraceId() ?? randomBytes(8).toString('hex') },
-      fn,
-    );
+    withSupportTx(deps.db, { staffId: ctx.staff.staffId, traceId: currentOrigin().traceId }, fn);
 
   const cell = (v: unknown): string => {
     if (v === null || v === undefined) return '';

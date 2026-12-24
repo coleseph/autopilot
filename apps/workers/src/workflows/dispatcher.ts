@@ -19,12 +19,7 @@ import {
   type DataAccess,
   type OutboxMessage,
 } from '@autopilot/db';
-import {
-  createLogger,
-  currentTraceId,
-  withExtractedContext,
-  type Logger,
-} from '@autopilot/observability';
+import { createLogger, withWorkflowTrace, type Logger } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkflowDefinition } from './define.js';
 import { NEEDS_YOU_TOPIC } from './steps.js';
@@ -34,6 +29,7 @@ import {
   outboxTraceMissing,
 } from '../runtime/metrics.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export type OutboxHandler<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
 export type OutboxHandlers = { [T in OutboxTopic]?: OutboxHandler<T> };
 
@@ -64,7 +60,7 @@ export function forwardNeedsYouResolution(
         scope: 'workflow_step',
         userId,
         reason: 'forward needs-you resolution',
-        traceId: currentTraceId() ?? 'outbox',
+        trace: currentOrigin(),
       },
       (tx) => waitingWorkflowOf(tx, itemId),
     );
@@ -179,7 +175,7 @@ export function createOutboxDispatcher(
   const request = (reason: string) => ({
     scope: 'outbox_drain' as const,
     reason,
-    traceId: currentTraceId() ?? 'outbox',
+    trace: currentOrigin(),
   });
   const bump = (m: Map<string, number>, k: string, d: number) => {
     const n = (m.get(k) ?? 0) + d;
@@ -252,9 +248,10 @@ export function createOutboxDispatcher(
     let errorCode: string | null;
     try {
       // The handler runs, and a failure is logged, inside the message's trace: the line carries its id.
-      errorCode = await withExtractedContext(
+      errorCode = await withWorkflowTrace(
         message.payload.trace,
         `outbox ${message.topic}`,
+        message.idempotencyKey,
         async (): Promise<string | null> => {
           try {
             if (handler === undefined) throw new AppError('internal', 'no handler for topic');

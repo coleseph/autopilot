@@ -923,9 +923,13 @@ CARRYOVERS = [
                 "retention of rows written before enqueueOutbox required it). One release after the carriers "
                 "ship, plus 7 days, make the read schema require it, drop the write/read split, and add the "
                 "NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch "
-                "`outbox.trace_missing`: it must read zero first. Before VALIDATE of the W3C CHECKs "
-                "(application_events, audit_events, llm_calls) run a batched backfill that sets every legacy "
-                "non-W3C trace_id (`wf:` and uuid forms) to NULL, in small keyed batches that never hold "
-                "the table; that history is kept for ever, so the rows must be rewritten, not aged out. "
-                "The date is the latest it may slip to."},
+                "`outbox.trace_missing`: it must read zero first. Where a W3C CHECK can be validated "
+                "(llm_calls, which is not append-only), run a batched backfill that sets every legacy "
+                "non-W3C trace_id (`wf:`, hyphenated uuid and other forms) to NULL, in small keyed "
+                "batches that never hold the table, then VALIDATE. application_events and audit_events "
+                "are append-only (an UPDATE is rejected by trigger, and that history is kept for "
+                "ever), so their W3C CHECKs stay NOT VALID for good: Postgres still checks every new "
+                "row, and `convalidated = false` is the expected end state, asserted by a test. "
+                "Rewriting them would mean bypassing the append-only trigger. "
+"The date is the latest it may slip to."},
 ]

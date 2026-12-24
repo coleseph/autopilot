@@ -103,9 +103,8 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
     reason: string,
     fn: Parameters<DataAccess['withSystemTx']>[1],
   ) => {
-    const traceId = `privacy:${randomUUID()}`;
     return data.withSystemTx(
-      { scope: 'account_deletion', userId, reason, traceId },
+      { scope: 'account_deletion', userId, reason, trace: currentOrigin() },
       fn,
     ) as Promise<T>;
   };

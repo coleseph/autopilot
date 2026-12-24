@@ -2,12 +2,39 @@
 import { randomUUID } from 'node:crypto';
 import { createDataAccess, migrateDatabase, type DataAccess } from '@autopilot/db';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { writeAudit, writeAuditDetached } from './audit.js';
-import { installTestTracer } from './test-support.js';
-import { currentTraceId, injectCarrier, withExtractedContext, withSpan } from './tracing.js';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
+import { AuditSessionMissingError, writeAudit, writeAuditDetached } from './audit.js';
+import {
+  bindRequestPrincipal,
+  currentOrigin,
+  newTraceId,
+  NoActiveSpanError,
+  startRequestTrace,
+  withWorkflowTrace,
+} from './origin.js';
+import { installTestTracer, originIt } from './test-support.js';
+import { currentTraceId, injectCarrier, withSpan } from './tracing.js';
 
 const URL_ = process.env['DATABASE_URL'];
+const it = originIt(vitestIt);
+
+/** Runs `fn` as the API does: inside a request origin whose principal is bound first. */
+function inRequest<T>(
+  principal: { audience: 'web' | 'extension' | 'mobile'; sessionId: string | null } | null,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const req = startRequestTrace({ traceId: newTraceId(), name: 'request' });
+  return new Promise<T>((resolve, reject) => {
+    req.enter(() => {
+      if (principal) bindRequestPrincipal(principal);
+      fn()
+        .then(resolve, reject)
+        .finally(() => {
+          req.end();
+        });
+    });
+  });
+}
 
 function dbUrl(name: string): string {
   const u = new URL(URL_ as string);
@@ -61,6 +88,7 @@ describe.skipIf(URL_ === undefined)('audit writer', () => {
     target_type: string | null;
     reason: string | null;
     trace_id: string | null;
+    session_id: string | null;
   };
   const rows = async (action: string): Promise<Row[]> =>
     (await reader.query<Row>('SELECT * FROM audit_events WHERE action = $1', [action])).rows;
@@ -137,12 +165,92 @@ describe.skipIf(URL_ === undefined)('audit writer', () => {
       carrier = injectCarrier();
       return Promise.resolve();
     });
-    await withExtractedContext(carrier, 'workflow.step', () =>
+    await withWorkflowTrace(carrier, 'workflow.step', 'wf-1', () =>
       access.withUserTx(user, (tx) =>
         writeAudit(tx, { userId: user, actor: 'system:worker', action: 'auto.enable' }),
       ),
     );
     const [row] = await rows('auto.enable');
     expect(row?.trace_id).toBe(apiTrace);
+  });
+
+  it('AC 3: a web request with a session records both ids', async () => {
+    let traceId = '';
+    await inRequest({ audience: 'web', sessionId: 'sess_ac3' }, async () => {
+      traceId = currentOrigin().traceId;
+      await access.withUserTx(user, (tx) =>
+        writeAudit(tx, { userId: user, actor: `user:${user}`, action: 'consent.grant' }),
+      );
+    });
+    const [row] = await rows('consent.grant');
+    expect(row).toMatchObject({ trace_id: traceId, session_id: 'sess_ac3' });
+  });
+
+  it('AC 3: a web request without a session writes nothing and throws', async () => {
+    await expect(
+      inRequest({ audience: 'web', sessionId: null }, () =>
+        access.withUserTx(user, (tx) =>
+          writeAudit(tx, { userId: user, actor: `user:${user}`, action: 'consent.revoke' }),
+        ),
+      ),
+    ).rejects.toThrow(AuditSessionMissingError);
+    expect(await rows('consent.revoke')).toHaveLength(0);
+  });
+
+  it('AC 3: a pre-session action from a web request records session none', async () => {
+    let traceId = '';
+    await inRequest({ audience: 'web', sessionId: null }, async () => {
+      traceId = currentOrigin().traceId;
+      await access.withUserTx(user, (tx) =>
+        writeAudit(tx, { userId: user, actor: `user:${user}`, action: 'auth.sign_in.failure' }),
+      );
+    });
+    const [row] = await rows('auth.sign_in.failure');
+    expect(row).toMatchObject({ trace_id: traceId, session_id: null });
+  });
+
+  it('an extension request records its pairing as the session', async () => {
+    await inRequest({ audience: 'extension', sessionId: 'pair:p9' }, () =>
+      access.withUserTx(user, (tx) =>
+        writeAudit(tx, { userId: user, actor: `user:${user}`, action: 'extension.revoke' }),
+      ),
+    );
+    expect((await rows('extension.revoke'))[0]?.session_id).toBe('pair:p9');
+  });
+
+  // The plain `it`: this test must run with no origin in scope.
+  vitestIt('writes nothing when there is no origin (no partial write)', async () => {
+    await expect(
+      access.withUserTx(user, (tx) =>
+        writeAudit(tx, { userId: user, actor: `user:${user}`, action: 'export.download' }),
+      ),
+    ).rejects.toThrow(NoActiveSpanError);
+    expect(await rows('export.download')).toHaveLength(0);
+  });
+
+  it('the database refuses a trace id that is not W3C hex on the audit ledger', async () => {
+    await expect(
+      reader.query(
+        "INSERT INTO audit_events (user_id, actor, action, trace_id) VALUES ($1, 'system:t', 'data.delete', 'not-a-trace')",
+        [user],
+      ),
+    ).rejects.toThrow(/audit_events_trace_id_w3c/);
+  });
+
+  it('the W3C trace checks exist; the append-only ledgers stay NOT VALID for good (CO-29)', async () => {
+    const { rows: found } = await reader.query<{ conname: string; convalidated: boolean }>(
+      "SELECT conname, convalidated FROM pg_constraint WHERE conname IN ('audit_events_trace_id_w3c', 'application_events_trace_id_w3c', 'llm_calls_trace_id_w3c') ORDER BY conname",
+    );
+    expect(found).toEqual([
+      { conname: 'application_events_trace_id_w3c', convalidated: false },
+      { conname: 'audit_events_trace_id_w3c', convalidated: false },
+      { conname: 'llm_calls_trace_id_w3c', convalidated: false },
+    ]);
+    await expect(
+      reader.query(
+        "INSERT INTO llm_calls (user_id, route, trace_id) VALUES ($1, 'r', 'a-uuid-form-id')",
+        [user],
+      ),
+    ).rejects.toThrow(/llm_calls_trace_id_w3c/);
   });
 });

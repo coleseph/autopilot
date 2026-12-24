@@ -26,9 +26,13 @@ import {
   type TransportRequest,
   type TransportResponse,
 } from '@autopilot/llm-gateway';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEnrichPass } from './pass.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const ok = (value: unknown): TransportResponse => ({
   text: JSON.stringify(value),
@@ -100,8 +104,9 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
       descriptionText: `${POSTING}Unique ${tag} ${String(i)}`,
       termsFlags: TEST_TERMS_FLAGS,
     }));
-    await data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 't' }, (tx) =>
-      upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }),
+    await data.withSystemTx(
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
+      (tx) => upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }),
     );
   };
   const pending = async () =>
@@ -125,7 +130,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await importTitleCatalog(tdb.pool, []);
     const ids = await data.withSystemTx(
-      { scope: 'discovery', reason: 'test', traceId: 't' },
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         ensureJobSources(tx, [
           {

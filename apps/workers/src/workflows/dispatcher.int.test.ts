@@ -13,7 +13,7 @@ import {
 } from '@autopilot/db/testing';
 import { createLogger } from '@autopilot/observability';
 import { captureLogs, installTestTracer } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import {
   drainOutboxOnce,
   OUTBOX_EVENTS,
@@ -21,6 +21,9 @@ import {
   type OutboxHandlers,
 } from './dispatcher.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -130,8 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
       queue: 'workflow.ghost_timer',
       attempt: 1,
       errorCode: 'unavailable',
-      // currentTraceId() renders the W3C trace id as a UUID.
-      traceId: '0af76519-16cd-43dd-8448-eb211c80319c',
+      traceId: '0af7651916cd43dd8448eb211c80319c',
     });
     expect(capture.raw()).not.toContain('a@b.test');
     expect(await row(key)).toMatchObject({

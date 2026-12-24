@@ -22,9 +22,12 @@ import {
   tailorResume,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createScriptedTransport, createSystemTestTransport, RESPONDERS } from '../src/index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USER = '0190f000-0000-7000-8000-00000000000a';
 const RESUME = [
   'Avery Example',

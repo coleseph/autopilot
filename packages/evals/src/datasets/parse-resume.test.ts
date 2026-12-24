@@ -17,7 +17,7 @@ import {
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { injectionGrader } from '../graders/injection.js';
 import { roleAccuracy, type RoleLike } from '../graders/roles.js';
 import type { EvalCase } from '../types.js';
@@ -25,6 +25,9 @@ import { abuseCases, injectionCases } from './parse-resume-adversarial.js';
 import { DATE_STYLES, goldenCases, sensitiveTokens, type ParseResumeCase } from './parse-resume.js';
 import { staleParseResumeFiles } from './write-parse-resume.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const golden = goldenCases();
 const adversarial = [...injectionCases(), ...abuseCases()];
 

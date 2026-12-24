@@ -16,13 +16,13 @@ function inRequest<T>(
 ): T {
   const req = startRequestTrace({ traceId: TRACE, name: 'request' });
   let out: T | undefined;
-  let threw: unknown;
+  let threw: Error | undefined;
   req.enter(() => {
     if (principal) bindRequestPrincipal(principal);
     try {
       out = fn();
     } catch (e) {
-      threw = e;
+      threw = e as Error;
     }
   });
   req.end();

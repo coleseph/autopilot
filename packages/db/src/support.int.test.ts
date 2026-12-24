@@ -17,7 +17,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 import { loadRegister } from './__tests__/register.js';
-
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const DENIED = '42501';
 
 describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', () => {
@@ -36,7 +36,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
   const asSupport = <T>(who: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> =>
     asRole(tdb.pool, 'autopilot_support', null, async (c) => {
       if (who) await c.query("select set_config('app.staff_id', $1, true)", [who]);
-      await c.query("select set_config('app.trace_id', 'trace-test', true)");
+      await c.query("select set_config('app.trace_id', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', true)");
       return fn(c);
     });
   const read = (c: pg.PoolClient, scope: SupportScope, user: string, grant: string) =>
@@ -145,7 +145,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
 
   it('commits the read together with one audit row naming the staff member and the grant', async () => {
     const db = createDatabase(tdb.pool);
-    const rows = await withSupportTx(db, { staffId: staff, traceId: 'trace-1' }, (tx) =>
+    const traceId = testTraceOrigin().traceId;
+    const rows = await withSupportTx(db, { staffId: staff, traceId }, (tx) =>
       tx.read('account', userA, grantId),
     );
     expect(rows).toHaveLength(1);
@@ -164,15 +165,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
         target_type: 'support_grant',
         target_id: grantId,
         reason: 'account',
-        trace_id: 'trace-1',
+        trace_id: traceId,
       },
     ]);
   });
 
   it('applications_summary returns company and title but no answers or snapshots; inbox and agents omit addresses', async () => {
     const db = createDatabase(tdb.pool);
-    const apps = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) =>
-      tx.read('applications_summary', userA, grantId),
+    const apps = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.read('applications_summary', userA, grantId),
     );
     expect(apps[0]).toMatchObject({
       company: 'Acme',
@@ -180,17 +183,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
       ats: 'greenhouse',
       state: 'queued',
     });
-    const inbox = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) =>
-      tx.read('inbox_summary', userA, grantId),
+    const inbox = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.read('inbox_summary', userA, grantId),
     );
     expect(JSON.stringify(inbox)).not.toContain('secret.test');
     expect(Object.keys(inbox[0] ?? {})).not.toContain('sender_address');
-    const agents = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) =>
-      tx.read('agent_activity', userA, grantId),
+    const agents = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.read('agent_activity', userA, grantId),
     );
     expect(JSON.stringify(agents)).not.toContain('secret.test');
-    const profiles = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) =>
-      tx.read('profile_structure', userA, grantId),
+    const profiles = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.read('profile_structure', userA, grantId),
     );
     expect(profiles[0]).toMatchObject({ name: 'Backend', title_count: 0 });
   });
@@ -198,8 +207,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
   it('no identity field ever appears in any scope output (legal name, phone, email)', async () => {
     const db = createDatabase(tdb.pool);
     for (const scope of SUPPORT_SCOPES) {
-      const rows = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) =>
-        tx.read(scope, userA, grantId),
+      const rows = await withSupportTx(
+        db,
+        { staffId: staff, traceId: testTraceOrigin().traceId },
+        (tx) => tx.read(scope, userA, grantId),
       );
       const text = JSON.stringify(rows);
       for (const secret of ['Legal a', '555-000a', 'a@x.test', 'w_a'])
@@ -347,7 +358,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
 
   it('lists active grants for the inbox, without any user row', async () => {
     const db = createDatabase(tdb.pool);
-    const list = await withSupportTx(db, { staffId: staff, traceId: 't' }, (tx) => tx.listGrants());
+    const list = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.listGrants(),
+    );
     const ids = list.map((x) => x.grantId);
     expect(ids).toContain(grantId);
     expect(ids).not.toContain(expiredGrantId);
@@ -360,8 +375,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
       [userA, randomUUID(), randomUUID()],
     );
     const db = createDatabase(tdb.pool);
-    const n = await withSupportTx(db, { staffId: staff, traceId: 't-rev' }, (tx) =>
-      tx.revokeSessions(userA, 'suspected_compromise'),
+    const n = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.revokeSessions(userA, 'suspected_compromise'),
     );
     expect(n).toBe(1);
     const audit = await tdb.pool.query(
@@ -386,8 +403,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
         )
       ).rows[0]?.n;
     const before = await count();
-    const res = await withSupportTx(db, { staffId: staff, traceId: 't-tgt' }, (tx) =>
-      tx.revokeSessionsWithTarget(userA, 'user_request'),
+    const res = await withSupportTx(
+      db,
+      { staffId: staff, traceId: testTraceOrigin().traceId },
+      (tx) => tx.revokeSessionsWithTarget(userA, 'user_request'),
     );
     const expected = await tdb.pool.query<{ workos_user_id: string }>(
       'select workos_user_id from users where id = $1',
@@ -396,7 +415,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access (database)', (
     expect(res.providerUserId).toBe(expected.rows[0]?.workos_user_id);
     expect(await count()).toBe((before ?? 0) + 1);
     await expect(
-      withSupportTx(db, { staffId: randomUUID(), traceId: 't' }, (tx) =>
+      withSupportTx(db, { staffId: randomUUID(), traceId: testTraceOrigin().traceId }, (tx) =>
         tx.revokeSessionsWithTarget(userA, 'user_request'),
       ),
     ).rejects.toMatchObject({ cause: { code: '42501' } });

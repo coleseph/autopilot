@@ -16,7 +16,7 @@ import {
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import {
   BATCH_PRICE_FACTOR,
   DEFAULT_DEMAND_SHARE,
@@ -27,6 +27,9 @@ import {
   worstCasePerJobMicros,
 } from './pacing.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const WORST = worstCasePerJobMicros(
   (['extractRequirements', 'extractKnockouts'] as const).map((r) => ({
     model: ROUTING_TABLE[r].model,

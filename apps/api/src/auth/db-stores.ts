@@ -34,11 +34,14 @@ import { createExtensionVersionGate, type ExtensionVersionGate } from './extensi
 const asHmac = (b: Uint8Array) => b as Hmac;
 
 export function createDbIdentityStore(access: DataAccess): IdentityStore {
-  const trace = () => `auth:${randomUUID()}`;
   return {
     findUserId: (providerUserId) =>
       access.withSystemTx(
-        { scope: 'auth_identity', reason: 'resolve provider identity to user', traceId: trace() },
+        {
+          scope: 'auth_identity',
+          reason: 'resolve provider identity to user',
+          trace: currentOrigin(),
+        },
         (tx) => findUserIdByWorkosId(tx, providerUserId),
       ),
     async createUser({ providerUserId, email }) {
@@ -134,7 +137,7 @@ export function createDbAuditSink(access: DataAccess, pepper: Uint8Array | strin
         return;
       }
       await access.withSystemTx(
-        { scope: 'audit_auth_anon', reason: event.name, traceId: values.traceId },
+        { scope: 'audit_auth_anon', reason: event.name, trace: currentOrigin() },
         async (tx) => {
           await tx.insert(auditEvents).values(values);
         },

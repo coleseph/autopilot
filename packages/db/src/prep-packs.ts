@@ -253,7 +253,7 @@ export async function auditPrepPack(
   userId: string,
   packId: string,
   reason: string,
-  traceId: string | null,
+  traceId: string,
 ): Promise<void> {
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
@@ -343,7 +343,7 @@ export async function auditCoachAction(
   action: 'prep_pack.requested' | 'story.edited' | 'story.hidden',
   targetType: 'interview_item' | 'story',
   targetId: string,
-  traceId: string | null,
+  traceId: string,
 ): Promise<void> {
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)

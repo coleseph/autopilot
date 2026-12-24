@@ -6,7 +6,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createDbBudget, createDbSharedCache } from '../db-budget.js';
 import { createFakeBatchTransport } from '../fake-batch.js';
 import { createGateway } from '../gateway.js';
@@ -14,6 +14,9 @@ import { createMemoryLedger } from '../ledger.js';
 import { costMicros } from '../models.js';
 import { publicRoute, reply, USAGE } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-713 database batch holds', () => {
   let tdb: TestDatabase;
   let data: DataAccessHandle;

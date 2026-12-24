@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 /** table -> verbs, each with the reason the Gmail fleet needs it. */
 const TABLES: Record<string, string> = {
   // The Gmail worker's own data (packages/inbox gmail/worker.ts through packages/db gmail.ts).
@@ -91,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
   const sys = <T>(
     scope: 'job_scheduler' | 'worker_slots',
     fn: Parameters<typeof withSystemTx<T>>[2],
-  ) => withSystemTx(db, { scope, reason: 'test', traceId: randomUUID() }, fn, 'autopilot_gmail');
+  ) => withSystemTx(db, { scope, reason: 'test', trace: testTraceOrigin() }, fn, 'autopilot_gmail');
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -132,7 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       const syncId = String(sync.rows[0]?.['id']);
       const seen = await withSystemTx(
         db,
-        { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
+        { scope: 'outbox_drain', reason: 'test', trace: testTraceOrigin() },
         async (tx) => {
           const all = await tx.execute(sql`SELECT id, topic FROM outbox`);
           const upd = await tx.execute(
@@ -153,7 +154,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       await expect(
         withSystemTx(
           db,
-          { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
+          { scope: 'outbox_drain', reason: 'test', trace: testTraceOrigin() },
           (tx) =>
             tx.execute(
               sql`INSERT INTO outbox (user_id, topic, payload, idempotency_key, status) VALUES (${alice}::uuid, 'workflow.draft', '{}', ${`x-${randomUUID()}`}, 'pending')`,
@@ -177,7 +178,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       const data = await loginDataAccess(tdb, 'gmail', { max: 1 });
       try {
         await data.withSystemTx(
-          { scope: 'worker_slots', reason: 'test', traceId: randomUUID() },
+          { scope: 'worker_slots', reason: 'test', trace: testTraceOrigin() },
           () => Promise.resolve(),
         );
         await data.withUserTx(alice, () => Promise.resolve());
@@ -242,7 +243,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
     });
 
     it('only a listed role can be named for a transaction', async () => {
-      const req = { scope: 'worker_slots' as const, reason: 'test', traceId: randomUUID() };
+      const req = { scope: 'worker_slots' as const, reason: 'test', trace: testTraceOrigin() };
       await expect(
         withSystemTx(db, req, () => Promise.resolve(), 'autopilot_ops' as never),
       ).rejects.toThrow(/not a system transaction role/);

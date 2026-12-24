@@ -17,10 +17,13 @@ import {
   type TransportRequest,
   type TransportResponse,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { composeFreeText, type ComposeInput } from './compose.js';
 import { prepareAnswers, type PrepContext, type PrepField } from './prepare.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const F1 = '11111111-1111-4111-8111-111111111111';
 const FACTS: CitableFact[] = [
   {

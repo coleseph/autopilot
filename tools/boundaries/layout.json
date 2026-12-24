@@ -61,7 +61,7 @@
   },
   "packages/agents": {
     "purpose": "Draft-only agents (outreach and others) with kill switches and per-run budgets",
-    "mayImport": ["config", "core", "db", "llm-gateway", "observability", "sources"]
+    "mayImport": ["config", "contracts", "core", "db", "llm-gateway", "observability", "sources"]
   },
   "packages/app-client": {
     "purpose": "Platform-neutral client shared by web and mobile: transport port, outcomes, view models",
@@ -105,7 +105,7 @@
   },
   "packages/evals": {
     "purpose": "Offline evaluation harness and golden sets for the model routes",
-    "mayImport": ["agents", "core", "llm-gateway"]
+    "mayImport": ["agents", "core", "llm-gateway", "observability"]
   },
   "packages/files": {
     "purpose": "Upload handling: type sniffing, scanning and bounded text extraction",
@@ -117,7 +117,7 @@
   },
   "packages/intents": {
     "purpose": "Question Intent Library: taxonomy, lexicon and matcher",
-    "mayImport": ["core", "db", "llm-gateway"]
+    "mayImport": ["contracts", "core", "db", "llm-gateway", "observability"]
   },
   "packages/kv": {
     "purpose": "Shared key-value store (Valkey) for auth state and rate limits, fail-closed",

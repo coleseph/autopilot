@@ -84,7 +84,7 @@ export async function gateAutoLaneOnCover(
   input: {
     readonly userId: string;
     readonly applicationId: string;
-    readonly traceId: string | null;
+    readonly trace: TraceOrigin;
   },
 ): Promise<LaneGateOutcome> {
   const res = await tx.execute<{
@@ -110,7 +110,7 @@ export async function gateAutoLaneOnCover(
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
     VALUES (${input.userId}, 'system:draft', 'application.lane_demoted', 'application',
-            ${input.applicationId}, 'cover_template_unapproved', ${input.traceId})`);
+            ${input.applicationId}, 'cover_template_unapproved', ${input.trace.traceId})`);
   return 'demoted';
 }
 

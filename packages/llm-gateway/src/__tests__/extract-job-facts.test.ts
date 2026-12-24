@@ -3,7 +3,7 @@
  * guard, output equal to the two routes' schemas, and one call per posting instead of two.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createMemoryCache } from '../cache.js';
@@ -13,6 +13,9 @@ import { ExtractRequirementsOutput, extractRequirements } from '../routes/extrac
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 interface InjectionCase {
   name: string;
   input: { title: string; description: string };

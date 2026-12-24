@@ -10,9 +10,12 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runMatchFanout } from './fanout.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 /** Counts the statements `fn` sends through each system transaction. */
 function counting(data: DataAccess): {
   data: DataAccess;

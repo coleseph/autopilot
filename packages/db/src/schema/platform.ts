@@ -79,6 +79,11 @@ export const auditEvents = pgTable(
   (t) => [
     index('audit_events_user_created_idx').on(t.userId, t.createdAt),
     index('audit_events_export_idx').on(t.createdAt, t.id),
+    // T-805 3b: NOT VALID in 0092; the schema lists it so drizzle's snapshot matches. VALIDATE is CO-29.
+    check(
+      'audit_events_trace_id_w3c',
+      sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
+    ),
   ],
 );
 
@@ -101,7 +106,10 @@ export const llmCalls = pgTable(
     transport: text('transport'), // S1
     ...timestamps(),
   },
-  (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('llm_calls_user_created_idx').on(t.userId, t.createdAt),
+    check('llm_calls_trace_id_w3c', sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`),
+  ],
 );
 
 /**

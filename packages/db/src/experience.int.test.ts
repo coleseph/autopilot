@@ -23,6 +23,7 @@ import {
 } from './experience.js';
 import { withSystemTx, withUserTx } from './tx.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const emptyPlan = (): MergeInput => ({
   insertItems: [],
   fillItems: [],
@@ -113,7 +114,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
     expect(first.row.status).toBe('queued');
     const src = await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't' },
+      { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
       (tx) => loadImportSource(tx, first.row.id),
     );
     expect(src?.file).toMatchObject({
@@ -172,7 +173,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
     };
     const out = await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't' },
+      { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
       (tx) => applyMerge(tx, a, imp, plan),
     );
     expect(out.itemIds).toHaveLength(1);
@@ -194,7 +195,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
     const impA = (await withUserTx(db, a, (tx) => createResumeImport(tx, a, fileA))).row.id;
     const itemA = (await withUserTx(db, a, (tx) => loadBank(tx, a))).items[0]?.id ?? '';
     const factA = (await withUserTx(db, a, (tx) => loadBank(tx, a))).facts[0]?.id ?? '';
-    const sys = { scope: 'workflow_step' as const, userId: b, reason: 'test', traceId: 't' };
+    const sys = {
+      scope: 'workflow_step' as const,
+      userId: b,
+      reason: 'test',
+      trace: testTraceOrigin(),
+    };
     const fact = { text: 'x', metric: null, tools: [], span: [0, 1] as const, textHash: 'h' };
     for (const plan of [
       { ...emptyPlan(), insertFacts: [{ ...fact, item: { existing: itemA } }] },

@@ -39,7 +39,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `apps/runner` | Headless-browser runner for the Auto lane (off by default) and the soak harness | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/web` | Next.js UI: renders and forwards to the API; no business logic (ADR-0029) | `app-client`, `contracts`, `core`, `db`, `llm-gateway`, `observability`, `ui` |
 | `apps/workers` | Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `evals`, `files`, `inbox`, `intents`, `kv`, `llm-gateway`, `observability`, `sources`, `speech` |
-| `packages/agents` | Draft-only agents (outreach and others) with kill switches and per-run budgets | `config`, `core`, `db`, `llm-gateway`, `observability`, `sources` |
+| `packages/agents` | Draft-only agents (outreach and others) with kill switches and per-run budgets | `config`, `contracts`, `core`, `db`, `llm-gateway`, `observability`, `sources` |
 | `packages/app-client` | Platform-neutral client shared by web and mobile: transport port, outcomes, view models | `contracts`, `core` |
 | `packages/ats-adapters` | Per-ATS adapters (Greenhouse, Lever, Ashby): form parsing and field mapping | `ats-core`, `core` |
 | `packages/ats-core` | Adapter interface, FormSchema, field mapping and the runtime-agnostic fill plan | `core` |
@@ -50,10 +50,10 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/crypto` | Envelope encryption, the KMS client, key rings and redaction | nothing in the workspace |
 | `packages/db` | Drizzle schema per domain, migrations, RLS policies, transactions and repositories | `contracts`, `core`, `crypto` |
 | `packages/documents` | Deterministic resume and cover-letter rendering from approved facts | `core` |
-| `packages/evals` | Offline evaluation harness and golden sets for the model routes | `agents`, `core`, `llm-gateway` |
+| `packages/evals` | Offline evaluation harness and golden sets for the model routes | `agents`, `core`, `llm-gateway`, `observability` |
 | `packages/files` | Upload handling: type sniffing, scanning and bounded text extraction | `ats-core` |
 | `packages/inbox` | Email triage: classifier, rules, linking to applications and undo | `contracts`, `crypto`, `db`, `llm-gateway`, `observability` |
-| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `core`, `db`, `llm-gateway` |
+| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
 | `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `db` |

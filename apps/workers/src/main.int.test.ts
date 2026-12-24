@@ -9,8 +9,11 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { EXIT_CONFIG } from '@autopilot/config';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 function freePort(): Promise<number> {

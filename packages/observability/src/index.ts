@@ -45,6 +45,7 @@ export { redactFields, scrubString, unknownKeyCount } from './redact.js';
 export {
   bindRequestPrincipal,
   currentOrigin,
+  newTraceId,
   NoActiveSpanError,
   startRequestTrace,
   withSystemTrace,

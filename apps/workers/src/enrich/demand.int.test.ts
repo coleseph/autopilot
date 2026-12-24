@@ -28,10 +28,14 @@ import {
   type TransportRequest,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEnrichPass } from './pass.js';
 import { upgradeForProfile } from './upgrade.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function transport(): ModelTransport & { calls: number } {
@@ -89,10 +93,10 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   const one = async (text: string, args: unknown[] = []) =>
     (await q<{ id: string }>(text, args)).rows[0]?.id ?? '';
   const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, fn);
+    data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
   const asWorkflowStep = <T>(fn: (tx: Tx) => Promise<T>) =>
     data.withSystemTx(
-      { scope: 'workflow_step', userId, reason: 'test', traceId: 'test-trace' },
+      { scope: 'workflow_step', userId, reason: 'test', trace: testTraceOrigin() },
       fn,
     );
   const upsert = (jobs: DiscoveredJob[]) =>

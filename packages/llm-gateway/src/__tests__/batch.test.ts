@@ -1,5 +1,5 @@
 /** T-713 part 3: the gateway batch transport, with a fake provider (no network, no live batch). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import {
   MAX_OPEN_BATCH_HOLDS,
   createMemoryBudget,
@@ -16,6 +16,9 @@ import { costMicros } from '../models.js';
 import type { ModelTransport } from '../transport.js';
 import { publicRoute, reply, USAGE, userRoute } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const A = { description: 'Must be authorized to work in the US.' };
 const B = { description: 'Must be able to relocate to Denver.' };
 const answer = reply({ knockouts: ['x'] });

@@ -18,7 +18,8 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
-const sys = { scope: 'intent_catalog', reason: 'policy', traceId: 'trace-t205' } as const;
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const sys = { scope: 'intent_catalog', reason: 'policy', trace: testTraceOrigin() } as const;
 const WHY: IntentVersionRow = {
   key: 'why_this_role',
   version: 1,
@@ -145,7 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
     // Outside the scope the function refuses.
     const refused = await withSystemTx(
       wdb,
-      { scope: 'outbox_drain', reason: 'policy', traceId: 't' },
+      { scope: 'outbox_drain', reason: 'policy', trace: testTraceOrigin() },
       (tx) => listExemplarCandidates(tx, q),
     ).catch((e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? String(e));
     expect(refused).toMatch(/intent_catalog scope/);

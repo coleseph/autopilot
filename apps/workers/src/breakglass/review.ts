@@ -11,10 +11,9 @@
  */
 import { REGISTER } from '@autopilot/core';
 import { recordBreakglassUse, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 import { parseAuditLine, tableOf, uuidsIn } from './pgaudit.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const BREAKGLASS_DB_LOGIN = 'autopilot_breakglass_login';
 /** The log export must cover the session's end to within this long, or the review fails. */
 export const LOG_LAG_TOLERANCE_MS = 10 * 60_000;
@@ -98,11 +97,11 @@ export async function reviewBreakglassSession(
     const table = tableOf(parsed.objectName);
     if (ids.length === 0 && userTables.has(table)) bulk.add(table);
   }
-  const traceId = currentTraceId() ?? `breakglass-review:${randomUUID()}`;
+  const trace = currentOrigin();
   let notified = 0;
   for (const userId of users) {
     const added = await deps.data.withSystemTx(
-      { scope: 'breakglass_review', reason: `break-glass review ${input.incidentId}`, traceId },
+      { scope: 'breakglass_review', reason: `break-glass review ${input.incidentId}`, trace },
       (tx) =>
         recordBreakglassUse(tx, {
           userId,

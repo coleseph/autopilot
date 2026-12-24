@@ -9,12 +9,15 @@ import {
   type MetricsHandle,
 } from '@autopilot/observability';
 import { EMF_DIMENSION_SETS } from '@autopilot/observability/alert-rules';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { modelFamily } from '../metrics.js';
 import { fakeTransport, reply, userRoute, USER_A } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 type Doc = Record<string, unknown>;
 
 describe('gateway call metrics (T-718 3.3)', () => {

@@ -6,7 +6,7 @@ import {
   createMemoryLedger,
   type ModelTransport,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { deriveGolden } from './derive-golden.js';
 import { isSenderAuthenticated } from './auth.js';
 import { classifyMessage, createGatewayEmailModel } from './classify.js';
@@ -15,6 +15,9 @@ import { minimizeBody, minimizeSubject } from './minimize.js';
 import { normalizeForRules } from './normalize.js';
 import { decideAction } from './policy.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const D = 'example-robotics.com';
 
 describe('sender authentication (AB-12)', () => {

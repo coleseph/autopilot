@@ -5,9 +5,12 @@ import {
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGatewayClassifier } from '../model.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe('createGatewayClassifier', () => {
   it('sends the question delimited as untrusted and the candidates as key: label lines', async () => {
     const seen: TransportRequest[] = [];

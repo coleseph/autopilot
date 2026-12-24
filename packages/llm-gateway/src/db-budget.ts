@@ -4,7 +4,6 @@
  * never across the model call or a retry: reserve before the call, settle or release after.
  * User calls run in the user's transaction; shared calls in the `llm_ledger_shared` scope.
  */
-import { randomUUID } from 'node:crypto';
 import {
   getSharedCacheEntry,
   putSharedCacheEntry,
@@ -18,8 +17,9 @@ import {
 import { BATCH_HOLD_HOURS, type BudgetStore } from './budget.js';
 import type { ResponseCache } from './cache.js';
 
+import { currentOrigin } from '@autopilot/observability';
 function sharedTx<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx({ scope: 'llm_ledger_shared', reason, traceId: randomUUID() }, fn);
+  return data.withSystemTx({ scope: 'llm_ledger_shared', reason, trace: currentOrigin() }, fn);
 }
 
 export function createDbBudget(data: DataAccess): BudgetStore {

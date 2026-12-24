@@ -27,11 +27,14 @@ import {
   type LedgerRow,
 } from '@autopilot/llm-gateway';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { abuseCases, injectionCases } from './tailor-resume-adversarial.js';
 import { goldenCases, makeCase, personaData, uid, type TailorCase } from './tailor-resume.js';
 import { staleTailorResumeFiles, SYNTHETIC_THINKING_TOKENS } from './write-tailor-resume.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const golden = goldenCases();
 const adversarial = [...injectionCases(), ...abuseCases()];
 const all: TailorCase[] = [...golden, ...adversarial.map((a) => a.case)];
