@@ -31,11 +31,6 @@ jobs:
     env:
       # Pinned by version and digest (checked 2026-12-24, ghcr.io/aquasecurity/trivy 0.77.0 index).
       TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-      # Report only for now ('0'); set to '1' to fail the job. The first run found 1 CRITICAL and 7 HIGH
-      # (libc6, libssl3) in the pinned distroless base, whose newest nonroot tag (checked 2026-12-24) is
-      # still the digest we pin: Debian has the fix, the base image has not been rebuilt. Flip this to '1'
-      # once the base ships it and the owner of HIGH findings is named (docs/runbooks/deploy.md checklist).
-      TRIVY_EXIT_CODE: '0'
     strategy:
       fail-fast: false
       matrix:
@@ -60,7 +55,8 @@ jobs:
         run: tools/build/image-check.sh "autopilot-${APP}:ci" "${APP}"
       # Design section 11: fail on CRITICAL or HIGH with a fix available; ECR scan-on-push is the second
       # opinion. Trivy runs as a container pinned by digest (no third-party action), against the image
-      # the previous step built. The SARIF goes to code scanning; the second run is the gate.
+      # the previous step built. The SARIF run shows everything (code scanning); the gate run skips only
+      # the findings listed, each with an expiry, in .trivyignore.yaml.
       - name: Scan (Trivy)
         env:
           APP: ${{ matrix.app }}
@@ -77,7 +73,7 @@ jobs:
           common=(image --scanners vuln --severity 'HIGH,CRITICAL' --ignore-unfixed)
           trivy "${common[@]}" --format sarif --output "trivy-${APP}.sarif" "autopilot-${APP}:ci"
           # The first run downloaded the database into the mounted cache; the gate reuses it.
-          trivy "${common[@]}" --skip-db-update --format table --exit-code "${TRIVY_EXIT_CODE}" "autopilot-${APP}:ci"
+          trivy "${common[@]}" --skip-db-update --ignorefile .trivyignore.yaml --format table --exit-code 1 "autopilot-${APP}:ci"
       - name: Upload Trivy results
         if: ${{ !cancelled() && hashFiles(format('trivy-{0}.sarif', matrix.app)) != '' }}
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
