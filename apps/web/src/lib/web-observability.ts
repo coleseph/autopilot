@@ -11,6 +11,7 @@ import {
   DURATION_BUCKETS_MS,
   initWebMetrics,
   type Counter,
+  type Histogram,
   setMetricsStrict,
   type Logger,
 } from '@autopilot/observability/web';
@@ -39,7 +40,7 @@ export const webRequestErrors: Counter<'web_kind', never> = defineCounter({
   rollups: [[]],
 });
 
-export const webClientErrors = defineCounter({
+export const webClientErrors: Counter<never, never> = defineCounter({
   name: 'web.client.errors',
   description: 'Screens that failed in a browser and reported it (error class and route only)',
   unit: '1',
@@ -48,7 +49,7 @@ export const webClientErrors = defineCounter({
 });
 
 const API_OUTCOMES = ['ok', 'client_error', 'server_error', 'failed'] as const;
-export const webApiDuration = defineHistogram({
+export const webApiDuration: Histogram<'outcome', (typeof API_OUTCOMES)[number]> = defineHistogram({
   name: 'web.api.duration',
   description: 'Time the web server waited for an API call, by how it ended',
   unit: 'ms',
