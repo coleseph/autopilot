@@ -19,7 +19,14 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { launch, mergeSecrets, stackSpecs, waitReady, type ProcessSpec } from '../dev/dev-stack.js';
+import {
+  launch,
+  mergeSecrets,
+  stackSpecs,
+  waitReady,
+  type ProcessSpec,
+  type Secrets,
+} from '../dev/dev-stack.js';
 
 const GUARD = fileURLToPath(new URL('./egress-guard.mjs', import.meta.url));
 
@@ -34,10 +41,14 @@ export interface SystemStackOptions {
   readonly skip?: readonly string[];
   /** Extra env per process name (the mutation check turns a consumer off this way). */
   readonly extraEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** The run's generated secrets; fresh when left out (T-810 journeys read them back). */
+  readonly secrets?: Secrets;
 }
 
 export interface SystemStack {
   readonly logs: ReadonlyMap<string, readonly string[]>;
+  /** The secrets every process was started with (T-810 journey 5 signs an aged session context). */
+  readonly secrets: Secrets;
   /** Refusals the egress guard printed, by process. */
   egressRefusals(): Record<string, number>;
   stop(): Promise<void>;
@@ -85,7 +96,7 @@ function withGmailWorker(specs: ProcessSpec[]): ProcessSpec[] {
 
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
-  const { secrets } = mergeSecrets('');
+  const secrets = opts.secrets ?? mergeSecrets('').secrets;
   const scale = String(opts.scheduleScale ?? 600);
   return withGmailWorker(stackSpecs(opts.databaseUrl, secrets))
     .filter((s) => !(opts.skip ?? []).includes(s.name))
@@ -120,7 +131,8 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
 }
 
 export async function startSystemStack(opts: SystemStackOptions): Promise<SystemStack> {
-  const specs = systemSpecs(opts);
+  const secrets = opts.secrets ?? mergeSecrets('').secrets;
+  const specs = systemSpecs({ ...opts, secrets });
   const logs = new Map<string, string[]>();
   const children: ChildProcess[] = [];
   const sink = (name: string, line: string) => {
@@ -187,6 +199,7 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
   }
   return {
     logs,
+    secrets,
     egressRefusals: () =>
       Object.fromEntries(
         [...logs].map(([name, lines]) => [

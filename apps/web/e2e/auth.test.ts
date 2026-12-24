@@ -22,10 +22,12 @@ afterAll(async () => {
 describe('auth guard', () => {
   it('redirects to /login when no session source is registered (fails closed)', async () => {
     const port = await freePort();
-    // A deployed web process refuses to boot without its pinned export host (V3.7.2), so give it one.
+    // A deployed web process refuses to boot without its pinned export host (V3.7.2) and its
+    // client-assertion key (T-802), so give it both.
     const closed = startServer(port, {
       AUTOPILOT_ENV: 'prod',
       EXPORTS_DOWNLOAD_HOST: 'files.autopilot.test',
+      CLIENT_ASSERTION_KEYS: `1:${Buffer.alloc(32, 3).toString('base64')}`,
     });
     try {
       await waitFor(`http://127.0.0.1:${String(port)}`);

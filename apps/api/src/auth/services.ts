@@ -1,5 +1,6 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
 import type { DeviceSummary } from '@autopilot/contracts';
+import type { AccountStatus } from '@autopilot/db';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
@@ -30,6 +31,11 @@ export interface IdentityStore {
   /** Creates the users row (our own UUID) when none exists. */
   createUser(input: { providerUserId: string; email: string }): Promise<string>;
   setLinkPending(userId: string, pending: boolean): Promise<void>;
+  /**
+   * The account's status, read once per authenticated request in the principal step (T-810).
+   * Null when the user row is gone or marked deleted.
+   */
+  accountStatus(userId: string): Promise<AccountStatus | null>;
 }
 
 export type RotateOutcome =
