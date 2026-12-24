@@ -6,10 +6,6 @@ import {
   clientBucket,
   authDevicesList,
   authDevicesRevoke,
-  authExtensionPair,
-  authExtensionRefresh,
-  EXTENSION_VERSION_HEADER,
-  authExtensionToken,
   authLinkConfirm,
   authLinkDecline,
   authMe,
@@ -28,7 +24,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
-import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
+import { revokeDevice } from '../auth/extension-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
   deviceBrowser,
@@ -49,6 +45,7 @@ import {
 import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-session.js';
 import type { Principal } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
+import { registerExtensionRoutes } from './extension-routes.js';
 import { registerMobileRoutes } from './mobile-routes.js';
 
 interface SignInState {
@@ -386,36 +383,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authLinkConfirm, { handler: resolveLink('confirmed') });
   defineRoute(app, authLinkDecline, { handler: resolveLink('declined') });
 
-  defineRoute(app, authExtensionPair, {
-    handler: (ctx) =>
-      startPairing(s(), {
-        userId: webActor(ctx.principal).userId,
-        codeChallenge: ctx.body.codeChallenge,
-        deviceLabel: ctx.body.deviceLabel,
-      }),
-  });
-  // An outdated extension build gets no new tokens (T-510 CO-8): it is told to update first.
-  const versionOk = (v: string | undefined) =>
-    s().extensionVersion?.check({ [EXTENSION_VERSION_HEADER]: v }) ?? Promise.resolve();
-  defineRoute(app, authExtensionToken, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return completePairing(
-        s(),
-        ctx.body.code,
-        ctx.body.codeVerifier,
-        ctx.traceId,
-        ctx.body.installationId,
-      );
-    },
-  });
-  defineRoute(app, authExtensionRefresh, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return refresh(s(), ctx.body.refreshToken, ctx.traceId);
-    },
-  });
-
+  registerExtensionRoutes(app, s, webActor);
   registerMobileRoutes(app, s, webActor);
 
   defineRoute(app, authDevicesList, {
