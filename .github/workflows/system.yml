@@ -20,11 +20,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  system:
+  # T-810: the journey files spread over shards (vitest --shard, by file). Each shard boots its own
+  # stack per file against its own services, so shards share nothing. At most four (AC 2).
+  system-shard:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
@@ -67,7 +73,7 @@ jobs:
           mkdir -p system-report
           start=$(date +%s%3N)
           status=0
-          pnpm test:system --reporter=default 2>&1 | tee system-report/run.log || status=$?
+          pnpm test:system --reporter=default --shard="$SHARD/$SHARDS" 2>&1 | tee system-report/run.log || status=$?
           elapsed=$(( $(date +%s%3N) - start ))
           node --experimental-strip-types tools/system-test/report.ts system-report/run.log system-report "$elapsed" || status=1
           exit "$status"
@@ -77,6 +83,8 @@ jobs:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           VALKEY_URL: redis://localhost:6379/9
           SYSTEM_TEST_VERBOSE: '1'
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
           # Condition 2: any proxy-aware client that slips past the guard dials a closed port.
           HTTP_PROXY: http://127.0.0.1:9
           HTTPS_PROXY: http://127.0.0.1:9
@@ -85,7 +93,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: system-timings-${{ github.run_id }}
+          name: system-timings-${{ github.run_id }}-${{ matrix.shard }}
           path: system-report/timings.json
           if-no-files-found: ignore
           retention-days: 30
@@ -95,7 +103,22 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: system-logs-${{ github.run_id }}
+          name: system-logs-${{ github.run_id }}-${{ matrix.shard }}
           path: system-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The one check name other workflows and branch protection refer to: green only when every shard is.
+  system:
+    if: ${{ always() }}
+    needs: [system-shard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.system-shard.result }}
+        run: |
+          echo "shards: $RESULT"
+          test "$RESULT" = success
