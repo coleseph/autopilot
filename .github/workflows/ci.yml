@@ -383,6 +383,8 @@ jobs:
     uses: ./.github/workflows/system.yml
     permissions:
       contents: read
+      # A called workflow cannot hold more than its caller grants. The report job needs issues: write
+      # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
       issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work
   # when infra/, a workspace package it depends on (tools/ci/ci-gate.test.ts checks the list), the
