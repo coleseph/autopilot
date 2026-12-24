@@ -219,7 +219,11 @@ function applyHostMismatch(input: ScamInput): boolean {
   return !(own !== undefined && own !== '' && hostIn(host, own));
 }
 
-/** Annual USD ceilings for pay that is far above the band (about twice what the level pays). */
+/**
+ * Annual USD ceilings for pay that is far above the band (about twice what the level pays).
+ * PLACEHOLDER: fixed numbers per seniority, not data. Replace with per-title bands from O*NET or
+ * BLS OEWS once imported (follow-up); the signal weighs 2, so it never flags a posting alone.
+ */
 const BAND_CEILING_USD: Readonly<Record<string, number>> = {
   intern: 120_000,
   junior: 220_000,
