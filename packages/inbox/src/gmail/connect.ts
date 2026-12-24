@@ -81,6 +81,8 @@ function traceId(): string {
   return currentTraceId() ?? uuidv7();
 }
 
+export type UndoApplicationOutcome = 'reverted' | 'kept' | 'none';
+
 export function createGmailConnectService(deps: GmailConnectDeps) {
   const now = deps.now ?? (() => new Date());
   const cap = deps.userCap ?? UNVERIFIED_USER_CAP;
@@ -219,18 +221,24 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
       return deps.data.withUserTx(userId, (tx) => listEmailActivity(tx, userId, limit));
     },
 
-    /** Queues an undo for one applied action within 30 days. */
-    async requestUndo(userId: string, emailEventId: string): Promise<void> {
-      await deps.data.withUserTx(userId, async (tx) => {
+    /**
+     * Queues an undo for one applied action within 30 days. Says what happened to the application
+     * the email moved (T-728): `reverted`, `kept` (it has moved since, so only the labels go
+     * back), or `none` (the email moved no application).
+     */
+    async requestUndo(userId: string, emailEventId: string): Promise<UndoApplicationOutcome> {
+      return deps.data.withUserTx(userId, async (tx) => {
         // T-728: the application move an email made is undone here, in the user's own transaction.
         const moved = await undoEmailOutcome(tx, {
           userId,
           emailEventId,
           traceId: currentTraceId() ?? uuidv7(),
         });
+        const application: UndoApplicationOutcome =
+          moved === 'undone' ? 'reverted' : moved === 'refused' ? 'kept' : 'none';
         const t = await getUndoTarget(tx, userId, emailEventId);
         if (t === null) {
-          if (moved === 'undone') return;
+          if (moved === 'undone') return application;
           if (moved === 'refused')
             throw new AppError(
               'conflict',
@@ -238,7 +246,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
             );
           throw new AppError('not_found', 'Nothing to undo for that message.');
         }
-        if (t.undoneAt !== null) return;
+        if (t.undoneAt !== null) return application;
         if (t.expiresAt.getTime() <= now().getTime())
           throw new AppError('conflict', 'This action is older than 30 days and cannot be undone.');
         await enqueueOutbox(tx, {
@@ -247,6 +255,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
           payload: { userId, emailEventId, trace: injectCarrier() },
           idempotencyKey: `gmail-undo:${t.undoId}`,
         });
+        return application;
       });
     },
 

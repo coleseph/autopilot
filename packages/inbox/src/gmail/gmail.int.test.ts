@@ -512,7 +512,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
 
     it('undo from Inbox restores the application and the labels', async () => {
       const ev = (await events(dana))[0];
-      await svc.requestUndo(dana, ev?.id ?? '');
+      expect(await svc.requestUndo(dana, ev?.id ?? '')).toBe('reverted');
       expect(await stateOf()).toBe('submitted');
       expect(await drain()).toEqual(['gmail.undo']);
       expect(google.labelNames(box, ev?.gmail_message_id ?? '')).toContain('INBOX');
@@ -520,6 +520,23 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       const after = await eventCount();
       await svc.requestUndo(dana, ev?.id ?? '');
       expect(await eventCount()).toBe(after);
+    });
+
+    it('undo after the user moved the application on keeps it, says so, and still restores the labels', async () => {
+      const msg = google.deliver(box, MAIL.rejection);
+      await push(box);
+      await drain();
+      expect(await stateOf()).toBe('rejected');
+      const ev = (await events(dana)).find((e) => e.gmail_message_id === msg);
+      // The user's own later change (test-only, as the application page would record it).
+      await tdb.pool.query(
+        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'rejected', 'rejected', 'note', $3)",
+        [dana, appId, `user:${dana}`],
+      );
+      expect(await svc.requestUndo(dana, ev?.id ?? '')).toBe('kept');
+      expect(await stateOf()).toBe('rejected');
+      expect(await drain()).toEqual(['gmail.undo']);
+      expect(google.labelNames(box, msg)).toContain('INBOX');
     });
 
     it('unauthenticated mail naming the company moves nothing', async () => {

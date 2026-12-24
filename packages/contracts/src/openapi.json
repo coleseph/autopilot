@@ -4131,8 +4131,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": { "queued": { "type": "boolean", "const": true } },
-                  "required": ["queued"],
+                  "properties": {
+                    "queued": { "type": "boolean", "const": true },
+                    "application": { "type": "string", "enum": ["reverted", "kept", "none"] }
+                  },
+                  "required": ["queued", "application"],
                   "additionalProperties": false
                 }
               }
