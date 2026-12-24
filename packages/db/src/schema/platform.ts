@@ -33,7 +33,10 @@ export const exportJobs = pgTable(
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     ...timestamps(),
   },
-  (t) => [index('export_jobs_user_idx').on(t.userId)],
+  (t) => [
+    index('export_jobs_file_id_idx').on(t.fileId),
+    index('export_jobs_user_idx').on(t.userId),
+  ],
 );
 
 /** deletion_requests (system, T-210). Retention: 3 years (proof of deletion). */
@@ -79,6 +82,11 @@ export const auditEvents = pgTable(
   (t) => [
     index('audit_events_user_created_idx').on(t.userId, t.createdAt),
     index('audit_events_export_idx').on(t.createdAt, t.id),
+    // T-805 3b: NOT VALID in 0092; the schema lists it so drizzle's snapshot matches. VALIDATE is CO-29.
+    check(
+      'audit_events_trace_id_w3c',
+      sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
+    ),
   ],
 );
 
@@ -101,7 +109,10 @@ export const llmCalls = pgTable(
     transport: text('transport'), // S1
     ...timestamps(),
   },
-  (t) => [index('llm_calls_user_created_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('llm_calls_user_created_idx').on(t.userId, t.createdAt),
+    check('llm_calls_trace_id_w3c', sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`),
+  ],
 );
 
 /**
@@ -121,6 +132,8 @@ export const llmSpendDays = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('llm_spend_days_user_id_idx').on(t.userId),
+
     uniqueIndex('llm_spend_days_user_day_key')
       .on(t.userId, t.day)
       .where(sql`route IS NULL`),
@@ -153,6 +166,8 @@ export const llmReservations = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('llm_reservations_user_id_idx').on(t.userId),
+
     index('llm_reservations_route_open_idx')
       .on(t.route, t.day)
       .where(sql`state = 'open'`),
@@ -372,6 +387,8 @@ export const emailFingerprints = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('email_fingerprints_source_id_idx').on(t.sourceId),
+
     uniqueIndex('email_fingerprints_account_key')
       .on(t.userId, t.keyVersion)
       .where(sql`${t.kind} = 'account'`),
@@ -497,10 +514,17 @@ export const outbox = pgTable(
     availableAt: timestamp('available_at', TZ), // S0
     lastErrorCode: text('last_error_code'), // S0: error code token of the last failed delivery (T-711)
     leaseId: uuid('lease_id'), // S0: fencing token of the current claim (T-711)
+    // S0: the W3C trace id of the work that queued the row (T-805); generated from payload.trace
+    traceId: text('trace_id').generatedAlwaysAs(
+      sql`substring("payload" -> 'trace' ->> 'traceparent' FROM 4 FOR 32)`,
+    ),
     ...timestamps(),
   },
   (t) => [
     index('outbox_user_idx').on(t.userId),
+    index('outbox_trace_id_idx')
+      .on(t.traceId)
+      .where(sql`trace_id IS NOT NULL`),
     uniqueIndex('outbox_idempotency_key_key').on(t.idempotencyKey),
     index('outbox_claim_topic_idx')
       .on(t.topic, t.availableAt)

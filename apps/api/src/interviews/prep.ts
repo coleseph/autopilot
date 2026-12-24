@@ -19,7 +19,7 @@ import {
   type StoryRow,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
@@ -181,8 +181,7 @@ export async function regeneratePrepPack(
     throw new AppError('conflict', 'Link this interview to an application to get a prep pack');
   if ((await prepRequestsToday(tx, userId, itemId)) >= PREP_REGENERATIONS_PER_DAY)
     throw new AppError('rate_limited', 'You can rebuild this prep pack 3 times a day');
-  const traceId = currentTraceId() ?? null;
-  const trace = injectCarrier();
+  const trace = currentOrigin();
   await enqueuePrepPack(
     tx,
     {
@@ -190,12 +189,19 @@ export async function regeneratePrepPack(
       applicationId: item.applicationId,
       interviewItemId: itemId,
       stage,
-      ...(trace === undefined ? {} : { trace }),
+      trace,
     },
     randomUUID(),
   );
   await markPrepPackBuilding(tx, userId, item.applicationId);
-  await auditCoachAction(tx, userId, 'prep_pack.requested', 'interview_item', itemId, traceId);
+  await auditCoachAction(
+    tx,
+    userId,
+    'prep_pack.requested',
+    'interview_item',
+    itemId,
+    trace.traceId,
+  );
   return { itemId, status: 'building' };
 }
 
@@ -207,7 +213,7 @@ export async function editOwnStory(
 ): Promise<PrepStory> {
   const story = await editStory(tx, userId, storyId, edit);
   if (story === null) throw new AppError('not_found', 'Not found');
-  await auditCoachAction(tx, userId, 'story.edited', 'story', storyId, currentTraceId() ?? null);
+  await auditCoachAction(tx, userId, 'story.edited', 'story', storyId, currentOrigin().traceId);
   const [out] = await withFacts(tx, userId, [story]);
   if (out === undefined) throw new AppError('not_found', 'Not found');
   return out;
@@ -219,6 +225,6 @@ export async function hideOwnStory(
   storyId: string,
 ): Promise<{ storyId: string; hidden: true }> {
   if (!(await hideStory(tx, userId, storyId))) throw new AppError('not_found', 'Not found');
-  await auditCoachAction(tx, userId, 'story.hidden', 'story', storyId, currentTraceId() ?? null);
+  await auditCoachAction(tx, userId, 'story.hidden', 'story', storyId, currentOrigin().traceId);
   return { storyId, hidden: true };
 }

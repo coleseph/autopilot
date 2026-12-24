@@ -9,7 +9,6 @@
  *   customer and meter), with `identifier = usage_ledger.id` so Stripe dedupes a resend. No
  *   transaction is open during a Stripe call; rows sent before a failure are still marked sent.
  */
-import { randomUUID } from 'node:crypto';
 import type { StripePort } from '@autopilot/billing';
 import {
   listMeterUsers,
@@ -21,8 +20,8 @@ import {
   type PendingUsage,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 
+import { currentOrigin } from '@autopilot/observability';
 /** The Stripe Meter's event name (runbook: create it with this name). */
 export const METER_EVENT_NAME = 'autopilot_applications';
 export const METER_MAX_AGE_DAYS = 30;
@@ -55,7 +54,7 @@ interface UserOutcome {
   failed: boolean;
 }
 
-const traceId = () => currentTraceId() ?? `billing-meter:${randomUUID()}`;
+const trace = () => currentOrigin();
 
 /** Sort one user's pending rows: what to send, what stays local, what is too old. */
 function triage(rows: readonly PendingUsage[], hasCustomer: boolean, cutoff: Date) {
@@ -72,7 +71,7 @@ function triage(rows: readonly PendingUsage[], hasCustomer: boolean, cutoff: Dat
 
 async function reportUser(deps: MeterReportDeps, userId: string, now: Date): Promise<UserOutcome> {
   const sync = <T>(reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-    deps.data.withSystemTx({ scope: 'billing_sync', userId, reason, traceId: traceId() }, fn);
+    deps.data.withSystemTx({ scope: 'billing_sync', userId, reason, trace: trace() }, fn);
   const cutoff = new Date(now.getTime() - METER_MAX_AGE_DAYS * DAY_MS);
   const plan = await sync('triage usage for Stripe meter', async (tx) => {
     const customerId = await loadBillingCustomerId(tx, userId);
@@ -116,7 +115,7 @@ export async function reportMeterUsage(
 ): Promise<MeterReportSummary> {
   const now = (deps.now ?? (() => new Date()))();
   const users = await deps.data.withSystemTx(
-    { scope: 'billing_meter', reason: 'list usage to report to Stripe', traceId: traceId() },
+    { scope: 'billing_meter', reason: 'list usage to report to Stripe', trace: trace() },
     (tx) => listMeterUsers(tx, USERS_PER_RUN),
   );
   const total = { users: users.length, sent: 0, local: 0, expired: 0, failedUsers: 0 };

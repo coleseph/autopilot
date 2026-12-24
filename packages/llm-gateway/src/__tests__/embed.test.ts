@@ -1,5 +1,5 @@
+import { describe, expect, it as vitestIt } from 'vitest';
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
 import {
   EMBEDDING_DIMENSIONS,
   EMBED_BATCH_SIZE,
@@ -12,6 +12,9 @@ import {
   isLlmError,
 } from '../index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const replay = createReplayEmbeddingTransport();
 const make = (limits?: { userDailyMicros: number }) => {
   const ledger = createMemoryLedger();

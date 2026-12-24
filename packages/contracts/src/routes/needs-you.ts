@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, Page, PageQuery, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Needs-you queue (T-410): what the system could not do on its own, with the reason and context,
@@ -47,7 +47,7 @@ export const needsYouList = defineContract({
   path: '/v1/needs-you',
   query: PageQuery,
   response: Page(NeedsYouItem),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const needsYouResolve = defineContract({
@@ -73,5 +73,10 @@ export const needsYouResolve = defineContract({
     resolution: z.enum(['answered_saved', 'answered_once', 'done', 'withdrawn']),
     outcome: NeedsYouOutcome,
   }),
-  auth: { kind: 'owner', audiences: ['web'], resource: 'needs_you_item', idParam: 'itemId' },
+  auth: withMobile({
+    kind: 'owner',
+    audiences: ['web'],
+    resource: 'needs_you_item',
+    idParam: 'itemId',
+  }),
 });

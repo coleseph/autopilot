@@ -171,6 +171,25 @@ export const SkipReasonSchema = z.enum(SKIP_REASONS);
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
 
+/**
+ * Why a draft needs the user (T-704, T-810): the needs-you item an application in needs_you
+ * (`draft_failed`) carries. A closed set, so the web has words for each and no free text is stored.
+ * `delivery_failed`: the draft never started because its outbox delivery went dead; the user's
+ * "done" starts a new draft.
+ */
+export const DRAFT_ITEM_REASONS = [
+  'application_not_found',
+  'no_job',
+  'job_not_found',
+  'no_citable_facts',
+  'model_refused',
+  'over_budget',
+  'model_failed',
+  'delivery_failed',
+  'ai_consent_required',
+] as const;
+export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
+
 /** Trace carrier (T-105 design section 3.3): W3C headers only. */
 export const TraceCarrierPayloadSchema = z
   .object({
@@ -370,6 +389,17 @@ export const OUTBOX_PAYLOADS = {
   'notify.new_sign_in_summary': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-901 part 3: a phone was paired to the account (docs/design/T-901.md section 2.2). Queued in
+   * the pairing's own transaction, for every pairing. No device label, install id, key or IP.
+   */
+  'notify.new_phone': z
+    .object({
+      userId: UUID,
+      pairedAtMs: z.int().nonnegative(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   'notify.billing_blocked': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
@@ -418,6 +448,27 @@ export const OUTBOX_PAYLOADS = {
 export type OutboxTopic = keyof typeof OUTBOX_PAYLOADS;
 export const OUTBOX_TOPICS = Object.keys(OUTBOX_PAYLOADS) as OutboxTopic[];
 export type OutboxPayload<T extends OutboxTopic> = z.infer<(typeof OUTBOX_PAYLOADS)[T]>;
+/** What a caller supplies: the topic's ids and enums. `enqueueOutbox` adds the trace carrier itself (T-805). */
+export type OutboxPayloadInput<T extends OutboxTopic> = Omit<OutboxPayload<T>, 'trace'>;
+
+/**
+ * The schemas `enqueueOutbox` writes with (T-805 section 4): the read schemas above, plus a trace
+ * carrier that must be present. Reads keep `trace` optional for the 7-day outbox retention window,
+ * because rows written before this change have none; a contract PR after one release plus 7 days
+ * folds the two together (tracked in the security register).
+ */
+export const OUTBOX_PAYLOADS_WRITE = Object.fromEntries(
+  OUTBOX_TOPICS.map((topic) => {
+    const read: z.ZodType<Record<string, unknown>> = OUTBOX_PAYLOADS[topic];
+    return [
+      topic,
+      read.refine((p) => p['trace'] !== undefined, {
+        error: 'trace is required',
+        path: ['trace'],
+      }),
+    ];
+  }),
+) as { [T in OutboxTopic]: z.ZodType<OutboxPayload<T>> };
 
 /** Days without any signal before a submitted application becomes `ghosted`. */
 export const GHOST_AFTER_DAYS = 30;

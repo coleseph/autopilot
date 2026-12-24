@@ -2,7 +2,6 @@
  * T-715 integration tests (real Postgres 16): a user transaction opens with one setup round trip,
  * each hot read uses its new index, and the queue window pages by keyset without losing rows.
  */
-import { randomUUID } from 'node:crypto';
 import { OUTBOX_PAYLOADS, type OutboxTopic } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -20,6 +19,7 @@ import {
 } from './__tests__/db.js';
 import { seedHotPaths, type SeededIds } from './__tests__/seed-hot-paths.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
   let tdb: TestDatabase;
   let db: Database;
@@ -106,7 +106,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     const userId = ids.userIds[0] as string;
     const forUser = await withSystemTx(
       wdb,
-      { scope: 'gmail_sync', userId, reason: 'test', traceId: randomUUID() },
+      { scope: 'gmail_sync', userId, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         tx.execute<{ u: string; s: string; id: string }>(
           sql`SELECT current_user AS u, current_setting('app.system_scope') AS s, current_setting('app.user_id') AS id`,
@@ -115,7 +115,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     expect(forUser.rows[0]).toEqual({ u: 'autopilot_worker', s: 'gmail_sync', id: userId });
     const subjectless = await withSystemTx(
       wdb,
-      { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
+      { scope: 'outbox_drain', reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         tx.execute<{ u: string; id: string }>(
           sql`SELECT current_user AS u, coalesce(current_setting('app.user_id', true), '') AS id`,
@@ -181,7 +181,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
       (await indexScans('outbox_claim_topic_idx')) + (await indexScans('outbox_pending_idx'));
     await withSystemTx(
       wdb,
-      { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
+      { scope: 'outbox_drain', reason: 'test', trace: testTraceOrigin() },
       (tx) => claimOutbox(tx, 20, [topic]),
     );
     await flush(wdb);

@@ -3,6 +3,7 @@
  * is an urgent account email (sent through quiet hours, cannot be turned off), and the delayed
  * summary reports the devices the hourly cap held back, once.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { enqueueOutbox, recordSignInDevice, type DataAccess } from '@autopilot/db';
 import {
@@ -11,11 +12,14 @@ import {
   loginDataAccess,
   type TestDatabase,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { MemoryEmailSender, MemoryPushSender } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice delivery', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -70,6 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice deliv
     );
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.new_sign_in',
         idempotencyKey: `new_sign_in:${user}:${randomUUID()}`,
@@ -112,6 +117,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice deliv
   const enqueueSummary = (key: string) =>
     data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.new_sign_in_summary',
         idempotencyKey: key,

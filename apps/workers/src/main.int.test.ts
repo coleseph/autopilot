@@ -9,8 +9,11 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { EXIT_CONFIG } from '@autopilot/config';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 function freePort(): Promise<number> {
@@ -80,7 +83,7 @@ describe.skipIf(DATABASE_URL === undefined)('bundled worker entry (T-701 AC 1)',
     GMAIL_PUSH_TOPIC: 'projects/autopilot-test/topics/gmail',
   };
   it.each([
-    ['general', 18, {}], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732), + notify.new_sign_in and its summary (T-510)
+    ['general', 19, {}], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732), + notify.new_sign_in and its summary (T-510), + notify.new_phone (T-901)
     ['privacy', 2, {}],
     ['gmail', 3, GMAIL], // gmail.sync, gmail.undo, gmail.disconnect (CO-18)
   ] as const)(

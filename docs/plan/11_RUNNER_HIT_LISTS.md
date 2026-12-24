@@ -9,15 +9,15 @@ In flight when this was computed (excluded from lists, but still dependencies): 
 1. Work your list **top to bottom**. For the next task, check its dependencies are merged on `main` (`git fetch origin main --depth=50` then `git log origin/main --oneline | grep 'T-xxx:'`). A `-design` dependency is met when `docs/design/T-xxx.md` exists on main.
 2. If a task isn't ready, **skip ahead** to the next ready task in your list and come back later. If nothing in your list is ready, `sleep 600`, fetch, and check again. After 6 empty checks in a row, post `BLOCKED: waiting on <ids>` in your thread and keep checking every 10 minutes.
 3. Build the task exactly as its block in doc 08 says; acceptance criteria and tests are the definition of done. For a `-design` task, write only `docs/design/T-xxx.md` (types, interfaces, edge cases, pending test names).
-4. Branch `t-xxx-short-name` from the latest main, commit as `T-xxx: summary`, open a PR, then follow the merge rule below. Rebase on main before merging; never force-push main.
+4. Branch `t-xxx-short-name` from the latest main, commit as `T-xxx: summary`, open a PR, then follow the merge rule below. Never force-push main.
 5. Post one line in your thread per merged task: `DONE T-xxx (PR #n)`. Post `HEARTBEAT <task>` at least every 30 minutes while working, so the watchdog can tell slow from stalled.
 6. If the code contradicts the block, or the same acceptance check fails twice, post `ESCALATE T-xxx: reason` and move on to the next ready task.
 7. Before editing a hot area (doc 10 §3), check open PRs for it; if another runner holds it, take a different ready task first.
 
 ## Merge rule (D-22, chosen by cole 2026-12-19: auto-merge when checks pass)
 
-- A runner merges its own PR (squash) as soon as required checks pass.
-- PRs for items marked "Opus review" in doc 08, and any PR touching an invariant carrier (doc 09 §3), also need the watchdog's approving review before merge.
+- When a PR is done, the runner runs `pnpm merge:prep --queue` and moves on. The merge queue lands it (docs/runbooks/merge-queue.md); nobody merges by hand or renumbers a migration.
+- PRs for items marked "Opus review" in doc 08, and any PR touching an invariant carrier (doc 09 §3), also need the watchdog's approving review before merge. So does any change the test lock holds, with the line `Test changes: approved`. An odd-numbered PR also needs the second reviewer's (`Second Opus review: APPROVED at <sha>`).
 - Until CI exists (T-003 merged), "checks pass" means the runner ran `pnpm verify` and the task's tests and pasted the result in the PR.
 - cole reviews after the fact; any merge can be reverted with a `T-xxx: revert` PR.
 - Pure `-design` PRs (docs only) merge without review.

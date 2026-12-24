@@ -131,7 +131,10 @@ export const profileResumeVariants = pgTable(
     isPrimary: boolean('is_primary').default(false).notNull(), // S1
     ...timestamps(),
   },
-  (t) => [index('profile_resume_variants_user_idx').on(t.userId)],
+  (t) => [
+    index('profile_resume_variants_profile_id_idx').on(t.profileId),
+    index('profile_resume_variants_user_idx').on(t.userId),
+  ],
 );
 
 /** profile_answer_overrides (user, T-202). Retention: until the user deletes it or the account (crypto-shred, D-16). */

@@ -30,6 +30,7 @@ import {
 import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/source.js';
 import { InsightSection, QueueSection, QueueUnavailable } from '../../today/sections.js';
 import { buildToday, type TodayView } from '../../today/view.js';
+import { ConsentSheet } from '../../components/consent-sheet.js';
 import { resolveNeedsYouAction } from './actions.js';
 import { serverDeps } from '../../lib/server-api.js';
 
@@ -273,7 +274,11 @@ async function InsightSlot() {
   return <InsightSection card={card} failed={insightFailed} />;
 }
 
-export default function TodayPage() {
+export default function TodayPage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
   return (
     <>
       <PageHeader
@@ -285,6 +290,9 @@ export default function TodayPage() {
           </Button>
         }
       />
+      <Suspense fallback={null}>
+        <ConsentSheet {...(searchParams === undefined ? {} : { searchParams })} />
+      </Suspense>
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>
         <NeedsYouSection />
       </Suspense>

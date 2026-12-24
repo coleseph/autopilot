@@ -13,9 +13,13 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { createScheduler, type SchedulerLog, type ScheduledJobs } from './scheduled.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const JOB = 'privacy.retention_purge' as const;
 const sleep = (ms: number) =>
   new Promise<void>((r) => {
@@ -153,7 +157,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
       "INSERT INTO job_runs (name, due_at) VALUES ($1, now() - interval '1 second')",
       [JOB],
     );
-    const req = { scope: 'job_scheduler' as const, reason: 'test', traceId: 'test' };
+    const req = { scope: 'job_scheduler' as const, reason: 'test', trace: testTraceOrigin() };
     const [dead] = await data.withSystemTx(req, (tx) =>
       claimDueJobs(tx, [JOB], 'privacy:dead:1:dddd', () => 1),
     );
@@ -353,7 +357,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
 
   it('the app role and other scopes cannot read or write job_runs', async () => {
     await expect(
-      data.withSystemTx({ scope: 'outbox_drain', reason: 't', traceId: 't' }, (tx) =>
+      data.withSystemTx({ scope: 'outbox_drain', reason: 't', trace: testTraceOrigin() }, (tx) =>
         claimDueJobs(tx, [JOB], 'x', () => 1),
       ),
     ).resolves.toEqual([]);

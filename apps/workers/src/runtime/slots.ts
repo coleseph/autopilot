@@ -13,7 +13,6 @@
  * - every task also sweeps: a slot nobody holds and nobody used for a lease length has its workflows
  *   recovered by the sweeper, which holds the slot's lease meanwhile. Scale-in therefore never strands work.
  */
-import { randomUUID } from 'node:crypto';
 import {
   acquireWorkerSlot,
   claimOrphanSlot,
@@ -23,7 +22,8 @@ import {
   type DataAccess,
   type SlotLease,
 } from '@autopilot/db';
-import type { Logger } from '@autopilot/observability';
+import type { TraceOrigin } from '@autopilot/contracts';
+import { withSystemTrace, type Logger } from '@autopilot/observability';
 
 export type SlotLog = Pick<Logger, 'info' | 'warn' | 'error'>;
 
@@ -51,34 +51,52 @@ export function dbSlotStore(
   opts: { role: string; holder: string; maxSlots: number; leaseSeconds?: number },
 ): SlotStore {
   const leaseSeconds = opts.leaseSeconds ?? SLOT_LEASE_MS / 1000;
-  const request = (reason: string) =>
-    ({ scope: 'worker_slots', reason, traceId: randomUUID() }) as const;
+  // Slot upkeep runs on its own timers, outside any job or workflow: each call is its own root span.
+  const sys = <T>(
+    reason: string,
+    fn: (request: {
+      readonly scope: 'worker_slots';
+      readonly reason: string;
+      readonly trace: TraceOrigin;
+    }) => Promise<T>,
+  ): Promise<T> =>
+    withSystemTrace('worker_slots', (trace) => fn({ scope: 'worker_slots', reason, trace }));
   return {
     acquire: () =>
-      data.withSystemTx(request('worker slot acquire'), (tx) =>
-        acquireWorkerSlot(tx, {
-          role: opts.role,
-          holder: opts.holder,
-          maxSlots: opts.maxSlots,
-          leaseSeconds,
-        }),
+      sys('worker slot acquire', (request) =>
+        data.withSystemTx(request, (tx) =>
+          acquireWorkerSlot(tx, {
+            role: opts.role,
+            holder: opts.holder,
+            maxSlots: opts.maxSlots,
+            leaseSeconds,
+          }),
+        ),
       ),
     renew: (lease) =>
-      data.withSystemTxIfAny(
-        request('worker slot renew'),
-        (tx) => renewWorkerSlot(tx, lease, leaseSeconds),
-        (ok) => (ok ? 0 : 1),
+      sys('worker slot renew', (request) =>
+        data.withSystemTxIfAny(
+          request,
+          (tx) => renewWorkerSlot(tx, lease, leaseSeconds),
+          (ok) => (ok ? 0 : 1),
+        ),
       ),
     release: (lease) =>
-      data.withSystemTx(request('worker slot release'), (tx) => releaseWorkerSlot(tx, lease)),
+      sys('worker slot release', (request) =>
+        data.withSystemTx(request, (tx) => releaseWorkerSlot(tx, lease)),
+      ),
     claimOrphan: () =>
-      data.withSystemTxIfAny(
-        request('worker slot sweep'),
-        (tx) => claimOrphanSlot(tx, { role: opts.role, holder: opts.holder, leaseSeconds }),
-        (lease) => (lease === undefined ? 0 : 1),
+      sys('worker slot sweep', (request) =>
+        data.withSystemTxIfAny(
+          request,
+          (tx) => claimOrphanSlot(tx, { role: opts.role, holder: opts.holder, leaseSeconds }),
+          (lease) => (lease === undefined ? 0 : 1),
+        ),
       ),
     finishSweep: (lease) =>
-      data.withSystemTx(request('worker slot sweep finish'), (tx) => finishOrphanSweep(tx, lease)),
+      sys('worker slot sweep finish', (request) =>
+        data.withSystemTx(request, (tx) => finishOrphanSweep(tx, lease)),
+      ),
   };
 }
 

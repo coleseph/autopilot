@@ -45,10 +45,10 @@ import {
   type Gateway,
   type LlmRoute,
 } from '@autopilot/llm-gateway';
-import { currentTraceId } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import { runEnrichPass, type EnrichDeps } from './pass.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface EnrichBatchDeps {
   readonly data: DataAccess;
   readonly gateway: Gateway & BatchGateway;
@@ -97,7 +97,7 @@ function scoped<T>(
   reason: string,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  return data.withSystemTx({ scope, reason, traceId: currentTraceId() ?? randomUUID() }, fn);
+  return data.withSystemTx({ scope, reason, trace: currentOrigin() }, fn);
 }
 
 /** The exact input `pass.ts` sends, so a batched answer is the cache entry the pass looks up. */

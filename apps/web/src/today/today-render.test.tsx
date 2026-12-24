@@ -1,6 +1,10 @@
 /**
  * T-725 AC 3: with every API call delayed 100 ms, Today's server render completes in under 250 ms
  * (the reads run side by side, not one after another) and the shell flushes before any data.
+ *
+ * T-814: the delays run on a fake setTimeout, so the test proves the reads overlap by the clock it
+ * controls: the render is not ready 1 ms before one delay has passed, and is ready right after.
+ * Read one after another, it would need two or three delays.
  */
 import { Suspense, type ReactElement, type ReactNode } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
@@ -27,7 +31,16 @@ function flatten(node: ReactNode): El[] {
   const el = node as ReactElement as unknown as El;
   return [el, ...flatten(el.props.children)];
 }
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((r) => {
+    // Faked in the test below (vi.useFakeTimers): no wall-clock wait.
+    // eslint-disable-next-line autopilot/no-test-sleep
+    setTimeout(r, ms);
+  });
+/** Lets React and the stubbed reads run their microtasks and macrotasks, without a clock. */
+const settle = async (rounds = 20) => {
+  for (let i = 0; i < rounds; i += 1) await new Promise<void>((r) => setImmediate(r));
+};
 
 const { registerPipelineSource } = await import('../pipeline/source.js');
 const { registerInsightSource } = await import('./insight.js');
@@ -70,23 +83,31 @@ describe('Today streams and loads in parallel (T-725)', () => {
       },
     });
 
-    const t0 = performance.now();
-    const page = TodayPage();
-    // The page function itself reads nothing: the shell (heading, banner, fallbacks) is ready
-    // before any data call starts, and each section is its own Suspense boundary.
-    expect(performance.now() - t0).toBeLessThan(DELAY / 2);
-    expect(calls + pipelineCalls + insightCalls).toBe(0);
-    const boundaries = flatten(page).filter((n) => n.type === Suspense);
-    expect(boundaries).toHaveLength(3);
-    for (const b of boundaries) expect(b.props.fallback).toBeTruthy();
-
-    const stream = await renderToReadableStream(page);
-    await stream.allReady;
-    const total = performance.now() - t0;
-    expect(calls).toBeGreaterThan(0);
-    expect(pipelineCalls).toBe(1);
-    expect(insightCalls).toBe(1);
-    expect(total).toBeGreaterThanOrEqual(DELAY);
-    expect(total).toBeLessThan(250);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const page = TodayPage();
+      // The page function itself reads nothing: the shell (heading, banner, fallbacks) is ready
+      // before any data call starts, and each section is its own Suspense boundary.
+      expect(calls + pipelineCalls + insightCalls).toBe(0);
+      const boundaries = flatten(page).filter((n) => n.type === Suspense);
+      expect(boundaries).toHaveLength(4); // three data sections and the consent sheet (T-924)
+      expect(boundaries.filter((b) => !b.props.fallback)).toHaveLength(1); // only the sheet has none
+      const stream = await renderToReadableStream(page);
+      let ready = false;
+      void stream.allReady.then(() => (ready = true));
+      await settle();
+      await vi.advanceTimersByTimeAsync(DELAY - 1);
+      await settle();
+      expect(ready).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await settle();
+      // Every read finished within one delay: they ran side by side, well under 250 ms.
+      expect(ready).toBe(true);
+      expect(calls).toBeGreaterThan(0);
+      expect(pipelineCalls).toBe(1);
+      expect(insightCalls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

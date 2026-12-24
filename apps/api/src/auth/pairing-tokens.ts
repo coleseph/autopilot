@@ -12,7 +12,7 @@ import { safeEqual } from './cookies.js';
 import { signJwt, verifyJwt } from './jwt.js';
 import { assertNotLocked, recordFailure, type LimitRule } from './lockout.js';
 import type { AuthServices, DeviceKey, PairingAudience } from './services.js';
-import type { AuthEventName } from './types.js';
+import type { AuthEvent, AuthEventName } from './types.js';
 
 /** How long a verified "pairing is active" answer is cached (revoke latency bound, T-103 section 4). */
 export const ACTIVE_CACHE_S = 30;
@@ -41,7 +41,11 @@ export interface PairingKind {
     readonly refreshReuse: AuthEventName;
     readonly refreshed: AuthEventName;
     readonly revoked: AuthEventName;
+    /** A late retry (T-910); only kinds with `lateRetry` have one. */
+    readonly refreshRetry?: AuthEventName;
   };
+  /** T-910 section 5.3: device-bound kinds only (the proof runs before rotation). */
+  readonly lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
 }
 
 export interface PairingClaims {
@@ -206,6 +210,24 @@ export type BeforeRotate = (ctx: {
   presentedHash: Uint8Array;
 }) => Promise<'unknown' | undefined>;
 
+/** The audit of a good rotation; a late retry (T-910) carries its gap in seconds, never a token. */
+function refreshedEvent(
+  kind: PairingKind,
+  result: { readonly pairingId: string; readonly lateRetryGapMs?: number },
+  userId: string,
+  traceId: string,
+): AuthEvent {
+  const gap = result.lateRetryGapMs;
+  const base = { userId, traceId, subjectId: result.pairingId, outcome: 'ok' as const };
+  if (gap === undefined || kind.events.refreshRetry === undefined)
+    return { ...base, name: kind.events.refreshed };
+  return {
+    ...base,
+    name: kind.events.refreshRetry,
+    detail: `gap:${String(Math.round(gap / 1000))}s`,
+  };
+}
+
 /** Rotates a refresh token. Reuse revokes the whole family and is audited at warning level. */
 export async function rotatePairingRefresh(
   s: AuthServices,
@@ -239,6 +261,7 @@ export async function rotatePairingRefresh(
     presentedHash,
     nextHash: hashRefresh(s, next),
     notBefore: floor === null ? null : new Date(floor * 1000),
+    ...(kind.lateRetry ? { lateRetry: kind.lateRetry } : {}),
   });
   if (result.kind === 'invalid') return invalid();
   if (result.kind === 'reuse') {
@@ -253,13 +276,7 @@ export async function rotatePairingRefresh(
     });
     return unauthenticated();
   }
-  await s.audit.record({
-    name: kind.events.refreshed,
-    userId,
-    traceId,
-    subjectId: result.pairingId,
-    outcome: 'ok',
-  });
+  await s.audit.record(refreshedEvent(kind, result, userId, traceId));
   return {
     accessToken: await accessToken(s, kind, result),
     refreshToken: next,
@@ -303,13 +320,16 @@ export async function verifyPairingAccess(
 /** Revokes one device: the store row, then the deny set so access tokens stop at once. */
 export async function revokePairedDevice(
   s: AuthServices,
-  kind: PairingKind,
+  kinds: readonly PairingKind[],
   userId: string,
   pairingId: string,
   traceId: string,
 ): Promise<boolean> {
-  const done = await s.pairings.revoke(userId, pairingId);
-  if (!done) return false;
+  const audience = await s.pairings.revoke(userId, pairingId);
+  if (audience === null) return false;
+  // Denied and audited as the pairing's own kind: a phone gets its TTL and `auth.mobile.revoked`.
+  const kind = kinds.find((k) => k.audience === audience);
+  if (!kind) throw new Error(`no pairing kind for audience ${audience}`);
   await deny(s, kind, pairingId);
   await s.audit.record({
     name: kind.events.revoked,

@@ -15,22 +15,33 @@
  * machine starts on route_to_lane into a review lane. This workflow has no submit path: reaching
  * `auto_ready` only writes `workflow.submit` through the state machine (T-409 consumes it).
  */
-import type { ApplicationState } from '@autopilot/contracts';
+import type { ApplicationState, DraftItemReason } from '@autopilot/contracts';
 import {
   gateAutoLaneOnCover,
+  latestDraftStartEventId,
   raiseApplicationNeedsYou,
   type DataAccess,
   type LaneGateOutcome,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
-import { startsWorkflow } from '../workflows/dispatcher.js';
+import type { OutboxHandler } from '../workflows/dispatcher.js';
 import { step, transitionStep } from '../workflows/steps.js';
 import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
 
-export const DraftWorkflowInput = z.object({ applicationId: z.uuid(), userId: z.uuid() });
+import { currentOrigin } from '@autopilot/observability';
+export const DraftWorkflowInput = z.object({
+  applicationId: z.uuid(),
+  userId: z.uuid(),
+  /**
+   * T-810: the application event that wrote this run's outbox row. A run whose event is no longer
+   * the latest draft start (an admin requeued an old dead row after the user retried) ends
+   * `superseded` before it drafts, so one entry into queued gives one draft. Absent on runs started
+   * before T-810, which skip the check.
+   */
+  startEventId: z.uuid().optional(),
+});
 export type DraftWorkflowInput = z.infer<typeof DraftWorkflowInput>;
 
 export const DRAFT_WORKFLOW = 'application.draft';
@@ -53,15 +64,24 @@ const txContext = (userId: string, name: string) => ({
   scope: 'workflow_step' as const,
   userId,
   reason: `workflow ${DBOS.workflowID ?? ''} ${name}`.trim(),
-  traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+  trace: currentOrigin(),
 });
 
 export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<DraftWorkflowInput> {
   return defineWorkflow(
     DRAFT_WORKFLOW,
     DraftWorkflowInput,
-    async ({ applicationId, userId }): Promise<DraftWorkflowResult> => {
+    async ({ applicationId, userId, startEventId }): Promise<DraftWorkflowResult> => {
       const ids = { applicationId, userId, worker: WORKER };
+
+      if (startEventId !== undefined) {
+        const current = await step('current_run', () =>
+          deps.data.withSystemTx(txContext(userId, 'current_run'), async (tx) => {
+            return (await latestDraftStartEventId(tx, applicationId)) === startEventId;
+          }),
+        );
+        if (!current) return { kind: 'ended', at: 'current_run', state: 'superseded' };
+      }
 
       // A first run starts from `queued`. A run started by the user resolving a draft needs-you
       // item (resolve_needs_you -> drafting) finds the application already drafting.
@@ -94,7 +114,7 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
       const lane = await step('lane_gate', () => {
         const ctx = txContext(userId, 'lane_gate');
         return deps.data.withSystemTx(ctx, (tx) =>
-          gateAutoLaneOnCover(tx, { userId, applicationId, traceId: ctx.traceId }),
+          gateAutoLaneOnCover(tx, { userId, applicationId, trace: ctx.trace }),
         );
       });
       if (lane === 'moved') return { kind: 'ended', at: 'lane_gate', state: 'moved' };
@@ -119,7 +139,8 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
 async function raiseNeedsYou(
   data: DataAccess,
   ids: { readonly applicationId: string; readonly userId: string; readonly worker: string },
-  reason: DraftNeedsYouReason,
+  // Typed as the contracts' closed set: a new draft reason fails the build until it is added there.
+  reason: DraftNeedsYouReason & DraftItemReason,
 ): Promise<DraftWorkflowResult> {
   const raised = await transitionStep(data, 'raise_needs_you', {
     ...ids,
@@ -141,9 +162,28 @@ async function raiseNeedsYou(
   return { kind: 'needs_you', reason };
 }
 
+/**
+ * The application event behind a `workflow.draft` row: its idempotency key is
+ * `<eventId>:workflow.draft` (packages/db applyTransition). Null for any other shape.
+ */
+export function draftStartEventId(idempotencyKey: string): string | null {
+  const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):workflow\.draft$/.exec(
+    idempotencyKey,
+  );
+  return m?.[1] ?? null;
+}
+
 /** Outbox handler for `workflow.draft`. */
-export const draftWorkflowHandler = (workflow: WorkflowDefinition<DraftWorkflowInput>) =>
-  startsWorkflow('workflow.draft', workflow, (p) => ({
-    applicationId: p.applicationId,
-    userId: p.userId,
-  }));
+export const draftWorkflowHandler =
+  (workflow: WorkflowDefinition<DraftWorkflowInput>): OutboxHandler<'workflow.draft'> =>
+  async (message) => {
+    const startEventId = draftStartEventId(message.idempotencyKey);
+    await workflow.start(
+      {
+        applicationId: message.payload.applicationId,
+        userId: message.payload.userId,
+        ...(startEventId === null ? {} : { startEventId }),
+      },
+      { workflowId: message.idempotencyKey },
+    );
+  };

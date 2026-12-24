@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, Page, PageQuery, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Outreach contacts (T-604). Discovered addresses are shown masked; an address the user typed is
@@ -32,7 +32,7 @@ export const contactsList = defineContract({
   path: '/v1/contacts',
   query: PageQuery,
   response: Page(ContactView),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const contactsAdd = defineContract({
@@ -47,7 +47,7 @@ export const contactsAdd = defineContract({
     jobId: Id.optional(),
   }),
   response: z.object({ result: z.enum(['added', 'duplicate', 'cap', 'suppressed']) }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 /** "They asked not to be contacted": suppresses the address for everyone; only the user's own contacts. */
@@ -57,7 +57,7 @@ export const contactsMarkSuppressed = defineContract({
   path: '/v1/contacts/suppress',
   body: strict({ contactId: Id }),
   response: z.object({ ok: z.literal(true) }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const optOut = defineContract({

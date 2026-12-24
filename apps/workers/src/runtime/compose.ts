@@ -13,6 +13,7 @@ import type { ConnectorRegistry, DiscoveryRuntime } from '@autopilot/sources';
 import { autoAttemptHandler, type AutoAttemptInput } from '../auto-runner/index.js';
 import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
+import { draftDeadHook } from '../draft/dead.js';
 import { draftWorkflowHandler, type DraftWorkflowInput } from '../draft/workflow.js';
 import {
   billingSyncHandler,
@@ -82,6 +83,7 @@ import type { ScheduledJobs } from '../workflows/scheduled.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
+  type OutboxDeadHooks,
   type OutboxHandlers,
 } from '../workflows/dispatcher.js';
 import type { GhostTimerInput as GhostTimerSchema } from '../workflows/ghost.js';
@@ -246,6 +248,49 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(w.notify ? notifyHandlers(w.notify) : {}),
     ...(w.gmail ? gmailHandlers(w.gmail) : {}),
   };
+}
+
+/**
+ * T-810: what a dead row of each topic does beyond the `outbox.dead` log and its alarm. Every topic
+ * chooses, and a test pins the map, so a new topic cannot stay silent by default.
+ * - `raise_needs_you`: the application waits on that row, so a dead row tells the user (dead hook).
+ * - `alarm_only`: ops sees the alarm and requeues through the admin console; nothing waits for
+ *   the user to act.
+ */
+export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' | 'alarm_only'>> =
+  Object.freeze({
+    'workflow.draft': 'raise_needs_you',
+    'workflow.submit': 'alarm_only',
+    'workflow.prepare_answers': 'alarm_only',
+    'workflow.agent_run': 'alarm_only',
+    'workflow.ghost_timer': 'alarm_only',
+    'files.scan': 'alarm_only',
+    'workflow.practice': 'alarm_only',
+    'workflow.resume_import': 'alarm_only',
+    'workflow.resume_import_purge': 'alarm_only',
+    'workflow.needs_you_resolved': 'alarm_only',
+    'workflow.export': 'alarm_only',
+    'workflow.export_download_cleanup': 'alarm_only',
+    'workflow.match_profile': 'alarm_only',
+    'workflow.prep_pack': 'alarm_only',
+    'application.approved': 'alarm_only',
+    'notify.needs_you': 'alarm_only',
+    'notify.export_ready': 'alarm_only',
+    'notify.ready_on_computer': 'alarm_only',
+    'notify.new_sign_in': 'alarm_only',
+    'notify.new_phone': 'alarm_only',
+    'notify.new_sign_in_summary': 'alarm_only',
+    'notify.billing_blocked': 'alarm_only',
+    'notify.status_change': 'alarm_only',
+    'gmail.sync': 'alarm_only',
+    'gmail.disconnect': 'alarm_only',
+    'gmail.undo': 'alarm_only',
+    'billing.sync': 'alarm_only',
+  });
+
+/** The dead hooks for the topics whose policy is `raise_needs_you` and whose handler is wired. */
+export function workerOutboxDeadHooks(w: WorkerWiring): OutboxDeadHooks {
+  return w.workflows?.draft ? { 'workflow.draft': draftDeadHook(w.data) } : {};
 }
 
 /**

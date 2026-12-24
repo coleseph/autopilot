@@ -20,6 +20,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
   let tdb: TestDatabase;
   const user = randomUUID();
@@ -128,7 +129,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
     try {
       for (const scope of ['retention_purge', 'deletion_scheduler', 'outbox_drain'] as const) {
         await expect(
-          data.withSystemTx({ scope, reason: 'x', traceId: 't' }, () =>
+          data.withSystemTx({ scope, reason: 'x', trace: testTraceOrigin() }, () =>
             Promise.reject(new Error('callback must not run')),
           ),
         ).rejects.toBeInstanceOf(TenantScopeError);
@@ -145,7 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
     try {
       await tdb.pool.query(
         `INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id, created_at)
-         VALUES (NULL, 'system:x', 'old.event', 'x', 'x', 'x', 't', now() - interval '4 years')`,
+         VALUES (NULL, 'system:x', 'old.event', 'x', 'x', 'x', 'b'||repeat('0',31), now() - interval '4 years')`,
       );
       for (const scope of ['retention_purge', 'deletion_scheduler', 'outbox_drain']) {
         const seen = await db.transaction(async (tx) => {

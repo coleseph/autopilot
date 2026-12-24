@@ -17,6 +17,7 @@ import type { FastifyInstance } from 'fastify';
 import type { RouteImpl } from '../routing/defineRoute';
 import { defineRoute } from '../routing/defineRoute';
 import { requireStepUp } from '../routing/authz';
+import { sessionRef } from '../auth/session-ref';
 import type { Principal, UserTx } from '../deps';
 import type { ProfileCtx } from './types';
 
@@ -27,10 +28,12 @@ function need<T>(v: T | null, what: string): T {
 
 const ctxOf = (c: { principal: Principal | null; traceId: string }): ProfileCtx => {
   const principal = need(c.principal, 'principal');
+  const ref = sessionRef(principal);
   return {
     userId: principal.userId,
     traceId: c.traceId,
-    ...(principal.sid !== undefined ? { sessionId: principal.sid } : {}),
+    // CO-22 audit session: the web session, or `pair:<id>` for a phone (T-906).
+    ...(ref !== null ? { sessionId: ref } : {}),
   };
 };
 

@@ -64,30 +64,35 @@ const WebhookSecrets = z
 
 /**
  * T-901 T7: exact claimed-HTTPS app links a mobile pairing may return to, comma separated. HTTPS
- * only, no custom schemes, no query or fragment, at most 8. Unset: mobile pairing is refused.
+ * only, no custom schemes, no query or fragment, at most 8. Unset or `none`: mobile pairing is
+ * refused. Prod must set one or the other, so its boot forces the decision (T-902) without
+ * forcing the store accounts.
  */
-const MobileRedirectUris = z
-  .string()
-  .transform((raw) =>
-    raw
-      .split(',')
-      .map((u) => u.trim())
-      .filter(Boolean),
-  )
-  .pipe(
-    z
-      .array(
-        z
-          .url({ protocol: /^https$/ })
-          .max(200)
-          .refine((u) => {
-            const p = new URL(u);
-            return !p.search && !p.hash && !p.username && !p.password && p.href === u;
-          }, 'must be an exact https URL with no query, fragment or credentials'),
-      )
-      .min(1)
-      .max(8),
-  );
+const MobileRedirectUris = z.union([
+  z.literal('none').transform((): string[] => []),
+  z
+    .string()
+    .transform((raw) =>
+      raw
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(
+          z
+            .url({ protocol: /^https$/ })
+            .max(200)
+            .refine((u) => {
+              const p = new URL(u);
+              return !p.search && !p.hash && !p.username && !p.password && p.href === u;
+            }, 'must be an exact https URL with no query, fragment or credentials'),
+        )
+        .min(1)
+        .max(8),
+    ),
+]);
 
 export const BootSchema = ConfigSchema.extend({
   /** Must equal AUTOPILOT_ENV (the deployment signal the submit guard reads); checked below. */
@@ -103,6 +108,8 @@ export const BootSchema = ConfigSchema.extend({
   /** T-728 D4: the dev/test object directory shared with the workers (absolute path). */
   DEV_OBJECT_DIR: optional(z.string().regex(/^\/[^\0]*$/)),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Longest a request waits for a pooled connection before it gets a 503 (T-806). */
+  DB_ACQUIRE_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
   /** "1": connect with an IAM token as the *_login role and verify TLS against DB_SSL_CA_FILE (T-702). */
   DB_IAM_AUTH: optional(z.literal('1')),
   DB_SSL_CA_FILE: optional(z.string().min(1)),
@@ -273,6 +280,11 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
       issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
       if (!has('AUTH_SIGNING_KMS_KEY_ID'))
         issues.push({ path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' });
+      if (!has('MOBILE_REDIRECT_URIS'))
+        issues.push({
+          path: 'MOBILE_REDIRECT_URIS',
+          message: 'is required in prod: the app links, or none to keep mobile pairing off (T-902)',
+        });
       if (has('AUTH_SIGNING_KEY_PEM'))
         issues.push({
           path: 'AUTH_SIGNING_KEY_PEM',

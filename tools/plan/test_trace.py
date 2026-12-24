@@ -136,6 +136,14 @@ def test_a_test_naming_a_criterion_that_does_not_exist_fails():
     assert any("T-999 is not an item" in e for e in errors)
 
 
+def test_a_later_part_reason_counts_as_resolved():
+    res = _resolved([], {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
+    assert res[("T-901", 1)][0] == "reason"
+    errors, _ = _problems(FULL[1:], {"T-901": "merged", "T-902": "merged"}, {"untracedEarlier": 2},
+                          {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
+    assert errors == []
+
+
 def test_a_reason_needs_a_kind_a_reason_and_a_real_criterion():
     bad = {"T-901 AC 1": {"kind": "vibes", "reason": ""}, "T-901 AC 7": {"kind": "manual", "reason": "x"}}
     errors, _ = _problems(FULL, {}, {"untracedEarlier": 2}, bad)
@@ -154,3 +162,43 @@ def test_the_baseline_may_be_lowered_but_not_raised_or_grown():
 def test_the_committed_matrix_and_rules_hold_for_this_repository():
     """T-812 AC 1: the matrix is generated, committed and fresh."""
     assert tr.main(["--check"]) in (0, 3)  # 3 on a shallow clone
+
+
+def test_a_skipped_or_todo_test_does_not_trace_a_criterion():
+    """T-812 follow-up: a test that never runs proves nothing."""
+    text = (
+        "it.skip('a (T-1 AC 1)', () => {});\n"
+        "it.todo('b (T-1 AC 2)');\n"
+        "xit('c (T-1 AC 3)', () => {});\n"
+        "test.skip.each([1])('d (T-1 AC 4)', () => {});\n"
+        "it('e (T-1 AC 5)', () => {});\n"
+    )
+    assert [t.title for t in tr.scan_ts(text, "f.test.ts")] == ["e (T-1 AC 5)"]
+
+
+def test_a_test_inside_a_skipped_describe_does_not_trace_a_criterion():
+    """T-812 follow-up: a describe.skip hides every test inside it, and only those."""
+    text = (
+        "describe.skip('group (T-1 AC 1)', () => {\n"
+        "  it('inner', () => {});\n"
+        "});\n"
+        "xdescribe('other', () => {\n"
+        "  it('also (T-1 AC 2)', () => {});\n"
+        "});\n"
+        "describe('live', () => {\n"
+        "  it('runs (T-1 AC 3)', () => {});\n"
+        "});\n"
+    )
+    assert [t.title for t in tr.scan_ts(text, "f.test.ts")] == ["live > runs (T-1 AC 3)"]
+
+
+def test_a_skipped_python_test_does_not_trace_a_criterion():
+    """T-812 follow-up: @pytest.mark.skip means the docstring id counts for nothing."""
+    text = (
+        "@pytest.mark.skip(reason='later')\n"
+        'def test_a():\n    """T-1 AC 1: skipped."""\n\n'
+        "@pytest.mark.skipif(sys.platform == 'win32', reason='x')\n"
+        'def test_b():\n    """T-1 AC 2: conditional skips still run elsewhere."""\n\n'
+        'def test_c():\n    """T-1 AC 3: runs."""\n'
+    )
+    assert [t.title.split(":")[0] for t in tr.scan_py(text, "test_f.py")] == ["test_b", "test_c"]

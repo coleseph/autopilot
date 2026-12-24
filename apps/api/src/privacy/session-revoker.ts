@@ -10,12 +10,11 @@
  * a failure never reads as success.
  */
 import { users, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { denyPairings } from '../auth/extension-tokens.js';
 import type { AuthServices } from '../auth/services.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface SessionRevokerDeps {
   readonly data: DataAccess;
   readonly auth: Pick<AuthServices, 'provider' | 'audit' | 'kv' | 'now'>;
@@ -30,7 +29,7 @@ export type SessionRevoker = (input: {
 export function createSessionRevoker(deps: SessionRevokerDeps): SessionRevoker {
   const { data, auth } = deps;
   return async ({ userId, keepSessionId, pairingIds }) => {
-    const traceId = currentTraceId() ?? randomUUID();
+    const traceId = currentOrigin().traceId;
     await denyPairings(auth, pairingIds);
     const [row] = await data.withUserTx(userId, (tx) =>
       tx.select({ idp: users.workosUserId }).from(users).where(eq(users.id, userId)).limit(1),

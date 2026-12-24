@@ -2,7 +2,7 @@
  * application_answers repository (T-404 section 5). Call inside withUserTx (RLS) or, from a worker
  * that has no user session, withSystemTx. S3 values are never written here, only references.
  */
-import type { Actor } from '@autopilot/contracts';
+import type { Actor, TraceOrigin } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { reviseIfApproved } from './approval.js';
 import type { Tx } from './tx.js';
@@ -30,6 +30,8 @@ export interface ApplicationAnswerRow {
    * the approval did not cover this answer. Defaults to the answer-preparation worker.
    */
   readonly actor?: Actor;
+  /** Where the write came from (T-805); an approved application moving back to review records it. */
+  readonly trace: TraceOrigin;
 }
 
 /** The application does not exist or is not the user's. */
@@ -49,7 +51,7 @@ export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): 
     applicationId: row.applicationId,
     actor: row.actor ?? 'worker:answer_prep',
     reason: 'answers_changed',
-    trace: { traceId: null },
+    trace: row.trace,
   });
   const factIds = row.factIds.length === 0 ? null : `{${row.factIds.join(',')}}`;
   // The application must be the user's: a foreign key ignores RLS, so ownership is checked here

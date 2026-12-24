@@ -52,6 +52,53 @@ DUE_MILESTONES = (
 )
 IR_SECTIONS = ("Severity", "Roles", "First hour", "Containment", "Evidence", "Notification", "Post-incident")
 G11_TEST = "G11: the general workers role holds no data key statement"
+
+# T-940 (watchdog review of #572): G8 leaves out threats owned only by mobile items (T-943 re-reviews them), but
+# only while mobile pairing is provably off in every deployed environment. The API half of pairing is merged
+# (T-901), so the API must default MOBILE_REDIRECT_URIS to empty and nothing that configures a deployed service
+# (infra, deploy workflows) may set it. Any of these failing ends the carve-out and G8 counts every row.
+MOBILE_PAIRING_DEFAULTS = {
+    "apps/api/src/config.ts": "MOBILE_REDIRECT_URIS: optional(MobileRedirectUris),",
+    "apps/api/src/compose.ts": "mobileRedirectUris: cfg.MOBILE_REDIRECT_URIS ?? [],",
+}
+MOBILE_PAIRING_SCAN = ("infra", ".github/workflows")
+MOBILE_PAIRING_SKIP = {"node_modules", "cdk.out", "test"}
+MOBILE_PAIRING_SUFFIXES = {".ts", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml", ".env"}
+# T-902: infra may forward the `<env>MobileRedirectUris` context value, and nothing else, to the API and web
+# (prod boot needs an explicit choice). Pairing stays provably off while no context source gives that value
+# anything but `none`: the lookup in infra/src/config.ts is the only other line allowed to name it.
+MOBILE_PAIRING_PASSTHROUGH = re.compile(r"^\s*:\s*\{\s*MOBILE_REDIRECT_URIS:\s*services\.mobileRedirectUris\s*\}\),?\s*$")
+MOBILE_CONTEXT_LOOKUP = "lookup(`${name}MobileRedirectUris`)"
+MOBILE_CONTEXT_OFF = re.compile(r"MobileRedirectUris[\"']?\s*[:=]\s*[\"']?none[\"']?(\s|,|$)")
+
+
+def mobile_pairing_line(rel, line):
+    """Why one line of infra or a deploy workflow may turn mobile pairing on, or None."""
+    if "MOBILE_REDIRECT_URIS" in line and not MOBILE_PAIRING_PASSTHROUGH.match(line):
+        return f"{rel} sets MOBILE_REDIRECT_URIS for a deployed service"
+    if "MobileRedirectUris" in line and MOBILE_CONTEXT_LOOKUP not in line and not MOBILE_CONTEXT_OFF.search(line):
+        return f"{rel} gives the MobileRedirectUris context a value other than none"
+    return None
+
+
+def mobile_pairing_on(ctx):
+    """Reasons mobile pairing may be on in a deployed environment; empty means provably off."""
+    out = []
+    for rel, line in MOBILE_PAIRING_DEFAULTS.items():
+        t = ctx.text(rel)
+        if t is None or line not in t:
+            out.append(f"{rel} no longer has `{line}` (MOBILE_REDIRECT_URIS must default to empty)")
+    for top in MOBILE_PAIRING_SCAN:
+        base = ctx.root / top
+        for f in sorted(base.rglob("*")) if base.is_dir() else []:
+            rel = f.relative_to(ctx.root)
+            if not f.is_file() or f.suffix not in MOBILE_PAIRING_SUFFIXES or MOBILE_PAIRING_SKIP & set(rel.parts):
+                continue
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                why = mobile_pairing_line(rel.as_posix(), line)
+                if why is not None and why not in out:
+                    out.append(why)
+    return out
 # T-702 (CO-10): the deployed services keep the two worker roles apart.
 G11_SERVICES_TEST = (
     "G11: the privacy service runs as PrivacyWorkersTaskRole with WORKER_ROLE=privacy "
@@ -275,7 +322,7 @@ def test_titles(text):
     return out
 
 
-def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, owners=None):
+def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, owners=None, mobile_rows=None):
     """Returns {gate: {"ok", "excepted", "blocking": [...], "detail"}}."""
     exc = {x["id"]: x for x in reg.EXCEPTIONS}
     valid_exc = {i for i, x in exc.items() if exception_problem(x, as_of) is None}
@@ -424,7 +471,9 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     gate("G7", g7)
     # G8
     g8 = []
-    missing = [t for t in sorted(threat_ids or []) if t not in reg.THREAT_REVIEW]
+    pairing_on = mobile_pairing_on(ctx) if mobile_rows else []
+    exempt = set() if pairing_on else set(mobile_rows or ())
+    missing = [t for t in sorted(threat_ids or []) if t not in reg.THREAT_REVIEW and t not in exempt]
     if missing:
         g8.append(f"{len(missing)} threat(s) or abuse case(s) not re-reviewed")
     for tid, row in sorted(reg.THREAT_REVIEW.items()):
@@ -437,6 +486,13 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     g8_detail = (f"Residuals: {levels.count('High')} High, {levels.count('Medium')} Medium, "
                  f"{levels.count('Low')} Low. The 'each High has an owner and a date' condition holds "
                  "trivially while there are no High rows; every Medium is held to the same rule.")
+    if exempt:
+        g8_detail += (f" {len(exempt)} rows owned only by mobile items are left to the mobile launch gate (T-943) "
+                      "while mobile pairing is off in every deployed environment. The carve-out ends, and G8 counts them, "
+                      "as soon as infra or a deploy workflow sets MOBILE_REDIRECT_URIS or the API's empty default changes.")
+    elif pairing_on:
+        g8_detail += (f" Mobile pairing may be on ({pairing_on[0]}), so all {len(mobile_rows)} mobile-owned rows "
+                      "count here.")
     gate("G8", g8, g8_detail)
     # G9
     g9 = []
@@ -480,7 +536,7 @@ def _load_all():
             owners[q["req_id"]] = items
     thr = d["thr"]
     threat_ids = {t[0] for t in thr.THREATS} | {a[0] for a in thr.ABUSE}
-    return reg, mapped, na, threat_ids, owners
+    return reg, mapped, na, threat_ids, owners, secdocs.mobile_gated(thr, d["mobile"])
 
 
 def report(reg, result, as_of):
@@ -518,14 +574,16 @@ def report(reg, result, as_of):
 
 
 def main(argv):
-    reg, mapped, na, threat_ids, owners = _load_all()
+    reg, mapped, na, threat_ids, owners, mobile_rows = _load_all()
     ctx = Ctx(secdocs.REPO)
     shape = shape_errors(reg, set(mapped), set(na), threat_ids)
     if "--decide" in argv:
         as_of = dt.date.today()
     else:
         as_of = day(reg.AS_OF) if not shape else dt.date.today()
-    result = evaluate(reg, ctx, as_of, na=na, threat_ids=threat_ids, mapped=mapped, owners=owners)
+    # G8 leaves rows owned only by mobile items to T-943 while mobile pairing is off (mobile_pairing_on).
+    result = evaluate(reg, ctx, as_of, na=na, threat_ids=threat_ids, mapped=mapped, owners=owners,
+                      mobile_rows=mobile_rows)
     md, js = report(reg, result, as_of)
     if "--decide" in argv:
         go = not shape and json.loads(js)["go"]

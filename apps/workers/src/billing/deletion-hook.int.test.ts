@@ -12,9 +12,12 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { stripeDeletionHook } from './deletion-hook.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const sub = (id: string, customerId: string, status: string): StripeSubscriptionSnapshot => ({
   id,
   customerId,

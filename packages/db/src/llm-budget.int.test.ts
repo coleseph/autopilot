@@ -20,6 +20,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
   let tdb: TestDatabase;
   let db: Database;
@@ -27,7 +28,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
   let wdb: Database;
   const alice = randomUUID();
   const bob = randomUUID();
-  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', traceId: 'trace-t712' };
+  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', trace: testTraceOrigin() };
 
   const reserve = (user: string, route: string, worst: number, userLimit = 1_000_000) =>
     withUserTx(db, user, (tx) =>

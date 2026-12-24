@@ -1,4 +1,5 @@
 /** T-408 extension routes against real Postgres 16: fill session, S3 audit, outcome, save job, isolation. Skipped when DATABASE_URL is unset. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { greenhouse } from '@autopilot/ats-adapters';
 import { FillPlanSchema, type FormField, type FormSchema } from '@autopilot/ats-core';
@@ -124,7 +125,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         applicationId: id,
         event: 'approve',
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
 
@@ -143,7 +144,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
           applicationId: id,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
       }
     });
@@ -197,7 +198,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         )
       )[0]?.id ?? '';
     await worker.withSystemTx(
-      { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
+      { scope: 'application_runner', userId: A, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         recordFormSchema(tx, {
           jobId: job,
@@ -229,6 +230,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     await data.withUserTx(A, async (tx) => {
       const row = (sig: string, intentKey: string, ref: string, source: string) =>
         saveApplicationAnswer(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           applicationId: appA,
           fieldSignature: sig,
@@ -417,6 +419,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         ['gh:resume-2', pending],
       ] as const) {
         await saveApplicationAnswer(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           applicationId: appA,
           fieldSignature: sig,
@@ -545,6 +548,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     // A worker re-preparing an answer sends the application back to review in its own write.
     await data.withUserTx(A, (tx) =>
       saveApplicationAnswer(tx, {
+        trace: testTraceOrigin(),
         userId: A,
         applicationId: appA,
         fieldSignature: 'gh:email',
@@ -671,7 +675,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
         applicationId: appA,
         event: 'acknowledge',
         actor: 'system',
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     const late = await post(A);
